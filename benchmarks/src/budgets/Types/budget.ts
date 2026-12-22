@@ -28,6 +28,7 @@ export type RecordField =
     | 'event-loop-p99'
     | 'batch-wall'
     | 'batch-peak-rss'
+    | 'batch-e-invoice-wall'
 
 /** One value of one harness record (library, scenario, runtime). */
 export interface RecordMetric {
@@ -65,6 +66,10 @@ export interface Budget {
     readonly description: string
     readonly unit: 'bytes' | 'ms' | 'ratio'
     readonly metric: BudgetMetric
+    /**
+     * The limits. A budget without any yet is measured on every platform
+     * and reported without a verdict, for its first baseline.
+     */
     readonly platforms: Partial<Record<BudgetPlatform, PlatformLimit>>
     /**
      * How the repeats combine: the median (default), or the minimum for

@@ -51,6 +51,12 @@ export const massRuns = (
         : []),
 ]
 
+/** The batch of the fixed size, then the same with e-invoices. */
+export const referenceRuns = (eInvoice = false): MassRun[] => [
+    referenceMassRun,
+    ...(eInvoice ? [{ ...referenceMassRun, eInvoice }] : []),
+]
+
 /**
  * S8: every batch in a fresh process; its first and last PDF pass the gate,
  * an e-invoice's with its embedded XML.
@@ -64,9 +70,10 @@ export const measureMass = async (
     const plan = args.quick ? massScenario.quick : massScenario.full
     const points: MassPoint[] = []
     const gates: { label: string; gate: GateResult }[] = []
-    const runs: readonly MassRun[] = args.s8Reference
-        ? [referenceMassRun]
-        : massRuns(plan, availableParallelism(), libraries[library].eInvoice)
+    const { eInvoice: writesEInvoices } = libraries[library]
+    const runs = args.s8Reference
+        ? referenceRuns(writesEInvoices)
+        : massRuns(plan, availableParallelism(), writesEInvoices)
     for (const run of runs) {
         const eInvoice = run.eInvoice === true
         const suffix = eInvoice ? '-e-invoice' : ''

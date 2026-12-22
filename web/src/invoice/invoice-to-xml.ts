@@ -55,6 +55,6 @@ export function invoiceToXml(
     options: InvoiceXmlOptions,
 ): string {
     const generated = writtenXml(invoice, options?.format)
-    checkGeneratedXml(generated, true)
+    checkGeneratedXml(generated, { sync: true })
     return generated.xml
 }

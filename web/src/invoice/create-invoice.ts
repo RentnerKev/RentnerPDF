@@ -13,6 +13,7 @@ import {
     optionalText,
 } from './input.ts'
 import { registerInvoice } from './profile-cache.ts'
+import type { InvoiceXmlCheck } from './Types/generated-xml.ts'
 import type {
     Invoice,
     InvoiceAllowance,
@@ -35,8 +36,14 @@ function documentAttributes(
     attributes: DocumentAttributes,
     profile: InvoiceProfile,
     sync = true,
+    validate?: InvoiceXmlCheck['validate'],
+    signal?: AbortSignal,
 ): PreparedInvoiceDocument {
-    return invoiceDocumentAttributes(this, attributes, profile, sync)
+    return invoiceDocumentAttributes(this, attributes, profile, {
+        sync,
+        validate,
+        signal,
+    })
 }
 
 interface TaxGroup {

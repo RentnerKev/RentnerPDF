@@ -33,14 +33,21 @@ pub(super) fn namespace(prefix: &str) -> Option<&'static str> {
 
 /// True if `node` is an element of the qualified name `step`.
 pub(super) fn matches(node: Node<'_, '_>, step: &str) -> bool {
-    if !node.is_element() {
-        return false;
-    }
-    let Some((prefix, local)) = step.split_once(':') else {
-        return false;
-    };
-    let name = node.tag_name();
-    name.name() == local && name.namespace().is_some() && name.namespace() == namespace(prefix)
+    // Most elements have another local name: compare it before the rest.
+    // It is empty for other nodes, which have no namespace.
+    step.strip_suffix(node.local_name())
+        .and_then(|step| step.strip_suffix(':'))
+        .is_some_and(|prefix| {
+            let uri = node.tag_name().namespace();
+            uri.is_some() && uri == namespace(prefix)
+        })
+}
+
+/// The local name at the end of a path, such as `ID` of `ram:Party/ram:ID`.
+pub(super) fn local_name(path: &str) -> &str {
+    let separator = |byte: u8| byte == b'/' || byte == b':';
+    let start = path.bytes().rposition(separator).map_or(0, |at| at + 1);
+    path.get(start..).unwrap_or_default()
 }
 
 /// Element lookups along a path of qualified names separated by `/`.
@@ -159,9 +166,21 @@ impl Repeated for Identifier {
     const BYTES: usize = 160;
 }
 
+/// What the locations of the values have as their path.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Paths {
+    /// The whole path.
+    Full,
+    /// Only `/@name` for an attribute, else nothing: the validation needs
+    /// the paths of its findings alone and completes those by their line
+    /// and column. The budget counts the whole path all the same.
+    Deferred,
+}
+
 /// Turns elements into values with their locations.
 pub(super) struct Reader {
     locations: Locations,
+    paths: Paths,
     /// The bytes that the paths of the locations and the repeated parts of
     /// the model may still take. Each value repeats the names of its
     /// ancestors and each part has room for all of its values, so both can
@@ -174,9 +193,10 @@ pub(super) struct Reader {
 
 impl Reader {
     /// A reader whose model takes at most `budget` bytes.
-    pub(super) fn new(document: &Document<'_>, budget: usize) -> Self {
+    pub(super) fn new(document: &Document<'_>, budget: usize, paths: Paths) -> Self {
         Self {
             locations: Locations::new(document),
+            paths,
             budget: Cell::new(budget),
             exhausted: Cell::new(false),
         }
@@ -218,27 +238,36 @@ impl Reader {
         }
     }
 
-    /// The path of an element followed by `suffix`; empty beyond the budget.
-    fn path(&self, element: Node<'_, '_>, suffix: &str) -> String {
-        let length = self
-            .locations
-            .path_len(element)
-            .saturating_add(suffix.len());
+    /// The path of an element or of its attribute; empty beyond the budget.
+    fn path(&self, element: Node<'_, '_>, attribute: Option<&str>) -> String {
+        let suffix = attribute.map_or(0, |name| "/@".len() + name.len());
+        let length = self.locations.path_len(element).saturating_add(suffix);
+        let mut path = String::new();
         if !self.take(length) {
-            return String::new();
+            return path;
         }
-        let mut path = String::with_capacity(length);
-        self.locations.write_path(element, &mut path);
-        path.push_str(suffix);
+        match self.paths {
+            Paths::Full => {
+                path.reserve_exact(length);
+                self.locations.write_path(element, &mut path);
+            }
+            Paths::Deferred => path.reserve_exact(suffix),
+        }
+        if let Some(name) = attribute {
+            path.push_str("/@");
+            path.push_str(name);
+        }
         path
     }
 
+    // Inlined into its many callers, it adds 2 KB to the WebAssembly module.
+    #[inline(never)]
     pub(super) fn location(&self, element: Node<'_, '_>) -> Location {
         let (line, column) = self.locations.line_column(element);
         Location {
             line,
             column,
-            path: self.path(element, ""),
+            path: self.path(element, None),
         }
     }
 
@@ -275,7 +304,7 @@ impl Reader {
             .attributes()
             .find(|attribute| attribute.namespace().is_none() && attribute.name() == local)?;
         let (line, column) = self.locations.line_column(element);
-        let path = self.path(element, &format!("/@{}", attribute.name()));
+        let path = self.path(element, Some(attribute.name()));
         Some(Value {
             value: trim(attribute.value()).to_owned(),
             text: attribute.value().to_owned(),

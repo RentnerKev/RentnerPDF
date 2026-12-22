@@ -2,6 +2,7 @@
 // documents to `rpdf-*` markup that the engine parses instead of IR JSON.
 // It is not part of the public `Engine` interface; the React path finds the
 // backend and the lifecycle by engine object.
+import type { XmlInvoiceThreadValidator } from '../invoice/Types/xml-invoice-reader.ts'
 import type { EngineLifecycle } from './lifecycle.ts'
 import type { Backend } from './Types/backend.ts'
 import type { Engine } from './Types/engine.ts'
@@ -10,20 +11,18 @@ import type { Engine } from './Types/engine.ts'
 export interface EngineInternals {
     readonly backend: Backend
     readonly lifecycle: EngineLifecycle
+    /** Validates the XML of invoices on the engine's threads, if it has any. */
+    readonly validate: XmlInvoiceThreadValidator | undefined
 }
 
 const internals = new WeakMap<Engine, EngineInternals>()
 
-/** Records the backend and lifecycle of an engine created by `createEngine`. */
-export function registerBackend(
-    engine: Engine,
-    backend: Backend,
-    lifecycle: EngineLifecycle,
-): void {
-    internals.set(engine, { backend, lifecycle })
+/** Records the internals of an engine created by `createEngine`. */
+export function registerBackend(engine: Engine, parts: EngineInternals): void {
+    internals.set(engine, parts)
 }
 
-/** The backend and lifecycle of an engine created by `createEngine`. */
+/** The internals of an engine created by `createEngine`. */
 export function internalsOf(engine: Engine): EngineInternals {
     const found = internals.get(engine)
     if (found === undefined) {

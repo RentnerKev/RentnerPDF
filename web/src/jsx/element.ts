@@ -1,6 +1,6 @@
 import { hostName } from '../components/host.ts'
+import { InvoiceCheckContext } from '../components/invoice-check-context.ts'
 import { InvoiceContext } from '../components/invoice-context.ts'
-import { InvoiceSyncContext } from '../components/invoice-sync-context.ts'
 import type { DocumentProps } from '../components/Types/props.ts'
 import { prepareInvoiceDocument } from '../invoice/document.ts'
 import { useContext } from './context.ts'
@@ -103,7 +103,7 @@ function InvoiceDocument(
     } = prepareInvoiceDocument(
         attributes,
         eInvoice,
-        useContext(InvoiceSyncContext),
+        useContext(InvoiceCheckContext),
     )
     const document: PdfElement = {
         ...host,

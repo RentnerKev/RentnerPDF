@@ -5,7 +5,7 @@ import { runChild, stderrTail } from '../lib/child-process.ts'
 import { isBenchmarkResults } from '../lib/results.ts'
 import type { BenchmarkResults } from '../measure/Types/result.ts'
 import { harnessRoot, resultsDir } from '../orchestrate/paths.ts'
-import { binarySize, harnessRuns, metricValue } from './metrics.ts'
+import { binarySize, harnessRuns, isMeasured, metricValue } from './metrics.ts'
 import type { Budget, BudgetPlatform } from './Types/budget.ts'
 
 const runScript = fileURLToPath(new URL('../run.ts', import.meta.url))
@@ -16,7 +16,8 @@ const log = (line: string): void => {
 }
 
 /**
- * Measures every budget that has a limit on `platform`: binary sizes once,
+ * Measures every budget that has a limit on `platform`, or none on any
+ * platform because it still needs its first baseline: binary sizes once,
  * the harness runs `repeats` times (each repeat runs every scenario once,
  * so repeats interleave). Returns the values per budget id.
  */
@@ -25,9 +26,7 @@ export const measureBudgets = async (
     platform: BudgetPlatform,
     repeats: number,
 ): Promise<Record<string, number[]>> => {
-    const active = budgets.filter(
-        (budget) => budget.platforms[platform] !== undefined,
-    )
+    const active = budgets.filter((budget) => isMeasured(budget, platform))
     const samples: Record<string, number[]> = {}
     for (const budget of active) {
         if (budget.metric.kind !== 'binary-size') continue

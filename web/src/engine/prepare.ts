@@ -5,6 +5,7 @@
 // `createEngine`.
 import { isElement } from '../jsx/element.ts'
 import { evaluate, evaluateSync } from '../jsx/evaluate.ts'
+import type { Scope } from '../jsx/Types/context.ts'
 import type { Evaluated } from '../jsx/Types/evaluate.ts'
 import { normalizeTheme } from '../theme/normalize.ts'
 import { resolveAssetBaseUrl } from './asset-base.ts'
@@ -58,13 +59,14 @@ export const engineThemeWarnings = (
 
 /**
  * Evaluates an element to the IR, until `signal` aborts; IR documents pass
- * through.
+ * through. The element is in `scope` from its start (see `evaluate`).
  */
 export const prepareInput = async (
     input: RenderInput,
     signal?: AbortSignal,
+    scope?: Scope,
 ): Promise<Evaluated> =>
-    isElement(input) ? evaluate(input, signal) : { document: input }
+    isElement(input) ? evaluate(input, signal, scope) : { document: input }
 
 /** Like {@link prepareInput}, for synchronous component trees. */
 export const prepareInputSync = (input: RenderInput): Evaluated =>
