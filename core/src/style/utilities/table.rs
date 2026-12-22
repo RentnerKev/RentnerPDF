@@ -32,6 +32,9 @@ pub(crate) enum Emit {
     Text,
     /// Border width or color.
     Border(&'static [Side]),
+    /// Outline width or color.
+    Outline,
+    OutlineOffset,
     DecorationColor,
     /// Font weight or family.
     Font,
@@ -159,6 +162,8 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("border-e", Emit::Border(END)),
     functional("border-bs", Emit::Border(TOP)),
     functional("border-be", Emit::Border(BOTTOM)),
+    functional("outline", Emit::Outline),
+    signed("outline-offset", Emit::OutlineOffset),
     functional("decoration", Emit::DecorationColor),
     functional("font", Emit::Font),
     functional("font-stretch", Emit::FontStretch),
@@ -551,6 +556,13 @@ pub(crate) const STATIC: &[Static] = &[
     utility("border-double", &[Decl::BorderStyle(BorderStyle::Double)]),
     utility("border-hidden", &[Decl::BorderStyle(BorderStyle::Hidden)]),
     utility("border-none", &[Decl::BorderStyle(BorderStyle::None)]),
+    utility("outline-solid", &[Decl::OutlineStyle(BorderStyle::Solid)]),
+    utility("outline-dashed", &[Decl::OutlineStyle(BorderStyle::Dashed)]),
+    utility("outline-dotted", &[Decl::OutlineStyle(BorderStyle::Dotted)]),
+    utility("outline-double", &[Decl::OutlineStyle(BorderStyle::Double)]),
+    utility("outline-none", &[Decl::OutlineStyle(BorderStyle::None)]),
+    // Tailwind keeps this one visible in forced colors, which paper has not.
+    utility("outline-hidden", &[Decl::OutlineStyle(BorderStyle::None)]),
     utility(
         "break-before-auto",
         &[Decl::BreakBefore(BreakBetween::Auto)],
@@ -724,7 +736,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     unsupported("drop-shadow", "filters are not supported"),
     unsupported("ring", "use border-* (rings are box shadows)"),
     unsupported("inset-ring", "use border-* (rings are box shadows)"),
-    unsupported("outline", "outlines are not supported yet; use border-*"),
     unsupported("blur", "filters are not supported"),
     unsupported("backdrop-", "filters are not supported"),
     unsupported("bg-linear-", "gradients are planned after 1.0"),

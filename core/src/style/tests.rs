@@ -15,6 +15,7 @@ mod coverage;
 mod fonts;
 mod inline;
 mod merge_fixture;
+mod outline;
 mod robustness;
 mod support_matrix;
 mod theme;

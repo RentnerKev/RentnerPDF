@@ -110,6 +110,11 @@ fn describe(emit: Emit) -> (&'static str, Rendering) {
             "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
             Yes,
         ),
+        Emit::Outline => (
+            "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
+            Yes,
+        ),
+        Emit::OutlineOffset => ("integer px, arbitrary lengths", Yes),
         Emit::DecorationColor => ("colors with `/opacity`", Yes),
         Emit::Font => (
             "`--font-weight-*`, `--font-*` families, arbitrary weight or family",
@@ -324,7 +329,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 15] = [
+const NOTES: [(&[&str], &str); 16] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
         "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
@@ -346,6 +351,15 @@ const NOTES: [(&[&str], &str); 15] = [
     (
         &["border-dashed", "border-dotted", "border-double"],
         "Dashes and dots fit each side evenly, as in browsers; `border-double` needs a width of at least 3px (2.25pt), thinner borders are solid.",
+    ),
+    (
+        &[
+            "outline",
+            "outline-dashed",
+            "outline-red-500",
+            "outline-offset-2",
+        ],
+        "Drawn around the border box, over the content and the boxes after it, without taking up space. Rounded corners grow with the offset; a negative offset moves the outline into the box. `overflow-hidden` of a box around it clips the outline. `outline-none` and `outline-hidden` remove it. The page itself has no outline.",
     ),
     (
         &[

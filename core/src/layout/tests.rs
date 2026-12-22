@@ -15,6 +15,7 @@ mod direction;
 mod invariants;
 mod long_tables;
 mod nesting;
+mod outline;
 mod paint;
 mod properties;
 mod references;

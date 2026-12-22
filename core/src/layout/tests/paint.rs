@@ -272,7 +272,7 @@ fn decorations_reach_in_flow_descendants_with_the_decorating_color() {
 
 /// The display list of `json` as the writer gets it: tagged documents
 /// carry marks.
-fn prepared(json: &str) -> DisplayList {
+pub(super) fn prepared(json: &str) -> DisplayList {
     let limits = Limits::default();
     let ir = crate::decode::decode(json.as_bytes(), &[] as &[&[u8]], &limits).expect("document");
     let assets = super::load_assets(&ir, Vec::new(), &super::FONTS, &limits).expect("assets");

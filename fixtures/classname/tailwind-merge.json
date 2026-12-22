@@ -253,6 +253,12 @@
             "mergedWithConfig": "aspect-video"
         },
         {
+            "name": "outline",
+            "input": "outline-2 outline-red-500 outline-dashed outline-4 outline-blue-500 outline-dotted outline-offset-2 -outline-offset-1",
+            "merged": "outline-4 outline-blue-500 outline-dotted -outline-offset-1",
+            "mergedWithConfig": "outline-4 outline-blue-500 outline-dotted -outline-offset-1"
+        },
+        {
             "name": "flex",
             "input": "flex-1 flex-none grow",
             "merged": "flex-none grow",

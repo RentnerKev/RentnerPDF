@@ -5,6 +5,7 @@
 // of data tables is committed as `fixtures/channel/<name>.<buffer>`. Every
 // corpus engine reads the corpus theme (`fixtures/themes/corpus.json`).
 import { Accessibility } from './documents/accessibility.tsx'
+import { BoxShapes } from './documents/box-shapes.tsx'
 import { DataTable } from './documents/data-table.tsx'
 import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
@@ -42,6 +43,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'flex-grid',
         covers: 'spacing, sizing, borders, flex justify/align/wrap/grow, grid tracks and spans, images',
         element: <FlexGrid />,
+    },
+    {
+        name: 'box-shapes',
+        covers: 'aspect ratios of boxes, images, flex and grid items, outlines in every style with offsets, rounded corners, clips and page breaks',
+        element: <BoxShapes />,
     },
     {
         name: 'pagination',

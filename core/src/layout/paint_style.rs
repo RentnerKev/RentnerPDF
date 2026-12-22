@@ -1,5 +1,5 @@
 //! Paint properties of a box: background and border colors, the border
-//! line style and corner radii. Border widths come from the laid-out box,
+//! line style, corner radii and the outline. Border widths come from the laid-out box,
 //! so `%` and `em` widths are already resolved; radii resolve against the
 //! box's size when it is painted.
 
@@ -17,9 +17,57 @@ pub(super) fn fill(color: Rgba) -> Fill {
     }
 }
 
-/// Background, per-side border colors, border line style and radii;
-/// `None` colors paint nothing.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+/// The outline of a box, drawn around its border box over the content.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Outline {
+    pub(super) fill: Fill,
+    pub(super) line: BorderLine,
+    /// Line width in points; positive.
+    pub(super) width: f32,
+    /// Points between the border edge and the line; negative inside.
+    pub(super) offset: f32,
+}
+
+impl Outline {
+    /// CSS's initial `outline-width: medium`: 3px, as in browsers.
+    const MEDIUM: Length = Length::pt(2.25);
+
+    /// The outline Tailwind's classes ask for: a width (`outline-2`) alone
+    /// draws a solid line, a style (`outline-dashed`) alone has the initial
+    /// width, and a color or an offset alone draw nothing.
+    fn new(computed: &ComputedStyle, color: Rgba, font_size: f32) -> Option<Self> {
+        let line = match (computed.outline_style, computed.outline_width) {
+            (Some(BorderStyle::None | BorderStyle::Hidden), _) | (None, None) => return None,
+            (style, _) => border_line(style),
+        };
+        let color = computed
+            .outline_color
+            .map_or(color, |outline| outline.resolve(color));
+        let length = |length: Length| length.resolve(0.0, font_size);
+        let outline = Self {
+            fill: fill(color),
+            line,
+            width: length(computed.outline_width.unwrap_or(Self::MEDIUM)),
+            offset: length(computed.outline_offset.unwrap_or(Length::ZERO)),
+        };
+        (color.a > 0.0 && outline.width > 0.0).then_some(outline)
+    }
+}
+
+fn border_line(style: Option<BorderStyle>) -> BorderLine {
+    match style {
+        Some(BorderStyle::Dashed) => BorderLine::Dashed,
+        Some(BorderStyle::Dotted) => BorderLine::Dotted,
+        Some(BorderStyle::Double) => BorderLine::Double,
+        Some(BorderStyle::Solid | BorderStyle::Hidden | BorderStyle::None) | None => {
+            BorderLine::Solid
+        }
+    }
+}
+
+/// Background, per-side border colors, border line style, radii and
+/// outline; `None` colors paint nothing.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct Decoration {
     pub(super) background: Option<Fill>,
     /// Top, right, bottom, left.
@@ -27,10 +75,17 @@ pub(super) struct Decoration {
     pub(super) line: BorderLine,
     /// Top left, top right, bottom right, bottom left, as specified.
     pub(super) radii: [Length; 4],
+    /// Boxed, since few boxes have one.
+    pub(super) outline: Option<Box<Outline>>,
 }
 
 impl Decoration {
-    pub(super) fn new(computed: &ComputedStyle, color: Rgba, box_style: &BoxStyle) -> Self {
+    pub(super) fn new(
+        computed: &ComputedStyle,
+        color: Rgba,
+        font_size: f32,
+        box_style: &BoxStyle,
+    ) -> Self {
         let visible = |color: Rgba| (color.a > 0.0).then(|| fill(color));
         let background = computed
             .background_color
@@ -45,14 +100,6 @@ impl Decoration {
             visible(border.map_or(color, |border| border.resolve(color)))
         };
         let colors = &computed.border_color;
-        let line = match computed.border_style {
-            Some(BorderStyle::Dashed) => BorderLine::Dashed,
-            Some(BorderStyle::Dotted) => BorderLine::Dotted,
-            Some(BorderStyle::Double) => BorderLine::Double,
-            Some(BorderStyle::Solid | BorderStyle::Hidden | BorderStyle::None) | None => {
-                BorderLine::Solid
-            }
-        };
         let corners = &computed.border_radius;
         let radii = [
             corners.top_left,
@@ -69,14 +116,17 @@ impl Decoration {
                 side(colors.bottom, border.bottom),
                 side(colors.left, border.left),
             ],
-            line,
+            line: border_line(computed.border_style),
             radii,
+            outline: Outline::new(computed, color, font_size).map(Box::new),
         }
     }
 
-    /// Whether the box paints a background or a border.
+    /// Whether the box paints a background, a border or an outline.
     pub(super) fn is_visible(&self) -> bool {
-        self.background.is_some() || self.borders.iter().any(Option::is_some)
+        self.background.is_some()
+            || self.borders.iter().any(Option::is_some)
+            || self.outline.is_some()
     }
 
     /// Whether a corner may be round; radii also shape the clip of

@@ -1432,6 +1432,7 @@ impl Builder<'_> {
             Some(Decoration::new(
                 computed,
                 self.pools.color(style.color),
+                style.font_size,
                 &box_style,
             ))
             .filter(Decoration::is_needed)

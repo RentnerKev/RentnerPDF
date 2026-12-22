@@ -99,7 +99,9 @@ fn variable(theme: &Theme, name: &str) -> Result<Cow<'static, str>, UtilityError
 /// `text-*`, fractions for sizes. Others reject one, like Tailwind.
 fn accepts_modifier(request: &Request<'_, '_>) -> bool {
     match request.emit {
-        Emit::Background | Emit::Text | Emit::Border(_) | Emit::DecorationColor => true,
+        Emit::Background | Emit::Text | Emit::Border(_) | Emit::Outline | Emit::DecorationColor => {
+            true
+        }
         Emit::Width
         | Emit::Height
         | Emit::Size
@@ -172,6 +174,18 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         },
         Emit::Text => text(request),
         Emit::Border(sides) => border(request, sides),
+        Emit::Outline => outline(request),
+        Emit::OutlineOffset => {
+            let offset = match request.value {
+                ValueSpec::Named(name) => pixels(name),
+                ValueSpec::None => None,
+                _ => Some(arbitrary_length(request)?).filter(|offset| offset.percent == 0.0),
+            };
+            match offset {
+                Some(offset) => Ok(vec![Decl::OutlineOffset(request.sign(offset))]),
+                None => invalid("not an outline offset"),
+            }
+        }
         Emit::Font => font(request),
         Emit::FontStretch => Ok(vec![Decl::FontStretch(font_stretch(request)?)]),
         Emit::Leading => Ok(vec![Decl::LineHeight(leading(request)?)]),
@@ -586,16 +600,45 @@ fn line_height_modifier(request: &Request<'_, '_>) -> Result<Option<LineHeight>,
     )
 }
 
-fn border(request: &Request<'_, '_>, sides: &'static [Side]) -> Resolved {
-    let width = match request.value {
+/// `2` in `border-2`: a whole number of CSS pixels.
+fn pixels(name: &str) -> Option<Length> {
+    let pixels = name.parse::<u16>().ok().filter(|_| is_bare_number(name))?;
+    Some(Length::pt(f32::from(pixels) * PT_PER_PX))
+}
+
+/// The width of `border`, `border-2` and their like for outlines.
+fn line_width(request: &Request<'_, '_>) -> Option<Length> {
+    match request.value {
         _ if !matches!(request.modifier, Modifier::None) => None,
         ValueSpec::None => Some(Length::pt(PT_PER_PX)),
-        ValueSpec::Named(name) if is_bare_number(name) => name
-            .parse::<u16>()
-            .ok()
-            .map(|pixels| Length::pt(f32::from(pixels) * PT_PER_PX)),
+        ValueSpec::Named(name) => pixels(name),
         _ => None,
-    };
+    }
+}
+
+/// Width or color. An outline has no percentages: there is no box they
+/// could refer to.
+fn outline(request: &Request<'_, '_>) -> Resolved {
+    if let Some(width) = line_width(request) {
+        return Ok(vec![Decl::OutlineWidth(width)]);
+    }
+    if let Some(color) = color(request)? {
+        return Ok(vec![Decl::OutlineColor(color)]);
+    }
+    if matches!(request.modifier, Modifier::None)
+        && (matches!(request.value, ValueSpec::Arbitrary { .. })
+            || matches!(request.hint(), Some("length" | "line-width")))
+        && let Ok(width) = arbitrary_length(request)
+        && width.percent == 0.0
+        && !width.is_negative()
+    {
+        return Ok(vec![Decl::OutlineWidth(width)]);
+    }
+    invalid("not an outline width or color")
+}
+
+fn border(request: &Request<'_, '_>, sides: &'static [Side]) -> Resolved {
+    let width = line_width(request);
     if let Some(width) = width {
         return Ok(each_side(sides, |side| Decl::BorderWidth(side, width)));
     }

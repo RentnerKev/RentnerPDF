@@ -1,0 +1,684 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Box shapes",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[10mm]",
+            "children": [
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "The width sets the height, the height sets the width",
+                            "className": "text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row items-start gap-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-square w-20",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-square w-20",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-video w-32",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-video w-32",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-3/2 h-16",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-3/2 h-16",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-[1/2] w-12",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-[1/2] w-12",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-square h-20 max-w-10",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-square h-20 max-w-10",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Content, padding and hidden overflow",
+                            "className": "text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row items-start gap-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-square w-20 border-4 border-teal-700 p-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-square w-20 border-4 border-teal-700 p-2",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-square w-16",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-square w-16",
+                                            "className": "text-[6pt]"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Longer content makes the box taller than its ratio.",
+                                            "className": "text-[8pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-square w-16 overflow-hidden",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-square w-16 overflow-hidden",
+                                            "className": "text-[6pt]"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Hidden overflow keeps the ratio of the box as is.",
+                                            "className": "text-[8pt]"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Flex items: stretched, growing, in a column",
+                            "className": "text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex h-16 flex-row gap-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-video",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-video",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-square",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-square",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex w-24 flex-col gap-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "bg-teal-100 aspect-[4]",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "aspect-[4]",
+                                                    "className": "text-[6pt]"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "bg-teal-100 aspect-[4] w-1/2",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "aspect-[4] w-1/2",
+                                                    "className": "text-[6pt]"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row items-start gap-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-[4] flex-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-[4] flex-1",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-[4] flex-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-[4] flex-1",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Grid items fill the column",
+                            "className": "text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-6 gap-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-square",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-square",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-video",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-video",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 aspect-[2] self-end",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "aspect-[2] self-end",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-20 bg-gray-100"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Images: own ratio, aspect-square, with object-cover, aspect-[3]",
+                            "className": "text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row items-start gap-3",
+                            "children": [
+                                {
+                                    "t": "image",
+                                    "className": "w-20",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "image",
+                                    "className": "aspect-square w-20",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "image",
+                                    "className": "aspect-square w-20 object-cover",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "image",
+                                    "className": "aspect-[3] h-10 object-contain bg-gray-100",
+                                    "asset": 0
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": "A5",
+            "className": "p-[10mm]",
+            "children": [
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Width, style and offset",
+                            "className": "text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-4 gap-6 px-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 outline-red-600 outline",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 outline-red-600 outline",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 outline-red-600 outline-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 outline-red-600 outline-2",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 outline-red-600 outline-4 outline-dashed",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 outline-red-600 outline-4 outline-dashed",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 outline-red-600 outline-4 outline-dotted",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 outline-red-600 outline-4 outline-dotted",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 outline-red-600 outline-4 outline-double",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 outline-red-600 outline-4 outline-double",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 outline-red-600 outline-2 outline-offset-4",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 outline-red-600 outline-2 outline-offset-4",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 outline-red-600 outline-2 -outline-offset-4",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 outline-red-600 outline-2 -outline-offset-4",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 outline-red-600 outline-2 outline-none",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 outline-red-600 outline-2 outline-none",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Rounded corners",
+                            "className": "text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-4 gap-6 px-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 rounded-lg p-2 outline-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 rounded-lg p-2 outline-2",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 rounded-lg p-2 outline-4 outline-offset-4 outline-dashed",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 rounded-lg p-2 outline-4 outline-offset-4 outline-dashed",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 rounded-full p-3 outline-2 outline-offset-2",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 rounded-full p-3 outline-2 outline-offset-2",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 h-12 rounded-tl-3xl p-2 outline-6 outline-double",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-12 rounded-tl-3xl p-2 outline-6 outline-double",
+                                            "className": "text-[6pt]"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Over later boxes, below positioned ones, inside a clip",
+                            "className": "text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-6 px-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "w-28",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "bg-teal-100 h-8 outline-4 outline-amber-500",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "h-8 outline-4 outline-amber-500",
+                                                    "className": "text-[6pt]"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "h-8 bg-gray-200"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-teal-100 relative h-16 w-28 outline-4 outline-amber-500",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "relative h-16 w-28 outline-4 outline-amber-500",
+                                            "className": "text-[6pt]"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Badge",
+                                            "className": "absolute -top-2 -right-2 bg-gray-800 px-1 text-[8pt] text-white"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-16 w-28 overflow-hidden bg-gray-100 pt-4 pl-4 outline-1",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "bg-teal-100 h-20 w-28 outline-4 outline-amber-500",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "h-20 w-28 outline-4 outline-amber-500",
+                                                    "className": "text-[6pt]"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-col gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Table rows and cells",
+                            "className": "text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "table",
+                            "children": [
+                                {
+                                    "t": "row",
+                                    "className": "bg-gray-100",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "p-1 text-[8pt]",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "First"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "p-1 text-[8pt]",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Cell"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "bg-gray-100 outline-2 outline-teal-700",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "p-1 text-[8pt]",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Second"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "p-1 text-[8pt]",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Cell"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "bg-gray-100",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "p-1 text-[8pt]",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Third"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "bg-white p-1 text-[8pt] outline outline-red-600 outline-dashed",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Cell"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": {
+                "width": 220,
+                "height": 120
+            },
+            "className": "p-4",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Line 1 of a box across pages\nLine 2 of a box across pages\nLine 3 of a box across pages\nLine 4 of a box across pages\nLine 5 of a box across pages\nLine 6 of a box across pages\nLine 7 of a box across pages\nLine 8 of a box across pages\nLine 9 of a box across pages\nLine 10 of a box across pages\nLine 11 of a box across pages\nLine 12 of a box across pages",
+                    "className": "rounded-lg p-2 text-[9pt] outline-2 outline-offset-2 outline-teal-700"
+                }
+            ]
+        }
+    ]
+}
