@@ -1,0 +1,213 @@
+box-shapes: 4 pages, PDF 1.7
+info
+  /Title "Box shapes"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 70852caad943e3be
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-53 -240 967 765]
+              /FontFile2 stream
+                data 4820 bytes, FNV-1a e3457bf421634401
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [123 items, FNV-1a f1a2802ef509b04a]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 7654864f2e7c981d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 854 765]
+              /FontFile2 stream
+                data 5408 bytes, FNV-1a f513a7f0cd365cf8
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [135 items, FNV-1a 6b3873e878c97ad7]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 20
+        /Width 40
+        data 2400 bytes, FNV-1a e32722ace3b0bbbf
+  text
+    "The width sets the height, the height sets the width"
+    "aspect-square w-20aspect-video w-32aspect-3/2 h-16aspect-[1/2]"
+    "w-12"
+    "aspect-"
+    "square"
+    "h-20 max-"
+    "w-10"
+    "Content, padding and hidden overflow"
+    "aspect-square"
+    "w-20 border-4"
+    "border-"
+    "teal-700 p-2"
+    "aspect-square"
+    "w-16"
+    "Longer"
+    "content"
+    "makes the"
+    "box taller"
+    "than its"
+    "ratio."
+    "aspect-square"
+    "w-16 overflow-"
+    "hidden"
+    "Hidden"
+    "overflow"
+    "keeps the"
+    "ratio of the"
+    "box as is."
+    "Flex items: stretched, growing, in a column"
+    "aspect-videoaspect-squareaspect-[4]"
+    "aspect-[4]"
+    "w-1/2"
+    "aspect-[4] flex-1aspect-[4] flex-1"
+    "Grid items fill the column"
+    "aspect-squareaspect-video"
+    "aspect-[2] self-end"
+    "Images: own ratio, aspect-square, with object-cover, aspect-[3]"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Width, style and offset"
+    "h-12 outline-red-600"
+    "outline"
+    "h-12 outline-red-600"
+    "outline-2"
+    "h-12 outline-red-600"
+    "outline-4 outline-dashed"
+    "h-12 outline-red-600"
+    "outline-4 outline-dotted"
+    "h-12 outline-red-600"
+    "outline-4 outline-double"
+    "h-12 outline-red-600"
+    "outline-2 outline-offset-4"
+    "h-12 outline-red-600"
+    "outline-2 -outline-offset-4"
+    "h-12 outline-red-600"
+    "outline-2 outline-none"
+    "Rounded corners"
+    "h-12 rounded-lg p-2"
+    "outline-2"
+    "h-12 rounded-lg p-2"
+    "outline-4 outline-"
+    "offset-4 outline-"
+    "dashed"
+    "h-12 rounded-full"
+    "p-3 outline-2"
+    "outline-offset-2"
+    "h-12 rounded-tl-3xl"
+    "p-2 outline-6 outline-"
+    "double"
+    "Over later boxes, below positioned ones, inside a clip"
+    "h-8 outline-4 outline-"
+    "amber-500"
+    "relative h-16 w-28 outline-4"
+    "outline-amber-500"
+    "Badge"
+    "h-20 w-28 outline-4 outline-"
+    "amber-500"
+    "Table rows and cells"
+    "FirstCell"
+    "SecondCell"
+    "ThirdCell"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 220 120]
+  /Resources
+    /Font
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Line 1 of a box across pages"
+    "Line 2 of a box across pages"
+    "Line 3 of a box across pages"
+    "Line 4 of a box across pages"
+    "Line 5 of a box across pages"
+    "Line 6 of a box across pages"
+page 4
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 220 120]
+  /Resources
+    /Font
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Line 7 of a box across pages"
+    "Line 8 of a box across pages"
+    "Line 9 of a box across pages"
+    "Line 10 of a box across pages"
+    "Line 11 of a box across pages"
+    "Line 12 of a box across pages"

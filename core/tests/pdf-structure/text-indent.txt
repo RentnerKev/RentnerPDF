@@ -1,0 +1,162 @@
+text-indent: 3 pages, PDF 1.7
+info
+  /Title "Text indent"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdb08a1c000f7
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-55 -240 810 765]
+              /FontFile2 stream
+                data 4612 bytes, FNV-1a 792e888c0d821dbf
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [111 items, FNV-1a 3aba6721624dc171]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansHebrew-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansHebrew-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068
+              /CIDSet stream
+                data 3 bytes, FNV-1a f998371be47bb32d
+              /CapHeight 714
+              /Descent -292
+              /Flags 131076
+              /FontBBox [34 -292 665 1068]
+              /FontFile2 stream
+                data 3336 bytes, FNV-1a 2408d5796099cb52
+              /FontName /SUBSET+NotoSansHebrew-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [66 items, FNV-1a 74c69c7c7cf78ccb]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "indent-8"
+    "A new paragraph starts a little"
+    "further in, so the reader sees where"
+    "the next thought begins without a gap"
+    "between the paragraphs."
+    "indent-8 text-justify"
+    "A new paragraph starts a little"
+    "further in, so the reader sees where"
+    "the next thought begins without a gap"
+    "between the paragraphs."
+    "indent-8 text-center"
+    "A new paragraph starts a little"
+    "further in, so the reader sees where"
+    "the next thought begins without a gap"
+    "between the paragraphs."
+    "indent-8 text-right"
+    "A new paragraph starts a little"
+    "further in, so the reader sees where"
+    "the next thought begins without a gap"
+    "between the paragraphs."
+    "indent-8 text-pretty"
+    "A new paragraph starts a little"
+    "further in, so the reader sees where"
+    "the next thought begins without a gap"
+    "between the paragraphs."
+    "indent-8 text-balance"
+    "A new paragraph starts a little"
+    "further in, so the reader sees where"
+    "the next thought begins without a"
+    "gap between the paragraphs."
+    "indent-[25%]"
+    "A new paragraph starts a"
+    "little further in, so the reader sees"
+    "where the next thought begins"
+    "without a gap between the"
+    "paragraphs."
+    "pl-6 -indent-6"
+    "A new paragraph starts a little further"
+    "in, so the reader sees where the"
+    "next thought begins without a gap"
+    "between the paragraphs."
+    "שלום עולם, זהו משפט ארוך מספיק"
+    "כדי להישבר לכמה שורות בתוך התיבה הצרה"
+    "הזאת."
+    "As wideAs"
+    "its text"
+    "A new paragra…Marked text"
+    "after a break"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 220 110]
+  /Resources
+    /Font
+      - @1
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "A new paragraph starts a little further in,"
+    "so the reader sees where the next thought"
+    "begins without a gap between the"
+    "paragraphs. A new paragraph starts a little"
+    "further in, so the reader sees where the next"
+    "thought begins without a gap between the"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 220 110]
+  /Resources
+    /Font
+      - @1
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "paragraphs. A new paragraph starts a little"
+    "further in, so the reader sees where the next"
+    "thought begins without a gap between the"
+    "paragraphs."
+    "The next paragraph."

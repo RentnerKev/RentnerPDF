@@ -334,20 +334,24 @@
                             "children": [
                                 {
                                     "t": "image",
+                                    "alt": "Test pattern",
                                     "asset": 0
                                 },
                                 {
                                     "t": "image",
+                                    "alt": "Test pattern",
                                     "className": "w-48 max-w-fit",
                                     "asset": 0
                                 },
                                 {
                                     "t": "image",
+                                    "alt": "Test pattern",
                                     "className": "w-4 min-w-min",
                                     "asset": 0
                                 },
                                 {
                                     "t": "image",
+                                    "alt": "Test pattern",
                                     "className": "h-8 w-48 max-w-max",
                                     "asset": 0
                                 }

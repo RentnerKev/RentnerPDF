@@ -113,10 +113,22 @@ export function ContentLimits(): PdfElement {
                 </Section>
                 <Section title="Images: natural size, w-48 max-w-fit, w-4 min-w-min, h-8 w-48 max-w-max">
                     <View className="flex flex-row items-start gap-3">
-                        <Image src={pattern} />
-                        <Image src={pattern} className="w-48 max-w-fit" />
-                        <Image src={pattern} className="w-4 min-w-min" />
-                        <Image src={pattern} className="h-8 w-48 max-w-max" />
+                        <Image src={pattern} alt="Test pattern" />
+                        <Image
+                            src={pattern}
+                            alt="Test pattern"
+                            className="w-48 max-w-fit"
+                        />
+                        <Image
+                            src={pattern}
+                            alt="Test pattern"
+                            className="w-4 min-w-min"
+                        />
+                        <Image
+                            src={pattern}
+                            alt="Test pattern"
+                            className="h-8 w-48 max-w-max"
+                        />
                     </View>
                 </Section>
             </Page>

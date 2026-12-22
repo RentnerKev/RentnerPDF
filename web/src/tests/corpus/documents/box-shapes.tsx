@@ -110,14 +110,20 @@ function AspectRatios(): PdfElement {
             </Section>
             <Section title="Images: own ratio, aspect-square, with object-cover, aspect-[3]">
                 <View className="flex flex-row items-start gap-3">
-                    <Image src={pattern} className="w-20" />
-                    <Image src={pattern} className="aspect-square w-20" />
+                    <Image src={pattern} alt="Test pattern" className="w-20" />
                     <Image
                         src={pattern}
+                        alt="Test pattern"
+                        className="aspect-square w-20"
+                    />
+                    <Image
+                        src={pattern}
+                        alt="Test pattern"
                         className="aspect-square w-20 object-cover"
                     />
                     <Image
                         src={pattern}
+                        alt="Test pattern"
                         className="aspect-[3] h-10 object-contain bg-gray-100"
                     />
                 </View>

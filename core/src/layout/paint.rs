@@ -788,11 +788,18 @@ impl Painter<'_, '_> {
         self.items.push(DisplayItem::PopClip);
     }
 
+    /// The index of the first pending outline inside the innermost clip.
+    fn first_clipped_outline(&self) -> usize {
+        let first = self.clips.last().map_or(0, |clip| clip.outlines);
+        first.min(self.outlines.len())
+    }
+
     /// Draws the pending outlines from index `from` on that are inside the
     /// innermost clip.
     fn draw_outlines(&mut self, from: usize) {
-        let clipped = self.clips.last().map_or(0, |clip| clip.outlines);
-        let from = from.max(clipped).min(self.outlines.len());
+        let from = from
+            .max(self.first_clipped_outline())
+            .min(self.outlines.len());
         for PendingOutline {
             artifact, lines, ..
         } in self.outlines.split_off(from)
@@ -820,9 +827,13 @@ impl Painter<'_, '_> {
                 None => break false,
             }
         };
-        if let Some(from) = self.outlines.iter().position(|outline| inside(outline.id)) {
-            self.draw_outlines(from);
-        }
+        // The content of the box came last, and so did its outlines.
+        let below = self.outlines[self.first_clipped_outline()..]
+            .iter()
+            .rev()
+            .take_while(|outline| inside(outline.id))
+            .count();
+        self.draw_outlines(self.outlines.len() - below);
     }
 
     /// A running-total row: its label and empty cells as built, its sum

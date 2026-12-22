@@ -305,21 +305,25 @@
                             "children": [
                                 {
                                     "t": "image",
+                                    "alt": "Test pattern",
                                     "className": "w-20",
                                     "asset": 0
                                 },
                                 {
                                     "t": "image",
+                                    "alt": "Test pattern",
                                     "className": "aspect-square w-20",
                                     "asset": 0
                                 },
                                 {
                                     "t": "image",
+                                    "alt": "Test pattern",
                                     "className": "aspect-square w-20 object-cover",
                                     "asset": 0
                                 },
                                 {
                                     "t": "image",
+                                    "alt": "Test pattern",
                                     "className": "aspect-[3] h-10 object-contain bg-gray-100",
                                     "asset": 0
                                 }
