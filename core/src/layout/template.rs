@@ -126,6 +126,26 @@ impl Variants {
 }
 
 impl BoxTree {
+    /// What header and footer leave of the content box of a page of
+    /// `template` with `look`, if anything; `reserved` is the height kept
+    /// for each region.
+    pub(super) fn space_between_regions(
+        template: &PageTemplate,
+        look: PageLook,
+        reserved: &[f32],
+    ) -> Area {
+        let height = |region: Option<usize>| {
+            region
+                .and_then(|region| reserved.get(region))
+                .copied()
+                .unwrap_or(0.0)
+        };
+        Area {
+            top: template.content_top + height(look.header),
+            bottom: template.content_bottom - height(look.footer),
+        }
+    }
+
     /// The content area of a page of `template` with `look`; `reserved` is
     /// the height kept for each region.
     ///
@@ -138,17 +158,9 @@ impl BoxTree {
         look: PageLook,
         reserved: &[f32],
     ) -> Result<Area, Error> {
-        let height = |region: Option<usize>| {
-            region
-                .and_then(|region| reserved.get(region))
-                .copied()
-                .unwrap_or(0.0)
-        };
-        let area = Area {
-            top: template.content_top + height(look.header),
-            bottom: template.content_bottom - height(look.footer),
-        };
+        let area = Self::space_between_regions(template, look, reserved);
         if area.height() <= EPSILON {
+            let content = template.content_bottom - template.content_top;
             let region = look
                 .header
                 .or(look.footer)
@@ -157,8 +169,8 @@ impl BoxTree {
                 ErrorCode::InvalidDocument,
                 format!(
                     "header and footer take {:.1} pt of the {:.1} pt content box and leave no room for content",
-                    height(look.header) + height(look.footer),
-                    template.content_bottom - template.content_top
+                    content - area.height(),
+                    content
                 ),
             );
             if let Some(region) = region {

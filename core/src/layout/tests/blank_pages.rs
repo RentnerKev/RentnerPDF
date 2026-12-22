@@ -2,7 +2,7 @@
 //! (odd) page.
 
 use super::super::tree::Break;
-use super::{assert_close, lay_out, try_lay_out};
+use super::{assert_close, lay_out, try_lay_out, view};
 use crate::display::{DisplayItem, DisplayList};
 use crate::error::ErrorCode;
 use crate::limits::Limits;
@@ -278,4 +278,32 @@ fn blank_pages_count_towards_the_page_limit() {
         Some(ErrorCode::LimitExceeded)
     );
     assert!(try_lay_out(&json, &limits(3)).is_ok());
+}
+
+/// Only the blank page shows the header and footer that leave no room for
+/// content, and it has none.
+#[test]
+fn a_blank_page_needs_no_room_for_content() {
+    let tall = |value: &str| view("h-[60pt]", &[text(value, "")]);
+    let first = template(
+        &format!(
+            r#","header":{},"footer":{},"first":{{"header":null,"footer":null}}"#,
+            tall("Head"),
+            tall("Foot")
+        ),
+        &[text("A", "break-after-right")],
+    );
+    let second = template("", &[text("B", "")]);
+    assert_eq!(
+        texts(&document(&[first.clone(), second])),
+        ["A", "Head|Foot", "B"]
+    );
+    // A page with content still needs the room.
+    let more = first.replace("break-after-right", "break-after-page");
+    let more = more.replace(r#""children":[{"t":"text","text":"A""#, r#""children":[{"t":"text","text":"0","className":"break-after-page"},{"t":"text","text":"A""#);
+    let error = try_lay_out(&document(&[more]), &Limits::default()).err();
+    assert_eq!(
+        error.map(|error| error.code()),
+        Some(ErrorCode::InvalidDocument)
+    );
 }

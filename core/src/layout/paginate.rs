@@ -219,7 +219,7 @@ pub(super) fn paginate(
             if let Some(previous) = pages.last()
                 && !break_before.allows_page(number.is_multiple_of(2))
             {
-                pages.push(blank_page(tree, previous.template, number, reserved)?);
+                pages.push(blank_page(tree, previous.template, number, reserved));
                 break_before = Break::Auto;
                 continue;
             }
@@ -332,13 +332,9 @@ pub(super) fn paginate(
 }
 
 /// A page without content before a left or right page: page `number` (from
-/// 0) of the output, as any other page of template `index` looks.
-fn blank_page(
-    tree: &BoxTree,
-    index: usize,
-    number: usize,
-    reserved: &[f32],
-) -> Result<Page, Error> {
+/// 0) of the output, as any other page of template `index` looks. Its header
+/// and footer need not leave room for content.
+fn blank_page(tree: &BoxTree, index: usize, number: usize, reserved: &[f32]) -> Page {
     let template = &tree.templates[index];
     let odd = number.is_multiple_of(2);
     let look = template.variants.look(Place {
@@ -346,13 +342,13 @@ fn blank_page(
         last: false,
         odd,
     });
-    Ok(Page {
+    Page {
         template: index,
         look,
-        area: tree.area(template, look, reserved)?,
+        area: BoxTree::space_between_regions(template, look, reserved),
         shift: if odd { 0.0 } else { template.mirror_shift },
         fragments: Vec::new(),
-    })
+    }
 }
 
 /// Moves the content of a page with mirrored margins `shift` to the right:
