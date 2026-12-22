@@ -7,7 +7,7 @@ RentnerPDF parses `className` with Tailwind CSS v4 semantics in Rust (D-08): uni
 Status of a class:
 
 - **Rendered:** layout and paint apply it.
-- **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, `break-spaces`, text overflow, inline-level boxes, baseline alignment, content-based minimum and maximum sizes, column and left/right page breaks; see Notes).
+- **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, `break-spaces`, text overflow, inline-level boxes, baseline alignment, column and left/right page breaks; see Notes).
 - **Unsupported, with advice:** a `UNSUPPORTED_CLASS` warning names an alternative; `strict` makes it an error.
 - **No effect on paper:** a `NO_EFFECT` warning; never an error.
 
@@ -17,8 +17,8 @@ Every class Tailwind CSS IntelliSense suggests for Tailwind CSS 4.3.5 with `@ren
 
 | Status                    | Classes |
 | ------------------------- | ------- |
-| Rendered                  | 8872    |
-| Parsed, rendering planned | 62      |
+| Rendered                  | 8896    |
+| Parsed, rendering planned | 38      |
 | Unsupported, with advice  | 11777   |
 | No effect on paper        | 2810    |
 
@@ -105,12 +105,12 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `lowercase`    | 1        |        |             |           |
 | `m`            | 73       |        |             |           |
 | `mask`         |          |        | 6356        |           |
-| `max`          | 282      | 12     | 24          |           |
+| `max`          | 294      |        | 24          |           |
 | `mb`           | 73       |        |             |           |
 | `mbe`          | 73       |        |             |           |
 | `mbs`          | 73       |        |             |           |
 | `me`           | 73       |        |             |           |
-| `min`          | 282      | 12     | 24          |           |
+| `min`          | 294      |        | 24          |           |
 | `mix`          |          |        | 18          |           |
 | `ml`           | 73       |        |             |           |
 | `mr`           | 73       |        |             |           |
@@ -214,113 +214,113 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 
 ## Functional utilities
 
-| Utility            | Negative | Values                                                                                            | Status                                                  |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `p-*`              |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `px-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `py-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `pt-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `pr-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `pb-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `pl-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `ps-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `pe-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `pbs-*`            |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `pbe-*`            |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `m-*`              | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                                                |
-| `mx-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                                                |
-| `my-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                                                |
-| `mt-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                                                |
-| `mr-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                                                |
-| `mb-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                                                |
-| `ml-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                                                |
-| `ms-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                                                |
-| `me-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                                                |
-| `mbs-*`            | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                                                |
-| `mbe-*`            | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                                                |
-| `inset-*`          | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `inset-x-*`        | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `inset-y-*`        | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `top-*`            | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `right-*`          | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `bottom-*`         | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `left-*`           | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `start-*`          | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `end-*`            | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `inset-s-*`        | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `inset-e-*`        | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `inset-bs-*`       | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `inset-be-*`       | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                                                |
-| `gap-*`            |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `gap-x-*`          |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `gap-y-*`          |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                                                |
-| `w-*`              |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                                                |
-| `h-*`              |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                                                |
-| `size-*`           |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                                                |
-| `min-w-*`          |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `min-h-*`          |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `max-w-*`          |          | like `w-*` without `auto`, plus `none`                                                            | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `max-h-*`          |          | like `w-*` without `auto`, plus `none`                                                            | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `inline-*`         |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                                                |
-| `block-*`          |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                                                |
-| `min-inline-*`     |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `min-block-*`      |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `max-inline-*`     |          | like `w-*` without `auto`, plus `none`                                                            | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `max-block-*`      |          | like `w-*` without `auto`, plus `none`                                                            | rendered; `min`, `max`, `fit` parsed, rendering planned |
-| `aspect-*`         |          | `--aspect-*`, fractions (`aspect-3/2`), arbitrary ratios (`aspect-[4/3]`)                         | rendered                                                |
-| `basis-*`          |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                                                |
-| `bg-*`             |          | theme colors, `transparent`, `current`, arbitrary colors, `/opacity`                              | rendered                                                |
-| `text-*`           |          | `--text-*` sizes (with `/line-height`) or colors (with `/opacity`), arbitrary values              | rendered                                                |
-| `border-*`         |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `border-x-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `border-y-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `border-t-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `border-r-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `border-b-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `border-l-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `border-s-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `border-e-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `border-bs-*`      |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `border-be-*`      |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `outline-*`        |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                                                |
-| `outline-offset-*` | yes      | integer px, arbitrary lengths                                                                     | rendered                                                |
-| `decoration-*`     |          | colors with `/opacity`                                                                            | rendered                                                |
-| `font-*`           |          | `--font-weight-*`, `--font-*` families, arbitrary weight or family                                | rendered                                                |
-| `font-stretch-*`   |          | keywords (`condensed`, …), 50%–200%, arbitrary; faces and the `wdth` axis                         | rendered                                                |
-| `leading-*`        |          | `--leading-*`, `none`, spacing scale, arbitrary                                                   | rendered                                                |
-| `tracking-*`       | yes      | `--tracking-*`, arbitrary lengths                                                                 | rendered                                                |
-| `indent-*`         | yes      | spacing scale, `px`, `--spacing-*` keys, arbitrary lengths and percentages                        | rendered                                                |
-| `rounded-*`        |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-t-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-r-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-b-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-l-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-s-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-e-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-tl-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-tr-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-br-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-bl-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-ss-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-se-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-es-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `rounded-ee-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                                                |
-| `grid-cols-*`      |          | count, `none`, arbitrary track lists (`[30mm_1fr_auto]`)                                          | rendered                                                |
-| `grid-rows-*`      |          | count, `none`, arbitrary track lists (`[30mm_1fr_auto]`)                                          | rendered                                                |
-| `col-span-*`       |          | positive integer, `full`                                                                          | rendered                                                |
-| `col-start-*`      | yes      | integer, `auto`                                                                                   | rendered                                                |
-| `col-end-*`        | yes      | integer, `auto`                                                                                   | rendered                                                |
-| `row-span-*`       |          | positive integer, `full`                                                                          | rendered                                                |
-| `row-start-*`      | yes      | integer, `auto`                                                                                   | rendered                                                |
-| `row-end-*`        | yes      | integer, `auto`                                                                                   | rendered                                                |
-| `flex-*`           |          | non-negative number (`flex-1`), fraction (`flex-1/2`)                                             | rendered                                                |
-| `grow-*`           |          | bare (1) or non-negative number                                                                   | rendered                                                |
-| `shrink-*`         |          | bare (1) or non-negative number                                                                   | rendered                                                |
-| `order-*`          | yes      | integer                                                                                           | rendered                                                |
-| `opacity-*`        |          | 0–100, arbitrary fraction or percent                                                              | parsed, rendering planned                               |
-| `widows-*`         |          | positive integer (RentnerPDF print utility)                                                       | rendered                                                |
-| `orphans-*`        |          | positive integer (RentnerPDF print utility)                                                       | rendered                                                |
-| `line-clamp-*`     |          | positive integer, `none`                                                                          | rendered                                                |
+| Utility            | Negative | Values                                                                                            | Status                    |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------- | ------------------------- |
+| `p-*`              |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `px-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `py-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `pt-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `pr-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `pb-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `pl-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `ps-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `pe-*`             |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `pbs-*`            |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `pbe-*`            |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `m-*`              | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                  |
+| `mx-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                  |
+| `my-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                  |
+| `mt-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                  |
+| `mr-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                  |
+| `mb-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                  |
+| `ml-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                  |
+| `ms-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                  |
+| `me-*`             | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                  |
+| `mbs-*`            | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                  |
+| `mbe-*`            | yes      | spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths                                | rendered                  |
+| `inset-*`          | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `inset-x-*`        | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `inset-y-*`        | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `top-*`            | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `right-*`          | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `bottom-*`         | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `left-*`           | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `start-*`          | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `end-*`            | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `inset-s-*`        | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `inset-e-*`        | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `inset-bs-*`       | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `inset-be-*`       | yes      | spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths                                 | rendered                  |
+| `gap-*`            |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `gap-x-*`          |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `gap-y-*`          |          | spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths             | rendered                  |
+| `w-*`              |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                  |
+| `h-*`              |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                  |
+| `size-*`           |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                  |
+| `min-w-*`          |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                  |
+| `min-h-*`          |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                  |
+| `max-w-*`          |          | like `w-*` without `auto`, plus `none`                                                            | rendered                  |
+| `max-h-*`          |          | like `w-*` without `auto`, plus `none`                                                            | rendered                  |
+| `inline-*`         |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                  |
+| `block-*`          |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                  |
+| `min-inline-*`     |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                  |
+| `min-block-*`      |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                  |
+| `max-inline-*`     |          | like `w-*` without `auto`, plus `none`                                                            | rendered                  |
+| `max-block-*`      |          | like `w-*` without `auto`, plus `none`                                                            | rendered                  |
+| `aspect-*`         |          | `--aspect-*`, fractions (`aspect-3/2`), arbitrary ratios (`aspect-[4/3]`)                         | rendered                  |
+| `basis-*`          |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered                  |
+| `bg-*`             |          | theme colors, `transparent`, `current`, arbitrary colors, `/opacity`                              | rendered                  |
+| `text-*`           |          | `--text-*` sizes (with `/line-height`) or colors (with `/opacity`), arbitrary values              | rendered                  |
+| `border-*`         |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `border-x-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `border-y-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `border-t-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `border-r-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `border-b-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `border-l-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `border-s-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `border-e-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `border-bs-*`      |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `border-be-*`      |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `outline-*`        |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered                  |
+| `outline-offset-*` | yes      | integer px, arbitrary lengths                                                                     | rendered                  |
+| `decoration-*`     |          | colors with `/opacity`                                                                            | rendered                  |
+| `font-*`           |          | `--font-weight-*`, `--font-*` families, arbitrary weight or family                                | rendered                  |
+| `font-stretch-*`   |          | keywords (`condensed`, …), 50%–200%, arbitrary; faces and the `wdth` axis                         | rendered                  |
+| `leading-*`        |          | `--leading-*`, `none`, spacing scale, arbitrary                                                   | rendered                  |
+| `tracking-*`       | yes      | `--tracking-*`, arbitrary lengths                                                                 | rendered                  |
+| `indent-*`         | yes      | spacing scale, `px`, `--spacing-*` keys, arbitrary lengths and percentages                        | rendered                  |
+| `rounded-*`        |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-t-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-r-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-b-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-l-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-s-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-e-*`      |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-tl-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-tr-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-br-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-bl-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-ss-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-se-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-es-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `rounded-ee-*`     |          | bare, `--radius-*`, `none`, `full`, arbitrary                                                     | rendered                  |
+| `grid-cols-*`      |          | count, `none`, arbitrary track lists (`[30mm_1fr_auto]`)                                          | rendered                  |
+| `grid-rows-*`      |          | count, `none`, arbitrary track lists (`[30mm_1fr_auto]`)                                          | rendered                  |
+| `col-span-*`       |          | positive integer, `full`                                                                          | rendered                  |
+| `col-start-*`      | yes      | integer, `auto`                                                                                   | rendered                  |
+| `col-end-*`        | yes      | integer, `auto`                                                                                   | rendered                  |
+| `row-span-*`       |          | positive integer, `full`                                                                          | rendered                  |
+| `row-start-*`      | yes      | integer, `auto`                                                                                   | rendered                  |
+| `row-end-*`        | yes      | integer, `auto`                                                                                   | rendered                  |
+| `flex-*`           |          | non-negative number (`flex-1`), fraction (`flex-1/2`)                                             | rendered                  |
+| `grow-*`           |          | bare (1) or non-negative number                                                                   | rendered                  |
+| `shrink-*`         |          | bare (1) or non-negative number                                                                   | rendered                  |
+| `order-*`          | yes      | integer                                                                                           | rendered                  |
+| `opacity-*`        |          | 0–100, arbitrary fraction or percent                                                              | parsed, rendering planned |
+| `widows-*`         |          | positive integer (RentnerPDF print utility)                                                       | rendered                  |
+| `orphans-*`        |          | positive integer (RentnerPDF print utility)                                                       | rendered                  |
+| `line-clamp-*`     |          | positive integer, `none`                                                                          | rendered                  |
 
 ## Static utilities
 
@@ -499,7 +499,7 @@ What these classes do on paper where the status alone does not say it. Related c
 | `align-top`, `align-middle`, `align-bottom`                                                                                                                  | Align the content of table cells (`Cell`, or `Row` for its cells). Other elements have no line to align in.                                                                                                                                                                                                                                                                                                                                                                   |
 | `align-baseline`, `align-text-top`, `align-text-bottom`, `align-sub`, `align-super`                                                                          | Table cells align at the top; baseline alignment is planned.                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `break-before-column`, `break-after-column`, `break-inside-avoid-column`, `break-before-left`, `break-before-right`, `break-after-left`, `break-after-right` | Column breaks have no effect without a multi-column layout. `left` and `right` force a page break but add no blank page to reach a left or right page.                                                                                                                                                                                                                                                                                                                        |
-| `min-w-min`, `min-w-max`, `min-w-fit`, `max-w-min`, `min-h-fit`, `max-h-max`                                                                                 | Content-based minimum and maximum sizes behave as `auto` (`none` for `max-*`). `w-*`, `h-*` and `basis-*` with `min`, `max` and `fit` render.                                                                                                                                                                                                                                                                                                                                 |
+| `min-w-min`, `min-w-max`, `min-w-fit`, `max-w-min`, `min-h-fit`, `max-h-max`                                                                                 | The limit is the size the content has without the size classes of the box itself. As a height, `min`, `max` and `fit` all are the height of the content. For an image they are its natural size, or what follows from its other side.                                                                                                                                                                                                                                         |
 
 ## RentnerPDF print utilities
 

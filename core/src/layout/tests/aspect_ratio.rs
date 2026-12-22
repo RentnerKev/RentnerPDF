@@ -8,11 +8,11 @@ use crate::limits::Limits;
 const PATH: &str = "pages[0].children[0]";
 const CHILD: &str = "pages[0].children[0].children[0]";
 
-fn page(child: &str) -> Laid {
+pub(super) fn page(child: &str) -> Laid {
     page_of(400.0, child)
 }
 
-fn page_of(height: f32, child: &str) -> Laid {
+pub(super) fn page_of(height: f32, child: &str) -> Laid {
     let json = format!(
         r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":{height}}},"children":[{child}]}}]}}"#
     );
@@ -26,17 +26,17 @@ fn page_of(height: f32, child: &str) -> Laid {
         .unwrap_or_else(|error| panic!("layout failed: {error}"))
 }
 
-fn text(lines: usize, class: &str) -> String {
+pub(super) fn text(lines: usize, class: &str) -> String {
     let text = vec!["Line"; lines].join("\\n");
     format!(r#"{{"t":"text","text":"{text}","className":"{class}"}}"#)
 }
 
 /// An SVG of 80 × 40 px, 60 × 30 pt.
-fn picture(class: &str) -> String {
+pub(super) fn picture(class: &str) -> String {
     format!(r#"{{"t":"svg","asset":0,"className":"{class}"}}"#)
 }
 
-fn size(laid: &Laid, path: &str) -> (f32, f32) {
+pub(super) fn size(laid: &Laid, path: &str) -> (f32, f32) {
     let size = laid.tree.node(laid.node(path)).layout.size;
     (size.width, size.height)
 }

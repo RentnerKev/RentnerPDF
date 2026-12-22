@@ -464,7 +464,9 @@ impl BoxTree {
             // An item that hides its overflow has no content-based minimum
             // (CSS Grid §6.6), so `truncate` text lets a `1fr` column shrink.
             let node = self.node(i.id);
-            let minimum = if node.style.overflow == Overflow::Hidden {
+            let minimum = if node.style.overflow == Overflow::Hidden
+                && !node.style.min_size.width.is_content()
+            {
                 let item = Frame::new(&node.style, LayoutInput::new(inner));
                 let inset = item.inset.horizontal_axis_sum();
                 item.min.width.map_or(inset, |width| width.max(inset)) + margin
@@ -549,11 +551,7 @@ impl BoxTree {
                 .map_or(AvailableSpace::MaxContent, AvailableSpace::Definite),
             style.align_content,
         );
-        let height = frame.height(if frame.grows_with_content {
-            rows.used
-        } else {
-            rows.extent
-        });
+        let height = frame.height(rows.used);
         let inner_height = height - frame.inset.vertical_axis_sum();
         if frame.needs_content_height() && inner_height != rows.extent {
             rows.resolve(AvailableSpace::Definite(inner_height), style.align_content);

@@ -3,6 +3,7 @@
 
 mod aspect_ratio;
 mod block;
+mod content_limits;
 mod flex;
 mod grid;
 
@@ -453,7 +454,12 @@ impl BoxTree {
         mut input: LayoutInput,
     ) -> LayoutOutput {
         let mut frame = Frame::new(&self.node(id).style, input);
-        if frame.known.width.is_none() && input.own_sizes == OwnSizes::All {
+        // Limits that fit the available space need to know it, see
+        // `resolve_content_widths`.
+        if frame.known.width.is_none()
+            && input.own_sizes == OwnSizes::All
+            && !frame.style.has_fitting_limits()
+        {
             input.available_space.width = match frame.style.size.width {
                 Dimension::MinContent => AvailableSpace::MinContent,
                 Dimension::MaxContent => AvailableSpace::MaxContent,
@@ -474,13 +480,23 @@ impl BoxTree {
             assert!(left > 0, "the layout budget of the test is used up");
             LAYOUT_BUDGET.set(left - 1);
         }
+        if frame.style.has_content_limits() {
+            self.resolve_content_widths(id, &mut frame, input);
+        }
         if frame.style.aspect_ratio.is_some() {
             self.apply_aspect_ratio(id, &mut frame, input);
+        }
+        if input.axis != RequestedAxis::Horizontal && frame.known.height.is_some() {
+            self.resolve_content_heights(id, &mut frame, input);
+        } else if frame.style.min_size.height.is_content() {
+            // An automatic height already is the content's, and the minimum
+            // wins over a smaller maximum.
+            frame.max.height = None;
         }
         let mut output = if frame.style.display == Display::None {
             LayoutOutput::default()
         } else if matches!(self.node(id).kind, BoxKind::Table(_)) {
-            compute_table_layout(self, id, input)
+            compute_table_layout(self, id, input, frame.min, frame.max)
         } else if let Some(size) = frame.settled_size(input)
             && !matches!(self.node(id).kind, BoxKind::Image(_))
         {
@@ -516,7 +532,7 @@ impl BoxTree {
 
     fn leaf(&mut self, id: BoxId, frame: &Frame, input: LayoutInput) -> LayoutOutput {
         let size = match &mut self.nodes[id.index()].kind {
-            BoxKind::Image(image) => image.size(&frame.style, &input),
+            BoxKind::Image(image) => image.size(&frame.style, &input, frame.min, frame.max),
             BoxKind::Text(leaf_index) => {
                 let text = &mut self.texts[*leaf_index as usize];
                 let inset = frame.inset.horizontal_axis_sum();

@@ -52,8 +52,6 @@ fn status(system: &StyleSystem, class: &str) -> Status {
 enum Rendering {
     Yes,
     Planned,
-    /// Renders except for the values named.
-    Except(&'static str),
 }
 
 impl Rendering {
@@ -61,14 +59,13 @@ impl Rendering {
         match self {
             Self::Yes => "rendered".to_owned(),
             Self::Planned => "parsed, rendering planned".to_owned(),
-            Self::Except(values) => format!("rendered; {values} parsed, rendering planned"),
         }
     }
 }
 
 /// The accepted values of a functional utility, and whether it renders.
 fn describe(emit: Emit) -> (&'static str, Rendering) {
-    use Rendering::{Except, Planned, Yes};
+    use Rendering::{Planned, Yes};
     match emit {
         Emit::Padding(_) | Emit::Gap | Emit::GapX | Emit::GapY => (
             "spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths",
@@ -88,12 +85,9 @@ fn describe(emit: Emit) -> (&'static str, Rendering) {
         ),
         Emit::MinWidth | Emit::MinHeight => (
             "spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths",
-            Except("`min`, `max`, `fit`"),
+            Yes,
         ),
-        Emit::MaxWidth | Emit::MaxHeight => (
-            "like `w-*` without `auto`, plus `none`",
-            Except("`min`, `max`, `fit`"),
-        ),
+        Emit::MaxWidth | Emit::MaxHeight => ("like `w-*` without `auto`, plus `none`", Yes),
         Emit::Aspect => (
             "`--aspect-*`, fractions (`aspect-3/2`), arbitrary ratios (`aspect-[4/3]`)",
             Yes,
@@ -443,7 +437,7 @@ const NOTES: [(&[&str], &str); 17] = [
             "min-h-fit",
             "max-h-max",
         ],
-        "Content-based minimum and maximum sizes behave as `auto` (`none` for `max-*`). `w-*`, `h-*` and `basis-*` with `min`, `max` and `fit` render.",
+        "The limit is the size the content has without the size classes of the box itself. As a height, `min`, `max` and `fit` all are the height of the content. For an image they are its natural size, or what follows from its other side.",
     ),
 ];
 
@@ -475,7 +469,7 @@ fn matrix() -> String {
          RentnerPDF parses `className` with Tailwind CSS v4 semantics in Rust (D-08): units like the browser (`px` = 0.75 pt, `rem` = root font size), print units everywhere (`w-[42mm]`), arbitrary values and properties, `/opacity` and other modifiers, important (`p-4!`), negative values and \"last class wins\" per property, as with `tailwind-merge`. Theme tokens come from Tailwind's default theme, `@rentnerkev/pdf/tailwind.css` and the app theme (`themeFromCss()`, D-22).\n\n\
          Status of a class:\n\n\
          - **Rendered:** layout and paint apply it.\n\
-         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, `break-spaces`, text overflow, inline-level boxes, baseline alignment, content-based minimum and maximum sizes, column and left/right page breaks; see Notes).\n\
+         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, `break-spaces`, text overflow, inline-level boxes, baseline alignment, column and left/right page breaks; see Notes).\n\
          - **Unsupported, with advice:** a `UNSUPPORTED_CLASS` warning names an alternative; `strict` makes it an error.\n\
          - **No effect on paper:** a `NO_EFFECT` warning; never an error.\n\n",
     );

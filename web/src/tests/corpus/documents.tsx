@@ -6,6 +6,7 @@
 // corpus engine reads the corpus theme (`fixtures/themes/corpus.json`).
 import { Accessibility } from './documents/accessibility.tsx'
 import { BoxShapes } from './documents/box-shapes.tsx'
+import { ContentLimits } from './documents/content-limits.tsx'
 import { DataTable } from './documents/data-table.tsx'
 import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
@@ -49,6 +50,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'box-shapes',
         covers: 'aspect ratios of boxes, images, flex and grid items, outlines in every style with offsets, rounded corners, clips and page breaks',
         element: <BoxShapes />,
+    },
+    {
+        name: 'content-limits',
+        covers: 'minimum and maximum sizes with min, max and fit: blocks, flex rows and columns, grid items and tracks, tables, images and stretched heights',
+        element: <ContentLimits />,
     },
     {
         name: 'text-indent',

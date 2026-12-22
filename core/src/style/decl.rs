@@ -506,7 +506,6 @@ impl Decl {
     /// with the renderer.
     #[cfg(test)]
     pub(crate) fn is_rendered(&self) -> bool {
-        const CONTENT_SIZES: [Size; 3] = [Size::MinContent, Size::MaxContent, Size::FitContent];
         match self {
             Self::Opacity(_)
             // Lays out as `pre-wrap`: preserved spaces still hang.
@@ -527,11 +526,6 @@ impl Decl {
             | Self::BreakBefore(BreakBetween::Column | BreakBetween::Left | BreakBetween::Right)
             | Self::BreakAfter(BreakBetween::Column | BreakBetween::Left | BreakBetween::Right)
             | Self::BreakInside(BreakInside::AvoidColumn) => false,
-            // Content-based minimum and maximum sizes behave as `auto`.
-            Self::MinWidth(size)
-            | Self::MinHeight(size)
-            | Self::MaxWidth(size)
-            | Self::MaxHeight(size) => !CONTENT_SIZES.contains(size),
             _ => true,
         }
     }

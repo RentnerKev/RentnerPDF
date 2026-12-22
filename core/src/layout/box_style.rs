@@ -76,6 +76,11 @@ impl Dimension {
     pub fn is_auto(self) -> bool {
         self == Self::Auto
     }
+
+    /// Whether the content decides the size.
+    pub fn is_content(self) -> bool {
+        matches!(self, Self::MinContent | Self::MaxContent | Self::FitContent)
+    }
 }
 
 impl Rect<Dimension> {
@@ -148,6 +153,19 @@ impl BoxStyle {
         } else {
             self.align_self
         }
+    }
+
+    /// Whether a minimum or maximum size depends on the content.
+    pub fn has_content_limits(&self) -> bool {
+        [self.min_size, self.max_size]
+            .iter()
+            .any(|size| size.width.is_content() || size.height.is_content())
+    }
+
+    /// Whether the minimum or maximum width depends on the available space
+    /// as well as on the content.
+    pub fn has_fitting_limits(&self) -> bool {
+        self.min_size.width == Dimension::FitContent || self.max_size.width == Dimension::FitContent
     }
 
     /// Whether the item stretches only because nothing else is asked for.

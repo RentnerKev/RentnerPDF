@@ -16,7 +16,7 @@ const MODES: [&str; 8] = [
     "grid grid-cols-[auto_1fr] items-start",
 ];
 
-const SIZES: [&str; 11] = [
+const SIZES: [&str; 18] = [
     "",
     "h-full",
     "w-1/2",
@@ -28,6 +28,13 @@ const SIZES: [&str; 11] = [
     "aspect-3/4 w-1/2 max-h-full",
     "aspect-square min-h-1/2 p-px",
     "aspect-square overflow-hidden",
+    "min-w-fit",
+    "max-w-fit min-w-min",
+    "w-max max-w-fit",
+    "min-h-fit h-full",
+    "max-h-fit flex-1",
+    "min-w-max max-h-min p-px",
+    "aspect-video max-w-max min-h-fit",
 ];
 
 /// Lays out 50 levels of boxes that repeat `classes`, with room for some

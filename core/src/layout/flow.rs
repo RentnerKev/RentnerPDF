@@ -128,9 +128,12 @@ impl BoxTree {
         let keeps_ratio = node.style.aspect_ratio.is_some_and(|ratio| {
             node.style.size.height.is_auto() && height <= layout.size.width / ratio + EPSILON
         });
-        let definite_height = keeps_ratio
-            || !node.style.size.height.is_auto()
-            || !node.style.max_size.height.is_auto();
+        // Limits that are the content's own height never make a box shorter
+        // than its content.
+        let limited_height = !node.style.max_size.height.is_auto()
+            && !node.style.max_size.height.is_content()
+            && !node.style.min_size.height.is_content();
+        let definite_height = keeps_ratio || limited_height || !node.style.size.height.is_auto();
         let is_root = node.parent.is_none();
         let content_end = match &node.kind {
             BoxKind::Image(_) => return flow,

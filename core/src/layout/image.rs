@@ -71,7 +71,14 @@ impl ImageLeaf {
     /// The border-box size for a layout request. Sizes are border-box
     /// (Tailwind's preflight); the natural aspect ratio applies to the
     /// content box, one of the style (`aspect-*`) to the border box.
-    pub(super) fn size(&self, style: &BoxStyle, inputs: &LayoutInput) -> BoxSize<f32> {
+    /// `min` and `max` are the resolved limits of the style.
+    pub(super) fn size(
+        &self,
+        style: &BoxStyle,
+        inputs: &LayoutInput,
+        min: BoxSize<Option<f32>>,
+        max: BoxSize<Option<f32>>,
+    ) -> BoxSize<f32> {
         let parent = inputs.parent_size;
         let edges =
             style.padding.non_negative(parent.width) + style.border.non_negative(parent.width);
@@ -79,13 +86,12 @@ impl ImageLeaf {
         let content = |value: Option<f32>, inset: f32| value.map(|value| (value - inset).max(0.0));
 
         let known = inputs.known_dimensions;
-        let min_width = content(style.min_size.width.resolve(parent.width), inset.0).unwrap_or(0.0);
-        let max_width = content(style.max_size.width.resolve(parent.width), inset.0)
+        let min_width = content(min.width, inset.0).unwrap_or(0.0);
+        let max_width = content(max.width, inset.0)
             .unwrap_or(f32::INFINITY)
             .max(min_width);
-        let min_height =
-            content(style.min_size.height.resolve(parent.height), inset.1).unwrap_or(0.0);
-        let max_height = content(style.max_size.height.resolve(parent.height), inset.1)
+        let min_height = content(min.height, inset.1).unwrap_or(0.0);
+        let max_height = content(max.height, inset.1)
             .unwrap_or(f32::INFINITY)
             .max(min_height);
         let width = content(known.width, inset.0).or_else(|| {
@@ -105,14 +111,8 @@ impl ImageLeaf {
         });
 
         let (natural_width, natural_height) = self.natural;
-        let height_for = |width: f32| match style.aspect_ratio {
-            Some(ratio) => border_box(width, inset.0, 1.0 / ratio, inset.1),
-            None => width / (natural_width / natural_height),
-        };
-        let width_for = |height: f32| match style.aspect_ratio {
-            Some(ratio) => border_box(height, inset.1, ratio, inset.0),
-            None => height * (natural_width / natural_height),
-        };
+        let height_for = |width| self.height_for(width, style, inset);
+        let width_for = |height| self.width_for(height, style, inset);
         let (width, height) = match (width, height) {
             (Some(width), Some(height)) => (width, height),
             (Some(width), None) => (width, clamp(height_for(width), min_height, max_height)),
@@ -134,6 +134,44 @@ impl ImageLeaf {
         BoxSize {
             width: width + inset.0,
             height: height + inset.1,
+        }
+    }
+
+    /// The height of a content box `width` wide in the image's ratio.
+    fn height_for(&self, width: f32, style: &BoxStyle, inset: (f32, f32)) -> f32 {
+        match style.aspect_ratio {
+            Some(ratio) => border_box(width, inset.0, 1.0 / ratio, inset.1),
+            None => width / (self.natural.0 / self.natural.1),
+        }
+    }
+
+    /// The width of a content box `height` tall in the image's ratio.
+    fn width_for(&self, height: f32, style: &BoxStyle, inset: (f32, f32)) -> f32 {
+        match style.aspect_ratio {
+            Some(ratio) => border_box(height, inset.1, ratio, inset.0),
+            None => height * (self.natural.0 / self.natural.1),
+        }
+    }
+
+    /// The border-box size that `min`, `max` and `fit` stand for as limits:
+    /// on each axis the natural size, or the size that follows from the
+    /// other axis if that one is `given`.
+    pub(super) fn content_size(
+        &self,
+        style: &BoxStyle,
+        given: BoxSize<Option<f32>>,
+        inset: (f32, f32),
+    ) -> BoxSize<f32> {
+        let inner = |size: f32, inset: f32| (size - inset).max(0.0);
+        BoxSize {
+            width: inset.0
+                + given.height.map_or(self.natural.0, |height| {
+                    self.width_for(inner(height, inset.1), style, inset)
+                }),
+            height: inset.1
+                + given.width.map_or(self.natural.1, |width| {
+                    self.height_for(inner(width, inset.0), style, inset)
+                }),
         }
     }
 

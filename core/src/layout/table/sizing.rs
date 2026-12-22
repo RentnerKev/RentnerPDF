@@ -40,11 +40,14 @@ use crate::layout::tree::{BoxId, BoxKind, BoxTree};
 use crate::style::ColumnWidth;
 use crate::table::CellPlace;
 
-/// Measures or places a table on the box tree.
+/// Measures or places a table on the box tree; `min_size` and `max_size`
+/// are the resolved limits of its style.
 pub(in crate::layout) fn compute_table_layout(
     tree: &mut BoxTree,
     id: BoxId,
     inputs: LayoutInput,
+    min_size: Size<Option<f32>>,
+    max_size: Size<Option<f32>>,
 ) -> LayoutOutput {
     // The table's structure moves out while its cells are laid out, so the
     // tree can be borrowed mutably; nothing below reads this table's kind.
@@ -53,7 +56,8 @@ pub(in crate::layout) fn compute_table_layout(
         tree.node_mut(id).kind = kind;
         return LayoutOutput::default();
     };
-    let output = Layout::new(tree, id, inputs).run(tree, &mut table, inputs);
+    let layout = Layout::new(tree, id, inputs, min_size, max_size);
+    let output = layout.run(tree, &mut table, inputs);
     tree.node_mut(id).kind = BoxKind::Table(table);
     output
 }
@@ -89,7 +93,13 @@ struct Layout {
 }
 
 impl Layout {
-    fn new(tree: &BoxTree, id: BoxId, inputs: LayoutInput) -> Self {
+    fn new(
+        tree: &BoxTree,
+        id: BoxId,
+        inputs: LayoutInput,
+        min_size: Size<Option<f32>>,
+        max_size: Size<Option<f32>>,
+    ) -> Self {
         let node = tree.node(id);
         let style = &node.style;
         let parent_width = inputs.parent_size.width;
@@ -104,8 +114,8 @@ impl Layout {
                     .flatten(),
                 height: style.size.height.resolve(inputs.parent_size.height),
             },
-            min_size: style.min_size.resolve(inputs.parent_size),
-            max_size: style.max_size.resolve(inputs.parent_size),
+            min_size,
+            max_size,
             column_gap: style
                 .gap
                 .width

@@ -253,7 +253,10 @@ impl BoxTree {
             }
             let properties = Rc::clone(&node.style);
             let replaced = matches!(node.kind, BoxKind::Image(_));
-            let bounds = Frame::new(&properties, LayoutInput::new(parent));
+            let mut bounds = Frame::new(&properties, LayoutInput::new(parent));
+            if properties.has_content_limits() {
+                self.resolve_content_widths(child, &mut bounds, LayoutInput::new(parent));
+            }
             let inset = if axes.row {
                 bounds.inset.horizontal_axis_sum()
             } else {
@@ -294,6 +297,9 @@ impl BoxTree {
                         .height
                         .map(|height| (height - margins[2] - margins[3]).max(0.0));
                 }
+            }
+            if !axes.row {
+                self.resolve_content_heights(child, &mut bounds, query);
             }
             let mut natural_height = None;
             let basis = basis

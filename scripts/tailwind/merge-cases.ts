@@ -67,6 +67,10 @@ export const mergeCases: readonly MergeCase[] = [
     { name: 'alignment', input: 'items-start items-center' },
     { name: 'gap all after axis', input: 'gap-x-4 gap-2' },
     { name: 'gap axis after all', input: 'gap-2 gap-x-4' },
+    {
+        name: 'content limits',
+        input: 'min-w-0 min-w-fit max-w-md max-w-max min-h-min min-h-4 max-h-fit',
+    },
     { name: 'indent sign', input: 'indent-4 -indent-4 indent-[10%]' },
     { name: 'tracking sign', input: 'tracking-wide -tracking-wide' },
     { name: 'logical after physical', input: 'pl-2 ps-4' },

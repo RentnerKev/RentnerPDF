@@ -1,0 +1,361 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Content limits",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[10mm] text-[7pt]",
+            "children": [
+                {
+                    "t": "view",
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Blocks",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-3",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex-1 bg-gray-100",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "max-w-min",
+                                            "className": "border border-teal-600 bg-teal-100 px-1 max-w-min"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "max-w-fit",
+                                            "className": "border border-teal-600 bg-teal-100 px-1 max-w-fit"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "max-w-max",
+                                            "className": "border border-teal-600 bg-teal-100 px-1 max-w-max"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "max-w-full",
+                                            "className": "border border-teal-600 bg-teal-100 px-1 max-w-full"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex-1 bg-gray-100",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "w-4 min-w-min",
+                                            "className": "border border-teal-600 bg-teal-100 px-1 w-4 min-w-min"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "w-4 min-w-fit",
+                                            "className": "border border-teal-600 bg-teal-100 px-1 w-4 min-w-fit"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "w-4 min-w-max",
+                                            "className": "border border-teal-600 bg-teal-100 px-1 w-4 min-w-max"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "w-1/2 min-w-0",
+                                            "className": "border border-teal-600 bg-teal-100 px-1 w-1/2 min-w-0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Flex rows",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2 bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "border border-teal-600 bg-teal-100 px-1 flex-1 max-w-fit",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "flex-1 max-w-fit"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "border border-teal-600 bg-teal-100 px-1 flex-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "border border-teal-600 bg-teal-100 px-1 flex-1 max-w-min",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "flex-1 max-w-min"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "mt-1 flex w-40 flex-row gap-2 bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "border border-teal-600 bg-teal-100 px-1 shrink min-w-max",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "shrink min-w-max"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "border border-teal-600 bg-teal-100 px-1 shrink min-w-0",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "shrink min-w-0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Flex columns and stretched heights",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex h-24 flex-row gap-2 bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex h-24 w-28 flex-col gap-1 bg-gray-200",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "border border-teal-600 bg-teal-100 px-1 flex-1 max-h-fit",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "flex-1 max-h-fit"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "border border-teal-600 bg-teal-100 px-1 flex-1",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "flex-1"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "border border-teal-600 bg-teal-100 px-1 w-24",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "w-24"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "border border-teal-600 bg-teal-100 px-1 w-24 max-h-fit",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "w-24 max-h-fit"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "border border-teal-600 bg-teal-100 px-1 h-2 w-24 min-h-fit",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "h-2 w-24 min-h-fit"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Grid",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-[auto_1fr_1fr] gap-2 bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "border border-teal-600 bg-teal-100 px-1 min-w-max",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "min-w-max"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "border border-teal-600 bg-teal-100 px-1 max-w-fit",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "max-w-fit"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "border border-teal-600 bg-teal-100 px-1 max-w-min max-h-fit",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "max-w-min max-h-fit"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Tables",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "table",
+                                    "className": "max-w-fit border border-teal-600",
+                                    "children": [
+                                        {
+                                            "t": "row",
+                                            "children": [
+                                                {
+                                                    "t": "cell",
+                                                    "className": "px-1",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "max-w-fit"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "t": "cell",
+                                                    "className": "px-1",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "second column"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Images: natural size, w-48 max-w-fit, w-4 min-w-min, h-8 w-48 max-w-max",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row items-start gap-3",
+                            "children": [
+                                {
+                                    "t": "image",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "image",
+                                    "className": "w-48 max-w-fit",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "image",
+                                    "className": "w-4 min-w-min",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "image",
+                                    "className": "h-8 w-48 max-w-max",
+                                    "asset": 0
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

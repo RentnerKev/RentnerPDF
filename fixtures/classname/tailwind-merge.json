@@ -283,6 +283,12 @@
             "mergedWithConfig": "gap-2 gap-x-4"
         },
         {
+            "name": "content limits",
+            "input": "min-w-0 min-w-fit max-w-md max-w-max min-h-min min-h-4 max-h-fit",
+            "merged": "min-w-fit max-w-max min-h-4 max-h-fit",
+            "mergedWithConfig": "min-w-fit max-w-max min-h-4 max-h-fit"
+        },
+        {
             "name": "indent sign",
             "input": "indent-4 -indent-4 indent-[10%]",
             "merged": "indent-[10%]",
