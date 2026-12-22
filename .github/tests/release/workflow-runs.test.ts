@@ -236,9 +236,10 @@ describe('the workflows of the release commit', () => {
             { requestTime },
         )
         expect(slow.error?.message).toContain('did not finish')
-        // A request can pass the limit; one more then reads the final state.
+        // Only the last request can pass the limit.
+        expect(slow.waited).toBeGreaterThanOrEqual(workflowWaitMilliseconds)
         expect(slow.waited).toBeLessThanOrEqual(
-            workflowWaitMilliseconds + 2 * requestTime,
+            workflowWaitMilliseconds + requestTime,
         )
         const missing = await gate(() => answer([ci(), rendering()]), {
             requestTime,
@@ -247,7 +248,7 @@ describe('the workflows of the release commit', () => {
         expect(missing.waited).toBeLessThan(
             missingRunGraceMilliseconds +
                 workflowPollMilliseconds +
-                2 * requestTime,
+                requestTime,
         )
     })
 

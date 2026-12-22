@@ -163,20 +163,23 @@ export async function requireSuccessfulWorkflows(
     let progress = ''
     /* eslint-disable no-await-in-loop -- Each poll depends on the preceding answer. */
     while (true) {
-        const waited = operations.now() - start
-        const expired = waited >= limit
         let runs: WorkflowRun[] | undefined
+        let failure: unknown
         try {
             runs = readRuns(operations.page)
             failures = 0
         } catch (error) {
+            failure = error
             failures++
-            if (expired || failures >= maximumReadFailures)
-                throw new Error(
-                    `The workflow runs of the release commit ${release.commit} could not be read. Re-run the failed jobs of this release run.`,
-                    { cause: error },
-                )
         }
+        // Slow requests count towards the limits.
+        const waited = operations.now() - start
+        const expired = waited >= limit
+        if (!runs && (expired || failures >= maximumReadFailures))
+            throw new Error(
+                `The workflow runs of the release commit ${release.commit} could not be read. Re-run the failed jobs of this release run.`,
+                { cause: failure },
+            )
         if (runs) {
             const states = workflowStates(runs, release)
             if (states.every(({ verdict }) => verdict === 'passed')) {
@@ -210,8 +213,9 @@ export async function requireSuccessfulWorkflows(
             if (current !== progress) operations.log(`Waiting for\n${current}`)
             progress = current
         }
-        const remaining = Math.max(0, limit - (operations.now() - start))
-        await operations.pause(Math.min(workflowPollMilliseconds, remaining))
+        await operations.pause(
+            Math.min(workflowPollMilliseconds, limit - waited),
+        )
     }
     /* eslint-enable no-await-in-loop */
 }
