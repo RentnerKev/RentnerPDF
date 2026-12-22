@@ -35,7 +35,10 @@ struct MeasurementCache {
     entries: Vec<(LayoutInput, LayoutOutput)>,
 }
 
-/// Measurements a box keeps, and the most it gets where
+/// Measurements a box keeps.
+const KEPT_MEASUREMENTS: usize = 8;
+
+/// Measurements a box keeps, and the most it gets, where
 /// [`BoxTree::limits_measurements`] is set.
 ///
 /// A box with an aspect ratio or a limit that depends on its content
@@ -62,8 +65,8 @@ impl MeasurementCache {
             .map(|(_, output)| output.clone())
     }
 
-    fn store(&mut self, input: LayoutInput, output: &LayoutOutput) {
-        if self.entries.len() == MAX_MEASUREMENTS {
+    fn store(&mut self, input: LayoutInput, output: &LayoutOutput, kept: usize) {
+        if self.entries.len() == kept {
             self.entries.remove(0);
         }
         self.entries.push((input, output.clone()));
@@ -486,7 +489,7 @@ impl BoxTree {
         // `resolve_content_widths`.
         if frame.known.width.is_none()
             && input.own_sizes == OwnSizes::All
-            && !frame.style.has_fitting_limits()
+            && !(self.limits_measurements && frame.style.has_fitting_limits())
         {
             input.available_space.width = match frame.style.size.width {
                 Dimension::MinContent => AvailableSpace::MinContent,
@@ -524,23 +527,8 @@ impl BoxTree {
             LAYOUT_BUDGET.set(left - 1);
         }
         let replaced = matches!(self.node(id).kind, BoxKind::Image(_));
-        if frame.style.has_content_limits() {
-            self.resolve_content_widths(id, &mut frame, input);
-            if replaced {
-                self.resolve_content_heights(id, &mut frame, input);
-            }
-        }
-        if frame.style.aspect_ratio.is_some() {
-            self.apply_aspect_ratio(id, &mut frame, input);
-        }
-        if replaced {
-            // Done above: the width of an image depends on its height.
-        } else if input.axis != RequestedAxis::Horizontal && frame.known.height.is_some() {
-            self.resolve_content_heights(id, &mut frame, input);
-        } else if frame.style.min_size.height.is_content() {
-            // An automatic height already is the content's, and the minimum
-            // wins over a smaller maximum.
-            frame.max.height = None;
+        if self.limits_measurements {
+            self.apply_measured_sizes(id, &mut frame, input);
         }
         let mut output = if frame.style.display == Display::None {
             LayoutOutput::default()
@@ -574,9 +562,39 @@ impl BoxTree {
                 self.position_descendants(id, std::mem::take(&mut output.oof_candidates));
             }
         } else if let Some(cache) = self.caches.get_mut(id.index()) {
-            cache.store(input, &output);
+            let kept = if self.limits_measurements {
+                MAX_MEASUREMENTS
+            } else {
+                KEPT_MEASUREMENTS
+            };
+            cache.store(input, &output, kept);
         }
         output
+    }
+
+    /// Fills in the sizes of `frame` that take measuring the content of box
+    /// `id` first: limits like `min-h-fit` and those from an aspect ratio.
+    #[inline(never)]
+    fn apply_measured_sizes(&mut self, id: BoxId, frame: &mut Frame, input: LayoutInput) {
+        let replaced = matches!(self.node(id).kind, BoxKind::Image(_));
+        if frame.style.has_content_limits() {
+            self.resolve_content_widths(id, frame, input);
+            if replaced {
+                self.resolve_content_heights(id, frame, input);
+            }
+        }
+        if frame.style.aspect_ratio.is_some() {
+            self.apply_aspect_ratio(id, frame, input);
+        }
+        if replaced {
+            // Done above: the width of an image depends on its height.
+        } else if input.axis != RequestedAxis::Horizontal && frame.known.height.is_some() {
+            self.resolve_content_heights(id, frame, input);
+        } else if frame.style.min_size.height.is_content() {
+            // An automatic height already is the content's, and the minimum
+            // wins over a smaller maximum.
+            frame.max.height = None;
+        }
     }
 
     fn leaf(&mut self, id: BoxId, frame: &Frame, input: LayoutInput) -> LayoutOutput {

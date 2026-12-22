@@ -623,10 +623,9 @@ impl BoxTree {
         let mut rows = empty_rows();
         // Once the rows are known, such items can ask for other widths:
         // columns and rows are sized once more (CSS Grid §12.1).
-        let sized_again = items
-            .iter()
-            .any(|i| self.takes_width_from_row(i.id, style))
-            .then(|| order.clone());
+        let sized_again = (self.limits_measurements
+            && items.iter().any(|i| self.takes_width_from_row(i.id, style)))
+        .then(|| order.clone());
         order.sort_by_key(|i| i.row.span);
         let (mut height, mut baselines) = self.size_rows(&mut rows, &order, &columns, frame, 0.0);
         if let Some(items) = sized_again {
