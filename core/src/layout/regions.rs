@@ -247,7 +247,7 @@ impl BoxTree {
             relayout = true;
         }
         if relayout {
-            self.layout_region(index);
+            self.layout_region_on_page(index, facts.total());
         }
         Ok(())
     }

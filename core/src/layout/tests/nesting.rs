@@ -1,13 +1,14 @@
 //! The work of measuring nested boxes grows with their number, not with a
 //! power of their depth: every combination of layout modes and sizes that
 //! asks a box for its size several times has to find the answers again, and
-//! a box that would get too many different questions stops looking at its
-//! content.
+//! a document with too many queries stops looking at the content of the boxes
+//! that get most of them. Other documents get the exact layout.
 //!
 //! The tests count measurements instead of taking the time.
 
 use super::{Laid, lay_out, view};
-use crate::layout::sizing::{LAYOUT_BUDGET, MAX_MEASUREMENTS};
+use crate::layout::geometry::Layout;
+use crate::layout::sizing::{BOX_QUERIES, DOCUMENT_QUERIES, LAYOUT_BUDGET, QUERY_LIMIT};
 
 const MODES: [&str; 13] = [
     "",
@@ -126,10 +127,32 @@ impl Random {
     }
 }
 
-/// Lays out `depth` levels of boxes that repeat `classes` and checks that
-/// it takes no more than twice the measurements that a box may get, for
-/// each of them. Work that doubles with every other level takes more than a
-/// thousand times that.
+/// The document of `page` in the box around the levels.
+fn document(content: &[String], footer: &str) -> String {
+    let page = view("relative h-[300pt] w-[150pt]", content);
+    format!(
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":400}},"children":[{page}]{footer}}}]}}"#
+    )
+}
+
+/// Lays out `json` with `queries` exact queries next to those for each box.
+fn lay_out_with(json: &str, queries: usize) -> Laid {
+    let limit = QUERY_LIMIT.replace(queries);
+    let laid = lay_out(json);
+    QUERY_LIMIT.set(limit);
+    laid
+}
+
+/// The layout of every box of `json`, in tree order.
+fn layouts(json: &str, queries: usize) -> Vec<Layout> {
+    let laid = lay_out_with(json, queries);
+    laid.tree.nodes.iter().map(|node| node.layout).collect()
+}
+
+/// Lays out `depth` levels of boxes that repeat `classes`, with no queries
+/// but those for each box, and checks that the boxes are measured at most
+/// twice as often as that on average. Work that doubles with every other
+/// level takes more than a thousand times that.
 fn assert_affordable(classes: &[String], depth: usize, level: Level) -> Laid {
     let text = r#"{"t":"text","text":"Some words"}"#;
     let mut boxes = 3;
@@ -158,13 +181,10 @@ fn assert_affordable(classes: &[String], depth: usize, level: Level) -> Laid {
             }
         }
     });
-    let page = view("relative h-[300pt] w-[150pt]", &[nested]);
     // Shown when the budget runs out.
     eprintln!("{level:?} {classes:?}");
-    LAYOUT_BUDGET.set(2 * MAX_MEASUREMENTS * boxes);
-    let laid = lay_out(&format!(
-        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":400}},"children":[{page}]}}]}}"#
-    ));
+    LAYOUT_BUDGET.set(2 * BOX_QUERIES * boxes);
+    let laid = lay_out_with(&document(&[nested], ""), 0);
     LAYOUT_BUDGET.set(usize::MAX);
     for node in &laid.tree.nodes {
         let (location, size) = (node.layout.location, node.layout.size);
@@ -255,6 +275,89 @@ fn random_combinations_of_classes() {
         // Tables add two levels each to the document.
         let depth = if level == Level::InTable { 28 } else { 50 };
         assert_affordable(&classes, depth, level);
+    }
+}
+
+/// Levels that ask for the size of a child hundreds of times, as `depth`,
+/// the class of every level and what is before and after the level inside.
+fn demanding_levels() -> [String; 4] {
+    let text = || r#"{"t":"text","text":"Some words"}"#.to_owned();
+    let sized = |class| view(class, &[text()]);
+    let nested = |depth, class: &str, before: &[String], after: &[String]| {
+        (0..depth).fold(text(), |child, _| {
+            view(class, &[before, &[child], after].concat())
+        })
+    };
+    let column = "flex flex-col items-start max-h-full min-h-0";
+    [
+        nested(
+            9,
+            "flex flex-col flex-wrap w-min h-3/4 border grow",
+            &[sized("h-1/2")],
+            &[view("flex h-full", &[sized(""), sized("")])],
+        ),
+        nested(
+            11,
+            "flex flex-col flex-wrap min-h-full p-2 m-1 border",
+            &[sized("flex-1 h-full")],
+            &[sized("grow w-1/2 min-h-1/2")],
+        ),
+        nested(12, column, &[], &[sized(column), sized(column)]),
+        nested(
+            14,
+            "flex flex-col flex-wrap border p-2 m-1 flex-auto",
+            &[text(), sized("w-1/2 h-full")],
+            &[text(), sized("w-1/2 h-full")],
+        ),
+    ]
+}
+
+#[test]
+fn affordable_layouts_are_exact() {
+    let mut limited = 0;
+    for (index, levels) in demanding_levels().into_iter().enumerate() {
+        let json = document(&[levels], "");
+        let exact = layouts(&json, usize::MAX);
+        assert!(layouts(&json, DOCUMENT_QUERIES) == exact, "case {index}");
+        limited += usize::from(layouts(&json, 0) != exact);
+    }
+    assert!(limited > 0, "the queries for each box are enough");
+}
+
+/// A footer with page numbers is laid out for each page.
+#[test]
+fn footers_share_the_queries_of_the_document() {
+    let [levels, ..] = demanding_levels();
+    let number = r#"{"t":"text","text":[{"t":"pageNumber"}]}"#;
+    let footer = format!(
+        r#","footer":{}"#,
+        view("relative h-[100pt] w-[150pt]", &[levels, number.to_owned()])
+    );
+    let breaks = vec![view("break-before-page h-4", &[]); 12];
+    let json = document(&breaks, &footer).replace("h-[300pt]", "");
+    let exact = layouts(&json, usize::MAX);
+    assert!(layouts(&json, DOCUMENT_QUERIES) == exact);
+    // One layout for each page, and those before the pages are known.
+    let laid = lay_out(&json);
+    assert_eq!(laid.page_count(), 12);
+    LAYOUT_BUDGET.set(2 * BOX_QUERIES * exact.len() * (laid.page_count() + 2));
+    layouts(&json, 0);
+    LAYOUT_BUDGET.set(usize::MAX);
+}
+
+/// A box can have only answers for the other axis when its measurements are
+/// used up. It is measured once more then.
+#[test]
+fn boxes_with_content_never_count_as_empty() {
+    for class in [
+        "grid grid-cols-2 w-full min-w-min",
+        "grid grid-cols-2 h-full w-1/2 min-w-min",
+    ] {
+        let laid = assert_affordable(&[class.to_owned()], DEEPEST, Level::Alone);
+        for node in &laid.tree.nodes {
+            let size = node.layout.size;
+            assert!(size.width > 0.0 && size.height > 0.0, "{class}: {size:?}");
+        }
     }
 }
 
