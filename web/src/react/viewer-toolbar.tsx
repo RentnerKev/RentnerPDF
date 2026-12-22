@@ -1,22 +1,11 @@
 /** @jsxImportSource react */
-import { memo, type ReactElement } from 'react'
+import { memo, useMemo, type ReactElement } from 'react'
 import type {
     PdfViewerToolbarSelectProps,
     ViewerToolbarProps,
 } from './Types/viewer.ts'
 import { targetValue } from './viewer-commands.ts'
 import { viewerButtons, withTooltip } from './viewer-tooltip.tsx'
-
-const pageModes = [
-    { value: 'single', label: 'Single page' },
-    { value: 'spread', label: 'Two-page spread' },
-] as const
-
-const themes = [
-    { value: 'auto', label: 'Auto' },
-    { value: 'light', label: 'Light' },
-    { value: 'dark', label: 'Dark' },
-] as const
 
 export const ViewerToolbar = memo(function ViewerToolbar({
     state,
@@ -26,7 +15,26 @@ export const ViewerToolbar = memo(function ViewerToolbar({
     Select,
 }: ViewerToolbarProps): ReactElement | null {
     const { toolbar, pageCount, search, filesBusy, isFullscreen } = state
+    const { text } = part
     const empty = pageCount === 0
+    // An application's select gets the same options until they change.
+    const [pageModes, themes] = useMemo(
+        () => [
+            [
+                { value: 'single', label: text('singlePage', 'Single page') },
+                {
+                    value: 'spread',
+                    label: text('pageSpread', 'Two-page spread'),
+                },
+            ],
+            [
+                { value: 'auto', label: text('themeAuto', 'Auto') },
+                { value: 'light', label: text('themeLight', 'Light') },
+                { value: 'dark', label: text('themeDark', 'Dark') },
+            ],
+        ],
+        [text],
+    )
     const button = viewerButtons(
         part,
         isFullscreen
@@ -115,6 +123,9 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                 !state.canFullscreen,
                 handler.handleFullscreen,
                 isFullscreen ? 'Exit fullscreen' : 'Fullscreen',
+                false,
+                undefined,
+                isFullscreen ? 'exitFullscreenButton' : 'fullscreenButton',
             ),
     ]
     const hasTools =
@@ -122,11 +133,15 @@ export const ViewerToolbar = memo(function ViewerToolbar({
     if (!toolbar.navigation && !toolbar.zoom && !hasTools) return null
 
     return (
-        <div role="group" aria-label="PDF toolbar" {...part('toolbar')}>
+        <div
+            role="group"
+            aria-label={text('toolbar', 'PDF toolbar')}
+            {...part('toolbar')}
+        >
             {toolbar.navigation && (
                 <div
                     role="group"
-                    aria-label="Page navigation"
+                    aria-label={text('navigation', 'Page navigation')}
                     {...part('group', 'navigation')}
                 >
                     {button(
@@ -143,7 +158,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                         form=""
                         inputMode="numeric"
                         autoComplete="off"
-                        aria-label="Page number"
+                        aria-label={text('pageInput', 'Page number')}
                         {...part('input', 'pageInput')}
                         value={state.pageEntry}
                         disabled={empty}
@@ -151,7 +166,9 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                         onBlur={handler.handlePageCommit}
                         onKeyDown={handler.handlePageKey}
                     />
-                    <span {...part('pageCount')}>of {pageCount || '–'}</span>
+                    <span {...part('pageCount')}>
+                        {text('pageCount', `of ${pageCount || '–'}`, pageCount)}
+                    </span>
                     {button(
                         'nextPageButton',
                         'Next page',
@@ -164,7 +181,11 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                 </div>
             )}
             {toolbar.zoom && (
-                <div role="group" aria-label="Zoom" {...part('group', 'zoom')}>
+                <div
+                    role="group"
+                    aria-label={text('zoom', 'Zoom')}
+                    {...part('group', 'zoom')}
+                >
                     {button(
                         'zoomOutButton',
                         'Zoom out',
@@ -174,7 +195,10 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                         '−',
                         true,
                     )}
-                    <output aria-label="Zoom level" {...part('zoomLevel')}>
+                    <output
+                        aria-label={text('zoomLevel', 'Zoom level')}
+                        {...part('zoomLevel')}
+                    >
                         {state.zoomLabel}
                     </output>
                     {button(
@@ -191,14 +215,14 @@ export const ViewerToolbar = memo(function ViewerToolbar({
             {hasTools && (
                 <div
                     role="group"
-                    aria-label="PDF tools"
+                    aria-label={text('tools', 'PDF tools')}
                     {...part('group', 'tools')}
                 >
                     {toolButtons}
                     {toolbar.pageMode &&
                         select({
                             part: 'pageModeSelect',
-                            label: 'Page layout',
+                            label: text('pageModeSelect', 'Page layout'),
                             options: pageModes,
                             value: state.pageMode,
                             onValueChange: handler.handlePageMode,
@@ -206,7 +230,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                     {toolbar.theme &&
                         select({
                             part: 'themeSelect',
-                            label: 'Theme',
+                            label: text('themeSelect', 'Theme'),
                             options: themes,
                             value: state.theme,
                             onValueChange: handler.handleTheme,

@@ -4,6 +4,7 @@ import { downloadBlob } from '../../../viewer-files.ts'
 import {
     findingGroups,
     reportNameOf,
+    uncheckedPart,
     validationDetails,
     validationVerdict,
 } from '../invoice-validation.ts'
@@ -22,13 +23,14 @@ interface ViewNode {
 }
 
 export function useInvoiceValidationLogic({
+    part: { text },
     validation,
     view,
     headingIds,
     onError,
 }: Pick<
     InvoiceValidationProps,
-    'validation' | 'view' | 'headingIds' | 'onError'
+    'part' | 'validation' | 'view' | 'headingIds' | 'onError'
 >): InvoiceValidationLogicResult {
     const headingId = useId()
     const result = validation.status === 'ready' ? validation.result : undefined
@@ -36,19 +38,21 @@ export function useInvoiceValidationLogic({
         result?.status === 'valid' || result?.status === 'invalid'
             ? result
             : undefined
-    const { verdict, summary } = validationVerdict(validation)
+    const { verdict, summary } = validationVerdict(text, validation)
     // A list of up to 1,000 findings is grouped once per result.
     const groups = useMemo(
-        () => (report ? findingGroups(report, view, headingIds) : none),
-        [report, view, headingIds],
+        () => (report ? findingGroups(text, report, view, headingIds) : none),
+        [text, report, view, headingIds],
     )
     const details = useMemo(
-        () => (result ? validationDetails(result) : none),
-        [result],
+        () => (result ? validationDetails(text, result) : none),
+        [text, result],
     )
     const unchecked = useMemo(
-        () => report?.unchecked.map(({ message }) => message) ?? none,
-        [report],
+        () =>
+            report?.unchecked.map((entry) => uncheckedPart(text, entry)) ??
+            none,
+        [text, report],
     )
 
     const handleShowSection = useCallback(

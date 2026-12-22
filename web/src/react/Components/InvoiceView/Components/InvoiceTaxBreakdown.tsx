@@ -13,20 +13,21 @@ export function InvoiceTaxBreakdown({
     readonly rows: readonly InvoiceTaxRow[]
     readonly headingId: string
 }): ReactElement {
+    const { text } = part
     const amount = part('invoiceAmount')
     return (
         <table {...part('invoiceTable')} aria-labelledby={headingId}>
             <thead>
                 <tr>
-                    <th scope="col">Category</th>
+                    <th scope="col">{text('taxCategory', 'Category')}</th>
                     <th scope="col" {...amount}>
-                        Rate
+                        {text('rate', 'Rate')}
                     </th>
                     <th scope="col" {...amount}>
-                        Taxable amount
+                        {text('taxableAmount', 'Taxable amount')}
                     </th>
                     <th scope="col" {...amount}>
-                        VAT amount
+                        {text('taxAmount', 'VAT amount')}
                     </th>
                 </tr>
             </thead>

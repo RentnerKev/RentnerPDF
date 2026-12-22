@@ -2,35 +2,36 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
 import type { PdfTextRun, PdfViewerDocument } from '../../../../viewer/core.ts'
 import { emptyAnnotations } from '../../../Hooks/useViewerAnnotations.ts'
+import type { ViewerText } from '../../../Types/viewer-language.ts'
 import type {
     InvoiceComparison,
     InvoiceComparisonLogicResult,
+    InvoiceComparisonProps,
     InvoiceComparisonState,
     InvoiceComparisonStatus,
     InvoiceJump,
-    InvoicePages,
 } from '../Types/invoice-comparison.ts'
 
 const reading: InvoiceComparisonState = { status: 'reading' }
 
-const counted: readonly (readonly [InvoiceComparisonStatus, string])[] = [
-    ['different', 'different'],
-    ['unclear', 'not comparable'],
-    ['missing', 'not found'],
-    ['match', 'matching'],
-]
-
 /** How many values have each status, such as `1 different, 9 matching`. */
-const summaryOf = ({ fields }: InvoiceComparison): string =>
-    counted
-        .map(([status, name]) => {
-            const count = fields.filter(
-                (field) => field.status === status,
-            ).length
-            return count ? `${count} ${name}` : ''
-        })
+function summaryOf(text: ViewerText, { fields }: InvoiceComparison): string {
+    const count = (status: InvoiceComparisonStatus) =>
+        fields.filter((field) => field.status === status).length
+    const different = count('different')
+    const unclear = count('unclear')
+    const missing = count('missing')
+    const matching = count('match')
+    return [
+        different &&
+            text('differentValues', `${different} different`, different),
+        unclear && text('unclearValues', `${unclear} not comparable`, unclear),
+        missing && text('missingValues', `${missing} not found`, missing),
+        matching && text('matchingValues', `${matching} matching`, matching),
+    ]
         .filter(Boolean)
         .join(', ')
+}
 
 /**
  * The text runs of every page, one page at a time behind the visible ones.
@@ -61,10 +62,14 @@ async function readPages(
     return pages
 }
 
-export function useInvoiceComparisonLogic(
-    invoice: XmlInvoice,
-    { document, goToPage, onMarks, onError }: InvoicePages,
-): InvoiceComparisonLogicResult {
+export function useInvoiceComparisonLogic({
+    part: { text },
+    invoice,
+    pages: { document, goToPage, onMarks, onError },
+}: Pick<
+    InvoiceComparisonProps,
+    'part' | 'invoice' | 'pages'
+>): InvoiceComparisonLogicResult {
     const headingId = useId()
     const [result, setResult] = useState<{
         readonly document: PdfViewerDocument
@@ -92,14 +97,12 @@ export function useInvoiceComparisonLogic(
                     import('../invoice-comparison.ts'),
                 ])
                 if (signal.aborted) return
-                const compared = comparePageRuns(invoice, pages)
                 setResult({
                     document,
                     invoice,
                     comparison: {
                         status: 'ready',
-                        result: compared,
-                        summary: summaryOf(compared),
+                        result: comparePageRuns(invoice, pages),
                     },
                 })
             } catch (error) {
@@ -127,5 +130,18 @@ export function useInvoiceComparisonLogic(
         [goToPage],
     )
 
-    return { state: { comparison, headingId }, handler: { handleJump } }
+    const summary =
+        comparison.status === 'ready'
+            ? summaryOf(text, comparison.result)
+            : comparison.status === 'reading'
+              ? text('comparisonReading', 'Reading the text of the pages…')
+              : text(
+                    'comparisonFailed',
+                    'Could not read the text of the pages.',
+                )
+
+    return {
+        state: { comparison, summary, headingId },
+        handler: { handleJump },
+    }
 }

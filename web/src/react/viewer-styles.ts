@@ -3,6 +3,7 @@ import type {
     PdfViewerPart,
     PdfViewerProps,
 } from './Types/viewer.ts'
+import { viewerText } from './viewer-text.ts'
 
 export interface ViewerPartProps {
     readonly 'data-pdf-part': string
@@ -14,6 +15,7 @@ export function viewerParts(
     classNames?: PdfViewerClassNames,
     className?: string,
     tooltip?: PdfViewerProps['tooltip'],
+    language?: PdfViewerProps['language'],
 ) {
     const cache = new Map<string, ViewerPartProps>()
     function part(...keys: PdfViewerPart[]): ViewerPartProps {
@@ -36,6 +38,10 @@ export function viewerParts(
     }
     // The toolbar and page links share this per-viewer presentation hook.
     part.tooltip = tooltip
+    // Every component has its part, and so the texts of the viewer.
+    part.text = viewerText(language)
+    // The `lang` of what stays English in a viewer of a certain language.
+    part.english = language?.locale ? 'en' : undefined
     return part
 }
 

@@ -8,7 +8,7 @@ An existing PDF and two e-invoices in the viewer, and an invoice editor whose pa
 | `/editor`       | `PdfPreview` with pages from the server, no WebAssembly in the browser            | [`render-on-server.ts`](src/pdf/render-on-server.ts), [`api/invoice-preview/route.ts`](src/app/api/invoice-preview/route.ts) |
 | `/editor/local` | The same editor with the WebAssembly engine in a Web Worker                       | [`render-in-browser.ts`](src/pdf/render-in-browser.ts)                                                                       |
 | `/e-invoice`    | `PdfViewer` opens `public/invoice.pdf`, a Factur-X invoice, with its invoice data | [`features/invoice-viewer`](src/features/invoice-viewer/index.tsx)                                                           |
-| `/xrechnung`    | The same viewer with `public/xrechnung.xml`, an XRechnung without a PDF           | [`app/xrechnung/page.tsx`](src/app/xrechnung/page.tsx)                                                                       |
+| `/xrechnung`    | The same viewer in German with `public/xrechnung.xml`, an XRechnung without a PDF | [`app/xrechnung/page.tsx`](src/app/xrechnung/page.tsx)                                                                       |
 
 The editor's invoice is in [`invoice-document.ts`](src/pdf/invoice-document.ts). **Download** in the toolbar of the preview exports it.
 

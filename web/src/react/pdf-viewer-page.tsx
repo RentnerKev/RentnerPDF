@@ -46,6 +46,7 @@ export const PdfViewerPage = memo(function PdfViewerPage(
     props: PdfViewerPageProps,
 ): ReactElement {
     const { state, refs } = usePdfViewerPage(props)
+    const { text } = props.part
     const { index, top, width, height, scale } = props.page
     const number = index + 1
     const swapped = props.rotation % 180 !== 0
@@ -70,7 +71,11 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                     {...props.part('pageMessage', 'error')}
                     style={status}
                 >
-                    Could not render page {number}.
+                    {text(
+                        'pageFailed',
+                        `Could not render page ${number}.`,
+                        number,
+                    )}
                 </span>
             ) : !state.painted ? (
                 <span
@@ -78,7 +83,7 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                     {...props.part('pageMessage', 'loading')}
                     style={status}
                 >
-                    Rendering PDF…
+                    {text('pageLoading', 'Rendering PDF…')}
                 </span>
             ) : null}
             <div
@@ -99,7 +104,7 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                 <canvas
                     {...props.part('canvas')}
                     ref={refs.canvas}
-                    aria-label={`Page ${number}`}
+                    aria-label={text('page', `Page ${number}`, number)}
                     aria-hidden={!state.painted}
                     role="img"
                     width={0}

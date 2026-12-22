@@ -2,6 +2,7 @@
 
 export { PdfViewer as default, PdfViewer } from './react/pdf-viewer.tsx'
 export { PdfViewerProvider } from './react/pdf-viewer-provider.tsx'
+export { viewerGerman } from './react/viewer-german.ts'
 export type {
     PdfViewerProps,
     PdfViewerProviderProps,
@@ -15,6 +16,11 @@ export type {
     PdfViewerToolbarSelectProps,
     PdfViewerTooltipProps,
 } from './react/Types/viewer.ts'
+export type {
+    PdfViewerCodeNames,
+    PdfViewerLanguage,
+    PdfViewerTexts,
+} from './react/Types/viewer-language.ts'
 export { openPdf, PdfPasswordError } from './viewer/core.ts'
 export type {
     OpenPdfOptions,

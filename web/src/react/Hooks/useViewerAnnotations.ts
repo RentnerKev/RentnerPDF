@@ -11,6 +11,7 @@ import type {
     ViewerAnnotationTools,
     ViewerPageNavigation,
 } from '../Types/viewer.ts'
+import type { ViewerMessage } from '../Types/viewer-language.ts'
 import {
     placeComment,
     sortAnnotations,
@@ -31,7 +32,7 @@ export interface ViewerAnnotations {
         /** The comment whose text gets the focus. A new object asks again. */
         readonly focused: { readonly id: number } | undefined
         /** Says what happened, for people who cannot see the pages. */
-        readonly message: string | undefined
+        readonly message: ViewerMessage | undefined
     }
     readonly handler: {
         /** Marks the selected text, or the current match of the search. */
@@ -70,9 +71,6 @@ interface AnnotationOptions {
         ((annotations: readonly PdfAnnotation[]) => void) | undefined
 }
 
-const nameOf = ({ type, pageIndex }: PdfAnnotation) =>
-    `${type === 'comment' ? 'comment' : 'highlight'} on page ${pageIndex + 1}`
-
 export function useViewerAnnotations(
     options: AnnotationOptions,
 ): ViewerAnnotations {
@@ -87,7 +85,7 @@ export function useViewerAnnotations(
     }>(initial)
     const [isPlacing, setPlacing] = useState(false)
     const [focused, setFocused] = useState<{ readonly id: number }>()
-    const [message, setMessage] = useState<string>()
+    const [message, setMessage] = useState<ViewerMessage>()
     const [marks, setMarks] = useState(emptyAnnotations)
     if (current.session !== session) {
         setCurrent(initial)
@@ -102,6 +100,10 @@ export function useViewerAnnotations(
         latest.current = { ...options, items }
     })
     const nextId = useRef(0)
+    const announce = useCallback(
+        (next: ViewerMessage) => setMessage(() => next),
+        [],
+    )
 
     const change = useCallback((next: readonly ViewerAnnotation[]) => {
         const { session: owner, onAnnotationsChange } = latest.current
@@ -133,11 +135,14 @@ export function useViewerAnnotations(
                 { type: 'comment', pageIndex, ...place, text: '' },
             ])
             setPlacing(false)
-            setMessage(`Added a comment on page ${pageIndex + 1}`)
+            const page = pageIndex + 1
+            announce((text) =>
+                text('commentAdded', `Added a comment on page ${page}`, page),
+            )
             setFocused({ id: added!.id })
             openList()
         },
-        [add],
+        [add, announce],
     )
 
     const readMarks = useCallback(async (usesMatch: boolean) => {
@@ -165,19 +170,29 @@ export function useViewerAnnotations(
             const marks = await readMarks(true)
             if (marks.length) {
                 add(marks)
-                setMessage(
-                    `Highlighted text on page ${marks
-                        .map(({ pageIndex }) => pageIndex + 1)
-                        .join(', ')}`,
+                const pages = marks
+                    .map(({ pageIndex }) => pageIndex + 1)
+                    .join(', ')
+                announce((text) =>
+                    text(
+                        'highlightAdded',
+                        `Highlighted text on page ${pages}`,
+                        pages,
+                    ),
                 )
             } else {
-                setMessage('Select text on a page or search for it first')
+                announce((text) =>
+                    text(
+                        'selectText',
+                        'Select text on a page or search for it first',
+                    ),
+                )
                 latest.current.openList()
             }
         } catch (error) {
             latest.current.onError(error)
         }
-    }, [add, readMarks])
+    }, [add, announce, readMarks])
 
     const comment = useCallback(
         async (canPlace: boolean) => {
@@ -188,7 +203,12 @@ export function useViewerAnnotations(
                     addComment(mark.pageIndex, x - 22, y - 4)
                 } else if (canPlace) {
                     setPlacing(true)
-                    setMessage('Click the place for the comment on a page')
+                    announce((text) =>
+                        text(
+                            'placeComment',
+                            'Click the place for the comment on a page',
+                        ),
+                    )
                 } else {
                     const { activePage, items: present } = latest.current
                     // Below the comments that are already at this corner.
@@ -205,7 +225,7 @@ export function useViewerAnnotations(
                 latest.current.onError(error)
             }
         },
-        [addComment, readMarks],
+        [addComment, announce, readMarks],
     )
 
     const handler = useMemo(() => {
@@ -253,11 +273,25 @@ export function useViewerAnnotations(
                 const removed = present.find((item) => item.id === id)
                 if (!removed) return
                 change(present.filter((item) => item !== removed))
-                setMessage(`Removed the ${nameOf(removed.annotation)}`)
+                const { type, pageIndex } = removed.annotation
+                const page = pageIndex + 1
+                announce((text) =>
+                    type === 'comment'
+                        ? text(
+                              'commentRemoved',
+                              `Removed the comment on page ${page}`,
+                              page,
+                          )
+                        : text(
+                              'highlightRemoved',
+                              `Removed the highlight on page ${page}`,
+                              page,
+                          ),
+                )
             },
             handleMarks: setMarks,
         }
-    }, [addComment, change, comment, highlight])
+    }, [addComment, announce, change, comment, highlight])
 
     const byPage = useMemo(() => {
         const pages = new Map<number, ViewerAnnotation[]>()

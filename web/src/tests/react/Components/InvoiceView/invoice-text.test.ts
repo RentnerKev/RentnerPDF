@@ -18,6 +18,12 @@ import {
     quantityText,
     rateText,
 } from '../../../../react/Components/InvoiceView/invoice-text.ts'
+import type { InvoiceText } from '../../../../react/Components/InvoiceView/Types/invoice-view.ts'
+import { viewerGerman } from '../../../../react/viewer-german.ts'
+import { viewerText } from '../../../../react/viewer-text.ts'
+
+const english = viewerText()
+const german = viewerText(viewerGerman)
 
 /** A value of the XML; `text` is its character data, `value` the trimmed one. */
 const value = (text: string, normalized = text.trim()): XmlInvoiceValue => ({
@@ -40,56 +46,61 @@ const quantity = (text: string, unit?: string): XmlInvoiceQuantity => ({
 
 describe('amounts', () => {
     test('take their own currency or the one of the invoice', () => {
-        expect(amountText(amount('1234.5'), 'EUR')).toEqual({
+        expect(amountText(english, amount('1234.5'), 'EUR')).toEqual({
             shown: '€1,234.50',
             original: '1234.5',
         })
-        expect(amountText(amount('38.00', 'USD'), 'EUR')).toEqual({
+        expect(amountText(english, amount('38.00', 'USD'), 'EUR')).toEqual({
             shown: '$38.00',
             original: '38.00 USD',
         })
         // Intl puts a no-break space after a currency code.
-        expect(amountText(amount('-0.015', 'CHF'), 'EUR')?.shown).toBe(
+        expect(amountText(english, amount('-0.015', 'CHF'), 'EUR')?.shown).toBe(
             '-CHF\u00a00.015',
         )
     })
 
     test('keep values that are no amount as the XML has them', () => {
-        expect(amountText(amount('1,5'), 'EUR')).toEqual({
+        expect(amountText(english, amount('1,5'), 'EUR')).toEqual({
             shown: '1,5',
             original: '1,5',
         })
-        expect(amountText(amount('7.25', 'euro'), undefined)?.shown).toBe(
-            '7.25 euro',
+        expect(
+            amountText(english, amount('7.25', 'euro'), undefined)?.shown,
+        ).toBe('7.25 euro')
+        expect(amountText(english, amount('7.25'), undefined)?.shown).toBe(
+            '7.25',
         )
-        expect(amountText(amount('7.25'), undefined)?.shown).toBe('7.25')
-        expect(amountText(amount('  '), 'EUR')).toBeUndefined()
-        expect(amountText(undefined, 'EUR')).toBeUndefined()
+        expect(amountText(english, amount('  '), 'EUR')).toBeUndefined()
+        expect(amountText(english, undefined, 'EUR')).toBeUndefined()
     })
 })
 
 test('quantities and rates keep every digit', () => {
-    expect(quantityText(quantity('12500.125', 'KGM'))).toEqual({
+    expect(quantityText(english, quantity('12500.125', 'KGM'))).toEqual({
         shown: '12,500.125 kilogram (KGM)',
         original: '12500.125 KGM',
     })
     // A unit without a name in the table is shown as its code.
-    expect(quantityText(quantity('3', 'XBX'))?.shown).toBe('3 XBX')
-    expect(quantityText(quantity('3'))?.shown).toBe('3')
-    expect(rateText(value('7.5'))).toEqual({ shown: '7.5%', original: '7.5' })
-    expect(rateText(value('n/a'))?.shown).toBe('n/a')
+    expect(quantityText(english, quantity('3', 'XBX'))?.shown).toBe('3 XBX')
+    expect(quantityText(english, quantity('3'))?.shown).toBe('3')
+    expect(rateText(english, value('7.5'))).toEqual({
+        shown: '7.5%',
+        original: '7.5',
+    })
+    expect(rateText(english, value('n/a'))?.shown).toBe('n/a')
 })
 
 test('dates of the calendar are formatted, others kept', () => {
-    expect(dateText(value('20261218', '2026-12-18'))).toEqual({
+    expect(dateText(english, value('20261218', '2026-12-18'))).toEqual({
         shown: 'Dec 18, 2026',
         original: '20261218',
     })
-    expect(dateText(value('2026-02-30'))?.shown).toBe('2026-02-30')
+    expect(dateText(english, value('2026-02-30'))?.shown).toBe('2026-02-30')
     // CII format 610 is a month.
-    expect(dateText(value('202612'))?.shown).toBe('202612')
+    expect(dateText(english, value('202612'))?.shown).toBe('202612')
     const period = (start?: string, end?: string) =>
-        periodText({
+        periodText(english, {
             line: 1,
             column: 1,
             path: '/p[1]',
@@ -121,28 +132,32 @@ test('codes have their names beside them where the view knows one', () => {
     expect(codeText(value('constructor'), documentTypes)?.shown).toBe(
         'constructor',
     )
-    expect(countryText(value('AT'))?.shown).toBe('Austria (AT)')
-    expect(countryText(value('de'))?.shown).toBe('de')
-    expect(currencyText(value('EUR'))?.shown).toBe('Euro (EUR)')
-    expect(currencyText(value('EURO'))?.shown).toBe('EURO')
+    expect(countryText(english, value('AT'))?.shown).toBe('Austria (AT)')
+    expect(countryText(english, value('de'))?.shown).toBe('de')
+    expect(currencyText(english, value('EUR'))?.shown).toBe('Euro (EUR)')
+    expect(currencyText(english, value('EURO'))?.shown).toBe('EURO')
 })
 
 test('identifiers name their scheme and IBANs come in groups', () => {
     expect(
-        identifierText({ ...value('4000001000005'), scheme: value('0088') }),
+        identifierText(english, {
+            ...value('4000001000005'),
+            scheme: value('0088'),
+        }),
     ).toEqual({
         shown: '4000001000005 (scheme 0088)',
         original: '4000001000005 0088',
     })
     expect(
         identifierText(
+            english,
             { ...value('43222612'), scheme: value('STI') },
             value('1.0'),
         )?.shown,
     ).toBe('43222612 (scheme STI 1.0)')
-    expect(identifierText({ ...value('A-1'), scheme: undefined })?.shown).toBe(
-        'A-1',
-    )
+    expect(
+        identifierText(english, { ...value('A-1'), scheme: undefined })?.shown,
+    ).toBe('A-1')
     expect(accountText(value('DE02120300000000202051'))).toEqual({
         shown: 'DE02 1203 0000 0000 2020 51',
         original: 'DE02120300000000202051',
@@ -156,4 +171,92 @@ test('values keep their original text without surrounding space', () => {
         original: 'Example',
     })
     expect(plainText(value(''))).toBeUndefined()
+})
+
+const shown = (text: InvoiceText | undefined) => text?.shown
+
+const units = (text: string, unit: string) =>
+    shown(quantityText(german, quantity(text, unit)))
+
+describe('German formats', () => {
+    test('write amounts, rates and quantities with a comma', () => {
+        expect(amountText(german, amount('1234.5'), 'EUR')).toEqual({
+            shown: '1.234,50\u00a0€',
+            // The XML stays as it is.
+            original: '1234.5',
+        })
+        expect(shown(amountText(german, amount('-0.015', 'CHF'), 'EUR'))).toBe(
+            '-0,015\u00a0CHF',
+        )
+        expect(shown(amountText(german, amount('7.25'), undefined))).toBe(
+            '7,25',
+        )
+        expect(shown(amountText(german, amount('1,5'), 'EUR'))).toBe('1,5')
+        expect(shown(rateText(german, value('19')))).toBe('19\u00a0%')
+        expect(shown(rateText(german, value('5.5')))).toBe('5,5\u00a0%')
+        expect(shown(quantityText(german, quantity('1234.5', 'KGM')))).toBe(
+            '1.234,5 Kilogramm (KGM)',
+        )
+    })
+
+    test('name units for one and for many', () => {
+        expect(units('1', 'HUR')).toBe('1 Stunde (HUR)')
+        expect(units('1.00', 'HUR')).toBe('1,00 Stunde (HUR)')
+        expect(units('0.5', 'HUR')).toBe('0,5 Stunden (HUR)')
+        expect(units('2', 'HUR')).toBe('2 Stunden (HUR)')
+        expect(units('2', 'H87')).toBe('2 Stück (H87)')
+        expect(units('2', 'XYZ')).toBe('2 XYZ')
+    })
+
+    test('write dates as in Germany', () => {
+        expect(dateText(german, value('20261224', '2026-12-24'))).toEqual({
+            shown: '24.12.2026',
+            original: '20261224',
+        })
+        const date = (text: string) => ({ ...value(text), format: undefined })
+        const period = (start?: string, end?: string) =>
+            shown(
+                periodText(german, {
+                    line: 1,
+                    column: 1,
+                    path: '/p[1]',
+                    start: start === undefined ? undefined : date(start),
+                    end: end === undefined ? undefined : date(end),
+                }),
+            )
+        expect(period('2026-11-01', '2026-11-30')).toBe(
+            '01.11.2026 – 30.11.2026',
+        )
+        expect(period('2026-11-01')).toBe('ab 01.11.2026')
+        expect(period(undefined, '2026-11-30')).toBe('bis 30.11.2026')
+    })
+
+    test('name countries, currencies and schemes', () => {
+        expect(shown(countryText(german, value('AT')))).toBe('Österreich (AT)')
+        expect(shown(currencyText(german, value('USD')))).toBe(
+            'US-Dollar (USD)',
+        )
+        expect(
+            shown(
+                identifierText(german, {
+                    ...value('4000001000005'),
+                    scheme: value('0088'),
+                }),
+            ),
+        ).toBe('4000001000005 (Schema 0088)')
+    })
+
+    test('follow the locale of a language', () => {
+        const swiss = viewerText({ ...viewerGerman, locale: 'de-CH' })
+        expect(shown(amountText(swiss, amount('1234.5'), 'CHF'))).toBe(
+            new Intl.NumberFormat('de-CH', {
+                style: 'currency',
+                currency: 'CHF',
+            }).format(1234.5),
+        )
+        // A language without its own texts still has its formats.
+        const french = viewerText({ locale: 'fr' })
+        expect(shown(rateText(french, value('5.5')))).toMatch(/^5,5\s%$/)
+        expect(shown(countryText(french, value('DE')))).toBe('Allemagne (DE)')
+    })
 })

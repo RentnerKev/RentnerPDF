@@ -1963,6 +1963,7 @@ export const renderInWorker: PreviewRender<Draft> = async (draft, options) =>
 - **Clicks:** `onElementClick` reports elements with an `id`, a `dataset` or `data-*` attributes: their `id`, their `dataset` with values as text, the page and the box. An element that continues on another page can be chosen on both. The elements are also buttons for the keyboard and screen readers. `data-*` attributes never reach the PDF.
 - **Toolbar:** `toolbar` and `sidebar` add those of the [PDF viewer](#pdf-viewer) and load on demand. Text selection, links, search, printing and downloads work as in the viewer. A download or print renders the PDF of the pages on the screen.
 - **Zoom:** without a zoom, the first page fills the width up to 100 %, with `initialScale="page-width"` at any zoom up to 400 %. `scale` and `onScaleChange` set and report it as in the [viewer](#control-the-viewer-from-your-app).
+- **Language:** `language` sets that of the texts and accessible names, as in the [viewer](#language-of-the-viewer).
 - **Form fields** appear with their values, but you cannot fill them in. A letterhead is a picture: its text cannot be selected or found.
 - **PDF instead of pages:** the component shows the PDF in an `<iframe>` when the engine has a version with another preview format, when it cannot draw a letterhead, or when the route returns a PDF.
 - **Standards:** the rules of PDF/A and PDF/UA are checked when you export the PDF, not in the preview.
@@ -2095,6 +2096,67 @@ export function ContractReader({ source }: { source: PdfSource }) {
 - A page or zoom out of bounds becomes the nearest possible one, and the callback reports it. A new document opens at `page`, or at its first page without it.
 - `searchQuery` also works with `toolbar={false}` or `search: false`, for an app with its own search field. Closing the search bar reports an empty string.
 
+#### Language of the viewer
+
+The viewer speaks English. `language={viewerGerman}` switches every text, tooltip, accessible name and message to German:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-language.tsx#viewer-german -->
+
+```tsx
+import PdfViewer, { viewerGerman, type PdfSource } from '@rentnerkev/pdf/viewer'
+
+export function DocumentViewer({
+    source,
+    locale,
+}: {
+    source: PdfSource
+    locale: 'en' | 'de'
+}) {
+    return (
+        <PdfViewer
+            source={source}
+            language={locale === 'de' ? viewerGerman : undefined}
+            className="h-full w-full"
+        />
+    )
+}
+```
+
+- `viewerGerman` also formats the amounts, quantities, rates and dates of the [invoice data](#invoice-data) as `1.234,56 €` and `24.12.2026`, and names codes, countries and currencies in German.
+- The texts come as an object that your app imports, so an app in English does not load them. The page that the server renders has them from the start.
+- The language can change at any time. The viewer keeps the open document, its page and what the reader entered.
+- `<PdfViewerProvider language={…}>` sets the language of all viewers in it. The [live preview](#live-preview) takes the same `language`.
+
+Every text has a typed key, so you can replace single ones or add a language:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-language.tsx#viewer-texts -->
+
+```tsx
+import type { PdfViewerLanguage } from '@rentnerkev/pdf/viewer'
+
+/** German, with one text of your own. */
+export const ownGerman: PdfViewerLanguage = {
+    ...viewerGerman,
+    downloadButton: 'Als PDF speichern',
+}
+
+/** English, with one text of your own. */
+export const ownEnglish: PdfViewerLanguage = { title: 'Contract' }
+
+/** A language of your own. Its other texts stay English. */
+export const french: PdfViewerLanguage = {
+    locale: 'fr',
+    nextPageButton: 'Page suivante',
+    pageCount: (count) => `sur ${count}`,
+}
+```
+
+- A text that is missing appears in English, also after an update that adds new ones. For a type error instead, annotate your object with `Required<PdfViewerLanguage>`.
+- `locale` is a BCP 47 language tag. It formats numbers and dates, and the viewer sets it as its `lang`. Use `{ ...viewerGerman, locale: 'de-CH' }` for Swiss formats. Without a `locale`, the object only replaces texts of the language around it: that of the provider, or English.
+- Keep the object outside of your component or in `useMemo()`: with a new object, the viewer renders all of its texts again.
+- In a React server component, `viewerGerman` can only be passed on. Build an object of your own from it in a client component.
+- Errors in `onError`, the [findings of the validation](#validate-invoice-xml) and the validation report stay English in every language.
+
 #### Highlights and comments
 
 The **Comments** tab of the sidebar adds highlights and comments to the pages. The printed and downloaded PDF contains them as annotations that other PDF programs show and edit, too. An export of selected pages takes those of its pages along.
@@ -2211,7 +2273,7 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 | None                                                                   | Reported                                                     |
 
 - The viewer finds the invoice file [by its name](#e-invoice-support), as `getInvoiceFile()` does.
-- The tab formats amounts, each in its own currency, quantities, rates and dates in English. It names codes beside their value, such as "Credit note (381)", "4 piece (H87)", "SEPA credit transfer (58)", "Standard rate (S)" or "Germany (DE)": document types, common UN/ECE Recommendation 20 units, payment means, VAT categories, countries and currencies. A code it does not know stays as it is.
+- The tab formats amounts, each in its own currency, quantities, rates and dates in the [language of the viewer](#language-of-the-viewer), English by default. It names codes beside their value, such as "Credit note (381)", "4 piece (H87)", "SEPA credit transfer (58)", "Standard rate (S)" or "Germany (DE)": document types, common UN/ECE Recommendation 20 units, payment means, VAT categories, countries and currencies. A code it does not know stays as it is.
 - Each formatted value has the text of the XML as its tooltip. **Show original values** shows every value as the XML has it.
 - Line items, allowances and charges, the VAT breakdown and the totals are tables. The item name of a line with more data, such as a description, identifiers or allowances, is a button that opens it below the line.
 - The sidebar is wider while the tab is open.
@@ -2281,7 +2343,7 @@ On a server, [`getInvoiceFile()`](recipes/zugferd.md#uploaded-invoices) reads th
 
 The viewer shows the invoice in place of the pages, as the [Invoice tab](#invoice-data) does and without `toolbar={{ invoice: true }}`, with its validation first. XML that holds no invoice the viewer can show, damaged XML and unsupported encodings get the same states as in the tab. **Download XML** saves the file byte for byte, named after `fileName` with `.xml`, the `File` or the URL, or else `document.xml`.
 
-Once the viewer shows the invoice, **Download PDF** beside it saves the PDF that [`renderXmlInvoice()`](recipes/zugferd.md#invoices-as-xml) renders for the file, in English like the viewer, under the name of the XML file with `.pdf`, such as `RE-2026-0042.pdf` or `document.pdf`. The PDF is a view of the XML: it names the XML file and its SHA-256 hash as the original invoice and embeds no XML, so `getInvoiceFile()` finds nothing in it. While the PDF is written, the button is disabled; another source or unmounting the viewer stops it, and errors go to `onError`.
+Once the viewer shows the invoice, **Download PDF** beside it saves the PDF that [`renderXmlInvoice()`](recipes/zugferd.md#invoices-as-xml) renders for the file, in German if the [language of the viewer](#language-of-the-viewer) is German and otherwise in English, under the name of the XML file with `.pdf`, such as `RE-2026-0042.pdf` or `document.pdf`. The PDF is a view of the XML: it names the XML file and its SHA-256 hash as the original invoice and embeds no XML, so `getInvoiceFile()` finds nothing in it. While the PDF is written, the button is disabled; another source or unmounting the viewer stops it, and errors go to `onError`.
 
 For such a source, the browser loads only the WebAssembly module of the reader, `rentnerpdf_invoice.wasm`: not the PDF engine, its WebAssembly modules or the viewer's worker. For a URL whose path ends in `.pdf`, `PdfViewer` starts the PDF engine while the request is pending, as `openPdf()` does, and stops it again if the file is XML. For any other URL, it starts the engine once the first bytes show a PDF. Under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer starts its worker only to read the XML, and another to validate it: each loads the reader without the PDF engine and ends after its work.
 

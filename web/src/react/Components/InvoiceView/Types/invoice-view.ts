@@ -44,7 +44,8 @@ export interface InvoiceLineRow {
 
 /** A document-level allowance (BG-20) or charge (BG-21). */
 export interface InvoiceAllowanceChargeRow {
-    readonly kind: 'Allowance' | 'Charge'
+    /** Tells an allowance from a charge, in the language of the viewer. */
+    readonly kind: string
     readonly reason: InvoiceText | undefined
     /** Percentage and base amount. */
     readonly basis: InvoiceText | undefined

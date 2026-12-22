@@ -16,17 +16,18 @@ export function InvoiceAllowanceCharges({
     readonly rows: readonly InvoiceAllowanceChargeRow[]
     readonly headingId: string
 }): ReactElement {
+    const { text } = part
     const amount = part('invoiceAmount')
     return (
         <table {...part('invoiceTable')} aria-labelledby={headingId}>
             <thead>
                 <tr>
-                    <th scope="col">Type</th>
-                    <th scope="col">Reason</th>
-                    <th scope="col">Basis</th>
-                    <th scope="col">VAT</th>
+                    <th scope="col">{text('chargeKind', 'Type')}</th>
+                    <th scope="col">{text('reason', 'Reason')}</th>
+                    <th scope="col">{text('basis', 'Basis')}</th>
+                    <th scope="col">{text('tax', 'VAT')}</th>
                     <th scope="col" {...amount}>
-                        Amount
+                        {text('amount', 'Amount')}
                     </th>
                 </tr>
             </thead>

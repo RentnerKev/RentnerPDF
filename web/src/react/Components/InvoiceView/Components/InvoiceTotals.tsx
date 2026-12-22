@@ -20,8 +20,8 @@ export function InvoiceTotals({
             aria-labelledby={headingId}
         >
             <tbody>
-                {totals.map(({ label, values }) => (
-                    <tr key={label}>
+                {totals.map(({ label, values }, index) => (
+                    <tr key={index}>
                         <th scope="row">{label}</th>
                         <td {...amount}>
                             <InvoiceValue

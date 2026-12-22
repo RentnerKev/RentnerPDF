@@ -11,7 +11,14 @@ export const InvoiceAttachment = memo(function InvoiceAttachment({
     part,
     ...props
 }: InvoiceAttachmentProps): ReactElement {
+    const { text } = part
     const { state, handler } = useInvoiceAttachmentLogic(props)
+    // The name has an element of its own, wherever the text has it.
+    const [before, after] = text(
+        'downloadInvoiceAttachmentButton',
+        'Download \0',
+        '\0',
+    ).split('\0')
     return (
         <>
             <button
@@ -20,12 +27,17 @@ export const InvoiceAttachment = memo(function InvoiceAttachment({
                 onClick={handler.handleDownload}
             >
                 <span>
-                    Download <bdi dir="ltr">{state.name}</bdi>
+                    {before}
+                    <bdi dir="ltr">{state.name}</bdi>
+                    {after}
                 </span>
             </button>
             {state.isDamaged && (
                 <p role="alert" {...part('invoiceNote', 'error')}>
-                    Could not save this file: its content is damaged.
+                    {text(
+                        'attachmentDamaged',
+                        'Could not save this file: its content is damaged.',
+                    )}
                 </p>
             )}
         </>

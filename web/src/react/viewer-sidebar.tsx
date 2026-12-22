@@ -58,7 +58,11 @@ const ThumbnailButton = memo(function ThumbnailButton({
         <button
             type="button"
             {...part('button', 'thumbnailButton')}
-            aria-label={`Go to page ${index + 1}`}
+            aria-label={part.text(
+                'goToPage',
+                `Go to page ${index + 1}`,
+                index + 1,
+            )}
             aria-current={current ? 'page' : undefined}
             style={thumbnailRow(index)}
             onClick={() => onPage(index)}
@@ -86,14 +90,26 @@ function OutlineEntry({
     readonly onPage: ViewerPageNavigation
 }): ReactElement {
     const [expanded, setExpanded] = useState(false)
-    const page = item.page
+    const { page, title } = item
     return (
         <li {...part('outlineItem')}>
             <div>
                 {item.children.length > 0 && (
                     <button
                         type="button"
-                        aria-label={`${expanded ? 'Collapse' : 'Expand'} ${item.title}`}
+                        aria-label={
+                            expanded
+                                ? part.text(
+                                      'collapseOutline',
+                                      `Collapse ${title}`,
+                                      title,
+                                  )
+                                : part.text(
+                                      'expandOutline',
+                                      `Expand ${title}`,
+                                      title,
+                                  )
+                        }
                         aria-expanded={expanded}
                         {...part('button', 'outlineDisclosure')}
                         onClick={() => setExpanded(!expanded)}
@@ -102,14 +118,14 @@ function OutlineEntry({
                     </button>
                 )}
                 {page === undefined ? (
-                    <span {...part('outlineLink')}>{item.title}</span>
+                    <span {...part('outlineLink')}>{title}</span>
                 ) : (
                     <button
                         type="button"
                         {...part('button', 'outlineLink')}
                         onClick={() => onPage(page, item.top, item.left)}
                     >
-                        {item.title}
+                        {title}
                     </button>
                 )}
             </div>
@@ -170,19 +186,24 @@ export const ViewerSidebar = memo(function ViewerSidebar(
         activePage,
         onError,
     )
+    const { text } = part
     const outline = state.outline
     const message =
         outline === undefined
-            ? 'Loading outline…'
+            ? text('outlineLoading', 'Loading outline…')
             : outline.items === undefined
-              ? 'Could not load the outline.'
-              : 'This PDF has no outline.'
+              ? text('outlineFailed', 'Could not load the outline.')
+              : text('noOutline', 'This PDF has no outline.')
 
     return (
-        <aside aria-label="PDF sidebar" {...part('sidebar')} style={sidebar}>
+        <aside
+            aria-label={text('sidebar', 'PDF sidebar')}
+            {...part('sidebar')}
+            style={sidebar}
+        >
             <div
                 role="group"
-                aria-label="Sidebar view"
+                aria-label={text('sidebarTabs', 'Sidebar view')}
                 {...part('group', 'sidebarTabs')}
             >
                 {tabs.map(
@@ -197,7 +218,7 @@ export const ViewerSidebar = memo(function ViewerSidebar(
                                 {...part('button', 'sidebarTab')}
                                 onClick={() => onTab(name)}
                             >
-                                {label}
+                                {text(`${name}Tab`, label)}
                             </button>
                         ),
                 )}
@@ -208,7 +229,7 @@ export const ViewerSidebar = memo(function ViewerSidebar(
                 <div
                     key="thumbnails"
                     role="region"
-                    aria-label="Page thumbnails"
+                    aria-label={text('thumbnailList', 'Page thumbnails')}
                     {...part('thumbnailList')}
                     style={thumbnailScroll}
                     ref={refs.thumbnails}
@@ -246,7 +267,7 @@ export const ViewerSidebar = memo(function ViewerSidebar(
                 <div
                     key="outline"
                     role="region"
-                    aria-label="PDF outline"
+                    aria-label={text('outlineList', 'PDF outline')}
                     style={thumbnailScroll}
                     tabIndex={0}
                 >

@@ -8,6 +8,7 @@ import type {
     ViewerExportParts,
     ViewerFile,
 } from './Types/viewer.ts'
+import type { ViewerMessage, ViewerText } from './Types/viewer-language.ts'
 import { rotateViewerPage } from './viewer-layout.ts'
 
 /** The pages in their original order, with none selected. */
@@ -102,8 +103,8 @@ export function exportedPages(pages: PageArrangement): PageSelection[] {
     })
 }
 
-export const fileLabel = ({ file }: ViewerFile): string =>
-    file?.name ?? 'This document'
+export const fileLabel = ({ file }: ViewerFile, text: ViewerText): string =>
+    file?.name ?? text('thisDocument', 'This document')
 
 /** Appends PDFs to the new file. */
 export function addFiles(
@@ -156,14 +157,23 @@ export function exportParts(pages: PageArrangement): ViewerExportParts {
 export function describeExportError(
     error: unknown,
     { files }: PageArrangement,
-): string {
+): ViewerMessage {
     const { code, path } = Object(error) as { code?: unknown; path?: unknown }
     if (files.length > 1) {
-        if (code === 'LIMIT_EXCEEDED') return 'The PDFs are too large to merge.'
+        if (code === 'LIMIT_EXCEEDED')
+            return (text) =>
+                text('mergeTooLarge', 'The PDFs are too large to merge.')
         const position = /^sources\[(\d+)\]/.exec(String(path))?.[1]
         const file = files[Number(position)]
         if (code === 'UNSUPPORTED_PDF' && file)
-            return `${fileLabel(file)} is damaged or encrypted and cannot be merged.`
+            return (text) => {
+                const name = fileLabel(file, text)
+                return text(
+                    'mergeDamaged',
+                    `${name} is damaged or encrypted and cannot be merged.`,
+                    name,
+                )
+            }
     }
-    return 'Could not export the pages.'
+    return (text) => text('exportFailed', 'Could not export the pages.')
 }

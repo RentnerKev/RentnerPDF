@@ -39,16 +39,18 @@ const styles = {
 
 /** The viewer's frame, pages and tools around an opened document. */
 export function ViewerShell(props: ViewerShellProps): ReactElement {
-    const { title = 'PDF viewer', style } = props
+    const { style } = props
     const { state, handler, refs } = usePdfViewerLogic(props)
     const { document, pageCount, part, unstyled, xmlDocument } = state
+    const { text } = part
     const { annotations } = state
     const { Toolbar, SearchBar, Sidebar, Export, Invoice } = props.tools
     const annotationTools = props.tools.annotations
     const hasToolbar = Object.values(state.toolbar).some(Boolean)
     return (
         <section
-            aria-label={title}
+            aria-label={props.title ?? text('title', 'PDF viewer')}
+            lang={text.language.locale}
             {...part('root')}
             data-rentnerpdf-viewer={unstyled ? 'unstyled' : 'styled'}
             data-pdf-theme={state.theme}
@@ -153,7 +155,7 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                 {/* Stays for the pages of the next PDF. */}
                 <div
                     {...part('viewport')}
-                    aria-label="PDF pages"
+                    aria-label={text('viewport', 'PDF pages')}
                     role="region"
                     tabIndex={0}
                     hidden={xmlDocument !== undefined}
@@ -208,14 +210,14 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                         </div>
                     ) : document.status === 'failed' ? (
                         <div role="alert" {...part('message', 'error')}>
-                            Could not open the PDF.
+                            {text('openFailed', 'Could not open the PDF.')}
                         </div>
                     ) : document.status === 'opening' ||
                       document.status === 'password' ? (
                         <ViewerOpening part={part} state={document} />
                     ) : (
                         <div role="status" {...part('message', 'loading')}>
-                            This PDF contains no pages.
+                            {text('noPages', 'This PDF contains no pages.')}
                         </div>
                     )}
                 </div>

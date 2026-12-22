@@ -51,7 +51,7 @@ export const InvoiceLineRow = memo(function InvoiceLineRow({
                                     original={original}
                                 />
                             ) : (
-                                'Details'
+                                part.text('details', 'Details')
                             )}
                         </button>
                     ) : (

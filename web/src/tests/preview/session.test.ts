@@ -63,7 +63,7 @@ describe('a live preview', () => {
         const { elements } = live.page(0)!
         const first = elements.find(({ id }) => id === 'first')!
         expect(elementAt(elements, first.x + 1, first.y + 1)).toBe(first)
-        expect(elementLabel(first, content)).toBe('First line')
+        expect(elementLabel(first, content, 'Element')).toBe('First line')
         expect(elementAt(elements, 1, 700)).toBeUndefined()
     })
 

@@ -50,11 +50,11 @@ const AnnotationItem = memo(function AnnotationItem({
         if (focused) (input.current as unknown as Focusable | null)?.focus()
     }, [focused])
     const { id, annotation } = item
+    const { text } = part
     const { pageIndex } = annotation
-    const page = `page ${pageIndex + 1}`
+    const page = pageIndex + 1
     const isComment = annotation.type === 'comment'
     const { x, y } = isComment ? annotation : annotation.boxes[0]!
-    const remove = `Remove ${isComment ? 'comment' : 'highlight'} on ${page}`
     return (
         <li {...part('annotationItem')}>
             <div {...part('annotationHeader')}>
@@ -63,7 +63,13 @@ const AnnotationItem = memo(function AnnotationItem({
                     {...part('button', 'annotationLink')}
                     onClick={() => goToPage(pageIndex, y, x)}
                 >
-                    {isComment ? 'Comment' : 'Highlight'}, {page}
+                    {isComment
+                        ? text('commentLink', `Comment, page ${page}`, page)
+                        : text(
+                              'highlightLink',
+                              `Highlight, page ${page}`,
+                              page,
+                          )}
                 </button>
                 {withTooltip(
                     part,
@@ -74,7 +80,19 @@ const AnnotationItem = memo(function AnnotationItem({
                             'compactButton',
                             'removeAnnotationButton',
                         )}
-                        aria-label={remove}
+                        aria-label={
+                            isComment
+                                ? text(
+                                      'removeComment',
+                                      `Remove comment on page ${page}`,
+                                      page,
+                                  )
+                                : text(
+                                      'removeHighlight',
+                                      `Remove highlight on page ${page}`,
+                                      page,
+                                  )
+                        }
                         onClick={() => onRemove(id)}
                     >
                         {icon ?? '×'}
@@ -85,8 +103,12 @@ const AnnotationItem = memo(function AnnotationItem({
                 <textarea
                     ref={input}
                     {...part('input', 'commentInput')}
-                    aria-label={`Comment on ${page}`}
-                    placeholder="Write a comment"
+                    aria-label={text(
+                        'commentInput',
+                        `Comment on page ${page}`,
+                        page,
+                    )}
+                    placeholder={text('commentPlaceholder', 'Write a comment')}
                     rows={3}
                     value={annotation.text}
                     onChange={(event) =>
@@ -107,6 +129,7 @@ export const ViewerAnnotationList = memo(function ViewerAnnotationList({
     annotations,
     goToPage,
 }: ViewerAnnotationListProps): ReactElement {
+    const { text } = part
     const { state, handler } = annotations
     const { items, isPlacing, focused } = state
     const commentButton = useRef<HTMLButtonElement>(null)
@@ -123,7 +146,7 @@ export const ViewerAnnotationList = memo(function ViewerAnnotationList({
         <>
             <div
                 role="group"
-                aria-label="Add to the page"
+                aria-label={text('annotationControls', 'Add to the page')}
                 {...part('group', 'annotationControls')}
             >
                 {withTooltip(
@@ -131,12 +154,16 @@ export const ViewerAnnotationList = memo(function ViewerAnnotationList({
                     <button
                         type="button"
                         {...part('button', 'highlightButton')}
-                        aria-label="Highlight the selected text"
+                        aria-label={text(
+                            'highlightButton',
+                            'Highlight the selected text',
+                        )}
                         aria-keyshortcuts="H"
                         onMouseDown={keepSelection}
                         onClick={handler.handleHighlight}
                     >
-                        {icons?.highlightButton ?? 'Highlight'}
+                        {icons?.highlightButton ??
+                            text('highlightButtonText', 'Highlight')}
                     </button>,
                 )}
                 {withTooltip(
@@ -145,7 +172,7 @@ export const ViewerAnnotationList = memo(function ViewerAnnotationList({
                         type="button"
                         ref={commentButton}
                         {...part('button', 'commentButton')}
-                        aria-label="Add a comment"
+                        aria-label={text('commentButton', 'Add a comment')}
                         aria-keyshortcuts="C"
                         aria-pressed={isPlacing}
                         onMouseDown={keepSelection}
@@ -156,18 +183,26 @@ export const ViewerAnnotationList = memo(function ViewerAnnotationList({
                             else handler.handlePlacing()
                         }}
                     >
-                        {icons?.commentButton ?? 'Comment'}
+                        {icons?.commentButton ??
+                            text('commentButtonText', 'Comment')}
                     </button>,
                 )}
             </div>
             <p role="status" {...part('annotationStatus')}>
-                {state.message ??
+                {state.message?.(text) ??
                     (items.length
-                        ? `${items.length} in the downloaded PDF`
-                        : 'No highlights or comments yet')}
+                        ? text(
+                              'annotationCount',
+                              `${items.length} in the downloaded PDF`,
+                              items.length,
+                          )
+                        : text(
+                              'noAnnotations',
+                              'No highlights or comments yet',
+                          ))}
             </p>
             <ul
-                aria-label="Highlights and comments"
+                aria-label={text('annotationList', 'Highlights and comments')}
                 {...part('annotationList')}
                 style={thumbnailScroll}
             >
