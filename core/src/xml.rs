@@ -17,7 +17,7 @@ mod value;
 mod tests;
 
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::num::NonZeroU16;
 use std::ops::Range;
 
@@ -116,7 +116,9 @@ struct Builder<'input> {
     pending: Option<(Name<'input>, usize)>,
     attributes: Vec<Attribute<'input>>,
     declarations: Vec<(&'input str, Attribute<'input>)>,
-    attribute_names: HashSet<(Option<NonZeroU16>, &'input str)>,
+    /// A set with zeros as values: the tables that count names have these
+    /// types too, and one type needs the code of a hash table only once.
+    attribute_names: HashMap<(Option<NonZeroU16>, &'input str), u32>,
     attribute_count: usize,
     namespaces: Namespaces<'input>,
 }
@@ -132,7 +134,7 @@ impl<'input> Builder<'input> {
             pending: None,
             attributes: Vec::new(),
             declarations: Vec::new(),
-            attribute_names: HashSet::default(),
+            attribute_names: HashMap::default(),
             attribute_count: 0,
             namespaces: Namespaces::new(),
         }
@@ -253,7 +255,7 @@ impl<'input> Builder<'input> {
             let local = attribute.name.local;
             let range = range_of(self.input, local, attribute.offset)?;
             let duplicate = if many_attributes {
-                !self.attribute_names.insert((namespace, local))
+                self.attribute_names.insert((namespace, local), 0).is_some()
             } else {
                 self.document.attributes[first..].iter().any(|attribute| {
                     attribute.namespace == namespace

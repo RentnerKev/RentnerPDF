@@ -39,6 +39,7 @@ export function InvoiceViewer({ source }: { source: string }) {
 | **Validation**                | Checks the XML against EN 16931 and, for XRechnung, XRechnung 3.0.2, and lists every finding with its rule, business terms and position               | [Validate invoice XML](../usage.md#validate-invoice-xml) |
 | Invoice data                  | Every section of the invoice, formatted in English; **Show original values** shows them as the XML has them                                           | [Invoice data](../usage.md#invoice-data)                 |
 | **Download XML**              | Saves the XML byte for byte                                                                                                                           | [Invoice data](../usage.md#invoice-data)                 |
+| **Download** with a file name | Saves a file that the XML embeds in a supporting document, such as a time sheet, under a cleaned name and without opening it                          | [Invoice data](../usage.md#invoice-data)                 |
 | **Download report**           | Saves the result of the validation as JSON, with the SHA-256 hash of the XML                                                                          | [Validation report](../usage.md#validation-report)       |
 | **Download PDF**              | For an XML source only: saves a PDF of the invoice to read and print, which names the XML as the original invoice                                     | [Invoice XML files](../usage.md#invoice-xml-files)       |
 

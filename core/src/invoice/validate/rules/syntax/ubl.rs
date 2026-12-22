@@ -8,7 +8,7 @@ use crate::xml::Node;
 
 use super::Check::{Custom, Rules};
 use super::Kind::{AbsentUnless, AtMostOnce, AtMostOnceWhere, ExactlyOnce, Required, Same};
-use super::Level::Error;
+use super::Level::{Error, Since1_3_17, XRechnung};
 use super::Select::{Paths, Root, Suffix};
 use super::{Group, Run, attribute, each, ends_with, has_text, is, nth, nth_where, pairs, text};
 
@@ -66,6 +66,16 @@ pub(super) const GROUPS: &[Group] = &[
                 Same { normalized: false },
                 Error,
                 concat!("UBL-SR-44 PaymentID ", "UBL-SR-47 PaymentMeansCode",),
+            ),
+            Rules(
+                AtMostOnce,
+                Since1_3_17,
+                concat!(
+                    "UBL-SR-57 AccountingSupplierParty/Party/PartyLegalEntity ",
+                    "UBL-SR-57 AccountingCustomerParty/Party/PartyLegalEntity ",
+                    "UBL-SR-57 PayeeParty/PartyLegalEntity ",
+                    "UBL-SR-57 TaxRepresentativeParty/PartyLegalEntity",
+                ),
             ),
             Rules(
                 AtMostOnceWhere(in_invoiced_object),
@@ -147,12 +157,11 @@ pub(super) const GROUPS: &[Group] = &[
         )],
     ),
     Group::new(
-        Paths("Delivery"),
-        &[Rules(
-            AtMostOnce,
-            Error,
-            "UBL-SR-25 DeliveryParty/PartyName/Name",
-        )],
+        Paths("Delivery/DeliveryParty"),
+        &[
+            Rules(AtMostOnce, XRechnung, "UBL-SR-25 PartyName/Name"),
+            Rules(ExactlyOnce, Since1_3_17, "UBL-SR-25 PartyName/Name"),
+        ],
     ),
     Group::when(
         Paths("AllowanceCharge"),
@@ -221,6 +230,15 @@ pub(super) const GROUPS: &[Group] = &[
                 "UBL-SR-28 PaymentMandate/ID",
             ),
         )],
+    ),
+    // Both elements have at most one identifier (XSD).
+    Group::new(
+        Paths("PayeeFinancialAccount/FinancialInstitutionBranch"),
+        &[Rules(Required, Since1_3_17, "UBL-SR-58 ID")],
+    ),
+    Group::new(
+        Paths("PaymentMeans/PayeeFinancialAccount"),
+        &[Rules(Required, Since1_3_17, "UBL-SR-59 ID")],
     ),
     Group::new(
         Paths("BillingReference"),

@@ -222,6 +222,7 @@ export type PdfViewerPart =
     | 'downloadInvoiceButton'
     | 'downloadInvoicePdfButton'
     | 'downloadInvoiceReportButton'
+    | 'downloadInvoiceAttachmentButton'
     | 'pages'
     | 'page'
     | 'canvas'

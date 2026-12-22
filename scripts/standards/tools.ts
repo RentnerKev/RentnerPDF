@@ -1,6 +1,7 @@
 // The validators of the standards checks, pinned with their SHA-256
 // checksums: veraPDF for PDF/A and PDF/UA, Mustang for ZUGFeRD / Factur-X,
-// and the KoSIT Validator with the official XRechnung scenarios.
+// the KoSIT Validator with the official XRechnung scenarios, and the CEN
+// validation artefacts of EN 16931 for the other profiles.
 // `bun scripts/validate-pdf.ts --install` downloads them into the tools
 // directory and verifies each download before it is used.
 import { createHash } from 'node:crypto'
@@ -60,7 +61,38 @@ export const xrechnung: Tool = {
     file: 'xrechnung-3.0.2-validator-configuration-2026-08-31.zip',
 }
 
-export const tools: readonly Tool[] = [verapdf, mustang, kosit, xrechnung]
+const cenVersion = '1.3.17'
+
+/** A part of the CEN validation artefacts of EN 16931 (EUPL-1.2). */
+const cen = (syntax: 'cii' | 'ubl', sha256: string): Tool => ({
+    name: `CEN validation artefacts (${syntax.toUpperCase()})`,
+    version: cenVersion,
+    url: `https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-${cenVersion}/en16931-${syntax}-${cenVersion}.zip`,
+    sha256,
+    file: `en16931-${syntax}-${cenVersion}.zip`,
+})
+
+/**
+ * The CEN validation artefacts that check every profile but XRechnung,
+ * whose configuration above brings the release 1.3.16.
+ */
+export const cenCii = cen(
+    'cii',
+    'e5f3235824b6b38454b1d54cf3f14e01efb5b33971fbefc4e64997d0ef619e89',
+)
+export const cenUbl = cen(
+    'ubl',
+    'bf02a0e3f6cbe692a4a28e70be7bdcaded5612b4169b543e13d6cb4f33c29e92',
+)
+
+export const tools: readonly Tool[] = [
+    verapdf,
+    mustang,
+    kosit,
+    xrechnung,
+    cenCii,
+    cenUbl,
+]
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 

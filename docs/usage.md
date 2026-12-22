@@ -1577,7 +1577,9 @@ RentnerPDF writes electronic invoices of EN 16931 and reads, validates and shows
 | Another specification identifier in CII or UBL 2.1, such as Peppol BIS Billing 3.0 | No                                                                                                         | Yes, with the identifier | As EN 16931; `unchecked` names the unknown specification, whose own rules are not checked                                                      |
 | ZUGFeRD 1.0, Order-X and other XML                                                 | No                                                                                                         | No: `unsupported`        | No: `unsupported`                                                                                                                              |
 
-- **Rules:** the validation follows the rules and code lists of EN 16931 and XRechnung 3.0.2 as the KoSIT Validator 1.6.3 checks them with the XRechnung configuration 3.0.2 (2026-08-31). An XRechnung of an earlier version gets the rules of 3.0.2 too. [Validate invoice XML](#validate-invoice-xml) lists where RentnerPDF differs on purpose, such as amounts computed exactly (BR-S-08 and the like).
+- **Rules:** the rules and code lists depend on the profile. An XRechnung is checked as the KoSIT Validator 1.6.3 does with the XRechnung configuration 3.0.2 (2026-08-31), which contains the CEN validation artefacts 1.3.16 for EN 16931. An XRechnung of an earlier version gets the rules of 3.0.2 too. Every other invoice is checked against the CEN validation artefacts 1.3.17 with the code lists of 2026-11-15. [Validate invoice XML](#validate-invoice-xml) lists where RentnerPDF differs on purpose, such as amounts computed exactly (BR-S-08 and the like).
+- **Added and withdrawn codes:** a code that only one of the two releases has is valid only with its rules. The currency STN, the address scheme 9960, the identifier schemes 0249 to 0251 and the VATEX-ES codes are new in 1.3.17 and still errors in an XRechnung. The currency STD, the address schemes 0219 and 0220 and, in CII, the country AN are withdrawn: a received invoice with one of them is invalid, as with the official artefacts, unless it is an XRechnung.
+- **CII versions:** the schema structure is that of CII D16B, which the KoSIT configuration uses. BASIC and EXTENDED may also have the elements that ZUGFeRD 2.6 (Factur-X 1.10) takes from newer versions up to D25A-1, such as `ram:ModelID` of an item or further prices with a type code. They are no errors, and `unchecked` names the new elements, whose content is not checked. EN 16931 and XRechnung stay with D16B.
 - **Encodings:** UTF-8, UTF-16 and the single-byte encodings of the WHATWG Encoding Standard, by byte order mark or encoding declaration. The multi-byte encodings of Chinese, Japanese and Korean, such as Shift_JIS, are refused as unreadable.
 - **In a PDF:** `getInvoiceFile()` and the viewer take the embedded file named `factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml` or `order-x.xml`, and without one the first embedded `.xml` file that starts with the root of a CII invoice. UBL in a PDF is found only under one of these names.
 
@@ -1611,12 +1613,17 @@ The result has `status` `valid` or `invalid` and the `findings` in the order of 
 CI compares the validation with the KoSIT Validator, at the [state of the rules](#e-invoice-support), on a corpus of valid and invalid invoices. It differs on purpose:
 
 - It does not warn about elements that EN 16931 does not use (UBL-CR and the warnings of CII-SR), and `unchecked` says so.
+- It accepts `EL` as the VAT prefix of Greece in every profile. BR-CO-09 of the CEN artefacts 1.3.17 rejects it, although the text of the rule allows it.
+- A UBL tax scheme of VAT without an identifier breaks only UBL-SR-53. The artefacts 1.3.17 report BR-CO-09 besides.
+- BASIC and EXTENDED invoices may have the elements of newer [CII versions](#e-invoice-support). KoSIT checks them against D16B and reports schema errors.
 - It checks the rules of an invoice with schema errors too; KoSIT stops at the schema.
 - The schema structure leaves the formats of texts and URIs and the content of UBL extensions unchecked.
-- The code lists are those of the KoSIT configuration. Newer lists of the European Commission follow with an update of KoSIT.
-- Amounts are computed exactly. KoSIT computes some sums and tolerances in floating point: a VAT breakdown of UBL whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like), and CII amounts beyond the about 15 significant digits of floating point can fail BR-CO-10 and the rule 08 of their VAT category there although they add up.
+- Newer code lists of the European Commission than those of the [rules](#e-invoice-support) follow with an update of the CEN artefacts and, for XRechnung, of the KoSIT configuration.
+- Amounts are computed exactly. KoSIT computes some sums and tolerances in floating point: a VAT breakdown of UBL whose taxable amount is off by exactly 1.00 can pass there and fails here (BR-S-08 and the like), and CII amounts beyond the about 15 significant digits of floating point can fail the rule 08 of their VAT category there, and BR-CO-10 in an XRechnung, although they add up.
 - A number has up to 100 digits besides leading and trailing zeros. `xs:decimal` has no such limit, but a longer number is a structure error here (`XSD-VALUE`), and a rule whose calculation needs more digits fails, so that no rule passes on a number that it cannot compute. Tolerances, tax rates and sums add digits, so amounts in calculations are safe up to about 98 digits before the decimal point: a correct line amount of 99 such digits draws the warning PEPPOL-EN16931-R120 here, but not in KoSIT.
 - A CII line with more than one VAT entry counts with its first one.
+
+The rules of the VAT categories L (IGIC) and M (IPSI) keep the identifiers of the official artefacts, which differ: BR-AF and BR-AG in an XRechnung, otherwise BR-IG and BR-IP in UBL and the other way round, BR-IP and BR-IG, in CII.
 
 ### Validation report
 
@@ -1641,7 +1648,7 @@ CI compares the validation with the KoSIT Validator, at the [state of the rules]
 | `findings`        | In the order of the checks, each with `rule`, `severity`, `fields`, `line`, `column`, `path` and `message`, as `XmlInvoiceFinding` describes them               |
 | `note`            | The same sentences as the tab: a technical check against the rules, not a legal or tax assessment of the invoice                                                |
 
-For release 1.3.2, `rules.reference` is `"KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)"`, the reference that CI compares the validation with. The XML of the [ZUGFeRD recipe](recipes/zugferd.md)'s invoice with an empty invoice number gives:
+`rules.reference` names what CI compares the validation with: `"KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)"` for an XRechnung and `"KoSIT Validator 1.6.3, CEN validation artefacts 1.3.17"` otherwise. The XML of the [ZUGFeRD recipe](recipes/zugferd.md)'s invoice with an empty invoice number gives:
 
 ```json
 {
@@ -1660,7 +1667,7 @@ For release 1.3.2, `rules.reference` is `"KoSIT Validator 1.6.3, XRechnung confi
     "specificationId": "urn:cen.eu:en16931:2017",
     "rules": {
         "checked": ["EN 16931"],
-        "reference": "KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)"
+        "reference": "KoSIT Validator 1.6.3, CEN validation artefacts 1.3.17"
     },
     "errors": 1,
     "warnings": 0,
@@ -2208,10 +2215,17 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 - Each formatted value has the text of the XML as its tooltip. **Show original values** shows every value as the XML has it.
 - Line items, allowances and charges, the VAT breakdown and the totals are tables. The item name of a line with more data, such as a description, identifiers or allowances, is a button that opens it below the line.
 - The sidebar is wider while the tab is open.
-- Supporting documents appear with their references and file names; the tab does not save files embedded in the XML.
+- Supporting documents appear with their references, file names and types. A **Download** button with the file name saves a file that the XML embeds, such as a time sheet. An external address stays a text: the viewer neither links nor loads it.
 - The tab reads and validates the XML with the WebAssembly module of the reader on the page. Where the page cannot instantiate it, for example under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer's worker reads and validates the XML instead, as it compiles the PDF engine for such a page. The XML stays in the browser either way.
 - The [live preview](#live-preview) has no such tab.
 - An [invoice XML file](#invoice-xml-files) as the source shows the same view in place of the pages.
+
+**Embedded files** are as untrusted as the invoice. The tab decodes a file only when the reader saves it, and never opens or previews it:
+
+- The button shows the name that the file is saved under. It is the name in the XML with `_` for path separators, control characters and others that a file system rejects, and without bidirectional characters, which could disguise its extension. It avoids the names that Windows reserves and has at most 200 bytes. A file without a name gets the reference of its document. Browsers may replace further characters and rename shortcuts, such as `.lnk` files.
+- The file keeps the MIME types that EN 16931 allows: PDF, PNG, JPEG, CSV, XLSX and ODS. With one of them, a name that does not end in the extension of its type gets it, so `timesheet` with the type `application/pdf` becomes `timesheet.pdf`. A file of any other type keeps its name and is saved as `application/octet-stream`. The viewer does not check whether the content fits the type, or scan it for malware.
+- Content that is not valid Base64, or that lacks its padding, is not saved. The tab says that the file is damaged, and the error goes to `onError`.
+- `toolbar={{ download: false }}` does not hide these buttons. It removes the download of the PDF; the tab, which has its own option, keeps **Download XML**, and that file holds the embedded files as well. The part `downloadInvoiceAttachmentButton` of `classNames` styles or hides them.
 
 **Comparison with the pages** comes first in the tab. It looks for the main values of the invoice data in the text of the pages: the invoice number, the issue and due dates, the names and VAT identifiers of the parties, the IBANs, the totals, and the rate, taxable amount and VAT amount of each VAT breakdown. Allowances, charges, prepaid and rounding amounts count when they are not zero; a VAT rate of zero does not, because pages name the exemption instead. Each value is **Matches**, **Differs**, **Not found** or **Not comparable**, values that differ first. A **Page** button beside a value goes to where the pages show it, and the pages highlight what the comparison found while the tab is open. The highlights are not in the list of marks and not in a saved PDF.
 

@@ -12,18 +12,22 @@ use super::{
 };
 
 /// How many CMaps a `usecmap` chain may contain.
-const MAX_NESTING_DEPTH: u32 = 16;
+pub(super) const MAX_NESTING_DEPTH: u32 = 16;
 
 /// How many CMaps one [`CMap::parse`] may read in all. The depth alone does not bound
 /// the work: a CMap may use others several times, each of which may do the same.
 pub(super) const MAX_CMAPS: u32 = 32;
 
 /// Parse a CMap at `depth` in a `usecmap` chain, resolving the CMaps it uses with `get_cmap`.
-/// Each CMap read takes one from `budget`.
-pub(super) fn parse<'a, F>(data: &[u8], get_cmap: &F, depth: u32, budget: &mut u32) -> Option<CMap>
-where
-    F: Fn(CMapName<'_>) -> Option<&'a [u8]>,
-{
+/// Each CMap read takes one from `budget`. A `base` that is already read takes the place of
+/// the CMaps that `data` names.
+pub(super) fn parse<'a>(
+    data: &[u8],
+    base: Option<CMap>,
+    get_cmap: &dyn Fn(CMapName<'_>) -> Option<&'a [u8]>,
+    depth: u32,
+    budget: &mut u32,
+) -> Option<CMap> {
     if depth >= MAX_NESTING_DEPTH {
         return None;
     }
@@ -34,7 +38,8 @@ where
     let mut cid_ranges = CidRanges::default();
     let mut notdef_ranges = CidRanges::default();
     let mut bf_entries = Ranges::default();
-    let mut base = None;
+    let has_base = base.is_some();
+    let mut base = base.map(Box::new);
 
     let mut registry = None;
     let mut ordering = None;
@@ -107,8 +112,10 @@ where
                     return None;
                 }
 
-                let data = get_cmap(CMapName::from_bytes(operand.as_bytes()))?;
-                base = Some(Box::new(parse(data, get_cmap, depth + 1, budget)?));
+                if !has_base {
+                    let data = get_cmap(CMapName::from_bytes(operand.as_bytes()))?;
+                    base = Some(Box::new(parse(data, None, get_cmap, depth + 1, budget)?));
+                }
             }
             _ => {}
         }

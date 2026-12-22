@@ -1070,6 +1070,34 @@ fn a_small_file_does_not_grow_through_shared_bytes() {
     );
 }
 
+/// Streams with a wrong length whose `endstream` is far away or missing. The page draws the
+/// last of them.
+#[test]
+fn many_damaged_streams_stay_within_the_limits() {
+    const STREAMS: usize = 4000;
+    for (end, drawn) in [("", false), ("\nendstream", true)] {
+        let mut objects = vec![
+            "<</Type/Catalog/Pages 2 0 R>>".to_owned(),
+            "<</Type/Pages/Kids[3 0 R]/Count 1>>".to_owned(),
+            format!(
+                "<</Type/Page/Parent 2 0 R/MediaBox[0 0 60 40]/Contents {} 0 R>>",
+                3 + STREAMS
+            ),
+        ];
+        objects.resize(
+            2 + STREAMS,
+            "<</Length 3>>\nstream\n0 g 0 0 9 9 re f".to_owned(),
+        );
+        objects.push(format!(
+            "<</Length 9999999>>\nstream\n1 0 0 rg 10 10 40 20 re f{end}"
+        ));
+        let source = pdf_of(&objects);
+        let pdf = export_pages(&source, &[0]);
+        assert!(pdf.len() < 2000, "{} bytes", pdf.len());
+        assert_eq!(contains(&pdf, "1 0 0 rg 10 10 40 20 re f"), drawn);
+    }
+}
+
 #[test]
 fn exports_can_be_exported_again() {
     let source = Source::plain(2).build();

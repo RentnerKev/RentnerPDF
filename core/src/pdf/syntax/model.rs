@@ -12,7 +12,8 @@
 //!   page tree looks up the attributes and inherited resources of every
 //!   page anew.
 //! - **Streams:** cross-reference and object streams are decoded completely
-//!   (see [`super::decode`]).
+//!   (see [`super::decode`]). The searches for the end of streams with a wrong
+//!   length read each byte of the file once (see [`super::stream_end`]).
 //!
 //! The model estimates bytes read, decoded or allocated. It charges every position where the
 //! repair scan *could* start reading (every `<<`, every object header),
@@ -30,7 +31,8 @@ use super::object::{Array, Dict, MaybeRef, Object};
 use super::content;
 use super::decode::{self, Refusal};
 use super::lexer::{Entry, Item, Outcome, Span, Value, next_scan_stop, starts_object_number};
-use super::meter::{Exceeded, Meter};
+use super::meter::Meter;
+use super::stream_end::{Keyword, StreamEnds};
 
 /// Memory of a `Page` in the interpreter's page list, with its resources.
 const PAGE_BYTES: u64 = 1024;
@@ -241,6 +243,8 @@ struct Model<'a> {
     members: Vec<(u32, u32, usize)>,
     /// Object numbers that entries name as object streams.
     containers: HashSet<u32>,
+    /// The `endstream` keywords of the file met so far.
+    stream_ends: StreamEnds,
 }
 
 impl<'a> Model<'a> {
@@ -254,6 +258,7 @@ impl<'a> Model<'a> {
             xref: Vec::new(),
             members: Vec::new(),
             containers: HashSet::new(),
+            stream_ends: StreamEnds::default(),
         }
     }
 
@@ -682,39 +687,20 @@ impl<'a> Model<'a> {
             else {
                 continue;
             };
-            let data = self.data(0);
-            if candidate > data.len() {
-                continue;
-            }
-            let span = Span::new(data, candidate, self.meter.left());
-            let after = span.whitespace(candidate)?;
-            let valid = span.starts_with(after, b"endstream");
-            self.meter.charge_bytes(after - candidate, 1)?;
-            if valid {
+            if self.stream_ends(|ends, data| ends.after_white_space(data, candidate).is_some())? {
                 ambiguous_length |= resolved_end.is_some_and(|end| end != candidate);
                 resolved_end = Some(candidate);
             }
         }
-        let (end, search) = if let Some(end) = resolved_end.filter(|_| !indirect) {
-            (end, 0)
+        let end = if let Some(end) = resolved_end.filter(|_| !indirect) {
+            end
         } else {
-            let data = self.data(0);
-            let fallback = find_within(data, stream.start, b"endstream", self.meter.left())?;
-            let end = data
-                .get(stream.start..fallback)
-                .map_or(stream.start, |raw| {
-                    stream.start
-                        + raw
-                            .iter()
-                            .rposition(|byte| !super::lexer::is_white(*byte))
-                            .map_or(0, |index| index + 1)
-                });
-            (
-                end,
-                u64::try_from(fallback - stream.start).unwrap_or(u64::MAX),
-            )
+            // The reader cannot read a stream without the keyword.
+            self.stream_ends(|ends, data| ends.next(data, stream.start))?
+                .map_or(stream.start, |keyword: Keyword| {
+                    keyword.data_end(stream.start)
+                })
         };
-        self.meter.charge(search)?;
         if let Some(def) = self
             .defs
             .get_mut(&number)
@@ -726,9 +712,22 @@ impl<'a> Model<'a> {
                 resolved_end: resolved_end.filter(|candidate| *candidate != end),
                 ambiguous_length,
             });
-            def.cost = def.cost.saturating_add(search);
         }
         Ok(())
+    }
+
+    /// Looks up `endstream` keywords of the file and charges what the search reads: once here
+    /// and once by the document index, which remembers the keywords as well.
+    fn stream_ends<T>(
+        &mut self,
+        look_up: impl FnOnce(&mut StreamEnds, &[u8]) -> T,
+    ) -> Result<T, Refusal> {
+        let before = self.stream_ends.searched();
+        let data = self.buffers.first().map_or(&[][..], Cow::as_ref);
+        let found = look_up(&mut self.stream_ends, data);
+        self.meter
+            .charge_bytes(self.stream_ends.searched() - before, 2)?;
+        Ok(found)
     }
 
     /// Decodes cross-reference and object streams before the interpreter can load them.
@@ -879,8 +878,7 @@ impl<'a> Model<'a> {
         let before = self.meter.used();
         let variants = self.decode(def, true)?;
         if typed {
-            // The repair scan reads the stream with its fallback search and
-            // decodes it again.
+            // The repair scan reads the stream and decodes it again.
             let work = self
                 .meter
                 .used()
@@ -1206,22 +1204,10 @@ fn object_cost(len: usize, depth: u64) -> u64 {
         .saturating_add(LOOKUP_BYTES)
 }
 
-/// The first occurrence of `needle` from `from`, searched within `budget`
-/// bytes; the end of the data when there is none.
-fn find_within(data: &[u8], from: usize, needle: &[u8], budget: u64) -> Result<usize, Exceeded> {
-    let span = Span::new(data, from, budget);
-    let window = data.get(from..span.end.saturating_add(needle.len()).min(data.len()));
-    match window.and_then(|window| find(window, 0, needle)) {
-        Some(found) => Ok(from + found),
-        None if span.end < data.len() => Err(Exceeded),
-        None => Ok(data.len()),
-    }
-}
-
 /// The first occurrence of `needle` from `from`. Compares only where the
 /// first byte matches; a comparison at every position dominated the scan
 /// of large files.
-fn find(data: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
+pub(super) fn find(data: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
     let rest = data.get(from..)?;
     let (&first, tail) = needle.split_first()?;
     let mut start = 0;

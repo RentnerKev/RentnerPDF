@@ -18,6 +18,7 @@ mod meter;
 mod model;
 pub mod object;
 mod page;
+mod stream_end;
 mod text;
 mod xref;
 
@@ -35,6 +36,12 @@ pub use page::{Page, Rect};
 pub(crate) use page::{RESOURCE_CATEGORIES, resource_categories};
 #[doc(hidden)]
 pub use page::{import_dict_key, import_resources};
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    feature = "viewer",
+    feature = "letterhead-redraw"
+))]
+pub(crate) use stream_end::{StreamEnd, StreamEnds};
 pub(crate) use text::decode_text;
 #[cfg(all(
     feature = "viewer",

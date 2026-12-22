@@ -9,6 +9,7 @@
 //! BR-CO-05 to BR-CO-08 (reason codes and texts that mean the same) cannot
 //! be checked by machine; the validation artefacts accept every invoice.
 
+use crate::invoice::cii::price_of_line;
 use crate::invoice::model::Syntax;
 use crate::invoice::query::{Query, local_name, matches};
 use crate::xml::Node;
@@ -847,19 +848,16 @@ fn children<'a, 'input>(
 }
 
 /// The elements along a path from `start`, through every branch; the
-/// start itself for an empty path.
+/// start itself for an empty path. Inlined into its many callers, it would
+/// make the WebAssembly module larger.
+#[inline(never)]
 fn reach<'a, 'input>(start: Node<'a, 'input>, path: &str) -> Vec<Node<'a, 'input>> {
-    let mut current = vec![start];
-    if path.is_empty() {
-        return current;
-    }
-    for step in path.split('/') {
-        current = current
-            .iter()
-            .flat_map(|node| children(*node, step))
-            .collect();
-    }
-    current
+    let mut found = Vec::new();
+    any(start, path, &mut |node| {
+        found.push(node);
+        false
+    });
+    found
 }
 
 /// True if the ancestors of the element end in the path.
@@ -909,7 +907,11 @@ fn attribute<'a>(element: Node<'a, '_>, name: &str) -> Option<&'a str> {
 
 /// True if an element along a path from `start` passes the test: like
 /// [`reach`], but it stops at the first one.
-fn any(start: Node<'_, '_>, path: &str, test: &dyn Fn(Node<'_, '_>) -> bool) -> bool {
+fn any<'a, 'input>(
+    start: Node<'a, 'input>,
+    path: &str,
+    test: &mut dyn FnMut(Node<'a, 'input>) -> bool,
+) -> bool {
     if path.is_empty() {
         return test(start);
     }
@@ -918,12 +920,12 @@ fn any(start: Node<'_, '_>, path: &str, test: &dyn Fn(Node<'_, '_>) -> bool) -> 
 }
 
 fn passes(element: Node<'_, '_>, test: Test) -> bool {
-    let exists = |path: &str| any(element, path, &|_| true);
+    let exists = |path: &str| any(element, path, &mut |_| true);
     match test {
         Test::Exists(path) => exists(path),
-        Test::Text(path) => any(element, path, &|found| has_text(found)),
+        Test::Text(path) => any(element, path, &mut |found| has_text(found)),
         Test::Attribute(path, name) => {
-            any(element, path, &|found| attribute(found, name).is_some())
+            any(element, path, &mut |found| attribute(found, name).is_some())
         }
         Test::Any(paths) => paths.iter().any(|path| exists(path)),
         Test::All(paths) => paths.iter().all(|path| exists(path)),
@@ -1035,26 +1037,34 @@ fn is_not_negative(price: &Node<'_, '_>) -> bool {
 }
 
 /// BR-27 and BR-28: prices that are not negative. A missing net price
-/// breaks BR-27 as well, as the comparison of nothing is false.
+/// breaks BR-27 as well, as the comparison of nothing is false. Further
+/// prices of a CII line with a type code do not count.
 fn prices(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
-    let (net, gross) = match context.invoice.syntax {
-        Syntax::Cii => (
-            "ram:SpecifiedLineTradeAgreement/ram:NetPriceProductTradePrice/ram:ChargeAmount",
-            "ram:SpecifiedLineTradeAgreement/ram:GrossPriceProductTradePrice/ram:ChargeAmount",
-        ),
-        Syntax::UblInvoice | Syntax::UblCreditNote => (
-            "cac:Price/cbc:PriceAmount",
-            "cac:Price/cac:AllowanceCharge/cbc:BaseAmount",
-        ),
-    };
     for line in lines(context) {
-        let prices = reach(line, net);
+        let (net, gross) = match context.invoice.syntax {
+            Syntax::Cii => {
+                let agreement = line.first("ram:SpecifiedLineTradeAgreement");
+                let amounts = |name| {
+                    price_of_line(agreement, name)
+                        .map_or_else(Vec::new, |price| reach(price, "ram:ChargeAmount"))
+                };
+                (
+                    amounts("ram:NetPriceProductTradePrice"),
+                    amounts("ram:GrossPriceProductTradePrice"),
+                )
+            }
+            Syntax::UblInvoice | Syntax::UblCreditNote => (
+                reach(line, "cac:Price/cbc:PriceAmount"),
+                reach(line, "cac:Price/cac:AllowanceCharge/cbc:BaseAmount"),
+            ),
+        };
+        let prices = net;
         if !prices.iter().any(is_not_negative) {
             let message = "Give an item net price (BT-146) that is not negative.";
             let at = prices.first().copied().unwrap_or(line);
             report(findings, "BR-27", Severity::Error, &["BT-146"], at, message);
         }
-        let prices = reach(line, gross);
+        let prices = gross;
         if let Some(first) = prices.first()
             && !prices.iter().any(is_not_negative)
         {

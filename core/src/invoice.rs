@@ -35,7 +35,8 @@ mod tests;
 
 pub use model::*;
 pub use validate::{
-    Finding, NotValidatable, Report, RuleSet, Severity, Unchecked, Validation, validate,
+    Finding, NewerElements, NotValidatable, Report, RuleSet, Severity, Unchecked, Validation,
+    validate,
 };
 
 use crate::xml::{self, DecodeError, Detail, ErrorKind};

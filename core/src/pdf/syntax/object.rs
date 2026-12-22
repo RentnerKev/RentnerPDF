@@ -4,30 +4,64 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use super::content;
 use super::filters;
 use super::lexer::{Outcome, Span, is_white};
 use super::meter::Meter;
+use super::stream_end::{StreamEnd, StreamEnds};
 use super::xref::Index;
+
+/// Shared bytes with the ends of the streams found in them.
+#[derive(Debug)]
+pub(crate) struct Buffer {
+    pub(crate) data: Arc<Vec<u8>>,
+    stream_ends: Mutex<StreamEnds>,
+}
+
+impl Buffer {
+    pub(crate) fn new(data: Arc<Vec<u8>>) -> Arc<Self> {
+        Arc::new(Self {
+            data,
+            stream_ends: Mutex::default(),
+        })
+    }
+
+    /// Where the data ends that starts at `start` and should be `length` bytes long.
+    pub(crate) fn stream_end(&self, start: usize, length: Option<usize>) -> Option<StreamEnd> {
+        self.stream_ends
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .find(&self.data, start, length)
+    }
+
+    /// The bytes searched for the ends of streams so far.
+    #[cfg(test)]
+    pub(crate) fn searched(&self) -> usize {
+        self.stream_ends
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .searched()
+    }
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct Bytes {
-    pub(crate) buffer: Arc<Vec<u8>>,
+    buffer: Arc<Buffer>,
     pub(crate) range: Range<usize>,
 }
 
 impl Bytes {
-    pub(crate) fn new(buffer: Arc<Vec<u8>>) -> Self {
+    pub(crate) fn new(buffer: Arc<Buffer>) -> Self {
         Self {
-            range: 0..buffer.len(),
+            range: 0..buffer.data.len(),
             buffer,
         }
     }
 
     pub(crate) fn data(&self) -> &[u8] {
-        &self.buffer[self.range.clone()]
+        &self.buffer.data[self.range.clone()]
     }
 
     pub(crate) fn slice(&self, range: Range<usize>) -> Option<Self> {
@@ -38,18 +72,31 @@ impl Bytes {
         })
     }
 
-    pub(crate) fn from_tail(buffer: Arc<Vec<u8>>, start: usize) -> Option<Self> {
-        if start > buffer.len() {
+    pub(crate) fn from_tail(buffer: Arc<Buffer>, start: usize) -> Option<Self> {
+        if start > buffer.data.len() {
             return None;
         }
         Some(Self {
-            range: start..buffer.len(),
+            range: start..buffer.data.len(),
             buffer,
         })
     }
 
     pub(crate) fn tail(&self, start: usize) -> Option<Self> {
         self.slice(start..self.range.len())
+    }
+
+    /// The data of a stream that starts at `start` and should be `length` bytes long.
+    fn stream(&self, start: usize, length: Option<usize>) -> Option<Self> {
+        let start = self.range.start.checked_add(start)?;
+        let end = self
+            .buffer
+            .stream_end(start, length)
+            .filter(|end| end.after <= self.range.end)?;
+        Some(Self {
+            buffer: self.buffer.clone(),
+            range: start..end.data,
+        })
     }
 }
 
@@ -179,7 +226,7 @@ struct Dictionary {
 
 impl Dict {
     pub(crate) fn from_bytes(data: &[u8]) -> Option<Self> {
-        let bytes = Bytes::new(Arc::new(data.to_vec()));
+        let bytes = Bytes::new(Buffer::new(Arc::new(data.to_vec())));
         Self::parse(bytes, Context::default())
     }
 
@@ -479,23 +526,9 @@ pub(super) fn parse(bytes: Bytes, context: &Context, indirect: bool) -> Option<M
                     }
                     None => None,
                 };
-                let declared = length.and_then(|n| stream.checked_add(n)).filter(|&pos| {
-                    lex.whitespace(pos)
-                        .ok()
-                        .is_some_and(|at| lex.starts_with(at, b"endstream"))
-                });
-                let end = declared.or_else(|| {
-                    let rest = data.get(stream..)?;
-                    let mark = rest.windows(9).position(|w| w == b"endstream")?;
-                    let length = rest[..mark]
-                        .iter()
-                        .rposition(|b| !is_white(*b))
-                        .map_or(0, |p| p + 1);
-                    Some(stream + length)
-                })?;
                 Object::Stream(Stream {
                     dict,
-                    bytes: bytes.slice(stream..end)?,
+                    bytes: bytes.stream(stream, length)?,
                 })
             } else {
                 Object::Dict(dict)

@@ -1,7 +1,10 @@
 //! Which rules apply to an invoice, by its specification identifier
 //! (BT-24), and what the validation leaves unchecked.
 
-use super::super::model::{Invoice, Profile};
+use std::borrow::Cow;
+
+use super::super::model::{Invoice, Profile, Syntax};
+use super::structure::NewerElements;
 
 /// The rules that a validation applies.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -10,6 +13,25 @@ pub enum RuleSet {
     En16931,
     /// EN 16931 and XRechnung 3.0.2.
     XRechnung,
+}
+
+/// The release of the CEN validation artefacts whose rules and code lists
+/// of EN 16931 apply.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Cen {
+    V1_3_16,
+    V1_3_17,
+}
+
+impl RuleSet {
+    /// The latest release, but for XRechnung the one of the KoSIT
+    /// configuration 3.0.2 (2026-08-31).
+    pub(super) fn cen(self) -> Cen {
+        match self {
+            Self::En16931 => Cen::V1_3_17,
+            Self::XRechnung => Cen::V1_3_16,
+        }
+    }
 }
 
 /// A part of an invoice that the validation did not check.
@@ -27,6 +49,9 @@ pub enum Unchecked {
     XRechnungCvd,
     /// An unknown specification: its rules beyond EN 16931.
     UnknownSpecification,
+    /// Factur-X and ZUGFeRD BASIC and EXTENDED: elements of newer CII
+    /// versions than D16B, with their content.
+    NewerElements(NewerElements),
     /// Warnings of the syntax binding about elements that EN 16931 does not
     /// use (UBL-CR and the warnings of CII-SR).
     UnusedElements,
@@ -42,14 +67,15 @@ impl Unchecked {
             Self::XRechnungExtension => "xrechnung-extension",
             Self::XRechnungCvd => "xrechnung-cvd",
             Self::UnknownSpecification => "unknown-specification",
+            Self::NewerElements(_) => "newer-elements",
             Self::UnusedElements => "unused-elements",
         }
     }
 
     /// What was not checked, in a sentence.
     #[must_use]
-    pub fn message(self) -> &'static str {
-        match self {
+    pub fn message(self) -> Cow<'static, str> {
+        Cow::Borrowed(match self {
             Self::ProfileSchema => {
                 "The structure was checked against the full CII schema, not against the narrower schema of the Factur-X profile."
             }
@@ -65,16 +91,32 @@ impl Unchecked {
             Self::UnknownSpecification => {
                 "The specification identifier is unknown: only the rules of EN 16931 were checked."
             }
+            Self::NewerElements(elements) => {
+                let mut message =
+                    "These elements of newer CII versions than D16B were not checked:".to_owned();
+                for (index, (parent, name)) in elements.iter().enumerate() {
+                    message.push_str(if index == 0 { " " } else { ", " });
+                    message.push_str(name);
+                    message.push_str(" in ");
+                    message.push_str(parent);
+                }
+                message.push('.');
+                return Cow::Owned(message);
+            }
             Self::UnusedElements => {
                 "Elements that EN 16931 does not use get no warnings (UBL-CR and the warnings of CII-SR)."
             }
-        }
+        })
     }
 }
 
 /// The rules of an invoice and what they leave unchecked.
 pub(super) struct Scope {
     pub(super) rules: RuleSet,
+    /// True for the profiles of Factur-X and ZUGFeRD alone, whose current
+    /// schemas follow a newer CII version than D16B. The KoSIT Validator
+    /// checks EN 16931 and XRechnung against D16B.
+    pub(super) newer_cii: bool,
     pub(super) unchecked: Vec<Unchecked>,
 }
 
@@ -119,5 +161,11 @@ pub(super) fn of(invoice: &Invoice) -> Result<Scope, Profile> {
         }
     };
     unchecked.push(Unchecked::UnusedElements);
-    Ok(Scope { rules, unchecked })
+    let newer_cii = invoice.syntax == Syntax::Cii
+        && matches!(invoice.profile, Some(Profile::Basic | Profile::Extended));
+    Ok(Scope {
+        rules,
+        newer_cii,
+        unchecked,
+    })
 }

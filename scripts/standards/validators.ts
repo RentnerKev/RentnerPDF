@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import {
     closeSync,
+    copyFileSync,
     existsSync,
     mkdtempSync,
     openSync,
@@ -81,30 +82,85 @@ export interface XRechnungSample {
 }
 
 /**
- * Extracts the verified KoSIT configuration into a new temporary directory,
- * which the caller removes.
+ * Extracts a verified ZIP archive into a new temporary directory, which the
+ * caller removes.
  */
-export function extractKositConfiguration(configuration: string): string {
+function extract(archive: string): string {
     const workspace = mkdtempSync(join(tmpdir(), 'rentnerpdf-kosit-'))
     const extracted =
         process.platform === 'win32'
             ? spawnSync(
                   'tar.exe',
-                  ['-xf', configuration, '-C', workspace],
+                  ['-xf', archive, '-C', workspace],
                   outputOptions,
               )
             : spawnSync(
                   'unzip',
-                  ['-q', configuration, '-d', workspace],
+                  ['-q', archive, '-d', workspace],
                   outputOptions,
               )
     if (extracted.status !== 0) {
         rmSync(workspace, { recursive: true, force: true })
-        throw new Error('Could not extract the verified KoSIT configuration.', {
-            cause: extracted.error ?? extracted.stderr,
-        })
+        throw new Error(
+            `Could not extract the verified ${basename(archive)}.`,
+            {
+                cause: extracted.error ?? extracted.stderr,
+            },
+        )
     }
     return workspace
+}
+
+/**
+ * Extracts the verified KoSIT configuration into a new temporary directory,
+ * which the caller removes.
+ */
+export const extractKositConfiguration = extract
+
+/** What the EN 16931 scenarios of the KoSIT configuration match. */
+const plainEn16931 = "/text() = 'urn:cen.eu:en16931:2017'"
+
+/**
+ * The scenarios of the KoSIT configuration with those of EN 16931 for the
+ * invoices of every specification based on EN 16931 but XRechnung, such as
+ * the profiles BASIC and EXTENDED.
+ */
+export function en16931Scenarios(scenarios: string): string {
+    const parts = scenarios.split(plainEn16931)
+    // UBL invoices, UBL credit notes and CII.
+    if (parts.length !== 4)
+        throw new Error(
+            `The KoSIT configuration has ${parts.length - 1} scenarios of EN 16931, expected 3`,
+        )
+    return parts.join(
+        "[starts-with(., 'urn:cen.eu:en16931:2017') and not(contains(lower-case(.), 'xrechnung'))]",
+    )
+}
+
+/**
+ * Puts verified CEN validation artefacts in place of those of the extracted
+ * KoSIT configuration in `workspace`, for the profiles besides XRechnung.
+ */
+export function applyCenArtefacts(
+    workspace: string,
+    { cii, ubl }: Readonly<Record<'cii' | 'ubl', string>>,
+): void {
+    for (const [archive, file, directory] of [
+        [cii, 'EN16931-CII-validation', 'resources/cii/16b/xsl'],
+        [ubl, 'EN16931-UBL-validation', 'resources/ubl/2.1/xsl'],
+    ] as const) {
+        const target = join(workspace, directory, `${file}.xsl`)
+        if (!existsSync(target))
+            throw new Error(`The KoSIT configuration has no ${file}.xsl`)
+        const artefacts = extract(archive)
+        try {
+            copyFileSync(join(artefacts, 'xslt', `${file}.xslt`), target)
+        } finally {
+            rmSync(artefacts, { recursive: true, force: true })
+        }
+    }
+    const scenarios = join(workspace, 'scenarios.xml')
+    writeFileSync(scenarios, en16931Scenarios(readFileSync(scenarios, 'utf8')))
 }
 
 /**

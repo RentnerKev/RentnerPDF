@@ -38,6 +38,7 @@ mod tests;
 
 pub use finding::{Finding, Severity};
 pub use scope::{RuleSet, Unchecked};
+pub use structure::NewerElements;
 
 use super::model::{Profile, Syntax};
 use super::query::Paths;
@@ -113,7 +114,7 @@ pub fn validate(source: Source<'_>, limits: &Limits) -> Validation {
     let result = parse(source, limits, Paths::Deferred, |parsed| {
         let invoice = parsed.invoice()?;
         let specification_id = invoice.specification_id.as_ref().map(|id| id.value.clone());
-        let scope = match scope::of(&invoice) {
+        let mut scope = match scope::of(&invoice) {
             Ok(scope) => scope,
             Err(profile) => {
                 return Ok(Validation::NotValidatable(NotValidatable {
@@ -125,12 +126,16 @@ pub fn validate(source: Source<'_>, limits: &Limits) -> Validation {
         };
         let reader = parsed.reader();
         let mut findings = Findings::new(reader.locations(), parsed.root);
-        structure::check(parsed.root, parsed.syntax, &mut findings);
+        let newer = structure::check(parsed.root, parsed.syntax, scope.newer_cii, &mut findings);
+        if !newer.is_empty() {
+            scope.unchecked.insert(0, Unchecked::NewerElements(newer));
+        }
         rules::check(
             &rules::Context {
                 invoice: &invoice,
                 root: parsed.root,
                 rules: scope.rules,
+                has_newer_elements: !newer.is_empty(),
             },
             &mut findings,
         );

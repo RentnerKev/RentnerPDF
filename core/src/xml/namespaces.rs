@@ -22,9 +22,8 @@ struct Binding {
 pub(super) struct Namespaces<'input> {
     bindings: CompactMap<&'input str, Binding>,
     uri_indices: CompactMap<Cow<'input, str>, NonZeroU16>,
-    /// The keys have the type of `Builder::attribute_names`, so that both
-    /// share the code of the hash table.
-    known_bindings: CompactMap<(Option<NonZeroU16>, &'input str), ()>,
+    /// Has the types of `Builder::attribute_names`, with zeros as values.
+    known_bindings: CompactMap<(Option<NonZeroU16>, &'input str), u32>,
     changes: Vec<(&'input str, Option<Binding>)>,
 }
 
@@ -92,7 +91,7 @@ impl<'input> Namespaces<'input> {
             Some(index)
         };
         if prefix != "xml" {
-            self.known_bindings.insert((namespace, prefix), ());
+            self.known_bindings.insert((namespace, prefix), 0);
         }
         // The implicit "xml" binding counts toward the limit too.
         if self.known_bindings.len() >= MAX_NAMESPACES {

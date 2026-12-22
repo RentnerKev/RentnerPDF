@@ -6,6 +6,7 @@
 use crate::fonts::ps::{self, CffFont, CffOutlines, Type1Font};
 use crate::fonts::sfnt::{self, FontRef, Hinting, PlatformId, Post, STANDARD_GLYPH_NAMES, Tag};
 use crate::geometry::BezPath;
+use crate::interpreter::pdf_font::BfString;
 use crate::interpreter::pdf_font::FontData;
 use crate::interpreter::pdf_font::GlyphId;
 use crate::interpreter::pdf_font::UNITS_PER_EM;
@@ -18,8 +19,10 @@ use std::sync::{Arc, OnceLock};
 mod pen;
 #[cfg(test)]
 mod tests;
+mod text;
 
 use pen::OutlinePath;
+use text::GlyphTexts;
 
 /// A parsed font program, shared by every PDF font that uses it.
 ///
@@ -27,7 +30,8 @@ use pen::OutlinePath;
 /// and reads them again for each glyph; reading the table directory
 /// and the headers costs little next to drawing an outline. What is expensive
 /// to derive and owns its data is computed once and kept: the glyph name and
-/// CID indexes and the hinting instance of fonts that need their instructions.
+/// CID indexes, the text of the glyphs and the hinting instance of fonts that
+/// need their instructions.
 #[derive(Clone)]
 pub(crate) struct FontProgram(Arc<Inner>);
 
@@ -37,6 +41,7 @@ struct Inner {
     format: Format,
     names: OnceLock<NameIndex>,
     cids: OnceLock<Box<[u16]>>,
+    texts: OnceLock<GlyphTexts>,
     hinting: OnceLock<Option<Hinting>>,
 }
 
@@ -66,6 +71,7 @@ impl FontProgram {
                     format: Format::MetricsOnly,
                     names: OnceLock::new(),
                     cids: OnceLock::new(),
+                    texts: OnceLock::new(),
                     hinting: OnceLock::new(),
                 }))
             })
@@ -90,6 +96,7 @@ impl FontProgram {
             format,
             names: OnceLock::new(),
             cids: OnceLock::new(),
+            texts: OnceLock::new(),
             hinting: OnceLock::new(),
         })))
     }
@@ -121,6 +128,15 @@ impl FontProgram {
     /// The first glyph with the name `name`.
     pub(crate) fn glyph_by_name(&self, name: &str) -> Option<GlyphId> {
         self.0.names.get_or_init(|| NameIndex::new(self)).get(name)
+    }
+
+    /// What `glyph` shows according to its name or the Unicode `cmap` subtable.
+    pub(crate) fn glyph_text(&self, glyph: GlyphId) -> Option<BfString> {
+        self.0
+            .texts
+            .get_or_init(|| GlyphTexts::new(self))
+            .get(glyph)
+            .cloned()
     }
 
     /// The first glyph with the CID `cid` in a CID-keyed font.

@@ -8,8 +8,6 @@ use crate::interpreter::syntax::object::{Array, ObjectIdentifier};
 use crate::interpreter::syntax::object::{Object, ObjectLike, ObjectRefLike};
 use crate::interpreter::syntax::reader::Reader;
 use crate::interpreter::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
-use crate::interpreter::syntax::trivia::is_white_space_character;
-use crate::interpreter::syntax::util::find_needle;
 use core::fmt::{Debug, Display, Formatter};
 use std::borrow::Cow;
 
@@ -236,11 +234,20 @@ impl Skippable for Stream<'_> {
 impl<'a> Readable<'a> for Stream<'a> {
     fn read(r: &mut Reader<'a>, ctx: &ReaderContext<'a>) -> Option<Self> {
         let dict = r.read_with_context::<Dict<'_>>(ctx)?;
-        let offset = r.offset();
-        parse_proper(r, &dict).or_else(|| {
-            r.jump(offset);
-            parse_fallback(r, &dict)
-        })
+        r.skip_white_spaces_and_comments();
+        r.forward_tag(b"stream")?;
+        r.forward_tag(b"\n")
+            .or_else(|| r.forward_tag(b"\r\n"))
+            // Technically not allowed, but no reason to not try it.
+            .or_else(|| r.forward_tag(b"\r"))?;
+
+        let start = r.offset();
+        let length = dict.get::<u32>(LENGTH).map(|length| length as usize);
+        let end = ctx.xref().stream_end(r.data, start, length)?;
+        let data = r.range(start..end.data)?;
+        r.jump(end.after);
+
+        Some(Self::new(data, dict))
     }
 }
 
@@ -299,58 +306,6 @@ impl FilterResult<'_> {
     }
 }
 
-fn parse_proper<'a>(r: &mut Reader<'a>, dict: &Dict<'a>) -> Option<Stream<'a>> {
-    let length = dict.get::<u32>(LENGTH)?;
-
-    r.skip_white_spaces_and_comments();
-    r.forward_tag(b"stream")?;
-    r.forward_tag(b"\n")
-        .or_else(|| r.forward_tag(b"\r\n"))
-        .or_else(|| r.forward_tag(b"\r"))?;
-    let data = r.read_bytes(length as usize)?;
-    r.skip_white_spaces();
-    r.forward_tag(b"endstream")?;
-
-    Some(Stream::new(data, dict.clone()))
-}
-
-fn parse_fallback<'a>(r: &mut Reader<'a>, dict: &Dict<'a>) -> Option<Stream<'a>> {
-    r.skip_white_spaces_and_comments();
-    r.forward_tag(b"stream")?;
-
-    r.forward_tag(b"\n")
-        .or_else(|| r.forward_tag(b"\r\n"))
-        // Technically not allowed, but no reason to not try it.
-        .or_else(|| r.forward_tag(b"\r"))?;
-
-    // TODO: This search can take quadratic time in total when many streams with a wrong length
-    // have no `endstream` after them, or only a distant one.
-    let tail = r.tail()?;
-    let endstream_offset = find_needle(tail, b"endstream")?;
-    let data_end = trim_trailing_ascii_whitespace(&tail[..endstream_offset]);
-    let data = tail.get(..data_end)?;
-
-    r.read_bytes(endstream_offset)?;
-    r.skip_white_spaces();
-    r.forward_tag(b"endstream")?;
-
-    Some(Stream::new(data, dict.clone()))
-}
-
-fn trim_trailing_ascii_whitespace(data: &[u8]) -> usize {
-    let mut end = data.len();
-
-    while data
-        .get(end.wrapping_sub(1))
-        .copied()
-        .is_some_and(is_white_space_character)
-    {
-        end -= 1;
-    }
-
-    end
-}
-
 impl<'a> TryFrom<Object<'a>> for Stream<'a> {
     type Error = ();
 
@@ -375,7 +330,8 @@ impl<'a> ObjectRefLike<'a> for Stream<'a> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use crate::interpreter::syntax::object::Stream;
+    use crate::interpreter::syntax::object::{ObjectIdentifier, Stream};
+    use crate::interpreter::syntax::pdf::Pdf;
     use crate::interpreter::syntax::reader::Reader;
     use crate::interpreter::syntax::reader::{ReaderContext, ReaderExt};
 
@@ -409,6 +365,68 @@ mod tests {
             .unwrap();
 
         assert_eq!(stream.data, b"abcdefghij");
+    }
+
+    #[test]
+    fn stream_fallback_leaves_out_white_space() {
+        for data in [
+            &b"<< >> stream\r\n ab \n\0 endstream"[..],
+            b"<< /Length 2 >> stream\n ab x endstream endstream",
+            b"<< /Length -1 >> stream\r ab\nendstream",
+        ] {
+            let mut r = Reader::new(data);
+            let stream = r
+                .read_with_context::<Stream<'_>>(&ReaderContext::dummy())
+                .unwrap();
+            assert!(matches!(stream.data, b" ab" | b" ab x"), "{stream:?}");
+        }
+        let mut r = Reader::new(b"<< /Length 2 >> stream\nab endstrea");
+        assert!(
+            r.read_with_context::<Stream<'_>>(&ReaderContext::dummy())
+                .is_none()
+        );
+        assert_eq!(r.offset(), 0);
+    }
+
+    #[test]
+    fn damaged_streams_are_searched_once() {
+        const STREAMS: u32 = 2000;
+        for tail in ["", "\nendstream\n"] {
+            let mut data = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n\
+                            2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"
+                .to_owned();
+            let mut table = format!("xref\n3 {STREAMS}\n");
+            for id in 3..3 + STREAMS {
+                table.push_str(&format!("{:010} 00000 n \n", data.len()));
+                data.push_str(&format!(
+                    "{id} 0 obj\n<< /Length 9 >>\nstream\n{id}\nendobj\n"
+                ));
+            }
+            data.push_str(tail);
+            let (start, pages) = (data.len(), data.find("2 0 obj").unwrap());
+            data.push_str(&format!(
+                "{table}1 2\n{:010} 00000 n \n{pages:010} 00000 n \n\
+                 trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n",
+                data.find("1 0 obj").unwrap(),
+                3 + STREAMS,
+            ));
+            let length = data.len();
+            let pdf = Pdf::new(data.into_bytes()).unwrap();
+            // Drawing reads a stream again for every use.
+            for _ in 0..3 {
+                for id in 3..3 + STREAMS {
+                    let stream = pdf.xref().get::<Stream<'_>>(ObjectIdentifier::new(id, 0));
+                    assert_eq!(stream.is_some(), !tail.is_empty());
+                    if let Some(stream) = stream {
+                        assert!(stream.data.starts_with(format!("{id}\nendobj").as_bytes()));
+                        assert!(stream.data.ends_with(b"\nendobj"));
+                    }
+                }
+            }
+            let index = pdf.xref().imported().unwrap().xref();
+            let searched = index.file(index.source()).unwrap().searched();
+            assert!(searched <= length + 10, "{searched} of {length} bytes");
+        }
     }
 
     #[test]

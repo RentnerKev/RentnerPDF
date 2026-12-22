@@ -3,9 +3,12 @@
 //! Invoice and CreditNote. The check walks the elements from the root and
 //! compares their order and number, their attributes and the lexical form
 //! of their values with the tables; it is no general XML Schema engine.
+//! For the profiles that ZUGFeRD defines on newer CII versions, `newer`
+//! names what those allow besides.
 
 mod cii;
 mod lexical;
+mod newer;
 mod schema;
 mod ubl;
 mod words;
@@ -25,6 +28,8 @@ use super::finding::{Findings, Severity};
 use schema::{Lexical, Model, Names, Particle, Particles, Schema};
 
 pub(super) use lexical::date_minutes;
+pub use newer::NewerElements;
+pub(super) use newer::is_inside as is_newer;
 
 const UNEXPECTED: &str = "XSD-UNEXPECTED";
 const MISSING: &str = "XSD-MISSING";
@@ -36,8 +41,15 @@ const NAMESPACE: &str = "XSD-NAMESPACE";
 const XSI: &str = "http://www.w3.org/2001/XMLSchema-instance";
 const XML: &str = "http://www.w3.org/XML/1998/namespace";
 
-/// Checks the elements, attributes and values below and at `root`.
-pub(super) fn check(root: Node<'_, '_>, syntax: Syntax, findings: &mut Findings<'_>) {
+/// Checks the elements, attributes and values below and at `root`. With
+/// `newer_cii`, elements of newer CII versions are no findings; the result
+/// names those that were left out.
+pub(super) fn check(
+    root: Node<'_, '_>,
+    syntax: Syntax,
+    newer_cii: bool,
+    findings: &mut Findings<'_>,
+) -> NewerElements {
     static CII_NAMES: OnceLock<Names> = OnceLock::new();
     static UBL_NAMES: OnceLock<Names> = OnceLock::new();
     let (schema, names, root_type) = match syntax {
@@ -49,6 +61,7 @@ pub(super) fn check(root: Node<'_, '_>, syntax: Syntax, findings: &mut Findings<
         schema,
         names: names.get_or_init(|| schema.names()),
         findings,
+        newer: newer_cii.then(NewerElements::default),
         children: Vec::new(),
     };
     // An explicit stack in document order: the reader's depth limit may be
@@ -61,6 +74,7 @@ pub(super) fn check(root: Node<'_, '_>, syntax: Syntax, findings: &mut Findings<
         walker.element(node, type_index);
         pending.extend(walker.children.drain(..).rev());
     }
+    walker.newer.unwrap_or_default()
 }
 
 /// The text of a value for a message, shortened.
@@ -96,6 +110,9 @@ struct Walker<'f, 'l, 'a, 'input> {
     schema: &'static Schema,
     names: &'static Names,
     findings: &'f mut Findings<'l>,
+    /// The elements of newer CII versions so far, None where only the
+    /// version of the tables counts.
+    newer: Option<NewerElements>,
     /// The children of the current element with their types, to check
     /// next.
     children: Vec<(Node<'a, 'input>, u8)>,
@@ -334,6 +351,9 @@ impl<'a, 'input> Walker<'_, '_, 'a, 'input> {
                 continue;
             }
             let name = self.schema.qualified_name(particle.element);
+            if self.newer.is_some() && newer::is_optional(&name) {
+                continue;
+            }
             self.report(
                 MISSING,
                 node,
@@ -355,7 +375,9 @@ impl<'a, 'input> Walker<'_, '_, 'a, 'input> {
             }
             let current = self.find(particles, position..position + 1, child);
             if let Some((_, particle, exact)) = current
-                && (count == 0 || particle.unbounded)
+                && (count == 0
+                    || particle.unbounded
+                    || self.newer.is_some() && newer::may_repeat(child))
             {
                 count += 1;
                 self.accept(child, particle, exact);
@@ -396,6 +418,9 @@ impl<'a, 'input> Walker<'_, '_, 'a, 'input> {
     }
 
     fn not_allowed(&mut self, node: Node<'a, 'input>, child: Node<'a, 'input>) {
+        if self.newer.as_mut().is_some_and(|newer| newer.add(child)) {
+            return;
+        }
         self.report(
             UNEXPECTED,
             child,

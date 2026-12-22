@@ -56,7 +56,11 @@ export interface XmlInvoiceReport {
          * `XRechnung 3.0.2` besides; empty when none applied.
          */
         readonly checked: readonly XmlInvoiceRuleSet[]
-        /** The reference validator and configuration that the rules follow. */
+        /**
+         * The reference validator with the release of the rules that the
+         * validation follows: the XRechnung configuration for XRechnung,
+         * otherwise the CEN validation artefacts of EN 16931.
+         */
         readonly reference: string
     }
     readonly errors: number

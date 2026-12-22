@@ -21,7 +21,7 @@ mod tests;
 use crate::invoice::model::Syntax;
 use crate::invoice::query::{local_name, matches, namespace};
 use crate::invoice::validate::finding::{Findings, Severity};
-use crate::invoice::validate::scope::RuleSet;
+use crate::invoice::validate::scope::{Cen, RuleSet};
 use crate::xml::{BUCKETS, Node, bucket};
 
 use super::Context;
@@ -86,9 +86,13 @@ enum Kind {
 enum Level {
     Error,
     Warning,
-    /// An error under the rules of XRechnung, whose scenario raises a
-    /// warning of the syntax binding; else not reported.
+    /// An error under the rules of XRechnung: a warning of the syntax
+    /// binding that its scenario raises, or a rule that only the release
+    /// 1.3.16 of the artefacts has; else not reported.
     XRechnung,
+    /// An error of the artefacts since 1.3.17, which XRechnung does not use
+    /// yet; not reported there.
+    Since1_3_17,
 }
 
 /// The checks of a group.
@@ -158,6 +162,24 @@ impl Run<'_, '_, '_, '_> {
             .push_at(rule, severity, &[], element, None, message);
     }
 
+    /// Checks one rule on an element, such as a row of a table.
+    fn rule(
+        &mut self,
+        kind: Kind,
+        severity: Severity,
+        rule: &'static str,
+        element: Node<'_, '_>,
+        path: &str,
+    ) {
+        if let Some((node, before, after)) = broken(kind, element, path) {
+            let (subject, name) = match path.strip_prefix('@') {
+                Some(name) => ("The attribute ", name),
+                None => ("", path),
+            };
+            self.report(rule, severity, node, text(&[before, subject, name, after]));
+        }
+    }
+
     fn error(&mut self, rule: &'static str, element: Node<'_, '_>, message: &str) {
         self.report(rule, Severity::Error, element, message.to_owned());
     }
@@ -184,15 +206,7 @@ impl Task {
                 severity,
                 rule,
                 path,
-            } => {
-                if let Some((node, before, after)) = broken(kind, element, path) {
-                    let (subject, name) = match path.strip_prefix('@') {
-                        Some(name) => ("The attribute ", name),
-                        None => ("", path),
-                    };
-                    run.report(rule, severity, node, text(&[before, subject, name, after]));
-                }
-            }
+            } => run.rule(kind, severity, rule, element, path),
             Self::Custom(custom) => custom(run, element),
         }
     }
@@ -201,11 +215,11 @@ impl Task {
 /// The checks of a group that apply under the rules of the invoice, without
 /// the rules on elements that the document does not have: most rules forbid
 /// or limit elements that hardly any invoice has.
-fn tasks(group: &Group, root: Node<'_, '_>, xrechnung: bool) -> Vec<Task> {
+fn tasks(group: &Group, root: Node<'_, '_>, rules: RuleSet) -> Vec<Task> {
     let mut tasks = Vec::new();
     for check in group.checks {
-        let (kind, level, rules) = match *check {
-            Check::Rules(kind, level, rules) => (kind, level, rules),
+        let (kind, level, rows) = match *check {
+            Check::Rules(kind, level, rows) => (kind, level, rows),
             Check::Custom(custom) => {
                 tasks.push(Task::Custom(custom));
                 continue;
@@ -214,8 +228,9 @@ fn tasks(group: &Group, root: Node<'_, '_>, xrechnung: bool) -> Vec<Task> {
         let severity = match level {
             Level::Error => Severity::Error,
             Level::Warning => Severity::Warning,
-            Level::XRechnung if xrechnung => Severity::Error,
-            Level::XRechnung => continue,
+            Level::XRechnung if rules == RuleSet::XRechnung => Severity::Error,
+            Level::Since1_3_17 if rules.cen() == Cen::V1_3_17 => Severity::Error,
+            Level::XRechnung | Level::Since1_3_17 => continue,
         };
         // Without an element at the end of its path, the document keeps a
         // rule of these kinds and breaks one of the others.
@@ -227,7 +242,7 @@ fn tasks(group: &Group, root: Node<'_, '_>, xrechnung: bool) -> Vec<Task> {
             | Kind::Same { .. } => true,
             Kind::ExactlyOnce | Kind::Required => false,
         };
-        for (rule, path) in pairs(rules) {
+        for (rule, path) in pairs(rows) {
             let reachable = || {
                 path.split('/')
                     .all(|step| step.starts_with('@') || root.document_may_have(local_name(step)))
@@ -266,14 +281,14 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
     };
     let tasks: Vec<Vec<Task>> = groups
         .iter()
-        .map(|group| tasks(group, root, run.xrechnung))
+        .map(|group| tasks(group, root, context.rules))
         .collect();
-    let candidates = Candidates::new(groups, &tasks, root);
-    for element in root.descendants().filter(Node::is_element) {
+    let candidates = candidates(groups, &tasks, root);
+    for element in context.elements() {
         if run.findings.full() {
             return;
         }
-        let mut left = candidates.of(element);
+        let mut left = candidates[bucket(element.local_name())];
         while left != 0 {
             let index = left.trailing_zeros() as usize;
             left &= left - 1;
@@ -288,48 +303,30 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
     }
 }
 
-/// The groups that may select an element, by its local name. Each group is
-/// a bit, the lowest for the first one.
-struct Candidates {
-    /// Per list of names (see [`bucket`]).
-    lists: [u64; BUCKETS],
-    /// The names that end in a suffix.
-    suffixes: Vec<(&'static str, u64)>,
-}
-
-impl Candidates {
-    /// The groups with tasks of a document.
-    fn new(groups: &[Group], tasks: &[Vec<Task>], root: Node<'_, '_>) -> Self {
-        const {
-            assert!(cii::GROUPS.len() <= 64 && ubl::GROUPS.len() <= 64);
+/// The groups with tasks that may select an element, per list of its name
+/// (see [`bucket`]). Each group is a bit, the lowest for the first one.
+fn candidates(groups: &[Group], tasks: &[Vec<Task>], root: Node<'_, '_>) -> [u64; BUCKETS] {
+    const {
+        assert!(cii::GROUPS.len() <= 64 && ubl::GROUPS.len() <= 64);
+    }
+    let mut lists = [0; BUCKETS];
+    for (index, (group, tasks)) in groups.iter().zip(tasks).enumerate() {
+        if tasks.is_empty() {
+            continue;
         }
-        let mut lists = [0; BUCKETS];
-        let mut suffixes = Vec::new();
-        for (index, (group, tasks)) in groups.iter().zip(tasks).enumerate() {
-            if tasks.is_empty() {
-                continue;
-            }
-            let bit = 1 << index;
-            match group.select {
-                Select::Root => lists[bucket(root.local_name())] |= bit,
-                Select::Suffix(name) => suffixes.push((local_name(name), bit)),
-                Select::Paths(paths) => {
-                    for path in words(paths) {
-                        lists[bucket(local_name(path))] |= bit;
-                    }
+        let bit = 1 << index;
+        match group.select {
+            Select::Root => lists[bucket(root.local_name())] |= bit,
+            // The end of a name does not tell its list.
+            Select::Suffix(_) => lists.iter_mut().for_each(|list| *list |= bit),
+            Select::Paths(paths) => {
+                for path in words(paths) {
+                    lists[bucket(local_name(path))] |= bit;
                 }
             }
         }
-        Self { lists, suffixes }
     }
-
-    fn of(&self, element: Node<'_, '_>) -> u64 {
-        let name = element.local_name();
-        self.suffixes
-            .iter()
-            .filter(|(suffix, _)| name.ends_with(suffix))
-            .fold(self.lists[bucket(name)], |groups, (_, bit)| groups | bit)
-    }
+    lists
 }
 
 /// The parts one after the other.

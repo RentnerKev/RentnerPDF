@@ -1284,7 +1284,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AF-06", "BR-AF-07"],
+            "errors": ["BR-IP-06", "BR-IP-07"],
             "warnings": []
         }
     },
@@ -1352,7 +1352,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AF-02", "BR-AF-03", "BR-AF-04", "BR-AF-05"],
+            "errors": ["BR-IP-02", "BR-IP-03", "BR-IP-04", "BR-IP-05"],
             "warnings": []
         }
     },
@@ -1391,11 +1391,11 @@
         ],
         "expected": {
             "errors": [
-                "BR-AF-02",
-                "BR-AF-03",
-                "BR-AF-04",
-                "BR-AF-05",
-                "BR-AF-08"
+                "BR-IG-02",
+                "BR-IG-03",
+                "BR-IG-04",
+                "BR-IG-05",
+                "BR-IG-08"
             ],
             "warnings": []
         }
@@ -1422,7 +1422,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AF-10"],
+            "errors": ["BR-IP-10"],
             "warnings": []
         }
     },
@@ -1448,7 +1448,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AF-08", "BR-AF-09", "BR-AF-10", "BR-CO-17"],
+            "errors": ["BR-CO-17", "BR-IG-08", "BR-IG-09", "BR-IG-10"],
             "warnings": []
         }
     },
@@ -1470,7 +1470,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AF-01", "BR-S-08"],
+            "errors": ["BR-IP-01", "BR-S-08"],
             "warnings": []
         }
     },
@@ -1492,7 +1492,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AF-01", "BR-S-01", "BR-S-08"],
+            "errors": ["BR-IG-01", "BR-S-01", "BR-S-08"],
             "warnings": []
         }
     },
@@ -1566,7 +1566,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AG-06", "BR-AG-07"],
+            "errors": ["BR-IG-06", "BR-IG-07"],
             "warnings": []
         }
     },
@@ -1596,7 +1596,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AG-06", "BR-AG-07"],
+            "errors": ["BR-IP-06", "BR-IP-07"],
             "warnings": []
         }
     },
@@ -1634,7 +1634,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AG-02", "BR-AG-03", "BR-AG-04", "BR-AG-05"],
+            "errors": ["BR-IG-02", "BR-IG-03", "BR-IG-04", "BR-IG-05"],
             "warnings": []
         }
     },
@@ -1673,11 +1673,11 @@
         ],
         "expected": {
             "errors": [
-                "BR-AG-02",
-                "BR-AG-03",
-                "BR-AG-04",
-                "BR-AG-05",
-                "BR-AG-08"
+                "BR-IP-02",
+                "BR-IP-03",
+                "BR-IP-04",
+                "BR-IP-05",
+                "BR-IP-08"
             ],
             "warnings": []
         }
@@ -1704,7 +1704,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AG-10"],
+            "errors": ["BR-IG-10"],
             "warnings": []
         }
     },
@@ -1730,7 +1730,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AG-08", "BR-AG-09", "BR-AG-10", "BR-CO-17"],
+            "errors": ["BR-CO-17", "BR-IP-08", "BR-IP-09", "BR-IP-10"],
             "warnings": []
         }
     },
@@ -1752,7 +1752,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AG-01", "BR-S-08"],
+            "errors": ["BR-IG-01", "BR-S-08"],
             "warnings": []
         }
     },
@@ -1774,7 +1774,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-AG-01", "BR-S-01", "BR-S-08"],
+            "errors": ["BR-IP-01", "BR-S-01", "BR-S-08"],
             "warnings": []
         }
     },

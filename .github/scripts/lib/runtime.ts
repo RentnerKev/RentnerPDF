@@ -49,11 +49,13 @@ export function command(
     program: string,
     args: readonly string[],
     input?: string,
+    timeoutMilliseconds?: number,
 ): string {
     try {
         return execFileSync(program, [...args], {
             encoding: 'utf8',
             input,
+            timeout: timeoutMilliseconds,
             maxBuffer: 10_000_000,
             stdio: ['pipe', 'pipe', 'pipe'],
         }).trim()

@@ -865,11 +865,11 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-CO-10", "BR-Z-08"],
+            "errors": ["BR-Z-08"],
             "warnings": []
         },
         "deviation": {
-            "reason": "BR-CO-10 adds the line net amounts of CII with sum(), which XPath computes in floating point for the untyped values of the XML, and BR-Z-08 subtracts 1 from the taxable amount in floating point. A sum of 37 digits loses its last digits there, so KoSIT reports both rules for totals that add up. RentnerPDF computes exactly and finds them right, as KoSIT does for UBL.",
+            "reason": "BR-Z-08 subtracts 1 from the taxable amount of CII in floating point. An amount of 37 digits loses its last digits there, so KoSIT reports the rule for totals that add up. RentnerPDF computes exactly and finds them right, as KoSIT does for UBL.",
             "findings": {
                 "errors": [],
                 "warnings": []

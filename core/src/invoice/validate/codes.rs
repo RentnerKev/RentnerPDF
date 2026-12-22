@@ -1,9 +1,13 @@
 //! The code lists of EN 16931 that the rules BR-CL check. Most are tables
 //! that scripts/generate-invoice-code-lists.ts generates from the code lists
 //! of the European Commission (`codes/lists.rs`); two tiny restrictions of
-//! UNTDID lists that the Commission's files lack are written here.
+//! UNTDID lists that the Commission's files lack are written here. The
+//! tables are the lists of the CEN validation artefacts 1.3.17; those of
+//! 1.3.16 are their changes.
 
 mod lists;
+
+use super::scope::Cen;
 
 /// A code list of EN 16931.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -18,7 +22,7 @@ pub(super) enum CodeList {
     Reference,
     /// UNTDID 4451 text subject codes.
     TextSubject,
-    /// The text subject codes that UBL accepts: an older UNTDID 4451.
+    /// The text subject codes of UBL: an older UNTDID 4451 in 1.3.16.
     UblTextSubject,
     /// ISO 6523 ICD identifier schemes.
     Icd,
@@ -26,7 +30,7 @@ pub(super) enum CodeList {
     ItemType,
     /// ISO 3166-1 alpha-2 country codes.
     Country,
-    /// The country codes that CII accepts: AN in place of SS.
+    /// The country codes of CII: AN in place of SS in 1.3.16.
     CiiCountry,
     /// UNTDID 4461 payment means codes.
     PaymentMeans,
@@ -78,38 +82,62 @@ impl CodeList {
     }
 }
 
-/// True if `code` is in the list, compared exactly.
-pub(super) fn contains(list: CodeList, code: &str) -> bool {
-    let table = match list {
-        CodeList::Vatex => {
-            return code
-                .strip_prefix("VATEX-")
-                .is_some_and(|rest| lists::VATEX.split(' ').any(|entry| entry == rest));
+/// What an older release of a list has besides the codes of the current one
+/// and what it lacks, each separated by spaces.
+struct Changes {
+    added: &'static str,
+    removed: &'static str,
+}
+
+/// True if a list of codes separated by spaces has `code`, which is not
+/// empty.
+fn listed(codes: &str, code: &str) -> bool {
+    codes.split(' ').any(|entry| entry == code)
+}
+
+/// True if `code` is in the list of the release, compared exactly.
+pub(super) fn contains(list: CodeList, code: &str, cen: Cen) -> bool {
+    let code = match list {
+        CodeList::Vatex => code.strip_prefix("VATEX-").unwrap_or_default(),
+        _ => code,
+    };
+    if code.is_empty() {
+        return false;
+    }
+    if cen == Cen::V1_3_16 {
+        let changes = match list {
+            CodeList::Currency => Some(&lists::CURRENCIES_1_3_16),
+            CodeList::Icd => Some(&lists::ICD_1_3_16),
+            CodeList::Eas => Some(&lists::EAS_1_3_16),
+            CodeList::Vatex => Some(&lists::VATEX_1_3_16),
+            CodeList::CiiCountry => Some(&lists::CII_COUNTRIES_1_3_16),
+            CodeList::UblTextSubject => Some(&lists::UBL_TEXT_SUBJECTS_1_3_16),
+            _ => None,
+        };
+        if let Some(changes) = changes {
+            if listed(changes.added, code) {
+                return true;
+            }
+            if listed(changes.removed, code) {
+                return false;
+            }
         }
-        CodeList::Mime => return lists::MIME.split(' ').any(|entry| entry == code),
+    }
+    let table = match list {
+        CodeList::Vatex => return listed(lists::VATEX, code),
+        CodeList::Mime => return listed(lists::MIME, code),
         // EN 16931 restricts UNTDID 2005 to these codes, and the CII binding
         // UNTDID 2475; the Commission's files have neither list.
         CodeList::TaxPointDate => return matches!(code, "3" | "35" | "432"),
         CodeList::DueDate => return matches!(code, "5" | "29" | "72"),
-        // The lists of the pinned KoSIT configuration differ by syntax here.
-        CodeList::UblTextSubject => {
-            return contains(CodeList::TextSubject, code)
-                && !lists::UBL_TEXT_SUBJECTS_MISSING
-                    .split(' ')
-                    .any(|entry| entry == code);
-        }
-        CodeList::CiiCountry => {
-            return code == lists::CII_COUNTRY_ADDED
-                || code != lists::CII_COUNTRY_REMOVED && contains(CodeList::Country, code);
-        }
         CodeList::DocumentType => &lists::DOCUMENT_TYPES,
         CodeList::CreditNoteType => &lists::CREDIT_NOTE_TYPES,
         CodeList::Currency => &lists::CURRENCIES,
         CodeList::Reference => &lists::REFERENCES,
-        CodeList::TextSubject => &lists::TEXT_SUBJECTS,
+        CodeList::TextSubject | CodeList::UblTextSubject => &lists::TEXT_SUBJECTS,
         CodeList::Icd => &lists::ICD,
         CodeList::ItemType => &lists::ITEM_TYPES,
-        CodeList::Country => &lists::COUNTRIES,
+        CodeList::Country | CodeList::CiiCountry => &lists::COUNTRIES,
         CodeList::PaymentMeans => &lists::PAYMENT_MEANS,
         CodeList::VatCategory => &lists::VAT_CATEGORIES,
         CodeList::AllowanceReason => &lists::ALLOWANCE_REASONS,
@@ -120,7 +148,8 @@ pub(super) fn contains(list: CodeList, code: &str) -> bool {
     key(code).is_some_and(|key| table.contains(key))
 }
 
-/// The country codes of ISO 3166-1 alpha-2, each as its two letters.
+/// The country codes of ISO 3166-1 alpha-2, each as its two letters: those
+/// of UBL in both releases.
 pub(super) fn countries() -> impl Iterator<Item = [u8; 2]> {
     lists::COUNTRIES.keys().filter_map(|key| {
         let mut symbols = key.checked_sub(10_000)?;
@@ -215,7 +244,9 @@ impl Table {
 
 #[cfg(test)]
 mod tests {
-    use super::{CodeList, contains, countries};
+    use super::{Cen, CodeList, contains, countries};
+
+    const RELEASES: [Cen; 2] = [Cen::V1_3_16, Cen::V1_3_17];
 
     #[test]
     fn finds_codes_of_every_kind_of_table() {
@@ -231,11 +262,8 @@ mod tests {
             (CodeList::Country, "DE"),
             (CodeList::Country, "1A"),
             (CodeList::Country, "SS"),
-            (CodeList::CiiCountry, "AN"),
             (CodeList::CiiCountry, "DE"),
             (CodeList::UblTextSubject, "AAI"),
-            (CodeList::Currency, "STD"),
-            (CodeList::Eas, "0219"),
             (CodeList::PaymentMeans, "58"),
             (CodeList::PaymentMeans, "ZZZ"),
             (CodeList::VatCategory, "S"),
@@ -253,7 +281,9 @@ mod tests {
             (CodeList::TaxPointDate, "432"),
             (CodeList::DueDate, "72"),
         ] {
-            assert!(contains(list, code), "{list:?} {code}");
+            for cen in RELEASES {
+                assert!(contains(list, code, cen), "{list:?} {code} {cen:?}");
+            }
         }
         for (list, code) in [
             (CodeList::DocumentType, "999"),
@@ -267,19 +297,48 @@ mod tests {
             (CodeList::Country, "EL"),
             (CodeList::Country, "D"),
             (CodeList::Country, "AN"),
-            (CodeList::CiiCountry, "SS"),
-            (CodeList::UblTextSubject, "BAT"),
-            (CodeList::Currency, "STN"),
             (CodeList::Unit, "C6"),
             (CodeList::Unit, "ZZZZ"),
             (CodeList::Eas, "EM "),
             (CodeList::Vatex, "VATEX-EU"),
+            (CodeList::Vatex, "VATEX-"),
+            (CodeList::UblTextSubject, ""),
             (CodeList::Vatex, "EU-AE"),
             (CodeList::Mime, "application/xml"),
             (CodeList::TaxPointDate, "5"),
             (CodeList::DueDate, "3"),
         ] {
-            assert!(!contains(list, code), "{list:?} {code}");
+            for cen in RELEASES {
+                assert!(!contains(list, code, cen), "{list:?} {code} {cen:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn tells_the_releases_apart() {
+        for (list, code) in [
+            (CodeList::Currency, "STN"),
+            (CodeList::Eas, "9960"),
+            (CodeList::Icd, "0249"),
+            (CodeList::Icd, "0251"),
+            (CodeList::Vatex, "VATEX-ES-IGIC11"),
+            (CodeList::Vatex, "VATEX-ES-IVA23/24"),
+            (CodeList::Vatex, "VATEX-ES-OTROS"),
+            (CodeList::CiiCountry, "SS"),
+            (CodeList::UblTextSubject, "BAT"),
+            (CodeList::UblTextSubject, "CCO"),
+        ] {
+            assert!(contains(list, code, Cen::V1_3_17), "{list:?} {code}");
+            assert!(!contains(list, code, Cen::V1_3_16), "{list:?} {code}");
+        }
+        for (list, code) in [
+            (CodeList::Currency, "STD"),
+            (CodeList::Eas, "0219"),
+            (CodeList::Eas, "0220"),
+            (CodeList::CiiCountry, "AN"),
+        ] {
+            assert!(!contains(list, code, Cen::V1_3_17), "{list:?} {code}");
+            assert!(contains(list, code, Cen::V1_3_16), "{list:?} {code}");
         }
     }
 

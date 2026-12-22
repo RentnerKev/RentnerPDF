@@ -6,7 +6,10 @@ import {
     canvas,
     choose,
     download,
+    embeddedBytes,
+    embeddedText,
     pdfFromObjects,
+    saveFile,
 } from './viewer-helpers.ts'
 
 const cii =
@@ -38,6 +41,13 @@ const ublInvoice = (number: string, root: 'Invoice' | 'CreditNote') =>
 <cac:AccountingCustomerParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>Example Buyer AG</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty>
 <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="EUR">100.00</cbc:TaxExclusiveAmount><cbc:PayableAmount currencyID="EUR">119.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
 </${root}>`
+
+/** An XRechnung in UBL syntax that embeds a file. */
+const supportedInvoice = ublInvoice('RE-2026-0103', 'Invoice').replace(
+    '<cac:AccountingSupplierParty>',
+    `<cac:AdditionalDocumentReference><cbc:ID>DOC-1</cbc:ID><cac:Attachment><cbc:EmbeddedDocumentBinaryObject mimeCode="image/png" filename="Delivery note">${embeddedText}</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>
+$&`,
+)
 
 /** A PDF with one empty page. */
 const pdf = pdfFromObjects([
@@ -164,6 +174,21 @@ test('shows UBL invoices and CII and UBL credit notes', async ({ page }) => {
             `Syntax${syntax}`,
         ])
     }
+    expect(loaded.workers).toEqual([])
+    expect(loaded.engine()).toEqual([])
+})
+
+test('saves the files that an XRechnung file embeds', async ({ page }) => {
+    await openSources(page)
+    const loaded = watch(page)
+    await choose(page, Buffer.from(supportedInvoice))
+    // Its type gives the name an extension.
+    expect(
+        await saveFile(page, () =>
+            button(page, 'Download Delivery note.png').click(),
+        ),
+    ).toEqual({ name: 'Delivery note.png', bytes: embeddedBytes })
+    await expect(page.getByTestId('viewer-error')).toBeEmpty()
     expect(loaded.workers).toEqual([])
     expect(loaded.engine()).toEqual([])
 })
@@ -432,4 +457,12 @@ test('reads in a worker of its own where the page may not compile WebAssembly', 
     expect(saved.subarray(0, 5).toString('latin1')).toBe('%PDF-')
     expect(loaded.workers).toHaveLength(3)
     expect(loaded.engine().filter((path) => pdfReader.test(path))).toEqual([])
+
+    // The page itself decodes and saves the embedded files.
+    await choose(page, Buffer.from(supportedInvoice))
+    expect(
+        await saveFile(page, () =>
+            button(page, 'Download Delivery note.png').click(),
+        ),
+    ).toEqual({ name: 'Delivery note.png', bytes: embeddedBytes })
 })

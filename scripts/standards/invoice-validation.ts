@@ -1,11 +1,12 @@
-// Validates the invoice corpus with the KoSIT Validator and the XRechnung
-// 3.0.2 configuration (whose scenarios cover EN 16931 too) and compares
-// what it reports with the recorded findings of each case and with
-// RentnerPDF's `validateXmlInvoice()`. Each report must come from the
-// scenario of the case's profile and syntax and carry an assessment. The
-// verdicts must agree and so must the rule identifiers, except for the
-// deliberate deviations below and the cases whose `deviation` records what
-// RentnerPDF reports instead.
+// Validates the invoice corpus with the KoSIT Validator and compares what
+// it reports with the recorded findings of each case and with RentnerPDF's
+// `validateXmlInvoice()`. XRechnung runs with the official configuration
+// XRechnung 3.0.2, which brings the CEN validation artefacts 1.3.16; the
+// other profiles run with its EN 16931 scenarios and the CEN validation
+// artefacts 1.3.17. Each report must come from the scenario of the case's
+// profile and syntax and carry an assessment. The verdicts must agree and
+// so must the rule identifiers, except for the deliberate deviations below
+// and the cases whose `deviation` records what RentnerPDF reports instead.
 //
 //     bun scripts/standards/invoice-validation.ts --java <java>            # compare
 //     bun scripts/standards/invoice-validation.ts --java <java> --record   # record KoSIT's findings
@@ -27,12 +28,19 @@ import {
     recordExpected,
 } from './invoice-corpus.ts'
 import {
+    cenCii,
+    cenUbl,
     defaultToolsDirectory,
     kosit,
+    type Tool,
     verifiedTool,
     xrechnung,
 } from './tools.ts'
-import { extractKositConfiguration, runKosit } from './validators.ts'
+import {
+    applyCenArtefacts,
+    extractKositConfiguration,
+    runKosit,
+} from './validators.ts'
 
 /**
  * Rules whose findings the comparison leaves out: the warnings about
@@ -79,15 +87,22 @@ export interface KositAssessment {
 }
 
 /**
- * The scenario that KoSIT must choose for a case: the base file's name
- * gives the profile and the syntax, such as `x.xrechnung.ubl.xml`.
+ * The profile and the syntax that the base file's name gives, such as
+ * `x.xrechnung.ubl.xml`. A case of `en16931` may edit the specification
+ * identifier into one of another profile of EN 16931, such as BASIC.
  */
-export function expectedScenario(base: string): RegExp {
+function kindOf(base: string): { xrechnung: boolean; syntax: string } {
     const [, profile, syntax] =
         /\.(en16931|xrechnung)\.(cii|ubl)\.xml$/.exec(base) ?? []
     if (profile === undefined || syntax === undefined)
         throw new Error(`${base}: the name gives no profile and syntax`)
-    const name = profile === 'xrechnung' ? 'EN16931 XRechnung' : 'EN16931'
+    return { xrechnung: profile === 'xrechnung', syntax }
+}
+
+/** The scenario that KoSIT must choose for a case with this base. */
+export function expectedScenario(base: string): RegExp {
+    const { xrechnung: isXRechnung, syntax } = kindOf(base)
+    const name = isXRechnung ? 'EN16931 XRechnung' : 'EN16931'
     return syntax === 'cii'
         ? new RegExp(`^${name} \\(CII\\)$`)
         : new RegExp(`^${name} \\(UBL (?:Invoice|CreditNote)\\)$`)
@@ -186,41 +201,59 @@ interface Options {
 }
 
 /**
- * KoSIT's assessment of each case, by case name. Each run writes into a
- * directory of its own under `out`, so that runs side by side keep their
- * reports.
+ * KoSIT's assessment of each case, by case name, with the rules of its
+ * profile. Each run writes into a directory of its own under `out`, so that
+ * runs side by side keep their reports.
  */
 function validateWithKosit(
     { java, out, tools }: Options,
     snapshots: readonly CaseSnapshot[],
 ): Map<string, KositAssessment> {
     const directory = tools ?? defaultToolsDirectory
-    const jar = verifiedTool(kosit, directory)
-    const configuration = verifiedTool(xrechnung, directory)
-    if (jar === undefined || configuration === undefined)
-        throw new Error(
-            'The KoSIT Validator is missing: run bun scripts/validate-pdf.ts --install',
-        )
+    const installed = (tool: Tool): string => {
+        const path = verifiedTool(tool, directory)
+        if (path === undefined)
+            throw new Error(
+                `${tool.name} is missing: run bun scripts/validate-pdf.ts --install`,
+            )
+        return path
+    }
+    const jar = installed(kosit)
+    const configuration = installed(xrechnung)
+    const artefacts = { cii: installed(cenCii), ubl: installed(cenUbl) }
     mkdirSync(out, { recursive: true })
     const files = mkdtempSync(join(out, 'cases-'))
     console.log(`Reports: ${files}`)
-    const paths = snapshots.map(({ invoiceCase, xml }) => {
-        const path = join(files, `${invoiceCase.name}.xml`)
-        writeFileSync(path, xml)
-        return path
-    })
-    const workspace = extractKositConfiguration(configuration)
-    try {
-        console.log(`KoSIT ${kosit.version}: ${paths.length} invoices`)
-        // In batches, since Windows limits a command line to 32,767
-        // characters.
-        for (let start = 0; start < paths.length; start += kositBatch) {
-            const batch = paths.slice(start, start + kositBatch)
-            const result = runKosit(java, jar, workspace, files, batch)
-            if (result.error !== undefined) throw result.error
+    for (const isXRechnung of [true, false]) {
+        const paths = snapshots
+            .filter(
+                ({ invoiceCase }) =>
+                    kindOf(invoiceCase.base).xrechnung === isXRechnung,
+            )
+            .map(({ invoiceCase, xml }) => {
+                const path = join(files, `${invoiceCase.name}.xml`)
+                writeFileSync(path, xml)
+                return path
+            })
+        const workspace = extractKositConfiguration(configuration)
+        try {
+            if (!isXRechnung) applyCenArtefacts(workspace, artefacts)
+            const rules = isXRechnung
+                ? `${xrechnung.name} ${xrechnung.version}`
+                : `CEN validation artefacts ${cenCii.version}`
+            console.log(
+                `KoSIT ${kosit.version}, ${rules}: ${paths.length} invoices`,
+            )
+            // In batches, since Windows limits a command line to 32,767
+            // characters.
+            for (let start = 0; start < paths.length; start += kositBatch) {
+                const batch = paths.slice(start, start + kositBatch)
+                const result = runKosit(java, jar, workspace, files, batch)
+                if (result.error !== undefined) throw result.error
+            }
+        } finally {
+            rmSync(workspace, { recursive: true, force: true })
         }
-    } finally {
-        rmSync(workspace, { recursive: true, force: true })
     }
     return new Map(
         snapshots.map(({ invoiceCase }) => {

@@ -17,11 +17,15 @@ export const validationNote =
     'A technical check of the XML against the rules of EN 16931 and, for XRechnung, of XRechnung 3.0.2. It is not a legal or tax assessment of the invoice.'
 
 /**
- * The reference that the rules follow and that CI compares the validation
- * with; a test keeps it in step with the validators it pins.
+ * The references that the rules follow and that CI compares the validation
+ * with; a test keeps them in step with the validators it pins. The XRechnung
+ * configuration brings the CEN validation artefacts 1.3.16.
  */
-export const ruleReference =
-    'KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)'
+export const ruleReferences: Readonly<Record<XmlInvoiceRuleSet, string>> = {
+    'EN 16931': 'KoSIT Validator 1.6.3, CEN validation artefacts 1.3.17',
+    'XRechnung 3.0.2':
+        'KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)',
+}
 
 /** The rules of a result: EN 16931, and XRechnung on top of it. */
 const checkedRules = (rules: XmlInvoiceRuleSet): XmlInvoiceRuleSet[] =>
@@ -76,7 +80,7 @@ export async function createXmlInvoiceReport(
         specificationId: described?.specificationId ?? null,
         rules: {
             checked: report ? checkedRules(report.rules) : [],
-            reference: ruleReference,
+            reference: ruleReferences[report?.rules ?? 'EN 16931'],
         },
         errors,
         warnings: findings.length - errors,
