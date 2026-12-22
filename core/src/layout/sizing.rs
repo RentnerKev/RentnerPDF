@@ -41,8 +41,8 @@ struct MeasurementCache {
 /// A box with an aspect ratio or a limit that depends on its content
 /// measures that content once more, at a size of its own. Its children then
 /// do so for each of these sizes, and the sizes would double with every
-/// level of nesting. Boxes in ordinary documents need some ten, and random
-/// combinations of classes six levels deep stay below the limit.
+/// level of nesting. Boxes in ordinary documents need some ten; only rare
+/// combinations of classes, nested in each other, reach the limit.
 pub(super) const MAX_MEASUREMENTS: usize = 64;
 
 impl MeasurementCache {

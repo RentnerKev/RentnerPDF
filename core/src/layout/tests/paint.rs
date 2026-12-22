@@ -405,7 +405,7 @@ fn positioned_content_of_a_relative_row_leaves_the_clip_around_the_table() {
         );
         for outline in ["", " outline-2"] {
             let class = format!("mt-10 overflow-hidden rounded-lg{outline}");
-            let list = paint(200.0, &[view(&class, &[table.clone()])]);
+            let list = paint(200.0, &[view(&class, std::slice::from_ref(&table))]);
             let texts = clipped_texts(&list, 0);
             assert_eq!(depth_of(&texts, "Cell"), 1);
             assert_eq!(
