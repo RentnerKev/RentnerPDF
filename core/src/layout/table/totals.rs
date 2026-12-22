@@ -71,14 +71,37 @@ pub(in crate::layout) fn shape_totals(
             *range = start..jobs.len();
         }
     }
+    let shape = |typesetter: &mut Typesetter<'_>, leaf: &TextLeaf, text: &str, width: f32| {
+        typesetter.check_cancel()?;
+        leaf.with_text(typesetter, text, width)
+    };
     let shaped = parallel.map(
-        &jobs,
-        || Typesetter::new(text),
-        |typesetter, job| {
-            job.leaf.map(|leaf| {
-                typesetter.check_cancel()?;
-                leaf.with_text(typesetter, &format_value(job.value, job.format), job.width)
-            })
+        jobs.len(),
+        || {
+            let mut typesetter = Typesetter::new(text);
+            jobs.iter()
+                .map(|job| {
+                    let text = format_value(job.value, job.format);
+                    Some(shape(&mut typesetter, job.leaf?, &text, job.width))
+                })
+                .collect()
+        },
+        || {
+            let context = text.owned();
+            let jobs: Vec<_> = jobs
+                .iter()
+                .map(|job| {
+                    let text = format_value(job.value, job.format);
+                    Some((job.leaf?.without_text(), text, job.width))
+                })
+                .collect();
+            move |claims| {
+                let mut typesetter = Typesetter::new(context.context());
+                claims.each(|index| {
+                    let (leaf, text, width) = jobs[index].as_ref()?;
+                    Some(shape(&mut typesetter, leaf, text, *width))
+                });
+            }
         },
     );
     jobs.iter()

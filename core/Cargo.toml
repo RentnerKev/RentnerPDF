@@ -102,6 +102,7 @@ unused_must_use = "deny"
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
 
 [patch.crates-io]
 # Fontations #1965 handles padded empty glyphs in the 0.41 line that skrifa 0.44 uses.

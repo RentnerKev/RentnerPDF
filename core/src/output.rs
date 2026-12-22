@@ -161,6 +161,11 @@ pub(crate) fn write(
     if deferred_compression {
         document.enable_deferred_page_compression();
     }
+    let compress = |streams| {
+        parallel.map_expensive(&Arc::new(streams), |stream: &Arc<Vec<u8>>| {
+            crate::deflate::encode_zlib(stream)
+        })
+    };
     let mut pending_pages = 0_usize;
     document.set_metadata(crate::metadata::metadata(
         &source.meta,
@@ -367,9 +372,7 @@ pub(crate) fn write(
             pending_pages += 1;
             if pending_pages >= PAGE_COMPRESS_BATCH {
                 cancel.check()?;
-                document.compress_pending_pages(|streams| {
-                    parallel.map_expensive(streams, |stream| crate::deflate::encode_zlib(stream))
-                });
+                document.compress_pending_pages(compress);
                 pending_pages = 0;
             }
         }
@@ -390,9 +393,7 @@ pub(crate) fn write(
     // the sink of its report: from here on, the render cannot stop.
     cancel.check()?;
     if deferred_compression && pending_pages > 0 {
-        document.compress_pending_pages(|streams| {
-            parallel.map_expensive(streams, |stream| crate::deflate::encode_zlib(stream))
-        });
+        document.compress_pending_pages(compress);
     }
     if let Some(structure) = &structure {
         let mut tree = tags::tag_tree(structure, leaves, source.meta.lang.as_deref());

@@ -76,6 +76,18 @@ jobs:
               # --all-features includes the `typescript` IR generator.
               run: cargo clippy --locked --all-targets --all-features
 
+            - name: Lint the bindings of other targets
+              # The lint above leaves out code for WebAssembly and Windows,
+              # including its `unsafe` blocks.
+              working-directory: core
+              shell: bash
+              run: |
+                  cargo clippy --locked --lib --target wasm32-unknown-unknown \
+                    -- --cfg rentnerpdf_wasm
+                  rustup target add x86_64-pc-windows-msvc
+                  cargo clippy --locked --lib --target x86_64-pc-windows-msvc \
+                    --features letterhead-redraw,viewer -- --cfg rentnerpdf_napi
+
             - name: Test
               working-directory: core
               run: cargo test --locked --features letterhead-redraw,viewer

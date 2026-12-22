@@ -1,6 +1,6 @@
 # Security model
 
-This page explains which input RentnerPDF treats as untrusted, why its security goals hold and which risks remain. It describes `main` as of 2026-12-17, including the PDF viewer and the live preview. The [architecture](architecture.md) explains the components. Report vulnerabilities through the [security policy](../SECURITY.md).
+This page explains which input RentnerPDF treats as untrusted, why its security goals hold and which risks remain. It describes `main` as of 2026-12-22, including the PDF viewer and the live preview. The [architecture](architecture.md) explains the components. Report vulnerabilities through the [security policy](../SECURITY.md).
 
 ## Security goals
 
@@ -26,7 +26,7 @@ The main boundaries are the bindings between JavaScript and Rust, the message ch
 
 | Threat                                                     | Controls                                                                                                                                                                                                                                                                                                                                                                                              |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Memory corruption by a malformed font, image or PDF        | All parsers are written in Rust. `unsafe` is denied in the crate, with exceptions only in the bindings and the worker pool. In browsers, the code also runs in the WebAssembly sandbox.                                                                                                                                                                                                               |
+| Memory corruption by a malformed font, image or PDF        | All parsers are written in safe Rust. Unsafe operations exist only in the few modules that call Node-API or the WebAssembly host. These modules offer safe functions to the rest of the crate, which forbids `unsafe`. Clippy requires a `SAFETY` comment for every `unsafe` block. In browsers, the code also runs in the WebAssembly sandbox.                                                       |
 | Decompression bombs and oversized documents                | [Resource limits](usage.md#resource-limits) are active by default. Image sizes are checked before decoding, and the work of a PDF is measured before it is opened. The viewer accepts at most 128 MiB per file and 16 megapixels per drawn page, and limits the work for each page.                                                                                                                   |
 | Endless work through cycles, deep nesting or layout        | Reference cycles and deep nesting are rejected. Every layout step places content or moves to the next page. `AbortSignal` cancels a render, and the viewer stops its worker.                                                                                                                                                                                                                          |
 | Server-side request forgery and reading local files        | The engine has no file or network access and accepts assets only as bytes. SVGs load nothing outside their own markup. `themeFromCssFile()` reads only CSS files below its root directory and from `@rentnerkev` packages.                                                                                                                                                                            |
@@ -74,6 +74,7 @@ Thirteen fuzz targets cover the parsers for documents, markup, SVG, images, font
 - Pass `signal: AbortSignal.timeout(…)` for untrusted documents. The engine has no time limit of its own.
 - Check access rights, file sizes and request rates in your routes, including the route of the live preview.
 - Validate a URL before your server downloads an asset for a document.
+- Do not pass a buffer that something else still writes to, such as a pending `fs.read`.
 - Treat component code and `dangerouslySetInnerHTML` as trusted code. Do not fill them with input from users.
 - Use `limits: 'unlimited'` only for your own data.
 
@@ -81,6 +82,7 @@ Thirteen fuzz targets cover the parsers for documents, markup, SVG, images, font
 
 - **Time:** a render stops only between pages, paragraphs and assets. A single expensive step can run past the timeout.
 - **Panics:** an undiscovered panic ends one native render with an error. In WebAssembly it also discards the engine instance, which is created again on the next call.
+- **Buffers in use:** the native engine reads a `Uint8Array` in place, during a synchronous call or while an asynchronous one copies it. JavaScript cannot change the bytes meanwhile, but other native code can, and Rust does not define the result of such a race. The engine cannot detect this.
 - **Own parsers:** the engine uses its own parsers instead of widely used libraries. This reduces the supply-chain risk, but fewer people have reviewed them.
 - **Downloaded PDFs:** the viewer does not clean files. Downloading returns the original PDF with any scripts in it, and printing opens it in the browser's own PDF viewer.
 - **Old PDF encryption:** the viewer opens files protected with RC4 and MD5, because such files exist. This encryption does not protect their content reliably.

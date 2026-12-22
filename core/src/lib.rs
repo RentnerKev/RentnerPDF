@@ -6,7 +6,8 @@
 //! image headers, style (`className` with Tailwind semantics and typed
 //! `style`), lay out into a display list, write the PDF.
 //! The Node-API and WebAssembly bindings adapt this API.
-// The persistent native worker pool contains the audited scoped callback bridge.
+// Unsafe operations are confined to the modules of `bindings` that allow
+// them. Two more modules only export unmangled WebAssembly functions.
 #![deny(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![cfg_attr(
@@ -76,6 +77,7 @@ mod navigation;
 mod output;
 #[forbid(unsafe_code)]
 mod page_export;
+#[forbid(unsafe_code)]
 mod parallel;
 pub mod pdf;
 #[cfg(feature = "live-preview")]

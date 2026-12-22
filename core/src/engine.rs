@@ -581,7 +581,7 @@ impl Engine {
         &'a self,
         fonts: &'a FontRegistry,
         cancel: &'a CancelToken,
-        progress: &'a Progress<'a>,
+        progress: &'a Progress,
     ) -> TextContext<'a> {
         TextContext {
             fonts,
@@ -689,7 +689,7 @@ impl Engine {
         input: RenderInput<'a>,
         assets: Vec<Cow<'a, [u8]>>,
         diagnose_images: bool,
-        progress: &Progress<'_>,
+        progress: &Progress,
     ) -> Result<RenderOutput, Error> {
         self.with_layout(
             input,
@@ -726,7 +726,7 @@ impl Engine {
         input: RenderInput<'a>,
         assets: Vec<Cow<'a, [u8]>>,
         purpose: Purpose,
-        progress: &Progress<'_>,
+        progress: &Progress,
         finish: impl FnOnce(
             Prepared,
             TextContext<'_>,
@@ -853,9 +853,17 @@ mod tests {
         let parallel = Parallel::for_engine(&engine);
         let _first = Active::new(&engine.active);
         let caller = std::thread::current().id();
-        let items = [(); 2 * SHAPING_ITEMS_PER_WORKER];
-        let expensive = || parallel.map_expensive(&items[..2], |_| std::thread::current().id());
-        let map = || parallel.map(&items, || (), |_, _| std::thread::current().id());
+        let jobs = std::sync::Arc::new(vec![(); 2]);
+        let expensive = || parallel.map_expensive(&jobs, |()| std::thread::current().id());
+        let map_items = |items: usize| {
+            parallel.map(
+                items,
+                || vec![std::thread::current().id(); items],
+                || |claims| claims.each(|_| std::thread::current().id()),
+            )
+        };
+        let items = 2 * SHAPING_ITEMS_PER_WORKER;
+        let map = || map_items(items);
 
         {
             let _second = Active::new(&engine.active);
@@ -866,8 +874,8 @@ mod tests {
 
         assert!(parallel.is_enabled());
         assert_eq!(expensive().len(), 2);
-        assert_eq!(map().len(), items.len());
-        let below_cutoff = parallel.map(&items[1..], || (), |_, _| std::thread::current().id());
+        assert_eq!(map().len(), items);
+        let below_cutoff = map_items(items - 1);
         assert!(below_cutoff.iter().all(|&thread| thread == caller));
 
         {

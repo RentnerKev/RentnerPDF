@@ -88,8 +88,45 @@ pub(crate) struct TextContext<'a> {
     pub(crate) runs: &'a RunCache,
     pub(crate) limits: &'a Limits,
     pub(crate) cancel: &'a CancelToken,
-    pub(crate) progress: &'a Progress<'a>,
+    pub(crate) progress: &'a Progress,
     pub(crate) hyphenation: Option<&'a HyphenationRules>,
+}
+
+/// A [`TextContext`] that owns its parts, for work on the engine's helper
+/// threads. The parts share what is large.
+pub(crate) struct OwnedTextContext {
+    fonts: FontRegistry,
+    runs: RunCache,
+    limits: Limits,
+    cancel: CancelToken,
+    progress: Progress,
+    hyphenation: Option<HyphenationRules>,
+}
+
+impl TextContext<'_> {
+    pub(crate) fn owned(self) -> OwnedTextContext {
+        OwnedTextContext {
+            fonts: self.fonts.clone(),
+            runs: self.runs.clone(),
+            limits: *self.limits,
+            cancel: self.cancel.clone(),
+            progress: self.progress.clone(),
+            hyphenation: self.hyphenation.cloned(),
+        }
+    }
+}
+
+impl OwnedTextContext {
+    pub(crate) fn context(&self) -> TextContext<'_> {
+        TextContext {
+            fonts: &self.fonts,
+            runs: &self.runs,
+            limits: &self.limits,
+            cancel: &self.cancel,
+            progress: &self.progress,
+            hyphenation: self.hyphenation.as_ref(),
+        }
+    }
 }
 
 /// Lays out paragraphs with the fonts and limits of one render.

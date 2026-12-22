@@ -17,6 +17,8 @@ for (const runtime of ['node', 'bun']) {
         ['terminate', 'terminated'],
         ['views', 'views'],
         ['transfer', 'transferred'],
+        ['environments', 'separated'],
+        ['setters', 'unaffected'],
     ] as const) {
         test(`${runtime} native completion lifecycle (${mode})`, () => {
             const args =

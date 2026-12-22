@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { parentPort, Worker, workerData } from 'node:worker_threads'
-import { nativeBinding } from '../../native/loader.ts'
+import { linuxUsesMusl } from '../../native/linux-libc.ts'
+import {
+    nativeBinding,
+    nativeTargetName,
+    type NativeBinding,
+} from '../../native/loader.ts'
 
 const mode = workerData ?? process.argv[2]
 const font = readFileSync(
@@ -128,6 +134,83 @@ async function transfer() {
     }
 }
 
+/** Loads the addon again, which gives it a second environment. */
+function secondBinding(): NativeBinding {
+    const { arch, env, platform } = process
+    const target = nativeTargetName(
+        platform,
+        arch,
+        platform === 'linux' && linuxUsesMusl(),
+    )
+    const local = new URL(
+        `../../native/rentnerpdf.${target}.node`,
+        import.meta.url,
+    )
+    const loaded = { exports: {} as NativeBinding }
+    process.dlopen(
+        loaded,
+        env.RENTNERPDF_NATIVE_LIBRARY_PATH ?? fileURLToPath(local),
+    )
+    return loaded.exports
+}
+
+async function environments() {
+    const engine = create()
+    const { NativeEngine } = secondBinding()
+    assert.notEqual(NativeEngine, nativeBinding().NativeEngine)
+    // Node.js refuses the receiver itself, Bun leaves that to the addon.
+    assert.throws(
+        () => NativeEngine.prototype.render.call(engine, document),
+        'Bun' in globalThis
+            ? { code: 'InvalidArg', message: /another environment/ }
+            : { name: 'TypeError' },
+    )
+    const pdf = await engine.render(document)
+    assert.equal(pdf.toString('ascii', 0, 5), '%PDF-')
+    engine.close()
+}
+
+async function setters() {
+    const engine = create()
+    const invalid = Buffer.from('{}')
+    const failures: unknown[] = []
+    const uncaught: unknown[] = []
+    process.on('uncaughtException', (error) => uncaught.push(error))
+    // eslint-disable-next-line no-extend-native -- the hostile case under test
+    Object.defineProperty(Object.prototype, 'code', {
+        configurable: true,
+        set() {
+            throw new Error('a setter of Object.prototype ran')
+        },
+    })
+    try {
+        try {
+            engine.renderSync(invalid)
+        } catch (error) {
+            failures.push(error)
+        }
+        await engine.render(invalid).catch((error: unknown) => {
+            failures.push(error)
+        })
+    } finally {
+        Reflect.deleteProperty(Object.prototype, 'code')
+    }
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.deepEqual(uncaught, [])
+    assert.equal(failures.length, 2)
+    for (const failure of failures) {
+        assert.ok(failure instanceof Error)
+        assert.match(failure.message, /INVALID_DOCUMENT/)
+        assert.deepEqual(Object.getOwnPropertyDescriptor(failure, 'code'), {
+            value: 'GenericFailure',
+            writable: true,
+            enumerable: true,
+            configurable: true,
+        })
+    }
+    engine.close()
+}
+
 if (mode === 'terminate') {
     const worker = new Worker(new URL(import.meta.url), { workerData: 'busy' })
     worker.once('message', async () => {
@@ -148,6 +231,12 @@ if (mode === 'terminate') {
 } else if (mode === 'transfer') {
     await transfer()
     console.log('transferred')
+} else if (mode === 'environments') {
+    await environments()
+    console.log('separated')
+} else if (mode === 'setters') {
+    await setters()
+    console.log('unaffected')
 } else {
     const engine = create()
     if (mode === 'idle') {
