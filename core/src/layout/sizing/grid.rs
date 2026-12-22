@@ -397,6 +397,124 @@ impl Tracks {
 }
 
 impl BoxTree {
+    /// Whether item `id` of a grid with style `grid` fills its row and has
+    /// an aspect ratio that turns the height of the row into a width.
+    fn takes_width_from_row(&self, id: BoxId, grid: &BoxStyle) -> bool {
+        let node = self.node(id);
+        let style = &node.style;
+        style.aspect_ratio.is_some()
+            && !matches!(node.kind, BoxKind::Image(_))
+            && !matches!(style.size.width, Dimension::Length { .. })
+            && style.size.height.is_auto()
+            && style.align(grid) == Align::Stretch
+            && !(style.margin.top.is_auto() || style.margin.bottom.is_auto())
+    }
+
+    /// Adds the widths that `items` need to `columns`. With `rows`, items
+    /// that take their width from the row do so.
+    fn contribute_widths(
+        &mut self,
+        columns: &mut Tracks,
+        items: &[&GridItem],
+        grid: &BoxStyle,
+        inner: Size<Option<f32>>,
+        smallest: AvailableSpace,
+        rows: Option<&Tracks>,
+    ) {
+        for i in items {
+            let margins = self.node(i.id).style.margin.resolve(inner.width);
+            let margin = margins.horizontal_axis_sum();
+            let height = rows
+                .filter(|_| self.takes_width_from_row(i.id, grid))
+                .map(|rows| {
+                    let (_, height) = rows.area(i.y, i.row.span);
+                    (height - margins.vertical_axis_sum()).max(0.0)
+                });
+            let mut width = |mode| {
+                let mut query = LayoutInput::intrinsic(inner, mode);
+                query.known_dimensions.height = height;
+                self.compute_child_layout(i.id, query).size.width + margin
+            };
+            let min = width(smallest);
+            let max = width(AvailableSpace::MaxContent);
+            // An item that hides its overflow has no content-based minimum
+            // (CSS Grid §6.6), so `truncate` text lets a `1fr` column shrink.
+            let node = self.node(i.id);
+            let minimum = if node.style.overflow == Overflow::Hidden
+                && !node.style.min_size.width.is_content()
+            {
+                let item = Frame::new(&node.style, LayoutInput::new(inner));
+                let inset = item.inset.horizontal_axis_sum();
+                item.min.width.map_or(inset, |width| width.max(inset)) + margin
+            } else {
+                min
+            };
+            columns.contribute(i.x, i.column.span, minimum, min, max);
+        }
+    }
+
+    /// Sizes `rows` for `items`, sorted by the rows they span, in `columns`.
+    /// Returns the height of the grid and the baselines of the rows that
+    /// align theirs.
+    fn size_rows(
+        &mut self,
+        rows: &mut Tracks,
+        items: &[&GridItem],
+        columns: &Tracks,
+        frame: &Frame,
+    ) -> (f32, BTreeMap<i64, f32>) {
+        let style = &frame.style;
+        let inner = frame.inner();
+        let mut baselines = BTreeMap::<i64, f32>::new();
+        let mut row_heights = Vec::with_capacity(items.len());
+        for i in items {
+            let (_, width) = columns.area(i.x, i.column.span);
+            let node = self.node(i.id);
+            let margin = node.style.margin.resolve(Some(width));
+            let mut query = LayoutInput::new(Size {
+                width: Some(width),
+                height: None,
+            });
+            // Between automatic margins, an item is as wide as its content,
+            // and its aspect ratio makes the height follow.
+            let narrower = node.style.aspect_ratio.is_some() && node.style.fits_content_across();
+            if node.style.size.width.is_auto()
+                && !matches!(node.kind, BoxKind::Image(_))
+                && !narrower
+                && !node.style.width_follows_height(query.parent_size)
+            {
+                let width = (width - margin.horizontal_axis_sum()).max(0.0);
+                query.known_dimensions.width =
+                    Some(node.style.transfer_height_limits(width, query.parent_size));
+            }
+            let baseline = node.style.align(style) == Align::Baseline;
+            let size = self.compute_child_layout(i.id, query).size;
+            let height = size.height + margin.vertical_axis_sum();
+            let ascent = baseline.then_some(margin.top + size.height);
+            if let Some(ascent) = ascent {
+                let row = baselines.entry(i.y).or_default();
+                *row = row.max(ascent);
+            }
+            row_heights.push((height, ascent));
+        }
+        for (i, (height, ascent)) in items.iter().zip(row_heights) {
+            let height = height + ascent.map_or(0.0, |ascent| baselines[&i.y] - ascent);
+            rows.contribute(i.y, i.row.span, height, height, height);
+        }
+        rows.resolve(
+            inner
+                .height
+                .map_or(AvailableSpace::MaxContent, AvailableSpace::Definite),
+            style.align_content,
+        );
+        let height = frame.height(rows.used);
+        let inner_height = height - frame.inset.vertical_axis_sum();
+        if frame.needs_content_height() && inner_height != rows.extent {
+            rows.resolve(AvailableSpace::Definite(inner_height), style.align_content);
+        }
+        (height, baselines)
+    }
+
     pub(super) fn grid_layout(
         &mut self,
         id: BoxId,
@@ -439,43 +557,24 @@ impl BoxTree {
             .resolve(inner.height)
             .unwrap_or(0.0)
             .max(0.0);
-        let mut columns = Tracks::new(
-            &style.grid_template_columns,
-            column_bounds,
-            items.iter().map(|i| (i.x, i.column.span)),
-            inner.width,
-            font,
-            column_gap,
-        );
+        let empty_columns = || {
+            Tracks::new(
+                &style.grid_template_columns,
+                column_bounds.clone(),
+                items.iter().map(|i| (i.x, i.column.span)),
+                inner.width,
+                font,
+                column_gap,
+            )
+        };
+        let mut columns = empty_columns();
         let mut order: Vec<_> = items.iter().collect();
         order.sort_by_key(|i| i.column.span);
         let smallest = match input.available_space.width {
             AvailableSpace::CutContent => AvailableSpace::CutContent,
             _ => AvailableSpace::MinContent,
         };
-        for i in &order {
-            let margin = self
-                .node(i.id)
-                .style
-                .margin
-                .resolve(inner.width)
-                .horizontal_axis_sum();
-            let min = self.intrinsic_width(i.id, inner, smallest) + margin;
-            let max = self.intrinsic_width(i.id, inner, AvailableSpace::MaxContent) + margin;
-            // An item that hides its overflow has no content-based minimum
-            // (CSS Grid §6.6), so `truncate` text lets a `1fr` column shrink.
-            let node = self.node(i.id);
-            let minimum = if node.style.overflow == Overflow::Hidden
-                && !node.style.min_size.width.is_content()
-            {
-                let item = Frame::new(&node.style, LayoutInput::new(inner));
-                let inset = item.inset.horizontal_axis_sum();
-                item.min.width.map_or(inset, |width| width.max(inset)) + margin
-            } else {
-                min
-            };
-            columns.contribute(i.x, i.column.span, minimum, min, max);
-        }
+        self.contribute_widths(&mut columns, &order, style, inner, smallest, None);
         let mut available = inner.width.map_or(
             input
                 .available_space
@@ -505,61 +604,34 @@ impl BoxTree {
         if input.axis == RequestedAxis::Horizontal {
             return LayoutOutput::from_outer_size(Size { width, height: 0.0 });
         }
-        let mut rows = Tracks::new(
-            &style.grid_template_rows,
-            row_bounds,
-            items.iter().map(|i| (i.y, i.row.span)),
-            inner.height,
-            font,
-            row_gap,
-        );
-        let mut baselines = BTreeMap::<i64, f32>::new();
-        let mut row_heights = Vec::with_capacity(order.len());
+        let empty_rows = || {
+            Tracks::new(
+                &style.grid_template_rows,
+                row_bounds.clone(),
+                items.iter().map(|i| (i.y, i.row.span)),
+                inner.height,
+                font,
+                row_gap,
+            )
+        };
+        let mut rows = empty_rows();
+        // Once the rows are known, such items can ask for other widths:
+        // columns and rows are sized once more (CSS Grid §12.1).
+        let sized_again = items
+            .iter()
+            .any(|i| self.takes_width_from_row(i.id, style))
+            .then(|| order.clone());
         order.sort_by_key(|i| i.row.span);
-        for i in &order {
-            let (_, width) = columns.area(i.x, i.column.span);
-            let node = self.node(i.id);
-            let margin = node.style.margin.resolve(Some(width));
-            let mut query = LayoutInput::new(Size {
-                width: Some(width),
-                height: None,
-            });
-            // Between automatic margins, an item is as wide as its content,
-            // and its aspect ratio makes the height follow.
-            let narrower = node.style.aspect_ratio.is_some() && node.style.fits_content_across();
-            if node.style.size.width.is_auto()
-                && !matches!(node.kind, BoxKind::Image(_))
-                && !narrower
-                && !node.style.width_follows_height(query.parent_size)
-            {
-                let width = (width - margin.horizontal_axis_sum()).max(0.0);
-                query.known_dimensions.width =
-                    Some(node.style.transfer_height_limits(width, query.parent_size));
+        let (mut height, mut baselines) = self.size_rows(&mut rows, &order, &columns, frame);
+        if let Some(items) = sized_again {
+            let mut again = empty_columns();
+            self.contribute_widths(&mut again, &items, style, inner, smallest, Some(&rows));
+            again.resolve(available, style.justify_content);
+            if again.origins != columns.origins {
+                columns = again;
+                rows = empty_rows();
+                (height, baselines) = self.size_rows(&mut rows, &order, &columns, frame);
             }
-            let baseline = node.style.align(style) == Align::Baseline;
-            let size = self.compute_child_layout(i.id, query).size;
-            let height = size.height + margin.vertical_axis_sum();
-            let ascent = baseline.then_some(margin.top + size.height);
-            if let Some(ascent) = ascent {
-                let row = baselines.entry(i.y).or_default();
-                *row = row.max(ascent);
-            }
-            row_heights.push((height, ascent));
-        }
-        for (i, (height, ascent)) in order.into_iter().zip(row_heights) {
-            let height = height + ascent.map_or(0.0, |ascent| baselines[&i.y] - ascent);
-            rows.contribute(i.y, i.row.span, height, height, height);
-        }
-        rows.resolve(
-            inner
-                .height
-                .map_or(AvailableSpace::MaxContent, AvailableSpace::Definite),
-            style.align_content,
-        );
-        let height = frame.height(rows.used);
-        let inner_height = height - frame.inset.vertical_axis_sum();
-        if frame.needs_content_height() && inner_height != rows.extent {
-            rows.resolve(AvailableSpace::Definite(inner_height), style.align_content);
         }
         let mut output = LayoutOutput::from_outer_size(Size { width, height });
         if !input.place() {

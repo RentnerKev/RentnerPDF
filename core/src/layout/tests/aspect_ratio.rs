@@ -318,6 +318,32 @@ fn grid_items_that_do_not_fill_the_column_fill_the_row() {
     }
 }
 
+/// The height of the row is known after the columns, which then make room.
+#[test]
+fn columns_make_room_for_items_that_take_their_width_from_the_row() {
+    for (class, x, width) in [
+        ("aspect-square", 0.0, 60.0),
+        ("mx-auto aspect-square", 0.0, 60.0),
+        ("w-fit aspect-[1/2]", 0.0, 30.0),
+        ("self-stretch aspect-[1/2]", 0.0, 30.0),
+        ("aspect-square my-[10pt] ml-[5pt]", 5.0, 40.0),
+        // Not stretched, or with a size of its own.
+        ("aspect-square self-start", 0.0, 0.0),
+        ("aspect-square h-[20pt]", 0.0, 20.0),
+        ("aspect-square w-[20pt]", 0.0, 20.0),
+    ] {
+        let cells = [view(class, &[]), view("h-[60pt]", &[])];
+        let laid = page(&view("grid grid-cols-[auto_1fr] w-[200pt]", &cells));
+        let layout = |path: &str| laid.tree.node(laid.node(path)).layout.clone();
+        let (item, next) = (layout(CHILD), layout("pages[0].children[0].children[1]"));
+        assert_close(item.location.x, x);
+        assert_close(item.size.width, width);
+        assert_close(next.location.x, x + width);
+        assert_close(next.size.width, 200.0 - x - width);
+        assert_close(next.size.height, 60.0);
+    }
+}
+
 #[test]
 fn height_limits_apply_to_widths_that_come_from_the_content() {
     let sized = |parent: &str, class: &str, content: &str| {

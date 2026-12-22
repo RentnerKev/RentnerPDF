@@ -9,7 +9,7 @@
 use super::{Laid, lay_out, view};
 use crate::layout::sizing::{LAYOUT_BUDGET, MAX_MEASUREMENTS};
 
-const MODES: [&str; 12] = [
+const MODES: [&str; 13] = [
     "",
     "flex",
     "flex items-start",
@@ -20,6 +20,7 @@ const MODES: [&str; 12] = [
     "flex flex-col flex-wrap items-center",
     "grid",
     "grid grid-cols-2",
+    "grid grid-cols-[auto_1fr]",
     "grid grid-cols-[auto_1fr] items-start",
     "relative",
 ];
