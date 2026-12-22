@@ -13,6 +13,7 @@ import {
     isLoosened,
     limitOf,
     median,
+    firstBaselines,
     updateBaselines,
 } from '../../budgets/evaluate.ts'
 import {
@@ -468,6 +469,31 @@ describe('budget metrics', () => {
         expect(
             budgetSummary(outcomes, { platform: 'linux', repeats: 3 }),
         ).toContain('| fresh | no limit | 120 B | 90 B – 130 B |')
+    })
+
+    test('fail a run that got no value for the first baseline', () => {
+        const fresh: Budget = { ...rss, id: 'fresh', platforms: {} }
+        const outcomes = evaluateBudgets({
+            file: { repeats: 3, budgets: [fresh] },
+            platform: 'linux',
+            samples: {},
+            acceptance: noAcceptance,
+        })
+        expect(outcomes).toMatchObject([{ status: 'not measured' }])
+        expect(budgetsPassed(outcomes)).toBe(false)
+    })
+
+    test('name the first baseline instead of writing it', () => {
+        const fresh: Budget = { ...rss, id: 'fresh', platforms: {} }
+        const budgets = { repeats: 3, budgets: [rss, fresh] }
+        const samples = { [rss.id]: [130], fresh: [120.4, 130, 90] }
+        expect(updateBaselines(budgets, 'linux', samples).budgets[1]).toEqual(
+            fresh,
+        )
+        expect(firstBaselines(budgets, samples)).toEqual([
+            { id: 'fresh', baseline: 120 },
+        ])
+        expect(firstBaselines(budgets, {})).toEqual([])
     })
 
     test('group record budgets into one harness run per scenario and runtime', () => {

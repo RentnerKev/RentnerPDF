@@ -2,6 +2,7 @@
 // Rust rules of `validateXmlInvoice()`. Outputs check the basic rules of
 // `validateInvoice()` on the input first; this checks the XML they wrote,
 // once per invoice and syntax.
+import { subscribeAbort } from '../engine/abort.ts'
 import { lastAssetBase } from '../engine/engine-asset-base.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import { invoiceProfileCache, type PendingFindings } from './profile-cache.ts'
@@ -132,14 +133,15 @@ async function outputEngine(): Promise<XmlInvoiceEngine | undefined> {
     }
 }
 
-/** The findings for an asynchronous output that has to wait for them. */
+/** The findings for asynchronous outputs that have to wait for them. */
 async function laterFindings(
     generated: GeneratedInvoiceXml,
     validate: InvoiceXmlCheck['validate'],
+    signal: AbortSignal | undefined,
 ): PendingFindings {
     if (validate !== undefined)
         return keptFindings(
-            await validate(generated.xml, generatedLimits),
+            await validate(generated.xml, generatedLimits, signal),
             generated,
         )
     const engine = await outputEngine()
@@ -148,22 +150,48 @@ async function laterFindings(
 
 /**
  * `laterFindings()` once for all outputs of the invoice that wait at the
- * same time. A validation that fails is not kept: the next output tries
- * again.
+ * same time; it is cancelled once every one of them has aborted. A
+ * validation that fails is not kept: the next output tries again.
  */
 function sharedFindings(
     generated: GeneratedInvoiceXml,
-    validate: InvoiceXmlCheck['validate'],
+    { validate, signal }: InvoiceXmlCheck,
 ): PendingFindings {
     const { invoice, profile, syntax } = generated
     const cache = invoiceProfileCache(invoice, profile)
-    if (cache === undefined) return laterFindings(generated, validate)
-    const pending = (cache.pending ??= {})
-    return (pending[syntax] ??= laterFindings(generated, validate).finally(
-        () => {
-            delete pending[syntax]
-        },
-    ))
+    if (cache === undefined) return laterFindings(generated, validate, signal)
+    const running = (cache.pending ??= {})
+    let current = running[syntax]
+    if (current === undefined) {
+        const controller = new AbortController()
+        const forget = (): void => {
+            // Another validation may have taken the place of a cancelled one.
+            if (running[syntax] === started) delete running[syntax]
+        }
+        const started = {
+            findings: laterFindings(
+                generated,
+                validate,
+                controller.signal,
+            ).finally(forget),
+            cancel: () => {
+                forget()
+                controller.abort()
+            },
+            waiting: 0,
+        }
+        current = running[syntax] = started
+    }
+    const { findings, cancel } = current
+    const shared = current
+    shared.waiting += 1
+    if (signal === undefined) return findings
+    return findings.finally(
+        subscribeAbort(signal, () => {
+            shared.waiting -= 1
+            if (shared.waiting === 0) cancel()
+        }),
+    )
 }
 
 /**
@@ -185,8 +213,9 @@ export function checkGeneratedXml(
 ): Promise<void> | undefined
 export function checkGeneratedXml(
     generated: GeneratedInvoiceXml,
-    { sync, validate }: InvoiceXmlCheck,
+    check: InvoiceXmlCheck,
 ): Promise<void> | undefined {
+    const { sync, validate } = check
     const cache = invoiceProfileCache(generated.invoice, generated.profile)
     const known = cache?.findings?.[generated.syntax]
     if (known !== undefined) return assertNoErrors(known)
@@ -199,7 +228,7 @@ export function checkGeneratedXml(
             return assertNoErrors(findingsWith(engine, generated))
         if (sync) return undefined
     }
-    return sharedFindings(generated, validate).then(
+    return sharedFindings(generated, check).then(
         (findings) => findings && assertNoErrors(findings),
     )
 }

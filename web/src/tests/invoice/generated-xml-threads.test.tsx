@@ -7,14 +7,17 @@ import { createElement as react } from 'react'
 import {
     createEngine,
     createInvoice,
+    Document,
     type Engine,
     type Invoice,
     type InvoiceInput,
     type InvoiceProfile,
     invoiceToXml,
+    Page,
     type RenderProgress,
     renderToIr,
     RentnerPdfError,
+    Text,
 } from '../../index.ts'
 import * as wasmReader from '../../invoice/wasm-invoice-reader.ts'
 import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.ts'
@@ -159,6 +162,35 @@ const progressOf = async (invoice: Invoice) => {
     return { error, stages: updates.map(({ stage }) => stage) }
 }
 
+/** Keeps the only thread of an engine busy until the returned function runs. */
+async function keepBusy(on: Engine): Promise<() => Promise<unknown>> {
+    const document = await renderToIr(
+        <Document title="Busy" lang="en">
+            <Page>
+                {Array.from({ length: 2_000 }, (_, index) => (
+                    <Text>{`Paragraph ${index} of a long text`}</Text>
+                ))}
+            </Page>
+        </Document>,
+    )
+    const { promise: started, resolve } = Promise.withResolvers<void>()
+    const controller = new AbortController()
+    // Seconds of work, of which the tests need a few milliseconds.
+    const renders = Array.from({ length: 300 }, () =>
+        settle(
+            on.render(document, {
+                signal: controller.signal,
+                onProgress: () => resolve(),
+            }),
+        ),
+    )
+    await started
+    return () => {
+        controller.abort()
+        return Promise.all(renders)
+    }
+}
+
 describe('asynchronous outputs of the native engine', () => {
     test.each(outputs)('%s validates on a render thread', async (_, run) => {
         expect(await run(validInvoice(), 'XRECHNUNG')).toBeTruthy()
@@ -268,6 +300,57 @@ describe('asynchronous outputs of the native engine', () => {
         expect(onThreads).toHaveBeenCalledTimes(1)
     })
 
+    test('a check that no output waits for any more never starts', async () => {
+        const single = await createEngine({ backend: 'native', threads: 1 })
+        const stop = await keepBusy(single)
+        const invoice = validInvoice()
+        const document = invoiceDocument(invoice, 'EN 16931')
+        const controllers = [new AbortController(), new AbortController()]
+        const cancelled = controllers.map(({ signal }, index) =>
+            settle(
+                index === 0
+                    ? single.render(document, { signal })
+                    : React.renderToPdf(reactDocument(invoice, 'EN 16931'), {
+                          engine: single,
+                          signal,
+                      }),
+            ),
+        )
+        expect(onThreads).toHaveBeenCalledTimes(1)
+        const check = settle(onThreads.mock.results[0]?.value)
+        for (const controller of controllers) controller.abort()
+        // An output from now on needs a check of its own.
+        const next = single.render(document)
+        expect(onThreads).toHaveBeenCalledTimes(2)
+        for (const error of await Promise.all(cancelled))
+            expect(error).toMatchObject({ code: 'ABORTED' })
+        await stop()
+        expect(String(await check)).toContain('ABORTED')
+        expect((await next).byteLength).toBeGreaterThan(0)
+        expect(onThreads).toHaveBeenCalledTimes(2)
+        await single.close()
+    })
+
+    test('closing the engine drops the checks that have not started', async () => {
+        const single = await createEngine({ backend: 'native', threads: 1 })
+        const stop = await keepBusy(single)
+        const waiting = Array.from({ length: 20 }, (_, index) =>
+            settle(
+                single.render(
+                    invoiceDocument(validInvoice(`INV-${index}`), 'EN 16931'),
+                ),
+            ),
+        )
+        const checks = onThreads.mock.results.map(({ value }) => settle(value))
+        await single.close()
+        for (const error of await Promise.all(waiting))
+            expect(error).toMatchObject({ code: 'ABORTED' })
+        await stop()
+        expect(checks).toHaveLength(20)
+        for (const error of await Promise.all(checks))
+            expect(String(error)).toContain('ABORTED')
+    })
+
     test('closing the engine cancels an output that waits', async () => {
         const other = await createEngine({ backend: 'native', threads: 1 })
         const invoice = validInvoice()
@@ -372,6 +455,17 @@ describe('NativeEngine.validateXmlInvoice()', () => {
                 await native.validateXmlInvoice('<a/>', 3, 64, 100, 100),
             ),
         ).toMatchObject({ status: 'unreadable', reason: 'limit' })
+        native.close()
+    })
+
+    test('does not start with a cancelled token', async () => {
+        const native = create()
+        const token = new (nativeBinding().NativeCancelToken)()
+        token.cancel()
+        const error = await settle(
+            native.validateXmlInvoice('<a/>', ...limits, token),
+        )
+        expect(String(error)).toContain('ABORTED')
         native.close()
     })
 

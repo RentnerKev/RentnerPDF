@@ -8,6 +8,7 @@ import {
     budgetsPassed,
     evaluateBudgets,
     inTier,
+    firstBaselines,
     updateBaselines,
 } from './budgets/evaluate.ts'
 import { budgetResultsDir, measureBudgets } from './budgets/measure.ts'
@@ -170,6 +171,14 @@ const main = async (): Promise<void> => {
         process.stdout.write(
             `Baselines for ${platform} written to ${opts.budgets}\n`,
         )
+        for (const { id, baseline } of firstBaselines(
+            file,
+            measurements.samples,
+        )) {
+            process.stdout.write(
+                `${id} has no limit yet and was not changed. Choose a tolerance and add to its platforms: "${platform}": { "baseline": ${baseline}, "tolerance": … }\n`,
+            )
+        }
         return
     }
     if (!budgetsPassed(outcomes)) process.exitCode = 1

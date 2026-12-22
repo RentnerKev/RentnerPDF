@@ -372,13 +372,14 @@ callback!(validate_xml_invoice, 6, |env, args| {
 });
 
 // The same validation of an XML string on the engine's render threads.
-callback!(validate_xml_invoice_async, 5, |env, args| {
+callback!(validate_xml_invoice_async, 6, |env, args| {
     let xml = args.required(0)?;
     let limits = invoice_limits(env, &args, 1)?;
+    let cancel = cancel(env, args.arg(5))?;
     let xml = env.read_string(xml)?;
     ENGINE
         .unwrap(env, args.this)?
-        .validate_xml_invoice(env, xml, limits)
+        .validate_xml_invoice(env, xml, limits, cancel)
 });
 
 #[unsafe(no_mangle)]

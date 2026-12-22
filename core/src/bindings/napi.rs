@@ -469,8 +469,12 @@ impl NativeEngine {
         env: &mut Env<'js>,
         xml: String,
         limits: invoice::Limits,
+        cancel: Option<CancelToken>,
     ) -> Result<Value<'js>> {
+        let cancel = cancel.unwrap_or_default();
         self.spawn(env, None, move |engine, _| {
+            // Too short to stop halfway, but it need not start.
+            cancel.check()?;
             let _active = engine.begin();
             guarded(|| {
                 let validation = invoice::validate(invoice::Source::Text(&xml), &limits);

@@ -37,10 +37,12 @@ function documentAttributes(
     profile: InvoiceProfile,
     sync = true,
     validate?: InvoiceXmlCheck['validate'],
+    signal?: AbortSignal,
 ): PreparedInvoiceDocument {
     return invoiceDocumentAttributes(this, attributes, profile, {
         sync,
         validate,
+        signal,
     })
 }
 

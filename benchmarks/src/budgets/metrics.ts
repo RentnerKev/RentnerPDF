@@ -22,6 +22,7 @@ import type {
     RecordField,
     RecordMetric,
 } from './Types/budget.ts'
+import { needsFirstLimit } from './evaluate.ts'
 
 const isNumber = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value)
@@ -150,7 +151,7 @@ export const isMeasured = (
     { platforms }: Pick<Budget, 'platforms'>,
     platform: BudgetPlatform,
 ): boolean =>
-    platforms[platform] !== undefined || Object.keys(platforms).length === 0
+    platforms[platform] !== undefined || needsFirstLimit({ platforms })
 
 /** One harness invocation: a scenario and runtime with the libraries it needs. */
 interface HarnessRun {

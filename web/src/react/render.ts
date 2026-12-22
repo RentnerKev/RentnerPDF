@@ -102,7 +102,7 @@ async function renderMarkup(
     validate?: EngineInternals['validate'],
 ): Promise<RenderedMarkup> {
     throwIfAborted(signal)
-    const registry = new RenderRegistry(validate)
+    const registry = new RenderRegistry(validate, signal)
     let failure: { readonly error: unknown } | undefined
     const fail = (error: unknown, info?: ErrorInfo): void => {
         failure ??= { error: toError(error, info?.componentStack ?? undefined) }

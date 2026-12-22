@@ -172,6 +172,7 @@ export interface Invoice extends InvoiceInput {
         profile: InvoiceProfile,
         sync?: boolean,
         validate?: InvoiceXmlCheck['validate'],
+        signal?: AbortSignal,
     ) => PreparedInvoiceDocument
     readonly type: InvoiceType
     readonly lines: readonly InvoiceLine[]

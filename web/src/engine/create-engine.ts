@@ -77,13 +77,12 @@ export async function createEngine(
         backend.themeWarnings,
     )
 
-    // Not cancelled with a call: other outputs may wait for the same check.
+    // `close()` waits for the validations that still run.
     const { validateXmlInvoice } = backend
     const validate =
         validateXmlInvoice &&
         ((...xml: Parameters<typeof validateXmlInvoice>) =>
             lifecycle.track(validateXmlInvoice(...xml)))
-    const invoices = validate && invoiceScope({ sync: false, validate })
 
     const synchronousHandoff = backend.name === 'native'
     const closeSignal = lifecycle.closeSignal
@@ -119,7 +118,8 @@ export async function createEngine(
                 const { document, locate } = await prepare(
                     input,
                     call,
-                    invoices,
+                    validate &&
+                        invoiceScope({ sync: false, validate, signal: call }),
                 )
                 throwIfAborted(call)
                 try {

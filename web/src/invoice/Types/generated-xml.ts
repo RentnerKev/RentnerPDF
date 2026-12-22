@@ -15,4 +15,9 @@ export interface InvoiceXmlCheck {
     readonly sync: boolean
     /** The validation on the threads of the output's engine, if it has any. */
     readonly validate?: XmlInvoiceThreadValidator | undefined
+    /**
+     * Aborts with the output, which then no longer waits for `validate`;
+     * without it, the output waits to the end.
+     */
+    readonly signal?: AbortSignal | undefined
 }

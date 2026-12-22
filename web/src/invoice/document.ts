@@ -15,7 +15,7 @@ import { invoiceError } from './validation.ts'
 export function prepareInvoiceDocument(
     attributes: DocumentAttributes,
     options: EInvoiceOptions,
-    { sync, validate }: InvoiceXmlCheck,
+    { sync, validate, signal }: InvoiceXmlCheck,
 ): PreparedInvoiceDocument {
     const invoice = options?.invoice
     if (typeof invoice?.[invoiceDocument] !== 'function') {
@@ -25,7 +25,13 @@ export function prepareInvoiceDocument(
             'Expected an invoice from createInvoice()',
         )
     }
-    return invoice[invoiceDocument](attributes, options.profile, sync, validate)
+    return invoice[invoiceDocument](
+        attributes,
+        options.profile,
+        sync,
+        validate,
+        signal,
+    )
 }
 
 /** Resolves a component's invoice or reports the missing document context. */
