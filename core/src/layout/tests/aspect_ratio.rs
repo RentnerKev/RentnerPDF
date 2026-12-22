@@ -334,7 +334,7 @@ fn columns_make_room_for_items_that_take_their_width_from_the_row() {
     ] {
         let cells = [view(class, &[]), view("h-[60pt]", &[])];
         let laid = page(&view("grid grid-cols-[auto_1fr] w-[200pt]", &cells));
-        let layout = |path: &str| laid.tree.node(laid.node(path)).layout.clone();
+        let layout = |path: &str| laid.tree.node(laid.node(path)).layout;
         let (item, next) = (layout(CHILD), layout("pages[0].children[0].children[1]"));
         assert_close(item.location.x, x);
         assert_close(item.size.width, width);
