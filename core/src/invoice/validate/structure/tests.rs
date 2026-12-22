@@ -89,9 +89,10 @@ fn decodes_the_names_of_the_tables() {
     let namespace = schema.namespace(Some(
         "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
     ));
-    assert_eq!(schema.matches(id.element, namespace, "ID"), Some(true));
-    assert_eq!(schema.matches(id.element, None, "ID"), Some(false));
-    assert_eq!(schema.matches(id.element, namespace, "IDs"), None);
+    let names = schema.names();
+    assert_eq!(names.matches(id.element, namespace, "ID"), Some(true));
+    assert_eq!(names.matches(id.element, None, "ID"), Some(false));
+    assert_eq!(names.matches(id.element, namespace, "IDs"), None);
     let lines = (0..particles.len)
         .filter_map(|index| schema.particle(particles, index))
         .find(|particle| schema.qualified_name(particle.element) == "cac:InvoiceLine")

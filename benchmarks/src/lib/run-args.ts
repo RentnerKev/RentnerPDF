@@ -44,7 +44,8 @@ export const usage = `Usage: bun run bench [options]
   --cold-runs <n>            fresh processes per cold-start measurement
                              (default: 10, quick: 3; 0 skips cold starts)
   --quick                    short measurement for smoke tests; numbers are not comparable
-  --s8-reference             fixed S8 batch of 1,000 invoices at four workers
+  --s8-reference             fixed S8 batch of 1,000 invoices at four workers,
+                             also with e-invoices where a library has them
                              (defaults to scenario s8)
   --out <file>               result file (default: results/<timestamp>.json);
                              with --out, results/latest.json and

@@ -19,6 +19,7 @@ import {
     currentPlatform,
     harnessRuns,
     isBudgetFile,
+    isMeasured,
     metricValue,
     parseBaseBudgetFile,
 } from '../../budgets/metrics.ts'
@@ -430,6 +431,43 @@ describe('budget metrics', () => {
                 field: 'batch-peak-rss',
             }),
         ).toBe(200)
+
+        // The e-invoice batch of the same size, over the plain one.
+        const eInvoices = {
+            kind: 'ratio',
+            numerator: {
+                ...metric,
+                library: 'rentnerpdf',
+                field: 'batch-e-invoice-wall',
+            },
+            denominator: { ...metric, library: 'rentnerpdf' },
+        } as const
+        expect(metricValue([results([base])], eInvoices)).toBeUndefined()
+        const both: RunRecord = {
+            ...base,
+            mass: [point, { ...point, eInvoice: true, wallMs: 1_250 }],
+        }
+        expect(metricValue([results([both])], eInvoices)).toBeCloseTo(1.25)
+        expect(metricValue([results([both, batch])], ratio)).toBeCloseTo(1.1)
+    })
+
+    test('measure a budget without any limit for its first baseline', () => {
+        const fresh: Budget = { ...rss, id: 'fresh', platforms: {} }
+        expect(isMeasured(fresh, 'linux')).toBe(true)
+        expect(isMeasured(fresh, 'windows')).toBe(true)
+        expect(isMeasured(rss, 'linux')).toBe(true)
+        expect(isMeasured(rss, 'windows')).toBe(false)
+        const outcomes = evaluateBudgets({
+            file: { repeats: 3, budgets: [fresh] },
+            platform: 'linux',
+            samples: { fresh: [120, 130, 90] },
+            acceptance: noAcceptance,
+        })
+        expect(outcomes).toMatchObject([{ status: 'no limit', value: 120 }])
+        expect(budgetsPassed(outcomes)).toBe(true)
+        expect(
+            budgetSummary(outcomes, { platform: 'linux', repeats: 3 }),
+        ).toContain('| fresh | no limit | 120 B | 90 B – 130 B |')
     })
 
     test('group record budgets into one harness run per scenario and runtime', () => {

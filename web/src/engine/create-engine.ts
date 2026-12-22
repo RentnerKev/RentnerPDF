@@ -1,3 +1,4 @@
+import { invoiceScope } from '../jsx/evaluate.ts'
 import { raceAbort, throwIfAborted } from './abort.ts'
 import { arrayBufferBytes } from './array-buffer-bytes.ts'
 import { loadBackend } from './backend.ts'
@@ -76,6 +77,14 @@ export async function createEngine(
         backend.themeWarnings,
     )
 
+    // Not cancelled with a call: other outputs may wait for the same check.
+    const { validateXmlInvoice } = backend
+    const validate =
+        validateXmlInvoice &&
+        ((...xml: Parameters<typeof validateXmlInvoice>) =>
+            lifecycle.track(validateXmlInvoice(...xml)))
+    const invoices = validate && invoiceScope({ sync: false, validate })
+
     const synchronousHandoff = backend.name === 'native'
     const closeSignal = lifecycle.closeSignal
     const onError = (error: unknown, locate?: SourceLocator): never => {
@@ -107,7 +116,11 @@ export async function createEngine(
             lifecycle.run(signal, async (call) => {
                 throwIfAborted(call)
                 const reporter = progressReporter(onProgress, call)
-                const { document, locate } = await prepare(input, call)
+                const { document, locate } = await prepare(
+                    input,
+                    call,
+                    invoices,
+                )
                 throwIfAborted(call)
                 try {
                     // The engine's last update comes before its result; a
@@ -280,6 +293,6 @@ export async function createEngine(
     }
     // `@rentnerkev/pdf/react` renders markup through the same backend and
     // lifecycle.
-    registerBackend(engine, backend, lifecycle)
+    registerBackend(engine, { backend, lifecycle, validate })
     return engine
 }

@@ -101,6 +101,29 @@ pub(super) struct Particle {
     pub(super) unbounded: bool,
 }
 
+/// The names of the elements of a schema: the check compares them for each
+/// element of the XML, and unpacking one takes far longer than comparing it.
+pub(super) struct Names {
+    /// The local names one after the other.
+    text: Vec<u8>,
+    /// The namespace tag of each element and the end of its name.
+    elements: Vec<(u8, usize)>,
+}
+
+impl Names {
+    /// Some(true) when the element has the name, Some(false) when only the
+    /// local name is the same.
+    pub(super) fn matches(&self, element: u16, namespace: Option<u8>, local: &str) -> Option<bool> {
+        let element = usize::from(element);
+        let &(tag, end) = self.elements.get(element)?;
+        let start = element
+            .checked_sub(1)
+            .and_then(|before| self.elements.get(before))
+            .map_or(0, |&(_, end)| end);
+        (self.text.get(start..end)? == local.as_bytes()).then_some(namespace == Some(tag))
+    }
+}
+
 /// The number of `width` bits at `index` of a little-endian bit stream that
 /// has two bytes of padding.
 fn unpack(stream: &[u8], index: usize, width: u32) -> u16 {
@@ -184,12 +207,19 @@ impl Schema {
         Some((group.namespace, buffer.get(..length)?))
     }
 
-    /// Some(true) when the element has the name, Some(false) when only the
-    /// local name is the same.
-    pub(super) fn matches(&self, element: u16, namespace: Option<u8>, local: &str) -> Option<bool> {
+    /// The names of all elements, unpacked.
+    pub(super) fn names(&self) -> Names {
+        let mut names = Names {
+            text: Vec::new(),
+            elements: Vec::with_capacity(self.element_types.len()),
+        };
         let mut buffer = [0; MAX_NAME];
-        let (tag, name) = self.name(element, &mut buffer)?;
-        (name == local.as_bytes()).then_some(namespace == Some(tag))
+        for element in (0..).take(self.element_types.len()) {
+            let (tag, name) = self.name(element, &mut buffer).unwrap_or_default();
+            names.text.extend_from_slice(name);
+            names.elements.push((tag, names.text.len()));
+        }
+        names
     }
 
     /// Appends the name of an element with the usual prefix, such as

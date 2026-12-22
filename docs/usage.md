@@ -1592,7 +1592,7 @@ What the checks do not cover:
 
 `createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice.
 
-Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule; `details.validation` is `'basic'` or `'full'` for the check that found it. Asynchronous outputs such as `render()` load the validation in every runtime, and Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until `loadInvoiceValidation({ assetBaseUrl })` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
+Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule; `details.validation` is `'basic'` or `'full'` for the check that found it. Asynchronous outputs such as `render()` load the validation in every runtime; on the native engine it runs off the event loop on the engine's threads. Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until `loadInvoiceValidation({ assetBaseUrl })` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
 
 ### Read invoice XML
 

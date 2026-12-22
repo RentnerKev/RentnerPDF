@@ -35,6 +35,16 @@ export type XmlInvoiceJsonReader = (
     limits: XmlInvoiceReadLimits,
 ) => string | Promise<string>
 
+/**
+ * Validates `xml` within `limits` into JSON away from the JavaScript
+ * thread, as the native engine does on its render threads.
+ */
+export type XmlInvoiceThreadValidator = (
+    this: void,
+    xml: string,
+    limits: XmlInvoiceReadLimits,
+) => Promise<string>
+
 /** The exports of `rentnerpdf_invoice.wasm`. */
 export interface InvoiceWasmExports {
     readonly memory: { readonly buffer: ArrayBuffer }

@@ -1,5 +1,6 @@
 import type { DocumentAttributes } from '../components/Types/props.ts'
 import { invoiceDocument } from './document-symbol.ts'
+import type { InvoiceXmlCheck } from './Types/generated-xml.ts'
 import type {
     EInvoiceOptions,
     InvoicePresentation,
@@ -8,13 +9,13 @@ import type {
 import { invoiceError } from './validation.ts'
 
 /**
- * The attributes and invoice context of a document with `eInvoice`; a
- * `sync` output cannot wait for the validation of its XML to load.
+ * The attributes and invoice context of a document with `eInvoice`, whose
+ * XML the output validates as `check` says.
  */
 export function prepareInvoiceDocument(
     attributes: DocumentAttributes,
     options: EInvoiceOptions,
-    sync: boolean,
+    { sync, validate }: InvoiceXmlCheck,
 ): PreparedInvoiceDocument {
     const invoice = options?.invoice
     if (typeof invoice?.[invoiceDocument] !== 'function') {
@@ -24,7 +25,7 @@ export function prepareInvoiceDocument(
             'Expected an invoice from createInvoice()',
         )
     }
-    return invoice[invoiceDocument](attributes, options.profile, sync)
+    return invoice[invoiceDocument](attributes, options.profile, sync, validate)
 }
 
 /** Resolves a component's invoice or reports the missing document context. */

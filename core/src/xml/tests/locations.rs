@@ -37,6 +37,32 @@ fn elements_have_lines_columns_and_paths() {
 }
 
 #[test]
+fn finds_an_element_by_its_line_and_column() {
+    for source in [
+        // The root element at the start, where the document starts too.
+        "<a><b/>text\n<!-- c --><c/><b><d/></b></a>",
+        "<?xml version=\"1.0\"?><!-- c -->\n<a>\u{1F600}<b/>\r\n<b/>\r<c/></a>\n<!-- d -->",
+    ] {
+        let document = parse(source, limits(), Detail::Full).expect("valid XML");
+        let locations = Locations::new(&document);
+        let root = document.root_element().expect("root");
+        let mut known = Vec::new();
+        for node in document.descendants().filter(Node::is_element) {
+            let position = locations.line_column(node);
+            assert_eq!(locations.element_at(root, position), Some(node));
+            assert_eq!(locations.path_len(node), locations.path(node).len());
+            known.push(position);
+        }
+        for line in 0..8 {
+            for column in 0..40 {
+                let found = locations.element_at(root, (line, column));
+                assert_eq!(found.is_some(), known.contains(&(line, column)));
+            }
+        }
+    }
+}
+
+#[test]
 fn own_text_joins_text_and_cdata_without_markup() {
     let source = "<a>&lt;&gt;&amp;&apos;&quot;&#65;&#x42;&#x1F600;<!-- note --><?pi data?><![CDATA[<b>&amp;]]>,<b>child</b>tail</a>";
     for detail in [Detail::Content, Detail::Full] {

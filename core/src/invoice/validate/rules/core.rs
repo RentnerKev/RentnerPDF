@@ -10,7 +10,7 @@
 //! be checked by machine; the validation artefacts accept every invoice.
 
 use crate::invoice::model::Syntax;
-use crate::invoice::query::{Query, matches};
+use crate::invoice::query::{Query, local_name, matches};
 use crate::xml::Node;
 
 use super::super::decimal::Decimal;
@@ -824,7 +824,26 @@ static UBL: &[Required] = &[
 /// True if the element has the qualified name of a step, or of one of its
 /// alternatives.
 fn is(node: Node<'_, '_>, step: &str) -> bool {
-    step.split('|').any(|name| matches(node, name))
+    match step.split_once('|') {
+        Some((name, rest)) => matches(node, name) || is(node, rest),
+        None => matches(node, step),
+    }
+}
+
+/// The children named by a step of a path.
+fn children<'a, 'input>(
+    parent: Node<'a, 'input>,
+    step: &str,
+) -> impl Iterator<Item = Node<'a, 'input>> {
+    // Most steps have no alternatives: look for them once.
+    let single = !step.contains('|');
+    parent.children().filter(move |child| {
+        if single {
+            matches(*child, step)
+        } else {
+            is(*child, step)
+        }
+    })
 }
 
 /// The elements along a path from `start`, through every branch; the
@@ -837,7 +856,7 @@ fn reach<'a, 'input>(start: Node<'a, 'input>, path: &str) -> Vec<Node<'a, 'input
     for step in path.split('/') {
         current = current
             .iter()
-            .flat_map(|node| node.children().filter(|child| is(*child, step)))
+            .flat_map(|node| children(*node, step))
             .collect();
     }
     current
@@ -857,8 +876,9 @@ fn ends_in(node: Node<'_, '_>, path: &str) -> bool {
 
 /// Every element of the document whose ancestors end in the path.
 fn anywhere<'a, 'input>(root: Node<'a, 'input>, path: &str) -> Vec<Node<'a, 'input>> {
-    root.descendants()
-        .filter(|node| node.is_element() && ends_in(*node, path))
+    let last = path.rsplit('/').next().unwrap_or(path);
+    root.candidates(&mut last.split('|').map(local_name))
+        .filter(|node| ends_in(*node, path))
         .collect()
 }
 
@@ -887,15 +907,26 @@ fn attribute<'a>(element: Node<'a, '_>, name: &str) -> Option<&'a str> {
         .map(|attribute| attribute.value())
 }
 
+/// True if an element along a path from `start` passes the test: like
+/// [`reach`], but it stops at the first one.
+fn any(start: Node<'_, '_>, path: &str, test: &dyn Fn(Node<'_, '_>) -> bool) -> bool {
+    if path.is_empty() {
+        return test(start);
+    }
+    let (step, rest) = path.split_once('/').unwrap_or((path, ""));
+    children(start, step).any(|child| any(child, rest, test))
+}
+
 fn passes(element: Node<'_, '_>, test: Test) -> bool {
+    let exists = |path: &str| any(element, path, &|_| true);
     match test {
-        Test::Exists(path) => !reach(element, path).is_empty(),
-        Test::Text(path) => reach(element, path).into_iter().any(has_text),
-        Test::Attribute(path, name) => reach(element, path)
-            .into_iter()
-            .any(|found| attribute(found, name).is_some()),
-        Test::Any(paths) => paths.iter().any(|path| !reach(element, path).is_empty()),
-        Test::All(paths) => paths.iter().all(|path| !reach(element, path).is_empty()),
+        Test::Exists(path) => exists(path),
+        Test::Text(path) => any(element, path, &|found| has_text(found)),
+        Test::Attribute(path, name) => {
+            any(element, path, &|found| attribute(found, name).is_some())
+        }
+        Test::Any(paths) => paths.iter().any(|path| exists(path)),
+        Test::All(paths) => paths.iter().all(|path| exists(path)),
     }
 }
 

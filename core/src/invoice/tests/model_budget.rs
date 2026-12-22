@@ -13,7 +13,7 @@ use super::super::model::{
     AllowanceCharge, Classification, Identifier, Invoice, ItemAttribute, Line, Note, PaymentMeans,
     PrecedingInvoice, SupportingDocument, Syntax, TaxSubtotal,
 };
-use super::super::query::{CII, Reader, Repeated, UBL_CREDIT_NOTE, UBL_INVOICE};
+use super::super::query::{CII, Paths, Reader, Repeated, UBL_CREDIT_NOTE, UBL_INVOICE};
 use super::super::{Limits, Reading, Reason, Source, Validation, cii, read, ubl, validate};
 use super::json_of;
 use crate::xml::{self, Detail};
@@ -183,7 +183,7 @@ fn needed_budget(xml: &str, syntax: Syntax) -> usize {
     let document = xml::parse(xml, limits, Detail::Content).expect("well-formed XML");
     let root = document.root_element().expect("a root element");
     let fits = |budget| {
-        let reader = Reader::new(&document, budget);
+        let reader = Reader::new(&document, budget, Paths::Full);
         let _invoice = match syntax {
             Syntax::Cii => cii::read(&reader, root),
             Syntax::UblInvoice | Syntax::UblCreditNote => ubl::read(&reader, root, syntax),

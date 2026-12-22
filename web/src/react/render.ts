@@ -94,14 +94,15 @@ export async function renderToMarkup(
 
 /**
  * Renders the markup; a document with `eInvoice` waits for the full
- * validation of its XML.
+ * validation of its XML, with `validate` if the engine has it.
  */
 async function renderMarkup(
     element: ReactNode,
     signal: AbortSignal | undefined,
+    validate?: EngineInternals['validate'],
 ): Promise<RenderedMarkup> {
     throwIfAborted(signal)
-    const registry = new RenderRegistry()
+    const registry = new RenderRegistry(validate)
     let failure: { readonly error: unknown } | undefined
     const fail = (error: unknown, info?: ErrorInfo): void => {
         failure ??= { error: toError(error, info?.componentStack ?? undefined) }
@@ -136,7 +137,6 @@ async function renderMarkup(
             'React postponed parts of the document; a PDF needs the complete render',
         )
     }
-    await raceAbort(registry.validated(), signal)
     return { markup: prerendered.markup, ...registry.finish(), registry }
 }
 
@@ -217,6 +217,7 @@ const withEngine = async <T>(
                 rendered = await renderMarkup(
                     element,
                     prerender?.signal ?? signal,
+                    engine.validate,
                 )
             } finally {
                 prerender?.clear()

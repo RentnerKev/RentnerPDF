@@ -40,6 +40,7 @@ pub use finding::{Finding, Severity};
 pub use scope::{RuleSet, Unchecked};
 
 use super::model::{Profile, Syntax};
+use super::query::Paths;
 use super::{Limits, Reading, Source, Unreadable, parse};
 use finding::Findings;
 
@@ -109,7 +110,7 @@ pub struct NotValidatable {
 /// profile: EN 16931, and XRechnung 3.0.2 for XRechnung.
 #[must_use]
 pub fn validate(source: Source<'_>, limits: &Limits) -> Validation {
-    let result = parse(source, limits, |parsed| {
+    let result = parse(source, limits, Paths::Deferred, |parsed| {
         let invoice = parsed.invoice()?;
         let specification_id = invoice.specification_id.as_ref().map(|id| id.value.clone());
         let scope = match scope::of(&invoice) {
@@ -123,7 +124,7 @@ pub fn validate(source: Source<'_>, limits: &Limits) -> Validation {
             }
         };
         let reader = parsed.reader();
-        let mut findings = Findings::new(reader.locations());
+        let mut findings = Findings::new(reader.locations(), parsed.root);
         structure::check(parsed.root, parsed.syntax, &mut findings);
         rules::check(
             &rules::Context {

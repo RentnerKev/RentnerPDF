@@ -34,6 +34,7 @@ const fields: ReadonlySet<string> = new Set<RecordField>([
     'event-loop-p99',
     'batch-wall',
     'batch-peak-rss',
+    'batch-e-invoice-wall',
 ])
 
 const isRecordMetric = (value: unknown): value is RecordMetric =>
@@ -144,6 +145,13 @@ export const currentPlatform = (
     return undefined
 }
 
+/** Whether a run on `platform` measures the budget (see `Budget.platforms`). */
+export const isMeasured = (
+    { platforms }: Pick<Budget, 'platforms'>,
+    platform: BudgetPlatform,
+): boolean =>
+    platforms[platform] !== undefined || Object.keys(platforms).length === 0
+
 /** One harness invocation: a scenario and runtime with the libraries it needs. */
 interface HarnessRun {
     readonly scenario: ScenarioId
@@ -204,6 +212,8 @@ const fieldValue = (
             return referenceMassPoint(record)?.wallMs
         case 'batch-peak-rss':
             return referenceMassPoint(record)?.maxRssBytes
+        case 'batch-e-invoice-wall':
+            return referenceMassPoint(record, true)?.wallMs
     }
 }
 

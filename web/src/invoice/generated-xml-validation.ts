@@ -4,8 +4,11 @@
 // once per invoice and syntax.
 import { lastAssetBase } from '../engine/engine-asset-base.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
-import { invoiceProfileCache } from './profile-cache.ts'
-import type { GeneratedInvoiceXml } from './Types/generated-xml.ts'
+import { invoiceProfileCache, type PendingFindings } from './profile-cache.ts'
+import type {
+    GeneratedInvoiceXml,
+    InvoiceXmlCheck,
+} from './Types/generated-xml.ts'
 import type { InvoiceValidationLoadOptions } from './Types/invoice.ts'
 import type {
     XmlInvoiceEngine,
@@ -56,13 +59,11 @@ export async function loadInvoiceValidation(
     unavailable.clear()
 }
 
-/** The findings of the generated XML with `engine`, kept for the invoice. */
-function findingsWith(
-    engine: XmlInvoiceEngine,
+/** The findings in the JSON of a validation, kept for the invoice. */
+function keptFindings(
+    json: string,
     generated: GeneratedInvoiceXml,
 ): readonly XmlInvoiceFinding[] {
-    // A trapped engine is not given again (see `readyXmlInvoiceEngine`).
-    const json = readWithin(engine.validate, generated.xml, generatedLimits)
     const validation = JSON.parse(json) as XmlInvoiceValidation
     withUndefined(validation)
     if (validation.status !== 'valid' && validation.status !== 'invalid') {
@@ -78,6 +79,17 @@ function findingsWith(
         (cache.findings ??= {})[generated.syntax] = validation.findings
     return validation.findings
 }
+
+/** The findings of the generated XML with `engine`, on this thread. */
+const findingsWith = (
+    engine: XmlInvoiceEngine,
+    generated: GeneratedInvoiceXml,
+): readonly XmlInvoiceFinding[] =>
+    keptFindings(
+        // A trapped engine is not given again (see `readyXmlInvoiceEngine`).
+        readWithin(engine.validate, generated.xml, generatedLimits),
+        generated,
+    )
 
 /**
  * Throws `INVOICE_INVALID` for the first error among `findings`, with
@@ -120,35 +132,74 @@ async function outputEngine(): Promise<XmlInvoiceEngine | undefined> {
     }
 }
 
+/** The findings for an asynchronous output that has to wait for them. */
+async function laterFindings(
+    generated: GeneratedInvoiceXml,
+    validate: InvoiceXmlCheck['validate'],
+): PendingFindings {
+    if (validate !== undefined)
+        return keptFindings(
+            await validate(generated.xml, generatedLimits),
+            generated,
+        )
+    const engine = await outputEngine()
+    return engine && findingsWith(engine, generated)
+}
+
+/**
+ * `laterFindings()` once for all outputs of the invoice that wait at the
+ * same time. A validation that fails is not kept: the next output tries
+ * again.
+ */
+function sharedFindings(
+    generated: GeneratedInvoiceXml,
+    validate: InvoiceXmlCheck['validate'],
+): PendingFindings {
+    const { invoice, profile, syntax } = generated
+    const cache = invoiceProfileCache(invoice, profile)
+    if (cache === undefined) return laterFindings(generated, validate)
+    const pending = (cache.pending ??= {})
+    return (pending[syntax] ??= laterFindings(generated, validate).finally(
+        () => {
+            delete pending[syntax]
+        },
+    ))
+}
+
 /**
  * Checks XML that an output wrote with the full rules and throws or
  * rejects with `INVOICE_INVALID` if it breaks one. A synchronous output
  * checks at once with an engine that is loaded or loads at once, and keeps
- * the basic rules without one; an asynchronous output gets a promise while
- * the engine loads.
+ * the basic rules without one. An asynchronous output gets a promise while
+ * `check.validate` runs on the threads of its engine; without it, the
+ * output checks on this thread, and gets a promise while the engine for
+ * that loads.
  */
 export function checkGeneratedXml(
     generated: GeneratedInvoiceXml,
-    sync: true,
+    check: InvoiceXmlCheck & { readonly sync: true },
 ): undefined
 export function checkGeneratedXml(
     generated: GeneratedInvoiceXml,
-    sync: boolean,
+    check: InvoiceXmlCheck,
 ): Promise<void> | undefined
 export function checkGeneratedXml(
     generated: GeneratedInvoiceXml,
-    sync: boolean,
+    { sync, validate }: InvoiceXmlCheck,
 ): Promise<void> | undefined {
-    const known = invoiceProfileCache(generated.invoice, generated.profile)
-        ?.findings?.[generated.syntax]
+    const cache = invoiceProfileCache(generated.invoice, generated.profile)
+    const known = cache?.findings?.[generated.syntax]
     if (known !== undefined) return assertNoErrors(known)
-    const engine = sync ? xmlInvoiceEngineSync() : readyXmlInvoiceEngine()
-    if (engine !== undefined)
-        return assertNoErrors(findingsWith(engine, generated))
-    if (sync) return undefined
-    return outputEngine().then((loaded) =>
-        loaded === undefined
-            ? undefined
-            : assertNoErrors(findingsWith(loaded, generated)),
+    const waits =
+        validate !== undefined ||
+        cache?.pending?.[generated.syntax] !== undefined
+    if (sync || !waits) {
+        const engine = sync ? xmlInvoiceEngineSync() : readyXmlInvoiceEngine()
+        if (engine !== undefined)
+            return assertNoErrors(findingsWith(engine, generated))
+        if (sync) return undefined
+    }
+    return sharedFindings(generated, validate).then(
+        (findings) => findings && assertNoErrors(findings),
     )
 }

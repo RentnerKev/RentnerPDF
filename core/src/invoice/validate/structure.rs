@@ -15,13 +15,14 @@ mod tests;
 
 use std::fmt::{self, Arguments};
 use std::ops::Range;
+use std::sync::OnceLock;
 
 use crate::xml::Node;
 
 use super::super::model::Syntax;
 use super::decimal::{DIGITS, Decimal};
 use super::finding::{Findings, Severity};
-use schema::{Lexical, Model, Particle, Particles, Schema};
+use schema::{Lexical, Model, Names, Particle, Particles, Schema};
 
 pub(super) use lexical::date_minutes;
 
@@ -37,13 +38,16 @@ const XML: &str = "http://www.w3.org/XML/1998/namespace";
 
 /// Checks the elements, attributes and values below and at `root`.
 pub(super) fn check(root: Node<'_, '_>, syntax: Syntax, findings: &mut Findings<'_>) {
-    let (schema, root_type) = match syntax {
-        Syntax::Cii => (&cii::SCHEMA, cii::ROOT),
-        Syntax::UblInvoice => (&ubl::SCHEMA, ubl::INVOICE),
-        Syntax::UblCreditNote => (&ubl::SCHEMA, ubl::CREDIT_NOTE),
+    static CII_NAMES: OnceLock<Names> = OnceLock::new();
+    static UBL_NAMES: OnceLock<Names> = OnceLock::new();
+    let (schema, names, root_type) = match syntax {
+        Syntax::Cii => (&cii::SCHEMA, &CII_NAMES, cii::ROOT),
+        Syntax::UblInvoice => (&ubl::SCHEMA, &UBL_NAMES, ubl::INVOICE),
+        Syntax::UblCreditNote => (&ubl::SCHEMA, &UBL_NAMES, ubl::CREDIT_NOTE),
     };
     let mut walker = Walker {
         schema,
+        names: names.get_or_init(|| schema.names()),
         findings,
         children: Vec::new(),
     };
@@ -90,6 +94,7 @@ fn kind(lexical: Lexical) -> &'static str {
 
 struct Walker<'f, 'l, 'a, 'input> {
     schema: &'static Schema,
+    names: &'static Names,
     findings: &'f mut Findings<'l>,
     /// The children of the current element with their types, to check
     /// next.
@@ -266,7 +271,7 @@ impl<'a, 'input> Walker<'_, '_, 'a, 'input> {
         range.into_iter().find_map(|index| {
             let particle = self.schema.particle(particles, index)?;
             let exact = self
-                .schema
+                .names
                 .matches(particle.element, namespace, name.name())?;
             Some((index, particle, exact))
         })

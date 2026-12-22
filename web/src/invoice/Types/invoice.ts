@@ -1,5 +1,6 @@
 import type { DocumentAttributes } from '../../components/Types/props.ts'
 import type { invoiceDocument } from '../document-symbol.ts'
+import type { InvoiceXmlCheck } from './generated-xml.ts'
 import type { PreparedInvoiceDocument } from './presentation.ts'
 
 /** @experimental Profile selected when the invoice is written. */
@@ -170,6 +171,7 @@ export interface Invoice extends InvoiceInput {
         attributes: DocumentAttributes,
         profile: InvoiceProfile,
         sync?: boolean,
+        validate?: InvoiceXmlCheck['validate'],
     ) => PreparedInvoiceDocument
     readonly type: InvoiceType
     readonly lines: readonly InvoiceLine[]

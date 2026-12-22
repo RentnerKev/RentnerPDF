@@ -135,6 +135,14 @@ export function createNativeBackend(
             cancellable((_: void, token) =>
                 native.getInvoiceFile(source, token),
             )(undefined, signal),
+        validateXmlInvoice: (xml, limits) =>
+            native.validateXmlInvoice(
+                xml,
+                limits.maxInputBytes,
+                limits.maxDepth,
+                limits.maxElements,
+                limits.maxAttributes,
+            ),
         markupDebugPaths: (markup) => binding.markupDebugPaths(markup),
         stats: () => native.stats(),
         registerFont: (font) => native.registerFont(font),

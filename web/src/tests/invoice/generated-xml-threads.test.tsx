@@ -1,0 +1,399 @@
+// Asynchronous outputs of the native engine validate the XML they wrote on
+// its render threads (#418): with the same errors as a synchronous output,
+// once for outputs of one invoice at the same time, and without a trace in
+// their cancellation and progress.
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { createElement as react } from 'react'
+import {
+    createEngine,
+    createInvoice,
+    type Engine,
+    type Invoice,
+    type InvoiceInput,
+    type InvoiceProfile,
+    invoiceToXml,
+    type RenderProgress,
+    renderToIr,
+    RentnerPdfError,
+} from '../../index.ts'
+import * as wasmReader from '../../invoice/wasm-invoice-reader.ts'
+import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.ts'
+import { nativeBinding } from '../../native/loader.ts'
+import * as React from '../../react.ts'
+import { settle } from '../settle.ts'
+import {
+    expectBroken,
+    input,
+    invoiceDocument,
+    line,
+    thrown,
+} from './generated-xml.tsx'
+
+const validInvoice = (number = input.number): Invoice =>
+    createInvoice({ ...input, number })
+
+/** An invoice that breaks BR-CL-14 and, further down, BR-CL-22. */
+const brokenInvoice = (changes: Partial<InvoiceInput> = {}): Invoice =>
+    createInvoice({
+        ...input,
+        buyer: {
+            ...input.buyer,
+            address: { ...input.buyer.address, countryCode: 'ZZ' },
+        },
+        lines: [
+            {
+                ...line,
+                tax: {
+                    category: 'E',
+                    rate: '0',
+                    exemptionReasonCode: 'VATEX-EU-XYZ',
+                },
+            },
+        ],
+        ...changes,
+    })
+
+const reactDocument = (invoice: Invoice, profile: InvoiceProfile) =>
+    react(React.Document, {
+        title: `Invoice ${invoice.number}`,
+        lang: 'en',
+        creationDate: '2026-12-01T09:30:00+01:00',
+        eInvoice: { invoice, profile },
+        children: react(React.Page, {}, react(React.Text, {}, 'Invoice')),
+    })
+
+/** The error's parts that a caller reads, without its stacks. */
+const partsOf = (error: unknown) => {
+    expect(error).toBeInstanceOf(RentnerPdfError)
+    const { code, message, path, details } = error as RentnerPdfError
+    return { code, message, path, details }
+}
+
+/** The error of a synchronous output of the same invoice. */
+const synchronousError = (invoice: Invoice): ReturnType<typeof partsOf> =>
+    partsOf(thrown(() => invoiceToXml(invoice, { format: 'factur-x' })))
+
+async function collect<T>(results: AsyncIterable<T>): Promise<T[]> {
+    const collected: T[] = []
+    for await (const result of results) collected.push(result)
+    return collected
+}
+
+const { NativeEngine } = nativeBinding()
+const limits = Object.values({
+    maxInputBytes: Number.POSITIVE_INFINITY,
+    maxDepth: 64,
+    maxElements: Number.POSITIVE_INFINITY,
+    maxAttributes: Number.POSITIVE_INFINITY,
+} satisfies XmlInvoiceReadLimits) as [number, number, number, number]
+
+let engine: Engine
+/** Validations on render threads. */
+let onThreads: ReturnType<
+    typeof spyOn<typeof NativeEngine.prototype, 'validateXmlInvoice'>
+>
+/** Validations on the JavaScript thread, with any engine. */
+let onThisThread: ReturnType<typeof spyOn<typeof wasmReader, 'readWithin'>>
+
+beforeEach(async () => {
+    engine = await createEngine({ backend: 'native', threads: 2 })
+    onThreads = spyOn(NativeEngine.prototype, 'validateXmlInvoice')
+    onThisThread = spyOn(wasmReader, 'readWithin')
+})
+afterEach(async () => {
+    onThreads.mockRestore()
+    onThisThread.mockRestore()
+    await engine.close()
+})
+
+/** Every asynchronous output of an engine, to its end. */
+const outputs: readonly (readonly [
+    string,
+    (invoice: Invoice, profile: InvoiceProfile) => Promise<unknown>,
+])[] = [
+    ['render()', (...of) => engine.render(invoiceDocument(...of))],
+    [
+        'renderDetailed()',
+        (...of) => engine.renderDetailed(invoiceDocument(...of)),
+    ],
+    [
+        'renderMany()',
+        (...of) =>
+            collect(
+                engine.renderMany([invoiceDocument(...of)], {
+                    stopOnError: true,
+                }),
+            ),
+    ],
+    [
+        'renderToStream()',
+        (...of) =>
+            collect(
+                engine.renderToStream(
+                    invoiceDocument(...of),
+                ) as AsyncIterable<Uint8Array>,
+            ),
+    ],
+    [
+        'renderPreview()',
+        (...of) => engine.renderPreview(invoiceDocument(...of)),
+    ],
+    [
+        'renderToPdf()',
+        (...of) => React.renderToPdf(reactDocument(...of), { engine }),
+    ],
+    [
+        'renderToPdfDetailed()',
+        (...of) => React.renderToPdfDetailed(reactDocument(...of), { engine }),
+    ],
+]
+
+/** The error and the stages of a render with progress. */
+const progressOf = async (invoice: Invoice) => {
+    const updates: RenderProgress[] = []
+    const error = await settle(
+        engine.render(invoiceDocument(invoice, 'EN 16931'), {
+            onProgress: (update) => updates.push(update),
+        }),
+    )
+    return { error, stages: updates.map(({ stage }) => stage) }
+}
+
+describe('asynchronous outputs of the native engine', () => {
+    test.each(outputs)('%s validates on a render thread', async (_, run) => {
+        expect(await run(validInvoice(), 'XRECHNUNG')).toBeTruthy()
+        expect(onThreads).toHaveBeenCalledTimes(1)
+        expect(onThisThread).not.toHaveBeenCalled()
+
+        const invoice = brokenInvoice()
+        const error = await settle(run(invoice, 'EN 16931'))
+        expect(onThreads).toHaveBeenCalledTimes(2)
+        expect(onThisThread).not.toHaveBeenCalled()
+        expectBroken(error, 'BR-CL-14')
+        // Exactly the error of a synchronous output, which checks another
+        // invoice of the same content on this thread.
+        expect(partsOf(error)).toEqual(synchronousError(brokenInvoice()))
+        expect(onThisThread).toHaveBeenCalledTimes(1)
+        // The next outputs, synchronous ones included, know the findings.
+        expect(partsOf(await settle(run(invoice, 'EN 16931')))).toEqual(
+            synchronousError(invoice),
+        )
+        expect(onThreads).toHaveBeenCalledTimes(2)
+        expect(onThisThread).toHaveBeenCalledTimes(1)
+    })
+
+    test('both runtimes add their component stack to the error', async () => {
+        const invoice = brokenInvoice()
+        for (const run of [
+            engine.render(invoiceDocument(invoice, 'EN 16931')),
+            React.renderToPdf(reactDocument(invoice, 'EN 16931'), { engine }),
+        ]) {
+            // eslint-disable-next-line no-await-in-loop -- one error at a time
+            const error = (await settle(run)) as RentnerPdfError
+            expect(error.componentStack).toContain('Document')
+        }
+        expect(onThreads).toHaveBeenCalledTimes(1)
+    })
+
+    test('outputs of one invoice at the same time check it once', async () => {
+        const other = await createEngine({ backend: 'native', threads: 2 })
+        const all = (invoice: Invoice, profile: InvoiceProfile) =>
+            Promise.all([
+                ...outputs.map(([, run]) => settle(run(invoice, profile))),
+                settle(renderToIr(invoiceDocument(invoice, profile))),
+                settle(other.render(invoiceDocument(invoice, profile))),
+            ])
+        const valid = validInvoice()
+        expect(new Set(await all(valid, 'EN 16931'))).toEqual(
+            new Set([undefined]),
+        )
+        expect(onThreads).toHaveBeenCalledTimes(1)
+        // Another profile is other XML.
+        await all(valid, 'XRECHNUNG')
+        expect(onThreads).toHaveBeenCalledTimes(2)
+
+        const errors = await all(brokenInvoice(), 'EN 16931')
+        expect(onThreads).toHaveBeenCalledTimes(3)
+        expect(onThisThread).not.toHaveBeenCalled()
+        expect(errors).toHaveLength(outputs.length + 2)
+        // Each output has an error of its own with the same content.
+        expect(new Set(errors).size).toBe(errors.length)
+        for (const error of errors)
+            expect(partsOf(error)).toEqual(partsOf(errors[0]))
+        await other.close()
+    })
+
+    test('parallel renders fail for the broken invoices alone', async () => {
+        const documents = Array.from({ length: 60 }, (_, index) =>
+            invoiceDocument(
+                index % 7 === 3
+                    ? brokenInvoice({ number: `INV-${index}` })
+                    : validInvoice(`INV-${index}`),
+                index % 2 === 0 ? 'EN 16931' : 'XRECHNUNG',
+            ),
+        )
+        const results = await collect(
+            engine.renderMany(documents, { concurrency: 8 }),
+        )
+        expect(results.map(({ index }) => index)).toEqual([...documents.keys()])
+        for (const result of results) {
+            if (result.index % 7 === 3) {
+                expect(result).toMatchObject({ ok: false })
+                expectBroken(result.ok ? undefined : result.error, 'BR-CL-14')
+            } else expect(result).toMatchObject({ ok: true, pageCount: 1 })
+        }
+        expect(onThreads).toHaveBeenCalledTimes(documents.length)
+        expect(onThisThread).not.toHaveBeenCalled()
+    })
+
+    test('a cancelled output leaves the check to the others', async () => {
+        const invoice = brokenInvoice()
+        const controller = new AbortController()
+        const { signal } = controller
+        const cancelled = [
+            engine.render(invoiceDocument(invoice, 'EN 16931'), { signal }),
+            React.renderToPdf(reactDocument(invoice, 'EN 16931'), {
+                engine,
+                signal,
+            }),
+        ].map(settle)
+        const waiting = settle(
+            engine.render(invoiceDocument(invoice, 'EN 16931')),
+        )
+        expect(onThreads).toHaveBeenCalledTimes(1)
+        controller.abort()
+        for (const error of await Promise.all(cancelled))
+            expect(error).toMatchObject({ code: 'ABORTED' })
+        expectBroken(await waiting, 'BR-CL-14')
+        expect(onThreads).toHaveBeenCalledTimes(1)
+    })
+
+    test('closing the engine cancels an output that waits', async () => {
+        const other = await createEngine({ backend: 'native', threads: 1 })
+        const invoice = validInvoice()
+        const document = invoiceDocument(invoice, 'EN 16931')
+        const cancelled = settle(engine.render(document))
+        const waiting = other.render(document)
+        expect(onThreads).toHaveBeenCalledTimes(1)
+        const closed = engine.close()
+        expect(await cancelled).toMatchObject({
+            code: 'ABORTED',
+            cause: { code: 'ENGINE_CLOSED' },
+        })
+        await closed
+        // The check ran on the closed engine to its end.
+        expect((await waiting).byteLength).toBeGreaterThan(0)
+        expect(onThreads).toHaveBeenCalledTimes(1)
+        await other.close()
+    })
+
+    test('reports progress only for a valid invoice', async () => {
+        const broken = await progressOf(brokenInvoice())
+        expectBroken(broken.error, 'BR-CL-14')
+        expect(broken.stages).toEqual([])
+        const valid = await progressOf(validInvoice())
+        expect(valid.error).toBeUndefined()
+        expect(valid.stages.at(-1)).toBe('done')
+    })
+
+    test('a check that could not run is tried again', async () => {
+        const document = invoiceDocument(validInvoice(), 'EN 16931')
+        onThreads.mockImplementationOnce(() =>
+            Promise.reject(new Error('no thread')),
+        )
+        const failed = [engine.render(document), engine.render(document)]
+        for (const error of await Promise.all(failed.map(settle)))
+            expect(error).toMatchObject({ message: 'no thread' })
+        expect((await engine.render(document)).byteLength).toBeGreaterThan(0)
+        expect(onThreads).toHaveBeenCalledTimes(2)
+    })
+})
+
+describe('outputs that stay on the JavaScript thread', () => {
+    test('synchronous outputs check at once with the full rules', async () => {
+        const document = invoiceDocument(brokenInvoice(), 'EN 16931')
+        const errors = [
+            thrown(() => engine.renderSync(document)),
+            thrown(() => invoiceToXml(brokenInvoice(), { format: 'factur-x' })),
+        ]
+        expect(onThisThread).toHaveBeenCalledTimes(2)
+        expect(onThreads).not.toHaveBeenCalled()
+        for (const error of errors) expectBroken(error, 'BR-CL-14')
+    })
+
+    test('a synchronous output does not wait for a running check', async () => {
+        const invoice = brokenInvoice()
+        const document = invoiceDocument(invoice, 'EN 16931')
+        const waiting = settle(engine.render(document))
+        expectBroken(
+            thrown(() => engine.renderSync(document)),
+            'BR-CL-14',
+        )
+        expect(onThisThread).toHaveBeenCalledTimes(1)
+        expectBroken(await waiting, 'BR-CL-14')
+    })
+
+    test('the WebAssembly engine has no threads', async () => {
+        const wasm = await createEngine({ backend: 'wasm' })
+        expectBroken(
+            await settle(
+                wasm.render(invoiceDocument(brokenInvoice(), 'EN 16931')),
+            ),
+            'BR-CL-14',
+        )
+        expect(onThisThread).toHaveBeenCalledTimes(1)
+        expect(onThreads).not.toHaveBeenCalled()
+        await wasm.close()
+    })
+})
+
+const create = () => new NativeEngine([], [], { threads: 1 })
+
+describe('NativeEngine.validateXmlInvoice()', () => {
+    const { validateXmlInvoice } = nativeBinding()
+
+    test('gives the JSON of the synchronous validation', async () => {
+        const native = create()
+        for (const xml of [
+            invoiceToXml(validInvoice(), { format: 'factur-x' }),
+            invoiceToXml(validInvoice(), { format: 'xrechnung-ubl' }),
+            '<a/>',
+            '<a>ä𝄞',
+            '',
+        ]) {
+            const expected = validateXmlInvoice(xml, true, ...limits)
+            // eslint-disable-next-line no-await-in-loop -- one XML at a time
+            expect(await native.validateXmlInvoice(xml, ...limits)).toBe(
+                expected,
+            )
+        }
+        expect(
+            JSON.parse(
+                await native.validateXmlInvoice('<a/>', 3, 64, 100, 100),
+            ),
+        ).toMatchObject({ status: 'unreadable', reason: 'limit' })
+        native.close()
+    })
+
+    test('finishes what it started and refuses the rest after close()', async () => {
+        const native = create()
+        const running = Array.from({ length: 40 }, () =>
+            native.validateXmlInvoice('<a/>', ...limits),
+        )
+        native.close()
+        expect(new Set(await Promise.all(running)).size).toBe(1)
+        expect(() => native.validateXmlInvoice('<a/>', ...limits)).toThrow(
+            'ENGINE_CLOSED',
+        )
+    })
+
+    test('rejects arguments of another type', () => {
+        const native = create()
+        const call = native.validateXmlInvoice.bind(native) as (
+            ...args: unknown[]
+        ) => unknown
+        expect(() => call(new Uint8Array(1), ...limits)).toThrow()
+        expect(() => call('<a/>', 'many')).toThrow()
+        native.close()
+    })
+})

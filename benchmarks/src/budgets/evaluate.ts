@@ -136,7 +136,14 @@ const evaluateOne = (
                 detail: `the ${platform} limit was removed`,
             }
         }
-        return { ...common, status: 'no limit', detail: `no ${platform} limit` }
+        return {
+            ...common,
+            status: 'no limit',
+            ...(values.length === 0
+                ? {}
+                : { value: aggregateOf(budget, values) }),
+            detail: `no ${platform} limit`,
+        }
     }
     if (values.length === 0) {
         return {

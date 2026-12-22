@@ -8,6 +8,7 @@ mod document;
 mod encodings;
 mod error;
 mod location;
+mod names;
 mod namespaces;
 mod tokenizer;
 mod value;
@@ -24,6 +25,7 @@ pub(crate) use decode::{DecodeError, decode};
 pub(crate) use document::{Document, Node, NodeId};
 pub(crate) use error::{Error, ErrorKind, Limit};
 pub(crate) use location::{Locations, line_column};
+pub(crate) use names::{BUCKETS, bucket};
 
 use document::{AttributeData, DocumentData, Kind, Value};
 use error::Syntax;
