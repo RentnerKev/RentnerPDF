@@ -176,6 +176,7 @@ async function setters() {
     const failures: unknown[] = []
     const uncaught: unknown[] = []
     process.on('uncaughtException', (error) => uncaught.push(error))
+    // eslint-disable-next-line no-extend-native -- the hostile case under test
     Object.defineProperty(Object.prototype, 'code', {
         configurable: true,
         set() {
