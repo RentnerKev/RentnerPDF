@@ -91,7 +91,9 @@ impl<'js> Env<'js> {
     }
 
     fn error_with(&self, code: &str, text: &str) -> Result<Value<'js>> {
-        self.coded_error(self.string(code)?, self.string(text)?)
+        let error = self.error_object(self.string(text)?)?;
+        self.set(error, c"code", self.string(code)?)?;
+        Ok(error)
     }
 
     /// Throws `error`, unless it is an exception that is already pending.

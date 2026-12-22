@@ -74,6 +74,7 @@ Thirteen fuzz targets cover the parsers for documents, markup, SVG, images, font
 - Pass `signal: AbortSignal.timeout(…)` for untrusted documents. The engine has no time limit of its own.
 - Check access rights, file sizes and request rates in your routes, including the route of the live preview.
 - Validate a URL before your server downloads an asset for a document.
+- Do not pass a buffer that something else still writes to, such as a pending `fs.read`.
 - Treat component code and `dangerouslySetInnerHTML` as trusted code. Do not fill them with input from users.
 - Use `limits: 'unlimited'` only for your own data.
 
@@ -81,6 +82,7 @@ Thirteen fuzz targets cover the parsers for documents, markup, SVG, images, font
 
 - **Time:** a render stops only between pages, paragraphs and assets. A single expensive step can run past the timeout.
 - **Panics:** an undiscovered panic ends one native render with an error. In WebAssembly it also discards the engine instance, which is created again on the next call.
+- **Buffers in use:** the native engine reads a `Uint8Array` in place, during a synchronous call or while an asynchronous one copies it. JavaScript cannot change the bytes meanwhile, but other native code can, and Rust does not define the result of such a race. The engine cannot detect this.
 - **Own parsers:** the engine uses its own parsers instead of widely used libraries. This reduces the supply-chain risk, but fewer people have reviewed them.
 - **Downloaded PDFs:** the viewer does not clean files. Downloading returns the original PDF with any scripts in it, and printing opens it in the browser's own PDF viewer.
 - **Old PDF encryption:** the viewer opens files protected with RC4 and MD5, because such files exist. This encryption does not protect their content reliably.

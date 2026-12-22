@@ -1,7 +1,8 @@
 //! The bytes of `Uint8Array`s. JavaScript owns their storage and can resize,
 //! detach or share it. A view is therefore inspected again after every call
 //! that can run JavaScript, and Rust borrows its bytes only while no such
-//! call is possible.
+//! call is possible. Nothing here can stop other native code from writing to
+//! a buffer meanwhile; the application must not pass one that is in use.
 
 use std::ffi::c_void;
 use std::ptr;
@@ -147,6 +148,10 @@ impl<'env, 'js> Bytes<'env, 'js> {
         // is a handle of this callback and keeps its plain buffer alive. The
         // exclusive borrow of the environment lasts as long as the slice, so
         // no JavaScript can resize, detach or write the buffer meanwhile.
+        // One assumption remains, as for every addon that borrows a buffer:
+        // no other native code writes to it from another thread, such as a
+        // pending `fs.read`. Node-API cannot tell, so the security model asks
+        // the application for it.
         Ok(unsafe { std::slice::from_raw_parts(view.data, view.len) })
     }
 }

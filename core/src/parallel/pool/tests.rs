@@ -79,6 +79,14 @@ fn a_dispatch_lets_go_of_its_data_before_it_returns() -> Result<(), &'static str
 #[test]
 fn a_panic_waits_for_the_helpers_and_releases_the_data() -> Result<(), &'static str> {
     let pool = WorkPool::new(4);
+    // The barrier below needs all four threads: with fewer it would block
+    // for good. Started helpers stay until the pool closes.
+    let batch = pool.try_batch(4, 1).ok_or("the pool is busy")?;
+    batch.run(1, |claims| claims.each(|_| ()));
+    let runtime = pool.runtime.get().ok_or("runtime did not start")?;
+    if runtime.shared.lock().helpers.len() != 3 {
+        return Err("could not start three helpers");
+    }
     let (data, running) = (Arc::new(()), Arc::new(AtomicUsize::new(0)));
     for round in 0..50 {
         let batch = pool.try_batch(4, 1).ok_or("the pool is busy")?;

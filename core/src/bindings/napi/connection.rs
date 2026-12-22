@@ -106,9 +106,18 @@ impl Signal {
 /// The function in `slot` if `env` is its environment. An open connection
 /// has a live environment, so equal addresses mean the same one.
 fn open_in<'a>(slot: &'a Option<Open>, env: &Env<'_>) -> Result<&'a Open> {
-    slot.as_ref()
-        .filter(|open| open.env == env.raw())
-        .ok_or(Error::Internal("the connection to JavaScript is closed"))
+    let open = slot
+        .as_ref()
+        .ok_or(Error::Internal("the connection to JavaScript is closed"))?;
+    if open.env == env.raw() {
+        Ok(open)
+    } else {
+        // A host can load the addon twice in one thread. Bun lets the methods
+        // of one copy run on the objects of the other.
+        Err(Error::Argument(
+            "the native object belongs to another environment",
+        ))
+    }
 }
 
 /// The JavaScript side of a [`Signal`], which is closed when the connection

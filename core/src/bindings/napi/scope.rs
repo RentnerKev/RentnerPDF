@@ -215,8 +215,10 @@ calls! {
     quiet strong_reference(value: Value<'js>) -> raw::Ref = napi_create_reference(value.raw, 1);
 
     // Setters, getters, proxies and constructors are JavaScript.
-    runs_js coded_error(code: Value<'js>, message: Value<'js>) -> Value<'js>
-        = napi_create_error(code.raw, message.raw);
+    // Without a code, which hosts set like an assignment: a setter of
+    // `Object.prototype` would run and could throw.
+    runs_js error_object(message: Value<'js>) -> Value<'js>
+        = napi_create_error(ptr::null_mut(), message.raw);
     runs_js throw_message(message: &CStr) = napi_throw_error(ptr::null(), message.as_ptr());
     runs_js get(object: Value<'js>, name: &CStr) -> Value<'js>
         = napi_get_named_property(object.raw, name.as_ptr());
