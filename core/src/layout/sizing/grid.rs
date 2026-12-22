@@ -439,10 +439,12 @@ impl BoxTree {
             let max = width(AvailableSpace::MaxContent);
             // An item that hides its overflow has no content-based minimum
             // (CSS Grid §6.6), so `truncate` text lets a `1fr` column shrink.
-            // With an aspect ratio, a minimum of its own (`min-w-0`) does.
+            // Neither has one with an aspect ratio and a minimum of its own
+            // (`min-w-0`), unless its width is a length.
             let node = self.node(i.id);
-            let own_minimum =
-                node.style.aspect_ratio.is_some() && !node.style.min_size.width.is_auto();
+            let own_minimum = node.style.aspect_ratio.is_some()
+                && !node.style.min_size.width.is_auto()
+                && node.style.size.width.resolve(None).is_none();
             let minimum = if (node.style.overflow == Overflow::Hidden || own_minimum)
                 && !node.style.min_size.width.is_content()
             {

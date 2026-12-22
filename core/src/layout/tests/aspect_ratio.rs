@@ -363,6 +363,13 @@ fn columns_with_items_that_follow_the_row_share_the_space() {
             ("aspect-[2] min-w-0", wide),
             [(100.0, 100.0), (100.0, 50.0)],
         ),
+        // A width of its own counts whatever the minimum is.
+        (
+            "1fr_2fr",
+            ("aspect-square min-w-0 w-[120pt]", wide),
+            ("aspect-square min-w-0", wide),
+            [(120.0, 120.0), (80.0, 80.0)],
+        ),
         // The row stays as tall as the first item made it.
         (
             "minmax(0,1fr)_auto",
