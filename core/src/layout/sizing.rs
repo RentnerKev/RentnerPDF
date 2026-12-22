@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use super::box_style::{BoxStyle, Dimension, Display};
 use super::geometry::{
-    AvailableSpace, Candidate, Layout, LayoutInput, LayoutOutput, OwnSizes, Point, Rect,
+    AvailableSpace, Candidate, Layout, LayoutInput, LayoutOutput, Margins, OwnSizes, Point, Rect,
     RequestedAxis, RunMode, Size, clamp_size, translate,
 };
 use super::table::compute_table_layout;
@@ -21,10 +21,87 @@ use crate::style::{Align, Direction, Distribute, Overflow, Position};
 
 #[cfg(test)]
 thread_local! {
-    /// How many boxes this thread may still measure or place, answers from
-    /// a cache aside: tests of deeply nested boxes read the work from it.
-    pub(super) static LAYOUT_BUDGET: std::cell::Cell<usize> =
+    /// The work that this thread may still do, in the units of
+    /// [`LayoutCaches::charge`]: tests of nested boxes read it from here.
+    pub(super) static WORK_BUDGET: std::cell::Cell<usize> =
         const { std::cell::Cell::new(usize::MAX) };
+    /// Stands for [`EXTRA_WORK`]: without a limit, or none at all.
+    pub(super) static EXTRA_WORK_LIMIT: std::cell::Cell<ExtraWork> =
+        const { std::cell::Cell::new(EXTRA_WORK) };
+}
+
+/// Measurements that a box with children gets in any case. Boxes in ordinary
+/// documents need fewer than ten.
+///
+/// Some boxes, such as columns with a relative height and boxes with an
+/// aspect ratio, measure a child at several sizes of their own. Nested in
+/// each other, they can do so twice as often with every level, which only a
+/// limit stops.
+pub(super) const BOX_MEASUREMENTS: usize = 64;
+
+/// The work that a layout can put into measurements beyond
+/// [`BOX_MEASUREMENTS`], in the units of [`LayoutCaches::charge`]. A few
+/// boxes may need many measurements, and all of them are exact until this is
+/// used up.
+#[derive(Clone, Copy, Default)]
+pub(super) struct ExtraWork {
+    /// For all boxes together. It does not depend on the size of the
+    /// document, so other content next to these boxes changes nothing.
+    pub(super) shared: usize,
+    /// For each box before it takes from there, so that many small groups of
+    /// nested boxes, such as the rows of a table, are exact too.
+    pub(super) own: usize,
+}
+
+/// See [`ExtraWork`]: a layout that uses up the shared work takes a fraction
+/// of a second longer.
+pub(super) const EXTRA_WORK: ExtraWork = ExtraWork {
+    shared: 1_000_000,
+    own: 4096,
+};
+
+/// What a grid and its children count in units of [`LayoutCaches::charge`]:
+/// sizing the tracks takes longer than a line of boxes.
+const GRID_WEIGHT: usize = 4;
+
+/// Measurements that every box can keep.
+const KEPT_MEASUREMENTS: usize = 8;
+
+/// Measurements that boxes can keep beyond [`KEPT_MEASUREMENTS`], all
+/// together: enough for nested boxes, and little memory next to that of a
+/// large document. A box with children keeps up to [`BOX_MEASUREMENTS`].
+const SPARE_MEASUREMENTS: usize = 1 << 16;
+
+/// A query and its answer.
+struct Measurement {
+    input: LayoutInput,
+    size: Size<f32>,
+    before: Margins,
+    after: Margins,
+    through: bool,
+}
+
+impl Measurement {
+    fn new(input: LayoutInput, output: &LayoutOutput) -> Self {
+        Self {
+            input,
+            size: output.size,
+            before: output.before,
+            after: output.after,
+            through: output.through,
+        }
+    }
+
+    /// The answer. Only placements pass on absolute descendants.
+    fn output(&self) -> LayoutOutput {
+        LayoutOutput {
+            size: self.size,
+            before: self.before,
+            after: self.after,
+            through: self.through,
+            oof_candidates: Vec::new(),
+        }
+    }
 }
 
 /// Intrinsic and cross-axis measurements may be requested several times by
@@ -32,21 +109,12 @@ thread_local! {
 /// the complete subtree for its chosen dimensions.
 #[derive(Default)]
 struct MeasurementCache {
-    entries: Vec<(LayoutInput, LayoutOutput)>,
+    entries: Vec<Measurement>,
+    /// How many of its [`BOX_MEASUREMENTS`] the box had.
+    measured: u8,
+    /// How much of its own [`EXTRA_WORK`] the box used.
+    used: u16,
 }
-
-/// Measurements a box keeps.
-const KEPT_MEASUREMENTS: usize = 8;
-
-/// Measurements a box keeps, and the most it gets, where
-/// [`BoxTree::limits_measurements`] is set.
-///
-/// A box with an aspect ratio or a limit that depends on its content
-/// measures that content once more, at a size of its own. Its children then
-/// do so for each of these sizes, and the sizes would double with every
-/// level of nesting. Boxes in ordinary documents need some ten; only rare
-/// combinations of classes, nested in each other, reach the limit.
-pub(super) const MAX_MEASUREMENTS: usize = 64;
 
 impl MeasurementCache {
     fn new() -> Self {
@@ -54,44 +122,62 @@ impl MeasurementCache {
     }
 
     fn clear(&mut self) {
+        if self.entries.capacity() > KEPT_MEASUREMENTS {
+            self.entries = Vec::new();
+        }
         self.entries.clear();
+        self.measured = 0;
+        self.used = 0;
     }
 
     fn get(&self, input: LayoutInput) -> Option<LayoutOutput> {
         self.entries
             .iter()
             .rev()
-            .find(|(key, _)| *key == input)
-            .map(|(_, output)| output.clone())
+            .find(|entry| entry.input == input)
+            .map(Measurement::output)
     }
 
-    fn store(&mut self, input: LayoutInput, output: &LayoutOutput, kept: usize) {
-        if self.entries.len() == kept {
-            self.entries.remove(0);
+    /// Keeps `entry`, in place of the oldest one without room for more,
+    /// which comes from `spare` if there is any.
+    fn store(&mut self, entry: Measurement, spare: Option<&mut usize>) {
+        let len = self.entries.len();
+        if len >= KEPT_MEASUREMENTS && len == self.entries.capacity() {
+            if len < BOX_MEASUREMENTS
+                && let Some(spare) = spare
+                && len <= *spare
+            {
+                *spare -= len;
+                self.entries.reserve_exact(len);
+            } else {
+                self.entries.remove(0);
+            }
         }
-        self.entries.push((input, output.clone()));
+        self.entries.push(entry);
     }
 
-    /// Whether the box was measured as often as it may be.
-    fn is_used_up(&self) -> bool {
-        self.entries.len() >= MAX_MEASUREMENTS
-    }
-
-    /// The last answer to a question like `input` at another size.
-    fn latest(&self, input: LayoutInput) -> LayoutOutput {
-        let alike = |key: &LayoutInput| {
-            key.axis == input.axis
+    /// The last answer to a query like `input` at another size, if any
+    /// tells the size along the requested axis.
+    fn latest(&self, input: LayoutInput) -> Option<LayoutOutput> {
+        let answers = |entry: &&Measurement| {
+            entry.input.axis == input.axis || entry.input.axis == RequestedAxis::Both
+        };
+        let alike = |entry: &&Measurement| {
+            let key = &entry.input;
+            // The size of the content, or one that was given.
+            key.known_dimensions.width.is_some() == input.known_dimensions.width.is_some()
+                && key.known_dimensions.height.is_some() == input.known_dimensions.height.is_some()
                 && key.own_sizes == input.own_sizes
                 && key.collapse == input.collapse
                 && std::mem::discriminant(&key.available_space.width)
                     == std::mem::discriminant(&input.available_space.width)
         };
-        let mut entries = self.entries.iter().rev();
-        let found = entries
+        let mut entries = self.entries.iter().rev().filter(answers);
+        entries
             .clone()
-            .find(|(key, _)| alike(key))
-            .or_else(|| entries.find(|(key, _)| key.axis == input.axis));
-        found.map_or_else(LayoutOutput::default, |(_, output)| output.clone())
+            .find(alike)
+            .or_else(|| entries.next())
+            .map(Measurement::output)
     }
 }
 
@@ -110,6 +196,15 @@ pub(super) struct LayoutCaches {
     /// First node in the cache (zero during document layout).
     first_node: usize,
     region_only: bool,
+    /// What is left of [`EXTRA_WORK`], and what each box had.
+    extra_work: ExtraWork,
+    /// Whether the box that is measured now takes its work from there, as
+    /// it or one around it had its [`BOX_MEASUREMENTS`].
+    is_extra: bool,
+    /// What is left to that box of its own.
+    own_work: usize,
+    /// What is left of [`SPARE_MEASUREMENTS`].
+    spare: usize,
     entries: CacheEntries,
 }
 
@@ -140,7 +235,81 @@ impl LayoutCaches {
             slots,
             first_node: 0,
             region_only: false,
+            extra_work: ExtraWork::default(),
+            is_extra: false,
+            own_work: 0,
+            spare: 0,
             entries,
+        }
+    }
+
+    /// Starts one of `layouts` layouts that share [`EXTRA_WORK`], without
+    /// kept measurements. Nested boxes with aspect ratios soon use up what
+    /// they get, so a document `with_content_sizes` has no work for each box
+    /// and keeps all answers.
+    fn start(&mut self, layouts: usize, with_content_sizes: bool) {
+        #[cfg(not(test))]
+        let work = EXTRA_WORK;
+        #[cfg(test)]
+        let work = EXTRA_WORK_LIMIT.get();
+        let share = |work: usize| work / layouts.max(1);
+        (self.extra_work.own, self.spare) = if with_content_sizes {
+            (0, usize::MAX)
+        } else {
+            (share(work.own), SPARE_MEASUREMENTS)
+        };
+        self.extra_work.shared = share(work.shared);
+    }
+
+    /// Counts a measurement of the box with children at `index`. Returns
+    /// false if it is one beyond [`BOX_MEASUREMENTS`].
+    fn count(&mut self, index: usize) -> bool {
+        self.get_mut(index).is_some_and(|cache| {
+            let counts = usize::from(cache.measured) < BOX_MEASUREMENTS;
+            cache.measured += u8::from(counts);
+            counts
+        })
+    }
+
+    /// Starts a measurement of the box at `index` beyond its
+    /// [`BOX_MEASUREMENTS`]. Returns false if no [`EXTRA_WORK`] is left.
+    fn start_extra(&mut self, index: usize) -> bool {
+        if !self.is_extra {
+            let used = self.get(index).map_or(0, |cache| cache.used);
+            self.own_work = self.extra_work.own.saturating_sub(used.into());
+            self.is_extra = true;
+        }
+        self.own_work > 0 || self.extra_work.shared > 0
+    }
+
+    /// Ends what [`Self::start_extra`] started for the box at `index`.
+    fn end_extra(&mut self, index: usize) {
+        self.is_extra = false;
+        let used = self.extra_work.own - self.own_work;
+        if let Some(cache) = self.get_mut(index) {
+            cache.used = used.try_into().unwrap_or(u16::MAX);
+        }
+    }
+
+    /// Takes work from [`EXTRA_WORK`] within a measurement that does so. One
+    /// unit is a box or a child that it asks, a table cell, or a line or so
+    /// of text; each takes about as long.
+    #[inline]
+    pub(super) fn charge(&mut self, work: impl FnOnce() -> usize) {
+        if !cfg!(test) && !self.is_extra {
+            return;
+        }
+        let work = work();
+        #[cfg(test)]
+        {
+            let left = WORK_BUDGET.get();
+            assert!(left >= work, "the work budget of the test is used up");
+            WORK_BUDGET.set(left - work);
+        }
+        if self.is_extra {
+            let own = self.own_work.min(work);
+            self.own_work -= own;
+            self.extra_work.shared = self.extra_work.shared.saturating_sub(work - own);
         }
     }
 
@@ -365,15 +534,16 @@ impl BoxTree {
     /// Lays out every header and footer that still needs its first layout.
     pub(super) fn compute_region_sizes(&mut self) {
         for index in 0..self.regions.len() {
-            if !self.regions[index].laid_out {
+            if self.regions[index].layouts == 0 {
                 self.layout_region(index);
+                self.regions[index].layouts = 1;
             }
         }
     }
 
     /// Lays out region `index` again from scratch, so texts set for another
     /// page take effect, and breaks its texts into lines.
-    pub(super) fn layout_region(&mut self, index: usize) {
+    fn layout_region(&mut self, index: usize) {
         let Some(region) = self.regions.get(index) else {
             return;
         };
@@ -392,16 +562,28 @@ impl BoxTree {
                 .get(range.len().saturating_sub(1))
                 .is_none()
             {
-                self.caches = LayoutCaches::new(range.len(), None);
-                self.caches.region_only = true;
+                self.caches = LayoutCaches {
+                    extra_work: self.caches.extra_work,
+                    spare: self.caches.spare,
+                    region_only: true,
+                    ..LayoutCaches::new(range.len(), None)
+                };
             }
             self.caches.first_node = range.start;
         }
-        self.caches.clear_range(range.clone());
         self.layout_root(root, width);
+        // Texts set for another page need new measurements.
+        self.caches.clear_range(range.clone());
         self.set_text_widths(range.clone());
         self.compute_flows_in(range);
-        self.regions[index].laid_out = true;
+    }
+
+    /// Lays out region `index` again for one of `pages` pages. Each gets the
+    /// same share of [`EXTRA_WORK`], so equal texts give equal sizes.
+    pub(super) fn layout_region_on_page(&mut self, index: usize, pages: usize) {
+        self.caches.start(pages, self.has_content_sizes);
+        self.layout_region(index);
+        self.regions[index].layouts = pages;
     }
 
     /// Lays out every page template's content at its content width; the
@@ -425,11 +607,13 @@ impl BoxTree {
         for cache in self.caches.entries.iter_mut() {
             cache.clear();
         }
+        self.caches.start(1, self.has_content_sizes);
     }
 
     /// Creates empty measurement caches for boxes that need measurement.
     pub(super) fn create_caches(&mut self) {
         self.caches = self.table_layout_caches(true);
+        self.caches.start(1, self.has_content_sizes);
     }
 
     pub(super) fn table_layout_caches(&self, simple_cells: bool) -> LayoutCaches {
@@ -489,7 +673,7 @@ impl BoxTree {
         // `resolve_content_widths`.
         if frame.known.width.is_none()
             && input.own_sizes == OwnSizes::All
-            && !(self.limits_measurements && frame.style.has_fitting_limits())
+            && !(self.has_content_sizes && frame.style.has_fitting_limits())
         {
             input.available_space.width = match frame.style.size.width {
                 Dimension::MinContent => AvailableSpace::MinContent,
@@ -497,37 +681,34 @@ impl BoxTree {
                 _ => input.available_space.width,
             };
         }
-        if !input.place()
-            && let Some(output) = self
-                .caches
-                .get(id.index())
-                .and_then(|cache| cache.get(input))
-        {
-            return output;
+        let children = self.node(id).children.len();
+        let is_leaf = children == 0;
+        let is_extra = self.caches.is_extra;
+        if !input.place() {
+            let cache = self.caches.get(id.index());
+            if let Some(output) = cache.and_then(|cache| cache.get(input)) {
+                return output;
+            }
+            // Its parent limits the work of a box without children.
+            if !is_leaf
+                && (is_extra || !self.caches.count(id.index()))
+                && !self.caches.start_extra(id.index())
+                && let Some(output) = self.estimate(id, input, &frame)
+            {
+                self.caches.is_extra = is_extra;
+                return output;
+            }
         }
-        if self.limits_measurements
-            && !input.place()
-            && !self.node(id).children.is_empty()
-            && let Some(cache) = self.caches.get(id.index())
-            && cache.is_used_up()
-        {
-            // Known sizes and lengths still hold; the content counts as
-            // large as it was at the last size.
-            let mut output = cache.latest(input);
-            output.size = Size {
-                width: frame.clamp_width(frame.known.width.unwrap_or(output.size.width)),
-                height: frame.clamp_height(frame.known.height.unwrap_or(output.size.height)),
+        self.caches.charge(|| {
+            let weight = if frame.style.display == Display::Grid {
+                GRID_WEIGHT
+            } else {
+                1
             };
-            return output;
-        }
-        #[cfg(test)]
-        {
-            let left = LAYOUT_BUDGET.get();
-            assert!(left > 0, "the layout budget of the test is used up");
-            LAYOUT_BUDGET.set(left - 1);
-        }
+            (1 + children) * weight
+        });
         let replaced = matches!(self.node(id).kind, BoxKind::Image(_));
-        if self.limits_measurements {
+        if self.has_content_sizes {
             self.apply_measured_sizes(id, &mut frame, input);
         }
         let mut output = if frame.style.display == Display::None {
@@ -538,7 +719,7 @@ impl BoxTree {
             && !replaced
         {
             LayoutOutput::from_outer_size(size)
-        } else if self.node(id).children.is_empty() {
+        } else if is_leaf {
             self.leaf(id, &frame, input)
         } else {
             match frame.style.display {
@@ -561,15 +742,34 @@ impl BoxTree {
             if frame.style.position != Position::Static {
                 self.position_descendants(id, std::mem::take(&mut output.oof_candidates));
             }
-        } else if let Some(cache) = self.caches.get_mut(id.index()) {
-            let kept = if self.limits_measurements {
-                MAX_MEASUREMENTS
-            } else {
-                KEPT_MEASUREMENTS
-            };
-            cache.store(input, &output, kept);
+        } else {
+            let mut spare = self.caches.spare;
+            // Boxes without children are many and quick to measure.
+            let may_grow = !is_leaf || self.has_content_sizes;
+            if let Some(cache) = self.caches.get_mut(id.index()) {
+                let entry = Measurement::new(input, &output);
+                cache.store(entry, may_grow.then_some(&mut spare));
+            }
+            self.caches.spare = spare;
+            if self.caches.is_extra && !is_extra {
+                self.caches.end_extra(id.index());
+            }
         }
         output
+    }
+
+    /// The answer of box `id` without another look at its content: known
+    /// sizes and limits still hold, and the content counts as large as it was
+    /// the last time.
+    #[cold]
+    #[inline(never)]
+    fn estimate(&self, id: BoxId, input: LayoutInput, frame: &Frame) -> Option<LayoutOutput> {
+        let mut output = self.caches.get(id.index())?.latest(input)?;
+        output.size = Size {
+            width: frame.clamp_width(frame.known.width.unwrap_or(output.size.width)),
+            height: frame.clamp_height(frame.known.height.unwrap_or(output.size.height)),
+        };
+        Some(output)
     }
 
     /// Fills in the sizes of `frame` that take measuring the content of box
@@ -617,6 +817,7 @@ impl BoxTree {
                     if input.axis == RequestedAxis::Horizontal || !frame.needs_content_height() {
                         0.0
                     } else {
+                        self.caches.charge(|| text.line_work(inner));
                         text.measure(
                             Size {
                                 width: Some(inner),
@@ -818,7 +1019,39 @@ fn align_offset(mode: Align, free: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{CACHE_BLOCK_LEN, LayoutCaches};
+    use super::{
+        BOX_MEASUREMENTS, CACHE_BLOCK_LEN, KEPT_MEASUREMENTS, LayoutCaches, LayoutInput,
+        LayoutOutput, Measurement, MeasurementCache, Size,
+    };
+
+    #[test]
+    fn boxes_keep_their_last_measurements() {
+        let input = |width: usize| {
+            LayoutInput::new(Size {
+                width: Some(width as f32),
+                height: None,
+            })
+        };
+        for (may_grow, room, kept) in [
+            (false, usize::MAX, KEPT_MEASUREMENTS),
+            (true, usize::MAX, BOX_MEASUREMENTS),
+            (true, KEPT_MEASUREMENTS, 2 * KEPT_MEASUREMENTS),
+            (true, 0, KEPT_MEASUREMENTS),
+        ] {
+            let mut cache = MeasurementCache::new();
+            let mut spare = room;
+            for width in 0..100 {
+                let entry = Measurement::new(input(width), &LayoutOutput::default());
+                cache.store(entry, may_grow.then_some(&mut spare));
+            }
+            assert_eq!(cache.entries.len(), kept);
+            assert_eq!(room - spare, kept - KEPT_MEASUREMENTS);
+            assert!(cache.get(input(100 - kept)).is_some());
+            assert!(cache.get(input(99 - kept)).is_none());
+            cache.clear();
+            assert!(cache.entries.capacity() <= KEPT_MEASUREMENTS);
+        }
+    }
 
     #[test]
     fn layout_caches_cover_node_ids_across_blocks() {
