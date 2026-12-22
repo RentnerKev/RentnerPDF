@@ -726,14 +726,16 @@ impl Painter<'_, '_> {
         false
     }
 
-    /// The box absolutely positioned box `id` is hoisted to: the closest
-    /// positioned one around it, or else the root.
+    /// The box absolutely positioned box `id` is hoisted to: the closest one
+    /// around it that such boxes are hoisted to at all, since a box always
+    /// takes over every one inside it. Its style does not tell: table rows
+    /// can be `relative` and never take any.
     fn containing_block(&self, id: BoxId) -> Option<BoxId> {
         let tree = self.tree;
         let mut current = tree.node(id).parent;
         while let Some(ancestor) = current {
             let node = tree.node(ancestor);
-            if node.style.position != crate::style::Position::Static || node.parent.is_none() {
+            if !node.hoisted().is_empty() {
                 debug_assert!(node.hoisted().contains(&id));
                 return Some(ancestor);
             }
