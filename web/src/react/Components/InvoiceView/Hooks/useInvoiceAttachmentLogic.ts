@@ -8,15 +8,16 @@ import type {
 } from '../Types/invoice-attachment.ts'
 
 export function useInvoiceAttachmentLogic({
+    part: { text },
     attachment,
     onError,
-}: Pick<
-    InvoiceAttachmentProps,
-    'attachment' | 'onError'
->): InvoiceAttachmentLogicResult {
+}: InvoiceAttachmentProps): InvoiceAttachmentLogicResult {
     // The message belongs to the file, not to its place in the invoice.
     const [damaged, setDamaged] = useState<InvoiceAttachmentFile>()
-    const { name, type } = savedFile(attachment)
+    const { name, type } = savedFile(
+        attachment,
+        text('attachmentName', 'attachment'),
+    )
 
     const handleDownload = useCallback(() => {
         try {

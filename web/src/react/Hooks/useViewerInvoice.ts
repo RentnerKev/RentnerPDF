@@ -112,6 +112,7 @@ export function useViewerInvoice(props: ViewerInvoiceProps) {
         props.isSource ? props.document[layoutWriter] : undefined,
         invoice,
         onError,
+        props.part.text.locale,
     )
     const validation = useViewerInvoiceValidation(
         document,

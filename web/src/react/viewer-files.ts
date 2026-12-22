@@ -100,11 +100,12 @@ export function printPdf(
     blob: Blob,
     signal: AbortSignal,
     onError: (error: unknown) => void,
+    title: string,
 ): void {
     if (signal.aborted) return
     const frame = browser.document.createElement('iframe')
     const url = URL.createObjectURL(blob)
-    frame.title = 'PDF print preview'
+    frame.title = title
     frame.style.cssText =
         'position:fixed;inset:0;width:1px;height:1px;opacity:0;border:0;pointer-events:none'
     let disposed = false

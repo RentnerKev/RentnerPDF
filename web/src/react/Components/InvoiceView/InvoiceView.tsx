@@ -10,6 +10,7 @@ import { InvoiceSection } from './Components/InvoiceSection.tsx'
 import { InvoiceTaxBreakdown } from './Components/InvoiceTaxBreakdown.tsx'
 import { InvoiceTotals } from './Components/InvoiceTotals.tsx'
 import { useInvoiceViewLogic } from './Hooks/useInvoiceViewLogic.ts'
+import { sectionTitle } from './invoice-view-model.ts'
 import type { InvoiceViewProps } from './Types/invoice-view.ts'
 
 // Its findings and their styles come with the first result.
@@ -32,7 +33,8 @@ export const InvoiceView = memo(function InvoiceView({
     nonce,
     onError,
 }: InvoiceViewProps): ReactElement {
-    const { state, handler } = useInvoiceViewLogic(invoice)
+    const { text } = part
+    const { state, handler } = useInvoiceViewLogic(invoice, text)
     const { view, original, headingIds } = state
     const values = { part, original }
     return (
@@ -43,7 +45,7 @@ export const InvoiceView = memo(function InvoiceView({
                 aria-pressed={original}
                 onClick={handler.handleOriginalToggle}
             >
-                Show original values
+                {text('originalValuesButton', 'Show original values')}
             </button>
             {pages && (
                 <InvoiceComparison
@@ -66,7 +68,7 @@ export const InvoiceView = memo(function InvoiceView({
             {view.document.length > 0 && (
                 <InvoiceSection
                     part={part}
-                    title="Document"
+                    title={sectionTitle(text, 'document')}
                     headingId={headingIds.document}
                 >
                     <InvoiceFieldList {...values} fields={view.document} />
@@ -75,7 +77,7 @@ export const InvoiceView = memo(function InvoiceView({
             {view.parties.length > 0 && (
                 <InvoiceSection
                     part={part}
-                    title="Parties"
+                    title={sectionTitle(text, 'parties')}
                     headingId={headingIds.parties}
                 >
                     <InvoiceFieldGroups {...values} groups={view.parties} />
@@ -84,7 +86,7 @@ export const InvoiceView = memo(function InvoiceView({
             {view.delivery.length > 0 && (
                 <InvoiceSection
                     part={part}
-                    title="Delivery"
+                    title={sectionTitle(text, 'delivery')}
                     headingId={headingIds.delivery}
                 >
                     <InvoiceFieldList {...values} fields={view.delivery} />
@@ -93,7 +95,7 @@ export const InvoiceView = memo(function InvoiceView({
             {view.references.length > 0 && (
                 <InvoiceSection
                     part={part}
-                    title="References"
+                    title={sectionTitle(text, 'references')}
                     headingId={headingIds.references}
                 >
                     <InvoiceFieldList
@@ -106,7 +108,7 @@ export const InvoiceView = memo(function InvoiceView({
             {view.lines.length > 0 && (
                 <InvoiceSection
                     part={part}
-                    title={`Line items (${view.lines.length})`}
+                    title={`${sectionTitle(text, 'lines')} (${view.lines.length})`}
                     headingId={headingIds.lines}
                 >
                     <InvoiceLines
@@ -121,7 +123,7 @@ export const InvoiceView = memo(function InvoiceView({
             {view.allowanceCharges.length > 0 && (
                 <InvoiceSection
                     part={part}
-                    title="Allowances and charges"
+                    title={sectionTitle(text, 'allowanceCharges')}
                     headingId={headingIds.allowanceCharges}
                 >
                     <InvoiceAllowanceCharges
@@ -134,7 +136,7 @@ export const InvoiceView = memo(function InvoiceView({
             {view.taxBreakdown.length > 0 && (
                 <InvoiceSection
                     part={part}
-                    title="VAT breakdown"
+                    title={sectionTitle(text, 'taxBreakdown')}
                     headingId={headingIds.taxBreakdown}
                 >
                     <InvoiceTaxBreakdown
@@ -147,7 +149,7 @@ export const InvoiceView = memo(function InvoiceView({
             {view.totals.length > 0 && (
                 <InvoiceSection
                     part={part}
-                    title="Totals"
+                    title={sectionTitle(text, 'totals')}
                     headingId={headingIds.totals}
                 >
                     <InvoiceTotals
@@ -160,7 +162,7 @@ export const InvoiceView = memo(function InvoiceView({
             {(view.payment.length > 0 || view.paymentMeans.length > 0) && (
                 <InvoiceSection
                     part={part}
-                    title="Payment"
+                    title={sectionTitle(text, 'payment')}
                     headingId={headingIds.payment}
                 >
                     {view.payment.length > 0 && (
@@ -175,7 +177,7 @@ export const InvoiceView = memo(function InvoiceView({
             {view.notes.length > 0 && (
                 <InvoiceSection
                     part={part}
-                    title="Notes"
+                    title={sectionTitle(text, 'notes')}
                     headingId={headingIds.notes}
                 >
                     <InvoiceFieldList {...values} fields={view.notes} />

@@ -15,6 +15,7 @@ import {
     toggleAllPages,
     togglePage,
 } from '../../react/viewer-arrangement.ts'
+import { viewerText } from '../../react/viewer-text.ts'
 
 const select = (
     pages: PageArrangement,
@@ -118,7 +119,7 @@ test('added PDFs follow the document until they are moved', () => {
 test('a failed merge names its PDF', () => {
     const pages = moveFile(addFiles(arrangePages(1), [pdf('scan.pdf')]), 1, -1)
     const describe = (code: string, path?: string, arranged = pages) =>
-        describeExportError({ code, path }, arranged)
+        describeExportError({ code, path }, arranged)(viewerText())
     expect(describe('UNSUPPORTED_PDF', 'sources[0]')).toBe(
         'scan.pdf is damaged or encrypted and cannot be merged.',
     )
@@ -127,7 +128,7 @@ test('a failed merge names its PDF', () => {
     )
     expect(describe('LIMIT_EXCEEDED')).toBe('The PDFs are too large to merge.')
     for (const error of [undefined, new Error('offline')])
-        expect(describeExportError(error, pages)).toBe(
+        expect(describeExportError(error, pages)(viewerText())).toBe(
             'Could not export the pages.',
         )
     expect(describe('UNSUPPORTED_PDF', undefined, arrangePages(1))).toBe(

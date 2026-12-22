@@ -47,13 +47,23 @@ const PageOption = memo(function PageOption({
     readonly onPage: (page: number, event: MouseEvent) => void
     readonly goToPage: ViewerPageNavigation
 }): ReactElement {
-    const label = `Page ${page + 1}`
+    const { text } = part
+    const number = page + 1
     return (
         <div
             role="option"
             id={id}
             {...part('pageOption')}
-            aria-label={rotation ? `${label}, turned by ${rotation}°` : label}
+            aria-label={
+                rotation
+                    ? text(
+                          'turnedPage',
+                          `Page ${number}, turned by ${rotation}°`,
+                          number,
+                          rotation,
+                      )
+                    : text('page', `Page ${number}`, number)
+            }
             aria-selected={isSelected}
             aria-posinset={position + 1}
             aria-setsize={count}
@@ -76,7 +86,7 @@ const PageOption = memo(function PageOption({
             />
             <span {...part('thumbnailNumber')}>
                 {isSelected && '✓ '}
-                {page + 1}
+                {number}
             </span>
         </div>
     )
@@ -92,11 +102,15 @@ export const ViewerExport = memo(function ViewerExport(
     const { part, document, sizes, ratio, pages, goToPage } = props
     const { state, handler, refs } = useViewerExport(props)
     const id = useId()
+    const { text } = part
     const { order, selected } = pages
     if (document.isEncrypted)
         return (
             <p role="status" {...part('sidebarMessage')}>
-                The pages of an encrypted PDF cannot be exported.
+                {text(
+                    'exportEncrypted',
+                    'The pages of an encrypted PDF cannot be exported.',
+                )}
             </p>
         )
 
@@ -105,7 +119,7 @@ export const ViewerExport = memo(function ViewerExport(
         <>
             <div
                 role="group"
-                aria-label="Selected pages"
+                aria-label={text('exportControls', 'Selected pages')}
                 {...part('group', 'exportControls')}
             >
                 {button(
@@ -115,6 +129,9 @@ export const ViewerExport = memo(function ViewerExport(
                     false,
                     handler.handleToggleAll,
                     state.isComplete ? 'None' : 'All',
+                    false,
+                    undefined,
+                    state.isComplete ? 'clearPagesButton' : 'selectPagesButton',
                 )}
                 {button(
                     'movePagesUpButton',
@@ -146,7 +163,7 @@ export const ViewerExport = memo(function ViewerExport(
             </div>
             <div
                 role="listbox"
-                aria-label="Pages to export"
+                aria-label={text('pageList', 'Pages to export')}
                 aria-multiselectable="true"
                 aria-activedescendant={id + state.current}
                 {...part('pageList')}

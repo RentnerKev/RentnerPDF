@@ -1,33 +1,52 @@
 import { createContext, useContext, useMemo } from 'react'
-import type {
-    PdfViewerAppearance,
-    PdfViewerClassNames,
-} from '../Types/viewer.ts'
+import type { PdfViewerAppearance } from '../Types/viewer.ts'
 
 export const PdfViewerContext =
     /*#__PURE__*/ createContext<PdfViewerAppearance>({})
 
-function mergeClasses(
-    inherited: PdfViewerClassNames | undefined,
-    local: PdfViewerClassNames | undefined,
-): PdfViewerClassNames | undefined {
+const defined = (entries: object): Record<string, unknown> =>
+    Object.fromEntries(
+        Object.entries(entries).filter(([, value]) => value !== undefined),
+    )
+
+/**
+ * Replaces single entries of what a viewer inherits. A table in it, such as
+ * the names of the units, can replace single ones of its own.
+ */
+function merge<Entries extends object>(
+    inherited: Entries | undefined,
+    local: Entries | undefined,
+): Entries | undefined {
     if (!inherited || !local) return local ?? inherited
-    const merged: Record<string, string> = { ...inherited }
-    for (const [part, value] of Object.entries(local)) {
-        if (value !== undefined) merged[part] = value
-    }
-    return merged
+    const changed = defined(local)
+    for (const [key, value] of Object.entries(changed))
+        if (value && typeof value === 'object')
+            changed[key] = {
+                ...(inherited as Record<string, object>)[key],
+                ...defined(value),
+            }
+    return { ...inherited, ...changed }
 }
 
 export function usePdfViewerAppearance({
     classNames,
     theme,
     unstyled,
+    language,
 }: PdfViewerAppearance): PdfViewerAppearance {
     const parent = useContext(PdfViewerContext)
     const classes = useMemo(
-        () => mergeClasses(parent.classNames, classNames),
+        () => merge(parent.classNames, classNames),
         [parent.classNames, classNames],
+    )
+    // With a locale it is a language of its own, whose missing texts are
+    // English instead of those of the inherited one.
+    const texts = useMemo(
+        () =>
+            language?.locale === undefined
+                ? merge(parent.language, language)
+                : language,
+        [parent.language, language],
     )
     const resolvedTheme = theme ?? parent.theme
     const resolvedUnstyled = unstyled ?? parent.unstyled
@@ -36,7 +55,8 @@ export function usePdfViewerAppearance({
             classNames: classes,
             theme: resolvedTheme,
             unstyled: resolvedUnstyled,
+            language: texts,
         }),
-        [classes, resolvedTheme, resolvedUnstyled],
+        [classes, resolvedTheme, resolvedUnstyled, texts],
     )
 }

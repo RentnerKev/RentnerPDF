@@ -24,6 +24,7 @@ import {
     withReactRoot,
     type HostElement,
 } from './client-root.ts'
+import { markedGerman, unmarkedTexts } from './marked-language.ts'
 
 // React exposes act() in its development build.
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
@@ -133,6 +134,25 @@ clientTest('shows the fallback, then the pages of the input', async () => {
         expect(all('PDF toolbar')).toEqual([])
         expect(errors).toEqual([])
     })
+})
+
+clientTest('uses the texts of the language of the viewer', async () => {
+    await withPreview(
+        { language: markedGerman, toolbar: true, sidebar: 'thumbnails' },
+        async ({ container, all, get, until, update }) => {
+            await until(() => all('⟦Elemente auf Seite 1⟧').length > 0)
+            await until(() => all('⟦PDF-Symbolleiste⟧').length > 0)
+            await until(() => all('⟦PDF-Seitenleiste⟧').length > 0)
+            const root = get('⟦PDF-Vorschau⟧')
+            expect(root.getAttribute('lang')).toBe('de')
+            // The names of the elements are the text of the document.
+            expect(new Set(unmarkedTexts(container))).toEqual(
+                new Set(['One', 'Two', 'Three', 'Paid']),
+            )
+            await update({ language: undefined })
+            expect(get('PDF preview').getAttribute('lang')).toBeUndefined()
+        },
+    )
 })
 
 clientTest('follows the content of the input, not its identity', async () => {

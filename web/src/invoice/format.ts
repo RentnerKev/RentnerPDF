@@ -1,6 +1,7 @@
 const MAX_FORMATS = 32
 
-function cachedFormat<T>(
+/** The format for a key, which stays while it is among the last ones. */
+export function cachedFormat<T>(
     cache: Map<string, T>,
     key: string,
     create: () => T,

@@ -7,5 +7,5 @@ const InvoiceViewer = dynamic(() => import('@/features/invoice-viewer'), {
 })
 
 export default function XRechnungPage() {
-    return <InvoiceViewer source="/xrechnung.xml" />
+    return <InvoiceViewer source="/xrechnung.xml" locale="de" />
 }

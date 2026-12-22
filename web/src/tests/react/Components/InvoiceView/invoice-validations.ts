@@ -33,3 +33,10 @@ export const extendedXml = (): string =>
         'urn:cen.eu:en16931:2017',
         'urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended',
     )
+
+/** The EXTENDED one with an element that CII D16B does not have. */
+export const newerXml = (): string =>
+    extendedXml().replace(
+        /(<ram:SpecifiedTradeProduct>\s*)(<ram:Name>)/,
+        '$1<ram:ModelID>M-1</ram:ModelID>$2',
+    )

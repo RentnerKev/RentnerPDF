@@ -109,4 +109,9 @@ export interface PdfPreviewProps
     readonly document: RenderInput | null | undefined
     /** Shown when no PDF is available. Defaults to nothing. */
     readonly fallback?: ReactNode
+    /**
+     * The accessible name of the frame. Defaults to "PDF preview" in every
+     * language, so pass another one, such as `viewerGerman.previewTitle`.
+     */
+    readonly title?: string | undefined
 }

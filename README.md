@@ -103,7 +103,7 @@ Run `bun invoice.tsx` to write `invoice.pdf`. For Node.js, compile the TSX first
 - **[Merging](docs/usage.md#merge-pdfs):** several PDFs in one, whole or with selected pages. Form fields with the same name keep their own values. Available in code and in the PDF viewer.
 - **[Page export](docs/usage.md#export-pages-of-a-pdf):** selected pages of an existing PDF in a new one, in any order and turned if needed, with their text, vector graphics, links and form fields. Available in code and in the PDF viewer.
 - **[Highlights and comments](docs/usage.md#highlights-and-comments):** readers mark text and add comments in the PDF viewer, and the downloaded PDF contains them for other PDF programs.
-- **[E-invoices](docs/usage.md#e-invoices):** write Factur-X, ZUGFeRD and XRechnung from one invoice model. Read and validate received invoices against EN 16931 and XRechnung 3.0.2 on servers and in browsers, with a JSON report. The PDF viewer shows the invoice beside its pages, compares the two and opens XRechnung files on their own ([recipe](docs/recipes/invoice-viewer.md)).
+- **[E-invoices](docs/usage.md#e-invoices):** write Factur-X, ZUGFeRD and XRechnung from one invoice model. Read and validate received invoices against EN 16931 and XRechnung 3.0.2 on servers and in browsers, with a JSON report. The PDF viewer shows the invoice beside its pages, compares the two and opens XRechnung files on their own, in English or German ([recipe](docs/recipes/invoice-viewer.md)).
 - **Packaging** uses first-party native addons and bundles WebAssembly. Rendering requires no third-party runtime dependencies or install scripts.
 
 ## AI & MCP

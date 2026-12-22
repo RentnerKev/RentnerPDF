@@ -13,11 +13,14 @@ import type {
     XmlInvoiceQuantity,
     XmlInvoiceValue,
 } from '../../../invoice/Types/xml-invoice.ts'
-import { codeName, displayName, unitNames } from './invoice-codes.ts'
+import type {
+    PdfViewerCodeNames,
+    PdfViewerUnitName,
+    ViewerText,
+} from '../../Types/viewer-language.ts'
+import { codeName, displayName, unitForm, unitNames } from './invoice-codes.ts'
 import type { InvoiceText } from './Types/invoice-view.ts'
 
-/** The viewer's texts are English, and so are its numbers and dates. */
-const locale = 'en'
 const decimalPattern = /^[+-]?\d+(?:\.\d+)?$/
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
 const ibanPattern = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/
@@ -51,29 +54,37 @@ export function joinedText(
 }
 
 /** Groups thousands and keeps every digit, or undefined for no decimal. */
-const decimalText = (value: string): string | undefined =>
+const decimalText = (locale: string, value: string): string | undefined =>
     decimalPattern.test(value)
         ? // The decimal format does not use the currency.
           invoiceNumberFormats(locale, 'XXX').decimal(value)
         : undefined
 
 /** An exact decimal number, such as a quantity. */
-export const numberText = (
+const numberText = (
+    { locale }: ViewerText,
     value: XmlInvoiceValue | undefined,
 ): InvoiceText | undefined => {
     const text = plainText(value)
-    return text && { ...text, shown: decimalText(text.shown) ?? text.shown }
+    return (
+        text && {
+            ...text,
+            shown: decimalText(locale, text.shown) ?? text.shown,
+        }
+    )
 }
 
 /** A percentage, such as a VAT rate. */
 export function rateText(
+    { locale }: ViewerText,
     rate: XmlInvoiceValue | undefined,
 ): InvoiceText | undefined {
     const text = plainText(rate)
-    if (text === undefined || decimalText(text.shown) === undefined) return text
+    if (text === undefined || decimalText(locale, text.shown) === undefined)
+        return text
     const percent = invoiceRateFormat(
         locale,
-        (value) => decimalText(value) ?? value,
+        (value) => decimalText(locale, value) ?? value,
     )
     return { ...text, shown: percent(text.shown) }
 }
@@ -83,6 +94,7 @@ export function rateText(
  * original value names the currency only where the element does.
  */
 export function amountText(
+    { locale }: ViewerText,
     amount: XmlInvoiceAmount | undefined,
     invoiceCurrency: string | undefined,
 ): InvoiceText | undefined {
@@ -91,7 +103,7 @@ export function amountText(
     const text = amount.text.trim()
     const original = own === undefined ? text : `${text} ${own.original}`
     const currency = own?.shown ?? invoiceCurrency
-    const number = decimalText(amount.value)
+    const number = decimalText(locale, amount.value)
     const shown =
         number === undefined
             ? original
@@ -110,6 +122,7 @@ const isCalendarDate = (value: string): boolean =>
 
 /** A calendar date, such as `Dec 18, 2026` for `20261218`. */
 export function dateText(
+    { locale }: ViewerText,
     date: XmlInvoiceValue | undefined,
 ): InvoiceText | undefined {
     const text = plainText(date)
@@ -120,74 +133,94 @@ export function dateText(
 
 /** The dates of a period, or the one that it has. */
 export function periodText(
+    text: ViewerText,
     period: XmlInvoicePeriod | undefined,
 ): InvoiceText | undefined {
-    const start = dateText(period?.start)
-    const end = dateText(period?.end)
-    if (start === undefined || end === undefined) {
-        const [prefix, date] = start ? ['from ', start] : ['until ', end]
-        return date && { ...date, shown: prefix + date.shown }
-    }
-    return joinedText(' – ', start, end)
-}
-
-/** A code with the name beside it, or alone where the table has none. */
-export function codeText(
-    value: XmlInvoiceValue | undefined,
-    names: Readonly<Record<string, string>>,
-): InvoiceText | undefined {
-    const text = plainText(value)
-    return text && named(text, codeName(names, text.shown))
+    const start = dateText(text, period?.start)
+    const end = dateText(text, period?.end)
+    if (start && end) return joinedText(' – ', start, end)
+    const [prefix, date] = start
+        ? [text('from', 'from'), start]
+        : [text('until', 'until'), end]
+    return date && { ...date, shown: `${prefix} ${date.shown}` }
 }
 
 /** A code with its name beside it. */
 const named = (text: InvoiceText, name: string | undefined): InvoiceText =>
     name === undefined ? text : { ...text, shown: `${name} (${text.shown})` }
 
-const namedText = (
+/**
+ * A code with the name beside it that the first table has for it, or alone
+ * where none does.
+ */
+export function codeText(
+    value: XmlInvoiceValue | undefined,
+    ...tables: readonly (PdfViewerCodeNames | undefined)[]
+): InvoiceText | undefined {
+    const text = plainText(value)
+    return text && named(text, codeName(text.shown, ...tables))
+}
+
+/** A code with the name that the browser has for it. */
+const displayText = (
+    { locale }: ViewerText,
     type: 'region' | 'currency',
     value: XmlInvoiceValue | undefined,
 ): InvoiceText | undefined => {
     const text = plainText(value)
-    return text && named(text, displayName(type, text.shown))
+    return text && named(text, displayName(locale, type, text.shown))
 }
 
 /** A country code with the name of the country. */
-export const countryText = (value: XmlInvoiceValue | undefined) =>
-    namedText('region', value)
+export const countryText = (
+    text: ViewerText,
+    value: XmlInvoiceValue | undefined,
+) => displayText(text, 'region', value)
 
 /** A currency code with the name of the currency. */
-export const currencyText = (value: XmlInvoiceValue | undefined) =>
-    namedText('currency', value)
+export const currencyText = (
+    text: ViewerText,
+    value: XmlInvoiceValue | undefined,
+) => displayText(text, 'currency', value)
 
 /** A quantity and its unit of measure. */
 export function quantityText(
+    text: ViewerText,
     quantity: XmlInvoiceQuantity | undefined,
 ): InvoiceText | undefined {
-    const number = numberText(quantity)
+    const number = numberText(text, quantity)
+    const unit = plainText(quantity?.unitCode)
+    const name =
+        unit &&
+        codeName<PdfViewerUnitName>(unit.shown, text.language.units, unitNames)
     return (
         number &&
-        joinedText(' ', number, codeText(quantity?.unitCode, unitNames))
+        joinedText(
+            ' ',
+            number,
+            unit && named(unit, name && unitForm(text, number.original, name)),
+        )
     )
 }
 
 /** An identifier and its scheme, with the version of a classification list. */
 export function identifierText(
+    text: ViewerText,
     identifier: XmlInvoiceIdentifier | undefined,
     version?: XmlInvoiceValue,
 ): InvoiceText | undefined {
-    const text = plainText(identifier)
+    const id = plainText(identifier)
     const scheme = joinedText(
         ' ',
         plainText(identifier?.scheme),
         plainText(version),
     )
-    return text && scheme
+    return id && scheme
         ? {
-              shown: `${text.shown} (scheme ${scheme.shown})`,
-              original: `${text.original} ${scheme.original}`,
+              shown: `${id.shown} (${text('scheme', 'scheme')} ${scheme.shown})`,
+              original: `${id.original} ${scheme.original}`,
           }
-        : text
+        : id
 }
 
 /** An account identifier, an IBAN in groups of four characters. */

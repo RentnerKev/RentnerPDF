@@ -17,6 +17,7 @@ export interface PdfLivePreviewProps<Input> extends Pick<
     | 'classNames'
     | 'theme'
     | 'unstyled'
+    | 'language'
     | 'nonce'
     | 'toolbarIcons'
     | 'toolbarSelect'
@@ -51,7 +52,7 @@ export interface PdfLivePreviewProps<Input> extends Pick<
     readonly sidebar?: PdfViewerProps['sidebar']
     /** Shown until the first pages are ready. Defaults to nothing. */
     readonly fallback?: ReactNode
-    /** The accessible name. Defaults to "PDF preview". */
+    /** The accessible name. Defaults to "PDF preview" in English. */
     readonly title?: string
     readonly className?: string
     readonly style?: CSSProperties

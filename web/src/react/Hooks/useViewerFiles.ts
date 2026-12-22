@@ -19,6 +19,7 @@ export function useViewerFiles(
     forms: ViewerForms,
     formFonts: PdfFileOptions['formFonts'],
     annotations: readonly ViewerAnnotation[],
+    printTitle: string,
 ) {
     const [busy, setBusy] = useState(false)
     const request = useRef<AbortController | undefined>(undefined)
@@ -31,6 +32,7 @@ export function useViewerFiles(
         forms,
         formFonts,
         annotations,
+        printTitle,
         busy,
     })
     useLayoutEffect(() => {
@@ -42,9 +44,20 @@ export function useViewerFiles(
             forms,
             formFonts,
             annotations,
+            printTitle,
             busy,
         }
-    }, [pdf, source, onError, fileName, forms, formFonts, annotations, busy])
+    }, [
+        pdf,
+        source,
+        onError,
+        fileName,
+        forms,
+        formFonts,
+        annotations,
+        printTitle,
+        busy,
+    ])
 
     useLayoutEffect(() => {
         setBusy(false)
@@ -97,7 +110,12 @@ export function useViewerFiles(
                 } else {
                     const lifecycle = printLifecycle.current
                     if (lifecycle && !lifecycle.signal.aborted)
-                        printPdf(blob, lifecycle.signal, current.onError)
+                        printPdf(
+                            blob,
+                            lifecycle.signal,
+                            current.onError,
+                            current.printTitle,
+                        )
                 }
                 return undefined
             } catch (error) {

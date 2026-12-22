@@ -85,6 +85,7 @@ export function usePageElements(
         content,
     }: Omit<ViewerPageOverlayProps, 'part'>,
     onElement: ((element: PdfPreviewElement) => void) | undefined,
+    unnamed: string,
 ) {
     const group = useRef<HTMLDivElement>(null)
     const [selected, setSelected] = useState(0)
@@ -98,8 +99,9 @@ export function usePageElements(
     const elements = (onElement && page?.elements) ?? none
     const size = document.getPageSize(index)
     const labels = useMemo(
-        () => elements.map((element) => elementLabel(element, content)),
-        [elements, content],
+        () =>
+            elements.map((element) => elementLabel(element, content, unnamed)),
+        [elements, content, unnamed],
     )
     const active = Math.min(selected, Math.max(0, elements.length - 1))
 

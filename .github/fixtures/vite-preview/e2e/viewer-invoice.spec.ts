@@ -179,7 +179,8 @@ const validationCode = /\/(?:InvoiceValidation|sha256)-[\w-]+\.js$/
 /** The code that saves embedded files, which the tab loads with the first. */
 const attachmentCode = /\/InvoiceAttachment-[\w-]+\.js$/
 
-const panel = (page: Page) => page.getByRole('region', { name: 'Invoice data' })
+const panel = (page: Page, name = 'Invoice data') =>
+    page.getByRole('region', { name })
 
 /** Opens `pdf` and its invoice tab; `onTab` runs just before the tab opens. */
 async function open(page: Page, pdf: Buffer, onTab?: () => void) {
@@ -605,6 +606,66 @@ test('compares the invoice with the pages, marks its values and goes to them', a
     await button(page, 'Thumbnails').click()
     await expect(marks(2)).toHaveCount(0)
     await expect(marks(1)).toHaveCount(0)
+})
+
+test('shows, compares and validates the invoice in German', async ({
+    page,
+}) => {
+    await page.goto('/viewer.html?mode=sources&toolbar=invoice&language=de')
+    await choose(page, comparedPdf())
+    await button(page, 'Seitenleiste ein- oder ausblenden').click()
+    await button(page, 'Rechnung').click()
+    const data = panel(page, 'Rechnungsdaten')
+    // The comparison finds the same as in English.
+    const comparison = section(data, 'Vergleich mit den Seiten')
+    await expect(comparison.getByRole('status')).toHaveText(
+        '1 abweichend, 14 übereinstimmend',
+    )
+    await expect(comparison.getByRole('listitem').first()).toHaveText(
+        'Fällig am31.12.2026Weicht abDie Seite zeigt „30.12.2026“.Seite 1',
+    )
+    await button(page, 'Zahlbetrag auf Seite 2').click()
+    await expect(page.getByLabel('Seitenzahl')).toHaveValue('2')
+
+    await expect(
+        page.getByRole('table', { name: 'Gesamtsummen' }).getByRole('row'),
+    ).toHaveText([
+        'Positionssumme100,00\u00a0€',
+        'Summe ohne USt.100,00\u00a0€',
+        'USt. gesamt19,00\u00a0€',
+        'Summe inkl. USt.119,00\u00a0€',
+        'Zahlbetrag119,00\u00a0€',
+    ])
+    await expect(
+        page
+            .getByRole('table', { name: 'Umsatzsteueraufschlüsselung' })
+            .getByRole('row')
+            .nth(1),
+    ).toHaveText('Normalsatz (S)19\u00a0%100,00\u00a0€19,00\u00a0€')
+    const document = fields(section(data, 'Dokument').locator('dl'))
+    await expect(document.nth(2)).toHaveText('Rechnungsdatum17.12.2026')
+    await button(page, 'Originalwerte anzeigen').click()
+    await expect(document.nth(2)).toHaveText('Rechnungsdatum20261217')
+    await button(page, 'Originalwerte anzeigen').click()
+
+    // The findings keep the English sentence of the rule, marked as such.
+    const validation = section(data, 'Prüfung')
+    await expect(validation.getByRole('status')).toHaveText(
+        /^Ungültig: \d+ Fehler\.$/,
+    )
+    const [finding] = await validation
+        .getByRole('listitem')
+        .filter({
+            has: page.locator('[data-pdf-part~="invoiceFindingRule"]'),
+        })
+        .all()
+    await expect(finding!.locator('p[lang="en"]')).toHaveText(/\w+/)
+    await expect(finding!).toContainText(/Zeile \d+, Spalte \d+/)
+    // Nothing in the tab is wider than the tab.
+    expect(
+        await data.evaluate((pane) => pane.scrollWidth <= pane.clientWidth),
+    ).toBe(true)
+    await expect(page.getByTestId('viewer-error')).toBeEmpty()
 })
 
 test('shows many line items and opens their details with the keyboard', async ({

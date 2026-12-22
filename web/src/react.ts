@@ -48,6 +48,7 @@ export {
 export { PdfPreview } from './react/pdf-preview.ts'
 export { PdfViewer } from './react/pdf-viewer.tsx'
 export { PdfViewerProvider } from './react/pdf-viewer-provider.tsx'
+export { viewerGerman } from './react/viewer-german.ts'
 export { usePdf } from './react/use-pdf.ts'
 export type {
     PdfLivePreviewProps,
@@ -80,6 +81,12 @@ export type {
     PdfViewerToolbarSelectProps,
     PdfViewerTooltipProps,
 } from './react/Types/viewer.ts'
+export type {
+    PdfViewerCodeNames,
+    PdfViewerLanguage,
+    PdfViewerTexts,
+    PdfViewerUnitName,
+} from './react/Types/viewer-language.ts'
 export type {
     RenderToPdfOptions,
     RenderToPreviewOptions,

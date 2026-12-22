@@ -1,11 +1,13 @@
 /** @jsxImportSource react */
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { useLivePreview } from './Hooks/useLivePreview.ts'
+import { usePdfViewerAppearance } from './Hooks/usePdfViewerAppearance.ts'
 import { onDemand } from './on-demand.ts'
 import { ElementContext, PageElements } from './page-elements.tsx'
 import type { PdfLivePreviewProps } from './Types/live-preview.ts'
 import type { ViewerTools } from './Types/viewer.ts'
 import { ViewerShell } from './viewer-shell.tsx'
+import { viewerText } from './viewer-text.ts'
 
 // The basic preview does without them, so they come when they are used.
 const tools: ViewerTools = {
@@ -60,12 +62,14 @@ export function LivePreview<Input>(
         assetBaseUrl: _assetBaseUrl,
         onElementClick: _onElementClick,
         fallback = null,
-        title = 'PDF preview',
         toolbar = false,
         sidebar = false,
         ...viewer
     } = props
     const { state, handler } = useLivePreview(props)
+    const { language } = usePdfViewerAppearance(props)
+    const title =
+        props.title ?? viewerText(language)('previewTitle', 'PDF preview')
     if (state.pdf !== undefined)
         return (
             <PdfFrame

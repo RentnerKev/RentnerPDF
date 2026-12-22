@@ -2,14 +2,18 @@
 // `validateXmlInvoice()`, and where in the view a finding's business terms
 // are. Loads with the section, on demand.
 import type {
+    XmlInvoiceUnchecked,
     XmlInvoiceValidation,
     XmlInvoiceValidationReport,
 } from '../../../invoice/Types/xml-invoice-validation.ts'
+import type { ViewerText } from '../../Types/viewer-language.ts'
 import { safeFileName } from '../../viewer-files.ts'
-import { syntaxNames } from './invoice-view-model.ts'
+import { syntaxName } from './invoice-codes.ts'
+import { sectionTitle } from './invoice-view-model.ts'
 import type {
     InvoiceFindingGroup,
     InvoiceFindingTarget,
+    InvoiceUncheckedPart,
     InvoiceValidationDetail,
     InvoiceValidationOutcome,
     InvoiceVerdict,
@@ -62,19 +66,6 @@ const groupSections: readonly (readonly [number, InvoiceSectionKey])[] = [
     [32, 'lines'],
 ]
 
-const sectionTitles: Readonly<Record<InvoiceSectionKey, string>> = {
-    document: 'Document',
-    parties: 'Parties',
-    delivery: 'Delivery',
-    references: 'References',
-    lines: 'Line items',
-    allowanceCharges: 'Allowances and charges',
-    taxBreakdown: 'VAT breakdown',
-    totals: 'Totals',
-    payment: 'Payment',
-    notes: 'Notes',
-}
-
 /**
  * The section of the view that shows a business term such as `BT-106`, a
  * part of one such as `BT-157-1`, or a group such as `BG-25`; undefined for
@@ -96,6 +87,7 @@ const isShown = (view: InvoiceViewModel, section: InvoiceSectionKey) =>
 
 /** The shown sections with the business terms of a finding, each once. */
 export function findingTargets(
+    text: ViewerText,
     fields: readonly string[],
     view: InvoiceViewModel,
     headingIds: Readonly<Record<InvoiceSectionKey, string>>,
@@ -107,7 +99,7 @@ export function findingTargets(
             sections.add(section)
     }
     return [...sections].map((section) => ({
-        title: sectionTitles[section],
+        title: sectionTitle(text, section),
         headingId: headingIds[section],
     }))
 }
@@ -115,39 +107,46 @@ export function findingTargets(
 const counted = (count: number, name: string) =>
     `${count.toLocaleString('en')} ${name}${count === 1 ? '' : 's'}`
 
-const severities = [
-    ['error', 'Errors'],
-    ['warning', 'Warnings'],
-] as const
-
 /** The findings by severity, errors first; a severity without any is left out. */
 export function findingGroups(
+    text: ViewerText,
     report: XmlInvoiceValidationReport,
     view: InvoiceViewModel,
     headingIds: Readonly<Record<InvoiceSectionKey, string>>,
 ): InvoiceFindingGroup[] {
     const groups: InvoiceFindingGroup[] = []
+    const severities = [
+        ['error', text('errors', 'Errors')],
+        ['warning', text('warnings', 'Warnings')],
+    ] as const
     for (const [severity, title] of severities) {
-        const findings = report.findings.flatMap((finding, key) =>
-            finding.severity === severity
+        const findings = report.findings.flatMap((finding, key) => {
+            const { line, column } = finding
+            return finding.severity === severity
                 ? [
                       {
                           key,
                           finding,
-                          position: `Line ${finding.line}, column ${finding.column}`,
+                          position: text(
+                              'findingPosition',
+                              `Line ${line}, column ${column}`,
+                              line,
+                              column,
+                          ),
                           targets: findingTargets(
+                              text,
                               finding.fields,
                               view,
                               headingIds,
                           ),
                       },
                   ]
-                : [],
-        )
+                : []
+        })
         if (findings.length > 0)
             groups.push({
                 severity,
-                title: `${title} (${findings.length.toLocaleString('en')})`,
+                title: `${title} (${findings.length.toLocaleString(text.locale)})`,
                 // Warnings wait behind the errors of an invalid invoice.
                 isOpen: groups.length === 0,
                 findings,
@@ -156,30 +155,49 @@ export function findingGroups(
     return groups
 }
 
-/** The verdict and the sentence that states it. */
 /** The name of a report: after the PDF or else the XML, as JSON. */
 export const reportNameOf = (name: string): string =>
     `${safeFileName(name.replace(/\.(?:pdf|xml)$/i, '')) || 'document'}-validation.json`
 
-export function validationVerdict(validation: InvoiceValidationOutcome): {
+/** The verdict and the sentence that states it. */
+export function validationVerdict(
+    text: ViewerText,
+    validation: InvoiceValidationOutcome,
+): {
     readonly verdict: InvoiceVerdict
     readonly summary: string
 } {
     if (validation.status !== 'ready')
         return validation.status === 'validating'
-            ? { verdict: 'validating', summary: 'Validating the invoice…' }
-            : { verdict: 'failed', summary: 'Could not validate the invoice.' }
+            ? {
+                  verdict: 'validating',
+                  summary: text('validating', 'Validating the invoice…'),
+              }
+            : {
+                  verdict: 'failed',
+                  summary: text(
+                      'validationFailed',
+                      'Could not validate the invoice.',
+                  ),
+              }
     const { result } = validation
     if (result.status === 'not-validatable')
         return {
             verdict: 'not-validatable',
-            summary: `Not validatable. ${result.message}`,
+            summary: text(
+                'notValidatable',
+                `Not validatable. ${result.message}`,
+                result.profile,
+            ),
         }
     if (result.status !== 'valid' && result.status !== 'invalid')
         // The reader read the XML, so the validation reads it as well.
         return {
             verdict: 'failed',
-            summary: 'The validation could not read the XML.',
+            summary: text(
+                'validationUnreadable',
+                'The validation could not read the XML.',
+            ),
         }
     const errors = result.findings.filter(
         ({ severity }) => severity === 'error',
@@ -188,39 +206,73 @@ export function validationVerdict(validation: InvoiceValidationOutcome): {
     if (result.status === 'invalid')
         return {
             verdict: 'invalid',
-            summary: `Invalid: ${[
-                counted(errors, 'error'),
-                ...(warnings > 0 ? [counted(warnings, 'warning')] : []),
-            ].join(', ')}.`,
+            summary: text(
+                'invalid',
+                `Invalid: ${[
+                    counted(errors, 'error'),
+                    ...(warnings > 0 ? [counted(warnings, 'warning')] : []),
+                ].join(', ')}.`,
+                errors,
+                warnings,
+            ),
         }
     return warnings > 0
         ? {
               verdict: 'warnings',
-              summary: `Valid with ${counted(warnings, 'warning')}.`,
+              summary: text(
+                  'validWithWarnings',
+                  `Valid with ${counted(warnings, 'warning')}.`,
+                  warnings,
+              ),
           }
-        : { verdict: 'valid', summary: 'Valid: no errors or warnings.' }
+        : {
+              verdict: 'valid',
+              summary: text('valid', 'Valid: no errors or warnings.'),
+          }
 }
 
 /** The profile, syntax and rules of a result that names them. */
 export function validationDetails(
+    text: ViewerText,
     result: XmlInvoiceValidation,
 ): InvoiceValidationDetail[] {
     if (!('syntax' in result)) return []
     const details = [
         {
-            label: 'Profile',
-            value: result.profile ?? (result.specificationId || 'Unknown'),
+            label: text('profile', 'Profile'),
+            value:
+                result.profile ??
+                (result.specificationId || text('unknownProfile', 'Unknown')),
         },
-        { label: 'Syntax', value: syntaxNames[result.syntax] },
+        {
+            label: text('syntax', 'Syntax'),
+            value: syntaxName(text, result.syntax),
+        },
     ]
     // Rules of XRechnung apply on top of those of EN 16931.
     if (result.status !== 'not-validatable')
         details.push({
-            label: 'Rules',
+            label: text('rules', 'Rules'),
             value:
                 result.rules === 'EN 16931'
                     ? result.rules
-                    : `EN 16931 and ${result.rules}`,
+                    : `EN 16931 ${text('and', 'and')} ${result.rules}`,
         })
     return details
+}
+
+/**
+ * What the validation did not check: in the language of the viewer by its
+ * code, or else the English sentence of the validation.
+ */
+export function uncheckedPart(
+    { language }: ViewerText,
+    { code, message }: XmlInvoiceUnchecked,
+): InvoiceUncheckedPart {
+    const own = language.uncheckedParts?.[code]
+    if (own === undefined) return { message, isEnglish: true }
+    // The sentence of the validation ends in the names of the elements.
+    const elements =
+        code === 'newer-elements' ? message.slice(message.indexOf(':')) : ''
+    return { message: own + elements, isEnglish: false }
 }

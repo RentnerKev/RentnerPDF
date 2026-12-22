@@ -40,12 +40,12 @@ const trimmed = (name: string): string =>
  * component that every system accepts and that shows what it is, without
  * control or bidirectional characters. A type that EN 16931 allows adds its
  * extension to a name with another one or without any; another type is that
- * of any binary file.
+ * of any binary file. A file whose name leaves nothing is called `unnamed`.
  */
-export function savedFile({
-    name = '',
-    mimeType = '',
-}: InvoiceAttachmentFile): InvoiceSavedFile {
+export function savedFile(
+    { name = '', mimeType = '' }: InvoiceAttachmentFile,
+    unnamed: string,
+): InvoiceSavedFile {
     const type = mimeType.toLowerCase()
     const known = extensions.get(type)
     const clean = trimmed(
@@ -63,7 +63,7 @@ export function savedFile({
         stem,
         new Uint8Array(maxNameBytes - encoder.encode(extension).length),
     )
-    const file = (trimmed(stem.slice(0, read)) || 'attachment') + extension
+    const file = (trimmed(stem.slice(0, read)) || unnamed) + extension
     return {
         name: deviceName.test(file) ? `_${file}` : file,
         type: known ? type : 'application/octet-stream',

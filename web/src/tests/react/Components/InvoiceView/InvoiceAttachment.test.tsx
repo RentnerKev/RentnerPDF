@@ -3,6 +3,8 @@ import { expect, test } from 'bun:test'
 import * as React from 'react'
 import { readXmlInvoice } from '../../../../invoice/read-xml-invoice.ts'
 import { InvoiceView } from '../../../../react/Components/InvoiceView/InvoiceView.tsx'
+import type { PdfViewerLanguage } from '../../../../react/Types/viewer-language.ts'
+import { viewerGerman } from '../../../../react/viewer-german.ts'
 import { viewerParts } from '../../../../react/viewer-styles.ts'
 import { fixture } from '../../../fixtures.ts'
 import {
@@ -43,6 +45,7 @@ async function withInvoice(
             readonly show: (xml: string) => Promise<void>
         },
     ) => Promise<void>,
+    language?: PdfViewerLanguage,
 ): Promise<void> {
     const errors: unknown[] = []
     const onError = (error: unknown) => void errors.push(error)
@@ -54,7 +57,7 @@ async function withInvoice(
             await React.act(async () =>
                 root.render(
                     <InvoiceView
-                        part={viewerParts()}
+                        part={viewerParts({}, undefined, undefined, language)}
                         invoice={reading.invoice}
                         onError={onError}
                     />,
@@ -177,6 +180,33 @@ clientTest('shows the name that it saves, from left to right', async () => {
             await fire(button!, 'click')
             expect(downloads[0]?.name).toBe('_afdp.exe')
         })
+    })
+})
+
+clientTest('names a file without a name in the language', async () => {
+    const xml = creditNote('ubl').replace(
+        'filename="timesheet.pdf"',
+        'filename="..."',
+    )
+    await withPageDocument(async ({ downloads }) => {
+        for (const [language, label, saved] of [
+            [undefined, 'Download attachment.pdf', 'attachment.pdf'],
+            [viewerGerman, 'Anhang.pdf herunterladen', 'Anhang.pdf'],
+        ] as const)
+            // eslint-disable-next-line no-await-in-loop -- One view after another.
+            await withInvoice(
+                xml,
+                async (view) => {
+                    await screenOf(view).until(
+                        () => downloadButtons(view).length === 1,
+                    )
+                    const [button] = downloadButtons(view)
+                    expect(button?.textContent).toBe(label)
+                    await fire(button!, 'click')
+                    expect(downloads.at(-1)?.name).toBe(saved)
+                },
+                language,
+            )
     })
 })
 

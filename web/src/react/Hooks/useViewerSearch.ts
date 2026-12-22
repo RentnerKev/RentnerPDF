@@ -9,6 +9,7 @@ import {
 } from 'react'
 import type { PdfViewerDocument } from '../../viewer/core.ts'
 import type { PdfViewerProps, ViewerPageNavigation } from '../Types/viewer.ts'
+import type { ViewerText } from '../Types/viewer-language.ts'
 import {
     findMatches,
     searchTerm,
@@ -59,6 +60,7 @@ export function useViewerSearch(
         searchQuery,
         onSearchQueryChange,
     }: Pick<PdfViewerProps, 'searchQuery' | 'onSearchQueryChange'>,
+    text: ViewerText,
 ): ViewerSearch {
     const [wasOpened, setOpen] = useState(false)
     const [ownQuery, setOwnQuery] = useState('')
@@ -218,12 +220,15 @@ export function useViewerSearch(
 
     let status = ''
     if (term) {
-        if (matches.length)
-            status =
-                `${index + 1} of ${matches.length}` +
-                (matches.length === maxMatches ? '+' : '')
-        else status = current?.done ? 'No matches' : 'Searching…'
-        if (current?.failed) status += ' (partial)'
+        const match = index + 1
+        const count =
+            matches.length + (matches.length === maxMatches ? '+' : '')
+        status = matches.length
+            ? text('matchCount', `${match} of ${count}`, match, count)
+            : current?.done
+              ? text('noMatches', 'No matches')
+              : text('searching', 'Searching…')
+        if (current?.failed) status += ' ' + text('searchPartial', '(partial)')
     }
     return useMemo(() => {
         const move = (step: number) => {

@@ -7,40 +7,63 @@ import {
     type ViewerInvoiceState,
 } from './Hooks/useViewerInvoice.ts'
 import type { ViewerInvoiceProps } from './Types/viewer.ts'
+import type { ViewerText } from './Types/viewer-language.ts'
 import { thumbnailScroll } from './viewer-thumbnail.tsx'
 
-/** What the tab says about a PDF, and the view of an XML source about it. */
-const messages: Readonly<
-    Record<
-        Exclude<ViewerInvoiceState['status'], 'ready'>,
-        readonly [tab: string, source: string]
-    >
-> = {
-    loading: ['Reading the invoice data…', 'Reading the XML file…'],
-    // An XML source is its own invoice file, so it is never absent.
-    absent: ['This PDF contains no invoice data.', ''],
-    unsupported: [
-        'The viewer cannot show this kind of invoice data.',
-        'This XML file contains no invoice that the viewer can show.',
-    ],
-    unreadable: [
-        'The invoice data of this PDF is damaged.',
-        'This XML file is damaged.',
-    ],
-    failed: [
-        'Could not read the invoice data.',
-        'Could not read the XML file.',
-    ],
-}
-
-/** Why the tab shows no invoice data; the file is fine in another encoding. */
-const messageOf = (
+/**
+ * Why the tab shows no invoice data. The view of an XML source speaks of its
+ * file, which is its own invoice and so never absent.
+ */
+function messageOf(
     reading: Exclude<ViewerInvoiceState, { readonly status: 'ready' }>,
     isSource: boolean,
-): string =>
-    reading.status === 'unreadable' && reading.encoding !== undefined
-        ? `${isSource ? 'This XML file uses' : 'The invoice data uses'} the encoding ${reading.encoding}, which is not supported.`
-        : messages[reading.status][isSource ? 1 : 0]
+    text: ViewerText,
+): string {
+    switch (reading.status) {
+        case 'loading':
+            return isSource
+                ? text('xmlLoading', 'Reading the XML file…')
+                : text('invoiceLoading', 'Reading the invoice data…')
+        case 'absent':
+            return text('invoiceAbsent', 'This PDF contains no invoice data.')
+        case 'unsupported':
+            return isSource
+                ? text(
+                      'xmlUnsupported',
+                      'This XML file contains no invoice that the viewer can show.',
+                  )
+                : text(
+                      'invoiceUnsupported',
+                      'The viewer cannot show this kind of invoice data.',
+                  )
+        case 'failed':
+            return isSource
+                ? text('xmlFailed', 'Could not read the XML file.')
+                : text('invoiceFailed', 'Could not read the invoice data.')
+        case 'unreadable': {
+            // The file is fine in another encoding.
+            const { encoding } = reading
+            if (encoding === undefined)
+                return isSource
+                    ? text('xmlDamaged', 'This XML file is damaged.')
+                    : text(
+                          'invoiceDamaged',
+                          'The invoice data of this PDF is damaged.',
+                      )
+            return isSource
+                ? text(
+                      'xmlEncoding',
+                      `This XML file uses the encoding ${encoding}, which is not supported.`,
+                      encoding,
+                  )
+                : text(
+                      'invoiceEncoding',
+                      `The invoice data uses the encoding ${encoding}, which is not supported.`,
+                      encoding,
+                  )
+        }
+    }
+}
 
 /**
  * Shows the invoice that a Factur-X, ZUGFeRD or XRechnung file contains, in
@@ -50,6 +73,7 @@ export const ViewerInvoice = memo(function ViewerInvoice(
     props: ViewerInvoiceProps,
 ): ReactElement {
     const { part, unstyled, nonce, onError, isSource = false } = props
+    const { text } = part
     const { state, handler } = useViewerInvoice(props)
     const { invoice: reading } = state
     return (
@@ -57,7 +81,7 @@ export const ViewerInvoice = memo(function ViewerInvoice(
             {!unstyled && <style nonce={nonce}>{invoiceCss}</style>}
             <div
                 role="region"
-                aria-label="Invoice data"
+                aria-label={text('invoicePanel', 'Invoice data')}
                 tabIndex={0}
                 {...part('invoicePanel')}
                 style={thumbnailScroll}
@@ -77,7 +101,7 @@ export const ViewerInvoice = memo(function ViewerInvoice(
                         role="status"
                         {...part(isSource ? 'message' : 'sidebarMessage')}
                     >
-                        {messageOf(reading, isSource)}
+                        {messageOf(reading, isSource, text)}
                     </p>
                 )}
             </div>
@@ -88,7 +112,7 @@ export const ViewerInvoice = memo(function ViewerInvoice(
                         {...part('button', 'downloadInvoiceButton')}
                         onClick={handler.handleDownload}
                     >
-                        Download XML
+                        {text('downloadInvoiceButton', 'Download XML')}
                     </button>
                     {state.canDownloadPdf && (
                         <button
@@ -98,7 +122,7 @@ export const ViewerInvoice = memo(function ViewerInvoice(
                             aria-busy={state.isWritingPdf}
                             onClick={handler.handleDownloadPdf}
                         >
-                            Download PDF
+                            {text('downloadInvoicePdfButton', 'Download PDF')}
                         </button>
                     )}
                 </div>
