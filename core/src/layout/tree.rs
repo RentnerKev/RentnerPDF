@@ -277,6 +277,9 @@ pub(super) struct BoxNode {
     /// Whether the box or a descendant sets markers or has text with
     /// placeholders, so the walk after pagination visits it.
     pub(super) dynamic: bool,
+    /// Whether the box or one in it has an aspect ratio, hidden boxes and
+    /// positioned ones inside aside: its width can depend on its height.
+    pub(super) holds_ratio: bool,
     extras: Option<Box<BoxExtras>>,
 }
 
@@ -979,6 +982,20 @@ impl Builder<'_> {
         }
     }
 
+    /// Marks `id`, which has an aspect ratio, and the boxes around it whose
+    /// width can depend on that.
+    fn mark_ratio(&mut self, id: BoxId) {
+        let mut current = Some(id);
+        while let Some(id) = current {
+            let node = self.tree.node_mut(id);
+            if node.holds_ratio || node.is_hidden() {
+                break;
+            }
+            node.holds_ratio = true;
+            current = node.parent.filter(|_| !node.is_out_of_flow());
+        }
+    }
+
     /// The segments of a text with placeholders, or `None` for plain text.
     fn segments(&mut self, text: &TextContent) -> Option<Box<[Segment]>> {
         let TextContent::Parts(parts) = text else {
@@ -1507,6 +1524,7 @@ impl Builder<'_> {
             layout: Layout::default(),
             flow: Flow::default(),
             dynamic: false,
+            holds_ratio: false,
             extras: prepared.relative.map(|relative| {
                 Box::new(BoxExtras {
                     relative: Some(Box::new(relative)),
@@ -1514,6 +1532,9 @@ impl Builder<'_> {
                 })
             }),
         });
+        if prepared.style.aspect_ratio.is_some() {
+            self.mark_ratio(id);
+        }
         Ok(id)
     }
 

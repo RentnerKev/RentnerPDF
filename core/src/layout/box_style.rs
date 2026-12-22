@@ -168,6 +168,12 @@ impl BoxStyle {
         self.min_size.width == Dimension::FitContent || self.max_size.width == Dimension::FitContent
     }
 
+    /// Whether the height depends on that of the parent (`h-full`).
+    pub fn is_percentage_tall(&self) -> bool {
+        matches!(self.size.height, Dimension::Length { .. })
+            && self.size.height.resolve(None).is_none()
+    }
+
     /// Whether a grid item is as wide as its content, instead of filling
     /// the column or having a length.
     pub fn fits_content_across(&self) -> bool {

@@ -429,6 +429,118 @@ fn height_limits_apply_to_widths_that_come_from_the_content() {
     }
 }
 
+/// The sizes are those of Chromium.
+#[test]
+fn a_maximum_height_only_narrows_boxes_that_fit_their_content() {
+    let wide = view("w-[50pt] h-[10pt]", &[]);
+    for parent in [
+        "",
+        "flex",
+        "flex items-center",
+        "flex flex-col items-start",
+        "relative",
+        "grid",
+    ] {
+        let position = if parent == "relative" { "absolute" } else { "" };
+        let in_row = parent.starts_with("flex") && !parent.contains("flex-col");
+        for (class, expected) in [
+            ("aspect-square h-[30pt] max-h-[40pt]", (50.0, 30.0)),
+            ("aspect-[0.5] h-[30pt] max-h-[40pt]", (50.0, 30.0)),
+            (
+                "w-fit aspect-square h-[30pt] max-h-[40pt]",
+                (if in_row { 30.0 } else { 50.0 }, 30.0),
+            ),
+            ("w-fit aspect-square max-h-[20pt]", (20.0, 20.0)),
+        ] {
+            let child = view(&format!("{position} {class}"), std::slice::from_ref(&wide));
+            let laid = page(&view(&format!("{parent} w-[200pt]"), &[child]));
+            assert_eq!(size(&laid, CHILD), expected, "{parent:?} > {class:?}");
+        }
+    }
+    for (parent, class, expected) in [
+        ("flex h-[150pt]", "aspect-[0.5] max-h-[40pt]", (50.0, 40.0)),
+        (
+            "flex h-[150pt]",
+            "w-fit aspect-square max-h-[20pt]",
+            (20.0, 20.0),
+        ),
+        ("grid", "mx-auto aspect-[0.5] max-h-[40pt]", (20.0, 40.0)),
+        (
+            "grid",
+            "self-stretch aspect-[0.5] max-h-[40pt]",
+            (50.0, 40.0),
+        ),
+    ] {
+        let laid = page(&view(parent, &[view(class, std::slice::from_ref(&wide))]));
+        assert_eq!(size(&laid, CHILD), expected, "{parent:?} > {class:?}");
+    }
+    // The column takes its height from the row in it, which therefore does
+    // not stretch its item to a height that is known.
+    let row = view("flex", &[view("aspect-[0.5] max-h-[40pt]", &[wide])]);
+    let laid = page(&view("flex flex-col w-[200pt]", &[row]));
+    assert_size(&laid, &format!("{CHILD}.children[0]"), (20.0, 40.0));
+}
+
+/// Every wrapper is as wide as the box in it, so the next box starts after
+/// it, as in Chromium.
+#[test]
+fn boxes_around_a_ratio_are_as_wide_as_it_makes_them() {
+    let square = |class: &str| view(&format!("aspect-square {class}"), &[]);
+    let mut wrapped = Vec::new();
+    // The height is that of a wrapper...
+    for (class, inner) in [
+        ("flex h-[60pt]", ""),
+        ("h-[60pt]", "h-full"),
+        ("grid h-[60pt]", ""),
+        ("flex flex-col h-[60pt]", "h-full"),
+    ] {
+        let wrapper = view(class, &[square(inner)]);
+        for parent in [
+            "flex",
+            "flex items-start",
+            "flex flex-wrap",
+            "grid grid-cols-[auto_1fr]",
+        ] {
+            wrapped.push((parent, wrapper.clone()));
+            wrapped.push((parent, view("", std::slice::from_ref(&wrapper))));
+            wrapped.push((parent, view("flex", std::slice::from_ref(&wrapper))));
+        }
+    }
+    // ...or that of the row, which stretches them.
+    for inner in [
+        view("flex", &[square("")]),
+        view("", &[square("h-full")]),
+        view("grid", &[square("")]),
+        view("flex h-full", &[square("")]),
+        view("", &[view("flex h-full", &[square("")])]),
+        view("flex", &[view("", &[square("h-full")])]),
+    ] {
+        for parent in ["flex h-[60pt]", "grid grid-cols-[auto_1fr] h-[60pt]"] {
+            wrapped.push((parent, inner.clone()));
+        }
+    }
+    for (parent, wrapper) in wrapped {
+        let next = view("w-[40pt] h-[10pt]", &[]);
+        let class = format!("{parent} w-[200pt]");
+        let laid = page(&view(&class, &[wrapper.clone(), next]));
+        let next = laid.node("pages[0].children[0].children[1]");
+        let x = laid.tree.node(next).layout.location.x;
+        assert_eq!(x, 60.0, "{parent:?} > {wrapper}");
+        assert_eq!(size(&laid, CHILD), (60.0, 60.0), "{parent:?} > {wrapper}");
+    }
+}
+
+/// Positioned and hidden boxes have no say in the width around them.
+#[test]
+fn only_boxes_in_the_flow_widen_their_wrapper() {
+    for class in ["absolute", "hidden"] {
+        let inner = view(&format!("aspect-square h-full {class}"), &[]);
+        let wrapper = view("relative h-[60pt]", &[inner]);
+        let laid = page(&view("flex", &[wrapper, view("w-10 h-10", &[])]));
+        assert_size(&laid, CHILD, (0.0, 60.0));
+    }
+}
+
 #[test]
 fn positioned_boxes_use_the_side_their_insets_give() {
     let positioned = |class: &str| {

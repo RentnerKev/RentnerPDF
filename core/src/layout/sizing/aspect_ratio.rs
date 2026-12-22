@@ -9,6 +9,22 @@
 use super::*;
 
 impl BoxTree {
+    /// Whether the width of box `id` comes from its content and its height
+    /// is left automatic: with `w-fit`, or in a grid that is not told to
+    /// stretch it.
+    fn fits_its_content(&self, id: BoxId) -> bool {
+        let node = self.node(id);
+        let style = &node.style;
+        let parent = node.parent.map(|parent| &self.node(parent).style);
+        style.size.height.is_auto()
+            && match parent {
+                Some(grid) if grid.display == Display::Grid && !node.is_out_of_flow() => {
+                    style.stretches_by_default(grid)
+                }
+                _ => style.size.width.is_content(),
+            }
+    }
+
     /// Fills in the dimensions of `frame` that follow from the box's aspect
     /// ratio. Images apply theirs together with their natural size.
     pub(super) fn apply_aspect_ratio(&mut self, id: BoxId, frame: &mut Frame, input: LayoutInput) {
@@ -27,10 +43,16 @@ impl BoxTree {
                         own_sizes: OwnSizes::Content,
                         ..LayoutInput::intrinsic(input.parent_size, AvailableSpace::MinContent)
                     };
-                    // No wider than the maximum height allows.
                     let content = self.compute_child_layout(id, query).size.width;
-                    let limit = f32::INFINITY;
-                    content.min(frame.style.transfer_height_limits(limit, input.parent_size))
+                    if self.fits_its_content(id) {
+                        // The maximum height limits the width of such a box,
+                        // but not that of boxes which are stretched or have
+                        // a height of their own.
+                        let limit = f32::INFINITY;
+                        content.min(frame.style.transfer_height_limits(limit, input.parent_size))
+                    } else {
+                        content
+                    }
                 } else {
                     0.0
                 };
