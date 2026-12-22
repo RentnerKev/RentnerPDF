@@ -1,13 +1,14 @@
 //! The rules of the VAT categories: standard rate (BR-S), zero rated
 //! (BR-Z), exempt (BR-E), reverse charge (BR-AE), intra-community supply
 //! (BR-IC), export outside the EU (BR-G), not subject to VAT (BR-O), IGIC
-//! of the Canary Islands (BR-AF), IPSI of Ceuta and Melilla (BR-AG) and
+//! of the Canary Islands (BR-IG), IPSI of Ceuta and Melilla (BR-IP) and
 //! split payment (BR-B).
 //!
 //! The categories share the pattern of their rules 01 to 10, so one check
 //! takes the parameters of each category from a table. Where the CEN
-//! validation artefacts 1.3.16 differ between CII and UBL, the check
-//! follows the KoSIT Validator, and the comments name the differences.
+//! validation artefacts differ between CII and UBL or between their
+//! releases 1.3.16 and 1.3.17, the check follows them, and the comments
+//! name the differences.
 
 use std::collections::HashMap;
 use std::num::NonZeroU16;
@@ -17,6 +18,7 @@ use crate::invoice::model::{
 };
 use crate::invoice::validate::decimal::Decimal;
 use crate::invoice::validate::finding::Findings;
+use crate::invoice::validate::scope::Cen;
 
 use super::totals::{computed_tax, is_vat, near, shown, shown_sum, tax_message};
 use super::{Context, amount, category, number, present};
@@ -49,10 +51,12 @@ enum Rate {
     Absent,
 }
 
+/// The identifiers of the rules 01 to 10 of a category.
+type Ids = [&'static str; 10];
+
 struct Category {
     code: &'static str,
-    /// The rules 01 to 10.
-    ids: [&'static str; 10],
+    ids: Ids,
     parties: Parties,
     /// The rate in CII and in UBL.
     rates: [Rate; 2],
@@ -80,7 +84,27 @@ macro_rules! ids {
     };
 }
 
-const CATEGORIES: [Category; 9] = [
+const IGIC: Ids = ids!("BR-IG-");
+const IPSI: Ids = ids!("BR-IP-");
+const IGIC_1_3_16: Ids = ids!("BR-AF-");
+const IPSI_1_3_16: Ids = ids!("BR-AG-");
+
+impl Category {
+    /// The identifiers of the rules in a release of the artefacts.
+    fn ids(&'static self, cen: Cen, cii: bool) -> &'static Ids {
+        match (self.code, cen) {
+            ("L", Cen::V1_3_16) => &IGIC_1_3_16,
+            ("M", Cen::V1_3_16) => &IPSI_1_3_16,
+            // The CII artefacts 1.3.17 name the rules of the two categories
+            // the other way round.
+            ("L", Cen::V1_3_17) if cii => &IPSI,
+            ("M", Cen::V1_3_17) if cii => &IGIC,
+            _ => &self.ids,
+        }
+    }
+}
+
+static CATEGORIES: [Category; 9] = [
     Category {
         code: "S",
         ids: ids!("BR-S-"),
@@ -137,10 +161,10 @@ const CATEGORIES: [Category; 9] = [
         rated: false,
         exempt: true,
     },
-    // KoSIT's CII rules want a positive IGIC rate, the UBL rules accept 0.
+    // The CII rules want a positive IGIC rate, the UBL rules accept 0.
     Category {
         code: "L",
-        ids: ids!("BR-AF-"),
+        ids: IGIC,
         parties: Parties::Seller,
         rates: [Rate::Positive, Rate::NonNegative],
         rated: true,
@@ -148,7 +172,7 @@ const CATEGORIES: [Category; 9] = [
     },
     Category {
         code: "M",
-        ids: ids!("BR-AG-"),
+        ids: IPSI,
         parties: Parties::Seller,
         rates: [Rate::NonNegative; 2],
         rated: true,
@@ -337,13 +361,15 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
     let taxes = Taxes::of(invoice);
     let bases = Bases::of(invoice, &taxes);
     for category in &CATEGORIES {
-        check_category(category, invoice, &taxes, &bases, findings);
+        let ids = category.ids(context.rules.cen(), invoice.syntax == Syntax::Cii);
+        check_category(category, ids, invoice, &taxes, &bases, findings);
     }
     split_payment(invoice, &taxes, findings);
 }
 
 fn check_category(
     category: &Category,
+    ids: &Ids,
     invoice: &Invoice,
     taxes: &Taxes<'_>,
     bases: &Bases<'_>,
@@ -352,7 +378,7 @@ fn check_category(
     let cii = invoice.syntax == Syntax::Cii;
     let code = category.code;
     let of_code = |tax: &Tax| super::category(Some(tax)) == Some(code);
-    breakdown_count(category, invoice, taxes, findings);
+    breakdown_count(category, ids[0], invoice, taxes, findings);
 
     let misfit = misfit(invoice, category.parties);
     let rate = category.rates[usize::from(!cii)];
@@ -366,7 +392,7 @@ fn check_category(
         {
             reported[kind] = true;
             let (fields, message) = parties_message(category.parties, PLURALS[kind], code);
-            findings.error(category.ids[1 + kind], fields, location, message);
+            findings.error(ids[1 + kind], fields, location, message);
         }
         if !rate_fits(rate, tax.rate.as_ref()) {
             let requirement = match rate {
@@ -376,7 +402,7 @@ fn check_category(
                 Rate::Absent => "absent",
             };
             findings.error_at(
-                category.ids[4 + kind],
+                ids[4 + kind],
                 RATE_FIELDS[kind],
                 tax.rate.as_ref(),
                 &tax.location,
@@ -401,12 +427,12 @@ fn check_category(
         if !of_code(tax) || !scheme {
             continue;
         }
-        taxable_amount(category, invoice, bases, breakdown, tax, findings);
-        tax_amount(category, cii, breakdown, tax, findings);
+        taxable_amount(category, ids[7], invoice, bases, breakdown, tax, findings);
+        tax_amount(category, ids[8], cii, breakdown, tax, findings);
         let reason = tax.exemption_reason.as_ref();
         match (category.exempt, reason.or(tax.exemption_reason_code.as_ref())) {
             (true, None) => findings.error(
-                category.ids[9],
+                ids[9],
                 &["BT-120", "BT-121"],
                 &tax.location,
                 format!(
@@ -414,7 +440,7 @@ fn check_category(
                 ),
             ),
             (false, Some(reason)) => findings.error(
-                category.ids[9],
+                ids[9],
                 &["BT-120", "BT-121"],
                 &reason.location,
                 format!(
@@ -434,6 +460,7 @@ fn check_category(
 /// The rule 01: the VAT breakdowns of a category and its use.
 fn breakdown_count(
     category: &Category,
+    id: &'static str,
     invoice: &Invoice,
     taxes: &Taxes<'_>,
     findings: &mut Findings<'_>,
@@ -494,7 +521,7 @@ fn breakdown_count(
         )
     };
     let location = tax.map_or(&invoice.location, |tax| &tax.location);
-    findings.error(category.ids[0], &["BG-23", "BT-118"], location, message);
+    findings.error(id, &["BG-23", "BT-118"], location, message);
 }
 
 fn vat_id(party: Option<&Party>) -> Option<&Value> {
@@ -579,6 +606,7 @@ fn rate_fits(rate: Rate, value: Option<&Value>) -> bool {
 /// category, and of its rate for S, L and M.
 fn taxable_amount(
     category: &Category,
+    id: &'static str,
     invoice: &Invoice,
     bases: &Bases<'_>,
     breakdown: &TaxSubtotal,
@@ -587,7 +615,7 @@ fn taxable_amount(
 ) {
     let cii = invoice.syntax == Syntax::Cii;
     let code = category.code;
-    // KoSIT's CII rules of L and M read the rate beside the breakdown, where
+    // The CII rules of L and M read the rate beside the breakdown, where
     // there is none, so they never fail.
     if cii && category.rated && code != "S" {
         return;
@@ -661,7 +689,7 @@ fn taxable_amount(
         )
     };
     findings.error_at(
-        category.ids[7],
+        id,
         &["BT-116", "BG-23"],
         value,
         &breakdown.location,
@@ -672,6 +700,7 @@ fn taxable_amount(
 /// The rule 09: the tax amount of a breakdown.
 fn tax_amount(
     category: &Category,
+    id: &'static str,
     cii: bool,
     breakdown: &TaxSubtotal,
     tax: &Tax,
@@ -683,7 +712,7 @@ fn tax_amount(
     if !category.rated {
         if !actual.is_some_and(Decimal::is_zero) {
             findings.error_at(
-                category.ids[8],
+                id,
                 &["BT-117"],
                 value,
                 &breakdown.location,
@@ -695,7 +724,7 @@ fn tax_amount(
         }
         return;
     }
-    // KoSIT's CII rules BR-AF-09 and BR-AG-09 always pass.
+    // The CII rules 09 of L and M always pass.
     if cii && code != "S" {
         return;
     }
@@ -715,7 +744,7 @@ fn tax_amount(
         ),
     };
     findings.error_at(
-        category.ids[8],
+        id,
         &["BT-117", "BT-116", "BT-119"],
         value,
         &breakdown.location,

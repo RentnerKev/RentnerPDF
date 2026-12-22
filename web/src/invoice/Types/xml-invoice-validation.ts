@@ -8,7 +8,9 @@ import type {
 /**
  * @experimental The rules that `validateXmlInvoice()` checked: those of
  * EN 16931 with its syntax bindings, and for XRechnung those of XRechnung
- * 3.0.2 besides.
+ * 3.0.2 besides. The rules and code lists of EN 16931 are those of the CEN
+ * validation artefacts 1.3.17, for XRechnung those of 1.3.16, which its
+ * official configuration uses.
  */
 export type XmlInvoiceRuleSet = 'EN 16931' | 'XRechnung 3.0.2'
 
@@ -44,6 +46,9 @@ export interface XmlInvoiceUnchecked {
      * - `xrechnung-cvd`: the rules of the XRechnung CVD profile.
      * - `unknown-specification`: the specification identifier (BT-24) names
      *   no known profile; the invoice is checked against EN 16931.
+     * - `newer-elements`: elements of newer CII versions than D16B in a
+     *   BASIC or EXTENDED invoice, as ZUGFeRD 2.6 has them; `message` names
+     *   them.
      * - `unused-elements`: the warnings about elements that EN 16931 does
      *   not use (UBL-CR and CII-SR).
      */
@@ -53,6 +58,7 @@ export interface XmlInvoiceUnchecked {
         | 'xrechnung-extension'
         | 'xrechnung-cvd'
         | 'unknown-specification'
+        | 'newer-elements'
         | 'unused-elements'
     readonly message: string
 }

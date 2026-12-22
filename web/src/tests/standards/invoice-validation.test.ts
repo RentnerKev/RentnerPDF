@@ -11,6 +11,7 @@ import {
     kositAssessment,
     verdictDifferences,
 } from '../../../../scripts/standards/invoice-validation.ts'
+import { en16931Scenarios } from '../../../../scripts/standards/validators.ts'
 
 const xrechnungUbl: Pick<InvoiceCase, 'name' | 'base'> = {
     name: 'case',
@@ -91,6 +92,37 @@ test('expectedScenario follows the profile and syntax of the base', () => {
     expect(ubl.test('EN16931 XRechnung (UBL CreditNote)')).toBe(true)
     expect(ubl.test('EN16931 XRechnung Extension (UBL Invoice)')).toBe(false)
     expect(() => expectedScenario('a.xml')).toThrow('no profile and syntax')
+})
+
+/** The match of a KoSIT scenario by the specification identifier. */
+const match = (path: string, id: string) =>
+    `<match>exists(/${path}/text() = '${id}')</match>`
+
+describe('en16931Scenarios', () => {
+    const plain = 'urn:cen.eu:en16931:2017'
+    const scenarios = [
+        match('Invoice/cbc:CustomizationID', plain),
+        match('CreditNote/cbc:CustomizationID', plain),
+        match('ram:ID', plain),
+    ]
+
+    test('takes every specification based on EN 16931 but XRechnung', () => {
+        const xrechnung = match('ram:ID', `${plain}#compliant#xrechnung_3.0`)
+        const adapted = en16931Scenarios([...scenarios, xrechnung].join('\n'))
+        expect(adapted).not.toContain(`/text() = '${plain}'`)
+        expect(
+            adapted.split(
+                `[starts-with(., '${plain}') and not(contains(lower-case(.), 'xrechnung'))]`,
+            ),
+        ).toHaveLength(4)
+        expect(adapted).toContain(xrechnung)
+    })
+
+    test('refuses a configuration with other scenarios', () => {
+        expect(() => en16931Scenarios(scenarios[0]!)).toThrow(
+            'has 1 scenarios of EN 16931, expected 3',
+        )
+    })
 })
 
 describe('verdictDifferences', () => {

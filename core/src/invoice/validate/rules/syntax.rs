@@ -21,7 +21,7 @@ mod tests;
 use crate::invoice::model::Syntax;
 use crate::invoice::query::{matches, namespace};
 use crate::invoice::validate::finding::{Findings, Severity};
-use crate::invoice::validate::scope::RuleSet;
+use crate::invoice::validate::scope::{Cen, RuleSet};
 use crate::xml::Node;
 
 use super::Context;
@@ -85,9 +85,13 @@ enum Kind {
 enum Level {
     Error,
     Warning,
-    /// An error under the rules of XRechnung, whose scenario raises a
-    /// warning of the syntax binding; else not reported.
+    /// An error under the rules of XRechnung: a warning of the syntax
+    /// binding that its scenario raises, or a rule that only the release
+    /// 1.3.16 of the artefacts has; else not reported.
     XRechnung,
+    /// An error of the artefacts since 1.3.17, which XRechnung does not use
+    /// yet; not reported there.
+    Since1_3_17,
 }
 
 /// The checks of a group.
@@ -138,6 +142,7 @@ struct Run<'r, 'f, 'a, 'input> {
     root: Node<'a, 'input>,
     /// True under the rules of XRechnung.
     xrechnung: bool,
+    cen: Cen,
     /// True for the extension of XRechnung, whose scenario leaves
     /// UBL-CR-646 a mere note.
     extension: bool,
@@ -174,7 +179,8 @@ impl Run<'_, '_, '_, '_> {
             Level::Error => Severity::Error,
             Level::Warning => Severity::Warning,
             Level::XRechnung if self.xrechnung => Severity::Error,
-            Level::XRechnung => return,
+            Level::Since1_3_17 if self.cen == Cen::V1_3_17 => Severity::Error,
+            Level::XRechnung | Level::Since1_3_17 => return,
         };
         if let Some((node, before, after)) = broken(kind, element, path) {
             let (subject, name) = match path.strip_prefix('@') {
@@ -202,10 +208,11 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
         findings,
         root,
         xrechnung: context.rules == RuleSet::XRechnung,
+        cen: context.rules.cen(),
         extension,
         billed_units: None,
     };
-    for element in root.descendants().filter(Node::is_element) {
+    for element in context.elements() {
         if run.findings.full() {
             return;
         }

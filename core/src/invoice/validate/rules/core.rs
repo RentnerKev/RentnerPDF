@@ -9,6 +9,7 @@
 //! BR-CO-05 to BR-CO-08 (reason codes and texts that mean the same) cannot
 //! be checked by machine; the validation artefacts accept every invoice.
 
+use crate::invoice::cii::price_of_line;
 use crate::invoice::model::Syntax;
 use crate::invoice::query::{Query, matches};
 use crate::xml::Node;
@@ -1004,26 +1005,34 @@ fn is_not_negative(price: &Node<'_, '_>) -> bool {
 }
 
 /// BR-27 and BR-28: prices that are not negative. A missing net price
-/// breaks BR-27 as well, as the comparison of nothing is false.
+/// breaks BR-27 as well, as the comparison of nothing is false. Further
+/// prices of a CII line with a type code do not count.
 fn prices(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
-    let (net, gross) = match context.invoice.syntax {
-        Syntax::Cii => (
-            "ram:SpecifiedLineTradeAgreement/ram:NetPriceProductTradePrice/ram:ChargeAmount",
-            "ram:SpecifiedLineTradeAgreement/ram:GrossPriceProductTradePrice/ram:ChargeAmount",
-        ),
-        Syntax::UblInvoice | Syntax::UblCreditNote => (
-            "cac:Price/cbc:PriceAmount",
-            "cac:Price/cac:AllowanceCharge/cbc:BaseAmount",
-        ),
-    };
     for line in lines(context) {
-        let prices = reach(line, net);
+        let (net, gross) = match context.invoice.syntax {
+            Syntax::Cii => {
+                let agreement = line.first("ram:SpecifiedLineTradeAgreement");
+                let amounts = |name| {
+                    price_of_line(agreement, name)
+                        .map_or_else(Vec::new, |price| reach(price, "ram:ChargeAmount"))
+                };
+                (
+                    amounts("ram:NetPriceProductTradePrice"),
+                    amounts("ram:GrossPriceProductTradePrice"),
+                )
+            }
+            Syntax::UblInvoice | Syntax::UblCreditNote => (
+                reach(line, "cac:Price/cbc:PriceAmount"),
+                reach(line, "cac:Price/cac:AllowanceCharge/cbc:BaseAmount"),
+            ),
+        };
+        let prices = net;
         if !prices.iter().any(is_not_negative) {
             let message = "Give an item net price (BT-146) that is not negative.";
             let at = prices.first().copied().unwrap_or(line);
             report(findings, "BR-27", Severity::Error, &["BT-146"], at, message);
         }
-        let prices = reach(line, gross);
+        let prices = gross;
         if let Some(first) = prices.first()
             && !prices.iter().any(is_not_negative)
         {
