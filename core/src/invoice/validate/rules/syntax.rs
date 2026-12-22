@@ -19,10 +19,10 @@ mod ubl;
 mod tests;
 
 use crate::invoice::model::Syntax;
-use crate::invoice::query::{matches, namespace};
+use crate::invoice::query::{local_name, matches, namespace};
 use crate::invoice::validate::finding::{Findings, Severity};
 use crate::invoice::validate::scope::{Cen, RuleSet};
-use crate::xml::Node;
+use crate::xml::{BUCKETS, Node, bucket};
 
 use super::Context;
 
@@ -50,10 +50,11 @@ impl Select {
                 let Some((prefix, suffix)) = name.split_once(':') else {
                     return false;
                 };
-                let tag = element.tag_name();
-                tag.name().ends_with(suffix)
-                    && (prefix == "*"
-                        || (tag.namespace().is_some() && tag.namespace() == namespace(prefix)))
+                if !element.local_name().ends_with(suffix) {
+                    return false;
+                }
+                let uri = element.tag_name().namespace();
+                prefix == "*" || (uri.is_some() && uri == namespace(prefix))
             }
         }
     }
@@ -142,7 +143,6 @@ struct Run<'r, 'f, 'a, 'input> {
     root: Node<'a, 'input>,
     /// True under the rules of XRechnung.
     xrechnung: bool,
-    cen: Cen,
     /// True for the extension of XRechnung, whose scenario leaves
     /// UBL-CR-646 a mere note.
     extension: bool,
@@ -162,26 +162,15 @@ impl Run<'_, '_, '_, '_> {
             .push_at(rule, severity, &[], element, None, message);
     }
 
-    fn error(&mut self, rule: &'static str, element: Node<'_, '_>, message: &str) {
-        self.report(rule, Severity::Error, element, message.to_owned());
-    }
-
-    /// Checks one row of a table.
+    /// Checks one rule on an element, such as a row of a table.
     fn rule(
         &mut self,
         kind: Kind,
-        level: Level,
+        severity: Severity,
         rule: &'static str,
         element: Node<'_, '_>,
         path: &str,
     ) {
-        let severity = match level {
-            Level::Error => Severity::Error,
-            Level::Warning => Severity::Warning,
-            Level::XRechnung if self.xrechnung => Severity::Error,
-            Level::Since1_3_17 if self.cen == Cen::V1_3_17 => Severity::Error,
-            Level::XRechnung | Level::Since1_3_17 => return,
-        };
         if let Some((node, before, after)) = broken(kind, element, path) {
             let (subject, name) = match path.strip_prefix('@') {
                 Some(name) => ("The attribute ", name),
@@ -190,6 +179,85 @@ impl Run<'_, '_, '_, '_> {
             self.report(rule, severity, node, text(&[before, subject, name, after]));
         }
     }
+
+    fn error(&mut self, rule: &'static str, element: Node<'_, '_>, message: &str) {
+        self.report(rule, Severity::Error, element, message.to_owned());
+    }
+}
+
+/// What to check on the elements of a group: a check of its tables that
+/// the document can break.
+enum Task {
+    /// One row of a table.
+    Rule {
+        kind: Kind,
+        severity: Severity,
+        rule: &'static str,
+        path: &'static str,
+    },
+    Custom(fn(&mut Run<'_, '_, '_, '_>, Node<'_, '_>)),
+}
+
+impl Task {
+    fn run(&self, run: &mut Run<'_, '_, '_, '_>, element: Node<'_, '_>) {
+        match *self {
+            Self::Rule {
+                kind,
+                severity,
+                rule,
+                path,
+            } => run.rule(kind, severity, rule, element, path),
+            Self::Custom(custom) => custom(run, element),
+        }
+    }
+}
+
+/// The checks of a group that apply under the rules of the invoice, without
+/// the rules on elements that the document does not have: most rules forbid
+/// or limit elements that hardly any invoice has.
+fn tasks(group: &Group, root: Node<'_, '_>, rules: RuleSet) -> Vec<Task> {
+    let mut tasks = Vec::new();
+    for check in group.checks {
+        let (kind, level, rows) = match *check {
+            Check::Rules(kind, level, rows) => (kind, level, rows),
+            Check::Custom(custom) => {
+                tasks.push(Task::Custom(custom));
+                continue;
+            }
+        };
+        let severity = match level {
+            Level::Error => Severity::Error,
+            Level::Warning => Severity::Warning,
+            Level::XRechnung if rules == RuleSet::XRechnung => Severity::Error,
+            Level::Since1_3_17 if rules.cen() == Cen::V1_3_17 => Severity::Error,
+            Level::XRechnung | Level::Since1_3_17 => continue,
+        };
+        // Without an element at the end of its path, the document keeps a
+        // rule of these kinds and breaks one of the others.
+        let needs_element = match kind {
+            Kind::Absent
+            | Kind::AbsentUnless(_)
+            | Kind::AtMostOnce
+            | Kind::AtMostOnceWhere(_)
+            | Kind::Same { .. } => true,
+            Kind::ExactlyOnce | Kind::Required => false,
+        };
+        for (rule, path) in pairs(rows) {
+            let reachable = || {
+                path.split('/')
+                    .all(|step| step.starts_with('@') || root.document_may_have(local_name(step)))
+            };
+            if !needs_element || reachable() {
+                tasks.push(Task::Rule {
+                    kind,
+                    severity,
+                    rule,
+                    path,
+                });
+            }
+        }
+    }
+    tasks
 }
 
 /// Checks the rules of the syntax binding of the invoice.
@@ -208,30 +276,57 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
         findings,
         root,
         xrechnung: context.rules == RuleSet::XRechnung,
-        cen: context.rules.cen(),
         extension,
         billed_units: None,
     };
+    let tasks: Vec<Vec<Task>> = groups
+        .iter()
+        .map(|group| tasks(group, root, context.rules))
+        .collect();
+    let candidates = candidates(groups, &tasks, root);
     for element in context.elements() {
         if run.findings.full() {
             return;
         }
-        for group in groups {
+        let mut left = candidates[bucket(element.local_name())];
+        while left != 0 {
+            let index = left.trailing_zeros() as usize;
+            left &= left - 1;
+            let group = &groups[index];
             if !group.select.matches(element) || group.when.is_some_and(|when| !when(element)) {
                 continue;
             }
-            for check in group.checks {
-                match *check {
-                    Check::Rules(kind, level, rules) => {
-                        for (rule, path) in pairs(rules) {
-                            run.rule(kind, level, rule, element, path);
-                        }
-                    }
-                    Check::Custom(custom) => custom(&mut run, element),
+            for task in &tasks[index] {
+                task.run(&mut run, element);
+            }
+        }
+    }
+}
+
+/// The groups with tasks that may select an element, per list of its name
+/// (see [`bucket`]). Each group is a bit, the lowest for the first one.
+fn candidates(groups: &[Group], tasks: &[Vec<Task>], root: Node<'_, '_>) -> [u64; BUCKETS] {
+    const {
+        assert!(cii::GROUPS.len() <= 64 && ubl::GROUPS.len() <= 64);
+    }
+    let mut lists = [0; BUCKETS];
+    for (index, (group, tasks)) in groups.iter().zip(tasks).enumerate() {
+        if tasks.is_empty() {
+            continue;
+        }
+        let bit = 1 << index;
+        match group.select {
+            Select::Root => lists[bucket(root.local_name())] |= bit,
+            // The end of a name does not tell its list.
+            Select::Suffix(_) => lists.iter_mut().for_each(|list| *list |= bit),
+            Select::Paths(paths) => {
+                for path in words(paths) {
+                    lists[bucket(local_name(path))] |= bit;
                 }
             }
         }
     }
+    lists
 }
 
 /// The parts one after the other.
@@ -286,8 +381,8 @@ fn broken<'a, 'input>(
         },
         Kind::Same { normalized } => {
             let mut values = element
-                .descendants()
-                .filter(|node| node.is_element() && ends_with(*node, path));
+                .candidates(&mut std::iter::once(local_name(path)))
+                .filter(|node| ends_with(*node, path));
             let first = values.next()?.own_text();
             let same = |text: &str| {
                 if normalized {
@@ -308,15 +403,19 @@ fn broken<'a, 'input>(
 /// local name in a namespace of the components of CII (`ram`) or UBL (`cac`
 /// and `cbc`). Each local name belongs to one of them.
 fn is(node: Node<'_, '_>, step: &str) -> bool {
+    // Most elements have another local name: compare it before the rest.
+    if !step.ends_with(node.local_name()) {
+        return false;
+    }
     if step.contains(':') {
         return matches(node, step);
     }
-    let tag = node.tag_name();
-    node.is_element()
-        && tag.name() == step
+    let uri = node.tag_name().namespace();
+    node.local_name() == step
+        && uri.is_some()
         && ["ram", "cac", "cbc"]
             .into_iter()
-            .any(|prefix| tag.namespace().is_some() && tag.namespace() == namespace(prefix))
+            .any(|prefix| uri == namespace(prefix))
 }
 
 /// Calls `visit` with each element along `path` from `element` until it

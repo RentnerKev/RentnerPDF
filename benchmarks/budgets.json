@@ -205,6 +205,31 @@
             "variance": "Five ubuntu-26.04 runners × three paired repeats (2026-12-04, Actions run 47378023636, Node.js 24.22.3). Runner medians of the paired ratios 1.023–1.059 (3.4% range over median), with a maximum individual ratio of 1.246. Absolute renderMany() times ranged by 45.4% across runner medians. The 20% margin over 1.05 gives a coarse relative limit of 1.26 and covers the isolated high sample."
         },
         {
+            "id": "s8-e-invoice-time-vs-plain",
+            "description": "S8 fixed batch (4 × 1,000 invoices), RentnerPDF on Node.js: wall time with e-invoices over plain invoices",
+            "unit": "ratio",
+            "metric": {
+                "kind": "ratio",
+                "numerator": {
+                    "kind": "record",
+                    "library": "rentnerpdf",
+                    "scenario": "s8",
+                    "runtime": "node",
+                    "field": "batch-e-invoice-wall"
+                },
+                "denominator": {
+                    "kind": "record",
+                    "library": "rentnerpdf",
+                    "scenario": "s8",
+                    "runtime": "node",
+                    "field": "batch-wall"
+                }
+            },
+            "platforms": {},
+            "tier": "full",
+            "variance": "No limit yet: the baseline needs the full budget run on Linux after #418, which measures and reports the value. Four renders at a time show work on the JavaScript thread, which they share. For scale, the single 4 × 1,000 batches of the 1.3.2 report give 1.17 for v1.3.1, without the full validation, and 4.07 for v1.3.2, which validated on the JavaScript thread."
+        },
+        {
             "id": "s13-drift-p99",
             "description": "S13 server, RentnerPDF on Node.js: timer drift p99 while rendering invoices",
             "unit": "ms",

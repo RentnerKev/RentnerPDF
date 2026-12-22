@@ -87,13 +87,19 @@ export const isMassPoint = (value: unknown): value is MassPoint =>
     isNumber(value.maxRssBytes) &&
     (value.eInvoice === undefined || typeof value.eInvoice === 'boolean')
 
-/** The plain batch of the fixed size (budgets, fixed batch comparison). */
-export const referenceMassPoint = (record: RunRecord): MassPoint | undefined =>
+/**
+ * The batch of the fixed size (budgets, fixed batch comparison): of plain
+ * invoices, or of e-invoices.
+ */
+export const referenceMassPoint = (
+    record: RunRecord,
+    eInvoices = false,
+): MassPoint | undefined =>
     record.mass?.find(
         ({ documents, workers, eInvoice }) =>
             documents === referenceMassRun.documents &&
             workers === referenceMassRun.workers &&
-            eInvoice !== true,
+            (eInvoice === true) === eInvoices,
     )
 
 export const isConcurrencyPoint = (value: unknown): value is ConcurrencyPoint =>

@@ -3,6 +3,7 @@
 mod decoding;
 mod errors;
 mod locations;
+mod names;
 
 use super::error::Syntax;
 use super::{Detail, Document, Error, ErrorKind, Limit, Limits, Node};

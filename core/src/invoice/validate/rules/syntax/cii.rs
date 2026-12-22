@@ -13,6 +13,7 @@
 
 use crate::invoice::cii::price_of_line;
 use crate::invoice::query::has_value;
+use crate::invoice::validate::finding::Severity;
 use crate::xml::Node;
 
 use super::Check::{Custom, Rules};
@@ -449,8 +450,8 @@ fn net_price(run: &mut Run<'_, '_, '_, '_>, agreement: Node<'_, '_>) {
         Some(price) => (price, "ChargeAmount"),
         None => (agreement, "NetPriceProductTradePrice/ChargeAmount"),
     };
-    run.rule(ExactlyOnce, Error, "CII-SR-439", element, path);
-    run.rule(AtMostOnce, Error, "CII-SR-441", element, path);
+    run.rule(ExactlyOnce, Severity::Error, "CII-SR-439", element, path);
+    run.rule(AtMostOnce, Severity::Error, "CII-SR-441", element, path);
 }
 
 /// CII-SR-470: a credit transfer needs the payee's account.

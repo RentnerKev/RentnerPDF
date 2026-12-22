@@ -1,11 +1,13 @@
 use std::borrow::Cow;
+use std::cell::OnceCell;
 use std::fmt;
 use std::num::{NonZeroU16, NonZeroU32};
 use std::ops::Range;
 
+use super::names::{Candidates, Names};
 use super::{Error, range_of};
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) struct NodeId(NonZeroU32);
 
 impl NodeId {
@@ -93,6 +95,8 @@ struct NodeData {
 pub(crate) struct Document<'input> {
     source: Cow<'input, str>,
     data: DocumentData,
+    /// The elements by their names, once a lookup asked for them.
+    names: OnceCell<Names>,
 }
 
 pub(super) struct DocumentData {
@@ -160,7 +164,11 @@ impl DocumentData {
 
 impl<'input> Document<'input> {
     pub(super) fn new(source: Cow<'input, str>, data: DocumentData) -> Self {
-        Self { source, data }
+        Self {
+            source,
+            data,
+            names: OnceCell::new(),
+        }
     }
 
     pub(crate) fn source_len(&self) -> usize {
@@ -257,6 +265,11 @@ impl<'a, 'input> Node<'a, 'input> {
                 local: "",
             },
         }
+    }
+
+    /// The local name of an element, empty for other nodes.
+    pub(crate) fn local_name(self) -> &'a str {
+        self.expanded_id().1
     }
 
     /// The namespace of an element and its local name. Namespaces are IDs,
@@ -397,6 +410,37 @@ impl<'a, 'input> Node<'a, 'input> {
             doc: self.doc,
             id: NodeId(self.id.0.saturating_add(offset)),
         })
+    }
+
+    /// The elements of the subtree, the node itself included, that may have
+    /// one of the local names, in document order. It also gives elements of
+    /// a few other names, so the caller compares them.
+    pub(crate) fn candidates(
+        self,
+        locals: &mut dyn Iterator<Item = &str>,
+    ) -> Candidates<'a, 'input> {
+        Candidates::new(self, self.names(), locals)
+    }
+
+    /// False if no element of the document has the local name, without
+    /// looking at one; true also for a few names that none has.
+    pub(crate) fn document_may_have(self, local: &str) -> bool {
+        self.names().may_have(local)
+    }
+
+    fn names(self) -> &'a Names {
+        self.doc.names.get_or_init(|| Names::new(self.doc))
+    }
+
+    /// The node of the same document at `index`, as node IDs count them.
+    pub(super) fn of_document(self, index: usize) -> Option<Self> {
+        self.doc.get_node(NodeId::from_index(index)?)
+    }
+
+    /// The node `id` if it is in the subtree of this one.
+    pub(super) fn descendant(self, id: NodeId) -> Option<Self> {
+        (self.id <= id && id.0.get() <= self.data().subtree_end)
+            .then_some(Self { doc: self.doc, id })
     }
 
     fn data(self) -> &'a NodeData {

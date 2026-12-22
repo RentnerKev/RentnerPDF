@@ -31,6 +31,10 @@ export const isDemoted = (
     tierOf(before) === 'pull-request' &&
     tierOf(budget) === 'full'
 
+/** Whether a budget has no limit on any platform yet, only measurements. */
+export const needsFirstLimit = (budget: Pick<Budget, 'platforms'>): boolean =>
+    Object.keys(budget.platforms).length === 0
+
 export const median = (values: readonly number[]): number =>
     percentile(
         values.toSorted((a, b) => a - b),
@@ -106,6 +110,8 @@ interface Evaluation {
 const accepted = (acceptance: Acceptance, id: string): string | undefined =>
     acceptance.label ? acceptance.justifications[id] : undefined
 
+const noValue = 'no value: the run failed or did not pass the gate'
+
 const evaluateOne = (
     budget: Budget,
     { base, platform, samples, acceptance }: Evaluation,
@@ -136,14 +142,25 @@ const evaluateOne = (
                 detail: `the ${platform} limit was removed`,
             }
         }
-        return { ...common, status: 'no limit', detail: `no ${platform} limit` }
+        // A run that exists to collect the first value has to have one.
+        if (values.length === 0 && needsFirstLimit(budget)) {
+            return { ...common, status: 'not measured', detail: noValue }
+        }
+        return {
+            ...common,
+            status: 'no limit',
+            ...(values.length === 0
+                ? {}
+                : { value: aggregateOf(budget, values) }),
+            detail: `no ${platform} limit`,
+        }
     }
     if (values.length === 0) {
         return {
             ...common,
             status: 'not measured',
             limit: effective,
-            detail: 'no value: the run failed or did not pass the gate',
+            detail: noValue,
         }
     }
     const value = aggregateOf(budget, values)
@@ -228,7 +245,34 @@ export const budgetsPassed = (outcomes: readonly BudgetOutcome[]): boolean =>
             outcome.status !== 'fail' && outcome.status !== 'not measured',
     )
 
-/** Sets the measured values as the platform's baselines; keeps tolerances. */
+/** The measured value of a budget as a baseline. */
+const baselineOf = (budget: Budget, values: readonly number[]): number => {
+    const value = aggregateOf(budget, values)
+    return budget.unit === 'bytes'
+        ? Math.round(value)
+        : Number(value.toPrecision(4))
+}
+
+/**
+ * The measured budgets without any limit, each with the baseline that its
+ * first limit needs. {@link updateBaselines} leaves them out: the limit
+ * also needs a tolerance, which the variance of the runs decides.
+ */
+export const firstBaselines = (
+    file: BudgetFile,
+    samples: Readonly<Record<string, readonly number[]>>,
+): { readonly id: string; readonly baseline: number }[] =>
+    file.budgets.flatMap((budget) => {
+        const values = samples[budget.id] ?? []
+        return needsFirstLimit(budget) && values.length > 0
+            ? [{ id: budget.id, baseline: baselineOf(budget, values) }]
+            : []
+    })
+
+/**
+ * Sets the measured values as the platform's baselines; keeps tolerances,
+ * and budgets that have no baseline there.
+ */
 export const updateBaselines = (
     file: BudgetFile,
     platform: BudgetPlatform,
@@ -239,17 +283,13 @@ export const updateBaselines = (
         const limit = budget.platforms[platform]
         const values = samples[budget.id] ?? []
         if (limit?.baseline === undefined || values.length === 0) return budget
-        const baseline = aggregateOf(budget, values)
         return {
             ...budget,
             platforms: {
                 ...budget.platforms,
                 [platform]: {
                     ...limit,
-                    baseline:
-                        budget.unit === 'bytes'
-                            ? Math.round(baseline)
-                            : Number(baseline.toPrecision(4)),
+                    baseline: baselineOf(budget, values),
                 },
             },
         }

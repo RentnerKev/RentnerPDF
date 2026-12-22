@@ -143,7 +143,8 @@ The full validation runs in the Rust engine, like `validateXmlInvoice()`, and is
 
 - In a browser, call `loadInvoiceValidation()` once before synchronous outputs, with the `assetBaseUrl` of the [browser assets](../usage.md#browser-assets). It rejects if the module cannot load. Asynchronous outputs load the module by themselves, from under the `assetBaseUrl` of the engine created last with one; `createWorkerEngine()` validates on the page, where it evaluates the document.
 - An asynchronous output that cannot load the module, for example on a page whose Content Security Policy forbids WebAssembly or that does not serve the file, keeps the basic set and does not try again until `loadInvoiceValidation()` succeeds. Call `loadInvoiceValidation()` where an invoice must not leave without the full check: its rejection tells you.
-- The extra work per invoice is one read of its XML by the engine. An invoice is validated once per syntax: later outputs of the same invoice reuse the result.
+- The extra work per invoice is one read of its XML by the engine. The native engine does it off the event loop on its render threads for every asynchronous output of an engine, such as `render()`, `renderMany()` and `renderToPdf()`. Synchronous outputs, `renderToIr()`, which has no engine, and the WebAssembly engine validate on the calling thread.
+- An invoice is validated once per syntax: later outputs of the same invoice, and those that run at the same time, share the result.
 
 ```sh
 bun scripts/validate-pdf.ts --install

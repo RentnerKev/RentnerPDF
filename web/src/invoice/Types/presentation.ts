@@ -77,8 +77,9 @@ export interface PreparedInvoiceDocument {
     readonly attributes: DocumentAttributes
     readonly presentation: InvoiceModelPresentation
     /**
-     * The full validation of the attached XML while its module loads, for
-     * an asynchronous output; rejects with `INVOICE_INVALID`.
+     * The full validation of the attached XML that an asynchronous output
+     * waits for: it runs on the engine's threads or its module loads.
+     * Rejects with `INVOICE_INVALID`.
      */
     readonly validation?: Promise<void> | undefined
 }

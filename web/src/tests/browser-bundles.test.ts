@@ -206,7 +206,9 @@ const selections = [
         // page export and merging with the checks of their selections;
         // render progress with its throttle for the WebAssembly engine.
         // 1.3.2: the embedded invoice XML of a PDF.
-        budget: 49 * 1024 + 256,
+        // 1.3.3: the native engine validates the XML of e-invoices on its
+        // render threads (#418): +265 B, 50,688 bytes.
+        budget: 49 * 1024 + 512,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

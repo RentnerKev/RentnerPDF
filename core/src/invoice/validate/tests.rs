@@ -4,7 +4,7 @@
     reason = "asserts invariants of fixtures"
 )]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -15,7 +15,7 @@ use super::finding::{Findings, MAX_FINDINGS};
 use super::{Report, Severity, Unchecked, Validation, validate};
 use crate::invoice::model::{Amount, Location};
 use crate::invoice::{Limits, Reading, Source, read};
-use crate::xml::{self, Detail, Locations};
+use crate::xml::{self, Detail, Locations, Node};
 
 fn corpus() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/e-invoices/validation")
@@ -432,11 +432,9 @@ fn computes_the_location_only_of_a_kept_finding() {
     };
     let document = xml::parse("<a><b/></a>", limits, Detail::Content).expect("XML");
     let locations = Locations::new(&document);
-    let element = document
-        .root_element()
-        .and_then(|root| root.children().next())
-        .expect("an element");
-    let mut findings = Findings::new(&locations);
+    let root = document.root_element().expect("a root element");
+    let element = root.children().next().expect("an element");
+    let mut findings = Findings::new(&locations, root);
     // Warnings far beyond the list: their paths would take 2 MiB.
     for _ in 0..(2 << 20) / "/a[1]/b[1]".len() {
         findings.push_at("W", Severity::Warning, &[], element, None, "A warning.");
@@ -453,6 +451,47 @@ fn computes_the_location_only_of_a_kept_finding() {
 }
 
 #[test]
+fn findings_have_the_whole_path_of_their_position() {
+    let mut attributes = 0;
+    let limits = xml::Limits {
+        nodes: 100_000,
+        elements: 100_000,
+        attributes: 100_000,
+        depth: 64,
+    };
+    for case in cases() {
+        // The declaration gone, the root element starts the XML.
+        let root = case.xml.find("<rsm:").or_else(|| case.xml.find("<Inv"));
+        for xml in [&case.xml, &case.xml[root.unwrap_or(0)..]] {
+            let Validation::Checked(report) = validate(Source::Text(xml), &Limits::default())
+            else {
+                continue;
+            };
+            let document = xml::parse(xml, limits, Detail::Content).expect("XML");
+            let locations = Locations::new(&document);
+            let paths: HashMap<_, _> = document
+                .descendants()
+                .filter(Node::is_element)
+                .map(|node| (locations.line_column(node), locations.path(node)))
+                .collect();
+            for finding in &report.findings {
+                let Location { line, column, path } = &finding.location;
+                let element = &paths[&(*line, *column)];
+                let rest = path.strip_prefix(element.as_str());
+                assert!(
+                    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with("/@")),
+                    "{}: {} at {path} instead of {element}",
+                    case.name,
+                    finding.rule
+                );
+                attributes += usize::from(path.contains("/@"));
+            }
+        }
+    }
+    assert!(attributes > 0, "findings at attributes");
+}
+
+#[test]
 fn truncates_only_when_a_finding_is_left_out() {
     let limits = xml::Limits {
         nodes: 16,
@@ -461,9 +500,10 @@ fn truncates_only_when_a_finding_is_left_out() {
         depth: 16,
     };
     let document = xml::parse("<a/>", limits, Detail::Content).expect("XML");
+    let root = document.root_element().expect("a root element");
     let locations = Locations::new(&document);
     let at = Location::default();
-    let mut findings = Findings::new(&locations);
+    let mut findings = Findings::new(&locations, root);
     for _ in 0..MAX_FINDINGS {
         findings.push("W", Severity::Warning, &[], &at, "A warning.");
     }
@@ -479,7 +519,7 @@ fn truncates_only_when_a_finding_is_left_out() {
     assert_eq!(list.len(), MAX_FINDINGS);
     assert_eq!(list.last().map(|finding| finding.rule), Some("E"));
 
-    let mut findings = Findings::new(&locations);
+    let mut findings = Findings::new(&locations, root);
     for _ in 0..MAX_FINDINGS {
         findings.push("W", Severity::Warning, &[], &at, "A warning.");
     }
