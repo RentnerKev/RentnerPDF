@@ -63,6 +63,8 @@ export class PageServer {
     readonly #server
     /** When the last byte of all downloads so far has left the link. */
     #free = 0
+    /** Downloads with bytes that wait for the link. */
+    #sending = 0
 
     /** `dynamic` answers a request, or returns false to leave it here. */
     constructor(
@@ -157,17 +159,22 @@ export class PageServer {
             response.end(body)
             return
         }
-        for (let sent = 0; sent < body.length; sent += chunkBytes) {
-            if (response.destroyed) return
-            const chunk = body.subarray(sent, sent + chunkBytes)
-            const now = performance.now()
-            // Timers fire late. A busy link keeps its schedule, so late
-            // chunks do not lower its rate; an idle one starts over.
-            const start = this.#free > now - 40 ? this.#free : now
-            this.#free = start + chunk.length / link.bytesPerMs
-            // eslint-disable-next-line no-await-in-loop -- one link, one chunk at a time
-            await pause(this.#free - now)
-            response.write(chunk)
+        // Timers fire late. A busy link keeps its schedule, so late chunks
+        // do not lower its rate; an idle one starts over.
+        if (this.#sending === 0)
+            this.#free = Math.max(this.#free, performance.now())
+        this.#sending++
+        try {
+            for (let sent = 0; sent < body.length; sent += chunkBytes) {
+                if (response.destroyed) return
+                const chunk = body.subarray(sent, sent + chunkBytes)
+                this.#free += chunk.length / link.bytesPerMs
+                // eslint-disable-next-line no-await-in-loop -- one link, one chunk at a time
+                await pause(this.#free - performance.now())
+                response.write(chunk)
+            }
+        } finally {
+            this.#sending--
         }
         response.end()
     }

@@ -42,6 +42,21 @@ test('reports the median and nearest-rank p90 for every browser viewer and docum
     ).toThrow('run')
 })
 
+test('keeps the report of a run that measured over localhost only', () => {
+    const local = samples
+        .filter(({ link }) => link === 'local')
+        .map(({ id, viewer, round, ms }) => ({ id, viewer, round, ms }))
+    const table = viewerSection(
+        { ...result, samples: local },
+        commit,
+        runUrl,
+        repository,
+    )
+    expect(table?.match(/65 \/ 110 ms/g)).toHaveLength(12)
+    expect(table).toContain('PDF transfer over localhost.')
+    expect(table).not.toContain('10 Mbit/s')
+})
+
 test('leaves the previous release out of the comparison with other viewers', () => {
     const baseline = samples
         .filter(({ viewer }) => viewer === 'rentner')
