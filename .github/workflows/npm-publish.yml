@@ -100,6 +100,7 @@ jobs:
             group: npm-publish-${{ github.repository }}-latest
             cancel-in-progress: false
         permissions:
+            actions: read
             contents: read
             id-token: write
         steps:
@@ -123,6 +124,11 @@ jobs:
               with:
                   bun-version: ${{ env.BUN_VERSION }}
                   no-cache: true
+
+            - name: Check the workflows of the release commit after the approval
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: bun --no-env-file .github/scripts/release/workflow-runs.ts --recheck
 
             - name: Set up Node.js
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

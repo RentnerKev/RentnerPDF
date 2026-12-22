@@ -5,6 +5,7 @@ import { isWorkflowRunsPage } from '../../scripts/release/releaseValidation.ts'
 import {
     maximumReadFailures,
     missingRunGraceMilliseconds,
+    recheckWaitMilliseconds,
     requiredWorkflows,
     requireSuccessfulWorkflows,
     runsPerPage,
@@ -75,6 +76,7 @@ function answer(runs: WorkflowRun[]): WorkflowRunsPage {
 /** Runs the gate; `read` answers each request, counted from 0. */
 async function gate(
     read: (request: number, page: number) => WorkflowRunsPage,
+    { limit, requestTime = 0 }: { limit?: number; requestTime?: number } = {},
 ): Promise<{
     error: Error | undefined
     waited: number
@@ -84,13 +86,22 @@ async function gate(
     let requests = 0
     let waited = 0
     const log: string[] = []
-    const error = await requireSuccessfulWorkflows(release, {
-        page: (page) => read(requests++, page),
-        pause: async (milliseconds) => {
-            waited += milliseconds
+    const error = await requireSuccessfulWorkflows(
+        release,
+        {
+            page: (page) => {
+                waited += requestTime
+                return read(requests++, page)
+            },
+            pause: async (milliseconds) => {
+                waited += milliseconds
+            },
+            // The start of the clock has no meaning.
+            now: () => 12_345 + waited,
+            log: (message) => log.push(message),
         },
-        log: (message) => log.push(message),
-    }).then(
+        limit,
+    ).then(
         () => undefined,
         (failure: unknown) =>
             failure instanceof Error ? failure : new Error(String(failure)),
@@ -114,6 +125,8 @@ function readWorkflow(file: string): Record<string, unknown> {
 }
 
 const gateRuns = (runs: WorkflowRun[]) => gate(() => answer(runs))
+const recheck = (runs: WorkflowRun[]) =>
+    gate(() => answer(runs), { limit: recheckWaitMilliseconds })
 
 describe('the workflows of the release commit', () => {
     test('accepts the recorded runs of v1.3.2 without waiting', async () => {
@@ -214,6 +227,49 @@ describe('the workflows of the release commit', () => {
         )
         expect(error?.message).toContain('re-run the failed jobs')
         expect(error?.message).not.toContain('gh workflow run')
+    })
+
+    test('counts slow requests towards both limits', async () => {
+        const requestTime = 25_000
+        const slow = await gate(
+            () => answer([ci(running), rendering(), standards()]),
+            { requestTime },
+        )
+        expect(slow.error?.message).toContain('did not finish')
+        // A request can pass the limit; one more then reads the final state.
+        expect(slow.waited).toBeLessThanOrEqual(
+            workflowWaitMilliseconds + 2 * requestTime,
+        )
+        const missing = await gate(() => answer([ci(), rendering()]), {
+            requestTime,
+        })
+        expect(missing.error?.message).toContain('- Standards: no run')
+        expect(missing.waited).toBeLessThan(
+            missingRunGraceMilliseconds +
+                workflowPollMilliseconds +
+                2 * requestTime,
+        )
+    })
+
+    test('checks again after the approval with a short limit', async () => {
+        const passed = await recheck([ci(), rendering(), standards()])
+        expect(passed.error).toBeUndefined()
+        expect(passed.waited).toBe(0)
+        const failed = await recheck([
+            ci(),
+            ci({
+                id: 50999999999,
+                run_started_at: later,
+                conclusion: 'failure',
+            }),
+            rendering(),
+            standards(),
+        ])
+        expect(failed.waited).toBe(0)
+        expect(failed.error?.message).toContain('- CI: failure')
+        const open = await recheck([ci(running), rendering(), standards()])
+        expect(open.waited).toBe(recheckWaitMilliseconds)
+        expect(open.error?.message).toContain('did not finish within 2 minutes')
     })
 
     test('stops on a missing run and says how to start it for the tag', async () => {
@@ -378,6 +434,61 @@ describe('the answers of GitHub', () => {
         }
     })
 
+    // Page 1 was read before the change, page 2 after it. Each list misses the
+    // failed run, although it seems to have enough entries.
+    const fill = Array.from({ length: 2 * runsPerPage }, (_, index) =>
+        recorded(index + 1, 'fuzz.yml'),
+    )
+    const first = [...complete, ...fill.slice(complete.length, runsPerPage)]
+    const second = fill.slice(runsPerPage)
+    test.each<[string, WorkflowRunsPage[]]>([
+        [
+            'a deleted run',
+            [
+                { total_count: 201, workflow_runs: first },
+                { total_count: 200, workflow_runs: second },
+            ],
+        ],
+        [
+            'a new run',
+            [
+                { total_count: 200, workflow_runs: first },
+                {
+                    total_count: 201,
+                    workflow_runs: [first.at(-1)!, ...second.slice(1)],
+                },
+                { total_count: 201, workflow_runs: second.slice(0, 1) },
+            ],
+        ],
+        [
+            'a deleted and a new run',
+            [
+                { total_count: 200, workflow_runs: first },
+                {
+                    total_count: 200,
+                    workflow_runs: [first.at(-1)!, ...second.slice(1)],
+                },
+            ],
+        ],
+    ])('reads again when %s shifts the pages', async (_name, pages) => {
+        let reads = 0
+        const { error, waited } = await gate((_request, page) => {
+            if (page === 1) reads++
+            if (reads > 1)
+                return answer([
+                    ...complete,
+                    ci({
+                        id: 50999999999,
+                        run_started_at: later,
+                        conclusion: 'failure',
+                    }),
+                ])
+            return pages[page - 1] ?? { total_count: 200, workflow_runs: [] }
+        })
+        expect(waited).toBe(workflowPollMilliseconds)
+        expect(error?.message).toContain('- CI: failure')
+    })
+
     test('tolerates a few failed requests, but not a lasting failure', async () => {
         const recovered = await gate((request) =>
             request < maximumReadFailures - 1 ? fail() : answer(complete),
@@ -453,6 +564,12 @@ describe('the release workflow', () => {
             'platforms',
             'audit',
         ])
+        const steps = jobs.publish?.steps as { run?: string }[]
+        const script = (text: string) =>
+            steps.findIndex(({ run }) => run?.includes(text))
+        const repeated = script('release/workflow-runs.ts --recheck')
+        expect(repeated).toBeGreaterThan(0)
+        expect(repeated).toBeLessThan(script('release/publish.ts'))
         expect(jobs.publish?.if).toBeUndefined()
         const gateJob = jobs.workflows
         expect(gateJob?.needs).toBe('source')

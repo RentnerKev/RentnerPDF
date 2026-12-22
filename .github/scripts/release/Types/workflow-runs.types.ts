@@ -40,5 +40,7 @@ export interface WorkflowGateOperations {
     /** Reads one page of the runs of the release commit, starting at 1. */
     page: (page: number) => WorkflowRunsPage
     pause: (milliseconds: number) => Promise<void>
+    /** Milliseconds of a clock that never goes back. */
+    now: () => number
     log: (message: string) => void
 }

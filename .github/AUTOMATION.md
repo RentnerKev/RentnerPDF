@@ -83,6 +83,7 @@ The workflow check runs beside the platform builds, before the environment asks 
 
 - Runs count when they come from this repository and tested the release commit: pushes to `main`, and manual runs on `main` or on the release tag. Runs of pull requests, forks and other branches do not count. The latest attempt of each workflow decides, and the whole run must succeed, including jobs that pull requests do not require, such as `coverage` and `react canary`.
 - The check waits up to 45 minutes for workflows that are still running. It stops the release at once when one failed or was cancelled, and after two minutes when one has no run. The message names each workflow with its state and link.
+- The protected job repeats the check after the approval and on every retry, before it writes to npm. A workflow that failed in the meantime stops the publication, also when some of the seven packages are already on npm.
 - `Rendering` and `Standards` start only when certain files change, and a newer push to `main` cancels older runs. Start a missing or cancelled workflow on the release tag. This tests the tagged commit even when `main` has moved on, and later pushes do not cancel it:
 
     ```sh

@@ -13,6 +13,7 @@ import {
     registryWaitMilliseconds,
     waitForPublication,
 } from '../../scripts/release/registry.ts'
+import { recheckWaitMilliseconds } from '../../scripts/release/workflow-runs.ts'
 import type { RegistrySnapshot } from '../../scripts/release/Types/registry.types.ts'
 
 const expected = {
@@ -203,9 +204,9 @@ test('keeps the visibility budget well inside the publish job timeout', () => {
         .jobs.publish['timeout-minutes']
     expect(typeof timeout).toBe('number')
     // Setup, the provenance upload and the polling requests need the rest.
-    expect(2 * registryWaitMilliseconds + 20 * 60_000).toBeLessThanOrEqual(
-        (timeout as number) * 60_000,
-    )
+    expect(
+        recheckWaitMilliseconds + 2 * registryWaitMilliseconds + 20 * 60_000,
+    ).toBeLessThanOrEqual((timeout as number) * 60_000)
 })
 
 test('serializes only the publish job, so a newer release never cancels a waiting one', () => {
@@ -240,10 +241,11 @@ test('serializes only the publish job, so a newer release never cancels a waitin
     })
     for (const job of Object.values(others))
         expect(job.concurrency).toBeUndefined()
-    // The trust boundary stays as it was.
+    // Only the publish job gets a write permission.
     expect(workflow.permissions).toEqual({ contents: 'read' })
     expect(publish?.environment).toBe('npm-publish')
     expect(publish?.permissions).toEqual({
+        actions: 'read',
         contents: 'read',
         'id-token': 'write',
     })

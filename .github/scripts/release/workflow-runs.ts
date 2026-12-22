@@ -6,7 +6,13 @@ import type {
     WorkflowState,
 } from './Types/workflow-runs.types.ts'
 import { repositoryPolicy } from '../lib/repository.ts'
-import { api, eventData, isMain, requiredEnv } from '../lib/runtime.ts'
+import {
+    command,
+    eventData,
+    isMain,
+    parseJson,
+    requiredEnv,
+} from '../lib/runtime.ts'
 import { stableVersion } from './identity.ts'
 import { isReleaseEvent, isWorkflowRunsPage } from './releaseValidation.ts'
 
@@ -19,6 +25,9 @@ export const requiredWorkflows: readonly RequiredWorkflow[] = [
 
 // The slowest successful CI run on main took 31 minutes.
 export const workflowWaitMilliseconds = 45 * 60_000
+// The publish job checks again after the approval, which can take hours. It
+// only bridges a failed request or a run that is about to finish.
+export const recheckWaitMilliseconds = 2 * 60_000
 export const workflowPollMilliseconds = 30_000
 // GitHub can list a run shortly after the push or the manual start.
 export const missingRunGraceMilliseconds = 2 * 60_000
@@ -27,13 +36,22 @@ export const maximumReadFailures = 5
 export const runsPerPage = 100
 // GitHub returns at most 1,000 runs for a filtered list.
 const maximumPages = 10
+const requestTimeoutMilliseconds = 30_000
 
+/**
+ * Every run of the release commit. A run that starts or is deleted between two
+ * requests shifts the pages, so the total must stay the same and match the
+ * number of distinct runs.
+ */
 function readRuns(page: WorkflowGateOperations['page']): WorkflowRun[] {
-    const runs: WorkflowRun[] = []
+    const runs = new Map<number, WorkflowRun>()
+    let expected: number | undefined
     for (let number = 1; number <= maximumPages; number++) {
         const { total_count: total, workflow_runs: next } = page(number)
-        runs.push(...next)
-        if (runs.length >= total) return runs
+        expected ??= total
+        if (total !== expected) break
+        for (const run of next) runs.set(run.id, run)
+        if (runs.size >= total) return [...runs.values()]
         if (next.length === 0) break
     }
     throw new Error('GitHub returned an incomplete list of workflow runs')
@@ -42,7 +60,9 @@ function readRuns(page: WorkflowGateOperations['page']): WorkflowRun[] {
 /**
  * Whether the run tested the release commit with this repository's own code:
  * a push to `main` or a manual start on `main` or on the release tag. A pull
- * request run tests a merge commit instead of its head commit.
+ * request run tests a merge commit instead of its head commit. GitHub returns
+ * only the short name of the ref, so a manual start on a branch named like the
+ * tag counts as well, but only for this commit and its workflow file.
  */
 function countsForRelease(
     run: WorkflowRun,
@@ -136,12 +156,15 @@ function gateFailure(
 export async function requireSuccessfulWorkflows(
     release: ReleaseCommit,
     operations: WorkflowGateOperations,
+    limit = workflowWaitMilliseconds,
 ): Promise<void> {
+    const start = operations.now()
     let failures = 0
     let progress = ''
     /* eslint-disable no-await-in-loop -- Each poll depends on the preceding answer. */
-    for (let waited = 0; ; waited += workflowPollMilliseconds) {
-        const expired = waited >= workflowWaitMilliseconds
+    while (true) {
+        const waited = operations.now() - start
+        const expired = waited >= limit
         let runs: WorkflowRun[] | undefined
         try {
             runs = readRuns(operations.page)
@@ -176,7 +199,7 @@ export async function requireSuccessfulWorkflows(
                 )
             if (expired)
                 throw gateFailure(
-                    `A required workflow did not finish within ${workflowWaitMilliseconds / 60_000} minutes`,
+                    `A required workflow did not finish within ${limit / 60_000} minutes`,
                     states,
                     release,
                 )
@@ -187,7 +210,8 @@ export async function requireSuccessfulWorkflows(
             if (current !== progress) operations.log(`Waiting for\n${current}`)
             progress = current
         }
-        await operations.pause(workflowPollMilliseconds)
+        const remaining = Math.max(0, limit - (operations.now() - start))
+        await operations.pause(Math.min(workflowPollMilliseconds, remaining))
     }
     /* eslint-enable no-await-in-loop */
 }
@@ -202,12 +226,24 @@ if (isMain(import.meta.url)) {
         { repository, commit, tag },
         {
             page: (page) =>
-                api(
-                    `repos/${repository}/actions/runs?head_sha=${commit}&per_page=${runsPerPage}&page=${page}`,
+                parseJson(
+                    command(
+                        'gh',
+                        [
+                            'api',
+                            `repos/${repository}/actions/runs?head_sha=${commit}&per_page=${runsPerPage}&page=${page}`,
+                        ],
+                        undefined,
+                        requestTimeoutMilliseconds,
+                    ),
                     isWorkflowRunsPage,
                 ),
             pause: (milliseconds) => Bun.sleep(milliseconds),
+            now: () => performance.now(),
             log: (message) => console.log(message),
         },
+        process.argv.includes('--recheck')
+            ? recheckWaitMilliseconds
+            : workflowWaitMilliseconds,
     )
 }
