@@ -27,7 +27,10 @@ impl BoxTree {
                         own_sizes: OwnSizes::Content,
                         ..LayoutInput::intrinsic(input.parent_size, AvailableSpace::MinContent)
                     };
-                    self.compute_child_layout(id, query).size.width
+                    // No wider than the maximum height allows.
+                    let content = self.compute_child_layout(id, query).size.width;
+                    let limit = f32::INFINITY;
+                    content.min(frame.style.transfer_height_limits(limit, input.parent_size))
                 } else {
                     0.0
                 };

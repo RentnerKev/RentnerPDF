@@ -267,6 +267,94 @@ fn grid_items_fill_the_column_and_keep_their_ratio() {
 }
 
 #[test]
+fn grid_items_that_do_not_fill_the_column_fill_the_row() {
+    let item = |grid: &str, class: &str, content: &str, others: &[String]| {
+        let mut cells = vec![view(class, &[view(content, &[])])];
+        cells.extend_from_slice(others);
+        let laid = page(&view(grid, &cells));
+        size(&laid, CHILD)
+    };
+    // The content makes the row 30 tall, and the ratio the item as wide.
+    for class in [
+        "mx-auto",
+        "ml-auto",
+        "mr-auto",
+        "w-fit",
+        "w-min",
+        "w-max",
+        "w-fit mx-auto",
+    ] {
+        for (ratio, content, width) in [
+            ("aspect-[3]", "h-[30pt]", 90.0),
+            ("aspect-square", "h-[30pt] w-[10pt]", 30.0),
+            ("aspect-square", "h-[10pt] w-[30pt]", 30.0),
+            ("aspect-[1/2]", "h-[30pt] w-[10pt]", 15.0),
+        ] {
+            let actual = item("grid", &format!("{class} {ratio}"), content, &[]);
+            assert_close(actual.0, width);
+            assert_close(actual.1, 30.0);
+        }
+    }
+    // A taller item next to it sets the height of the row.
+    let taller = [view("h-[60pt]", &[])];
+    let beside = |class: &str| item("grid grid-cols-2", class, "h-[30pt] w-[10pt]", &taller);
+    for (class, expected) in [
+        ("mx-auto aspect-square", (60.0, 60.0)),
+        ("w-fit aspect-[1/2]", (30.0, 60.0)),
+        // With another width than that of the row, it keeps its ratio.
+        ("mx-auto aspect-square max-w-[40pt]", (40.0, 40.0)),
+        ("w-fit aspect-[1/2] max-w-[20pt]", (20.0, 40.0)),
+        ("mx-auto aspect-square max-h-[40pt]", (40.0, 40.0)),
+        // Not stretched, it is as large as its content.
+        ("mx-auto aspect-square self-start", (10.0, 30.0)),
+        ("w-fit aspect-square my-auto", (10.0, 30.0)),
+        ("w-[20pt] aspect-square", (20.0, 30.0)),
+    ] {
+        let actual = beside(class);
+        assert!(
+            (actual.0 - expected.0).abs() < 0.01 && (actual.1 - expected.1).abs() < 0.01,
+            "{class}: {actual:?}"
+        );
+    }
+}
+
+#[test]
+fn height_limits_apply_to_widths_that_come_from_the_content() {
+    let sized = |parent: &str, class: &str, content: &str| {
+        let child = view(class, &[view(content, &[])]);
+        size(&page(&view(parent, &[child])), CHILD)
+    };
+    for parent in ["", "flex items-start", "flex flex-col items-start", "grid"] {
+        for (class, content, expected) in [
+            ("w-fit aspect-square min-h-[40pt]", "", (40.0, 40.0)),
+            ("w-max aspect-[2] min-h-[40pt]", "w-[10pt]", (80.0, 40.0)),
+            (
+                "w-fit aspect-square max-h-[20pt]",
+                "w-[40pt] h-[10pt]",
+                (20.0, 20.0),
+            ),
+            (
+                "w-[60pt] max-w-fit aspect-square min-h-[40pt]",
+                "",
+                (40.0, 40.0),
+            ),
+            // The content of a box with a given height is as wide as its ratio.
+            (
+                "w-[60pt] max-w-fit aspect-square h-[40pt]",
+                "",
+                (40.0, 40.0),
+            ),
+        ] {
+            let actual = sized(parent, class, content);
+            assert!(
+                (actual.0 - expected.0).abs() < 0.01 && (actual.1 - expected.1).abs() < 0.01,
+                "{parent:?} {class}: {actual:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn positioned_boxes_use_the_side_their_insets_give() {
     let positioned = |class: &str| {
         let child = view(&format!("absolute {class}"), &[]);

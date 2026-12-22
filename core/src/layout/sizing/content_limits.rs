@@ -57,12 +57,31 @@ impl BoxTree {
             }
             mode => mode,
         };
+        // With an aspect ratio, the width of the content follows from the
+        // height of the box, if that is known before the width.
+        let height = frame.known.height.filter(|_| {
+            input.known_dimensions.width.is_none()
+                || style
+                    .size
+                    .height
+                    .resolve(input.parent_size.height)
+                    .is_some()
+        });
+        let transferred = style
+            .aspect_ratio
+            .zip(height)
+            .map(|(ratio, height)| height * ratio)
+            .filter(|width| width.is_finite());
         let mut measure = |width| {
+            if let Some(width) = transferred {
+                return width;
+            }
             let query = LayoutInput {
                 own_sizes: OwnSizes::Content,
                 ..LayoutInput::intrinsic(input.parent_size, width)
             };
-            self.compute_child_layout(id, query).size.width
+            let width = self.compute_child_layout(id, query).size.width;
+            style.limit_through_ratio(width, input.parent_size)
         };
         let mut resolve = |width| match width {
             Dimension::MinContent => Some(measure(AvailableSpace::MinContent)),

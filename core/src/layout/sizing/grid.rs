@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::layout::flow::EPSILON;
 use crate::style::{GridLine, Track, TrackBreadth};
 
 #[derive(Clone, Copy)]
@@ -525,8 +526,7 @@ impl BoxTree {
             });
             // Between automatic margins, an item is as wide as its content,
             // and its aspect ratio makes the height follow.
-            let narrower = node.style.aspect_ratio.is_some()
-                && (node.style.margin.left.is_auto() || node.style.margin.right.is_auto());
+            let narrower = node.style.aspect_ratio.is_some() && node.style.fits_content_across();
             if node.style.size.width.is_auto()
                 && !matches!(node.kind, BoxKind::Image(_))
                 && !narrower
@@ -582,16 +582,34 @@ impl BoxTree {
             query.run_mode = RunMode::PerformLayout;
             let has_ratio = properties.aspect_ratio.is_some();
             // An item with an aspect ratio fills the column and takes its
-            // height from there; asked to stretch, it fills the row instead
+            // height from there. One that does not fill the column, or is
+            // asked to stretch, fills the row and takes its width from there
             // (CSS Grid §6.2).
+            let by_default = has_ratio && properties.stretches_by_default(style);
             let stretch = properties.size.height.is_auto()
                 && !replaced
                 && align == Align::Stretch
                 && !(auto.top || auto.bottom)
-                && !(has_ratio && properties.stretches_by_default(style));
+                && !(by_default && !properties.fits_content_across());
             if stretch {
-                query.known_dimensions.height =
-                    Some((area_height - margin.vertical_axis_sum()).max(0.0));
+                let height = (area_height - margin.vertical_axis_sum()).max(0.0);
+                query.known_dimensions.height = Some(height);
+                if let Some(ratio) = properties.aspect_ratio.filter(|_| by_default) {
+                    let measure = LayoutInput {
+                        run_mode: RunMode::ComputeSize,
+                        axis: RequestedAxis::Horizontal,
+                        ..query
+                    };
+                    let width = self.compute_child_layout(item.id, measure).size.width;
+                    if (width - height * ratio).abs() > EPSILON {
+                        // Limited to another width, it keeps its ratio
+                        // instead of filling the row.
+                        query.known_dimensions = Size {
+                            width: Some(width),
+                            height: None,
+                        };
+                    }
+                }
             }
             if properties.size.width.is_auto()
                 && !replaced

@@ -168,6 +168,13 @@ impl BoxStyle {
         self.min_size.width == Dimension::FitContent || self.max_size.width == Dimension::FitContent
     }
 
+    /// Whether a grid item is as wide as its content, instead of filling
+    /// the column or having a length.
+    pub fn fits_content_across(&self) -> bool {
+        let auto_margins = self.margin.left.is_auto() || self.margin.right.is_auto();
+        self.size.width.is_content() || self.size.width.is_auto() && auto_margins
+    }
+
     /// Whether the item stretches only because nothing else is asked for.
     pub fn stretches_by_default(&self, parent: &Self) -> bool {
         self.align_self == Align::Auto && parent.align_items.is_none()
@@ -181,15 +188,21 @@ impl BoxStyle {
             && self.size.height.resolve(parent.height).is_some()
     }
 
-    /// An automatic width within the minimum and maximum height, seen
-    /// through the aspect ratio (CSS Sizing 4 §5.1.2).
+    /// The width of the box, if it is no length, within the minimum and
+    /// maximum height, seen through the aspect ratio (CSS Sizing 4 §5.1.2).
     pub fn transfer_height_limits(&self, width: f32, parent: Size<Option<f32>>) -> f32 {
+        if matches!(self.size.width, Dimension::Length { .. }) {
+            return width;
+        }
+        self.limit_through_ratio(width, parent)
+    }
+
+    /// `width` within the widths that the minimum and maximum height have
+    /// through the aspect ratio.
+    pub fn limit_through_ratio(&self, width: f32, parent: Size<Option<f32>>) -> f32 {
         let Some(ratio) = self.aspect_ratio else {
             return width;
         };
-        if !self.size.width.is_auto() {
-            return width;
-        }
         let limit = |height: Dimension| {
             height
                 .resolve(parent.height)
