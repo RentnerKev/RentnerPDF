@@ -706,13 +706,14 @@ impl BoxTree {
                         ..query
                     };
                     let width = self.compute_child_layout(item.id, measure).size.width;
+                    // The maximum height narrows the item, though not its
+                    // column.
+                    let width = width.min(properties.transfer_height_limits(f32::INFINITY, area));
+                    query.known_dimensions.width = Some(width);
                     if (width - height * ratio).abs() > EPSILON {
                         // Limited to another width, it keeps its ratio
                         // instead of filling the row.
-                        query.known_dimensions = Size {
-                            width: Some(width),
-                            height: None,
-                        };
+                        query.known_dimensions.height = None;
                     }
                 }
             }

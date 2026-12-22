@@ -481,6 +481,39 @@ fn a_maximum_height_only_narrows_boxes_that_fit_their_content() {
     assert_size(&laid, &format!("{CHILD}.children[0]"), (20.0, 40.0));
 }
 
+/// The column of a grid still makes room for the content. The sizes are
+/// those of Chromium.
+#[test]
+fn a_maximum_height_narrows_a_grid_item_but_not_its_column() {
+    for (class, item, column) in [
+        ("aspect-square", 40.0, 50.0),
+        ("aspect-[0.5]", 20.0, 50.0),
+        ("w-fit aspect-square", 40.0, 50.0),
+        ("self-stretch aspect-square", 50.0, 50.0),
+        ("self-start aspect-square", 40.0, 40.0),
+        ("min-w-0 aspect-square", 40.0, 40.0),
+    ] {
+        let wide = view("w-[50pt] h-[10pt]", &[]);
+        let limited = view(&format!("max-h-[40pt] {class}"), &[wide]);
+        let next = view("w-[40pt] h-[10pt]", &[]);
+        for wrapper in ["grid", "grid h-[60pt]"] {
+            let wrapped = view(wrapper, std::slice::from_ref(&limited));
+            let laid = page(&view("flex w-[200pt]", &[wrapped, next.clone()]));
+            assert_eq!(size(&laid, CHILD).0, column, "{wrapper} > {class}");
+            let inner = format!("{CHILD}.children[0]");
+            assert_eq!(size(&laid, &inner), (item, 40.0), "{wrapper} > {class}");
+        }
+        let laid = page(&view(
+            "grid grid-cols-[auto_1fr] w-[200pt]",
+            &[limited, next],
+        ));
+        let next = laid.node("pages[0].children[0].children[1]");
+        let x = laid.tree.node(next).layout.location.x;
+        assert_eq!(x, column, "{class}");
+        assert_eq!(size(&laid, CHILD), (item, 40.0), "{class}");
+    }
+}
+
 /// Every wrapper is as wide as the box in it, so the next box starts after
 /// it, as in Chromium.
 #[test]

@@ -9,20 +9,17 @@
 use super::*;
 
 impl BoxTree {
-    /// Whether the width of box `id` comes from its content and its height
-    /// is left automatic: with `w-fit`, or in a grid that is not told to
-    /// stretch it.
-    fn fits_its_content(&self, id: BoxId) -> bool {
+    /// Whether the maximum height narrows box `id` below its content: one
+    /// with `w-fit` and without a height of its own. Grids narrow their
+    /// items themselves.
+    fn is_narrowed_by_height(&self, id: BoxId) -> bool {
         let node = self.node(id);
-        let style = &node.style;
-        let parent = node.parent.map(|parent| &self.node(parent).style);
-        style.size.height.is_auto()
-            && match parent {
-                Some(grid) if grid.display == Display::Grid && !node.is_out_of_flow() => {
-                    style.stretches_by_default(grid)
-                }
-                _ => style.size.width.is_content(),
-            }
+        let in_grid = || {
+            let parent = node.parent.map(|parent| self.node(parent).style.display);
+            parent == Some(Display::Grid) && !node.is_out_of_flow()
+        };
+        let size = node.style.size;
+        size.width.is_content() && size.height.is_auto() && !in_grid()
     }
 
     /// Fills in the dimensions of `frame` that follow from the box's aspect
@@ -44,10 +41,7 @@ impl BoxTree {
                         ..LayoutInput::intrinsic(input.parent_size, AvailableSpace::MinContent)
                     };
                     let content = self.compute_child_layout(id, query).size.width;
-                    if self.fits_its_content(id) {
-                        // The maximum height limits the width of such a box,
-                        // but not that of boxes which are stretched or have
-                        // a height of their own.
+                    if self.is_narrowed_by_height(id) {
                         let limit = f32::INFINITY;
                         content.min(frame.style.transfer_height_limits(limit, input.parent_size))
                     } else {
