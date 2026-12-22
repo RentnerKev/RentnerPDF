@@ -1,5 +1,11 @@
 import { expect, type Page, type Request, test } from '@playwright/test'
-import { choose, pdfFromObjects, stream } from './viewer-helpers.ts'
+import {
+    button,
+    choose,
+    download,
+    pdfFromObjects,
+    stream,
+} from './viewer-helpers.ts'
 
 const pageCanvas = (page: Page, number: number) =>
     page.getByRole('img', { name: `Page ${number}`, exact: true })
@@ -237,6 +243,48 @@ test('loads the image decoders and the writer once a PDF needs them', async ({
     expect(saved[0]).toBeGreaterThan(scan.length)
     expect(saved[1]).toBe(saved[0])
     expect(modules).toEqual(['images', 'writer'])
+})
+
+test('saves changes when the writer can no longer be loaded', async ({
+    page,
+}) => {
+    const writer = /\/rentnerpdf_viewer_writer-[\w-]+\.wasm$/
+    const form = pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>',
+        '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Annots [4 0 R] >>',
+        '<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /Rect [20 100 180 130] /T (contact) /TU (Contact) /V (Before) >>',
+    ])
+    // The field of a form is enough for the module to load, and so is the
+    // first comment on a page without one.
+    await openSourceFixture(page)
+    const [loaded] = await Promise.all([
+        page.waitForResponse(writer),
+        choose(page, form),
+    ])
+    await loaded.finished()
+    await page.route(writer, (route) => route.abort())
+    await page.getByLabel('Contact').fill('After')
+    await choose(page, await download(page))
+    await expect(page.getByLabel('Contact')).toHaveValue('After')
+    await page.unroute(writer)
+
+    await openSourceFixture(page)
+    await choose(page, textPdf('Plain'))
+    await expect(pageCanvas(page, 1)).toBeInViewport()
+    await page.getByRole('region', { name: 'PDF pages' }).press('b')
+    await button(page, 'Comments').click()
+    const [added] = await Promise.all([
+        page.waitForResponse(writer),
+        (async () => {
+            await button(page, 'Add a comment').click()
+            // The layer for the comment lies above the canvas.
+            await pageCanvas(page, 1).click({ force: true })
+        })(),
+    ])
+    await added.finished()
+    await page.route(writer, (route) => route.abort())
+    expect((await download(page)).toString('latin1')).toContain('/Text')
 })
 
 /** A PDF with one page of Helvetica text. */

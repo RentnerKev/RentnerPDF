@@ -9,7 +9,7 @@ import type {
     ViewerResponse,
 } from '../../viewer/Types/protocol.ts'
 import { fixture, notoSans } from '../fixtures.ts'
-import { imageFile, jbig2Dots, shownImages } from './image-file.ts'
+import { imageFile, jbig2Dots, maskFile, shownImages } from './image-file.ts'
 
 interface Scope {
     addEventListener: unknown
@@ -398,8 +398,24 @@ describe('the files next to the worker', () => {
                 failure('offline: wasm/pkg/rentnerpdf_viewer_writer.wasm'),
             )
         })
-        const filled = await send(request)
-        if (filled.type !== 'exported') throw new Error('not exported')
+        // The page can have the module already.
+        const writer = compiled('rentnerpdf_viewer_writer.wasm')
+        await offline(async () => {
+            expect(await send({ ...request, writer })).toMatchObject({
+                type: 'exported',
+            })
+        })
+        expect(await send({ ...request, writer: {} })).toMatchObject(
+            failure('Invalid cached PDF viewer module'),
+        )
+        // Or it asks the worker to load it before there is something to save.
+        deliver({ data: { type: 'prepare', writer: true } })
+        await Bun.sleep(0)
+        let filled: ViewerResponse | undefined
+        await offline(async () => {
+            filled = await send(request)
+        })
+        if (filled?.type !== 'exported') throw new Error('not exported')
         expect(filled.pdf.type).toBe('application/pdf')
         // The document on screen keeps its values.
         expect(await send({ type: 'content', index: 0 })).toEqual(page)
@@ -426,6 +442,35 @@ describe('the files next to the worker', () => {
         expect(
             await fill({ name: 1 } as unknown as Record<string, string>),
         ).toMatchObject(failure('Expected a PDF form string'))
+    })
+
+    // Before the next test, which loads the decoders for good.
+    test('leave no frame in memory when a mask cannot be decoded', async () => {
+        // The exports of the reader that this test opens.
+        const { Instance } = WebAssembly
+        let reader: Record<string, () => number> = {}
+        WebAssembly.Instance = class extends Instance {
+            constructor(...options: ConstructorParameters<typeof Instance>) {
+                super(...options)
+                reader = this.exports as typeof reader
+            }
+        }
+        try {
+            await openFile(maskFile(), {
+                cachedModule: compiled('rentnerpdf_viewer.wasm'),
+            })
+        } finally {
+            WebAssembly.Instance = Instance
+        }
+        await offline(async () => {
+            expect(
+                await send({ type: 'render', index: 0, scale: 1 }),
+            ).toMatchObject({
+                type: 'failed',
+                error: { rentnerpdf: { code: 'INCOMPLETE_RENDER' } },
+            })
+        })
+        expect(reader.rpdf_viewer_frame_ptr?.()).toBe(0)
     })
 
     test('decode the JPEG 2000 and JBIG2 images of a page', async () => {

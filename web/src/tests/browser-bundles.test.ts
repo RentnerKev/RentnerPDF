@@ -39,10 +39,11 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // language. The language tag is checked once (#426): +2,980 B, 127,230 bytes.
 // The German texts are in no bundle that does not import them.
 // The viewer takes over the worker and the first response that
-// `preloadPdfViewer()` holds: +409 B for openPdf, 47,764 bytes, and +464 B
-// for PdfViewer, 127,694 bytes.
-const viewerCoreBudget = 46 * 1024 + 768
-const viewerBudget = 124 * 1024 + 768
+// `preloadPdfViewer()` holds, and loads the module that writes changes before
+// somebody saves them: +1,016 B for openPdf, 48,371 bytes, and +1,101 B for
+// PdfViewer, 128,331 bytes.
+const viewerCoreBudget = 47 * 1024 + 512
+const viewerBudget = 125 * 1024 + 512
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -51,8 +52,9 @@ const viewerBudget = 124 * 1024 + 768
 // 92,435 bytes).
 // 1.3.3: the shared parts have the keys of their texts, and the shared code
 // for the language merges it and checks its tag (#426): +1,452 B, 93,887
-// bytes.
-const livePreviewBudget = 91 * 1024 + 768
+// bytes. The documents and comments it shares with the viewer announce changes
+// to save: +226 B, 94,113 bytes.
+const livePreviewBudget = 92 * 1024 + 256
 
 const selections = [
     {
@@ -374,6 +376,8 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
             "viewer/startup.js: '../wasm/pkg/rentnerpdf_viewer.js'",
             // The page compiles the engine while the worker script loads.
             "viewer/startup.js: '../wasm/pkg/rentnerpdf_viewer.wasm'",
+            // And the writer, once there can be something to save.
+            "viewer/startup.js: '../wasm/pkg/rentnerpdf_viewer_writer.wasm'",
             // The invoice tab reads the XML of a PDF on demand.
             "viewer/client.js: '../wasm/pkg/rentnerpdf_invoice.wasm'",
             "viewer/worker.js: './rentnerpdf_viewer.wasm'",

@@ -155,10 +155,16 @@ export interface OpenPdfOptions {
 }
 
 /** The options of the viewer that decide what it loads first. */
-export type PreloadPdfViewerOptions = Pick<
+export interface PreloadPdfViewerOptions extends Pick<
     OpenPdfOptions,
     'assetBaseUrl' | 'rangeRequests'
->
+> {
+    /**
+     * Drops the PDF that waits for a viewer, for example because the user has
+     * signed out. It has no effect on a viewer that has taken the PDF over.
+     */
+    readonly signal?: AbortSignal
+}
 
 export interface PdfPageOptions {
     /** Aborts this request, including an in-flight rasterization. */

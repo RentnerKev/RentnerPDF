@@ -2038,10 +2038,11 @@ With a router, call it in the loader of the route, such as `loader: () => preloa
 - `PdfViewer` and `openPdf()` take over what has arrived if they open the same URL with the same `assetBaseUrl` and `rangeRequests`, which `preloadPdfViewer(url, { … })` accepts as well. Without a URL, it prepares the viewer for any PDF.
 - It returns at once and never fails: the viewer loads again what is missing and reports the error. On a server, it does nothing.
 - One worker and the start of one PDF wait for a viewer, for up to 30 seconds. The engine stays for the lifetime of the page.
+- The viewer shows the PDF as the server sent it to the call. If the user can sign out or change the account without loading a new page, pass a `signal` and abort it then: it drops the PDF that waits, and the next viewer sends its own request.
 - It adds about 7 KB (minified) to the bundle that calls it, not the viewer. `@rentnerkev/pdf/viewer/core` exports it too.
 - `{ document }` sources use another engine, which it does not load.
 
-The viewer loads two parts of the engine only when a PDF needs them: the decoders for JPEG 2000 and JBIG2 images, which some scanners write, about 0.1 MB, and the writer for the first file saved with form values, highlights or comments, about 0.3 MB. Apps with an `assetBaseUrl` serve them with the other files in `dist/wasm/pkg/` ([browser assets](#browser-assets)).
+The viewer loads two parts of the engine only when a PDF needs them: the decoders for JPEG 2000 and JBIG2 images, which some scanners write, about 0.1 MB, and the writer for form values, highlights and comments, about 0.3 MB. The writer loads once a page with form fields is on screen or the first highlight or comment is added, so it is there when the user saves. Apps with an `assetBaseUrl` serve both with the other files in `dist/wasm/pkg/` ([browser assets](#browser-assets)). Keep the files available, and the token of a signed `assetBaseUrl` valid, for as long as a viewer can be open: it also loads fonts on demand. A page whose images need a missing decoder fails with `INCOMPLETE_RENDER`; a new `assetBaseUrl` opens the PDF again.
 
 #### Text in form fields
 

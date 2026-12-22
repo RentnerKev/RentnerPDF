@@ -10,14 +10,14 @@ declare const Worker: new (
 ) => ViewerWorker
 declare const WebAssembly: { Module: new (bytes: Uint8Array) => object }
 
-// Bound the cache to one module per input kind. Each worker still owns
+// Bound the cache to one module per kind. Each worker still owns
 // its own instance, document bytes and frames.
 type Cached = { base: string | undefined; module: object }
-type InputKind = 'pdf' | 'layout'
-const compiled: { [kind in InputKind]?: Cached } = {}
+type ModuleKind = 'pdf' | 'layout' | 'writer'
+const compiled: { [kind in ModuleKind]?: Cached } = {}
 
 export function cachedModule(
-    kind: InputKind,
+    kind: ModuleKind,
     base: string | undefined,
 ): object | undefined {
     const entry = compiled[kind]
@@ -25,7 +25,7 @@ export function cachedModule(
 }
 
 export function keepModule(
-    kind: InputKind,
+    kind: ModuleKind,
     base: string | undefined,
     module: object,
 ): void {
@@ -37,12 +37,16 @@ export function keepModule(
 // page that cannot compile it: a failed download or a server without the
 // application/wasm type. Its worker compiles the engine and applies its own
 // checks and policy.
-const compiling = new Map<string | undefined, Promise<void> | null>()
+type Compilations = Map<string | undefined, Promise<void> | null>
+const compiling: Record<'pdf' | 'writer', Compilations> = {
+    pdf: new Map(),
+    writer: new Map(),
+}
 
 /** The compilation of the PDF engine on this page, if there is one. */
 export const pageCompilation = (
     base: string | undefined,
-): Promise<void> | null | undefined => compiling.get(base)
+): Promise<void> | null | undefined => compiling.pdf.get(base)
 
 // A page under a policy without 'wasm-unsafe-eval' may not compile
 // WebAssembly, and Firefox cannot pass it a compiled module either: the reply
@@ -61,20 +65,31 @@ export function mayCompile(): boolean {
     return pageCompiles
 }
 
-function viewerWasmUrl(base: string | undefined): URL {
-    if (base !== undefined)
-        return assetUrl('wasm/pkg/rentnerpdf_viewer.wasm', base)
-    return new URL('../wasm/pkg/rentnerpdf_viewer.wasm', import.meta.url)
+function moduleUrl(kind: 'pdf' | 'writer', base: string | undefined): URL {
+    if (kind === 'writer')
+        return base === undefined
+            ? new URL(
+                  '../wasm/pkg/rentnerpdf_viewer_writer.wasm',
+                  import.meta.url,
+              )
+            : assetUrl('wasm/pkg/rentnerpdf_viewer_writer.wasm', base)
+    return base === undefined
+        ? new URL('../wasm/pkg/rentnerpdf_viewer.wasm', import.meta.url)
+        : assetUrl('wasm/pkg/rentnerpdf_viewer.wasm', base)
 }
 
-function compileOnPage(base: string | undefined): boolean {
+function compileOnPage(
+    kind: 'pdf' | 'writer',
+    base: string | undefined,
+): boolean {
     const page = globalThis as {
         readonly document?: unknown
         readonly WebAssembly?: {
             compileStreaming?(source: unknown): Promise<object>
         }
     }
-    const entry = compiling.get(base)
+    const started = compiling[kind]
+    const entry = started.get(base)
     if (
         entry === null ||
         page.document === undefined ||
@@ -83,11 +98,13 @@ function compileOnPage(base: string | undefined): boolean {
     )
         return false
     if (entry === undefined)
-        compiling.set(
+        started.set(
             base,
-            page.WebAssembly.compileStreaming(fetch(viewerWasmUrl(base))).then(
-                (module) => keepModule('pdf', base, module),
-                () => void compiling.set(base, null),
+            page.WebAssembly.compileStreaming(
+                fetch(moduleUrl(kind, base)),
+            ).then(
+                (module) => keepModule(kind, base, module),
+                () => void started.set(base, null),
             ),
         )
     return true
@@ -106,18 +123,18 @@ export function createWorker(base: string | undefined): ViewerWorker {
     )
 }
 
-/** Loads the engine for `worker` while its input is on the way. */
+/** Loads the engine for `worker` before it is needed. */
 export function prepareEngine(
-    worker: ViewerWorker,
-    kind: InputKind,
+    worker: ViewerWorker | undefined,
+    kind: ModuleKind,
     base: string | undefined,
 ): void {
     if (cachedModule(kind, base)) return
-    if (kind === 'pdf' && compileOnPage(base)) return
-    worker.postMessage(
-        kind === 'layout'
-            ? { type: 'prepare', layout: true }
-            : { type: 'prepare' },
+    if (kind !== 'layout' && compileOnPage(kind, base)) return
+    worker?.postMessage(
+        kind === 'pdf'
+            ? { type: 'prepare' }
+            : { type: 'prepare', [kind]: true },
         [],
     )
 }

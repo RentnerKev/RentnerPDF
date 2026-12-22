@@ -328,7 +328,7 @@ function write(viewer: ModuleExports, bytes: Uint8Array): void {
 }
 
 function viewerModule(
-    name: 'pdf' | 'layout',
+    name: 'pdf' | 'layout' | 'writer',
     cachedModule?: object,
 ): Promise<object> {
     // The owner can return the module this worker compiled. Never interpret
@@ -469,24 +469,18 @@ function emitOpened(
     return viewer
 }
 
-function readFrame(viewer: ViewerExports): PdfPageFrame {
-    try {
-        const width = viewer.rpdf_viewer_frame_width()
-        const height = viewer.rpdf_viewer_frame_height()
-        const ptr = viewer.rpdf_viewer_frame_ptr() >>> 0
-        if (!ptr || !width || !height)
-            throw new Error('Missing PDF viewer frame')
-        // The WASM memory is not transferable. Copy the frame once, then
-        // release it before the worker takes the next request.
-        const pixels = new Uint8ClampedArray(
-            viewer.memory.buffer,
-            ptr,
-            width * height * 4,
-        )
-        return { width, height, rgba: pixels.slice() }
-    } finally {
-        viewer.rpdf_viewer_release_frame()
-    }
+function copyFrame(viewer: ViewerExports): PdfPageFrame {
+    const width = viewer.rpdf_viewer_frame_width()
+    const height = viewer.rpdf_viewer_frame_height()
+    const ptr = viewer.rpdf_viewer_frame_ptr() >>> 0
+    if (!ptr || !width || !height) throw new Error('Missing PDF viewer frame')
+    // The WASM memory is not transferable.
+    const pixels = new Uint8ClampedArray(
+        viewer.memory.buffer,
+        ptr,
+        width * height * 4,
+    )
+    return { width, height, rgba: pixels.slice() }
 }
 
 function readContent<T>(
@@ -586,10 +580,11 @@ async function loadFormFont(): Promise<Uint8Array> {
 async function fill(
     pdf: Blob,
     { values = {}, fonts = [], annotations }: ViewerFileRequest,
+    cachedWriter?: object,
 ): Promise<Blob> {
     const edits = encodeEdits(values)
     const [compiled, bytes] = await Promise.all([
-        prepareModule('writer'),
+        viewerModule('writer', cachedWriter),
         readBlob(pdf),
     ])
     const writer = instantiate<WriterExports>(compiled)
@@ -800,6 +795,10 @@ function needsData(reader: ViewerExports, status: number): boolean {
 async function answer(request: ViewerRequest): Promise<void> {
     switch (request.type) {
         case 'prepare':
+            if (request.writer === true) {
+                await prepareModule('writer').catch(() => undefined)
+                return
+            }
             // Compilation (and font warmup for layouts) overlaps input loading.
             // Only 'open' replies to the owner, including on speculative failure.
             await Promise.all([
@@ -862,7 +861,7 @@ async function answer(request: ViewerRequest): Promise<void> {
         }
         case 'fill': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            const filled = await fill(request.pdf, request)
+            const filled = await fill(request.pdf, request, request.writer)
             post({
                 type: 'exported',
                 pdf: await writeParts(filled, request.parts),
@@ -871,12 +870,12 @@ async function answer(request: ViewerRequest): Promise<void> {
         }
         case 'export': {
             if (!viewer) throw new Error('PDF viewer has no open document')
-            const { source, annotations, parts } = request
+            const { source, annotations, parts, writer } = request
             let pdf =
                 'layout' in source
                     ? await exportLayout(source.layout)
                     : source.pdf
-            if (annotations) pdf = await fill(pdf, { annotations })
+            if (annotations) pdf = await fill(pdf, { annotations }, writer)
             post({ type: 'exported', pdf: await writeParts(pdf, parts) })
             return
         }
@@ -896,15 +895,22 @@ async function answer(request: ViewerRequest): Promise<void> {
                           scale,
                       )
                     : reader.rpdf_viewer_render(index, scale)
-            // Earlier pages and text requests may already name the fonts.
-            await supplyStandardFonts(reader)
-            let status = draw()
-            if (await supplyImageModule()) status = draw()
-            if (status === 0 && (await supplyStandardFonts(reader)))
-                status = draw()
-            if (needsData(reader, status)) return
-            const frame = readFrame(reader)
-            post({ type: 'rendered', frame }, [frame.rgba.buffer])
+            try {
+                // Earlier pages and text requests may already name the fonts.
+                await supplyStandardFonts(reader)
+                let status = draw()
+                if (await supplyImageModule()) status = draw()
+                if (status === 0 && (await supplyStandardFonts(reader)))
+                    status = draw()
+                if (needsData(reader, status)) return
+                const frame = copyFrame(reader)
+                post({ type: 'rendered', frame }, [frame.rgba.buffer])
+            } finally {
+                // Before the next request, also when the page fails after its
+                // first drawing: one whose mask lacks the image module has a
+                // frame already.
+                reader.rpdf_viewer_release_frame()
+            }
             return
         }
         default:

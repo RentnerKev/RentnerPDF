@@ -7,6 +7,10 @@ import {
     type RefObject,
 } from 'react'
 import type { PdfAnnotation, PdfViewerDocument } from '../../viewer/core.ts'
+import {
+    prepareWriter,
+    type InternalViewerDocument,
+} from '../../viewer/document.ts'
 import type {
     ViewerAnnotationTools,
     ViewerPageNavigation,
@@ -120,6 +124,8 @@ export function useViewerAnnotations(
                 id: nextId.current++,
                 annotation: Object.freeze(annotation),
             }))
+            const pdf: InternalViewerDocument | undefined = latest.current.pdf
+            pdf?.[prepareWriter]?.()
             change(sortAnnotations([...latest.current.items, ...added]))
             return added
         },

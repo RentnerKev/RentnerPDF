@@ -275,7 +275,18 @@ class ViewerClient {
         const reply = await this.#run({ type: 'content', index })
         if (reply.type !== 'content')
             throw new Error('Expected PDF page content')
+        if (reply.content.fields?.some(({ readOnly }) => !readOnly))
+            this.prepareWriter()
         return reply.content
+    }
+
+    /**
+     * Loads the writer once there can be something to save. Its URL may stop
+     * working while somebody fills in a form: the token of a signed URL
+     * expires, or a new release of the app replaces the file.
+     */
+    prepareWriter(): void {
+        if (!this.encrypted) prepareEngine(this.#worker, 'writer', this.#base)
     }
 
     async outline(): Promise<readonly PdfOutlineItem[]> {
@@ -348,6 +359,9 @@ class ViewerClient {
                 )
         } else if (hasEdits)
             throw new Error('Cannot modify forms on a direct layout')
+        const writer = isChanged
+            ? cachedModule('writer', this.#base)
+            : undefined
         const reply = await this.#run(
             isChanged && 'pdf' in source
                 ? {
@@ -357,8 +371,9 @@ class ViewerClient {
                       fonts,
                       annotations,
                       parts,
+                      writer,
                   }
-                : { type: 'export', source, annotations, parts },
+                : { type: 'export', source, annotations, parts, writer },
             partial,
         )
         return exportedPdf(reply)

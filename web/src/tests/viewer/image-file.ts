@@ -23,17 +23,10 @@ const image = (size: number, filter: string) =>
  * in the lower left corner, the JBIG2 image has one point per pixel at
  * (60, 60).
  */
-export function imageFile(): Uint8Array<ArrayBuffer> {
-    const content = latin1.encode(
+export const imageFile = (): Uint8Array<ArrayBuffer> =>
+    imagePage(
         'q 40 0 0 40 0 0 cm /Jpx Do Q q 32 0 0 32 60 60 cm /Jbig Do Q',
-    )
-    const objects: readonly (readonly [string, Uint8Array?])[] = [
-        ['/Type /Catalog /Pages 2 0 R'],
-        ['/Type /Pages /Count 1 /Kids [3 0 R]'],
-        [
-            '/Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R /Resources << /XObject << /Jpx 5 0 R /Jbig 6 0 R >> >>',
-        ],
-        ['', content],
+        '/Jpx 5 0 R /Jbig 6 0 R',
         [image(8, '/BitsPerComponent 8 /Filter /JPXDecode'), jpeg2000],
         [
             image(
@@ -43,6 +36,36 @@ export function imageFile(): Uint8Array<ArrayBuffer> {
             jbig2,
         ],
         ['', globals],
+    )
+
+/**
+ * A black image whose transparency is a JPEG 2000 image. The page appears
+ * without the decoder too, but looks wrong.
+ */
+export const maskFile = (): Uint8Array<ArrayBuffer> =>
+    imagePage(
+        'q 40 0 0 40 0 0 cm /Black Do Q',
+        '/Black 5 0 R',
+        [image(1, '/BitsPerComponent 8 /SMask 6 0 R'), new Uint8Array(1)],
+        [image(8, '/BitsPerComponent 8 /Filter /JPXDecode'), jpeg2000],
+    )
+
+type PdfObject = readonly [dictionary: string, stream?: Uint8Array]
+
+/** One page of 100 × 100 points; the first of `images` is object 5. */
+function imagePage(
+    content: string,
+    names: string,
+    ...images: readonly PdfObject[]
+): Uint8Array<ArrayBuffer> {
+    const objects: readonly PdfObject[] = [
+        ['/Type /Catalog /Pages 2 0 R'],
+        ['/Type /Pages /Count 1 /Kids [3 0 R]'],
+        [
+            `/Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R /Resources << /XObject << ${names} >> >>`,
+        ],
+        ['', latin1.encode(content)],
+        ...images,
     ]
     const parts: Uint8Array[] = []
     let length = 0

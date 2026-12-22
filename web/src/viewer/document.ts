@@ -24,6 +24,9 @@ export const paintPageView = Symbol('rentnerpdf.paintPageView')
 /** Closes a document that a newer one replaces, after its exports. */
 export const retireDocument = Symbol('rentnerpdf.retireDocument')
 
+/** Loads what saves annotations, once there are some. */
+export const prepareWriter = Symbol('rentnerpdf.prepareWriter')
+
 /** How the invoice tab reads the XML of the document. */
 export const invoiceReader = Symbol('rentnerpdf.invoiceReader')
 
@@ -104,6 +107,7 @@ export type InternalViewerDocument = PdfViewerDocument & {
         options: RenderPageOptions,
     ) => Promise<boolean>
     readonly [retireDocument]?: () => void
+    readonly [prepareWriter]?: () => void
     readonly [invoiceReader]?: ViewerInvoiceReader
 }
 
@@ -123,6 +127,7 @@ interface PageRenderer {
         validate?: boolean,
     ): Promise<string>
     file(request: ViewerFileRequest): Promise<Blob>
+    prepareWriter(): void
     interrupt(): void
     close(): void
 }
@@ -514,6 +519,9 @@ export function createDocument(
         [retireDocument]() {
             isRetired = true
             if (exports === 0) doc.close()
+        },
+        [prepareWriter]() {
+            if (!closed) renderer.prepareWriter()
         },
         close() {
             if (closed) return

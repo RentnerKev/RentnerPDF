@@ -165,27 +165,29 @@ async function downloadPdf(
     // first bytes decide what the file is either way.
     const early = !isXml || url.pathname.toLowerCase().endsWith('.pdf')
     if (early) prepare?.('pdf')
-    let xml = false
-    const recognize =
-        isXml &&
-        (async (head: Blob) => {
-            xml = await isXml(head)
-            if (!xml && !early) prepare?.('pdf')
-        })
-    try {
-        const useRanges = !!onRanges && url.protocol !== 'blob:'
-        let response =
-            (await takeResponse(url.href, useRanges, signal)) ??
-            (await (useRanges
-                ? fetch(url.href, { signal, ...firstRange }).catch(
-                      (error: unknown) => {
-                          throwIfAborted(signal)
-                          if (error instanceof TypeError)
-                              return fetch(url.href, { signal })
-                          throw error
-                      },
-                  )
-                : fetch(url.href, { signal })))
+    const useRanges = !!onRanges && url.protocol !== 'blob:'
+    const request = () =>
+        useRanges
+            ? fetch(url.href, { signal, ...firstRange }).catch(
+                  (error: unknown) => {
+                      throwIfAborted(signal)
+                      if (error instanceof TypeError)
+                          return fetch(url.href, { signal })
+                      throw error
+                  },
+              )
+            : fetch(url.href, { signal })
+    const read = async (
+        first: Response,
+    ): Promise<ViewerInput | ViewerXmlInput> => {
+        let response = first
+        let xml = false
+        const recognize =
+            isXml &&
+            (async (head: Blob) => {
+                xml = await isXml(head)
+                if (!xml && !early) prepare?.('pdf')
+            })
         if (useRanges && (response.status === 206 || response.status === 416)) {
             const range = contentRange(response)
             if (range && range.total > maxPdfBytes) {
@@ -218,9 +220,9 @@ async function downloadPdf(
                         readPdf,
                         (loaded, total) => onProgress?.({ loaded, total }),
                     )
-                    const first = await ranges.start(signal)
+                    const pdf = await ranges.start(signal)
                     if (!ranges.complete) onRanges(ranges)
-                    return { pdf: first }
+                    return { pdf }
                 }
                 // XML has no parts to load on demand: read all of it.
             } else if (response.body) cancelDownload(response.body)
@@ -235,6 +237,19 @@ async function downloadPdf(
             await readPdf(response, signal, undefined, onProgress, recognize),
             isXml,
         )
+    }
+    try {
+        const preloaded = await takeResponse(url.href, useRanges, signal)
+        if (preloaded)
+            try {
+                return await read(preloaded)
+            } catch (error) {
+                // The connection can break while the response waits. Only the
+                // request of the viewer itself reports that.
+                if (error instanceof RentnerPdfError) throw error
+            }
+        throwIfAborted(signal)
+        return await read(await request())
     } catch (error) {
         throwIfAborted(signal)
         if (error instanceof RentnerPdfError) throw error

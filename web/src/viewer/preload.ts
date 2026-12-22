@@ -23,6 +23,8 @@ interface HeldDownload {
     readonly controller: AbortController
     /** Without a value, the viewer sends its own request. */
     readonly response: Promise<Response | undefined>
+    /** Ends the wait for the signals of the calls. */
+    readonly cleanups: (() => void)[]
 }
 let heldWorker: HeldWorker | undefined
 let heldDownload: HeldDownload | undefined
@@ -33,10 +35,17 @@ function dropWorker(): void {
     heldWorker = undefined
 }
 
-function dropDownload(): void {
-    clearTimeout(heldDownload?.timer)
-    heldDownload?.controller.abort()
+/** The download no longer waits here: nothing drops it any more. */
+function releaseDownload(): HeldDownload | undefined {
+    const held = heldDownload
     heldDownload = undefined
+    clearTimeout(held?.timer)
+    for (const cleanup of held?.cleanups ?? []) cleanup()
+    return held
+}
+
+function dropDownload(): void {
+    releaseDownload()?.controller.abort()
 }
 
 function holdWorker(base: string | undefined): void {
@@ -77,22 +86,30 @@ async function request(
     return undefined
 }
 
-function holdDownload(source: string | URL, ranged: boolean): void {
+function holdDownload(
+    source: string | URL,
+    ranged: boolean,
+    signal: AbortSignal | undefined,
+): void {
+    if (signal?.aborted) return
     const { document } = globalThis as {
         readonly document?: { readonly baseURI: string }
     }
     const url = new URL(source, document?.baseURI)
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return
-    if (heldDownload?.url === url.href && heldDownload.ranged === ranged) return
-    dropDownload()
-    const controller = new AbortController()
-    heldDownload = {
-        timer: setTimeout(dropDownload, keepMs),
-        url: url.href,
-        ranged,
-        controller,
-        response: request(url.href, ranged, controller.signal),
+    if (heldDownload?.url !== url.href || heldDownload.ranged !== ranged) {
+        dropDownload()
+        const controller = new AbortController()
+        heldDownload = {
+            timer: setTimeout(dropDownload, keepMs),
+            url: url.href,
+            ranged,
+            controller,
+            response: request(url.href, ranged, controller.signal),
+            cleanups: [],
+        }
     }
+    if (signal) heldDownload.cleanups.push(subscribeAbort(signal, dropDownload))
 }
 
 /** Hands over the worker that waits for a viewer with these files. */
@@ -112,9 +129,8 @@ export async function takeResponse(
 ): Promise<Response | undefined> {
     if (heldDownload?.url !== url || heldDownload.ranged !== ranged)
         return undefined
-    const { timer, controller, response } = heldDownload
-    heldDownload = undefined
-    clearTimeout(timer)
+    const { controller, response } = heldDownload
+    releaseDownload()
     const unsubscribe =
         signal && subscribeAbort(signal, () => controller.abort(signal.reason))
     try {
@@ -134,6 +150,9 @@ export async function takeResponse(
  * and reports the error. What no viewer uses within 30 seconds is dropped,
  * except for the engine. On a server, it does nothing.
  *
+ * The viewer shows the file as it was at the time of this call. Abort
+ * `signal` when that is no longer right, such as when the user signs out.
+ *
  * ```ts
  * import { preloadPdfViewer } from '@rentnerkev/pdf/viewer'
  *
@@ -142,12 +161,17 @@ export async function takeResponse(
  */
 export function preloadPdfViewer(
     source?: string | URL,
-    { assetBaseUrl, rangeRequests = true }: PreloadPdfViewerOptions = {},
+    {
+        assetBaseUrl,
+        rangeRequests = true,
+        signal,
+    }: PreloadPdfViewerOptions = {},
 ): void {
     if ((globalThis as { document?: unknown }).document === undefined) return
     try {
-        if (source !== undefined) holdDownload(source, rangeRequests)
-        holdWorker(resolveAssetBaseUrl(assetBaseUrl))
+        const base = resolveAssetBaseUrl(assetBaseUrl)
+        if (source !== undefined) holdDownload(source, rangeRequests, signal)
+        holdWorker(base)
     } catch {
         // For example an invalid URL, which the viewer reports.
     }
