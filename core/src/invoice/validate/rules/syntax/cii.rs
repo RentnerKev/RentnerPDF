@@ -3,19 +3,23 @@
 //! 466).
 //!
 //! In KoSIT's Schematron all of them form one pattern, so of the contexts
-//! that select an element only the first applies. Two contexts lose that
+//! that select an element only the first applies. Three contexts lose that
 //! way: the identifiers that CII-DT-001 to 007 check skip the rules for
-//! other identifiers, and the document type code takes the rules for every
-//! `ram:TypeCode`, so CII-DT-010 to 012 never apply and are left out.
+//! other identifiers, the document type code takes the rules for every
+//! `ram:TypeCode`, so CII-DT-010 to 012 never apply and are left out, and
+//! since 1.3.17 the additional documents of the header have warnings of
+//! their own (CII-SR-475 and 476), so CII-DT-015 to 030 check them for
+//! XRechnung only.
 
+use crate::invoice::cii::price_of_line;
 use crate::invoice::query::has_value;
 use crate::xml::Node;
 
 use super::Check::{Custom, Rules};
 use super::Kind::{Absent, AbsentUnless, AtMostOnce, ExactlyOnce, Required, Same};
-use super::Level::{Error, Warning, XRechnung};
+use super::Level::{Error, Since1_3_17, Warning, XRechnung};
 use super::Select::{Paths, Root, Suffix};
-use super::{Group, Run, attribute, has_text, is, nth};
+use super::{Check, Group, Level, Run, attribute, has_text, is, nth};
 
 /// The identifiers that CII-DT-001 to 007 check.
 const IDENTIFIERS: &str = concat!(
@@ -24,6 +28,57 @@ const IDENTIFIERS: &str = concat!(
     "AssociatedDocumentLineDocument/LineID ",
     "SpecifiedTradeProduct/SellerAssignedID",
 );
+
+const HEADER_ADDITIONAL: &str = "ApplicableHeaderTradeAgreement/AdditionalReferencedDocument";
+
+/// The checks of a referenced document (CII-DT-015 to 030).
+const fn referenced_document(level: Level) -> [Check; 5] {
+    [
+        Rules(
+            Absent,
+            level,
+            concat!(
+                "CII-DT-016 StatusCode ",
+                "CII-DT-017 CopyIndicator ",
+                "CII-DT-019 GlobalID ",
+                "CII-DT-020 RevisionID ",
+                "CII-DT-023 Information ",
+                "CII-DT-025 SectionName ",
+                "CII-DT-026 PreviousRevisionID ",
+                "CII-DT-028 EffectiveSpecifiedPeriod ",
+                "CII-DT-029 IssuerTradeParty ",
+                "CII-DT-030 AttachedSpecifiedBinaryFile",
+            ),
+        ),
+        Rules(
+            AbsentUnless(is_attachment),
+            level,
+            concat!(
+                "CII-DT-015 URIID ",
+                "CII-DT-021 Name ",
+                "CII-DT-022 AttachmentBinaryObject",
+            ),
+        ),
+        Rules(
+            AbsentUnless(is_typed_document),
+            level,
+            "CII-DT-018 TypeCode",
+        ),
+        Rules(
+            AbsentUnless(is_invoiced_object),
+            level,
+            "CII-DT-024 ReferenceTypeCode",
+        ),
+        Rules(
+            AbsentUnless(is_preceding_invoice),
+            level,
+            "CII-DT-027 FormattedIssueDateTime",
+        ),
+    ]
+}
+
+const REFERENCED_DOCUMENT: &[Check] = &referenced_document(Error);
+const ADDITIONAL_DOCUMENT: &[Check] = &referenced_document(XRechnung);
 
 pub(super) const GROUPS: &[Group] = &[
     Group::new(
@@ -83,21 +138,7 @@ pub(super) const GROUPS: &[Group] = &[
             "CII-SR-069 Description CII-SR-072 Value",
         )],
     ),
-    Group::new(
-        Paths("SpecifiedLineTradeAgreement"),
-        &[
-            Rules(
-                ExactlyOnce,
-                Error,
-                "CII-SR-439 NetPriceProductTradePrice/ChargeAmount",
-            ),
-            Rules(
-                AtMostOnce,
-                Error,
-                "CII-SR-441 NetPriceProductTradePrice/ChargeAmount",
-            ),
-        ],
-    ),
+    Group::new(Paths("SpecifiedLineTradeAgreement"), &[Custom(net_price)]),
     Group::new(
         Paths("SpecifiedLineTradeSettlement"),
         &[Rules(
@@ -113,12 +154,9 @@ pub(super) const GROUPS: &[Group] = &[
             Rules(
                 AtMostOnce,
                 Error,
-                concat!(
-                    "CII-SR-471 RateApplicablePercent ",
-                    "CII-SR-472 CategoryTradeTax ",
-                    "CII-SR-473 ActualAmount",
-                ),
+                "CII-SR-472 CategoryTradeTax CII-SR-473 ActualAmount",
             ),
+            Rules(AtMostOnce, XRechnung, "CII-SR-471 RateApplicablePercent"),
         ],
     ),
     Group::new(
@@ -159,13 +197,23 @@ pub(super) const GROUPS: &[Group] = &[
     Group::new(
         Paths("ApplicableHeaderTradeSettlement"),
         &[
-            // CII-SR-469 counts across the document; the header occurs once.
+            // CII-SR-469, 495 and 496 count across the document; the header
+            // occurs once.
             Rules(
                 AtMostOnce,
                 Error,
                 concat!(
                     "CII-SR-461 ApplicableTradeTax/TaxPointDate ",
                     "CII-SR-469 PaymentReference",
+                ),
+            ),
+            Rules(
+                AtMostOnce,
+                Since1_3_17,
+                concat!(
+                    "CII-SR-495 SpecifiedTradeSettlementPaymentMeans/ApplicableTradeSettlementFinancialCard ",
+                    "CII-SR-496 SpecifiedTradeSettlementPaymentMeans/PayerPartyDebtorFinancialAccount ",
+                    "CII-SR-497 SpecifiedTradePaymentTerms/DirectDebitMandateID",
                 ),
             ),
             Rules(
@@ -257,50 +305,19 @@ pub(super) const GROUPS: &[Group] = &[
             ),
         )],
     ),
-    Group::new(
+    Group::when(
         Suffix("ram:ReferencedDocument"),
-        &[
-            Rules(
-                Absent,
-                Error,
-                concat!(
-                    "CII-DT-016 StatusCode ",
-                    "CII-DT-017 CopyIndicator ",
-                    "CII-DT-019 GlobalID ",
-                    "CII-DT-020 RevisionID ",
-                    "CII-DT-023 Information ",
-                    "CII-DT-025 SectionName ",
-                    "CII-DT-026 PreviousRevisionID ",
-                    "CII-DT-028 EffectiveSpecifiedPeriod ",
-                    "CII-DT-029 IssuerTradeParty ",
-                    "CII-DT-030 AttachedSpecifiedBinaryFile",
-                ),
-            ),
-            Rules(
-                AbsentUnless(is_attachment),
-                Error,
-                concat!(
-                    "CII-DT-015 URIID ",
-                    "CII-DT-021 Name ",
-                    "CII-DT-022 AttachmentBinaryObject",
-                ),
-            ),
-            Rules(
-                AbsentUnless(is_typed_document),
-                Error,
-                "CII-DT-018 TypeCode",
-            ),
-            Rules(
-                AbsentUnless(is_invoiced_object),
-                Error,
-                "CII-DT-024 ReferenceTypeCode",
-            ),
-            Rules(
-                AbsentUnless(is_preceding_invoice),
-                Error,
-                "CII-DT-027 FormattedIssueDateTime",
-            ),
-        ],
+        is_not_header_additional,
+        REFERENCED_DOCUMENT,
+    ),
+    Group::new(Paths(HEADER_ADDITIONAL), ADDITIONAL_DOCUMENT),
+    Group::new(
+        Paths("ApplicableHeaderTradeAgreement/AdditionalReferencedDocument/AttachmentBinaryObject"),
+        &[Rules(
+            Required,
+            Since1_3_17,
+            "CII-DT-105 @mimeCode CII-DT-106 @filename",
+        )],
     ),
     Group::when(
         Suffix("ram:Amount"),
@@ -426,6 +443,16 @@ pub(super) const GROUPS: &[Group] = &[
     Group::when(Paths("udt:DateTimeString"), has_format_102, &[Custom(date)]),
 ];
 
+/// CII-SR-439 and 441: a line has one amount of its net price.
+fn net_price(run: &mut Run<'_, '_, '_, '_>, agreement: Node<'_, '_>) {
+    let (element, path) = match price_of_line(Some(agreement), "ram:NetPriceProductTradePrice") {
+        Some(price) => (price, "ChargeAmount"),
+        None => (agreement, "NetPriceProductTradePrice/ChargeAmount"),
+    };
+    run.rule(ExactlyOnce, Error, "CII-SR-439", element, path);
+    run.rule(AtMostOnce, Error, "CII-SR-441", element, path);
+}
+
 /// CII-SR-470: a credit transfer needs the payee's account.
 fn credit_transfer(run: &mut Run<'_, '_, '_, '_>, means: Node<'_, '_>) {
     run.error(
@@ -497,6 +524,10 @@ fn date(run: &mut Run<'_, '_, '_, '_>, date: Node<'_, '_>) {
 
 fn is_other_identifier(element: Node<'_, '_>) -> bool {
     !Paths(IDENTIFIERS).matches(element)
+}
+
+fn is_not_header_additional(element: Node<'_, '_>) -> bool {
+    !Paths(HEADER_ADDITIONAL).matches(element)
 }
 
 fn is_not_tax_total(element: Node<'_, '_>) -> bool {

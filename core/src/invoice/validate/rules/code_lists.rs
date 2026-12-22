@@ -10,7 +10,7 @@ use super::Context;
 use crate::invoice::model::Syntax;
 use crate::invoice::validate::codes::{self, CodeList};
 use crate::invoice::validate::finding::{Findings, Severity};
-use crate::invoice::validate::scope::RuleSet;
+use crate::invoice::validate::scope::{Cen, RuleSet};
 use crate::xml::Node;
 
 const RSM: &str = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
@@ -126,25 +126,26 @@ enum Test {
 }
 
 impl Test {
-    fn accepts(self, value: &str) -> bool {
+    fn accepts(self, value: &str, cen: Cen) -> bool {
         let code = || value.trim_matches(SPACE);
         // normalize-space() leaves a space in a code with white space inside,
         // and no list has one.
         if !matches!(self, Self::Mime) && code().contains(SPACE) {
             return false;
         }
+        let contains = |list, code: &str| codes::contains(list, code, cen);
         match self {
-            Self::Code(list) => codes::contains(list, code()),
+            Self::Code(list) => contains(list, code()),
             Self::InvoiceType => {
                 code() == "81"
-                    || codes::contains(CodeList::DocumentType, code())
-                        && !codes::contains(CodeList::CreditNoteType, code())
+                    || contains(CodeList::DocumentType, code())
+                        && !contains(CodeList::CreditNoteType, code())
             }
             Self::PartyScheme { sepa } => {
-                codes::contains(CodeList::Icd, code()) || sepa && code() == "SEPA"
+                contains(CodeList::Icd, code()) || sepa && code() == "SEPA"
             }
-            Self::Exemption => codes::contains(CodeList::Vatex, &code().to_ascii_uppercase()),
-            Self::Mime => codes::contains(CodeList::Mime, value),
+            Self::Exemption => contains(CodeList::Vatex, &code().to_ascii_uppercase()),
+            Self::Mime => contains(CodeList::Mime, value),
         }
     }
 
@@ -565,6 +566,7 @@ fn ubl(node: Node<'_, '_>) -> Option<Check> {
 /// BR-CL-23 to warnings, its extension and its CVD variant some rules to
 /// information, which the validation does not report.
 struct Levels {
+    cen: Cen,
     xrechnung: bool,
     extension: bool,
     cvd: bool,
@@ -580,6 +582,7 @@ impl Levels {
             .map(|id| id.value.to_ascii_lowercase())
             .unwrap_or_default();
         Self {
+            cen: context.rules.cen(),
             xrechnung,
             extension: xrechnung && id.contains("kosit:extension:xrechnung"),
             cvd: xrechnung && id.contains("xrechnung:cvd"),
@@ -623,9 +626,10 @@ fn prefix(text: &str) -> &str {
 }
 
 /// True if `prefix` occurs in the country codes and EL written one after
-/// another between spaces. KoSIT looks the prefix of a UBL VAT identifier
-/// up so, which accepts a few prefixes that are no codes, such as a space
-/// before a first letter of a code or a single character of one.
+/// another between spaces. The artefacts 1.3.16 look the prefix of a UBL
+/// VAT identifier up so, which accepts a few prefixes that are no codes,
+/// such as a space before a first letter of a code or a single character of
+/// one.
 fn in_country_text(prefix: &str) -> bool {
     let codes = || codes::countries().chain([*b"EL"]);
     match *prefix.as_bytes() {
@@ -642,7 +646,9 @@ fn in_country_text(prefix: &str) -> bool {
 
 /// The VAT identifier that BR-CO-09 checks on an element, if it is one:
 /// in CII an identifier with the scheme VA of a tax registration, in UBL
-/// the company identifier of a party tax scheme of VAT.
+/// the company identifier of a party tax scheme of VAT. Without a company
+/// identifier the artefacts 1.3.17 report the prefix too; here only
+/// UBL-SR-53 reports that it is missing.
 fn vat_identifier<'a, 'input>(node: Node<'a, 'input>, syntax: Syntax) -> Option<Node<'a, 'input>> {
     if syntax == Syntax::Cii {
         let registration = node.parent().and_then(|parent| local(parent, RAM));
@@ -663,15 +669,17 @@ fn vat_identifier<'a, 'input>(node: Node<'a, 'input>, syntax: Syntax) -> Option<
     child(node, CBC, "CompanyID")
 }
 
-/// True if the VAT identifier starts with a country code or EL, as KoSIT
-/// tests it: in CII the first two characters must be a code, in UBL they
-/// must occur in the list (see [`in_country_text`]).
-fn has_country_prefix(identifier: &str, syntax: Syntax) -> bool {
+/// True if the VAT identifier starts with a country code or EL: its first
+/// two characters must be a code, but in UBL of the artefacts 1.3.16 only
+/// occur in the list (see [`in_country_text`]). The artefacts 1.3.17 lack
+/// EL by mistake: BR-CO-09 allows it for Greece, and so does this check.
+fn has_country_prefix(identifier: &str, syntax: Syntax, cen: Cen) -> bool {
     let prefix = prefix(identifier);
-    if syntax != Syntax::Cii {
+    if syntax != Syntax::Cii && cen == Cen::V1_3_16 {
         return in_country_text(prefix);
     }
-    prefix.chars().count() == 2 && (prefix == "EL" || codes::contains(CodeList::CiiCountry, prefix))
+    prefix.chars().count() == 2
+        && (prefix == "EL" || codes::contains(CodeList::CiiCountry, prefix, cen))
 }
 
 /// The subject code of a UBL note `#AAA#…`: three characters between its
@@ -685,12 +693,9 @@ fn note_subject(note: &str) -> Option<&str> {
 pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
     let levels = Levels::of(context);
     let syntax = context.invoice.syntax;
-    for node in context.root.descendants() {
+    for node in context.elements() {
         if findings.full() {
             return;
-        }
-        if !node.is_element() {
-            continue;
         }
         let check = if syntax == Syntax::Cii {
             cii(node)
@@ -702,7 +707,7 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
         }
         if let Some(identifier) = vat_identifier(node, syntax) {
             let value = identifier.own_text();
-            if !has_country_prefix(&value, syntax) {
+            if !has_country_prefix(&value, syntax, levels.cen) {
                 findings.push_at(
                     "BR-CO-09",
                     Severity::Error,
@@ -725,7 +730,7 @@ pub(super) fn check(context: &Context<'_, '_>, findings: &mut Findings<'_>) {
             let note = node.own_text();
             if let Some(code) = note_subject(&note)
                 && !code.contains(' ')
-                && !codes::contains(CodeList::UblTextSubject, code)
+                && !codes::contains(CodeList::UblTextSubject, code, levels.cen)
             {
                 findings.push_at(
                     NOTE_SUBJECT.id,
@@ -755,7 +760,7 @@ fn report(check: &Check, node: Node<'_, '_>, levels: &Levels, findings: &mut Fin
         },
         None => node.own_text(),
     };
-    if check.test.accepts(&value) {
+    if check.test.accepts(&value, levels.cen) {
         return;
     }
     let Some(severity) = levels.severity(check.rule.id) else {

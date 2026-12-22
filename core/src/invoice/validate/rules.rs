@@ -18,7 +18,7 @@ use super::super::model::{Amount, Invoice, Tax, Value};
 use super::decimal::Decimal;
 use super::finding::Findings;
 use super::scope::RuleSet;
-use super::structure::date_minutes;
+use super::structure::{date_minutes, is_newer};
 
 /// What the rules check.
 pub(super) struct Context<'a, 'input> {
@@ -26,6 +26,18 @@ pub(super) struct Context<'a, 'input> {
     /// The root element of the XML.
     pub(super) root: Node<'a, 'input>,
     pub(super) rules: RuleSet,
+    /// True when the structure left elements of newer CII versions out.
+    pub(super) has_newer_elements: bool,
+}
+
+impl<'a, 'input> Context<'a, 'input> {
+    /// Every element of the XML but those that the structure left out.
+    fn elements(&self) -> impl Iterator<Item = Node<'a, 'input>> {
+        let has_newer_elements = self.has_newer_elements;
+        self.root
+            .descendants()
+            .filter(move |node| node.is_element() && !(has_newer_elements && is_newer(*node)))
+    }
 }
 
 /// Checks the rules that apply to the invoice.

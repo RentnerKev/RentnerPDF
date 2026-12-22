@@ -16,55 +16,77 @@ import {
 } from './standards/tools.ts'
 import { writeOrCheck } from './unicode-data-generator.ts'
 
-const version = '2026-05-15'
+const source =
+    'https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974'
 
-/**
- * The code lists of EN 16931 of the European Commission (CC BY 4.0), the
- * release whose lists the CEN validation artefacts 1.3.16 of the pinned
- * KoSIT configuration use.
- */
-const codeLists: Tool = {
+/** A release of the code lists of EN 16931 of the European Commission. */
+const release = (version: string, sha256: string): Tool => ({
     name: 'EN 16931 code lists of the European Commission',
     version,
-    url: `https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974/digital-genericodes-${version}.zip`,
-    sha256: 'b10ac254517f3173311498e200829483cdca3c11f4d8046820c72e53ced0c926',
+    url: `${source}/digital-genericodes-${version}.zip`,
+    sha256,
     file: `digital-genericodes-${version}.zip`,
-}
+})
 
 /**
- * Codes that the CEN validation artefacts 1.3.16, which the pinned KoSIT
- * Validator runs, accept beyond the Commission's list. The validation
- * follows KoSIT, since the Standards workflow compares the two; newer lists
- * come with a later KoSIT update. A change that the list makes itself fails
- * the generation, so it is removed here.
+ * The lists of the CEN validation artefacts 1.3.17, which check every
+ * profile but XRechnung.
  */
-const additions: Readonly<Record<string, readonly string[]>> = {
+const current = release(
+    '2026-11-15',
+    '679f7bd6b4656b0dc5da2566b79449e0269e7e4fd01394136d0fbd5c11f5d796',
+)
+
+/**
+ * The lists of the CEN validation artefacts 1.3.16 of the pinned KoSIT
+ * configuration, which check XRechnung. They are generated as their
+ * differences from the current lists.
+ */
+const xrechnung = release(
+    '2026-05-15',
+    'b10ac254517f3173311498e200829483cdca3c11f4d8046820c72e53ced0c926',
+)
+
+type Codes = Readonly<Record<string, readonly string[]>>
+
+/**
+ * Codes that the artefacts of both versions accept beyond the Commission's
+ * list. The validation follows the artefacts, since the Standards workflow
+ * compares the two. A change that a list makes itself fails the
+ * generation, so it is removed here.
+ */
+const additions: Codes = {
     // B, "transferred (VAT)": the split payment of Italy.
     '5305': ['B'],
+}
+
+/** Codes that only the artefacts 1.3.16 accept beyond their list. */
+const xrechnungAdditions: Codes = {
+    ...additions,
     // The dobra of São Tomé and Príncipe before its redenomination.
     Currency: ['STD'],
-    // Electronic address schemes that the Commission withdrew since.
+    // Electronic address schemes that the Commission had withdrawn.
     EAS: ['0219', '0220'],
 }
 
-/** Codes of the Commission's list that the artefacts do not accept yet. */
-const removals: Readonly<Record<string, readonly string[]>> = {
+/** Codes of their list that the artefacts 1.3.16 do not accept. */
+const xrechnungRemovals: Codes = {
     // The dobra since its redenomination.
     Currency: ['STN'],
 }
 
 /**
- * The CII artefacts check country codes (BR-CL-14, BR-CL-15, BR-CO-09)
- * against a list with AN, the former Netherlands Antilles, in place of SS,
- * South Sudan.
+ * The CII artefacts 1.3.16 check country codes (BR-CL-14, BR-CL-15,
+ * BR-CO-09) against a list with AN, the former Netherlands Antilles, in
+ * place of SS, South Sudan.
  */
-const ciiCountries = { added: 'AN', removed: 'SS' } as const
+const xrechnungCiiCountries = { added: ['AN'], removed: ['SS'] } as const
 
 /**
- * The UBL artefacts check the subject codes of notes (BR-CL-08) against an
- * older UNTDID 4451 without these codes.
+ * The UBL artefacts 1.3.16 check the subject codes of notes (BR-CL-08)
+ * against an older UNTDID 4451 without these codes.
  */
-const ublTextSubjectsMissing = [
+const xrechnungUblTextSubjectsMissing = [
     'BAT',
     'BAU',
     'BAV',
@@ -280,52 +302,106 @@ function key(code: string): number {
     return 10_000 + value
 }
 
-const archive = await installTool(
-    codeLists,
-    values.tools ?? defaultToolsDirectory,
-)
-const files = unzip(readFileSync(archive))
+type Row = Readonly<Record<string, string>>
 
-/** The rows of a file of the release, whose version it checks. */
-function rowsOf(name: string): readonly Readonly<Record<string, string>>[] {
-    const xml = files.get(`${name}.gc`)
-    if (xml === undefined) throw new Error(`The release has no ${name}.gc`)
-    const list = genericode(xml, `${name}.gc`)
-    if (list.version !== version)
-        throw new Error(
-            `${name}.gc has version ${list.version}, not ${version}`,
-        )
-    return list.rows
+/** The rows of a file of a release, whose version it checks. */
+type Release = (name: string) => readonly Row[]
+
+async function openRelease(tool: Tool): Promise<Release> {
+    const archive = await installTool(
+        tool,
+        values.tools ?? defaultToolsDirectory,
+    )
+    const files = unzip(readFileSync(archive))
+    return (name) => {
+        const xml = files.get(`${name}.gc`)
+        if (xml === undefined) throw new Error(`The release has no ${name}.gc`)
+        const list = genericode(xml, `${name}.gc`)
+        if (list.version !== tool.version)
+            throw new Error(
+                `${name}.gc has version ${list.version}, not ${tool.version}`,
+            )
+        return list.rows
+    }
 }
 
-/** The codes of a file with the additions and removals above. */
-function codesOf(
+const [currentRows, xrechnungRows] = await Promise.all([
+    openRelease(current),
+    openRelease(xrechnung),
+])
+
+/** The codes of the rows of a file, with those added and removed. */
+function codesIn(
     name: string,
-    rows: readonly Readonly<Record<string, string>>[] = rowsOf(name),
+    rows: readonly Row[],
+    added: Codes,
+    removed: Codes = {},
 ): string[] {
-    const codes = rows.map((row) => {
+    const list = rows.map((row) => {
         const code = row.Code
         if (code === undefined || code === '' || /\s/.test(code))
             throw new Error(`${name}.gc has a row without a code`)
         return code
     })
-    if (new Set(codes).size !== codes.length)
+    if (new Set(list).size !== list.length)
         throw new Error(`${name}.gc repeats a code`)
-    for (const code of additions[name] ?? []) {
-        if (codes.includes(code))
+    for (const code of added[name] ?? []) {
+        if (list.includes(code))
             throw new Error(`${name}.gc has ${code} now: remove the addition`)
-        codes.push(code)
+        list.push(code)
     }
-    for (const code of removals[name] ?? []) {
-        if (!codes.includes(code))
+    for (const code of removed[name] ?? []) {
+        if (!list.includes(code))
             throw new Error(`${name}.gc lacks ${code} now: remove the removal`)
-        codes.splice(codes.indexOf(code), 1)
+        list.splice(list.indexOf(code), 1)
     }
-    return codes
+    return list
 }
 
-const documentTypes = rowsOf('1001')
-for (const row of documentTypes)
+/** The lists whose codes of 1.3.16 differ, with a name for `Changes`. */
+const changed: Readonly<Record<string, string>> = {
+    Currency: 'CURRENCIES',
+    ICD: 'ICD',
+    EAS: 'EAS',
+    VATEX: 'VATEX',
+}
+
+interface Difference {
+    readonly added: readonly string[]
+    readonly removed: readonly string[]
+}
+
+const differences = new Map<string, Difference>()
+
+/**
+ * The current codes of a file. Keeps how those of 1.3.16 differ, which
+ * only the lists of `changed` may.
+ */
+function codesOf(
+    name: string,
+    keep: (row: Row) => boolean = () => true,
+): string[] {
+    const now = codesIn(name, currentRows(name).filter(keep), additions)
+    const before = codesIn(
+        name,
+        xrechnungRows(name).filter(keep),
+        xrechnungAdditions,
+        xrechnungRemovals,
+    )
+    const difference = {
+        added: before.filter((code) => !now.includes(code)),
+        removed: now.filter((code) => !before.includes(code)),
+    }
+    const same = difference.added.length + difference.removed.length === 0
+    if (same === name in changed)
+        throw new Error(
+            `${name}.gc ${same ? 'no longer differs' : 'differs'} between ${xrechnung.version} and ${current.version}: update the changed lists`,
+        )
+    if (!same) differences.set(name, difference)
+    return now
+}
+
+for (const row of [...currentRows('1001'), ...xrechnungRows('1001')])
     if (row.Remark !== 'Invoice' && row.Remark !== 'Credit Note')
         throw new Error(
             `1001.gc: ${row.Code} is neither invoice nor credit note`,
@@ -373,41 +449,50 @@ function joined(name: string, title: string, codes: readonly string[]): string {
     return `/// ${title}, separated by spaces.\npub(super) static ${name}: &str = "${text}";`
 }
 
-const countries = codesOf('Country')
-if (countries.includes(ciiCountries.added))
-    throw new Error(`Country.gc has ${ciiCountries.added} now`)
-if (!countries.includes(ciiCountries.removed))
-    throw new Error(`Country.gc lacks ${ciiCountries.removed} now`)
-const textSubjects = codesOf('Text')
-for (const code of ublTextSubjectsMissing)
-    if (!textSubjects.includes(code))
-        throw new Error(`Text.gc lacks ${code} now`)
-
-/** A single code. */
-function oneCode(name: string, title: string, code: string): string {
-    tableBytes += code.length
-    return `/// ${title}.\npub(super) static ${name}: &str = "${code}";`
+/** The codes that 1.3.16 adds to a list and removes from it. */
+function changes(
+    name: string,
+    title: string,
+    { added, removed }: Difference,
+): string {
+    const joinedCodes = (list: readonly string[]) => {
+        const text = list.toSorted().join(' ')
+        if (!/^[\x21-\x7e ]*$/.test(text))
+            throw new Error(`${name}: codes must be printable ASCII`)
+        tableBytes += text.length
+        return text
+    }
+    return `/// ${title}.\npub(super) static ${name}_1_3_16: Changes = Changes { added: "${joinedCodes(added)}", removed: "${joinedCodes(removed)}" };`
 }
 
-const vatex = codesOf('VATEX').map((code) => {
-    if (!/^VATEX-[0-9A-Z-]+$/.test(code))
+const countries = codesOf('Country')
+const textSubjects = codesOf('Text')
+for (const [list, added, removed] of [
+    [countries, xrechnungCiiCountries.added, xrechnungCiiCountries.removed],
+    [textSubjects, [], xrechnungUblTextSubjectsMissing],
+] as const) {
+    for (const code of added)
+        if (list.includes(code)) throw new Error(`A list has ${code} now`)
+    for (const code of removed)
+        if (!list.includes(code)) throw new Error(`A list lacks ${code} now`)
+}
+
+const vatexCode = (code: string) => {
+    if (!/^VATEX-[0-9A-Z/-]+$/.test(code))
         throw new Error(`VATEX.gc: ${code} has another form`)
     return code.slice('VATEX-'.length)
-})
+}
 
 const tables = [
     table(
         'DOCUMENT_TYPES',
         'UNTDID 1001, invoice and credit note type codes',
-        codesOf('1001', documentTypes),
+        codesOf('1001'),
     ),
     table(
         'CREDIT_NOTE_TYPES',
         'The credit note type codes among them',
-        codesOf(
-            '1001',
-            documentTypes.filter((row) => row.Remark === 'Credit Note'),
-        ),
+        codesOf('1001', (row) => row.Remark === 'Credit Note'),
     ),
     table('CURRENCIES', 'ISO 4217 alpha-3', codesOf('Currency')),
     table(
@@ -416,11 +501,6 @@ const tables = [
         codesOf('1153'),
     ),
     table('TEXT_SUBJECTS', 'UNTDID 4451, text subject codes', textSubjects),
-    joined(
-        'UBL_TEXT_SUBJECTS_MISSING',
-        'The codes among them that UBL does not accept yet',
-        ublTextSubjectsMissing,
-    ),
     table('ICD', 'ISO 6523 ICD, identifier schemes', codesOf('ICD')),
     table(
         'ITEM_TYPES',
@@ -428,16 +508,6 @@ const tables = [
         codesOf('Item'),
     ),
     table('COUNTRIES', 'ISO 3166-1 alpha-2', countries),
-    oneCode(
-        'CII_COUNTRY_ADDED',
-        'The country code that CII accepts in place of `CII_COUNTRY_REMOVED`',
-        ciiCountries.added,
-    ),
-    oneCode(
-        'CII_COUNTRY_REMOVED',
-        'The country code that CII does not accept yet',
-        ciiCountries.removed,
-    ),
     table(
         'PAYMENT_MEANS',
         'UNTDID 4461, payment means codes',
@@ -467,20 +537,41 @@ const tables = [
     joined(
         'VATEX',
         'VAT exemption reason codes without the prefix VATEX-',
-        vatex,
+        codesOf('VATEX').map(vatexCode),
     ),
     joined('MIME', 'MIME types of attachments', codesOf('MIME')),
+    changes(
+        'CII_COUNTRIES',
+        'ISO 3166-1 alpha-2 in CII',
+        xrechnungCiiCountries,
+    ),
+    changes('UBL_TEXT_SUBJECTS', 'UNTDID 4451 in UBL', {
+        added: [],
+        removed: xrechnungUblTextSubjectsMissing,
+    }),
 ]
+for (const [name, constant] of Object.entries(changed)) {
+    const { added, removed } = differences.get(name)!
+    const form = name === 'VATEX' ? vatexCode : (code: string) => code
+    tables.push(
+        changes(constant, `\`${constant}\``, {
+            added: added.map(form),
+            removed: removed.map(form),
+        }),
+    )
+}
 
 const text = `// Generated by scripts/generate-invoice-code-lists.ts from the code lists of
-// EN 16931 of the European Commission, release ${version}:
-// ${codeLists.url}
+// EN 16931 of the European Commission, release ${current.version}:
+// ${current.url}
+// and release ${xrechnung.version}, whose differences are the changes 1.3.16:
+// ${xrechnung.url}
 // © European Union, licensed under CC BY 4.0
 // (https://creativecommons.org/licenses/by/4.0/). Changed: the codes only, in
 // compact tables, with the changes that the generator lists to match the
-// lists of the pinned KoSIT configuration. Do not edit.
+// lists of the CEN validation artefacts 1.3.17 and 1.3.16. Do not edit.
 
-use super::Table;
+use super::{Changes, Table};
 
 ${tables.join('\n\n')}
 `
@@ -500,4 +591,6 @@ writeOrCheck(
     values.check,
     'core/src/invoice/validate/codes/lists.rs is out of date: run bun scripts/generate-invoice-code-lists.ts',
 )
-console.log(`Code lists ${version}: ${tableBytes} bytes of tables`)
+console.log(
+    `Code lists ${current.version} and ${xrechnung.version}: ${tableBytes} bytes of tables`,
+)

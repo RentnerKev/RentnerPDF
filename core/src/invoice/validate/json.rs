@@ -23,7 +23,7 @@ impl Fields for Finding {
 impl Fields for Unchecked {
     fn fields(&self, object: &mut Object<'_>) {
         object.string("code", self.code());
-        object.string("message", self.message());
+        object.string("message", &self.message());
     }
 }
 

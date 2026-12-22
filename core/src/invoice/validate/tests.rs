@@ -12,9 +12,9 @@ use serde_json::Value as Json;
 
 use super::decimal::{DIGITS, Decimal};
 use super::finding::{Findings, MAX_FINDINGS};
-use super::{Severity, Validation, validate};
-use crate::invoice::model::Location;
-use crate::invoice::{Limits, Source};
+use super::{Report, Severity, Unchecked, Validation, validate};
+use crate::invoice::model::{Amount, Location};
+use crate::invoice::{Limits, Reading, Source, read};
 use crate::xml::{self, Detail, Locations};
 
 fn corpus() -> PathBuf {
@@ -529,4 +529,127 @@ fn messages_say_what_a_number_lacks() {
     let taxable = r#"<cbc:TaxableAmount currencyID="EUR">103.13</cbc:TaxableAmount>"#;
     let text = message(taxable, &basis, "BR-S-09");
     assert!(text.ends_with("rounds to unknown."), "{text}");
+}
+
+/// The XML of a case of the corpus.
+fn case(name: &str) -> String {
+    let case = cases().into_iter().find(|case| case.name == name);
+    case.expect(name).xml
+}
+
+fn report(xml: &str) -> Box<Report> {
+    let Validation::Checked(report) = validate(Source::Text(xml), &Limits::default()) else {
+        panic!("not checked");
+    };
+    report
+}
+
+fn rules_of(report: &Report) -> BTreeSet<&str> {
+    report.findings.iter().map(|finding| finding.rule).collect()
+}
+
+#[test]
+fn names_elements_of_newer_cii_versions_instead_of_rejecting_them() {
+    let xml = case("cen-newer-cii-extended");
+    let extended = report(&xml);
+    assert_eq!(extended.findings, []);
+    let unchecked = extended.unchecked[0];
+    assert_eq!(unchecked.code(), "newer-elements");
+    assert_eq!(
+        unchecked.message(),
+        "These elements of newer CII versions than D16B were not checked: \
+         ram:IndustryAssignedID in SpecifiedTradeProduct, \
+         ram:ModelID in SpecifiedTradeProduct, \
+         ram:BatchID in SpecifiedTradeProduct, \
+         ram:ModelName in SpecifiedTradeProduct, \
+         ram:EffectiveNetProductTradePrice in SpecifiedLineTradeAgreement, \
+         ram:InvoiceSpecifiedReferencedDocument in SpecifiedAdvancePayment."
+    );
+
+    // BASIC has the same schema version, but none of the new elements.
+    let basic = report(&case("cen-newer-cii-basic"));
+    assert_eq!(basic.findings, []);
+    assert!(
+        !basic
+            .unchecked
+            .iter()
+            .any(|part| matches!(part, Unchecked::NewerElements(_)))
+    );
+
+    // EN 16931 keeps the schema of the KoSIT configuration.
+    let plain = report(&xml.replace("#conformant#urn:factur-x.eu:1p0:extended", ""));
+    assert_eq!(
+        rules_of(&plain),
+        BTreeSet::from(["XSD-MISSING", "XSD-TOO-MANY", "XSD-UNEXPECTED"])
+    );
+}
+
+#[test]
+fn still_rejects_unknown_elements_of_extended() {
+    let xml = case("cen-newer-cii-extended");
+    // A typing error, a new element in the wrong group and a repeated
+    // element that no version repeats.
+    for (find, replace, rule) in [
+        (
+            "<ram:ModelID>M-1</ram:ModelID>",
+            "<ram:ModelIDs>M-1</ram:ModelIDs>",
+            "XSD-UNEXPECTED",
+        ),
+        (
+            "<ram:LineID>1</ram:LineID>",
+            "<ram:LineID>1</ram:LineID><ram:ModelID>M-1</ram:ModelID>",
+            "XSD-UNEXPECTED",
+        ),
+        (
+            "<ram:ModelName>Model</ram:ModelName>",
+            "<ram:BrandName>A</ram:BrandName><ram:BrandName>B</ram:BrandName>",
+            "XSD-TOO-MANY",
+        ),
+    ] {
+        let xml = xml.replacen(find, replace, 1);
+        assert_eq!(rules_of(&report(&xml)), BTreeSet::from([rule]), "{replace}");
+    }
+}
+
+#[test]
+fn checks_the_price_of_the_item_among_several() {
+    let xml = case("cen-newer-cii-extended");
+    let price = "<ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount>";
+    let Reading::Ready(invoice) = read(Source::Text(&xml), &Limits::default()) else {
+        panic!("an invoice");
+    };
+    let read = &invoice.lines[0].price;
+    let value = |amount: &Option<Amount>| amount.as_ref().map(|amount| amount.value.value.clone());
+    assert_eq!(value(&read.net_price).as_deref(), Some("82.5"));
+    assert_eq!(value(&read.gross_price).as_deref(), Some("85"));
+    assert_eq!(value(&read.discount).as_deref(), Some("2.5"));
+    // The other prices do not stand in for a missing amount.
+    let without = xml.replacen(price, "<ram:NetPriceProductTradePrice>", 1);
+    let rules = report(&without);
+    assert!(rules_of(&rules).contains("CII-SR-439"), "{rules:?}");
+    let twice = xml.replacen(
+        price,
+        &format!("{price}<ram:ChargeAmount>82.5</ram:ChargeAmount>"),
+        1,
+    );
+    assert!(rules_of(&report(&twice)).contains("CII-SR-441"));
+}
+
+#[test]
+fn allows_one_legal_entity_of_seller_and_buyer() {
+    // The official artefacts stop with an error here, so the corpus covers
+    // only the payee and the tax representative.
+    let entity = "<cac:PartyLegalEntity><cbc:CompanyID>1</cbc:CompanyID></cac:PartyLegalEntity>";
+    for (profile, expected) in [("en16931", true), ("xrechnung", false)] {
+        let file = format!("document-allowance.{profile}.ubl.xml");
+        let xml = fs::read_to_string(corpus().join(file)).expect("fixture");
+        for name in ["Example Seller", "Example Buyer"] {
+            let own = format!(
+                "<cac:PartyLegalEntity><cbc:RegistrationName>{name}</cbc:RegistrationName></cac:PartyLegalEntity>"
+            );
+            assert_eq!(xml.matches(&own).count(), 1, "{name}");
+            let report = report(&xml.replace(&own, &format!("{own}{entity}")));
+            assert_eq!(rules_of(&report).contains("UBL-SR-57"), expected, "{name}");
+        }
+    }
 }

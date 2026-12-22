@@ -1,13 +1,18 @@
 import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import { kosit, xrechnung } from '../../../../scripts/standards/tools.ts'
+import {
+    cenCii,
+    cenUbl,
+    kosit,
+    xrechnung,
+} from '../../../../scripts/standards/tools.ts'
 import {
     createXmlInvoiceReport,
     validateXmlInvoice,
     type XmlInvoiceValidation,
 } from '../../index.ts'
 import {
-    ruleReference,
+    ruleReferences,
     validationNote,
 } from '../../invoice/xml-invoice-report.ts'
 import { packageVersion } from '../../package-version.ts'
@@ -67,7 +72,10 @@ describe('createXmlInvoiceReport', () => {
             syntax: 'cii',
             profile: 'EN 16931',
             specificationId: 'urn:cen.eu:en16931:2017',
-            rules: { checked: ['EN 16931'], reference: ruleReference },
+            rules: {
+                checked: ['EN 16931'],
+                reference: ruleReferences['EN 16931'],
+            },
             errors: 0,
             warnings: 0,
             truncated: false,
@@ -91,7 +99,10 @@ describe('createXmlInvoiceReport', () => {
             status: 'invalid',
             syntax: 'ubl-credit-note',
             profile: 'XRECHNUNG',
-            rules: { checked: ['EN 16931', 'XRechnung 3.0.2'] },
+            rules: {
+                checked: ['EN 16931', 'XRechnung 3.0.2'],
+                reference: ruleReferences['XRechnung 3.0.2'],
+            },
             errors: 3,
             warnings: 1,
         })
@@ -144,7 +155,7 @@ describe('createXmlInvoiceReport', () => {
             syntax: 'cii',
             profile: 'MINIMUM',
             specificationId: 'urn:factur-x.eu:1p0:minimum',
-            rules: { checked: [], reference: ruleReference },
+            rules: { checked: [], reference: ruleReferences['EN 16931'] },
             errors: 0,
             warnings: 0,
             unchecked: [],
@@ -218,9 +229,11 @@ describe('createXmlInvoiceReport', () => {
     })
 
     test('names the validators that CI pins and the note of the tab', () => {
-        expect(ruleReference).toBe(
-            `KoSIT Validator ${kosit.version}, XRechnung configuration ${xrechnung.version}`,
-        )
+        expect(ruleReferences).toEqual({
+            'EN 16931': `KoSIT Validator ${kosit.version}, CEN validation artefacts ${cenCii.version}`,
+            'XRechnung 3.0.2': `KoSIT Validator ${kosit.version}, XRechnung configuration ${xrechnung.version}`,
+        })
+        expect(cenUbl.version).toBe(cenCii.version)
         expect(validationNote).toContain('not a legal or tax assessment')
     })
 

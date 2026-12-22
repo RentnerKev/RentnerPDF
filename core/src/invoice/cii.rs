@@ -301,12 +301,26 @@ fn item(r: &Reader, element: Element<'_, '_>) -> Option<Item> {
     })
 }
 
+/// The price of a line that EN 16931 uses. In the EXTENDED profile of
+/// ZUGFeRD 2.6, further prices of the same name have a type code.
+pub(super) fn price_of_line<'a, 'input>(
+    agreement: Option<Node<'a, 'input>>,
+    name: &str,
+) -> Option<Node<'a, 'input>> {
+    let prices = agreement.all(name);
+    prices
+        .iter()
+        .find(|price| price.first("ram:TypeCode").is_none())
+        .or(prices.first())
+        .copied()
+}
+
 fn line(r: &Reader, element: Node<'_, '_>) -> Line {
     let document = element.first("ram:AssociatedDocumentLineDocument");
     let agreement = element.first("ram:SpecifiedLineTradeAgreement");
     let settlement = element.first("ram:SpecifiedLineTradeSettlement");
-    let net = agreement.first("ram:NetPriceProductTradePrice");
-    let gross = agreement.first("ram:GrossPriceProductTradePrice");
+    let net = price_of_line(agreement, "ram:NetPriceProductTradePrice");
+    let gross = price_of_line(agreement, "ram:GrossPriceProductTradePrice");
     let (allowances, charges) = allowances_and_charges(r, settlement);
     Line {
         id: r.text(document, "ram:LineID"),

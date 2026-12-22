@@ -366,8 +366,15 @@
             ]
         ],
         "expected": {
-            "errors": [],
+            "errors": ["BR-CO-09"],
             "warnings": []
+        },
+        "deviation": {
+            "reason": "BR-CO-09 of the CEN validation artefacts 1.3.17 lacks EL, the VAT prefix of Greece, although the rule's own text allows it. RentnerPDF accepts EL.",
+            "findings": {
+                "errors": [],
+                "warnings": []
+            }
         }
     },
     {
@@ -835,8 +842,15 @@
             ["<cbc:CompanyID>DE123456789<", "<cbc:CompanyID>EL123456789<"]
         ],
         "expected": {
-            "errors": [],
+            "errors": ["BR-CO-09"],
             "warnings": []
+        },
+        "deviation": {
+            "reason": "BR-CO-09 of the CEN validation artefacts 1.3.17 lacks EL, the VAT prefix of Greece, although the rule's own text allows it. RentnerPDF accepts EL.",
+            "findings": {
+                "errors": [],
+                "warnings": []
+            }
         }
     },
     {
@@ -846,7 +860,7 @@
             ["<cbc:CompanyID>DE123456789<", "<cbc:CompanyID> DE123456789<"]
         ],
         "expected": {
-            "errors": [],
+            "errors": ["BR-CO-09"],
             "warnings": []
         }
     },
@@ -875,7 +889,7 @@
             ]
         ],
         "expected": {
-            "errors": [],
+            "errors": ["BR-CL-03", "BR-CL-04"],
             "warnings": []
         }
     },
@@ -890,7 +904,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-CL-03", "BR-CL-04"],
+            "errors": [],
             "warnings": []
         }
     },
@@ -904,7 +918,7 @@
             ]
         ],
         "expected": {
-            "errors": [],
+            "errors": ["BR-CL-14"],
             "warnings": []
         }
     },
@@ -918,7 +932,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-CL-14"],
+            "errors": [],
             "warnings": []
         }
     },
@@ -960,7 +974,7 @@
             ]
         ],
         "expected": {
-            "errors": ["BR-CL-08"],
+            "errors": [],
             "warnings": []
         }
     },
@@ -974,7 +988,7 @@
             ]
         ],
         "expected": {
-            "errors": [],
+            "errors": ["BR-CL-25"],
             "warnings": []
         }
     },
@@ -988,7 +1002,7 @@
             ]
         ],
         "expected": {
-            "errors": [],
+            "errors": ["BR-CL-25"],
             "warnings": []
         }
     }

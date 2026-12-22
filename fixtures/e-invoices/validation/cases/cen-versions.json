@@ -1,0 +1,929 @@
+[
+    {
+        "name": "cen-codes-added-en16931-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STN<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STN\">"
+            ],
+            [
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>SS<"
+            ],
+            [
+                "<ram:URIID schemeID=\"EM\">buyer@example.com<",
+                "<ram:URIID schemeID=\"9960\">0000000000<"
+            ],
+            [
+                "<ram:Name>Example Buyer</ram:Name>",
+                "<ram:GlobalID schemeID=\"0249\">0000000000</ram:GlobalID><ram:Name>Example Buyer</ram:Name><ram:SpecifiedLegalOrganization><ram:ID schemeID=\"0251\">0000000000</ram:ID></ram:SpecifiedLegalOrganization>"
+            ],
+            [
+                "<ram:Name>Consulting</ram:Name>",
+                "<ram:GlobalID schemeID=\"0250\">0000000000</ram:GlobalID><ram:Name>Consulting</ram:Name>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-codes-added-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STN<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STN\">"
+            ],
+            [
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>SS<"
+            ],
+            [
+                "<ram:URIID schemeID=\"EM\">buyer@example.com<",
+                "<ram:URIID schemeID=\"9960\">0000000000<"
+            ],
+            [
+                "<ram:Name>Example Buyer</ram:Name>",
+                "<ram:GlobalID schemeID=\"0249\">0000000000</ram:GlobalID><ram:Name>Example Buyer</ram:Name><ram:SpecifiedLegalOrganization><ram:ID schemeID=\"0251\">0000000000</ram:ID></ram:SpecifiedLegalOrganization>"
+            ],
+            [
+                "<ram:Name>Consulting</ram:Name>",
+                "<ram:GlobalID schemeID=\"0250\">0000000000</ram:GlobalID><ram:Name>Consulting</ram:Name>"
+            ]
+        ],
+        "expected": {
+            "errors": [
+                "BR-CL-03",
+                "BR-CL-04",
+                "BR-CL-10",
+                "BR-CL-11",
+                "BR-CL-14",
+                "BR-CL-25"
+            ],
+            "warnings": ["BR-CL-21"]
+        }
+    },
+    {
+        "name": "cen-codes-withdrawn-en16931-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STD<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STD\">"
+            ],
+            [
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>AN<"
+            ],
+            [
+                "<ram:URIID schemeID=\"EM\">buyer@example.com<",
+                "<ram:URIID schemeID=\"0219\">0000000000<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-03", "BR-CL-04", "BR-CL-14", "BR-CL-25"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-codes-withdrawn-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STD<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STD\">"
+            ],
+            [
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>AN<"
+            ],
+            [
+                "<ram:URIID schemeID=\"EM\">buyer@example.com<",
+                "<ram:URIID schemeID=\"0219\">0000000000<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-codes-added-en16931-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cbc:InvoiceTypeCode>",
+                "</cbc:InvoiceTypeCode><cbc:Note>#CCO#A note</cbc:Note>"
+            ],
+            [
+                "<cbc:EndpointID schemeID=\"EM\">buyer@example.com</cbc:EndpointID>",
+                "<cbc:EndpointID schemeID=\"9960\">0000000000</cbc:EndpointID><cac:PartyIdentification><cbc:ID schemeID=\"0249\">0000000000</cbc:ID></cac:PartyIdentification>"
+            ],
+            [
+                "<cbc:RegistrationName>Example Buyer</cbc:RegistrationName>",
+                "<cbc:RegistrationName>Example Buyer</cbc:RegistrationName><cbc:CompanyID schemeID=\"0251\">0000000000</cbc:CompanyID>"
+            ],
+            [
+                "<cbc:Name>Consulting</cbc:Name>",
+                "<cbc:Name>Consulting</cbc:Name><cac:StandardItemIdentification><cbc:ID schemeID=\"0250\">0000000000</cbc:ID></cac:StandardItemIdentification>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-codes-added-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "</cbc:InvoiceTypeCode>",
+                "</cbc:InvoiceTypeCode><cbc:Note>#CCO#A note</cbc:Note>"
+            ],
+            [
+                "<cbc:EndpointID schemeID=\"EM\">buyer@example.com</cbc:EndpointID>",
+                "<cbc:EndpointID schemeID=\"9960\">0000000000</cbc:EndpointID><cac:PartyIdentification><cbc:ID schemeID=\"0249\">0000000000</cbc:ID></cac:PartyIdentification>"
+            ],
+            [
+                "<cbc:RegistrationName>Example Buyer</cbc:RegistrationName>",
+                "<cbc:RegistrationName>Example Buyer</cbc:RegistrationName><cbc:CompanyID schemeID=\"0251\">0000000000</cbc:CompanyID>"
+            ],
+            [
+                "<cbc:Name>Consulting</cbc:Name>",
+                "<cbc:Name>Consulting</cbc:Name><cac:StandardItemIdentification><cbc:ID schemeID=\"0250\">0000000000</cbc:ID></cac:StandardItemIdentification>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-08", "BR-CL-10", "BR-CL-11", "BR-CL-25"],
+            "warnings": ["BR-CL-21"]
+        }
+    },
+    {
+        "name": "cen-codes-withdrawn-en16931-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>",
+                "<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode><cbc:TaxCurrencyCode>STD</cbc:TaxCurrencyCode>"
+            ],
+            [
+                "<cbc:EndpointID schemeID=\"EM\">buyer@example.com<",
+                "<cbc:EndpointID schemeID=\"0220\">0000000000<"
+            ],
+            [
+                "<cbc:AllowanceTotalAmount currencyID=\"EUR\">",
+                "<cbc:AllowanceTotalAmount currencyID=\"STD\">"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-53", "BR-CL-03", "BR-CL-05", "BR-CL-25"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-codes-withdrawn-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>",
+                "<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode><cbc:TaxCurrencyCode>STD</cbc:TaxCurrencyCode>"
+            ],
+            [
+                "<cbc:EndpointID schemeID=\"EM\">buyer@example.com<",
+                "<cbc:EndpointID schemeID=\"0220\">0000000000<"
+            ],
+            [
+                "<cbc:AllowanceTotalAmount currencyID=\"EUR\">",
+                "<cbc:AllowanceTotalAmount currencyID=\"STD\">"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-53", "PEPPOL-EN16931-R054", "PEPPOL-EN16931-R055"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-exemption-code-added-en16931-cii",
+        "base": "small-business-exemption.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-ES-N2</ram:ExemptionReasonCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-exemption-code-added-en16931-ubl",
+        "base": "small-business-exemption.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:TaxExemptionReason>",
+                "<cbc:TaxExemptionReasonCode>vatex-es-iva23/24</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-exemption-code-added-xrechnung-cii",
+        "base": "small-business-exemption.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ExemptionReason>Steuerbefreiung gemäß § 19 UStG</ram:ExemptionReason><ram:BasisAmount>103.13</ram:BasisAmount><ram:CategoryCode>E</ram:CategoryCode><ram:ExemptionReasonCode>VATEX-ES-N2</ram:ExemptionReasonCode><ram:RateApplicablePercent>0</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-22"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-exemption-code-added-xrechnung-ubl",
+        "base": "small-business-exemption.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:TaxExemptionReason>",
+                "<cbc:TaxExemptionReasonCode>vatex-es-iva23/24</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-22"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-vat-prefix-greece-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:ID schemeID=\"VA\">DE987654321<",
+                "<ram:ID schemeID=\"VA\">EL987654321<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-vat-prefix-greece-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            ["<cbc:CompanyID>DE987654321<", "<cbc:CompanyID>EL987654321<"]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-vat-prefix-letter-en16931-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [["<cbc:CompanyID>DE987654321<", "<cbc:CompanyID>D<"]],
+        "expected": {
+            "errors": ["BR-CO-09"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-vat-prefix-letter-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [["<cbc:CompanyID>DE987654321<", "<cbc:CompanyID>D<"]],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-vat-identifier-missing-en16931-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [["<cbc:CompanyID>DE987654321</cbc:CompanyID>", ""]],
+        "expected": {
+            "errors": ["BR-CO-09", "UBL-SR-53"],
+            "warnings": []
+        },
+        "deviation": {
+            "reason": "Without a VAT identifier in a tax scheme of VAT, the CEN artefacts 1.3.17 report BR-CO-09 besides UBL-SR-53. RentnerPDF reports only that the identifier is missing, not that it has a wrong prefix.",
+            "findings": {
+                "errors": ["UBL-SR-53"],
+                "warnings": []
+            }
+        }
+    },
+    {
+        "name": "cen-vat-identifier-missing-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [["<cbc:CompanyID>DE987654321</cbc:CompanyID>", ""]],
+        "expected": {
+            "errors": ["UBL-SR-53"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-vat-af-without-breakdown-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>L</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-AF-01", "BR-S-08"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-vat-af-without-breakdown-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>L</cbc:ID><cbc:Percent>19</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>L</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-AF-01", "BR-S-01", "BR-S-08"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-vat-ag-without-breakdown-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ],
+            [
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode>",
+                "<ram:CategoryTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>M</ram:CategoryCode>"
+            ],
+            [
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>",
+                "<ram:ApplicableTradeTax><ram:CalculatedAmount>18.64</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>98.13</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:ApplicableTradeTax>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-AG-01", "BR-S-08"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-vat-ag-without-breakdown-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent>",
+                "<cac:ClassifiedTaxCategory><cbc:ID>M</cbc:ID><cbc:Percent>19</cbc:Percent>"
+            ],
+            [
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>S</cbc:ID>",
+                "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount><cac:TaxCategory><cbc:ID>M</cbc:ID>"
+            ],
+            [
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>",
+                "<cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">98.13</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">18.64</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-AG-01", "BR-S-01", "BR-S-08"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-two-cards-en16931-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>",
+                "<ram:TypeCode>58</ram:TypeCode><ram:ApplicableTradeSettlementFinancialCard><ram:ID>0000</ram:ID></ram:ApplicableTradeSettlementFinancialCard><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans><ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:ApplicableTradeSettlementFinancialCard><ram:ID>0000</ram:ID></ram:ApplicableTradeSettlementFinancialCard><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-495"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-two-cards-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>",
+                "<ram:TypeCode>58</ram:TypeCode><ram:ApplicableTradeSettlementFinancialCard><ram:ID>0000</ram:ID></ram:ApplicableTradeSettlementFinancialCard><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans><ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:ApplicableTradeSettlementFinancialCard><ram:ID>0000</ram:ID></ram:ApplicableTradeSettlementFinancialCard><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-23-b"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-two-debited-accounts-en16931-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>",
+                "<ram:TypeCode>58</ram:TypeCode><ram:PayerPartyDebtorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayerPartyDebtorFinancialAccount><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans><ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:PayerPartyDebtorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayerPartyDebtorFinancialAccount><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-496"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-two-debited-accounts-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "<ram:TypeCode>58</ram:TypeCode><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>",
+                "<ram:TypeCode>58</ram:TypeCode><ram:PayerPartyDebtorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayerPartyDebtorFinancialAccount><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans><ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>58</ram:TypeCode><ram:PayerPartyDebtorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayerPartyDebtorFinancialAccount><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>DE02120300000000202051</ram:IBANID></ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-23-b", "BR-DE-30", "BR-DE-31"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-two-mandates-en16931-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:DueDateDateTime></ram:SpecifiedTradePaymentTerms>",
+                "</ram:DueDateDateTime><ram:DirectDebitMandateID>M-1</ram:DirectDebitMandateID></ram:SpecifiedTradePaymentTerms><ram:SpecifiedTradePaymentTerms><ram:DirectDebitMandateID>M-1</ram:DirectDebitMandateID></ram:SpecifiedTradePaymentTerms>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-SR-497"],
+            "warnings": ["CII-SR-452"]
+        }
+    },
+    {
+        "name": "cen-two-mandates-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "</ram:DueDateDateTime></ram:SpecifiedTradePaymentTerms>",
+                "</ram:DueDateDateTime><ram:DirectDebitMandateID>M-1</ram:DirectDebitMandateID></ram:SpecifiedTradePaymentTerms><ram:SpecifiedTradePaymentTerms><ram:DirectDebitMandateID>M-1</ram:DirectDebitMandateID></ram:SpecifiedTradePaymentTerms>"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-DE-23-b", "BR-DE-30", "BR-DE-31", "CII-SR-452"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-attachment-without-attributes-en16931-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>",
+                "</ram:BuyerTradeParty><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>DOC-1</ram:IssuerAssignedID><ram:TypeCode>916</ram:TypeCode><ram:AttachmentBinaryObject>AAAA</ram:AttachmentBinaryObject></ram:AdditionalReferencedDocument></ram:ApplicableHeaderTradeAgreement>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-105", "CII-DT-106"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-attachment-without-attributes-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>",
+                "</ram:BuyerTradeParty><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>DOC-1</ram:IssuerAssignedID><ram:TypeCode>916</ram:TypeCode><ram:AttachmentBinaryObject>AAAA</ram:AttachmentBinaryObject></ram:AdditionalReferencedDocument></ram:ApplicableHeaderTradeAgreement>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-additional-document-xrechnung-cii",
+        "base": "document-allowance.xrechnung.cii.xml",
+        "edits": [
+            [
+                "</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>",
+                "</ram:BuyerTradeParty><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>OBJ-1</ram:IssuerAssignedID><ram:StatusCode>1</ram:StatusCode><ram:TypeCode>999</ram:TypeCode><ram:Name>Meter</ram:Name></ram:AdditionalReferencedDocument></ram:ApplicableHeaderTradeAgreement>"
+            ]
+        ],
+        "expected": {
+            "errors": ["CII-DT-016", "CII-DT-018", "CII-DT-021"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-additional-document-en16931-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "</ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>",
+                "</ram:BuyerTradeParty><ram:AdditionalReferencedDocument><ram:IssuerAssignedID>OBJ-1</ram:IssuerAssignedID><ram:StatusCode>1</ram:StatusCode><ram:TypeCode>999</ram:TypeCode><ram:Name>Meter</ram:Name></ram:AdditionalReferencedDocument></ram:ApplicableHeaderTradeAgreement>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-delivery-party-without-name-en16931-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate>",
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate><cac:DeliveryParty><cbc:WebsiteURI>https://example.com</cbc:WebsiteURI></cac:DeliveryParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-25"],
+            "warnings": ["UBL-CR-388"]
+        }
+    },
+    {
+        "name": "cen-delivery-party-without-name-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate>",
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate><cac:DeliveryParty><cbc:WebsiteURI>https://example.com</cbc:WebsiteURI></cac:DeliveryParty>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["UBL-CR-388"]
+        }
+    },
+    {
+        "name": "cen-delivery-party-two-names-en16931-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate>",
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate><cac:DeliveryParty><cac:PartyName><cbc:Name>One</cbc:Name></cac:PartyName><cac:PartyName><cbc:Name>Two</cbc:Name></cac:PartyName></cac:DeliveryParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-25"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-delivery-party-two-names-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate>",
+                "<cbc:ActualDeliveryDate>2026-11-30</cbc:ActualDeliveryDate><cac:DeliveryParty><cac:PartyName><cbc:Name>One</cbc:Name></cac:PartyName><cac:PartyName><cbc:Name>Two</cbc:Name></cac:PartyName></cac:DeliveryParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-25"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-payee-two-legal-entities-en16931-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cac:AccountingCustomerParty>",
+                "</cac:AccountingCustomerParty><cac:PayeeParty><cac:PartyName><cbc:Name>Example Payee</cbc:Name></cac:PartyName><cac:PartyLegalEntity><cbc:CompanyID>1</cbc:CompanyID></cac:PartyLegalEntity><cac:PartyLegalEntity><cbc:RegistrationName>Example Payee</cbc:RegistrationName></cac:PartyLegalEntity></cac:PayeeParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-57"],
+            "warnings": ["UBL-CR-275"]
+        }
+    },
+    {
+        "name": "cen-payee-two-legal-entities-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "</cac:AccountingCustomerParty>",
+                "</cac:AccountingCustomerParty><cac:PayeeParty><cac:PartyName><cbc:Name>Example Payee</cbc:Name></cac:PartyName><cac:PartyLegalEntity><cbc:CompanyID>1</cbc:CompanyID></cac:PartyLegalEntity><cac:PartyLegalEntity><cbc:RegistrationName>Example Payee</cbc:RegistrationName></cac:PartyLegalEntity></cac:PayeeParty>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["UBL-CR-275"]
+        }
+    },
+    {
+        "name": "cen-representative-two-legal-entities-en16931-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "</cac:AccountingCustomerParty>",
+                "</cac:AccountingCustomerParty><cac:TaxRepresentativeParty><cac:PartyName><cbc:Name>Example Representative</cbc:Name></cac:PartyName><cac:PostalAddress><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress><cac:PartyTaxScheme><cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme><cac:PartyLegalEntity><cbc:CompanyID>1</cbc:CompanyID></cac:PartyLegalEntity><cac:PartyLegalEntity><cbc:CompanyID>2</cbc:CompanyID></cac:PartyLegalEntity></cac:TaxRepresentativeParty>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-57"],
+            "warnings": ["UBL-CR-335"]
+        }
+    },
+    {
+        "name": "cen-representative-two-legal-entities-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "</cac:AccountingCustomerParty>",
+                "</cac:AccountingCustomerParty><cac:TaxRepresentativeParty><cac:PartyName><cbc:Name>Example Representative</cbc:Name></cac:PartyName><cac:PostalAddress><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress><cac:PartyTaxScheme><cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme><cac:PartyLegalEntity><cbc:CompanyID>1</cbc:CompanyID></cac:PartyLegalEntity><cac:PartyLegalEntity><cbc:CompanyID>2</cbc:CompanyID></cac:PartyLegalEntity></cac:TaxRepresentativeParty>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["UBL-CR-335"]
+        }
+    },
+    {
+        "name": "cen-branch-without-identifier-en16931-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "202051</cbc:ID></cac:PayeeFinancialAccount>",
+                "202051</cbc:ID><cac:FinancialInstitutionBranch><cbc:Name>Example Bank</cbc:Name></cac:FinancialInstitutionBranch></cac:PayeeFinancialAccount>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-58"],
+            "warnings": ["UBL-CR-429"]
+        }
+    },
+    {
+        "name": "cen-branch-without-identifier-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "202051</cbc:ID></cac:PayeeFinancialAccount>",
+                "202051</cbc:ID><cac:FinancialInstitutionBranch><cbc:Name>Example Bank</cbc:Name></cac:FinancialInstitutionBranch></cac:PayeeFinancialAccount>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": ["UBL-CR-429"]
+        }
+    },
+    {
+        "name": "cen-account-without-identifier-en16931-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>DE02120300000000202051</cbc:ID>",
+                "<cbc:PaymentMeansCode>1</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:Name>Example Seller</cbc:Name>"
+            ]
+        ],
+        "expected": {
+            "errors": ["UBL-SR-59"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-account-without-identifier-xrechnung-ubl",
+        "base": "document-allowance.xrechnung.ubl.xml",
+        "edits": [
+            [
+                "<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>DE02120300000000202051</cbc:ID>",
+                "<cbc:PaymentMeansCode>1</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:Name>Example Seller</cbc:Name>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-profile-basic-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ID>urn:cen.eu:en16931:2017</ram:ID>",
+                "<ram:ID>urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic</ram:ID>"
+            ],
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STN<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STN\">"
+            ],
+            [
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>SS<"
+            ],
+            [
+                "<ram:URIID schemeID=\"EM\">buyer@example.com<",
+                "<ram:URIID schemeID=\"9960\">0000000000<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-profile-basic-withdrawn-codes-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ID>urn:cen.eu:en16931:2017</ram:ID>",
+                "<ram:ID>urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic</ram:ID>"
+            ],
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STD<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STD\">"
+            ],
+            [
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>AN<"
+            ],
+            [
+                "<ram:URIID schemeID=\"EM\">buyer@example.com<",
+                "<ram:URIID schemeID=\"0219\">0000000000<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-03", "BR-CL-04", "BR-CL-14", "BR-CL-25"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-profile-extended-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ID>urn:cen.eu:en16931:2017</ram:ID>",
+                "<ram:ID>urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended</ram:ID>"
+            ],
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STN<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STN\">"
+            ],
+            [
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>SS<"
+            ],
+            [
+                "<ram:URIID schemeID=\"EM\">buyer@example.com<",
+                "<ram:URIID schemeID=\"9960\">0000000000<"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-profile-extended-withdrawn-codes-cii",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ID>urn:cen.eu:en16931:2017</ram:ID>",
+                "<ram:ID>urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended</ram:ID>"
+            ],
+            ["<ram:InvoiceCurrencyCode>EUR<", "<ram:InvoiceCurrencyCode>STD<"],
+            [
+                "<ram:TaxTotalAmount currencyID=\"EUR\">",
+                "<ram:TaxTotalAmount currencyID=\"STD\">"
+            ],
+            [
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>DE<",
+                "<ram:CityName>Hamburg</ram:CityName><ram:CountryID>AN<"
+            ],
+            [
+                "<ram:URIID schemeID=\"EM\">buyer@example.com<",
+                "<ram:URIID schemeID=\"0219\">0000000000<"
+            ]
+        ],
+        "expected": {
+            "errors": ["BR-CL-03", "BR-CL-04", "BR-CL-14", "BR-CL-25"],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-profile-peppol-ubl",
+        "base": "document-allowance.en16931.ubl.xml",
+        "edits": [
+            [
+                "<cbc:CustomizationID>urn:cen.eu:en16931:2017<",
+                "<cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0<"
+            ],
+            [
+                "</cbc:InvoiceTypeCode>",
+                "</cbc:InvoiceTypeCode><cbc:Note>#CCO#A note</cbc:Note>"
+            ]
+        ],
+        "expected": {
+            "errors": [],
+            "warnings": []
+        }
+    },
+    {
+        "name": "cen-newer-cii-basic",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ID>urn:cen.eu:en16931:2017</ram:ID>",
+                "<ram:ID>urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic</ram:ID>"
+            ],
+            [
+                "</ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "</ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:InvoiceReferencedDocument><ram:IssuerAssignedID>INV-2026-01</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString xmlns:qdt=\"urn:un:unece:uncefact:data:standard:QualifiedDataType:100\" format=\"102\">20261101</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:InvoiceReferencedDocument><ram:InvoiceReferencedDocument><ram:IssuerAssignedID>INV-2026-02</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString xmlns:qdt=\"urn:un:unece:uncefact:data:standard:QualifiedDataType:100\" format=\"102\">20261102</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:InvoiceReferencedDocument>"
+            ],
+            [
+                "<ram:ApplicableHeaderTradeDelivery><ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime><udt:DateTimeString format=\"102\">20261130</udt:DateTimeString></ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent></ram:ApplicableHeaderTradeDelivery>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        },
+        "deviation": {
+            "reason": "BASIC of ZUGFeRD 2.6 follows CII D25A-1, which allows this. The comparison uses the schema of the KoSIT configuration, CII D16B.",
+            "findings": {
+                "errors": [],
+                "warnings": []
+            }
+        }
+    },
+    {
+        "name": "cen-newer-cii-extended",
+        "base": "document-allowance.en16931.cii.xml",
+        "edits": [
+            [
+                "<ram:ID>urn:cen.eu:en16931:2017</ram:ID>",
+                "<ram:ID>urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended</ram:ID>"
+            ],
+            [
+                "<ram:Name>Consulting</ram:Name>",
+                "<ram:IndustryAssignedID>I-1</ram:IndustryAssignedID><ram:ModelID>M-1</ram:ModelID><ram:Name>Consulting</ram:Name><ram:BatchID>B-1</ram:BatchID><ram:BatchID>B-2</ram:BatchID><ram:ModelName>Model</ram:ModelName>"
+            ],
+            [
+                "<ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount></ram:NetPriceProductTradePrice>",
+                "<ram:GrossPriceProductTradePrice><ram:TypeCode>AAA</ram:TypeCode><ram:ChargeAmount>90</ram:ChargeAmount></ram:GrossPriceProductTradePrice><ram:GrossPriceProductTradePrice><ram:ChargeAmount>85</ram:ChargeAmount><ram:AppliedTradeAllowanceCharge><ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>2.5</ram:ActualAmount></ram:AppliedTradeAllowanceCharge></ram:GrossPriceProductTradePrice><ram:NetPriceProductTradePrice><ram:TypeCode>AAA</ram:TypeCode><ram:ChargeAmount>80</ram:ChargeAmount></ram:NetPriceProductTradePrice><ram:NetPriceProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount></ram:NetPriceProductTradePrice><ram:EffectiveNetProductTradePrice><ram:ChargeAmount>82.5</ram:ChargeAmount></ram:EffectiveNetProductTradePrice>"
+            ],
+            [
+                "<ram:LineTotalAmount>103.13</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation>",
+                "<ram:LineTotalAmount>103.13</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation><ram:InvoiceReferencedDocument><ram:IssuerAssignedID>INV-2026-01</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString xmlns:qdt=\"urn:un:unece:uncefact:data:standard:QualifiedDataType:100\" format=\"102\">20261101</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:InvoiceReferencedDocument><ram:InvoiceReferencedDocument><ram:IssuerAssignedID>INV-2026-02</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString xmlns:qdt=\"urn:un:unece:uncefact:data:standard:QualifiedDataType:100\" format=\"102\">20261102</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:InvoiceReferencedDocument>"
+            ],
+            [
+                "</ram:SpecifiedTradeSettlementHeaderMonetarySummation>",
+                "</ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:InvoiceReferencedDocument><ram:IssuerAssignedID>INV-2026-01</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString xmlns:qdt=\"urn:un:unece:uncefact:data:standard:QualifiedDataType:100\" format=\"102\">20261101</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:InvoiceReferencedDocument><ram:InvoiceReferencedDocument><ram:IssuerAssignedID>INV-2026-02</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString xmlns:qdt=\"urn:un:unece:uncefact:data:standard:QualifiedDataType:100\" format=\"102\">20261102</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:InvoiceReferencedDocument><ram:SpecifiedAdvancePayment><ram:PaidAmount>10.00</ram:PaidAmount><ram:IncludedTradeTax><ram:CalculatedAmount>1.60</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>19</ram:RateApplicablePercent></ram:IncludedTradeTax><ram:InvoiceSpecifiedReferencedDocument><ram:IssuerAssignedID>INV-2026-01</ram:IssuerAssignedID></ram:InvoiceSpecifiedReferencedDocument></ram:SpecifiedAdvancePayment>"
+            ],
+            [
+                "<ram:ApplicableHeaderTradeDelivery><ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime><udt:DateTimeString format=\"102\">20261130</udt:DateTimeString></ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent></ram:ApplicableHeaderTradeDelivery>",
+                ""
+            ]
+        ],
+        "expected": {
+            "errors": ["XSD"],
+            "warnings": []
+        },
+        "deviation": {
+            "reason": "EXTENDED of ZUGFeRD 2.6 follows CII D25A-1, which allows this. The comparison uses the schema of the KoSIT configuration, CII D16B.",
+            "findings": {
+                "errors": [],
+                "warnings": []
+            }
+        }
+    }
+]
