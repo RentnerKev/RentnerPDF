@@ -22,7 +22,7 @@ export type {
     PdfViewerTexts,
     PdfViewerUnitName,
 } from './react/Types/viewer-language.ts'
-export { openPdf, PdfPasswordError } from './viewer/core.ts'
+export { openPdf, PdfPasswordError, preloadPdfViewer } from './viewer/core.ts'
 export type {
     OpenPdfOptions,
     PdfAnnotation,
@@ -47,5 +47,6 @@ export type {
     PdfDocumentSource,
     PdfSource,
     PdfViewerDocument,
+    PreloadPdfViewerOptions,
     RenderPageOptions,
 } from './viewer/core.ts'

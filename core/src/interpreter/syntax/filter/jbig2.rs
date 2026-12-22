@@ -1,7 +1,4 @@
 use crate::interpreter::codec::jbig2::{Globals, Page};
-use crate::interpreter::syntax::object::Dict;
-use crate::interpreter::syntax::object::Stream;
-use crate::interpreter::syntax::object::dict::keys::JBIG2_GLOBALS;
 use crate::interpreter::syntax::object::stream::{
     FilterResult, ImageColorSpace, ImageData, ImageDecodeParams,
 };
@@ -9,24 +6,17 @@ use std::borrow::Cow;
 
 /// Decode JBIG2 data from a PDF stream.
 ///
-/// The `params` dictionary may contain a `JBIG2Globals` entry pointing to
-/// a stream with shared symbol dictionaries.
+/// `globals` are the shared symbol dictionaries, the stream that the
+/// `JBIG2Globals` entry of the decode parameters points to.
 pub(crate) fn decode(
     data: &[u8],
-    params: &Dict<'_>,
+    globals: &[u8],
     image_params: &ImageDecodeParams,
 ) -> Option<FilterResult<'static>> {
     // The dictionaries of the globals and the page are freed before the output is allocated.
     let bitmap = {
-        let globals = params
-            .get::<Stream<'_>>(JBIG2_GLOBALS)
-            .and_then(|g| g.decoded_data().ok());
-
-        let globals = globals
-            .map(|globals| Globals::new(&globals))
-            .transpose()
-            .ok()?;
-        let page = Page::new_embedded(data, globals.as_ref()).ok()?;
+        let globals = Globals::new(globals).ok()?;
+        let page = Page::new_embedded(data, Some(&globals)).ok()?;
         page.decode().ok()?
     };
 

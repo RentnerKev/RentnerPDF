@@ -11,12 +11,16 @@ import { join } from 'node:path'
 import {
     invoiceBinary,
     invoiceTarget,
+    imagesBinary,
+    imagesTarget,
     layoutBinary,
     layoutTarget,
     viewerBinary,
     viewerTarget,
     wasmTarget,
     writeCargoInputs,
+    writerBinary,
+    writerTarget,
     type CargoEngineInputs,
 } from '../../../scripts/engine-inputs.ts'
 import { appendEngineNotices } from '../../scripts/release/engine-notices.ts'
@@ -109,15 +113,21 @@ test('checks separate Cargo receipts for PDF, layout, invoice and writer binarie
             },
             viewer,
         )
-        const layout = join(core, layoutBinary)
-        writeFileSync(layout, 'layout')
-        writeCargoInputs(
-            core,
-            core,
-            { ...inputs, crates: [['path:Cargo.toml', ['viewer']]] },
-            layout,
-        )
-        expect(notices(core, layout)).toContain(layoutTarget)
+        for (const [name, target] of [
+            [layoutBinary, layoutTarget],
+            [imagesBinary, imagesTarget],
+            [writerBinary, writerTarget],
+        ] as const) {
+            const module = join(core, name)
+            writeFileSync(module, name)
+            writeCargoInputs(
+                core,
+                core,
+                { ...inputs, crates: [['path:Cargo.toml', ['viewer']]] },
+                module,
+            )
+            expect(notices(core, module)).toContain(target)
+        }
         // The invoice reader is built without default features and the viewer.
         const invoice = join(core, invoiceBinary)
         writeFileSync(invoice, 'invoice')

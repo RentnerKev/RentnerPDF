@@ -167,6 +167,16 @@ const wasmAssetUrl = /rentnerpdf_wasm_bg-[\w-]+\.wasm/g
  */
 const invoiceWasmBudget = 384 * 1024
 
+/**
+ * Raw bytes of the modules of the viewer: the reader, which every PDF needs
+ * for its first page, and those that load on demand.
+ */
+const viewerWasmBudgets = {
+    rentnerpdf_viewer: 1408 * 1024,
+    rentnerpdf_viewer_images: 640 * 1024,
+    rentnerpdf_viewer_writer: 1088 * 1024,
+} as const
+
 /** Checks the production build: engine code only in the render worker. */
 export function checkBuild(dist: string): void {
     const nativeFiles = outputFiles(dist).flatMap(({ path }) => {
@@ -222,6 +232,8 @@ export function checkBuild(dist: string): void {
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
+        'rentnerpdf/wasm/pkg/rentnerpdf_viewer_images.wasm',
+        'rentnerpdf/wasm/pkg/rentnerpdf_viewer_writer.wasm',
         'rentnerpdf/wasm/pkg/rentnerpdf_invoice.wasm',
         'rentnerpdf/fonts/NotoSans-Regular.ttf',
     ].filter((path) => !existsSync(join(dist, path)))
@@ -229,22 +241,24 @@ export function checkBuild(dist: string): void {
         throw new Error(`The build lacks ${engineFiles.join(', ')}`)
     // The viewer page uses the package defaults, while the worker API checks
     // also exercise the explicit assetBaseUrl in rentnerpdf/ above.
-    const viewerWasm = files.find((name) =>
-        /^rentnerpdf_viewer-[\w-]+\.wasm$/.test(name),
-    )
-    const layoutWasm = files.find((name) =>
-        /^rentnerpdf_viewer_layout-[\w-]+\.wasm$/.test(name),
-    )
-    if (viewers.length !== 1 || !viewerWasm || !layoutWasm)
+    const bundled = (module: string) =>
+        files.find((name) =>
+            new RegExp(`^${module}-[\\w-]+\\.wasm$`).test(name),
+        )
+    const viewerWasm = [
+        ...Object.keys(viewerWasmBudgets),
+        'rentnerpdf_viewer_layout',
+    ].map(bundled)
+    if (viewers.length !== 1 || viewerWasm.includes(undefined))
         throw new Error('Expected the bundled viewer worker and its WASM files')
-    // Limit the bytes needed for the first page of a PDF in production.
-    if (statSync(join(assets, viewerWasm)).size > 2 * 1024 * 1024)
-        throw new Error('PDF viewer exceeds its 2 MiB WASM budget')
+    for (const [module, budget] of Object.entries(viewerWasmBudgets))
+        if (statSync(join(assets, bundled(module)!)).size > budget)
+            throw new Error(
+                `${module}.wasm exceeds its ${budget / 1024} KiB WASM budget`,
+            )
     // The viewer's invoice tab loads the invoice reader on first use, from
     // the copy that the bundler emits for the viewer.
-    const invoiceWasm = files.find((name) =>
-        /^rentnerpdf_invoice-[\w-]+\.wasm$/.test(name),
-    )
+    const invoiceWasm = bundled('rentnerpdf_invoice')
     if (!invoiceWasm)
         throw new Error('Expected the bundled WASM file of the invoice reader')
     if (statSync(join(assets, invoiceWasm)).size > invoiceWasmBudget)
@@ -253,8 +267,7 @@ export function checkBuild(dist: string): void {
     // The worker reads invoice XML for a page that cannot instantiate the
     // reader, with the same copy.
     if (
-        !viewer.includes(viewerWasm) ||
-        !viewer.includes(layoutWasm) ||
+        !viewerWasm.every((name) => name && viewer.includes(name)) ||
         !viewer.includes(invoiceWasm) ||
         !viewer.includes('rpdf_viewer_open')
     )

@@ -18,7 +18,7 @@ use crate::pdf::syntax::object::{Array, Dict, MaybeRef, Object};
 
 use super::{Document, Error};
 pub use crate::embedded_invoice::InvoiceFile;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(rentnerpdf_layout_viewer, rentnerpdf_viewer_writer))]
 pub(super) use forms::relay;
 #[cfg(rentnerpdf_layout_viewer)]
 pub(super) use forms::shaper;

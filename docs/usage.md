@@ -2010,6 +2010,39 @@ Without `initialScale`, the first page fills the width of the viewer up to 100 %
 
 PDFs may use the 14 standard fonts (Helvetica, Times, Courier with their bold and italic styles, Symbol and ZapfDingbats) without embedding them, as PDFKit and React-PDF do with their default Helvetica. The viewer draws such text with the Foxit fonts of PDFium, which have the same metrics. It loads them from `dist/fonts/` of the package, about 15 to 30 KB per style, only when a page uses them; fonts that a PDF only names, such as Arial, take the closest of them, and Symbol under names such as `SymbolMT` takes the Symbol font. Text in a font whose file cannot load stays hidden: the viewer warns once and does not ask for the file again while it shows the PDF. Apps that copy `dist/fonts/` for an `assetBaseUrl` ([browser assets](#browser-assets)) copy them with it.
 
+#### Load the viewer ahead
+
+The first PDF needs the code of the viewer, its worker and the WebAssembly engine, about 0.4 MB compressed. `preloadPdfViewer()` starts the worker, the engine and the PDF before the viewer is there, for example when the pointer is over a link:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-preload.tsx#viewer-preload -->
+
+```tsx
+import { preloadPdfViewer } from '@rentnerkev/pdf/viewer'
+
+export function InvoiceLink({ number }: { number: string }) {
+    const preload = () => preloadPdfViewer(`/files/${number}.pdf`)
+    return (
+        <a
+            href={`/invoices/${number}`}
+            onPointerEnter={preload}
+            onFocus={preload}
+        >
+            Invoice {number}
+        </a>
+    )
+}
+```
+
+With a router, call it in the loader of the route, such as `loader: () => preloadPdfViewer('/invoice.pdf')` in TanStack Router: the engine and the PDF then load at the same time as the code of the page. This works for navigation within the page; a link that loads a new page starts over.
+
+- `PdfViewer` and `openPdf()` take over what has arrived if they open the same URL with the same `assetBaseUrl` and `rangeRequests`, which `preloadPdfViewer(url, { … })` accepts as well. Without a URL, it prepares the viewer for any PDF.
+- It returns at once and never fails: the viewer loads again what is missing and reports the error. On a server, it does nothing.
+- One worker and the start of one PDF wait for a viewer, for up to 30 seconds. The engine stays for the lifetime of the page.
+- It adds about 7 KB (minified) to the bundle that calls it, not the viewer. `@rentnerkev/pdf/viewer/core` exports it too.
+- `{ document }` sources use another engine, which it does not load.
+
+The viewer loads two parts of the engine only when a PDF needs them: the decoders for JPEG 2000 and JBIG2 images, which some scanners write, about 0.1 MB, and the writer for the first file saved with form values, highlights or comments, about 0.3 MB. Apps with an `assetBaseUrl` serve them with the other files in `dist/wasm/pkg/` ([browser assets](#browser-assets)).
+
 #### Text in form fields
 
 Readers can fill in the text fields, checkboxes and lists of a PDF. The printed and downloaded file contains the values and shows them in every PDF reader. The text uses the fonts in the PDF and the bundled Noto Sans, which covers Latin, Greek and Cyrillic. For other scripts, such as Arabic, Hebrew or Devanagari, pass font files as `formFonts`:

@@ -38,8 +38,11 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // it, also single names of codes, and the messages follow a change of the
 // language. The language tag is checked once (#426): +2,980 B, 127,230 bytes.
 // The German texts are in no bundle that does not import them.
-const viewerCoreBudget = 46 * 1024 + 256
-const viewerBudget = 124 * 1024 + 256
+// The viewer takes over the worker and the first response that
+// `preloadPdfViewer()` holds: +409 B for openPdf, 47,764 bytes, and +464 B
+// for PdfViewer, 127,694 bytes.
+const viewerCoreBudget = 46 * 1024 + 768
+const viewerBudget = 124 * 1024 + 768
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -78,6 +81,20 @@ const selections = [
         budget: 15 * 1024,
         excluded: [...engineModules, 'viewer/', 'react/pdf-viewer.js'],
     },
+    ...['viewer', 'viewer/core'].map((entry) => ({
+        entry,
+        // Part of the first bundle of an app, without the viewer.
+        symbol: 'preloadPdfViewer',
+        budget: 4 * 1024,
+        excluded: [
+            ...engineModules,
+            'viewer/client',
+            'viewer/source',
+            'viewer/worker',
+            'react/',
+            'invoice/',
+        ],
+    })),
     {
         entry: 'viewer',
         symbol: 'openPdf',
@@ -293,7 +310,8 @@ for (const { entry, symbol, budget, excluded } of selections) {
         if (
             symbol === 'default' ||
             symbol === 'PdfViewer' ||
-            symbol === 'openPdf'
+            symbol === 'openPdf' ||
+            symbol === 'preloadPdfViewer'
         ) {
             expect(code).toContain('rentnerpdf_viewer.js')
         } else {
@@ -353,13 +371,16 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
         )
     expect(copied.toSorted()).toEqual(
         [
-            "viewer/client.js: '../wasm/pkg/rentnerpdf_viewer.js'",
+            "viewer/startup.js: '../wasm/pkg/rentnerpdf_viewer.js'",
             // The page compiles the engine while the worker script loads.
-            "viewer/client.js: '../wasm/pkg/rentnerpdf_viewer.wasm'",
+            "viewer/startup.js: '../wasm/pkg/rentnerpdf_viewer.wasm'",
             // The invoice tab reads the XML of a PDF on demand.
             "viewer/client.js: '../wasm/pkg/rentnerpdf_invoice.wasm'",
             "viewer/worker.js: './rentnerpdf_viewer.wasm'",
             "viewer/worker.js: './rentnerpdf_viewer_layout.wasm'",
+            // For scans in these formats and for the first saved change.
+            "viewer/worker.js: './rentnerpdf_viewer_images.wasm'",
+            "viewer/worker.js: './rentnerpdf_viewer_writer.wasm'",
             "viewer/worker.js: './rentnerpdf_wasm_bg.wasm'",
             // The worker reads for a page that cannot instantiate the reader.
             "viewer/worker.js: './rentnerpdf_invoice.wasm'",

@@ -283,6 +283,7 @@ describe('the engine a worker compiled', () => {
         })
         try {
             // A client of its own, which has not asked the page yet.
+            delete require.cache[require.resolve('../../viewer/startup.ts')]
             const fresh = `../../viewer/client.ts?${crypto.randomUUID()}`
             const client = (await import(
                 fresh

@@ -10,8 +10,11 @@
 //! - [`mq`]: the MQ arithmetic decoder that JBIG2 and JPEG 2000 share.
 
 pub(crate) mod ccitt;
+#[cfg(not(rentnerpdf_host_images))]
 pub(crate) mod jbig2;
+#[cfg(not(rentnerpdf_host_images))]
 pub(crate) mod jpx;
+#[cfg(not(rentnerpdf_host_images))]
 mod mq;
 
 #[cfg(test)]

@@ -48,7 +48,8 @@ pub(crate) use text::decode_text;
     target_arch = "wasm32",
     target_os = "unknown",
     not(rentnerpdf_wasm),
-    not(rentnerpdf_layout_viewer)
+    not(rentnerpdf_layout_viewer),
+    not(rentnerpdf_viewer_images)
 ))]
 pub(crate) use xref::take_missing;
 #[cfg(feature = "viewer")]

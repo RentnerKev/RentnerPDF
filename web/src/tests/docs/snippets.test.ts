@@ -85,6 +85,7 @@ const modules = [
     'usage/preview/viewer-forms.tsx',
     'usage/preview/preview-route.ts',
     'usage/preview/viewer-control.tsx',
+    'usage/preview/viewer-preload.tsx',
     'migration/mapping.tsx',
     'migration/invoice.tsx',
     'migration/pdfmake.ts',

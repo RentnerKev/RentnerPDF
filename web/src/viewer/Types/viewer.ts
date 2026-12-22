@@ -154,6 +154,12 @@ export interface OpenPdfOptions {
     readonly cacheBytes?: number
 }
 
+/** The options of the viewer that decide what it loads first. */
+export type PreloadPdfViewerOptions = Pick<
+    OpenPdfOptions,
+    'assetBaseUrl' | 'rangeRequests'
+>
+
 export interface PdfPageOptions {
     /** Aborts this request, including an in-flight rasterization. */
     readonly signal?: AbortSignal

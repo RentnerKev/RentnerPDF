@@ -11,8 +11,9 @@ import type {
     PdfInvoiceFile,
     PdfSource,
 } from './Types/viewer.ts'
-import { maxPdfBytes } from './limits.ts'
-import { blockSize, contentRange, PdfRanges, version } from './ranges.ts'
+import { blockSize, maxPdfBytes } from './limits.ts'
+import { firstRange, takeResponse } from './preload.ts'
+import { contentRange, PdfRanges, version } from './ranges.ts'
 import { xmlHeadLength } from './xml-source.ts'
 
 interface SourceOptions {
@@ -172,18 +173,19 @@ async function downloadPdf(
             if (!xml && !early) prepare?.('pdf')
         })
     try {
-        const useRanges = onRanges && url.protocol !== 'blob:'
-        let response = await (useRanges
-            ? fetch(url.href, {
-                  signal,
-                  headers: { Range: `bytes=0-${blockSize - 1}` },
-              }).catch((error: unknown) => {
-                  throwIfAborted(signal)
-                  if (error instanceof TypeError)
-                      return fetch(url.href, { signal })
-                  throw error
-              })
-            : fetch(url.href, { signal }))
+        const useRanges = !!onRanges && url.protocol !== 'blob:'
+        let response =
+            (await takeResponse(url.href, useRanges, signal)) ??
+            (await (useRanges
+                ? fetch(url.href, { signal, ...firstRange }).catch(
+                      (error: unknown) => {
+                          throwIfAborted(signal)
+                          if (error instanceof TypeError)
+                              return fetch(url.href, { signal })
+                          throw error
+                      },
+                  )
+                : fetch(url.href, { signal })))
         if (useRanges && (response.status === 206 || response.status === 416)) {
             const range = contentRange(response)
             if (range && range.total > maxPdfBytes) {

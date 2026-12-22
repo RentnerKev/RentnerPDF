@@ -76,7 +76,10 @@ export type ViewerRequest =
           /** Validate the XML with the same module instead of reading it. */
           validate?: boolean
       }
-    | ({ type: 'fill' } & ViewerFileRequest & { values: PdfFormValues })
+    /** `pdf` is the complete file of the open document. */
+    | ({ type: 'fill'; pdf: Blob } & ViewerFileRequest & {
+              values: PdfFormValues
+          })
     | {
           type: 'render'
           index: number
