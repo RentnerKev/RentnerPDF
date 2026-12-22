@@ -1,13 +1,12 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
+import { writeFileSync } from 'node:fs'
 import { cpus } from 'node:os'
 import { resolve } from 'node:path'
 import { text } from 'node:stream/consumers'
 import { chromium, type Browser } from 'playwright'
 import { PNG } from 'pngjs'
-import { editBundle, editVersions } from './edit-bundles.ts'
+import { editBundle, otherBundle, versions, viewerBundle } from './bundles.ts'
 import {
     measureEdits,
     previewEngine,
@@ -15,61 +14,29 @@ import {
     summarizeEdits,
 } from './edit.ts'
 import manifest from './package.json' with { type: 'json' }
+import { linkNames, PageServer } from './server.ts'
 
 const root = resolve(import.meta.dirname, '../..')
 const output = resolve(root, 'benchmarks/results/viewer')
-const viewers = ['rentner', 'iframe', 'react-pdf', 'pdfjs'] as const
 const documents = ['s2', 's3', 's12'] as const
-type Viewer = (typeof viewers)[number]
-
-const files = new Map<string, { bytes: Buffer; type: string }>()
-function serve(name: string, type: string, path: string) {
-    files.set('/' + name, { bytes: readFileSync(path), type })
+type DocumentId = (typeof documents)[number]
+/** The script that shows the document, or none for Chromium's own viewer. */
+const scripts = {
+    rentner: '/current/viewer/rentner.js',
+    // The release to compare with, if it is built.
+    ...(versions.some(({ name }) => name === 'baseline') && {
+        baseline: '/baseline/viewer/rentner.js',
+    }),
+    iframe: undefined,
+    'react-pdf': '/react-pdf/react-pdf.js',
+    pdfjs: '/pdfjs/pdfjs.js',
 }
-for (const name of viewers) {
-    if (name !== 'iframe')
-        serve(name + '.js', 'text/javascript', resolve(output, name + '.js'))
-}
-for (const id of documents)
-    serve(id + '/document.pdf', 'application/pdf', resolve(output, id + '.pdf'))
-for (const name of ['rentnerpdf_viewer.js', 'rentnerpdf_viewer.wasm']) {
-    serve(
-        'wasm/pkg/' + name,
-        name.endsWith('.js') ? 'text/javascript' : 'application/wasm',
-        resolve(root, 'web/src/wasm/pkg', name),
-    )
-}
-serve(
-    'pdf.worker.min.mjs',
-    'text/javascript',
-    resolve(
-        import.meta.dirname,
-        'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
-    ),
-)
-const typeOf = (name: string): string =>
-    name.endsWith('.js')
-        ? 'text/javascript'
-        : name.endsWith('.wasm')
-          ? 'application/wasm'
-          : 'application/octet-stream'
-for (const version of editVersions)
-    for (const [from, to] of [
-        [editBundle(version), ''],
-        [version.wasm, 'wasm/pkg/'],
-        [resolve(version.dist, 'fonts'), 'fonts/'],
-    ] as const)
-        for (const name of readdirSync(from))
-            serve(
-                `${version.name}/${to}${name}`,
-                typeOf(name),
-                resolve(from, name),
-            )
+type Viewer = keyof typeof scripts
+const viewers = Object.keys(scripts) as Viewer[]
 
 const engine = await previewEngine()
-const server = createServer((request, response) => {
-    const url = new URL(request.url ?? '/', 'http://localhost')
-    if (url.pathname === '/preview') {
+const server = new PageServer((path, request, response) => {
+    if (path === '/preview') {
         void (async () => {
             try {
                 response.end(await previewResponse(engine, await text(request)))
@@ -78,30 +45,34 @@ const server = createServer((request, response) => {
                 response.writeHead(500).end()
             }
         })()
-        return
+        return true
     }
-    if (
-        url.pathname === '/edit/' ||
-        documents.some((id) => url.pathname === '/' + id + '/')
-    ) {
-        response.writeHead(200, { 'Content-Type': 'text/html' })
-        response.end(
-            '<!doctype html><style>*{margin:0;border:0}html,body,#viewer,iframe{width:100%;height:100%}#viewer>section{height:100%!important;max-height:none!important}</style><div id="viewer"></div>',
-        )
-        return
-    }
-    const file = files.get(url.pathname)
-    if (!file) {
-        response.writeHead(404).end()
-        return
-    }
-    response.writeHead(200, {
-        'Content-Type': file.type,
-        'Content-Length': file.bytes.length,
-        'Cache-Control': 'no-store',
-    })
-    response.end(file.bytes)
+    if (path !== '/edit/' && !documents.some((id) => path === `/${id}/`))
+        return false
+    response.writeHead(200, { 'Content-Type': 'text/html' })
+    response.end(
+        '<!doctype html><style>*{margin:0;border:0}html,body,#viewer,iframe{width:100%;height:100%}#viewer>section{height:100%!important;max-height:none!important}</style><div id="viewer"></div>',
+    )
+    return true
 })
+for (const name of ['react-pdf', 'pdfjs'] as const)
+    server.addFolder(`/${name}/`, otherBundle(name))
+for (const id of documents)
+    server.add(`/${id}/document.pdf`, resolve(output, id + '.pdf'))
+server.add(
+    '/pdf.worker.min.mjs',
+    resolve(
+        import.meta.dirname,
+        'node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
+    ),
+)
+for (const version of versions) {
+    const base = `/${version.name}/`
+    server.addFolder(base, editBundle(version))
+    server.addFolder(`${base}viewer/`, viewerBundle(version))
+    server.addFolder(`${base}wasm/pkg/`, version.wasm)
+    server.addFolder(`${base}fonts/`, resolve(version.dist, 'fonts'))
+}
 
 // Inspect the same pixels for all four implementations, including Chromium's
 // built-in extension. Frame timestamps exclude time spent decoding the PNG.
@@ -141,7 +112,7 @@ async function sample(
     browser: Browser,
     origin: string,
     viewer: Viewer,
-    id: (typeof documents)[number],
+    id: DocumentId,
 ) {
     const context = await browser.newContext({
         viewport: { width: 900, height: 960 },
@@ -170,20 +141,20 @@ async function sample(
             maxHeight: 480,
             everyNthFrame: 1,
         })
-        const start = await page.evaluate((name) => {
+        const start = await page.evaluate((source) => {
             const begin = performance.timeOrigin + performance.now()
-            if (name === 'iframe') {
+            if (source) {
+                const script = document.createElement('script')
+                script.type = 'module'
+                script.src = source
+                document.head.append(script)
+            } else {
                 const frame = document.createElement('iframe')
                 frame.src = 'document.pdf#toolbar=0&navpanes=0&zoom=75'
                 document.getElementById('viewer')!.append(frame)
-            } else {
-                const script = document.createElement('script')
-                script.type = 'module'
-                script.src = '/' + name + '.js'
-                document.head.append(script)
             }
             return begin
-        }, viewer)
+        }, scripts[viewer])
         const timeout = setTimeout(
             () =>
                 visible.reject(
@@ -203,36 +174,27 @@ async function sample(
     }
 }
 
-await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready))
-const address = server.address()
-if (!address || typeof address === 'string')
-    throw new Error('No benchmark port')
+const origin = await server.listen()
 const browser = await chromium.launch({ channel: 'chromium', headless: true })
 try {
     const samples = []
     const repeats = process.argv.includes('--quick') ? 1 : 12
-    for (let round = 0; round < repeats; round++) {
-        for (const id of documents) {
-            for (let i = 0; i < viewers.length; i++) {
-                const viewer = viewers[(round + i) % viewers.length]!
-                // eslint-disable-next-line no-await-in-loop -- never benchmark two viewers at once
-                const ms = await sample(
-                    browser,
-                    'http://127.0.0.1:' + address.port,
-                    viewer,
-                    id,
-                )
-                console.log(round, id, viewer, ms)
-                samples.push({ round, id, viewer, ms })
+    for (const link of linkNames) {
+        server.link = link
+        for (let round = 0; round < repeats; round++) {
+            for (const id of documents) {
+                for (let i = 0; i < viewers.length; i++) {
+                    const viewer = viewers[(round + i) % viewers.length]!
+                    // eslint-disable-next-line no-await-in-loop -- never benchmark two viewers at once
+                    const ms = await sample(browser, origin, viewer, id)
+                    console.log(link, round, id, viewer, ms)
+                    samples.push({ link, round, id, viewer, ms })
+                }
             }
         }
     }
-    const edits = await measureEdits(
-        browser,
-        'http://127.0.0.1:' + address.port,
-        repeats,
-        10,
-    )
+    server.link = 'local'
+    const edits = await measureEdits(browser, origin, repeats, 10)
     const summary = summarizeEdits(edits)
     console.table(summary)
     const result = {
@@ -241,13 +203,13 @@ try {
             encoding: 'utf8',
         }).trim(),
         run: process.env.GITHUB_RUN_ID,
-        method: 'Elapsed milliseconds from inserting the viewer bundle or iframe to the first Chromium compositor frame containing both page markers at one CSS pixel per PDF point. Each trial uses a new browser context, a local HTTP server without caching and a 900 by 960 viewport. Viewer order rotates after each round.',
+        method: 'Elapsed milliseconds from inserting the viewer bundle or iframe to the first Chromium compositor frame containing both page markers at one CSS pixel per PDF point. Each trial uses a new browser context, a local HTTP server without caching, with brotli for code and byte ranges for PDFs, and a 900 by 960 viewport. Every page is bundled with code splitting. The network link adds 50 ms to every request and shares 10 Mbit/s between them. Viewer order rotates after each round.',
         browser: browser.version(),
         platform: process.platform,
         cpu: cpus()[0]?.model,
         versions: manifest.dependencies,
         documents: documents.map((id) => {
-            const bytes = files.get('/' + id + '/document.pdf')!.bytes
+            const bytes = server.bytes(`/${id}/document.pdf`)
             return {
                 id,
                 bytes: bytes.length,

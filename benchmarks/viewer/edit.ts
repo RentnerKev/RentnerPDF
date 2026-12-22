@@ -1,18 +1,19 @@
 import type { Browser } from 'playwright'
 import { PNG } from 'pngjs'
 import { createEngine, type Engine } from '../../dist/index.js'
-import { editVersions } from './edit-bundles.ts'
+import { versions } from './bundles.ts'
 import {
     editDocument,
     editDocuments,
     markColors,
     type EditDocument,
 } from './edit-documents.ts'
+import { links } from './server.ts'
 
 // `files`: the PDF in an iframe, which is what the preview showed before it
 // drew pages. The server route needs the engine of this process, so only the
 // current version has it.
-const editRoutes = editVersions.flatMap(({ name, isLive }) => {
+const editRoutes = versions.flatMap(({ name, isLive }) => {
     const routes = !isLive
         ? (['files'] as const)
         : name === 'current'
@@ -29,10 +30,6 @@ export interface EditSample extends EditRoute {
     readonly kind: 'open' | 'edit'
     readonly ms: number
 }
-
-/** A connection with 50 ms round trips and 10 Mbit/s. */
-const roundTripMs = 50
-const bytesPerMs = 1250
 
 const rgbOf = (color: string): [number, number, number] => [
     parseInt(color.slice(1, 3), 16),
@@ -71,6 +68,7 @@ export async function previewResponse(
     const preview = await engine.renderPreview(editDocument(name, count), {
         request,
     })
+    const { roundTripMs, bytesPerMs } = links.network
     await new Promise((ready) =>
         setTimeout(ready, roundTripMs + preview.byteLength / bytesPerMs),
     )

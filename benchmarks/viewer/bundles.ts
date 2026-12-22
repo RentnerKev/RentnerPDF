@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-/** A build of the package that the edit-to-visible measurement runs. */
-export interface EditVersion {
+/** A build of the package that the measurements run. */
+export interface PackageVersion {
     readonly name: 'current' | 'baseline'
     readonly dist: string
     readonly wasm: string
@@ -10,7 +10,10 @@ export interface EditVersion {
     readonly isLive: boolean
 }
 
-const version = (name: EditVersion['name'], root: string): EditVersion => {
+const version = (
+    name: PackageVersion['name'],
+    root: string,
+): PackageVersion => {
     const dist = resolve(root, 'dist')
     const wasm = resolve(root, 'web/src/wasm/pkg')
     for (const path of [dist, wasm])
@@ -22,11 +25,26 @@ const current = resolve(import.meta.dirname, '../..')
 /** A built checkout of the release to compare with. */
 const baseline = process.env.RENTNERPDF_BASELINE
 
-export const editVersions: readonly EditVersion[] = [
+export const versions: readonly PackageVersion[] = [
     version('current', current),
     ...(baseline ? [version('baseline', resolve(current, baseline))] : []),
 ]
 
+const output = resolve(import.meta.dirname, '../results/viewer')
+
 /** Where `prepare.ts` writes the page and the worker of a version. */
-export const editBundle = ({ name }: EditVersion): string =>
-    resolve(import.meta.dirname, '../results/viewer', name)
+export const editBundle = ({ name }: PackageVersion): string =>
+    resolve(output, name)
+
+/** Where `prepare.ts` writes the PDF viewer page of a version. */
+export const viewerBundle = ({ name }: PackageVersion): string =>
+    resolve(output, name, 'viewer')
+
+/** The viewers of other packages; each page is a bundle of its own. */
+export const otherViewers = {
+    'react-pdf': 'react-pdf.tsx',
+    pdfjs: 'pdfjs.ts',
+} as const
+
+export const otherBundle = (name: keyof typeof otherViewers): string =>
+    resolve(output, name)
