@@ -79,6 +79,7 @@ fn unpack() -> String {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "the embedded list is valid")]
 mod tests {
     use std::collections::BTreeMap;
 

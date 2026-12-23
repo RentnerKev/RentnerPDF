@@ -130,6 +130,11 @@ fn divide(numerator: u64, denominator: u64) -> f64 {
 
 /// `value` between `min` and `max`, and NaN for NaN, as `f64::clamp`, whose
 /// check of the limits formats them for its message.
+#[cfg(any(
+    not(target_arch = "wasm32"),
+    feature = "viewer",
+    feature = "letterhead-redraw"
+))]
 pub(crate) fn clamp<T: PartialOrd>(value: T, min: T, max: T) -> T {
     if value < min {
         min
@@ -141,6 +146,7 @@ pub(crate) fn clamp<T: PartialOrd>(value: T, min: T, max: T) -> T {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "the test numbers are valid")]
 mod tests {
     use proptest::prelude::*;
 

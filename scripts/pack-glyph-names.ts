@@ -24,7 +24,7 @@ const names = readFileSync(file('glyphlist.txt'), 'utf8')
     .map((line) => {
         const [name = '', value = ''] = line.split(';')
         const codes = value
-            .replace('*', '')
+            .replace(/\*$/, '')
             .split(' ')
             .map((code) => Number.parseInt(code, 16))
         return { name, codes, isPreferred: value.endsWith('*') }
