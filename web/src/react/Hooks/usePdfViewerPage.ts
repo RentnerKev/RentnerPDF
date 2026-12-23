@@ -15,6 +15,7 @@ export interface BrowserCanvas {
         options: { readonly alpha: boolean },
     ): {
         putImageData(image: object, x: number, y: number): void
+        drawImage(image: object, x: number, y: number): void
     } | null
 }
 
@@ -36,22 +37,26 @@ export async function paintCanvasFrame(
     const paint = internal[paintPageView]
     if (paint !== undefined)
         return paint.call(document, surface, index, options)
-    const pixels = internal[renderPageView]
-        ? await internal[renderPageView](index, options)
+    // The worker is fast at bitmaps of one size, which thumbnails between the
+    // pages would change.
+    const kind = options.priority === 'visible' ? 'bitmap' : undefined
+    const frame = internal[renderPageView]
+        ? await internal[renderPageView](index, { ...options, kind })
         : await document.renderPage(index, options)
     if (options.signal?.aborted) return false
     const context = surface.getContext('2d', { alpha: false })
     if (context === null) return false
-    const image = new browser.ImageData(
-        pixels.rgba,
-        pixels.width,
-        pixels.height,
-    )
-    if (surface.width !== pixels.width || surface.height !== pixels.height) {
-        surface.width = pixels.width
-        surface.height = pixels.height
+    const { width, height } = frame
+    const image =
+        'bitmap' in frame
+            ? frame.bitmap
+            : new browser.ImageData(frame.rgba, width, height)
+    if (surface.width !== width || surface.height !== height) {
+        surface.width = width
+        surface.height = height
     }
-    context.putImageData(image, 0, 0)
+    if ('bitmap' in frame) context.drawImage(image, 0, 0)
+    else context.putImageData(image, 0, 0)
     return true
 }
 

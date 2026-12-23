@@ -4,16 +4,21 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { PDF } from '@libpdf/core'
 import { promises, readFileSync } from 'node:fs'
 import type {
+    PdfPageKind,
     ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
 } from '../../viewer/Types/protocol.ts'
+import type { PdfPageFrame } from '../../viewer/Types/viewer.ts'
 import { fixture, notoSans } from '../fixtures.ts'
 import { imageFile, jbig2Dots, maskFile, shownImages } from './image-file.ts'
 
 interface Scope {
     addEventListener: unknown
     postMessage: unknown
+    navigator: object
+    ImageData: unknown
+    OffscreenCanvas: unknown
 }
 
 type Message = Readonly<{ data: unknown; origin?: string; source?: unknown }>
@@ -22,7 +27,44 @@ const scope = globalThis as unknown as Scope
 const original = {
     addEventListener: scope.addEventListener,
     postMessage: scope.postMessage,
+    ImageData: scope.ImageData,
+    OffscreenCanvas: scope.OffscreenCanvas,
 }
+const navigatorOf = Object.getOwnPropertyDescriptor(scope, 'navigator')
+
+/** The `ImageData` of a browser, as far as the worker uses it. */
+class PageImage {
+    constructor(readonly data: Uint8ClampedArray) {}
+}
+
+/** The `OffscreenCanvas` of a browser, whose bitmap is a list of pixels. */
+class PageCanvas {
+    static isFull = false
+    #pixels = new Uint8ClampedArray()
+
+    constructor(
+        public width: number,
+        public height: number,
+    ) {}
+
+    getContext(type: string, options: object) {
+        expect([type, options]).toEqual([
+            '2d',
+            { alpha: false, willReadFrequently: true },
+        ])
+        return {
+            putImageData: ({ data }: PageImage) => {
+                if (PageCanvas.isFull) throw new RangeError('Out of memory')
+                this.#pixels = data.slice()
+            },
+        }
+    }
+
+    transferToImageBitmap() {
+        return { pixels: this.#pixels, close() {} }
+    }
+}
+let transferred: readonly object[] = []
 let deliver: (message: Message) => void
 let answered = Promise.withResolvers<ViewerResponse>()
 
@@ -40,14 +82,28 @@ beforeAll(async () => {
         expect(type).toBe('message')
         deliver = handle
     }
-    scope.postMessage = (reply: ViewerResponse) => answered.resolve(reply)
+    scope.postMessage = (
+        reply: ViewerResponse,
+        transfer: readonly object[],
+    ) => {
+        transferred = transfer
+        answered.resolve(reply)
+    }
+    // The worker looks once for a browser that hands bitmaps over fast.
+    scope.ImageData = PageImage
+    scope.OffscreenCanvas = PageCanvas
+    Object.defineProperty(scope, 'navigator', {
+        configurable: true,
+        value: { userAgentData: {} },
+    })
     await import('../../viewer/worker.ts')
     scope.addEventListener = original.addEventListener
+    if (navigatorOf) Object.defineProperty(scope, 'navigator', navigatorOf)
     pdfModule = compiled('rentnerpdf_viewer.wasm')
     layoutModule = compiled('rentnerpdf_viewer_layout.wasm')
 })
 afterAll(() => {
-    scope.postMessage = original.postMessage
+    Object.assign(scope, original)
 })
 
 const send = async (data: ViewerRequest): Promise<ViewerResponse> => {
@@ -107,6 +163,15 @@ const layout = (
 const isOpaque = (pixels: Uint8ClampedArray) =>
     pixels.every((value, index) => index % 4 !== 3 || value === 255)
 
+const draw = (scale: number, kind?: PdfPageKind) =>
+    send({ type: 'render', index: 0, scale, kind })
+
+function pixelsOf(reply: ViewerResponse): PdfPageFrame {
+    if (reply.type !== 'rendered' || 'bitmap' in reply.frame)
+        throw new Error('no pixels')
+    return reply.frame
+}
+
 const openLayout = async (changes: Partial<ViewerLayoutInput>) =>
     send({
         type: 'open',
@@ -142,8 +207,7 @@ describe('viewer worker messages', () => {
         expect(opened.sizes[1]).toBeCloseTo(841.89, 1)
 
         const drawn = await send({ type: 'render', index: 0, scale: 0.5 })
-        if (drawn.type !== 'rendered') throw new Error('not rendered')
-        const { width, height, rgba } = drawn.frame
+        const { width, height, rgba } = pixelsOf(drawn)
         expect([width, height]).toEqual([298, 421])
         expect(rgba).toHaveLength(width * height * 4)
         expect(isOpaque(rgba)).toBe(true)
@@ -153,10 +217,9 @@ describe('viewer worker messages', () => {
             type: 'render',
             index: 0,
             scale: 0.5,
-            isTransparent: true,
+            kind: 'transparent',
         })
-        if (transparent.type !== 'rendered') throw new Error('not rendered')
-        expect(isOpaque(transparent.frame.rgba)).toBe(false)
+        expect(isOpaque(pixelsOf(transparent).rgba)).toBe(false)
 
         const read = await send({ type: 'content', index: 0 })
         if (read.type !== 'content') throw new Error('no content')
@@ -164,6 +227,46 @@ describe('viewer worker messages', () => {
         expect(await send({ type: 'outline' })).toEqual({
             type: 'outline',
             items: [],
+        })
+    })
+
+    test('hands the pages of one size over as bitmaps', async () => {
+        await openFile(fixture('pdf/letterhead.pdf'))
+        const { rgba } = pixelsOf(await draw(0.5))
+
+        // The first page of a size does not wait for a new canvas.
+        const first = pixelsOf(await draw(0.5, 'bitmap'))
+        expect(first.rgba).toEqual(rgba)
+        expect(transferred).toEqual([first.rgba.buffer])
+        const next = await draw(0.5, 'bitmap')
+        expect(next).toEqual({
+            type: 'rendered',
+            frame: {
+                width: 298,
+                height: 421,
+                bitmap: expect.objectContaining({ pixels: rgba }),
+            },
+        })
+        if (next.type !== 'rendered' || !('bitmap' in next.frame))
+            throw new Error('no bitmap')
+        expect(transferred).toEqual([next.frame.bitmap])
+
+        // Transparent pixels would lose precision, and callers of
+        // `renderPage()` own theirs.
+        expect(isOpaque(pixelsOf(await draw(0.5, 'transparent')).rgba)).toBe(
+            false,
+        )
+        expect(pixelsOf(await draw(0.5)).rgba).toEqual(rgba)
+
+        PageCanvas.isFull = true
+        try {
+            expect(pixelsOf(await draw(0.5, 'bitmap')).rgba).toEqual(rgba)
+        } finally {
+            PageCanvas.isFull = false
+        }
+        expect(pixelsOf(await draw(0.25, 'bitmap')).width).toBe(149)
+        expect(await draw(0.25, 'bitmap')).toMatchObject({
+            frame: { width: 149, height: 211, bitmap: {} },
         })
     })
 
@@ -540,14 +643,10 @@ describe('the files next to the worker', () => {
                 },
             })
         })
-        const drawn = await send(render)
-        if (drawn.type !== 'rendered') throw new Error('not rendered')
         const images = { gray: 128, dots: jbig2Dots }
-        expect(shownImages(drawn.frame)).toEqual(images)
+        expect(shownImages(pixelsOf(await send(render)))).toEqual(images)
         await offline(async () => {
-            const again = await send(render)
-            if (again.type !== 'rendered') throw new Error('not rendered')
-            expect(shownImages(again.frame)).toEqual(images)
+            expect(shownImages(pixelsOf(await send(render)))).toEqual(images)
         })
     })
 

@@ -5,7 +5,12 @@ import { fontBytes } from '../engine/fonts.ts'
 import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.ts'
 import { encodeAnnotations } from './annotations.ts'
 import { mergeFile } from './blobs.ts'
-import type { ViewerFileRequest, ViewerLayoutInput } from './Types/protocol.ts'
+import type {
+    PdfPageBitmap,
+    PdfPageKind,
+    ViewerFileRequest,
+    ViewerLayoutInput,
+} from './Types/protocol.ts'
 import type {
     PdfInvoiceFile,
     PdfOutlineItem,
@@ -34,8 +39,19 @@ export const invoiceReader = Symbol('rentnerpdf.invoiceReader')
 export const layoutWriter = Symbol('rentnerpdf.layoutWriter')
 
 export interface InternalRenderOptions extends RenderPageOptions {
-    /** Leave out the white paper, so the page can lie on another one. */
-    readonly isTransparent?: boolean
+    readonly kind?: PdfPageKind
+}
+
+interface RenderPageView {
+    (
+        index: number,
+        options?: RenderPageOptions & { readonly kind?: 'transparent' },
+    ): Promise<PdfPageFrame>
+    /** The document closes the bitmap, so draw it before the next task. */
+    (
+        index: number,
+        options: InternalRenderOptions,
+    ): Promise<PdfPageFrame | PdfPageBitmap>
 }
 
 /**
@@ -97,10 +113,7 @@ export const xmlInvoiceDocument = (
 })
 
 export type InternalViewerDocument = PdfViewerDocument & {
-    readonly [renderPageView]?: (
-        index: number,
-        options?: InternalRenderOptions,
-    ) => Promise<PdfPageFrame>
+    readonly [renderPageView]?: RenderPageView
     readonly [paintPageView]?: (
         surface: object,
         index: number,
@@ -115,8 +128,8 @@ interface PageRenderer {
     render(
         index: number,
         scale: number,
-        isTransparent?: boolean,
-    ): Promise<PdfPageFrame>
+        kind?: PdfPageKind,
+    ): Promise<PdfPageFrame | PdfPageBitmap>
     content(index: number): Promise<PdfPageContent>
     readonly encrypted: boolean
     outline(): Promise<readonly PdfOutlineItem[]>
@@ -159,10 +172,14 @@ const freezeList = <T>(items: readonly T[]): readonly T[] => {
     for (const item of items) freeze(item)
     return freeze(items)
 }
-const copy = (frame: PdfPageFrame): PdfPageFrame => ({
-    ...frame,
-    rgba: frame.rgba.slice(),
-})
+// Only the viewer gets bitmaps, and it shares those of the cache.
+const copy = <T extends PdfPageFrame | PdfPageBitmap>(frame: T): T =>
+    'rgba' in frame ? { ...frame, rgba: frame.rgba.slice() } : frame
+
+/** Closes a bitmap once all who have just received it have drawn it. */
+function release(value: object | PdfPageBitmap): void {
+    if ('bitmap' in value) setTimeout(() => value.bitmap.close())
+}
 
 function freezeOutline(
     items: readonly PdfOutlineItem[],
@@ -209,14 +226,22 @@ function contentSize(content: PdfPageContent): number {
     return size
 }
 
-/** LRU bounded by both bytes and entry count, including empty pages. */
-function createCache<T>(
+/**
+ * LRU bounded by both bytes and entry count, including empty pages. Every
+ * value takes at least a byte, and a job stores only what it has not found.
+ */
+function createCache<T extends object>(
     limit: number,
     maxEntries: number,
     clone?: (value: T) => T,
 ): Cache<T> {
     const entries = new Map<string, readonly [T, number]>()
     let bytes = 0
+    const remove = (key: string, [value, size]: readonly [T, number]) => {
+        entries.delete(key)
+        bytes -= size
+        release(value)
+    }
     return [
         (key, readOnly = false) => {
             const entry = entries.get(key)
@@ -226,24 +251,20 @@ function createCache<T>(
             return readOnly || !clone ? entry[0] : clone(entry[0])
         },
         (key, value, size) => {
-            if (size > limit || !limit) return false
-            const prior = entries.get(key)
-            if (prior) {
-                entries.delete(key)
-                bytes -= prior[1]
+            if (size > limit) {
+                release(value)
+                return false
             }
-            for (const [oldest, stored] of entries) {
+            for (const oldest of entries) {
                 if (bytes + size <= limit && entries.size < maxEntries) break
-                entries.delete(oldest)
-                bytes -= stored[1]
+                remove(...oldest)
             }
             entries.set(key, [value, size])
             bytes += size
             return true
         },
         () => {
-            entries.clear()
-            bytes = 0
+            for (const entry of entries) remove(...entry)
         },
     ]
 }
@@ -254,7 +275,11 @@ export function createDocument(
     cacheBytes: number,
     invoiceWasm: URL,
 ): PdfViewerDocument {
-    const frames = createCache<PdfPageFrame>(cacheBytes, 128, copy)
+    const frames = createCache<PdfPageFrame | PdfPageBitmap>(
+        cacheBytes,
+        128,
+        copy,
+    )
     const content = createCache<PdfPageContent>(
         Math.min(cacheBytes, 8 * 1024 * 1024),
         1024,
@@ -421,20 +446,17 @@ export function createDocument(
         index: number,
         options: InternalRenderOptions = {},
         readOnly = false,
-    ): Promise<PdfPageFrame> => {
+    ) => {
         checkPage(index)
-        const { scale = 1, isTransparent = false } = options
+        const { scale = 1, kind } = options
         if (!Number.isFinite(scale) || scale <= 0)
             throw new RangeError('PDF page scale must be positive and finite')
         return schedule(
-            index + '@' + scale + (isTransparent ? 't' : ''),
+            index + '@' + scale + kind,
             options,
-            () =>
-                isTransparent
-                    ? renderer.render(index, scale, true)
-                    : renderer.render(index, scale),
+            () => renderer.render(index, scale, kind),
             frames,
-            (frame) => frame.rgba.byteLength,
+            (frame) => frame.width * frame.height * 4,
             copy,
             readOnly,
         )
@@ -514,8 +536,10 @@ export function createDocument(
                 if (isRetired && exports === 0) doc.close()
             }
         },
-        renderPage: (index, options) => render(index, options, false),
-        [renderPageView]: (index, options) => render(index, options, true),
+        renderPage: (index, options) =>
+            render(index, options) as Promise<PdfPageFrame>,
+        [renderPageView]: ((index, options) =>
+            render(index, options, true)) as RenderPageView,
         [retireDocument]() {
             isRetired = true
             if (exports === 0) doc.close()

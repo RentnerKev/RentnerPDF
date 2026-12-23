@@ -23,7 +23,7 @@ async function draw(
         const limit = Math.sqrt(MAX_PIXELS / (size.width * size.height))
         const frame = await document[renderPageView]?.(resource.page, {
             scale: Math.min(scale, limit),
-            isTransparent: true,
+            kind: 'transparent',
         })
         if (frame === undefined) throw new Error('no page renderer')
         const { rgba, width, height } = frame

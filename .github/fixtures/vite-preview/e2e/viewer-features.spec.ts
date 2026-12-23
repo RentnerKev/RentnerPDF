@@ -502,6 +502,91 @@ test('reports password states, cancels a prompt and accepts an application passw
     })
 })
 
+test('shows every page with the pixels of renderPage()', async ({
+    page,
+    browserName,
+}) => {
+    // Pages of one size reach the canvas as bitmaps in Chromium. Half-covered
+    // edges and mixed colors would show any rounding on the way.
+    const pages = [0, 1, 2]
+    const pdf = pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        `<< /Type /Pages /Count 3 /Kids [${pages.map((index) => `${index + 4} 0 R`).join(' ')}] /MediaBox [0 0 360 720] >>`,
+        '<< /Type /ExtGState /ca 0.37 >>',
+        ...pages.map(
+            (index) =>
+                `<< /Type /Page /Parent 2 0 R /Resources << /ExtGState << /Half 3 0 R >> >> /Contents ${index + 7} 0 R >>`,
+        ),
+        ...pages.map((index) =>
+            stream(
+                `0.${index + 1} 0.55 0.8 rg 20.3 20.7 300.4 640.2 re f /Half gs 0.9 0.${index + 2} 0.13 rg 10 10 m 350 340 l 40 700 l f`,
+            ),
+        ),
+    ])
+    await page.evaluate(() => {
+        const { drawImage } = CanvasRenderingContext2D.prototype
+        CanvasRenderingContext2D.prototype.drawImage = function (
+            ...image: unknown[]
+        ) {
+            if (image[0] instanceof ImageBitmap)
+                this.canvas.dataset.bitmap = 'true'
+            Reflect.apply(drawImage, this, image)
+        }
+        // The scale of a page on the canvas, which has whole pixels.
+        const { postMessage } = Worker.prototype
+        Worker.prototype.postMessage = function (...message: unknown[]) {
+            const request = message[0] as { kind?: string; scale?: number }
+            if (request.kind === 'bitmap')
+                document.body.dataset.scale = String(request.scale)
+            Reflect.apply(postMessage, this, message)
+        }
+    })
+    await choose(page, pdf)
+    for (const index of pages) {
+        const shown = canvas(page, index + 1)
+        // eslint-disable-next-line no-await-in-loop -- One page after the other.
+        await expect(shown).toBeInViewport()
+        // eslint-disable-next-line no-await-in-loop -- One page after the other.
+        const result = await shown.evaluate(
+            async (element, { bytes, pageIndex }) => {
+                const target = element as HTMLCanvasElement
+                const { width, height } = target
+                const { data } = target
+                    .getContext('2d')!
+                    .getImageData(0, 0, width, height)
+                const opened = await window.openViewerCore(
+                    new Uint8Array(bytes),
+                )
+                try {
+                    const frame = await opened.renderPage(pageIndex, {
+                        scale: Number(document.body.dataset.scale),
+                    })
+                    let different = 0
+                    for (let i = 0; i < data.length; i++)
+                        if (data[i] !== frame.rgba[i]) different++
+                    return {
+                        isSameSize:
+                            frame.width === width && frame.height === height,
+                        different,
+                        isBitmap: target.dataset.bitmap === 'true',
+                    }
+                } finally {
+                    opened.close()
+                }
+            },
+            { bytes: [...pdf], pageIndex: index },
+        )
+        expect(result).toEqual({
+            isSameSize: true,
+            different: 0,
+            isBitmap: browserName === 'chromium' && index > 0,
+        })
+        if (index < pages.length - 1)
+            // eslint-disable-next-line no-await-in-loop -- One page after the other.
+            await button(page, 'Next page').click()
+    }
+})
+
 test('draws text in a standard font that the PDF does not embed', async ({
     page,
 }) => {

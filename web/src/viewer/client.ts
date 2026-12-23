@@ -23,6 +23,8 @@ import {
     stopEngine,
 } from './startup.ts'
 import type {
+    PdfPageBitmap,
+    PdfPageKind,
     ViewerFileRequest,
     ViewerInput,
     ViewerLayoutInput,
@@ -268,14 +270,9 @@ class ViewerClient {
     async render(
         index: number,
         scale: number,
-        isTransparent = false,
-    ): Promise<PdfPageFrame> {
-        const reply = await this.#run({
-            type: 'render',
-            index,
-            scale,
-            ...(isTransparent && { isTransparent }),
-        })
+        kind?: PdfPageKind,
+    ): Promise<PdfPageFrame | PdfPageBitmap> {
+        const reply = await this.#run({ type: 'render', index, scale, kind })
         if (reply.type !== 'rendered')
             throw new Error('Expected PDF viewer pixels')
         this.ranges?.finish()
