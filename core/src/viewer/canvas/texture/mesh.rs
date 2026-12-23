@@ -3,6 +3,7 @@
 use crate::geometry::{Affine, Point};
 use crate::interpreter::pattern::ShadingPattern;
 use crate::interpreter::shading::{ShadingFunction, ShadingType, Triangle, TriangleVertex};
+use crate::number::clamp;
 use crate::viewer::Error;
 use crate::viewer::canvas::{Canvas, Layer, PixelRect};
 use crate::viewer::raster::Budget;
@@ -133,7 +134,7 @@ impl<'a, 'b> Mesh<'a, 'b> {
                 let point = Point::new(x as f64 + 0.5, center);
                 // The weight of a vertex is the area of the triangle opposite to it.
                 let first = ((b - point).cross(c - point) / area).clamp(0.0, 1.0);
-                let second = ((c - point).cross(a - point) / area).clamp(0.0, 1.0 - first);
+                let second = clamp((c - point).cross(a - point) / area, 0.0, 1.0 - first);
                 let weights = [first, second, 1.0 - first - second].map(|weight| weight as f32);
                 if let Some(color) = self.color(vertices, weights) {
                     *self.layer.pixel_mut(x, y) = color;

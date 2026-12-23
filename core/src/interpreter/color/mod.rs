@@ -29,6 +29,7 @@ use crate::interpreter::syntax::object::Name;
 use crate::interpreter::syntax::object::Object;
 use crate::interpreter::syntax::object::Stream;
 use crate::interpreter::syntax::object::dict::keys::*;
+use crate::number::clamp;
 use std::ops::Deref;
 use std::sync::{Arc, OnceLock};
 
@@ -358,7 +359,7 @@ impl ColorSpace {
         if let Some(hival) = self.indexed_hival() {
             return input
                 .iter()
-                .map(|value| (*value + 0.5).clamp(0.0, hival as f32) as u8)
+                .map(|value| clamp(*value + 0.5, 0.0, hival as f32) as u8)
                 .collect();
         }
 

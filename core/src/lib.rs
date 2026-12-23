@@ -78,6 +78,8 @@ mod metadata;
 #[forbid(unsafe_code)]
 mod navigation;
 #[forbid(unsafe_code)]
+mod number;
+#[forbid(unsafe_code)]
 mod output;
 #[forbid(unsafe_code)]
 mod page_export;

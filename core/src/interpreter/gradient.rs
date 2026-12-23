@@ -10,6 +10,7 @@ use crate::interpreter::encode::{
     EncodedRadialAxialShading, EncodedShadingPattern, RadialAxialParams,
 };
 use crate::interpreter::function::MAX_COMPONENTS;
+use crate::number::clamp;
 
 const MAX_GRADIENT_SUBDIVISION_DEPTH: u8 = 10;
 const RADIAL_EPSILON: f64 = 1.0e-6;
@@ -216,8 +217,8 @@ fn circle_outside_bbox(circle: Circle, bbox: Rect) -> bool {
     }
 
     let closest = Point::new(
-        circle.center.x.clamp(bbox.x0, bbox.x1),
-        circle.center.y.clamp(bbox.y0, bbox.y1),
+        clamp(circle.center.x, bbox.x0, bbox.x1),
+        clamp(circle.center.y, bbox.y0, bbox.y1),
     );
 
     !circle.contains(closest)
