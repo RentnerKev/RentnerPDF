@@ -11,7 +11,7 @@ const MAX_PIXELS: f64 = 16e6;
 /// it draws nothing. Large pages get fewer pixels. `None` for content the
 /// engine's rasterizer lacks.
 pub(super) fn letterhead(source: &[u8], page: usize, scale: f32) -> Option<Vec<u8>> {
-    let document = Document::open(source.to_vec()).ok()?;
+    let document = Document::open_unencrypted(source.to_vec()).ok()?;
     let (width, height) = document.page_size(page)?;
     let scale = f64::from(scale).min((MAX_PIXELS / (width * height)).sqrt());
     let frame = document.render_page_transparent(page, scale, None).ok()?;

@@ -95,9 +95,13 @@ const content = (fields: readonly object[]) => ({
 })
 const file = new Blob(['PDF'])
 
-const locked = async () => {
+const locked = async (
+    protection: Parameters<PDF['setProtection']>[0] = {
+        userPassword: 'geheim',
+    },
+) => {
     const pdf = await PDF.load(fixture('pdf/viewer-form.pdf'))
-    pdf.setProtection({ userPassword: 'geheim' })
+    pdf.setProtection(protection)
     return pdf.save()
 }
 
@@ -501,6 +505,46 @@ describe('a locked file', () => {
             pdf.getPdfBlob({ formValues: { notes: 'x' } }),
         ).rejects.toThrow('Cannot modify encrypted PDF forms')
         pdf.close()
+    })
+
+    test('opens without a password if only its owner has one', async () => {
+        const source = await locked({ ownerPassword: 'chefin' })
+        const pdf = await openPdf(source, {
+            onPassword() {
+                throw new Error('asked for a password')
+            },
+        })
+        expect(pdf.isEncrypted).toBe(true)
+        const { fields } = await pdf.getPageContent(0)
+        expect(fields.length).toBeGreaterThan(0)
+        expect(fields.every(({ readOnly }) => readOnly)).toBe(true)
+        // It stays an encrypted file, which nobody changes.
+        expect((await pdf.getPdfBlob()).size).toBe(source.length)
+        await expect(
+            pdf.getPdfBlob({ formValues: { notes: 'x' } }),
+        ).rejects.toThrow('Cannot modify encrypted PDF forms')
+        await expect(
+            pdf.getPdfBlob({
+                annotations: [
+                    { type: 'comment', pageIndex: 0, x: 9, y: 9, text: 'x' },
+                ],
+            }),
+        ).rejects.toThrow('Cannot annotate encrypted PDFs')
+        await expect(pdf.getPdfBlob({ pages: [0] })).rejects.toMatchObject({
+            code: 'UNSUPPORTED_PDF',
+        })
+
+        // Giving up a page stops its worker. The next one opens the file.
+        const controller = new AbortController()
+        const page = pdf.renderPage(0, { signal: controller.signal })
+        controller.abort()
+        await expect(page).rejects.toMatchObject({ code: 'ABORTED' })
+        expect((await pdf.renderPage(0)).width).toBeGreaterThan(0)
+        pdf.close()
+
+        await expect(
+            openPdf(source, { password: 'falsch' }),
+        ).rejects.toMatchObject({ code: 'INCORRECT_PASSWORD' })
     })
 
     test('opens in the next worker without another request', async () => {
@@ -1098,6 +1142,26 @@ describe('a file that arrives in parts', () => {
                 new TextDecoder().decode(fixture('zugferd/factur-x.xml')),
             )
             expect(ranges.length).toBeGreaterThan(0)
+            const saved = await (await pdf.getPdfBlob()).bytes()
+            expect(Buffer.compare(saved, bytes)).toBe(0)
+            pdf.close()
+        } finally {
+            await server.stop(true)
+        }
+    })
+
+    test('opens an encrypted file that needs no password', async () => {
+        const source = await PDF.load(fixture('pdf/letterhead.pdf'))
+        source.addAttachment('data.bin', randomBytes(3_000_000))
+        source.setProtection({ ownerPassword: 'chefin' })
+        const bytes = await source.save()
+        const { ranges, server } = serveRanges(bytes)
+        try {
+            const pdf = await openPdf(new URL('/owned.pdf', server.url))
+            expect(ranges.length).toBeGreaterThan(0)
+            expect(pdf.isEncrypted).toBe(true)
+            const { rgba } = await pdf.renderPage(0)
+            expect(rgba.some((value) => value !== 255)).toBe(true)
             const saved = await (await pdf.getPdfBlob()).bytes()
             expect(Buffer.compare(saved, bytes)).toBe(0)
             pdf.close()

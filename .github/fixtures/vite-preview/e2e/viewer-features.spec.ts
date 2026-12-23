@@ -5,6 +5,7 @@ import {
     canvasOnScreen,
     choose,
     download,
+    ownedPage,
     pdfFromObjects,
     pixelForPixel,
     protectedPage,
@@ -348,6 +349,18 @@ test('retries locally after a wrong password and downloads only encrypted bytes'
     await expect(canvas(page, 1)).toBeVisible()
     expect(await download(page)).toEqual(protectedPage)
     expect(requests).toBe(1)
+})
+
+test('opens a PDF that only has an owner password without asking', async ({
+    page,
+}) => {
+    await page.route('**/owned.pdf', (route) =>
+        route.fulfill({ body: ownedPage, contentType: 'application/pdf' }),
+    )
+    await page.evaluate(() => window.openViewerSource('/owned.pdf'))
+    await expect(canvas(page, 1)).toBeVisible()
+    await expect(page.getByLabel('PDF password')).toHaveCount(0)
+    expect(await download(page)).toEqual(ownedPage)
 })
 
 test('paints from the first and last ranges before loading a distant content stream', async ({

@@ -42,7 +42,7 @@ fn open(open: impl FnOnce(Vec<u8>) -> Result<Document, Error>) -> u32 {
 // the file and passes the result to `rpdf_viewer_open_decrypted`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_open() -> u32 {
-    open(Document::open)
+    open(Document::open_unencrypted)
 }
 
 #[unsafe(no_mangle)]

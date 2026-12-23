@@ -594,6 +594,36 @@ describe('the files next to the worker', () => {
         ).toMatchObject({ type: 'opened', encrypted: false })
     })
 
+    test('open a PDF that only has an owner password without one', async () => {
+        const pdf = await PDF.load(fixture('pdf/letterhead.pdf'))
+        pdf.setProtection({ ownerPassword: 'chefin' })
+        const owned = await pdf.save()
+        const opened = { type: 'opened', encrypted: true }
+        const reply = await openFile(owned)
+        expect(reply).toMatchObject(opened)
+        expect(
+            await send({ type: 'render', index: 0, scale: 1 }),
+        ).toMatchObject({ type: 'rendered' })
+        // The page keeps the module. A worker that takes over gets it and
+        // learns that the file is encrypted.
+        const { security } = reply as { security?: object }
+        expect(security).toBeInstanceOf(WebAssembly.Module)
+        expect(
+            await openFile(owned, { isEncrypted: true, security }),
+        ).toMatchObject(opened)
+        expect(await openFile(owned, { password: 'chefin' })).toMatchObject(
+            opened,
+        )
+        expect(await openFile(owned, { password: 'falsch' })).toMatchObject({
+            type: 'locked',
+        })
+        // Only the complete file can be decrypted.
+        expect(await openFile(owned, { partial: true })).toMatchObject({
+            type: 'missing',
+            id: 0,
+        })
+    })
+
     test('give the page the module that decrypted a PDF', async () => {
         const pdf = await PDF.load(fixture('pdf/letterhead.pdf'))
         pdf.setProtection({ userPassword: 'geheim' })

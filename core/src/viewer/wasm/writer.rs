@@ -26,7 +26,7 @@ pub extern "C" fn rpdf_viewer_open() -> u32 {
         let Some(input) = runtime.input.take().filter(|input| !input.is_empty()) else {
             return Status::NoInput as u32;
         };
-        runtime.open(Document::open(input))
+        runtime.open(Document::open_unencrypted(input))
     })
 }
 
