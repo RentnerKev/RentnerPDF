@@ -1665,7 +1665,7 @@ The rules of the VAT categories L (IGIC) and M (IPSI) keep the identifiers of th
 {
     "format": "rentnerpdf-invoice-validation",
     "formatVersion": 1,
-    "generator": { "name": "RentnerPDF", "version": "1.3.2" },
+    "generator": { "name": "RentnerPDF", "version": "1.3.3" },
     "file": {
         "name": "factur-x.xml",
         "size": 7229,
