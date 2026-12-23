@@ -8,6 +8,7 @@ import {
     invoiceBinary,
     layoutBinary,
     remapStandardLibrary,
+    securityBinary,
     sha256,
     viewerBinary,
     wasmTarget,
@@ -89,55 +90,72 @@ const viewerArgs = [
 // The PDF reader is on the first-page path. Optimize its release binary
 // for download and compilation size, keeping normal optimization for layout.
 // The invoice reader loads on first use; it is optimized for size too.
-// So do the image decoders and the writer of the viewer.
-const [engine, viewer, layout, images, writer, invoice, facade, worker] =
-    await Promise.all([
-        compile('engine', ['--', '--cfg', 'rentnerpdf_wasm']),
-        compile('viewer', [
-            ...viewerArgs,
-            'target/viewer',
-            '--',
-            '--cfg',
-            'rentnerpdf_host_images',
-            ...(debug ? [] : ['-Copt-level=s']),
-        ]),
-        compile('viewer-layout', [
-            ...viewerArgs,
-            'target/viewer-layout',
-            '--',
-            '--cfg',
-            'rentnerpdf_layout_viewer',
-        ]),
-        // Scans decode megapixels: speed counts more than size.
-        compile('viewer-images', [
-            ...viewerArgs,
-            'target/viewer-images',
-            '--',
-            '--cfg',
-            'rentnerpdf_viewer_images',
-        ]),
-        compile('viewer-writer', [
-            ...viewerArgs,
-            'target/viewer-writer',
-            '--',
-            '--cfg',
-            'rentnerpdf_host_images',
-            '--cfg',
-            'rentnerpdf_viewer_writer',
-            ...(debug ? [] : ['-Copt-level=s']),
-        ]),
-        compile('invoice', [
-            '--no-default-features',
-            '--target-dir',
-            'target/invoice',
-            '--',
-            '--cfg',
-            'rentnerpdf_invoice',
-            ...(debug ? [] : ['-Copt-level=s']),
-        ]),
-        bundle('wasm/abi.ts'),
-        bundle('viewer/worker.ts'),
-    ])
+// So do the image decoders, the decryption and the writer of the viewer.
+const [
+    engine,
+    viewer,
+    layout,
+    images,
+    security,
+    writer,
+    invoice,
+    facade,
+    worker,
+] = await Promise.all([
+    compile('engine', ['--', '--cfg', 'rentnerpdf_wasm']),
+    compile('viewer', [
+        ...viewerArgs,
+        'target/viewer',
+        '--',
+        '--cfg',
+        'rentnerpdf_host_images',
+        ...(debug ? [] : ['-Copt-level=s']),
+    ]),
+    compile('viewer-layout', [
+        ...viewerArgs,
+        'target/viewer-layout',
+        '--',
+        '--cfg',
+        'rentnerpdf_layout_viewer',
+    ]),
+    // Scans decode megapixels: speed counts more than size.
+    compile('viewer-images', [
+        ...viewerArgs,
+        'target/viewer-images',
+        '--',
+        '--cfg',
+        'rentnerpdf_viewer_images',
+    ]),
+    compile('viewer-security', [
+        ...viewerArgs,
+        'target/viewer-security',
+        '--',
+        '--cfg',
+        'rentnerpdf_viewer_security',
+        ...(debug ? [] : ['-Copt-level=s']),
+    ]),
+    compile('viewer-writer', [
+        ...viewerArgs,
+        'target/viewer-writer',
+        '--',
+        '--cfg',
+        'rentnerpdf_host_images',
+        '--cfg',
+        'rentnerpdf_viewer_writer',
+        ...(debug ? [] : ['-Copt-level=s']),
+    ]),
+    compile('invoice', [
+        '--no-default-features',
+        '--target-dir',
+        'target/invoice',
+        '--',
+        '--cfg',
+        'rentnerpdf_invoice',
+        ...(debug ? [] : ['-Copt-level=s']),
+    ]),
+    bundle('wasm/abi.ts'),
+    bundle('viewer/worker.ts'),
+])
 
 const output = resolve(root, 'web/src/wasm/pkg')
 await rm(output, { recursive: true, force: true })
@@ -148,6 +166,7 @@ const binaries = [
     [viewerBinary, viewer],
     [layoutBinary, layout],
     [imagesBinary, images],
+    [securityBinary, security],
     [writerBinary, writer],
     [invoiceBinary, invoice],
 ] as const

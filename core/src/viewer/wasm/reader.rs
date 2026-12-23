@@ -1,44 +1,19 @@
 //! The reader opens PDFs and shows their pages. It does not need the layout
-//! engine, the image decoders of [`image_module`](crate::viewer::image_module)
-//! or the writer.
+//! engine, the image decoders of [`image_module`](crate::viewer::image_module),
+//! the decryption of [`security_module`](crate::viewer::security_module) or the
+//! writer.
 
 use super::pages::render;
 use super::{Document, Error, RUNTIME, Status, clear_missing};
 use crate::viewer::content;
 
-struct SecretBytes(Vec<u8>);
-
-impl Drop for SecretBytes {
-    fn drop(&mut self) {
-        crate::viewer::wipe(&mut self.0);
-    }
-}
-
 #[derive(Default)]
-pub(super) struct Inputs {
-    password: Option<SecretBytes>,
-}
+pub(super) struct Inputs;
 
 impl Inputs {
     pub(super) fn staged_bytes(&self) -> usize {
         0
     }
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn rpdf_viewer_password() -> u32 {
-    RUNTIME.with_borrow_mut(|runtime| {
-        runtime.inputs.password = None;
-        let Some(mut input) = runtime.input.take() else {
-            return Status::NoInput as u32;
-        };
-        if input.len() > 4096 {
-            crate::viewer::wipe(&mut input);
-            return Status::Limit as u32;
-        }
-        runtime.inputs.password = Some(SecretBytes(input));
-        Status::Ok as u32
-    })
 }
 
 #[unsafe(no_mangle)]
@@ -53,23 +28,26 @@ pub extern "C" fn rpdf_viewer_is_encrypted() -> u32 {
     })
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn rpdf_viewer_open() -> u32 {
+fn open(open: impl FnOnce(Vec<u8>) -> Result<Document, Error>) -> u32 {
     clear_missing();
     RUNTIME.with_borrow_mut(|runtime| {
-        let password = runtime.inputs.password.take();
         let Some(input) = runtime.input.take().filter(|input| !input.is_empty()) else {
             return Status::NoInput as u32;
         };
-        let document = if let Some(secret) = password {
-            std::str::from_utf8(&secret.0)
-                .map_err(|_| Error::EncryptedPdf)
-                .and_then(|value| Document::open_with_password(input, value))
-        } else {
-            Document::open(input)
-        };
-        runtime.open(document)
+        runtime.open(open(input))
     })
+}
+
+// With the status `EncryptedPdf`, the host has the security module decrypt
+// the file and passes the result to `rpdf_viewer_open_decrypted`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_open() -> u32 {
+    open(Document::open)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_open_decrypted() -> u32 {
+    open(Document::open_decrypted)
 }
 
 // A page without its white paper, as a letterhead below other content.

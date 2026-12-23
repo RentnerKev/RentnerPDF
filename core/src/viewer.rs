@@ -8,12 +8,23 @@ mod image_module;
 mod layout;
 mod raster;
 mod security;
+#[cfg(rentnerpdf_viewer_security)]
+#[allow(unsafe_code, reason = "The security ABI exports unmangled symbols.")]
+mod security_module;
 mod standard_fonts;
 #[cfg(all(
     target_arch = "wasm32",
     target_os = "unknown",
     not(rentnerpdf_wasm),
     not(rentnerpdf_viewer_images)
+))]
+mod status;
+#[cfg(all(
+    target_arch = "wasm32",
+    target_os = "unknown",
+    not(rentnerpdf_wasm),
+    not(rentnerpdf_viewer_images),
+    not(rentnerpdf_viewer_security)
 ))]
 #[allow(unsafe_code, reason = "The viewer ABI exports unmangled symbols.")]
 mod wasm;
@@ -88,19 +99,21 @@ impl Document {
         Self::open_inner(bytes, InterpreterSettings::default(), Some(password))
     }
 
+    /// Open the file that the security module of the browser viewer decrypted.
+    #[cfg(rentnerpdf_host_images)]
+    fn open_decrypted(bytes: Vec<u8>) -> Result<Self, Error> {
+        let (indexed, parse) = Self::index(&Arc::new(bytes))?;
+        Self::from_index(indexed, parse, true, InterpreterSettings::default())
+    }
+
     fn open_inner(
         bytes: Vec<u8>,
-        mut settings: InterpreterSettings,
+        settings: InterpreterSettings,
         password: Option<&str>,
     ) -> Result<Self, Error> {
         if bytes.len() > MAX_FILE_BYTES {
             return Err(Error::Limit);
         }
-        let standard_fonts = Arc::new(StandardFonts::default());
-        let application = settings.font_resolver;
-        let substitute = standard_fonts.resolver();
-        settings.font_resolver =
-            Arc::new(move |query| application(query).or_else(|| substitute(query)));
         let (indexed, parse, encrypted) = if has_encryption_trailer(&bytes) {
             let password = password.ok_or(Error::EncryptedPdf)?;
             let clear = Arc::new(security::decrypt(bytes, password)?);
@@ -120,6 +133,20 @@ impl Document {
                 Err(error) => return Err(error),
             }
         };
+        Self::from_index(indexed, parse, encrypted, settings)
+    }
+
+    fn from_index(
+        indexed: Arc<IndexedPdf>,
+        parse: ParseWork,
+        encrypted: bool,
+        mut settings: InterpreterSettings,
+    ) -> Result<Self, Error> {
+        let standard_fonts = Arc::new(StandardFonts::default());
+        let application = settings.font_resolver;
+        let substitute = standard_fonts.resolver();
+        settings.font_resolver =
+            Arc::new(move |query| application(query).or_else(|| substitute(query)));
         let pdf = Pdf::from_imported(Arc::clone(&indexed)).map_err(|error| match error {
             LoadPdfError::Invalid => Error::InvalidPdf,
             LoadPdfError::Encrypted => Error::EncryptedPdf,

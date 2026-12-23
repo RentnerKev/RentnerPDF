@@ -14,7 +14,8 @@
     any(
         rentnerpdf_layout_viewer,
         rentnerpdf_host_images,
-        rentnerpdf_viewer_images
+        rentnerpdf_viewer_images,
+        rentnerpdf_viewer_security
     ),
     allow(
         dead_code,

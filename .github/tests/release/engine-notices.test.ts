@@ -15,6 +15,8 @@ import {
     imagesTarget,
     layoutBinary,
     layoutTarget,
+    securityBinary,
+    securityTarget,
     viewerBinary,
     viewerTarget,
     wasmTarget,
@@ -116,6 +118,7 @@ test('checks separate Cargo receipts for PDF, layout, invoice and writer binarie
         for (const [name, target] of [
             [layoutBinary, layoutTarget],
             [imagesBinary, imagesTarget],
+            [securityBinary, securityTarget],
             [writerBinary, writerTarget],
         ] as const) {
             const module = join(core, name)

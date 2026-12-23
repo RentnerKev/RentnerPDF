@@ -172,8 +172,9 @@ const invoiceWasmBudget = 384 * 1024
  * for its first page, and those that load on demand.
  */
 const viewerWasmBudgets = {
-    rentnerpdf_viewer: 1408 * 1024,
+    rentnerpdf_viewer: 1280 * 1024,
     rentnerpdf_viewer_images: 640 * 1024,
+    rentnerpdf_viewer_security: 240 * 1024,
     rentnerpdf_viewer_writer: 1088 * 1024,
 } as const
 
@@ -233,6 +234,7 @@ export function checkBuild(dist: string): void {
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer_images.wasm',
+        'rentnerpdf/wasm/pkg/rentnerpdf_viewer_security.wasm',
         'rentnerpdf/wasm/pkg/rentnerpdf_viewer_writer.wasm',
         'rentnerpdf/wasm/pkg/rentnerpdf_invoice.wasm',
         'rentnerpdf/fonts/NotoSans-Regular.ttf',

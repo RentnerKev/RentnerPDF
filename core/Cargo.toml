@@ -96,7 +96,7 @@ required-features = ["viewer"]
 # The library enforces the panic-related lints in src/lib.rs. Its separate
 # integration tests use assertions and checked fixture setup.
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rentnerpdf_napi)', 'cfg(rentnerpdf_wasm)', 'cfg(rentnerpdf_layout_viewer)', 'cfg(rentnerpdf_host_images)', 'cfg(rentnerpdf_viewer_images)', 'cfg(rentnerpdf_viewer_writer)', 'cfg(rentnerpdf_invoice)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rentnerpdf_napi)', 'cfg(rentnerpdf_wasm)', 'cfg(rentnerpdf_layout_viewer)', 'cfg(rentnerpdf_host_images)', 'cfg(rentnerpdf_viewer_images)', 'cfg(rentnerpdf_viewer_security)', 'cfg(rentnerpdf_viewer_writer)', 'cfg(rentnerpdf_invoice)'] }
 unsafe_op_in_unsafe_fn = "deny"
 unused_must_use = "deny"
 
