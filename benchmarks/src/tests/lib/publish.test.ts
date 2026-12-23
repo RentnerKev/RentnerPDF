@@ -9,6 +9,7 @@ import readmeReference from '../../../references/v1.2.0-readme.json' with { type
 import v121Readme from '../../../references/v1.2.1-readme.json' with { type: 'json' }
 import v130Readme from '../../../references/v1.3.0-readme.json' with { type: 'json' }
 import v131Readme from '../../../references/v1.3.1-readme.json' with { type: 'json' }
+import v132Readme from '../../../references/v1.3.2-readme.json' with { type: 'json' }
 import { referenceIds } from '../../lib/publish-focus.ts'
 import { publishedReport } from '../../lib/publish.ts'
 import {
@@ -209,6 +210,11 @@ const fromV130 = (result: BenchmarkResults): BenchmarkResults => ({
 const fromV131 = (result: BenchmarkResults): BenchmarkResults => ({
     ...result,
     environment: { ...result.environment, commit: v131Readme.baselineCommit },
+})
+/** The same result, measured from the v1.3.2 tag. */
+const fromV132 = (result: BenchmarkResults): BenchmarkResults => ({
+    ...result,
+    environment: { ...result.environment, commit: v132Readme.baselineCommit },
 })
 /** Adds an e-invoice batch beside each S8 record's 1,000-invoice batch. */
 const withEInvoices = (
@@ -853,6 +859,31 @@ describe('release benchmark publication', () => {
             '| 100-page text report | 29.8 ms, 182.0 MiB | 5.00 ms, 5.0 MiB | ×5.968, ×36.403 | 23.9 ms, 145.6 MiB |',
         )
         expect(report).toContain(v131Readme.note)
+    })
+
+    test('projects paired v1.3.2 comparisons onto the published v1.3.2 run', () => {
+        const group = withReferences('s8', 's12', 's3', 's13')
+        const comparison = compareReleases([
+            { ...group, baseline: fromV132(group.baseline) },
+        ])
+        const section = performanceSection(comparison, options)
+        expect(section).toContain(
+            '| 10,000 invoices, 4 concurrent renders | 1863.3 docs/s, 126.2 MiB | 2329.1 docs/s, 101.0 MiB | +25.0% | 931.6 docs/s, 252.4 MiB | 465.8 docs/s, 504.9 MiB |',
+        )
+        expect(section).toContain(
+            '| HTTP invoice server, timer drift p99 | 0.91 ms at 3895.1 PDFs/s | 0.73 ms at 4868.8 PDFs/s | -20.0% | 1.82 ms at 1947.5 PDFs/s | 3.63 ms at 973.8 PDFs/s |',
+        )
+        expect(section).toContain(
+            '| 500-page statement, 24,000 rows with running totals | 252.1 ms, 325.7 MiB | 201.7 ms, 260.5 MiB | -20.0% | Not supported | Not supported |',
+        )
+        const report = publishedReport(comparison, options)
+        expect(report).toContain(
+            `${repository}/blob/${v132Readme.baselineCommit}/README.md#performance`,
+        )
+        expect(report).toContain(
+            '| 100-page text report | 30.3 ms, 180.0 MiB | 5.00 ms, 5.0 MiB | ×6.051, ×35.993 | 24.2 ms, 144.0 MiB |',
+        )
+        expect(report).toContain(v132Readme.note)
     })
 
     test('requires reference versions, runner, candidate commit, complete Node.js rows and valid gates', () => {
