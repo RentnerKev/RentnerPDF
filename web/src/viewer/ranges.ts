@@ -1,8 +1,14 @@
-import { throwIfAborted } from '../engine/abort.ts'
+import { raceAbort, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
-import { blockSize } from './limits.ts'
+import { blockSize, headSize, lookAheadBytes, wholePdfBytes } from './limits.ts'
+import { lookAhead, type LookAhead } from './look-ahead.ts'
 
 const utf8Decoder = /* @__PURE__ */ new TextDecoder()
+// One character per byte, so offsets in the text are offsets in the file.
+const byteDecoder = /* @__PURE__ */ new TextDecoder('latin1')
+/** The most entries of a cross-reference table, and the bytes they take. */
+const maxEntries = 16384
+const maxTableBytes = (maxEntries + 100) * 20
 
 interface Span {
     start: number
@@ -50,20 +56,23 @@ async function decodeBlob(blob: Blob): Promise<string> {
     return utf8Decoder.decode(await blob.arrayBuffer())
 }
 
+/** Where the last cross-reference table starts, by the end of the file. */
+async function tableOffset({ blob }: Chunk): Promise<number | undefined> {
+    const end = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(
+        await decodeBlob(blob.slice(Math.max(0, blob.size - 1024))),
+    )
+    return end ? Number(end[1]) : undefined
+}
+
 // A conservative fast path for a single classic xref table at the end of
 // the file. The native reader still resolves all page trees and resources.
 // Complex revisions, encryption and compressed tables use the original file.
-async function directory(tail: Chunk) {
-    const end = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(
-        await decodeBlob(tail.blob.slice(Math.max(0, tail.blob.size - 1024))),
-    )
-    if (!end) return
-    const offset = Number(end[1])
+async function directory(tail: Chunk, offset: number) {
     if (offset < tail.start || offset >= tail.end) return
     const table = await decodeBlob(tail.blob.slice(offset - tail.start))
     const header = /^xref\s+0\s+(\d+)\s+/.exec(table)
     const count = Number(header?.[1])
-    if (!header || count < 2 || count > 16384) return
+    if (!header || count < 2 || count > maxEntries) return
     const row = /(\d{10}) (\d{5}) ([nf])\s+/y
     row.lastIndex = header[0].length
     const entries: Entry[] = []
@@ -109,6 +118,9 @@ type Download = (
 ) => Promise<Blob>
 type Progress = (loaded: number, total: number) => void
 
+const length = (spans: readonly Span[]): number =>
+    spans.reduce((sum, { start, end }) => sum + end - start, 0)
+
 // Retain only disjoint ranges of the original file. Each compact index is
 // private to the renderer. Export always joins the original received bytes.
 export class PdfRanges {
@@ -117,15 +129,17 @@ export class PdfRanges {
     readonly #validator: string
     readonly #read: Download
     readonly #progress: Progress
-    readonly #chunks: Chunk[]
+    readonly #chunks: Chunk[] = []
+    readonly #controller = new AbortController()
     #index?: Directory
-    #requests = 0
-    #loaded: number
+    #tail?: Promise<void>
+    #rest?: Promise<void>
+    #loads = 0
+    #loaded = 0
     #inflight = 0
 
     constructor(
         url: string,
-        head: Blob,
         total: number,
         validator: string,
         read: Download,
@@ -136,9 +150,6 @@ export class PdfRanges {
         this.#validator = validator
         this.#read = read
         this.#progress = progress
-        this.#chunks = [{ start: 0, end: head.size, parts: [head], blob: head }]
-        this.#loaded = head.size
-        this.#report()
     }
 
     get complete(): boolean {
@@ -152,12 +163,141 @@ export class PdfRanges {
         )
     }
 
-    async start(signal: AbortSignal | undefined): Promise<Blob> {
-        if (this.#total <= 2 * blockSize) return this.load(0, signal)
-        await this.#receive(this.#total - blockSize, this.#total, signal)
-        this.#index = await directory(this.#chunks.at(-1)!)
+    /** Requests the end of a large file while its start still arrives. */
+    prepare(): void {
+        if (this.#total <= 2 * headSize) return
+        this.#tail ??= this.#receive(
+            this.#total - headSize,
+            this.#total,
+            this.#controller.signal,
+        )
+        // `start()` reports the error, unless the start of the file fails too.
+        this.#tail.catch(() => undefined)
+    }
+
+    /** What the engine needs to open the file and to draw its first page. */
+    async start(head: Blob, signal: AbortSignal | undefined): Promise<Blob> {
+        this.#add(0, head)
+        if (this.#total <= 2 * headSize) return this.load(0, signal)
+        this.prepare()
+        await raceAbort(this.#tail!, signal)
+        const offset = await tableOffset(this.#chunks.at(-1)!)
+        const { start } = this.#chunks.at(-1)!
+        // The table of a file with many objects starts before its last part.
+        if (
+            offset !== undefined &&
+            offset < start &&
+            offset >= this.#total - maxTableBytes
+        )
+            await this.#fetch(this.#gaps(offset, start), signal)
+        this.#index =
+            offset === undefined
+                ? undefined
+                : await directory(this.#chunks.at(-1)!, offset)
+        if (!this.#index) return this.load(0, signal)
+        await this.#lookAhead(this.#index, signal)
         throwIfAborted(signal)
-        return this.#load(this.#index?.root ?? 0, signal, false)
+        return this.#file()
+    }
+
+    /**
+     * Loads the rest of a small file, so that its other pages need no further
+     * request. A failure stays silent: `load()` asks again and reports it.
+     */
+    finish(): void {
+        if (this.complete || this.#total > wholePdfBytes) return
+        this.#rest ??= this.#fetch(
+            this.#gaps(0, this.#total),
+            this.#controller.signal,
+        )
+            .catch(() => undefined)
+            .finally(() => {
+                this.#rest = undefined
+            })
+    }
+
+    /** Stops what loads ahead of the engine. */
+    close(): void {
+        this.#controller.abort()
+    }
+
+    // The engine asks for one missing object at a time, and each one takes a
+    // round trip. Follow the page tree and the first page instead, and request
+    // everything that is missing at once.
+    async #lookAhead(
+        { byId, root }: Directory,
+        signal: AbortSignal | undefined,
+    ): Promise<void> {
+        const seen = new Set<number>()
+        let budget = lookAheadBytes
+        let pending: LookAhead[] = [{ id: root, kind: 'catalog' }]
+        while (pending.length > 0) {
+            // eslint-disable-next-line no-await-in-loop -- The objects that arrived name the next ones.
+            const texts = await Promise.all(
+                this.#chunks.map(async ({ start, end, blob }) => ({
+                    start,
+                    end,
+                    text: byteDecoder.decode(await blob.arrayBuffer()),
+                })),
+            )
+            throwIfAborted(signal)
+            const missing: (LookAhead & Span)[] = []
+            for (const item of pending) {
+                const span = byId.get(item.id)
+                if (!span) continue
+                const chunk = texts.find(
+                    ({ start, end }) => start <= span.start && end >= span.end,
+                )
+                if (!chunk) {
+                    missing.push({ ...item, start: span.start, end: span.end })
+                    continue
+                }
+                const [text = ''] = chunk.text
+                    .slice(span.start - chunk.start, span.end - chunk.start)
+                    .split('stream', 1)
+                // The list grows while it is read: what is already here names
+                // more objects without another request.
+                for (const next of lookAhead(item.kind, text))
+                    if (!seen.has(next.id)) {
+                        seen.add(next.id)
+                        pending.push(next)
+                    }
+            }
+            const nodes = missing.filter(({ kind }) => kind !== 'content')
+            const tree = this.#missing(nodes, headSize)
+            // Pages all over the file: the engine needs most of it to open.
+            if (
+                tree.length > 0 &&
+                length(tree) >= (this.#total - this.#loaded) / 2
+            ) {
+                // eslint-disable-next-line no-await-in-loop -- Ends the loop.
+                await this.#fetch(this.#gaps(0, this.#total), signal)
+                return
+            }
+            const wanted = missing.filter((item) => {
+                if (item.kind !== 'content') return true
+                const bytes = length(this.#missing([item], headSize))
+                if (bytes > budget) return false
+                budget -= bytes
+                return true
+            })
+            // eslint-disable-next-line no-await-in-loop -- One round of requests after the other.
+            await this.#fetch(this.#missing(wanted, headSize), signal)
+            pending = wanted
+        }
+    }
+
+    /** What is missing of the blocks of `size` bytes that hold `spans`. */
+    #missing(spans: readonly Span[], size: number): Span[] {
+        const blocks: Span[] = []
+        for (const span of spans.toSorted((a, b) => a.start - b.start)) {
+            const start = Math.floor(span.start / size) * size
+            const end = Math.min(Math.ceil(span.end / size) * size, this.#total)
+            const last = blocks.at(-1)
+            if (last && start <= last.end) last.end = Math.max(last.end, end)
+            else blocks.push({ start, end })
+        }
+        return blocks.flatMap(({ start, end }) => this.#gaps(start, end))
     }
 
     #gaps(start: number, end: number): Span[] {
@@ -175,28 +315,35 @@ export class PdfRanges {
 
     // Receiving an unresolved object also fetches its neighboring objects.
     // Bound the number of round trips on fragmented or damaged documents.
-    load(id: number, signal: AbortSignal | undefined): Promise<Blob> {
-        return this.#load(id, signal, true)
+    async load(id: number, signal: AbortSignal | undefined): Promise<Blob> {
+        // Two requests for the same bytes would overlap.
+        if (this.#rest) await raceAbort(this.#rest, signal)
+        const target = this.#index?.byId.get(id)
+        const isPart =
+            target &&
+            this.#gaps(target.start, target.end).length > 0 &&
+            this.#loads++ < 24
+        await this.#fetch(
+            isPart
+                ? this.#missing([target], blockSize)
+                : this.#gaps(0, this.#total),
+            signal,
+        )
+        throwIfAborted(signal)
+        return this.#file()
     }
 
-    async #load(
-        id: number,
+    /** The file, or a smaller one with the objects that have arrived. */
+    #file(): Blob {
+        if (this.complete) return this.#chunks[0]!.blob
+        if (this.#index) return this.#snapshot(this.#index)
+        throw new Error('Missing PDF range index')
+    }
+
+    async #fetch(
+        gaps: readonly Span[],
         signal: AbortSignal | undefined,
-        escalate: boolean,
-    ): Promise<Blob> {
-        const target = this.#index?.byId.get(id)
-        const all = !target || this.#requests >= 24
-        const total = this.#total
-        let gaps = this.#gaps(
-            all ? 0 : Math.floor(target.start / blockSize) * blockSize,
-            all
-                ? total
-                : Math.min(
-                      Math.ceil(target.end / blockSize) * blockSize,
-                      total,
-                  ),
-        )
-        if (!all && escalate && !gaps.length) gaps = this.#gaps(0, total)
+    ): Promise<void> {
         for (let i = 0; i < gaps.length; i += 4) {
             // eslint-disable-next-line no-await-in-loop -- Bounded batches of up to 4 concurrent ranges.
             await Promise.all(
@@ -205,10 +352,6 @@ export class PdfRanges {
                     .map((gap) => this.#receive(gap.start, gap.end, signal)),
             )
         }
-        throwIfAborted(signal)
-        if (this.complete) return this.#chunks[0]!.blob
-        if (this.#index) return this.#snapshot(this.#index)
-        throw new Error('Missing PDF range index')
     }
 
     async #receive(
@@ -216,7 +359,6 @@ export class PdfRanges {
         end: number,
         signal: AbortSignal | undefined,
     ) {
-        this.#requests++
         const response = await fetch(this.#url, {
             signal,
             headers: { Range: `bytes=${start}-${end - 1}` },
@@ -249,8 +391,12 @@ export class PdfRanges {
             this.#inflight -= seen
         }
         throwIfAborted(signal)
+        this.#add(start, blob)
+    }
+
+    #add(start: number, blob: Blob): void {
         const chunks = this.#chunks
-        chunks.push({ start, end, parts: [blob], blob })
+        chunks.push({ start, end: start + blob.size, parts: [blob], blob })
         chunks.sort((a, b) => a.start - b.start)
         for (let i = chunks.length - 1; i > 0; i--) {
             const left = chunks[i - 1]!

@@ -88,7 +88,7 @@ afterAll(async () => {
 })
 
 const files = () => requests.filter((request) => request.includes('.pdf'))
-const head = 'invoice.pdf bytes=0-262143'
+const head = 'invoice.pdf bytes=0-65535'
 
 test('a viewer takes over the worker and the first response', async () => {
     preloadPdfViewer('invoice.pdf')
@@ -128,7 +128,7 @@ test('a viewer with other options loads its own files', async () => {
     preloadPdfViewer(url)
     const opened = await openPdf(other)
     const whole = await openPdf(url, { rangeRequests: false })
-    expect(files()).toEqual([head, 'other.pdf bytes=0-262143', 'invoice.pdf'])
+    expect(files()).toEqual([head, 'other.pdf bytes=0-65535', 'invoice.pdf'])
     opened.close()
     whole.close()
 
@@ -289,7 +289,7 @@ test('a signal does not stop a viewer that has the file', async () => {
     preloadPdfViewer('next.pdf')
     account.abort()
     const next = await openPdf(`${folder}next.pdf`)
-    expect(files()).toEqual([head, 'next.pdf bytes=0-262143'])
+    expect(files()).toEqual([head, 'next.pdf bytes=0-65535'])
     opened.close()
     next.close()
 })

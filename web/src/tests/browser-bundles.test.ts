@@ -42,8 +42,11 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // `preloadPdfViewer()` holds, and loads the module that writes changes before
 // somebody saves them: +1,016 B for openPdf, 48,371 bytes, and +1,101 B for
 // PdfViewer, 128,331 bytes.
-const viewerCoreBudget = 47 * 1024 + 512
-const viewerBudget = 125 * 1024 + 512
+// The viewer finds the parts of a PDF that its first page needs and requests
+// them at once: +2,489 B for openPdf, 50,860 bytes, and +2,518 B for PdfViewer,
+// 130,849 bytes.
+const viewerCoreBudget = 50 * 1024
+const viewerBudget = 128 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,

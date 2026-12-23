@@ -203,7 +203,7 @@ test('falls back to a complete download if partial metadata is hidden', async ()
     })
     expect('pdf' in input && (await input.pdf.text())).toBe('whole')
     expect(fetchPdf.mock.calls[0]?.[1]?.headers).toEqual({
-        Range: 'bytes=0-262143',
+        Range: 'bytes=0-65535',
     })
     expect(fetchPdf.mock.calls[1]?.[1]?.headers).toBeUndefined()
     expect(onRanges).not.toHaveBeenCalled()
@@ -211,10 +211,10 @@ test('falls back to a complete download if partial metadata is hidden', async ()
 })
 
 const part = (first: number, total: number, etag: string) =>
-    new Response(new Uint8Array(262144), {
+    new Response(new Uint8Array(65536), {
         status: 206,
         headers: {
-            'Content-Range': `bytes ${first}-${first + 262143}/${total}`,
+            'Content-Range': `bytes ${first}-${first + 65535}/${total}`,
             ETag: etag,
         },
     })
@@ -224,21 +224,21 @@ test.each([undefined, 'W/"one"', '"one", "two"', '"incomplete'])(
     async (etag) => {
         const headers = new Headers({
             'Last-Modified': 'Mon, 14 Dec 2026 10:00:00 GMT',
-            'Content-Range': 'bytes 0-262143/262147',
+            'Content-Range': 'bytes 0-65535/65539',
         })
         if (etag) headers.set('ETag', etag)
         const fetchPdf = spyOn(globalThis, 'fetch')
             .mockResolvedValueOnce(
-                new Response(new Uint8Array(262144), { status: 206, headers }),
+                new Response(new Uint8Array(65536), { status: 206, headers }),
             )
-            .mockResolvedValueOnce(new Response(new Uint8Array(262147).fill(1)))
+            .mockResolvedValueOnce(new Response(new Uint8Array(65539).fill(1)))
         const onRanges = mock(() => {})
         const input = await snapshot(endpoint, undefined, undefined, {
             onRanges,
         })
         expect(fetchPdf.mock.calls[1]?.[1]?.headers).toBeUndefined()
         expect(onRanges).not.toHaveBeenCalled()
-        expect('pdf' in input && input.pdf.size).toBe(262147)
+        expect('pdf' in input && input.pdf.size).toBe(65539)
         expect(
             'pdf' in input && (await input.pdf.bytes()).every((b) => b === 1),
         ).toBe(true)
@@ -249,7 +249,7 @@ test('rejects excessive totals and never assembles bytes from two revisions', as
     spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(part(0, limit + 1, '"one"'))
         .mockResolvedValueOnce(part(0, 1048576, '"two"'))
-        .mockResolvedValueOnce(part(786432, 1048576, '"three"'))
+        .mockResolvedValueOnce(part(983040, 1048576, '"three"'))
     const onRanges = mock(() => {})
     const open = () => snapshot(endpoint, undefined, undefined, { onRanges })
     await expect(open()).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
@@ -268,14 +268,14 @@ test('rejects ranges redirected to different PDF resources with the same ETag', 
                 return Response.redirect(
                     new URL('/pdf-' + redirects++, url).href,
                 )
-            const head = request.headers.get('range') === 'bytes=0-262143'
-            return new Response(head ? new Uint8Array(262144) : 'new', {
+            const head = request.headers.get('range') === 'bytes=0-65535'
+            return new Response(head ? new Uint8Array(65536) : 'new', {
                 status: 206,
                 headers: {
                     ETag: '"v1"',
                     'Content-Range': head
-                        ? 'bytes 0-262143/262147'
-                        : 'bytes 262144-262146/262147',
+                        ? 'bytes 0-65535/65539'
+                        : 'bytes 65536-65538/65539',
                 },
             })
         },
@@ -289,13 +289,13 @@ test('rejects ranges redirected to different PDF resources with the same ETag', 
 })
 
 test('joins short ranges into a complete file and validates every response length', async () => {
-    const length = 262147
+    const length = 65539
     const head = () =>
-        new Response(new Uint8Array(262144), {
+        new Response(new Uint8Array(65536), {
             status: 206,
             headers: {
                 ETag: '"same"',
-                'Content-Range': `bytes 0-262143/${length}`,
+                'Content-Range': `bytes 0-65535/${length}`,
             },
         })
     const tail = (bytes: string) =>
@@ -303,7 +303,7 @@ test('joins short ranges into a complete file and validates every response lengt
             status: 206,
             headers: {
                 ETag: '"same"',
-                'Content-Range': `bytes 262144-262146/${length}`,
+                'Content-Range': `bytes 65536-65538/${length}`,
             },
         })
     spyOn(globalThis, 'fetch')
@@ -330,7 +330,7 @@ test('falls back to a simple GET when a Range preflight rejects with TypeError',
     expect('pdf' in input && (await input.pdf.text())).toBe('whole')
     expect(fetchPdf).toHaveBeenCalledTimes(2)
     expect(fetchPdf.mock.calls[0]?.[1]?.headers).toEqual({
-        Range: 'bytes=0-262143',
+        Range: 'bytes=0-65535',
     })
     expect(fetchPdf.mock.calls[1]?.[1]?.headers).toBeUndefined()
     expect(onRanges).not.toHaveBeenCalled()
@@ -388,13 +388,13 @@ test('opens large ranged PDFs from head and tail only, then fetches distant obje
     })
     const input = await snapshot(endpoint, undefined, undefined, { onRanges })
     expect('pdf' in input).toBe(true)
-    expect(transferred).toBe(512 * 1024)
+    expect(transferred).toBe(128 * 1024)
     expect(onRanges).toHaveBeenCalledTimes(1)
     expect(activeRanges!.complete).toBe(false)
 
     // Loading a distant object fetches only its block, not the whole file.
     await activeRanges!.load(3, undefined)
-    expect(transferred).toBe(768 * 1024)
+    expect(transferred).toBe(384 * 1024)
     expect(activeRanges!.complete).toBe(false)
 
     // Re-requesting an already-loaded object escalates to complete the file.
@@ -532,10 +532,10 @@ describe('a source that may hold XML', () => {
         const large = `<Invoice>${'x'.repeat(300_000)}</Invoice>`
         const fetchXml = spyOn(globalThis, 'fetch')
             .mockResolvedValueOnce(
-                new Response(large.slice(0, 262_144), {
+                new Response(large.slice(0, 65_536), {
                     status: 206,
                     headers: {
-                        'Content-Range': `bytes 0-262143/${large.length}`,
+                        'Content-Range': `bytes 0-65535/${large.length}`,
                         ETag: '"one"',
                     },
                 }),

@@ -2,7 +2,7 @@
 // into the first bundle of an app, so it stays apart from the viewer itself.
 import { subscribeAbort } from '../engine/abort.ts'
 import { resolveAssetBaseUrl } from '../engine/asset-base.ts'
-import { blockSize } from './limits.ts'
+import { headSize } from './limits.ts'
 import { createWorker, prepareEngine } from './startup.ts'
 import type { ViewerWorker } from './Types/protocol.ts'
 import type { PreloadPdfViewerOptions } from './Types/viewer.ts'
@@ -65,7 +65,7 @@ function holdWorker(base: string | undefined): void {
 
 /** The headers of the first request for a PDF. */
 export const firstRange = {
-    headers: { Range: `bytes=0-${blockSize - 1}` },
+    headers: { Range: `bytes=0-${headSize - 1}` },
 } as const
 
 async function request(
