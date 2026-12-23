@@ -119,7 +119,7 @@ export function useViewerSelect({
             const step = key === 'ArrowDown' ? 1 : -1
             if (isOpen) setActive(Math.min(last, Math.max(0, active + step)))
             else open()
-        } else if (key.length === 1 && key !== ' ') {
+        } else if (key.length === 1 && key !== ' ' && !event.altKey) {
             // The next option that starts with the letter.
             const first = (active ?? selected) + 1
             const letter = key.toLocaleLowerCase()

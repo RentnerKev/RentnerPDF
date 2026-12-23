@@ -182,7 +182,9 @@ clientTest('goes to the next option with a letter', async () => {
         expect(menu()).toEqual(['Auto', 'Light*', '>Dark', 'Dim'])
         for (const [key, modifiers] of [
             ['x'],
-            ['f', { ctrlKey: true }],
+            ['d', { ctrlKey: true }],
+            // Alt and D is the address bar in some browsers.
+            ['d', { altKey: true }],
             ['a', { isComposing: true }],
         ] as const)
             // eslint-disable-next-line no-await-in-loop -- One key after the other.
