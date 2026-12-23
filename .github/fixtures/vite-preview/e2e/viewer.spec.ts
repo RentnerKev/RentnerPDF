@@ -162,6 +162,39 @@ test('takes over the worker, the engine and the file of a preload', async ({
     expect(workers).toHaveLength(1)
 })
 
+test('uses the engine that a hint of the page has loaded', async ({ page }) => {
+    await openSourceFixture(page)
+    const body = await invoiceBytes(page, 0)
+    const engines: string[] = []
+    page.context().on('request', (request) => {
+        const { pathname } = new URL(request.url())
+        if (/\/rentnerpdf_viewer-[\w-]+\.wasm$/.test(pathname))
+            engines.push(pathname)
+    })
+    // What a server or an HTML file puts in the head of the page.
+    await page.evaluate(
+        () =>
+            new Promise((resolve, reject) => {
+                const hint = document.createElement('link')
+                hint.rel = 'preload'
+                hint.as = 'fetch'
+                hint.type = 'application/wasm'
+                hint.crossOrigin = 'anonymous'
+                hint.href = window.viewerEngineUrl
+                hint.addEventListener('load', resolve)
+                hint.addEventListener('error', reject)
+                document.head.append(hint)
+            }),
+    )
+    expect(engines).toHaveLength(1)
+    await page.route('**/files/7', (route) =>
+        route.fulfill({ contentType: 'application/pdf', body }),
+    )
+    await page.evaluate(() => window.openViewerSource('/files/7'))
+    await expectRevision(page, 0)
+    expect(engines).toHaveLength(1)
+})
+
 const hexStream = (dictionary: string, digits: string) =>
     `<< ${dictionary} /Length ${digits.length + 1} >>\nstream\n${digits}>\nendstream`
 

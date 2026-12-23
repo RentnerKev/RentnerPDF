@@ -2042,6 +2042,20 @@ With a router, call it in the loader of the route, such as `loader: () => preloa
 - It adds about 7 KB (minified) to the bundle that calls it, not the viewer. `@rentnerkev/pdf/viewer/core` exports it too.
 - `{ document }` sources use another engine, which it does not load.
 
+A page that shows a PDF as soon as it opens can name the engine in its `<head>`. The browser then requests it together with the scripts instead of after them:
+
+```html
+<link
+    rel="preload"
+    href="/rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm"
+    as="fetch"
+    type="application/wasm"
+    crossorigin
+/>
+```
+
+The path is that of an app with `assetBaseUrl="/rentnerpdf/"`. In a Vite app without one, `import engineUrl from '@rentnerkev/pdf/viewer/wasm-binary?url'` is the URL of the file that the viewer loads, for example for the `head` of a route in TanStack Start. Add the hint only to pages that show a PDF at once: the browser loads the file in any case.
+
 The viewer loads two parts of the engine only when a PDF needs them: the decoders for JPEG 2000 and JBIG2 images, which some scanners write, about 0.1 MB, and the writer for form values, highlights and comments, about 0.3 MB. The writer loads once a page with form fields is on screen or the first highlight or comment is added, so it is there when the user saves. Apps with an `assetBaseUrl` serve both with the other files in `dist/wasm/pkg/` ([browser assets](#browser-assets)). Keep the files available, and the token of a signed `assetBaseUrl` valid, for as long as a viewer can be open: it also loads fonts on demand. A page whose images need a missing decoder fails with `INCOMPLETE_RENDER`; a new `assetBaseUrl` opens the PDF again.
 
 #### Text in form fields
@@ -2393,7 +2407,7 @@ The viewer shows the invoice in place of the pages, as the [Invoice tab](#invoic
 
 Once the viewer shows the invoice, **Download PDF** beside it saves the PDF that [`renderXmlInvoice()`](recipes/zugferd.md#invoices-as-xml) renders for the file, in German if the [language of the viewer](#language-of-the-viewer) is German and otherwise in English, under the name of the XML file with `.pdf`, such as `RE-2026-0042.pdf` or `document.pdf`. The PDF is a view of the XML: it names the XML file and its SHA-256 hash as the original invoice and embeds no XML, so `getInvoiceFile()` finds nothing in it. While the PDF is written, the button is disabled; another source or unmounting the viewer stops it, and errors go to `onError`.
 
-For such a source, the browser loads only the WebAssembly module of the reader, `rentnerpdf_invoice.wasm`: not the PDF engine, its WebAssembly modules or the viewer's worker. For a URL whose path ends in `.pdf`, `PdfViewer` starts the PDF engine while the request is pending, as `openPdf()` does, and stops it again if the file is XML. For any other URL, it starts the engine once the first bytes show a PDF. Under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer starts its worker only to read the XML, and another to validate it: each loads the reader without the PDF engine and ends after its work.
+For such a source, the browser loads only the WebAssembly module of the reader, `rentnerpdf_invoice.wasm`: not the PDF engine, its WebAssembly modules or the viewer's worker. For a URL whose path ends in `.pdf`, `PdfViewer` starts the PDF engine while the request is pending, as `openPdf()` does, and stops it again if the file is XML. For any other URL that does not end in `.xml`, the page loads the engine during the first render, so a PDF does not wait for its server, and cancels the download if the file is XML. Under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer starts its worker only to read the XML, and another to validate it: each loads the reader without the PDF engine and ends after its work.
 
 **Download PDF** loads the rest on its first click: a script that lays out the invoice on the page, and the viewer's worker, which writes the PDF with the PDF engine and Noto Sans and ends with it. The page itself never loads the PDF engine, so the button works under such a policy too, and the [Vite plugin](recipes/tanstack-start.md#configuration) needs no `client: 'allow'` for it.
 

@@ -203,6 +203,10 @@ test('recognizes XML from a URL by its content and names the saved file', async 
             contentType: 'application/octet-stream',
         }),
     )
+    // The engine starts before the response tells what the file is.
+    await page.route(pdfReader, () => {})
+    const stopped: string[] = []
+    page.on('requestfailed', (request) => stopped.push(request.url()))
     await openSources(page, '&fileName=RE-2026-0101')
     const loaded = watch(page)
     await page.evaluate(() => window.openViewerSource('/api/invoices/101'))
@@ -213,7 +217,8 @@ test('recognizes XML from a URL by its content and names the saved file', async 
     ])
     expect(file.suggestedFilename()).toBe('RE-2026-0101.xml')
     expect(loaded.workers).toEqual([])
-    expect(loaded.engine()).toEqual([])
+    expect(loaded.engine()).toHaveLength(1)
+    expect(stopped).toEqual([expect.stringMatching(pdfReader)])
 })
 
 /** Saves the report of the validation: its name and its JSON. */
@@ -356,7 +361,7 @@ async function holdResponse(page: Page, path: string, body: string | Buffer) {
     return () => release?.()
 }
 
-test('waits for the first bytes of a URL that names no PDF', async ({
+test('starts the worker with the first bytes of a URL that names no PDF', async ({
     page,
 }) => {
     const release = await holdResponse(page, '/api/documents/7', pdf)
@@ -366,10 +371,11 @@ test('waits for the first bytes of a URL that names no PDF', async ({
         page.waitForRequest('**/api/documents/7'),
         page.evaluate(() => window.openViewerSource('/api/documents/7')),
     ])
-    // The response may be invoice XML, which needs no PDF engine.
-    await page.waitForTimeout(500)
+    // The engine is on its way, but invoice XML would need no worker.
+    await expect
+        .poll(() => loaded.engine())
+        .toEqual([expect.stringMatching(/rentnerpdf_viewer.*\.wasm$/)])
     expect(loaded.workers).toEqual([])
-    expect(loaded.engine()).toEqual([])
     release()
     await expect(canvas(page, 1)).toBeVisible()
     expect(loaded.workers).toHaveLength(1)
