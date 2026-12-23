@@ -1,13 +1,17 @@
 # Roadmap
 
-This is the direction for 2027, as of 2026-12-21. It states intentions, not promises, and has no fixed dates. [Milestones](https://github.com/RentnerKev/RentnerPDF/milestones) hold the current scope of each release.
+This is the direction for 2027, as of 2026-12-23. It states intentions, not promises, and has no fixed dates. [Milestones](https://github.com/RentnerKev/RentnerPDF/milestones) hold the current scope of each release.
+
+## Next release
+
+- **v1.4.0:** render Tailwind's opacity, gradients, transforms and shadows in documents, the viewer and the live preview.
 
 ## Later in 2027
 
 | Area                   | Goal                                                                                                         |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Accessibility          | PDF/UA-2, structure inside paragraphs (links and emphasis) and tagged tables of contents                     |
-| Layout and graphics    | Opacity, shadows, CSS gradients and multi-column text                                                        |
+| Layout and graphics    | Multi-column text                                                                                            |
 | Editing existing PDFs  | More form controls and annotation types, and encrypted output                                                |
 | Stability and security | Branch coverage of at least 80 %, a software bill of materials for each release and longer fuzzing campaigns |
 

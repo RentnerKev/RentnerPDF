@@ -1,5 +1,62 @@
 # Changelog
 
+## v1.3.3
+
+[v1.3.2...v1.3.3](https://github.com/RentnerKev/RentnerPDF/compare/v1.3.2...v1.3.3)
+
+### Highlights
+
+- **Show the first page sooner.** Over a real connection, downloads decide when the first page appears. `rentnerpdf_viewer.wasm` is now about 340 instead of 560 KB with Brotli: the decoders for JPEG 2000 and JBIG2 images, the decryption of protected PDFs and the writer for saved changes load only when a PDF needs them. The viewer requests the engine with its first render, and of a large PDF it first requests only what the first page needs. `preloadPdfViewer()` starts the worker, the engine and the PDF before the code of the viewer is there, for example in the loader of a route. [#442](https://github.com/RentnerKev/RentnerPDF/pull/442) · [#445](https://github.com/RentnerKev/RentnerPDF/pull/445) · [#446](https://github.com/RentnerKev/RentnerPDF/pull/446) · [#447](https://github.com/RentnerKev/RentnerPDF/pull/447)
+- **Draw pages faster.** The engine keeps the shapes of the glyphs it has drawn for the next pages of a document and composites text by rows, so pages with text draw faster. The pixels stay the same. [#448](https://github.com/RentnerKev/RentnerPDF/pull/448)
+- **Use the viewer in German.** `language={viewerGerman}` switches every text, tooltip, accessible name and message of `PdfViewer`, its invoice tab and the live preview to German, with amounts such as `1.234,56 €`. Every text has a typed key, so you can replace single ones or add a language, and an app in English does not bundle the German texts. [#436](https://github.com/RentnerKev/RentnerPDF/pull/436)
+- **Write e-invoices without blocking the server.** The native engine validates the XML of generated invoices on its render threads instead of the JavaScript thread, and the validation takes about a third of the CPU time. Every rule still runs, and batches scale with parallel renders again. [#435](https://github.com/RentnerKev/RentnerPDF/pull/435) · [#440](https://github.com/RentnerKev/RentnerPDF/pull/440)
+- **Validate with the current rules.** `validateXmlInvoice()` checks every invoice except an XRechnung with the CEN validation artefacts 1.3.17 and the code lists of 2026-11-15, and accepts the elements that ZUGFeRD 2.6 (Factur-X 1.10) adds to BASIC and EXTENDED. XRechnung keeps the rules of its latest configuration, 3.0.2. The validation is a technical check, not a legal or tax assessment. [#433](https://github.com/RentnerKev/RentnerPDF/pull/433)
+- **Save the files embedded in an e-invoice.** The invoice tab offers a download for each file that a supporting document embeds, such as a time sheet. The viewer cleans its name, limits its type to those of EN 16931 and never opens it. [#432](https://github.com/RentnerKev/RentnerPDF/pull/432)
+- **Use more of Tailwind.** `aspect-*`, `outline-*`, `indent-*`, limits from the content such as `max-w-fit`, and page breaks to a left or right page now work in the native and WebAssembly engines, the viewer and the live preview. [#437](https://github.com/RentnerKev/RentnerPDF/pull/437)
+
+### Viewer
+
+- `preloadPdfViewer(url?, { assetBaseUrl, rangeRequests, signal }?)` comes from `@rentnerkev/pdf/viewer` and `@rentnerkev/pdf/viewer/core`. `PdfViewer` and `openPdf()` take over what has arrived, and a call that fails changes nothing, because the viewer loads again what is missing. One worker and the start of one PDF wait for up to 30 seconds. Abort `signal` when the user signs out, so that the next viewer sends its own request. [#442](https://github.com/RentnerKev/RentnerPDF/pull/442)
+- Of a large PDF, the viewer requests parts of 64 instead of 256 KB until its first page is up. It reads the page tree itself and requests everything that the page refers to at once, instead of one object after the other. [#445](https://github.com/RentnerKev/RentnerPDF/pull/445)
+- `@rentnerkev/pdf/viewer/wasm-binary` is the engine that the viewer loads, so a page can name its URL in `<link rel="preload">` ([guide](docs/usage.md#load-the-viewer-ahead)). Aborting `openPdf()` while the engine loads rejects at once. [#446](https://github.com/RentnerKev/RentnerPDF/pull/446)
+- The writer loads once a page has form fields that can be filled in or gets its first highlight or comment, and the page keeps it for saving. A page whose JPEG 2000 or JBIG2 images need a decoder that cannot load fails with `INCOMPLETE_RENDER` instead of looking like an empty scan. [#442](https://github.com/RentnerKev/RentnerPDF/pull/442)
+- `PdfViewer`, `PdfViewerProvider` and the live preview take `language`, which can change while a document is open. **Download PDF** of an invoice XML file writes a German PDF in a German viewer. Findings of the validation, errors in `onError` and the JSON report stay English. [#436](https://github.com/RentnerKev/RentnerPDF/pull/436) · [#440](https://github.com/RentnerKev/RentnerPDF/pull/440)
+- PDFs that only have an owner password, for example to restrict changes, open without asking for it in `PdfViewer`, `openPdf()` and the Rust API. Like every encrypted PDF, they cannot be filled in, commented on or exported by page. [#450](https://github.com/RentnerKev/RentnerPDF/pull/450)
+- In Chromium, with HTTPS or on localhost, the worker hands visible pages over as bitmaps, so `PdfViewer` has a page at 200 % on its canvas about 1 ms sooner. `renderPage()` returns the same pixels as before and does not get faster. [#451](https://github.com/RentnerKev/RentnerPDF/pull/451)
+- PDFs with damaged streams open where the search for their end alone used up the limit before. Text of embedded TrueType fonts without a character map comes from the glyph names or the Unicode table of the font, so it can be searched and copied, and character maps that build on another stream are read. [#434](https://github.com/RentnerKev/RentnerPDF/pull/434)
+
+### API
+
+- `viewerGerman` and the type `PdfViewerLanguage` come from the viewer and React entries. [#436](https://github.com/RentnerKev/RentnerPDF/pull/436)
+- `XmlInvoiceUnchecked['code']` has the new value `'newer-elements'` for elements of newer CII versions whose content is not checked, and `PdfViewerPart` has `'downloadInvoiceAttachmentButton'`. Code that handles every value of these unions needs a new case. [#432](https://github.com/RentnerKev/RentnerPDF/pull/432) · [#433](https://github.com/RentnerKev/RentnerPDF/pull/433)
+
+### Behavior changes
+
+Existing documents, invoices and apps can behave differently:
+
+- **Assets:** apps that copy the files for `assetBaseUrl` one by one also need `rentnerpdf_viewer_images.wasm`, `rentnerpdf_viewer_security.wasm` and `rentnerpdf_viewer_writer.wasm`. Bundlers and apps that copy the whole `dist/wasm/pkg/` folder need no change. Keep the files available, and the token of a signed `assetBaseUrl` valid, for as long as a viewer can be open. [#442](https://github.com/RentnerKev/RentnerPDF/pull/442) · [#447](https://github.com/RentnerKev/RentnerPDF/pull/447)
+- **Requests of the viewer:** `PdfViewer` requests the engine during its first render for every URL that does not end in `.xml`, no longer only once the response shows a PDF. If the file is invoice XML, it cancels the request. [#446](https://github.com/RentnerKev/RentnerPDF/pull/446)
+- **Encrypted PDFs:** a PDF whose encryption is damaged or not supported fails at once instead of asking for a password that cannot help. The viewer does not apply the restrictions on printing and copying that an owner password sets, also not for the files that now open without one. [#450](https://github.com/RentnerKev/RentnerPDF/pull/450)
+- **Limits from the content:** `min-w-*`, `max-w-*`, `min-h-*` and `max-h-*` with `min`, `max` or `fit` behaved as `auto` or `none` and now limit the box. A box with such a maximum height can break across pages instead of staying on one. [#437](https://github.com/RentnerKev/RentnerPDF/pull/437)
+- **Left and right pages:** `break-before-left|right` and `break-after-left|right`, as classes or in `style`, were plain page breaks. They can now add a blank page, which shifts later page numbers and raises the total, and they also apply between two `<Page>` templates. [#437](https://github.com/RentnerKev/RentnerPDF/pull/437)
+- **Classes that were ignored:** `aspect-*`, `outline-*` and `indent-*` gave an `UNSUPPORTED_CLASS` warning, or an error with `strict`, and now render. Documents without these classes keep their output, apart from the version in the producer entry. [#437](https://github.com/RentnerKev/RentnerPDF/pull/437)
+- **Codes of e-invoices:** outside of XRechnung, the currency `STD`, the address schemes `0219` and `0220` and, in CII, the country `AN` are withdrawn and now errors. New are the currency `STN`, the address scheme `9960`, the identifier schemes `0249` to `0251`, 18 VAT exemption reasons for Spain, the country `SS` in CII and 18 note subject codes in UBL. [#433](https://github.com/RentnerKev/RentnerPDF/pull/433)
+- **Rules of e-invoices:** outside of XRechnung, a VAT identifier in UBL has to start with a country code or `EL`, header attachments in CII need a type and a file name, and some elements of parties, payment and delivery are required or allowed only once. The rules BR-AF and BR-AG are now called BR-IG and BR-IP. The [usage guide](docs/usage.md#e-invoice-support) lists the rules of each profile. [#433](https://github.com/RentnerKev/RentnerPDF/pull/433)
+- **Order of rendering:** on the native engine, asynchronous outputs of an e-invoice run the components of the document after the validation, no longer in the same tick as the call. While all `threads` render, one more thread can validate. [#435](https://github.com/RentnerKev/RentnerPDF/pull/435) · [#440](https://github.com/RentnerKev/RentnerPDF/pull/440)
+
+### Fixes and compatibility
+
+- Nested columns, rows and grids keep more of their measurements, so deep layouts do not measure the same content again and again. Ordinary documents keep their layout. [#437](https://github.com/RentnerKev/RentnerPDF/pull/437) · [#441](https://github.com/RentnerKev/RentnerPDF/pull/441)
+- In Bun, an asynchronous render on an engine that belongs to another copy of the addon is refused with `InvalidArg`. A setter for `code` on `Object.prototype` no longer runs when the addon creates an error. [#438](https://github.com/RentnerKev/RentnerPDF/pull/438)
+
+### Build and verification
+
+- The worker pool no longer contains unsafe code, and the bindings to Node.js and WebAssembly have 38 `unsafe` blocks instead of 91. Clippy requires a safety comment for each of them, also in the WebAssembly and Windows code. [#438](https://github.com/RentnerKev/RentnerPDF/pull/438)
+- The npm release starts only after CI, Rendering and Standards passed for the exact release commit. [#431](https://github.com/RentnerKev/RentnerPDF/pull/431)
+- The Standards workflow compares the validation with KoSIT Validator 1.6.3 on 497 invoices: 136 with the XRechnung 3.0.2 configuration and 361 with the CEN artefacts 1.3.17. Both agree except for the [documented differences](docs/usage.md#validate-invoice-xml). [#433](https://github.com/RentnerKev/RentnerPDF/pull/433)
+- `test:viewer` compares every export and import of the viewer modules, and each module has a size budget of its own. [#442](https://github.com/RentnerKev/RentnerPDF/pull/442)
+- The viewer benchmark also measures over a connection with 50 ms per request and 10 Mbit/s, on a second visit and with preload hints, how fast RentnerPDF and PDF.js draw, and a PDF written by pdfmake. It can run an earlier build in turns with the current one. [#442](https://github.com/RentnerKev/RentnerPDF/pull/442) · [#449](https://github.com/RentnerKev/RentnerPDF/pull/449)
+
 ## v1.3.2
 
 [v1.3.1...v1.3.2](https://github.com/RentnerKev/RentnerPDF/compare/v1.3.1...v1.3.2)
