@@ -7,6 +7,7 @@
     "type": "module",
     "scripts": {
         "bench": "bun src/run.ts",
+        "pairs": "bun src/pairs.ts",
         "report": "bun src/report.ts",
         "budgets": "bun src/budgets.ts",
         "publish-report": "bun src/publish.ts",

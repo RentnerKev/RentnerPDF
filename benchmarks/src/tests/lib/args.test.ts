@@ -82,6 +82,17 @@ describe('parseRunArgs', () => {
             parseRunArgs(['--s8-reference', '--quick'], ['bun']),
         ).toThrow('cannot be combined')
     })
+
+    test('selects only the 10,000-invoice batch for the rounds of a pair', () => {
+        expect(parseRunArgs(['--s8-large'], ['bun'])).toMatchObject({
+            s8Large: true,
+            scenarios: ['s8'],
+        })
+        for (const other of ['--quick', '--s8-reference'])
+            expect(() => parseRunArgs(['--s8-large', other], ['bun'])).toThrow(
+                'cannot be combined',
+            )
+    })
 })
 
 describe('child arguments', () => {

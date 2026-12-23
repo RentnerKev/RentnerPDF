@@ -229,9 +229,11 @@ jobs:
                       comparison-scenario: s12
                     - group: load
                       scenarios: s8,s9
+                      paired-scenario: s8
                       comparison-scenario: s8
                     - group: server
                       scenarios: s13
+                      paired-scenario: s13
                       comparison-scenario: s13
         defaults:
             run:
@@ -292,6 +294,22 @@ jobs:
                       bun install --cwd "$variant/benchmarks" --frozen-lockfile --ignore-scripts
                   done
 
+            - name: Warm up the runner
+              # The runner's agent takes up to one of the four cores for about
+              # five seconds after Bun, and again after Node.js, first uses all
+              # of them. The release measured in that time seems slower, so
+              # these results are discarded.
+              working-directory: candidate/benchmarks
+              env:
+                  GROUP: ${{ matrix.group }}
+              run: |
+                  for pass in 1 2; do
+                      if ! bun run bench --scenario s13 --runtime bun,node \
+                          --library rentnerpdf --out "$RUNNER_TEMP/warm-up-$pass.json"; then
+                          echo "::warning::Warm-up $pass of $GROUP failed; the first measurements can be too slow."
+                      fi
+                  done
+
             - name: Measure baseline and candidate alternately
               # Each scenario runs both releases back to back on this runner.
               # The order alternates between scenarios so neither release
@@ -325,6 +343,18 @@ jobs:
                   jq -es --arg scenarios "$SCENARIOS" \
                       'length == 2 and all(.[]; (.records | length) == ($scenarios | split(",") | length * 4))' \
                       "$pair/baseline.json" "$pair/candidate.json" > /dev/null
+
+            - name: Repeat the native load scenario in alternating pairs
+              # Both releases measure it several times, and each of them runs
+              # first in every other round. The report uses the medians.
+              if: matrix.paired-scenario != ''
+              timeout-minutes: 60
+              working-directory: candidate/benchmarks
+              env:
+                  PAIRED_SCENARIO: ${{ matrix.paired-scenario }}
+              run: |
+                  bun run pairs --baseline "$GITHUB_WORKSPACE/baseline/benchmarks" \
+                      --results "$RUNNER_TEMP/benchmark-pair" --scenario "$PAIRED_SCENARIO"
 
             - name: Measure pdfmake and React-PDF for the headline scenario
               if: matrix.comparison-scenario != ''

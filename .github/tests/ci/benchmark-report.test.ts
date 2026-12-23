@@ -10,7 +10,18 @@ const workflow = Bun.YAML.parse(
     concurrency: { group: string; 'cancel-in-progress': boolean }
     jobs: {
         viewer: { steps: { run?: string }[] }
-        measure: { steps: { run?: string }[] }
+        measure: {
+            strategy: {
+                matrix: {
+                    include: {
+                        group: string
+                        scenarios: string
+                        'paired-scenario'?: string
+                    }[]
+                }
+            }
+            steps: { name?: string; if?: string; run?: string }[]
+        }
         publish: { needs: string[]; steps: { run?: string }[] }
     }
 }
@@ -78,6 +89,39 @@ test('release reporting measures baseline and candidate on one runner and publis
         `jq -e --arg sha "$CANDIDATE_SHA" '.environment.commit == $sha' "$group/candidate.json"`,
     )
     expect(publish).not.toContain('--published-baseline')
+})
+
+test('the load scenarios are repeated in pairs on a warmed-up runner', () => {
+    const { strategy, steps } = workflow.jobs.measure
+    const paired = strategy.matrix.include.filter(
+        (entry) => entry['paired-scenario'] !== undefined,
+    )
+    expect(paired.map((entry) => entry['paired-scenario'])).toEqual([
+        's8',
+        's13',
+    ])
+    for (const entry of paired)
+        expect(entry.scenarios.split(',')).toContain(entry['paired-scenario']!)
+    const position = (name: string) => {
+        const index = steps.findIndex((step) => step.name === name)
+        expect(index).toBeGreaterThanOrEqual(0)
+        return index
+    }
+    const warmUp = position('Warm up the runner')
+    const single = position('Measure baseline and candidate alternately')
+    const rounds = position(
+        'Repeat the native load scenario in alternating pairs',
+    )
+    expect(single).toBeGreaterThan(warmUp)
+    expect(rounds).toBeGreaterThan(single)
+    // The runner's agent reacts to each runtime once, so both must run, and
+    // their results must not reach the uploaded directory.
+    expect(steps[warmUp]?.run).toContain('--runtime bun,node')
+    expect(steps[warmUp]?.run).not.toContain('benchmark-pair')
+    expect(steps[rounds]?.if).toBe("matrix.paired-scenario != ''")
+    expect(steps[rounds]?.run).toContain(
+        '--baseline "$GITHUB_WORKSPACE/baseline/benchmarks"',
+    )
 })
 
 test('the live preview of both revisions is measured in one viewer job', () => {

@@ -10,6 +10,7 @@ import {
     s13FocusValue,
     s13ReadmeProjection,
 } from './publish-focus.ts'
+import { pairedCandidate } from './publish-pairs.ts'
 import { releaseLinks } from './publish.ts'
 import { publishedViewer } from './publish-viewer.ts'
 import type { ReleaseComparison } from './release-comparison.ts'
@@ -70,7 +71,7 @@ export const performanceSection = (
                       before.primary * projection.timerDriftRatio,
                       projection.estimatedThroughput,
                   )
-                : value(pair.candidate)
+                : value(pairedCandidate(pair))
         const values =
             old?.references ??
             published?.rows[id].references ??

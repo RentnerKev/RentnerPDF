@@ -25,6 +25,12 @@ interface MassRun {
     readonly eInvoice?: boolean
 }
 
+/** Only the long batch, with one worker per logical core. */
+export const largeRuns = (plan: MassPlan, cores: number): MassRun[] =>
+    plan.largeBatch === undefined
+        ? []
+        : [{ workers: cores, documents: plan.largeBatch }]
+
 /**
  * The S8 batches: the scaling curve, then the long batch with one worker
  * per logical core (fairness rule 4), then for libraries that embed
@@ -39,9 +45,7 @@ export const massRuns = (
         workers,
         documents: plan.scalingBatch,
     })),
-    ...(plan.largeBatch === undefined
-        ? []
-        : [{ workers: cores, documents: plan.largeBatch }]),
+    ...largeRuns(plan, cores),
     ...(eInvoice
         ? plan.eInvoiceWorkers.map((workers) => ({
               workers,
@@ -73,7 +77,9 @@ export const measureMass = async (
     const { eInvoice: writesEInvoices } = libraries[library]
     const runs = args.s8Reference
         ? referenceRuns(writesEInvoices)
-        : massRuns(plan, availableParallelism(), writesEInvoices)
+        : args.s8Large
+          ? largeRuns(plan, availableParallelism())
+          : massRuns(plan, availableParallelism(), writesEInvoices)
     for (const run of runs) {
         const eInvoice = run.eInvoice === true
         const suffix = eInvoice ? '-e-invoice' : ''

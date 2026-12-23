@@ -124,6 +124,17 @@ export interface ServerResult extends ServerMeasurement {
     readonly health: LatencySummary
 }
 
+/**
+ * One round of a release pair: the native S8 batch of 10,000 invoices or
+ * the S13 server, measured right before or after the other release.
+ */
+export interface PairRound {
+    /** This release ran before the other one in this round. */
+    readonly first: boolean
+    readonly mass?: MassPoint
+    readonly server?: ServerResult
+}
+
 export interface RunRecord {
     readonly library: LibraryId
     readonly scenario: ScenarioId
@@ -136,6 +147,11 @@ export interface RunRecord {
     readonly concurrency?: readonly ConcurrencyPoint[]
     /** S13. */
     readonly server?: ServerResult
+    /**
+     * The rounds of a release pair. The S8 batch of 10,000 invoices in
+     * `mass` and the figures in `server` are then their medians.
+     */
+    readonly rounds?: readonly PairRound[]
     readonly gate?: GateResult
     readonly error?: string
     /** Why the library does not render this scenario yet; nothing was measured. */

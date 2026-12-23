@@ -30,7 +30,7 @@ import type {
     ServerResult,
 } from '../../measure/Types/result.ts'
 import { runJobPoint } from '../../orchestrate/job-point.ts'
-import { massRuns, referenceRuns } from '../../orchestrate/mass.ts'
+import { largeRuns, massRuns, referenceRuns } from '../../orchestrate/mass.ts'
 import { failure } from '../../orchestrate/paths.ts'
 import { residentBytes } from '../../lib/child-process.ts'
 import { invoiceScenario } from '../../scenarios/invoice.ts'
@@ -64,6 +64,13 @@ describe('S8 batches', () => {
             { workers: 4, documents: 10_000 },
         ])
         expect(massRuns(massScenario.quick, 4)).toHaveLength(2)
+    })
+
+    test('repeat only the long batch in the rounds of a release pair', () => {
+        expect(largeRuns(massScenario.full, 4)).toEqual([
+            { workers: 4, documents: 10_000 },
+        ])
+        expect(largeRuns(massScenario.quick, 4)).toEqual([])
     })
 
     test('add the e-invoice batches for libraries that embed e-invoices', () => {

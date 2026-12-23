@@ -28,6 +28,11 @@ import {
     s13ReadmeProjection,
 } from './publish-focus.ts'
 import {
+    coreWarnings,
+    pairedCandidate,
+    pairedRoundsSection,
+} from './publish-pairs.ts'
+import {
     pairByKey,
     type Pair,
     type ReleaseComparison,
@@ -384,6 +389,12 @@ export const publishedReport = (
             ),
             '',
         ]
+        if (id === 's8' || id === 's13') {
+            section.push(
+                ...coreWarnings(pairs, comparison),
+                ...pairedRoundsSection(id, pairs),
+            )
+        }
         if (id === 's8') section.push(...eInvoiceTable(pairs))
         if (id === 's13' && projection) {
             section.push(
@@ -432,7 +443,7 @@ export const publishedReport = (
                           factors
                               .map((factor) => `×${factor.toFixed(3)}`)
                               .join(', '),
-                          value(pair.candidate).text,
+                          value(pairedCandidate(pair)).text,
                       ]
                   }),
               ),

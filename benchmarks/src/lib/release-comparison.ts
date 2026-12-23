@@ -6,6 +6,7 @@ import type {
 import { isScenarioId, scenarioIds } from '../scenarios/index.ts'
 import manifest from '../../package.json' with { type: 'json' }
 import { focusAreas, focusValue, referenceIds } from './publish-focus.ts'
+import { pairedRounds } from './publish-pairs.ts'
 import { isRecord } from './record.ts'
 import { isBenchmarkResults } from './results.ts'
 
@@ -327,6 +328,7 @@ export function compareReleases(
                         `Duplicate benchmark record across groups: ${key}`,
                     )
                 seen.add(key)
+                pairedRounds(pair)
             }
             return pairs
         })
