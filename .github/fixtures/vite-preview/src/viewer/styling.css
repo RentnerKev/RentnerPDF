@@ -35,6 +35,18 @@
         background-color: rgb(244, 114, 182);
     }
 
+    .fixture-menu {
+        background-color: rgb(88, 28, 135);
+    }
+
+    .fixture-option {
+        color: rgb(253, 224, 71);
+    }
+
+    .fixture-option[data-active] {
+        background-color: rgb(190, 24, 93);
+    }
+
     .fixture-search {
         background-color: rgb(254, 240, 138);
     }

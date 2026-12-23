@@ -34,6 +34,7 @@ import {
     emptyPage,
     fakeDocument,
     partOf,
+    pick,
     ready,
     size,
     tools,
@@ -777,7 +778,7 @@ clientTest('turns the pages and places them side by side', async () => {
         await press('r')
         expect(sheet(2)).toMatchObject({ width: '600px', height: '800px' })
 
-        await enter(get('Page layout'), 'spread')
+        await pick(get('Page layout'), 'Two-page spread')
         expect(sheet(2).top).toBe(sheet(1).top)
         expect(get('Page number').value).toBe('2')
     })
@@ -867,13 +868,13 @@ clientTest('opens pages from the thumbnails and the outline', async () => {
 
             await fire(byText(get('Sidebar view'), 'Outline'), 'click')
             const entries = get('PDF outline')
-            expect(entries.textContent).toBe('▸TermsNotes')
+            expect(entries.textContent).toBe('TermsNotes')
             await click('Expand Terms')
-            expect(entries.textContent).toBe('▾TermsPaymentNotes')
+            expect(entries.textContent).toBe('TermsPaymentNotes')
             await fire(byText(entries, 'Terms'), 'click')
             expect(viewport.scrollTop).toBe(820 + 120)
             await click('Collapse Terms')
-            expect(entries.textContent).toBe('▸TermsNotes')
+            expect(entries.textContent).toBe('TermsNotes')
 
             // The sidebar opens again where it was.
             await press('b')
@@ -1366,7 +1367,7 @@ clientTest('switches the theme and follows a new default', async () => {
     await withViewer(viewer, async ({ get, update }) => {
         const theme = () => get('PDF viewer').getAttribute('data-pdf-theme')
         expect(theme()).toBe('auto')
-        await enter(get('Theme'), 'dark')
+        await pick(get('Theme'), 'Dark')
         expect(theme()).toBe('dark')
         await update({ theme: 'light' })
         expect(theme()).toBe('light')

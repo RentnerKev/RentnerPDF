@@ -16,6 +16,7 @@ import type { ViewerAnnotation } from './viewer-annotations.ts'
 import { targetValue } from './viewer-commands.ts'
 import type { ViewerPart } from './viewer-styles.ts'
 import { thumbnailScroll } from './viewer-thumbnail.tsx'
+import { ViewerIcon } from './viewer-icon.tsx'
 import { withTooltip } from './viewer-tooltip.tsx'
 
 // The package also typechecks without the DOM library.
@@ -95,7 +96,7 @@ const AnnotationItem = memo(function AnnotationItem({
                         }
                         onClick={() => onRemove(id)}
                     >
-                        {icon ?? '×'}
+                        {icon ?? <ViewerIcon name="close" />}
                     </button>,
                 )}
             </div>

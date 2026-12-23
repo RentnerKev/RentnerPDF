@@ -125,6 +125,17 @@ export const viewerCss = `@layer base{${rules(
         `§button¨{display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;font-size:13px;line-height:1}` +
         `§button¨:enabled:hover{¬¦hover)}` +
         `§button¨:is(:disabled,[aria-disabled]){cursor:default;opacity:.52}` +
+        `§select¨{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;min-width:calc(¦select-width) + 38px);font-size:13px;cursor:pointer}` +
+        `§select¨:hover{¬¦hover)}` +
+        `§select¨[aria-expanded="true"]{border-color:¦accent)}` +
+        // Shapes that fill their boxes, so that these are in the middle.
+        `§select¨::after,§selectOption¨[aria-selected="true"]::after{content:"";flex:none;width:10px;height:6px;¬currentColor;clip-path:polygon(1px 0,5px 4px,9px 0,10px 1px,5px 6px,0 1px);forced-color-adjust:none}` +
+        `§selectMenu¨{°4px;¤;border-radius:6px;¬¦controls);color:¦text);box-shadow:0 6px 20px ¦shadow);font-size:13px}` +
+        `§selectOption¨{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:30px;°0 8px;border-radius:4px;white-space:nowrap;cursor:pointer}` +
+        // Forced colors show the outline in place of the background.
+        `§selectOption¨[data-active]{¬¦hover);outline:1px solid transparent}` +
+        `§selectOption¨[aria-selected="true"]{color:¦accent);font-weight:600}` +
+        `§selectOption¨[aria-selected="true"]::after{width:11px;height:8px;clip-path:polygon(1px 3px,4px 6px,10px 0,11px 1px,4px 8px,0 4px)}` +
         `§compactButton¨{width:32px;°0;font-size:19px}` +
         `§pageInput¨{width:46px;°0 3px;text-align:center}` +
         `§pageCount¨{white-space:nowrap}` +

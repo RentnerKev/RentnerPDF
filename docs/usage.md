@@ -2219,6 +2219,52 @@ export const french: PdfViewerLanguage = {
 - In a React server component, `viewerGerman` can only be passed on. Build an object of your own from it in a client component.
 - Errors in `onError`, the [findings of the validation](#validate-invoice-xml) and the validation report stay English in every language.
 
+#### Icons and selects of the toolbar
+
+`classNames` adds classes to the parts of the viewer, and `toolbarIcons` replaces the content of its buttons, also with components such as those of `lucide-react`:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-toolbar.tsx#viewer-toolbar -->
+
+```tsx
+import PdfViewer, {
+    type PdfSource,
+    type PdfViewerClassNames,
+    type PdfViewerToolbarIcons,
+} from '@rentnerkev/pdf/viewer'
+
+const classNames = {
+    select: 'rounded-full',
+    selectMenu: 'rounded-xl bg-white p-2 text-slate-900 shadow-xl',
+    selectOption:
+        'rounded-lg px-3 data-active:bg-teal-50 aria-selected:text-teal-700',
+} satisfies PdfViewerClassNames
+
+const toolbarIcons = {
+    printButton: <img src="/icons/print.svg" alt="" width={16} height={16} />,
+} satisfies PdfViewerToolbarIcons
+
+export function StyledViewer({ source }: { source: PdfSource }) {
+    return (
+        <PdfViewer
+            source={source}
+            classNames={classNames}
+            toolbarIcons={toolbarIcons}
+        />
+    )
+}
+```
+
+The selects for the page layout and the theme have these parts:
+
+| Part                            | Element                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `select`                        | The button of both selects, with `aria-expanded="true"` while its menu is open                                     |
+| `pageModeSelect`, `themeSelect` | The button of one of them                                                                                          |
+| `selectMenu`                    | The open menu                                                                                                      |
+| `selectOption`                  | An option, with `aria-selected="true"` on the current one and `data-active` on the one under the mouse or the keys |
+
+With `unstyled`, the menu has only the look of the browser, so give `data-active` a style of its own: it is what shows where the keyboard is. `toolbarSelect` replaces the selects with a component of your app.
+
 #### Highlights and comments
 
 The **Comments** tab of the sidebar adds highlights and comments to the pages. The printed and downloaded PDF contains them as annotations that other PDF programs show and edit, too. An export of selected pages takes those of its pages along.

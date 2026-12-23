@@ -65,6 +65,11 @@ export const choose = async (page: Page, bytes: Buffer) => {
         buffer: bytes,
     })
 }
+/** Picks an option from a select of the toolbar. */
+export async function pick(page: Page, select: string, option: string) {
+    await page.getByRole('combobox', { name: select, exact: true }).click()
+    await page.getByRole('option', { name: option, exact: true }).click()
+}
 export async function download(page: Page, name = 'Download PDF') {
     const [file] = await Promise.all([
         page.waitForEvent('download'),

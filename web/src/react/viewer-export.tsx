@@ -8,6 +8,7 @@ import type {
     ViewerRotation,
 } from './Types/viewer.ts'
 import { pageRotation } from './viewer-arrangement.ts'
+import { ViewerIcon } from './viewer-icon.tsx'
 import { thumbnailRowHeight } from './viewer-layout.ts'
 import { ViewerMerge } from './viewer-merge.tsx'
 import type { ViewerPart } from './viewer-styles.ts'
@@ -139,7 +140,7 @@ export const ViewerExport = memo(function ViewerExport(
                     'Alt+ArrowUp',
                     !selected.size,
                     handler.handleMoveUp,
-                    '↑',
+                    <ViewerIcon name="arrowUp" />,
                     true,
                 )}
                 {button(
@@ -148,7 +149,7 @@ export const ViewerExport = memo(function ViewerExport(
                     'Alt+ArrowDown',
                     !selected.size,
                     handler.handleMoveDown,
-                    '↓',
+                    <ViewerIcon name="arrowDown" />,
                     true,
                 )}
                 {button(
@@ -157,7 +158,7 @@ export const ViewerExport = memo(function ViewerExport(
                     'R',
                     !selected.size,
                     handler.handleRotate,
-                    '↻',
+                    <ViewerIcon name="rotate" />,
                     true,
                 )}
             </div>

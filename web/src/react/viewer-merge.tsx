@@ -1,8 +1,9 @@
 /** @jsxImportSource react */
-import type { ReactElement } from 'react'
+import type { ComponentProps, ReactElement } from 'react'
 import { useViewerMerge } from './Hooks/useViewerMerge.ts'
 import type { ViewerMergeProps } from './Types/viewer.ts'
 import { fileLabel } from './viewer-arrangement.ts'
+import { ViewerIcon } from './viewer-icon.tsx'
 import { withTooltip } from './viewer-tooltip.tsx'
 
 /** Adds other PDFs to the export and puts them before or after the document. */
@@ -16,7 +17,7 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
     const button = (
         action: 'moveFileUpButton' | 'moveFileDownButton' | 'removeFileButton',
         label: string,
-        symbol: string,
+        icon: ComponentProps<typeof ViewerIcon>['name'],
         onClick: () => void,
         isOff = false,
     ) =>
@@ -29,7 +30,7 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
                 aria-disabled={isOff || undefined}
                 onClick={onClick}
             >
-                {icons?.[action] ?? symbol}
+                {icons?.[action] ?? <ViewerIcon name={icon} />}
             </button>,
         )
     return (
@@ -53,7 +54,7 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
                                         `Move ${name} up`,
                                         name,
                                     ),
-                                    '↑',
+                                    'arrowUp',
                                     () => handler.handleMove(file, -1),
                                     index === 0,
                                 )}
@@ -64,7 +65,7 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
                                         `Move ${name} down`,
                                         name,
                                     ),
-                                    '↓',
+                                    'arrowDown',
                                     () => handler.handleMove(file, 1),
                                     index === files.length - 1,
                                 )}
@@ -76,7 +77,7 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
                                             `Remove ${name}`,
                                             name,
                                         ),
-                                        '×',
+                                        'close',
                                         () => handler.handleRemove(file),
                                     )}
                             </li>
