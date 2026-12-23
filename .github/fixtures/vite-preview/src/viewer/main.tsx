@@ -4,6 +4,7 @@ import PdfViewer, {
     preloadPdfViewer,
     viewerGerman,
 } from '@rentnerkev/pdf/viewer'
+import viewerEngineUrl from '@rentnerkev/pdf/viewer/wasm-binary?url'
 import { createRoot } from 'react-dom/client'
 import { pdfEngine } from '../pdf/engine.ts'
 import { ControlledViewer } from './Components/ControlledViewer.tsx'
@@ -28,6 +29,7 @@ declare global {
     interface Window {
         openViewerCore: typeof openPdf
         preloadPdfViewer: typeof preloadPdfViewer
+        viewerEngineUrl: string
         viewerProgress?: { loaded: number; total?: number }
         viewerChanges?: Readonly<Record<string, string>>
         hasRevision: (canvas: HTMLCanvasElement, revision: number) => boolean
@@ -41,6 +43,7 @@ declare global {
 
 window.openViewerCore = openPdf
 window.preloadPdfViewer = preloadPdfViewer
+window.viewerEngineUrl = viewerEngineUrl
 window.containsInvoiceColor = containsColor
 window.createViewerBytes = async (revision) =>
     (await pdfEngine()).render(viewerInvoice(false, revision))

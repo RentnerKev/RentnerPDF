@@ -192,10 +192,14 @@ function assemblePackages(options: Options): PackageIndexEntry[] {
     if (bundledWasm.length === 0) {
         if (!isRecord(manifest.exports))
             throw new Error('Expected a package export map')
-        const { './wasm-binary': _wasmBinary, ...exports } = manifest.exports
+        const {
+            './wasm-binary': _wasmBinary,
+            './viewer/wasm-binary': _viewerBinary,
+            ...exports
+        } = manifest.exports
         manifest.exports = exports
         console.warn(
-            'Omitting ./wasm-binary from the local native-only tarball',
+            'Omitting ./wasm-binary and ./viewer/wasm-binary from the local native-only tarball',
         )
     }
 

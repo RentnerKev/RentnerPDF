@@ -37,7 +37,13 @@ export function keepModule(
 // page that cannot compile it: a failed download or a server without the
 // application/wasm type. Its worker compiles the engine and applies its own
 // checks and policy.
-type Compilations = Map<string | undefined, Promise<void> | null>
+interface Compilation {
+    readonly done: Promise<void>
+    readonly controller: AbortController
+    /** A document needs it; until then `stopEngine()` may end it. */
+    isNeeded: boolean
+}
+type Compilations = Map<string | undefined, Compilation | null>
 const compiling: Record<'pdf' | 'writer', Compilations> = {
     pdf: new Map(),
     writer: new Map(),
@@ -46,7 +52,7 @@ const compiling: Record<'pdf' | 'writer', Compilations> = {
 /** The compilation of the PDF engine on this page, if there is one. */
 export const pageCompilation = (
     base: string | undefined,
-): Promise<void> | null | undefined => compiling.pdf.get(base)
+): Promise<void> | undefined => compiling.pdf.get(base)?.done
 
 // A page under a policy without 'wasm-unsafe-eval' may not compile
 // WebAssembly, and Firefox cannot pass it a compiled module either: the reply
@@ -81,6 +87,7 @@ function moduleUrl(kind: 'pdf' | 'writer', base: string | undefined): URL {
 function compileOnPage(
     kind: 'pdf' | 'writer',
     base: string | undefined,
+    isNeeded: boolean,
 ): boolean {
     const page = globalThis as {
         readonly document?: unknown
@@ -97,17 +104,38 @@ function compileOnPage(
         !mayCompile()
     )
         return false
-    if (entry === undefined)
-        started.set(
-            base,
-            page.WebAssembly.compileStreaming(
-                fetch(moduleUrl(kind, base)),
-            ).then(
-                (module) => keepModule(kind, base, module),
-                () => void started.set(base, null),
-            ),
-        )
+    if (entry) {
+        entry.isNeeded ||= isNeeded
+        return true
+    }
+    const controller = new AbortController()
+    const { signal } = controller
+    const done = page.WebAssembly.compileStreaming(
+        fetch(moduleUrl(kind, base), { signal }),
+    ).then(
+        (module) => keepModule(kind, base, module),
+        () => {
+            if (!signal.aborted) started.set(base, null)
+        },
+    )
+    started.set(base, { done, controller, isNeeded })
     return true
+}
+
+/**
+ * Loads the PDF engine on this page for a file that is probably a PDF. It
+ * needs no worker, so nothing happens on a page that cannot compile it.
+ */
+export function startEngine(base: string | undefined): void {
+    if (!cachedModule('pdf', base)) compileOnPage('pdf', base, false)
+}
+
+/** Ends what `startEngine()` loads, unless a document needs it by now. */
+export function stopEngine(base: string | undefined): void {
+    const entry = compiling.pdf.get(base)
+    if (!entry || entry.isNeeded || cachedModule('pdf', base)) return
+    compiling.pdf.delete(base)
+    entry.controller.abort()
 }
 
 // Keep the literal Worker and URL together. Bundlers can then emit the
@@ -130,7 +158,7 @@ export function prepareEngine(
     base: string | undefined,
 ): void {
     if (cachedModule(kind, base)) return
-    if (kind !== 'layout' && compileOnPage(kind, base)) return
+    if (kind !== 'layout' && compileOnPage(kind, base, true)) return
     worker?.postMessage(
         kind === 'pdf'
             ? { type: 'prepare' }

@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test'
 import { PDF } from '@libpdf/core'
 import { renderXmlInvoice } from '../../invoice/render-xml-invoice.ts'
-import { openViewerSource } from '../../viewer/client.ts'
+import { expectPdf, openViewerSource } from '../../viewer/client.ts'
 import { openPdf, PdfPasswordError } from '../../viewer/core.ts'
 import {
     invoiceReader,
@@ -366,6 +366,100 @@ describe('the module that saves changes', () => {
         expect((await saveForm([])).loaded).toEqual([])
         expect((await saveForm([readOnly])).loaded).toEqual([])
         expect((await saveForm([field], true)).loaded).toEqual([])
+    })
+})
+
+/** The engines that the page requests, and what has become of them. */
+async function onPage(
+    task: (engines: { base: string; signal: AbortSignal }[]) => unknown,
+): Promise<void> {
+    const page = globalThis as { document?: unknown }
+    const { fetch } = globalThis
+    const { compileStreaming } = WebAssembly
+    const engines: { base: string; signal: AbortSignal }[] = []
+    page.document = { baseURI: 'https://app.test/' }
+    globalThis.fetch = ((url: URL | string, init: RequestInit) => {
+        if (!String(url).endsWith('rentnerpdf_viewer.wasm'))
+            return fetch(url, init)
+        engines.push({
+            base: new URL('../../', url).href,
+            signal: init.signal!,
+        })
+        return new Promise((_, reject) => {
+            init.signal!.addEventListener('abort', () =>
+                reject(new Error('stopped')),
+            )
+        })
+    }) as unknown as typeof fetch
+    WebAssembly.compileStreaming = (async (source: Promise<never>) =>
+        source) as unknown as typeof compileStreaming
+    try {
+        await task(engines)
+    } finally {
+        delete page.document
+        globalThis.fetch = fetch
+        WebAssembly.compileStreaming = compileStreaming
+    }
+}
+const newBase = () => `https://engine.test/${crypto.randomUUID()}/`
+
+describe('the engine for a source of PdfViewer', () => {
+    test('loads at once and only once, unless the path names XML', async () => {
+        const base = newBase()
+        await onPage((engines) => {
+            expectPdf(undefined, base)
+            expectPdf(file, base)
+            expectPdf('/invoice.XML?copy=1', base)
+            expectPdf('https://[', base)
+            expectPdf('/api/invoices/7', 'https://[')
+            expect(engines).toEqual([])
+            expectPdf('/api/invoices/7', base)
+            expectPdf(new URL('https://app.test/invoice.pdf'), base)
+            expect(engines.map((engine) => engine.base)).toEqual([base])
+        })
+        // Not on a server.
+        expect(() => expectPdf('/invoice.pdf', newBase())).not.toThrow()
+    })
+
+    test('stops when the file is XML, and starts again for a PDF', async () => {
+        const base = newBase()
+        const xml = URL.createObjectURL(new Blob(['<Invoice xmlns="urn:x"/>']))
+        await onPage(async (engines) => {
+            expectPdf(xml, base)
+            const result = await openViewerSource(xml, { assetBaseUrl: base })
+            expect('xml' in result).toBe(true)
+            expect(engines.map(({ signal }) => signal.aborted)).toEqual([true])
+            // The page can still compile the engine.
+            expectPdf('/invoice.pdf', base)
+            expect(engines.map(({ signal }) => signal.aborted)).toEqual([
+                true,
+                false,
+            ])
+        })
+    })
+
+    test('goes on for XML while another document needs it', async () => {
+        const base = newBase()
+        const xml = URL.createObjectURL(new Blob(['<Invoice xmlns="urn:x"/>']))
+        await onPage(async (engines) => {
+            await withWorkers(
+                () => opened(),
+                async () => {
+                    expectPdf(xml, base)
+                    const controller = new AbortController()
+                    const pdf = openPdf(URL.createObjectURL(file), {
+                        assetBaseUrl: base,
+                        signal: controller.signal,
+                    })
+                    await openViewerSource(xml, { assetBaseUrl: base })
+                    expect(engines.map(({ signal }) => signal.aborted)).toEqual(
+                        [false],
+                    )
+                    controller.abort()
+                    await expect(pdf).rejects.toThrow()
+                },
+            )
+        })
     })
 })
 

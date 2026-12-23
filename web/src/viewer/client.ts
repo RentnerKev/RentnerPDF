@@ -11,7 +11,7 @@ import { fromWorkerError } from '../worker/protocol.ts'
 import { createDocument, type ViewerXmlFile } from './document.ts'
 import { takeWorker } from './preload.ts'
 import type { PdfRanges } from './ranges.ts'
-import { snapshot, type ViewerXmlInput } from './source.ts'
+import { resolvePdfUrl, snapshot, type ViewerXmlInput } from './source.ts'
 import {
     cachedModule,
     createWorker,
@@ -19,6 +19,8 @@ import {
     mayCompile,
     pageCompilation,
     prepareEngine,
+    startEngine,
+    stopEngine,
 } from './startup.ts'
 import type {
     ViewerFileRequest,
@@ -427,6 +429,25 @@ export function openPdf(
 }
 
 /**
+ * Loads the engine for a URL of `PdfViewer` before the viewer opens it. The
+ * engine takes the longest, and waiting for the file costs a round trip and
+ * the time of its server. If the file is XML, `openViewerSource()` stops it.
+ */
+export function expectPdf(
+    source: PdfSource | undefined,
+    assetBaseUrl: string | undefined,
+): void {
+    if (typeof source !== 'string' && !(source instanceof URL)) return
+    try {
+        const { pathname } = resolvePdfUrl(source.toString())
+        if (!pathname.toLowerCase().endsWith('.xml'))
+            startEngine(resolveAssetBaseUrl(assetBaseUrl))
+    } catch {
+        // For example an invalid URL, which opening it reports.
+    }
+}
+
+/**
  * `openPdf()` for `PdfViewer`: a source whose first bytes are XML comes back
  * as the XML, with no worker or PDF engine loaded.
  */
@@ -527,8 +548,9 @@ async function openSource(
             isXml,
         )
         if ('xml' in input) {
-            // A path that names a PDF has started the engine: stop it.
+            // A path that does not name XML has started the engine: stop it.
             client.close()
+            stopEngine(base)
             return input
         }
         let supplied = password
@@ -536,7 +558,10 @@ async function openSource(
             throwIfAborted(signal)
             try {
                 // eslint-disable-next-line no-await-in-loop -- Retry only with a password provided by the caller.
-                const sizes = await client.open(input, supplied)
+                const sizes = await raceAbort(
+                    client.open(input, supplied),
+                    signal,
+                )
                 throwIfAborted(signal)
                 return createDocument(
                     client,

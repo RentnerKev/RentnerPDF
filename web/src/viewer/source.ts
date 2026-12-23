@@ -57,7 +57,7 @@ function checkSize(bytes: number): void {
     checkLimit(bytes)
 }
 
-function resolvePdfUrl(source: string): URL {
+export function resolvePdfUrl(source: string): URL {
     if (source.trim() === '') throw invalid('PDF URL is empty')
     const browser = globalThis as {
         readonly document?: { readonly baseURI: string }

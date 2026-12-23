@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { openViewerSource } from '../../viewer/client.ts'
+import { expectPdf, openViewerSource } from '../../viewer/client.ts'
 import type { PdfPageSize, PdfViewerDocument } from '../../viewer/core.ts'
 import type { PdfViewerProps, ViewerDocumentState } from '../Types/viewer.ts'
 
@@ -30,6 +30,8 @@ export function useViewerFile(
     }, [onProgress])
     const input =
         typeof source === 'object' && 'href' in source ? source.href : source
+    // The first page waits for the engine, so it does not wait for the effect.
+    useState(() => expectPdf(input, assetBaseUrl))
     // Key the result to this attempt so switching away and back to the same
     // source never revives a document that a previous effect has closed.
     const request = useMemo(

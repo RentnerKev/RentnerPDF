@@ -74,6 +74,7 @@
             "import": "./dist/ai.js"
         },
         "./wasm-binary": "./dist/wasm/pkg/rentnerpdf_wasm_bg.wasm",
+        "./viewer/wasm-binary": "./dist/wasm/pkg/rentnerpdf_viewer.wasm",
         "./fonts/NotoSans-Regular.ttf": "./dist/fonts/NotoSans-Regular.ttf",
         "./fonts/NotoSans-Bold.ttf": "./dist/fonts/NotoSans-Bold.ttf",
         "./fonts/NotoSans-Italic.ttf": "./dist/fonts/NotoSans-Italic.ttf",
