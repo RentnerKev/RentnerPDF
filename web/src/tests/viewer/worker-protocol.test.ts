@@ -491,6 +491,38 @@ describe('the files next to the worker', () => {
         ).toMatchObject({ type: 'opened', encrypted: false })
     })
 
+    test('give the page the module that decrypted a PDF', async () => {
+        const pdf = await PDF.load(fixture('pdf/letterhead.pdf'))
+        pdf.setProtection({ userPassword: 'geheim' })
+        const locked = await pdf.save()
+        const open = async (options: Parameters<typeof openFile>[1]) => {
+            const reply = await openFile(locked, {
+                password: 'geheim',
+                ...options,
+            })
+            if (reply.type !== 'opened') throw new Error('not opened')
+            return reply
+        }
+        expect((await open({})).security).toBeInstanceOf(WebAssembly.Module)
+        expect((await open({ returnModule: false })).security).toBeUndefined()
+
+        const security = compiled('rentnerpdf_viewer_security.wasm')
+        // The worker uses the module of the page and does not send it back,
+        // whether or not it still has to find out that the file is encrypted.
+        for (const isEncrypted of [false, true]) {
+            // eslint-disable-next-line no-await-in-loop -- one after another
+            const reply = await open({ security, isEncrypted })
+            expect(reply.encrypted).toBe(true)
+            expect(reply.security).toBeUndefined()
+        }
+        expect(
+            await openFile(locked, { password: 'falsch', isEncrypted: true }),
+        ).toMatchObject({ type: 'locked' })
+        expect(
+            await openFile(locked, { password: 'geheim', security: {} }),
+        ).toMatchObject(failure('Invalid cached PDF viewer module'))
+    })
+
     test('decode the JPEG 2000 and JBIG2 images of a page', async () => {
         await openFile(imageFile())
         const render = { type: 'render', index: 0, scale: 1 } as const

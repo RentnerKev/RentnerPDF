@@ -502,6 +502,42 @@ describe('a locked file', () => {
         ).rejects.toThrow('Cannot modify encrypted PDF forms')
         pdf.close()
     })
+
+    test('opens in the next worker without another request', async () => {
+        const security = {}
+        const rendered = {
+            type: 'rendered',
+            frame: { width: 1, height: 1, rgba: new Uint8ClampedArray(4) },
+        }
+        const opens: Extract<ViewerRequest, { type: 'open' }>[] = []
+        await withWorkers(
+            (request, worker) => {
+                if (request.type !== 'open')
+                    return worker === 1 ? new Event('error') : rendered
+                opens.push(request)
+                if (request.password === undefined) return { type: 'locked' }
+                return {
+                    ...opened(),
+                    encrypted: true,
+                    security: request.security ? undefined : security,
+                }
+            },
+            async () => {
+                const pdf = await openPdf(file, {
+                    assetBaseUrl: newBase(),
+                    onPassword: () => 'geheim',
+                })
+                await expect(pdf.renderPage(0)).rejects.toThrow()
+                await pdf.renderPage(0)
+                pdf.close()
+            },
+        )
+        expect(opens.map((open) => [open.isEncrypted, open.security])).toEqual([
+            [false, undefined],
+            [true, undefined],
+            [true, security],
+        ])
+    })
 })
 
 describe('invoice data', () => {

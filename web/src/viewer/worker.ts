@@ -339,7 +339,7 @@ function write(viewer: ModuleExports, bytes: Uint8Array): void {
 }
 
 function viewerModule(
-    name: 'pdf' | 'layout' | 'writer',
+    name: 'pdf' | 'layout' | 'security' | 'writer',
     cachedModule?: object,
 ): Promise<object> {
     // The owner can return the module this worker compiled. Never interpret
@@ -380,6 +380,8 @@ async function open({
     cachedModule,
     returnModule,
     password,
+    isEncrypted,
+    security,
     partial,
 }: Extract<ViewerRequest, { type: 'open' }>): Promise<
     ViewerExports | undefined
@@ -419,7 +421,7 @@ async function open({
 
     if (password !== undefined && password.length > 4096)
         throw new RangeError('PDF password is too long')
-    if (password !== undefined) warmSecurity()
+    if (password !== undefined && !security) warmSecurity()
     let [compiled, pdf] = (await Promise.all([
         viewerModule('pdf', cachedModule),
         readBlob(source.pdf),
@@ -428,21 +430,26 @@ async function open({
     if (!('rpdf_viewer_open' in viewer))
         throw new Error('Expected the PDF viewer module')
     const pdfViewer = viewer as PdfExports
-    write(pdfViewer, pdf!)
-    if (password === undefined) pdf = undefined
-    let status = pdfViewer.rpdf_viewer_open()
-    const missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
-    if (partial && (missing || status)) {
-        post({
-            type: 'missing',
-            id: missing,
-            cachedModule: isReturned ? compiled : undefined,
-        })
-        return undefined
+    let status = passwordRequired
+    // The engine cannot open a file that is known to be encrypted.
+    if (partial || !isEncrypted || password === undefined) {
+        write(pdfViewer, pdf!)
+        if (password === undefined) pdf = undefined
+        status = pdfViewer.rpdf_viewer_open()
+        const missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
+        if (partial && (missing || status)) {
+            post({
+                type: 'missing',
+                id: missing,
+                cachedModule: isReturned ? compiled : undefined,
+            })
+            return undefined
+        }
     }
+    let decryption: object | undefined
     if (status === passwordRequired && pdf) {
-        const security = await prepareModule('security')
-        const decrypted = decrypt(security, pdf, utf8Encoder.encode(password))
+        decryption = await viewerModule('security', security)
+        const decrypted = decrypt(decryption, pdf, utf8Encoder.encode(password))
         pdf = undefined
         if (typeof decrypted === 'number') status = decrypted
         else {
@@ -459,13 +466,19 @@ async function open({
         return undefined
     }
     check(status)
-    return emitOpened(pdfViewer, compiled, isReturned)
+    return emitOpened(
+        pdfViewer,
+        compiled,
+        isReturned,
+        returnModule === true && !security ? decryption : undefined,
+    )
 }
 
 function emitOpened(
     viewer: ViewerExports,
     compiled: object,
     isReturned: boolean,
+    security?: object,
 ): ViewerExports {
     const sizes = new Float64Array(viewer.rpdf_viewer_page_count() * 2)
     for (let i = 0; i < sizes.length; i += 2) {
@@ -480,6 +493,7 @@ function emitOpened(
                 Boolean((viewer as PdfExports).rpdf_viewer_is_encrypted()),
             sizes,
             cachedModule: isReturned ? compiled : undefined,
+            security,
         },
         [sizes.buffer],
     )

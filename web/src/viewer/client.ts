@@ -169,10 +169,11 @@ class ViewerClient {
     ): Promise<Float64Array<ArrayBuffer>> {
         if (!source) throw abortedError(undefined)
         this.#source = source
+        const base = this.#base
         const worker = this.#start()
         const kind = 'pdf' in source ? 'pdf' : 'layout'
         try {
-            const pending = kind === 'pdf' && pageCompilation(this.#base)
+            const pending = kind === 'pdf' && pageCompilation(base)
             if (pending) {
                 await pending
                 this.#checkWorker(worker)
@@ -185,8 +186,10 @@ class ViewerClient {
                     source,
                     password,
                     partial: !!this.ranges,
-                    cachedModule: cachedModule(kind, this.#base),
+                    cachedModule: cachedModule(kind, base),
                     returnModule: mayCompile(),
+                    isEncrypted: this.encrypted,
+                    security: cachedModule('security', base),
                 })
                 this.#checkWorker(worker)
                 if (
@@ -195,11 +198,16 @@ class ViewerClient {
                     reply.type !== 'opened'
                 )
                     throw new Error('Expected PDF viewer to open')
-                if (reply.cachedModule)
-                    keepModule(kind, this.#base, reply.cachedModule)
-                if (reply.type === 'locked')
+                keepModule(kind, base, reply.cachedModule)
+                if (reply.type === 'locked') {
+                    this.encrypted = true
                     throw new PdfPasswordError(password !== undefined)
-                if (reply.type === 'opened') break
+                }
+                if (reply.type === 'opened') {
+                    // A worker that takes over needs it to open the file again.
+                    keepModule('security', base, reply.security)
+                    break
+                }
                 // eslint-disable-next-line no-await-in-loop -- Fetch only bytes needed by this open attempt.
                 source = await this.#load(attempt < 6 ? reply.id : 0)
                 this.#checkWorker(worker)
