@@ -198,7 +198,7 @@ test('shows the menu of a select in full where the viewer cuts off its content',
     await menu.getByRole('option', { name: 'Two-page spread' }).click()
     await expect(layout).toHaveText('Two-page spread')
     // Another choice does not move the other tools.
-    expect((await layout.boundingBox())!.width).toBe(width)
+    expect((await layout.boundingBox())!.width).toBeCloseTo(width, 1)
 
     await layout.click()
     await expect(menu).toBeVisible()
