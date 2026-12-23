@@ -1,18 +1,20 @@
 import { mkdir, rm } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { basename, extname, resolve } from 'node:path'
 import type { BunPlugin } from 'bun'
 import { PDFDocument, rgb } from 'pdf-lib'
+import { pdfmakeAdapter } from '../src/adapters/pdfmake.ts'
 import { rentnerPdfAdapter } from '../src/adapters/rentnerpdf.ts'
 import { loadAssets } from '../src/lib/assets.ts'
 import { scenarios } from '../src/scenarios/index.ts'
 import {
     editBundle,
+    importsFile,
     otherBundle,
-    otherViewers,
     versions,
     viewerBundle,
     type PackageVersion,
 } from './bundles.ts'
+import { documentIds, documents } from './documents.ts'
 
 const output = resolve(import.meta.dir, '../results/viewer')
 // Chunk names hold a hash, so old ones would stay behind.
@@ -40,6 +42,8 @@ const packageOf = ({ dist }: PackageVersion): BunPlugin => ({
     },
 })
 
+const scanner = new Bun.Transpiler({ loader: 'js' })
+
 // Applications load the parts of a package that it imports on demand from
 // chunks of their own, so every page is built that way.
 async function bundle(
@@ -59,15 +63,47 @@ async function bundle(
     })
     if (!result.success)
         throw new AggregateError(result.logs, `Bundle of ${names.join()}`)
+    await Promise.all(
+        names.map(async (name) => {
+            const page = basename(name, extname(name))
+            const imports = await staticImports(resolve(outdir, `${page}.js`))
+            await Bun.write(
+                resolve(outdir, importsFile(page)),
+                JSON.stringify(imports),
+            )
+        }),
+    )
 }
-for (const name of ['react-pdf', 'pdfjs'] as const)
-    // eslint-disable-next-line no-await-in-loop -- one log at a time
-    await bundle([otherViewers[name]], otherBundle(name))
-// The viewer and the edited document once per version.
+
+/** The names of the scripts that a script imports statically, and theirs. */
+async function staticImports(script: string): Promise<string[]> {
+    const found = new Set<string>()
+    const visit = async (path: string): Promise<void> => {
+        const code = await Bun.file(path).text()
+        for (const { kind, path: name } of scanner.scanImports(code)) {
+            const file = resolve(path, '..', name)
+            if (kind !== 'import-statement' || found.has(basename(file)))
+                continue
+            found.add(basename(file))
+            // eslint-disable-next-line no-await-in-loop -- a few small files
+            await visit(file)
+        }
+    }
+    await visit(script)
+    return [...found]
+}
+
+await bundle(['react-pdf.tsx'], otherBundle('react-pdf'))
+await bundle(['pdfjs.ts'], otherBundle('pdfjs'))
+// On its own, so that it shares no scripts with the page above.
+await bundle(['draw-pdfjs.ts'], otherBundle('pdfjs'))
+// The viewer, the drawing and the edited document once per version.
 for (const version of versions) {
     const plugins = [packageOf(version)]
     // eslint-disable-next-line no-await-in-loop -- one log at a time
     await bundle(['rentner.tsx'], viewerBundle(version), plugins)
+    // eslint-disable-next-line no-await-in-loop -- one log at a time
+    await bundle(['draw-rentner.ts'], viewerBundle(version), plugins)
     // eslint-disable-next-line no-await-in-loop -- one log at a time
     await bundle(
         ['edit-page.tsx', 'edit-worker.ts'],
@@ -76,12 +112,17 @@ for (const version of versions) {
     )
 }
 
-const renderer = await rentnerPdfAdapter.setup(await loadAssets())
+const assets = await loadAssets()
+const writers = {
+    rentnerpdf: await rentnerPdfAdapter.setup(assets),
+    pdfmake: await pdfmakeAdapter.setup(assets),
+}
 await Promise.all(
-    (['s2', 's3', 's12'] as const).map(async (id) => {
-        const source = await renderer.render(scenarios[id])
+    documentIds.map(async (id) => {
+        const scenario = scenarios[documents[id].scenario]
+        const source = await writers[documents[id].writer].render(scenario)
         const pdf = await PDFDocument.load(source, { updateMetadata: false })
-        if (pdf.getPageCount() !== scenarios[id].pages)
+        if (pdf.getPageCount() !== scenario.pages)
             throw new Error('Unexpected page count for ' + id)
         const first = pdf.getPage(0)
         const { width, height } = first.getSize()

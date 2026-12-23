@@ -16,7 +16,6 @@ export const links = {
     network: { roundTripMs: 50, bytesPerMs: 1250 },
 } as const
 export type Link = keyof typeof links
-export const linkNames: readonly Link[] = ['local', 'network']
 
 const types: Readonly<Record<string, string>> = {
     '.js': 'text/javascript',
@@ -53,8 +52,9 @@ function byteRange(
 }
 
 /**
- * The static host of the measured pages: no caching, brotli for code and
- * entity tags and byte ranges for PDFs. Each viewer decides what it asks for.
+ * The static host of the measured pages: brotli for code, which browsers may
+ * keep, and entity tags and byte ranges for PDFs, which they may not. Each
+ * viewer decides what it asks for.
  */
 export class PageServer {
     /** Applies to every file from now on. */
@@ -147,7 +147,11 @@ export class PageServer {
         response.writeHead(range ? 206 : 200, {
             'Content-Type': file.type,
             'Content-Length': body.length,
-            'Cache-Control': 'no-store',
+            // The names of bundled code change with its content.
+            'Cache-Control':
+                file.type === types['.pdf']
+                    ? 'no-store'
+                    : 'public, max-age=31536000, immutable',
             ...(file.brotli
                 ? { 'Content-Encoding': 'br' }
                 : { 'Accept-Ranges': 'bytes', ETag: file.tag }),
