@@ -1117,6 +1117,60 @@ fn draws_a_standard_font_once_its_substitute_is_supplied() {
 }
 
 /// A page that shows text in a font the PDF only names.
+#[test]
+fn a_page_looks_the_same_whichever_pages_were_drawn_before() {
+    let open = |content: &str| {
+        let pdf = make_pdf_with_objects(
+            3,
+            "/MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R >> >>",
+            content,
+            &["<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"],
+        );
+        let document = Document::open(pdf).unwrap();
+        document.add_standard_font(0, standard_font(0)).unwrap();
+        document
+    };
+    // Text over a color, in a clip, turned, and translucent through a blend.
+    let text = "0.9 0.8 0.2 rg 60 690 200 40 re f 0.1 0.2 0.6 rg \
+                BT /F1 11.3 Tf 72 700 Td (Hallo Welt) Tj 0 -13.7 Td (Rechnung 2027) Tj ET \
+                q 80.4 600.6 40 30 re W n BT /F1 40 Tf 70 600 Td (Clip) Tj ET Q \
+                BT /F1 24 Tf 0.8 0.6 -0.6 0.8 300 300 Tm (Hallo Welt) Tj ET";
+    // The masks of these glyphs need more memory than the pages share.
+    let large: String = (0..240)
+        .map(|step| {
+            format!(
+                "BT /F1 {} Tf 20 {} Td (HalloWeltQM) Tj ET ",
+                70.0 + f64::from(step) * 0.25,
+                700 - step * 2
+            )
+        })
+        .collect();
+    // More different glyphs than a page keeps, with text before and after them.
+    let mut many = format!("{text} BT ");
+    for step in 0..66_000 {
+        many.push_str(&format!(
+            "/F1 {:.4} Tf ( ) Tj ",
+            5.0 + f64::from(step) * 1e-4
+        ));
+    }
+    many.push_str("ET 1 0 0 1 0 -300 cm ");
+    many.push_str(text);
+    for (content, scales) in [
+        (text, &[1.0, 2.0, 1.0, 1.0, 0.7][..]),
+        (&large, &[1.0, 1.0, 1.0]),
+        (&many, &[1.0, 1.0]),
+    ] {
+        let shared = open(content);
+        for (step, &scale) in scales.iter().enumerate() {
+            let page = step % 3;
+            let expected = open(content).render_page(page, scale, None).unwrap();
+            let frame = shared.render_page(page, scale, None).unwrap();
+            assert!(dark_pixels(&frame) > 100);
+            assert!(frame.rgba() == expected.rgba(), "step {step} at {scale}");
+        }
+    }
+}
+
 fn named_font_pdf(subtype: &str, base_font: &str) -> Vec<u8> {
     make_pdf_with_objects(
         1,

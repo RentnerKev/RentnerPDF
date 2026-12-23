@@ -450,6 +450,7 @@ impl Default for Affine {
 impl Mul<Point> for Affine {
     type Output = Point;
 
+    #[inline(always)]
     fn mul(self, point: Point) -> Point {
         let [a, b, c, d, e, f] = self.0;
         Point::new(a * point.x + c * point.y + e, b * point.x + d * point.y + f)
@@ -459,6 +460,7 @@ impl Mul<Point> for Affine {
 impl Mul for Affine {
     type Output = Self;
 
+    #[inline(always)]
     fn mul(self, rhs: Self) -> Self {
         let [a, b, c, d, e, f] = self.0;
         let [g, h, i, j, k, l] = rhs.0;

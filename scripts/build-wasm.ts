@@ -87,8 +87,9 @@ const viewerArgs = [
     'viewer',
     '--target-dir',
 ]
-// The PDF reader is on the first-page path. Optimize its release binary
-// for download and compilation size, keeping normal optimization for layout.
+// The PDF reader is on the first-page path. Its release binary is as small as
+// the compiler can make it, so the functions that draw the text ask for their
+// inlining themselves. The layout keeps the normal optimization.
 // The invoice reader loads on first use; it is optimized for size too.
 // So do the image decoders, the decryption and the writer of the viewer.
 const [
@@ -109,7 +110,7 @@ const [
         '--',
         '--cfg',
         'rentnerpdf_host_images',
-        ...(debug ? [] : ['-Copt-level=s']),
+        ...(debug ? [] : ['-Copt-level=z']),
     ]),
     compile('viewer-layout', [
         ...viewerArgs,

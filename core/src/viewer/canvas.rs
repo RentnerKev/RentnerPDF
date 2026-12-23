@@ -26,7 +26,7 @@ mod texture;
 mod texture;
 
 use blend::{multiply_alpha, paint_pixel};
-use glyphs::GlyphMasks;
+pub(super) use glyphs::GlyphMasks;
 use group::{Group, GroupKind};
 use ink::Ink;
 
@@ -160,6 +160,7 @@ impl Layer {
         &self.data[start + columns.start - self.bbox.x0..start + columns.end - self.bbox.x0]
     }
 
+    #[inline(always)]
     fn row_mut(&mut self, y: usize, columns: Range<usize>) -> &mut [[u8; 4]] {
         let start = (y - self.bbox.y0) * self.bbox.width();
         &mut self.data[start + columns.start - self.bbox.x0..start + columns.end - self.bbox.x0]
@@ -207,6 +208,15 @@ struct ActiveClip<'a> {
 }
 
 impl ActiveClip<'_> {
+    /// Whether the clip leaves all of these pixels as they are.
+    fn contains(&self, columns: Range<usize>, rows: Range<usize>) -> bool {
+        self.mask.is_none()
+            && self.rect.x0 <= columns.start as f64
+            && self.rect.x1 >= columns.end as f64
+            && self.rect.y0 <= rows.start as f64
+            && self.rect.y1 >= rows.end as f64
+    }
+
     #[inline]
     fn mask_coverage(&self, x: usize, y: usize, coverage: u8) -> u8 {
         match self.mask {
@@ -302,6 +312,16 @@ impl<'a> Canvas<'a> {
             nesting: 0,
             textures: texture::Textures::default(),
         })
+    }
+
+    /// Start with the glyph masks of the pages before.
+    pub(super) fn set_glyph_masks(&mut self, masks: GlyphMasks) {
+        self.glyph_masks = masks;
+    }
+
+    /// The glyph masks for the next page.
+    pub(super) fn take_glyph_masks(&mut self) -> GlyphMasks {
+        std::mem::take(&mut self.glyph_masks).next_page()
     }
 
     pub(super) fn finish(mut self) -> Result<Vec<u8>, Error> {
@@ -1244,10 +1264,15 @@ fn active_clip(clips: &[Clip]) -> Option<ActiveClip<'_>> {
     Some(ActiveClip { rect, mask })
 }
 
-fn try_vec<T: Clone>(len: usize, value: T) -> Result<Vec<T>, Error> {
+fn try_vec<T: Copy>(len: usize, value: T) -> Result<Vec<T>, Error> {
+    // Copying blocks is faster than writing each value, above all in WASM.
+    const BLOCK: usize = 4096;
     let mut buffer = Vec::new();
     buffer.try_reserve_exact(len).map_err(|_| Error::Limit)?;
-    buffer.resize(len, value);
+    buffer.resize(len.min(BLOCK), value);
+    while buffer.len() < len {
+        buffer.extend_from_within(..BLOCK.min(len - buffer.len()));
+    }
     Ok(buffer)
 }
 
