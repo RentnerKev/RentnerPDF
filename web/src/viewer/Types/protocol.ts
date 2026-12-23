@@ -60,6 +60,10 @@ export type ViewerRequest =
            */
           returnModule?: boolean
           password?: string
+          /** The file needs its password, as an earlier attempt has shown. */
+          isEncrypted?: boolean
+          /** The module that decrypts the file, if the page has it. */
+          security?: object
           partial?: boolean
       }
     | { type: 'outline' }
@@ -109,6 +113,8 @@ export type ViewerResponse =
           encrypted: boolean
           sizes: Float64Array<ArrayBuffer>
           cachedModule?: object
+          /** The module that decrypted the file, for the page to keep. */
+          security?: object
       }
     | { type: 'locked'; cachedModule?: object }
     | { type: 'missing'; id: number; cachedModule?: object }

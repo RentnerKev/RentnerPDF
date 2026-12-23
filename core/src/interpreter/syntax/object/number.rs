@@ -5,6 +5,7 @@ use crate::interpreter::syntax::object::{Object, ObjectLike};
 use crate::interpreter::syntax::reader::Reader;
 use crate::interpreter::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::interpreter::syntax::trivia::{is_regular_character, is_white_space_character};
+use crate::number::parse_decimal;
 use core::fmt::{Debug, Display, Formatter};
 
 #[rustfmt::skip]
@@ -264,7 +265,7 @@ fn read_inner(r: &mut Reader<'_>) -> Option<Number> {
             return Some(Number(InternalNumber::Integer(value)));
         }
 
-        let value = number.parse::<f64>().ok()?;
+        let value = parse_decimal(number)?;
         return Some(Number(InternalNumber::Real(value)));
     }
 

@@ -13,7 +13,7 @@ declare const WebAssembly: { Module: new (bytes: Uint8Array) => object }
 // Bound the cache to one module per kind. Each worker still owns
 // its own instance, document bytes and frames.
 type Cached = { base: string | undefined; module: object }
-type ModuleKind = 'pdf' | 'layout' | 'writer'
+type ModuleKind = 'pdf' | 'layout' | 'security' | 'writer'
 const compiled: { [kind in ModuleKind]?: Cached } = {}
 
 export function cachedModule(
@@ -24,12 +24,13 @@ export function cachedModule(
     return entry?.base === base ? entry?.module : undefined
 }
 
+/** Keeps what a worker returned, if it had to compile the module. */
 export function keepModule(
     kind: ModuleKind,
     base: string | undefined,
-    module: object,
+    module: object | undefined,
 ): void {
-    compiled[kind] = { base, module }
+    if (module) compiled[kind] = { base, module }
 }
 
 // A page compiles the PDF engine while the worker script loads, instead of
@@ -154,7 +155,7 @@ export function createWorker(base: string | undefined): ViewerWorker {
 /** Loads the engine for `worker` before it is needed. */
 export function prepareEngine(
     worker: ViewerWorker | undefined,
-    kind: ModuleKind,
+    kind: Exclude<ModuleKind, 'security'>,
     base: string | undefined,
 ): void {
     if (cachedModule(kind, base)) return

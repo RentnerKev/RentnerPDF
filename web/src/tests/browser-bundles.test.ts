@@ -388,6 +388,8 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
             "viewer/worker.js: './rentnerpdf_viewer_layout.wasm'",
             // For scans in these formats and for the first saved change.
             "viewer/worker.js: './rentnerpdf_viewer_images.wasm'",
+            // For the PDFs that a password protects.
+            "viewer/worker.js: './rentnerpdf_viewer_security.wasm'",
             "viewer/worker.js: './rentnerpdf_viewer_writer.wasm'",
             "viewer/worker.js: './rentnerpdf_wasm_bg.wasm'",
             // The worker reads for a page that cannot instantiate the reader.

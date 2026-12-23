@@ -16,6 +16,8 @@
 
 use std::borrow::Cow;
 
+use crate::number::parse_decimal;
+
 use super::IMPORT_MAX_NESTING;
 
 use super::decode::Refusal;
@@ -577,7 +579,7 @@ impl Span<'_> {
                 self.data
                     .get(start..end)
                     .and_then(|text| std::str::from_utf8(text).ok())
-                    .and_then(|text| text.parse::<f64>().ok())
+                    .and_then(parse_decimal)
                     .map_or(Value::Other, Value::Number)
             }
             _ => Value::Other,

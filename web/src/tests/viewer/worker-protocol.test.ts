@@ -198,26 +198,6 @@ describe('viewer worker messages', () => {
         ).toMatchObject({ type: 'missing' })
     })
 
-    test('asks for a password and opens the file with the right one', async () => {
-        const pdf = await PDF.load(fixture('pdf/letterhead.pdf'))
-        pdf.setProtection({ userPassword: 'geheim' })
-        const locked = await pdf.save()
-        expect(await openFile(locked)).toEqual({
-            type: 'locked',
-            cachedModule: undefined,
-        })
-        expect(await openFile(locked, { password: 'falsch' })).toMatchObject({
-            type: 'locked',
-        })
-        expect(await openFile(locked, { password: 'geheim' })).toMatchObject({
-            type: 'opened',
-            encrypted: true,
-        })
-        expect(
-            await openFile(locked, { password: 'x'.repeat(4097) }),
-        ).toMatchObject(failure('PDF password is too long'))
-    })
-
     test('lays out a document with the given fonts', async () => {
         const opened = await send({
             type: 'open',
@@ -471,6 +451,76 @@ describe('the files next to the worker', () => {
             })
         })
         expect(reader.rpdf_viewer_frame_ptr?.()).toBe(0)
+    })
+
+    test('decrypt a PDF with its password', async () => {
+        const pdf = await PDF.load(fixture('pdf/letterhead.pdf'))
+        pdf.setProtection({ userPassword: 'geheim' })
+        const locked = await pdf.save()
+        await offline(async () => {
+            expect(
+                await openFile(locked, { password: 'geheim' }),
+            ).toMatchObject(
+                failure('offline: wasm/pkg/rentnerpdf_viewer_security.wasm'),
+            )
+        })
+        expect(await openFile(locked)).toEqual({
+            type: 'locked',
+            cachedModule: undefined,
+        })
+        expect(await openFile(locked, { password: 'falsch' })).toMatchObject({
+            type: 'locked',
+        })
+        expect(await openFile(locked, { password: 'geheim' })).toMatchObject({
+            type: 'opened',
+            encrypted: true,
+        })
+        expect(
+            await send({ type: 'render', index: 0, scale: 1 }),
+        ).toMatchObject({ type: 'rendered' })
+        for (const password of ['x'.repeat(4097), 'ß'.repeat(4096)])
+            expect(
+                // eslint-disable-next-line no-await-in-loop -- one after another
+                await openFile(locked, { password }),
+            ).toMatchObject({ type: 'failed' })
+        // A file without protection opens with any password.
+        expect(
+            await openFile(fixture('pdf/letterhead.pdf'), {
+                password: 'geheim',
+            }),
+        ).toMatchObject({ type: 'opened', encrypted: false })
+    })
+
+    test('give the page the module that decrypted a PDF', async () => {
+        const pdf = await PDF.load(fixture('pdf/letterhead.pdf'))
+        pdf.setProtection({ userPassword: 'geheim' })
+        const locked = await pdf.save()
+        const open = async (options: Parameters<typeof openFile>[1]) => {
+            const reply = await openFile(locked, {
+                password: 'geheim',
+                ...options,
+            })
+            if (reply.type !== 'opened') throw new Error('not opened')
+            return reply
+        }
+        expect((await open({})).security).toBeInstanceOf(WebAssembly.Module)
+        expect((await open({ returnModule: false })).security).toBeUndefined()
+
+        const security = compiled('rentnerpdf_viewer_security.wasm')
+        // The worker uses the module of the page and does not send it back,
+        // whether or not it still has to find out that the file is encrypted.
+        for (const isEncrypted of [false, true]) {
+            // eslint-disable-next-line no-await-in-loop -- one after another
+            const reply = await open({ security, isEncrypted })
+            expect(reply.encrypted).toBe(true)
+            expect(reply.security).toBeUndefined()
+        }
+        expect(
+            await openFile(locked, { password: 'falsch', isEncrypted: true }),
+        ).toMatchObject({ type: 'locked' })
+        expect(
+            await openFile(locked, { password: 'geheim', security: {} }),
+        ).toMatchObject(failure('Invalid cached PDF viewer module'))
     })
 
     test('decode the JPEG 2000 and JBIG2 images of a page', async () => {

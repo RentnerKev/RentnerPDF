@@ -14,7 +14,8 @@
     any(
         rentnerpdf_layout_viewer,
         rentnerpdf_host_images,
-        rentnerpdf_viewer_images
+        rentnerpdf_viewer_images,
+        rentnerpdf_viewer_security
     ),
     allow(
         dead_code,
@@ -77,6 +78,8 @@ mod math;
 mod metadata;
 #[forbid(unsafe_code)]
 mod navigation;
+#[forbid(unsafe_code)]
+mod number;
 #[forbid(unsafe_code)]
 mod output;
 #[forbid(unsafe_code)]

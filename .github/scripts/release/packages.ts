@@ -4,6 +4,7 @@ import {
     imagesBinary,
     invoiceBinary,
     layoutBinary,
+    securityBinary,
     viewerBinary,
     writerBinary,
 } from '../../../scripts/engine-inputs.ts'
@@ -71,6 +72,7 @@ export const viewerWasmFiles = [
     viewerBinary,
     layoutBinary,
     imagesBinary,
+    securityBinary,
     writerBinary,
 ] as const
 /** The invoice module of `readXmlInvoice()` and `validateXmlInvoice()`, loaded on first use. */

@@ -18,6 +18,7 @@ import {
     type ImageReader,
 } from './image-module.ts'
 import { maxPdfBytes } from './limits.ts'
+import { decrypt } from './security-module.ts'
 import type {
     ViewerFileParts,
     ViewerFileRequest,
@@ -59,7 +60,7 @@ interface ViewerExports extends ModuleExports {
 
 interface PdfExports extends ViewerExports, ImageReader {
     rpdf_viewer_open(): number
-    rpdf_viewer_password(): number
+    rpdf_viewer_open_decrypted(): number
     rpdf_viewer_is_encrypted(): number
     rpdf_viewer_invoice(): number
     rpdf_viewer_render_transparent(index: number, scale: number): number
@@ -150,6 +151,10 @@ const moduleUrls = {
     images: withScriptQuery(
         new URL('./rentnerpdf_viewer_images.wasm', import.meta.url),
     ),
+    // Decrypts the PDFs that a password protects.
+    security: withScriptQuery(
+        new URL('./rentnerpdf_viewer_security.wasm', import.meta.url),
+    ),
     // Saves edited forms, highlights and comments.
     writer: withScriptQuery(
         new URL('./rentnerpdf_viewer_writer.wasm', import.meta.url),
@@ -202,6 +207,7 @@ const standardFonts = new Map<number, Promise<Uint8Array>>()
 // URLs stay the same for the worker, so no document and no reopening after
 // a missing range asks for them again.
 let failedStandardFonts = 0
+const passwordRequired = 2
 const formFontRequired = 11
 const formGlyphMissing = 12
 const formShapingRequired = 15
@@ -216,6 +222,11 @@ function prepareModule(name: ModuleName): Promise<object> {
         modules.set(name, module)
     }
     return module
+}
+
+/** Loads the module early, such as while the reader types the password. */
+function warmSecurity(): void {
+    void prepareModule('security').catch(() => undefined)
 }
 
 function loadFonts(): Promise<Uint8Array[]> {
@@ -269,7 +280,7 @@ function check(status: number): void {
             return
         case 1:
             throw engineError('INVALID_DOCUMENT', 'Invalid PDF')
-        case 2:
+        case passwordRequired:
             throw engineError('INVALID_DOCUMENT', 'PDF password required')
         case 3:
             throw new RangeError('PDF page index is out of range')
@@ -328,7 +339,7 @@ function write(viewer: ModuleExports, bytes: Uint8Array): void {
 }
 
 function viewerModule(
-    name: 'pdf' | 'layout' | 'writer',
+    name: 'pdf' | 'layout' | 'security' | 'writer',
     cachedModule?: object,
 ): Promise<object> {
     // The owner can return the module this worker compiled. Never interpret
@@ -359,7 +370,7 @@ function instantiate<Exports extends ModuleExports>(compiled: object): Exports {
             decode: (...image) => decodeImage(exports as PdfExports, image),
         },
     })
-    if (exports.rpdf_viewer_abi_version?.() !== 6)
+    if (exports.rpdf_viewer_abi_version?.() !== 7)
         throw new Error('Incompatible RentnerPDF viewer WebAssembly interface')
     return exports as ModuleExports as Exports
 }
@@ -369,6 +380,8 @@ async function open({
     cachedModule,
     returnModule,
     password,
+    isEncrypted,
+    security,
     partial,
 }: Extract<ViewerRequest, { type: 'open' }>): Promise<
     ViewerExports | undefined
@@ -406,35 +419,46 @@ async function open({
         return emitOpened(layoutViewer, compiled, isReturned)
     }
 
+    if (password !== undefined && password.length > 4096)
+        throw new RangeError('PDF password is too long')
+    if (password !== undefined && !security) warmSecurity()
     let [compiled, pdf] = (await Promise.all([
         viewerModule('pdf', cachedModule),
-        source.pdf.arrayBuffer(),
-    ])) as [object, ArrayBuffer | undefined]
+        readBlob(source.pdf),
+    ])) as [object, Uint8Array | undefined]
     const viewer = acquireInstance(compiled)
     if (!('rpdf_viewer_open' in viewer))
         throw new Error('Expected the PDF viewer module')
     const pdfViewer = viewer as PdfExports
-    if (password !== undefined) {
-        if (password.length > 4096)
-            throw new RangeError('PDF password is too long')
-        const bytes = utf8Encoder.encode(password)
-        write(pdfViewer, bytes)
-        bytes.fill(0)
-        check(pdfViewer.rpdf_viewer_password())
+    let status = passwordRequired
+    // The engine cannot open a file that is known to be encrypted.
+    if (partial || !isEncrypted || password === undefined) {
+        write(pdfViewer, pdf!)
+        if (password === undefined) pdf = undefined
+        status = pdfViewer.rpdf_viewer_open()
+        const missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
+        if (partial && (missing || status)) {
+            post({
+                type: 'missing',
+                id: missing,
+                cachedModule: isReturned ? compiled : undefined,
+            })
+            return undefined
+        }
     }
-    write(pdfViewer, new Uint8Array(pdf!))
-    pdf = undefined
-    const status = pdfViewer.rpdf_viewer_open()
-    const missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
-    if (partial && (missing || status)) {
-        post({
-            type: 'missing',
-            id: missing,
-            cachedModule: isReturned ? compiled : undefined,
-        })
-        return undefined
+    let decryption: object | undefined
+    if (status === passwordRequired && pdf) {
+        decryption = await viewerModule('security', security)
+        const decrypted = decrypt(decryption, pdf, utf8Encoder.encode(password))
+        pdf = undefined
+        if (typeof decrypted === 'number') status = decrypted
+        else {
+            write(pdfViewer, decrypted)
+            status = pdfViewer.rpdf_viewer_open_decrypted()
+        }
     }
-    if (status === 2) {
+    if (status === passwordRequired) {
+        warmSecurity()
         post({
             type: 'locked',
             cachedModule: isReturned ? compiled : undefined,
@@ -442,13 +466,19 @@ async function open({
         return undefined
     }
     check(status)
-    return emitOpened(pdfViewer, compiled, isReturned)
+    return emitOpened(
+        pdfViewer,
+        compiled,
+        isReturned,
+        returnModule === true && !security ? decryption : undefined,
+    )
 }
 
 function emitOpened(
     viewer: ViewerExports,
     compiled: object,
     isReturned: boolean,
+    security?: object,
 ): ViewerExports {
     const sizes = new Float64Array(viewer.rpdf_viewer_page_count() * 2)
     for (let i = 0; i < sizes.length; i += 2) {
@@ -463,6 +493,7 @@ function emitOpened(
                 Boolean((viewer as PdfExports).rpdf_viewer_is_encrypted()),
             sizes,
             cachedModule: isReturned ? compiled : undefined,
+            security,
         },
         [sizes.buffer],
     )

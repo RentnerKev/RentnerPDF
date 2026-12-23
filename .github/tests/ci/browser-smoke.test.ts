@@ -56,6 +56,7 @@ const viewerModules = [
     'rentnerpdf_viewer-test.wasm',
     'rentnerpdf_viewer_layout-test.wasm',
     'rentnerpdf_viewer_images-test.wasm',
+    'rentnerpdf_viewer_security-test.wasm',
     'rentnerpdf_viewer_writer-test.wasm',
 ]
 
@@ -78,6 +79,7 @@ const build = (
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer_images.wasm',
+            'rentnerpdf/wasm/pkg/rentnerpdf_viewer_security.wasm',
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer_writer.wasm',
             'rentnerpdf/wasm/pkg/rentnerpdf_invoice.wasm',
             'rentnerpdf/fonts/NotoSans-Regular.ttf',
@@ -109,8 +111,9 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
     try {
         expect(() => checkBuild(output.dist)).not.toThrow()
         for (const [name, budget] of [
-            ['rentnerpdf_viewer', 1408],
+            ['rentnerpdf_viewer', 1280],
             ['rentnerpdf_viewer_images', 640],
+            ['rentnerpdf_viewer_security', 240],
             ['rentnerpdf_viewer_writer', 1088],
         ] as const) {
             const module = join(output.dist, `assets/${name}-test.wasm`)

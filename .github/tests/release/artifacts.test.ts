@@ -104,6 +104,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/wasm/pkg/rentnerpdf_viewer.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer_layout.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer_images.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer_security.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer_writer.wasm',
             'dist/wasm/pkg/rentnerpdf_invoice.wasm',
         ]
@@ -191,6 +192,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/wasm/pkg/rentnerpdf_viewer.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer_layout.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer_images.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer_security.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer_writer.wasm',
             'dist/wasm/pkg/rentnerpdf_invoice.wasm',
             thirdPartyNoticesFile,

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const [engine, viewer, layout, images, writer] = process.argv
+const [engine, viewer, layout, images, security, writer] = process.argv
     .slice(2)
     .map((path) => new WebAssembly.Module(readFileSync(path)))
 assert.ok(
-    engine && viewer && layout && images && writer,
-    'Pass the engine and the PDF, layout, image and writer WASM files',
+    engine && viewer && layout && images && security && writer,
+    'Pass the engine and the PDF, layout, image, security and writer WASM files',
 )
 
 // Each binary must export just its own entry points.
@@ -52,7 +52,7 @@ assert.deepEqual(
         'is_encrypted',
         'missing_fonts',
         'open',
-        'password',
+        'open_decrypted',
         'render_transparent',
         'standard_font',
     ),
@@ -86,22 +86,35 @@ assert.deepEqual(
     entries(images),
     own('rpdf_images_', 'abi_version', 'decode', 'input', 'output', 'release'),
 )
+assert.deepEqual(
+    entries(security),
+    own(
+        'rpdf_security_',
+        'abi_version',
+        'decrypt',
+        'input',
+        'output',
+        'output_len',
+    ),
+)
 // The reader and the writer have JPEG 2000 and JBIG2 images decoded by the
 // image module, which their host connects.
 const imports = (module: WebAssembly.Module): string[] =>
     WebAssembly.Module.imports(module).map(
         ({ module: from, name, kind }) => `${kind} ${from}.${name}`,
     )
-for (const module of [layout, images]) assert.deepEqual(imports(module), [])
+for (const module of [layout, images, security])
+    assert.deepEqual(imports(module), [])
 for (const module of [viewer, writer])
     assert.deepEqual(imports(module), ['function images.decode'])
 let decodes = 0
 const host = { images: { decode: () => (decodes++, 0) } }
 
 for (const [module, name, expected] of [
-    [layout, 'rpdf_viewer_abi_version', 6],
-    [writer, 'rpdf_viewer_abi_version', 6],
+    [layout, 'rpdf_viewer_abi_version', 7],
+    [writer, 'rpdf_viewer_abi_version', 7],
     [images, 'rpdf_images_abi_version', 1],
+    [security, 'rpdf_security_abi_version', 1],
 ] as const) {
     const instance = new WebAssembly.Instance(module, host)
     assert.equal((instance.exports[name] as () => number)(), expected)
@@ -113,7 +126,7 @@ function call(name: string, ...args: number[]): number {
     return (operation as (...args: number[]) => number)(...args)
 }
 
-assert.equal(call('abi_version'), 6)
+assert.equal(call('abi_version'), 7)
 const pdf = readFileSync('fixtures/pdf/letterhead.pdf')
 const pointer = call('input', pdf.length)
 assert.ok(pointer > 0)

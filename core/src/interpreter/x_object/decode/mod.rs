@@ -14,6 +14,7 @@ use crate::interpreter::syntax::object::stream::{
     FilterResult, ImageColorSpace, ImageDecodeParams,
 };
 use crate::interpreter::x_object::image::{ImageKind, ImageXObject};
+use crate::number::clamp;
 use std::iter;
 
 struct DecodeContext<'a> {
@@ -164,7 +165,7 @@ fn decode_u8_samples(
         let decoded = interpolate(value as f32, 0.0, source_max, decode_min, decode_max);
 
         if let Some(hival) = indexed_hival {
-            Some((decoded + 0.5).clamp(0.0, hival as f32) as u8)
+            Some(clamp(decoded + 0.5, 0.0, hival as f32) as u8)
         } else {
             let (range_min, range_max) = *ranges.get(component_index)?;
             let normalized = if range_min == range_max {

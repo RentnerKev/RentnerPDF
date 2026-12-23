@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use crate::number::parse_decimal;
+
 use super::content;
 use super::filters;
 use super::lexer::{Outcome, Span, is_white};
@@ -544,7 +546,7 @@ pub(super) fn parse(bytes: Bytes, context: &Context, indirect: bool) -> Option<M
         _ if token == b"false" => Object::Boolean(false),
         b'+' | b'-' if token.len() == 1 => Object::Number(0.0),
         b'.' | b'+' | b'-' | b'0'..=b'9' => {
-            let number: f64 = std::str::from_utf8(token).ok()?.parse().ok()?;
+            let number = parse_decimal(std::str::from_utf8(token).ok()?)?;
             if !number.is_finite() {
                 return None;
             }

@@ -2,6 +2,7 @@
 
 use super::Token;
 use crate::interpreter::syntax::reader::Reader;
+use crate::number::parse_decimal;
 use core::num::IntErrorKind;
 
 /// Why a token that starts like a number is not one.
@@ -100,7 +101,7 @@ fn parse_radix(base: u32, digits: &[u8]) -> Result<Token<'static>, Error> {
 }
 
 fn real(text: &str) -> Result<Token<'static>, Error> {
-    let value = text.parse::<f64>().map_err(|_| Error::NotANumber)?;
+    let value = parse_decimal(text).ok_or(Error::NotANumber)?;
 
     if value.is_finite() {
         Ok(Token::Real)

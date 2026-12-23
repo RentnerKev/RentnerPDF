@@ -8,7 +8,8 @@
 //! Each browser module links only what it needs, so that the first page of a
 //! PDF waits for little code: the reader shows PDFs, the layout module lays
 //! out documents, and the writer saves the changes to a PDF. Images that the
-//! reader does not decode itself are in [`image_module`](super::image_module).
+//! reader does not decode itself are in [`image_module`](super::image_module),
+//! and [`security_module`](super::security_module) decrypts protected PDFs.
 
 #[cfg(rentnerpdf_layout_viewer)]
 mod layout;
@@ -31,6 +32,7 @@ use writer::Inputs;
 #[cfg(rentnerpdf_host_images)]
 pub(crate) use images::decode_image;
 
+use crate::viewer::status::Status;
 use crate::viewer::{Error, Frame, MAX_FILE_BYTES};
 #[cfg(not(rentnerpdf_layout_viewer))]
 use crate::{pdf::syntax::take_missing, viewer::Document};
@@ -76,48 +78,9 @@ thread_local! {
     static RUNTIME: RefCell<Runtime> = RefCell::new(Runtime::default());
 }
 
-#[repr(u32)]
-enum Status {
-    Ok = 0,
-    InvalidPdf = 1,
-    EncryptedPdf = 2,
-    PageNotFound = 3,
-    InvalidScale = 4,
-    Limit = 5,
-    Cancelled = 6,
-    UnsupportedContent = 7,
-    NoInput = 8,
-    NoDocument = 9,
-    InvalidLayout = 10,
-    MissingFormFont = 11,
-    MissingFormGlyph = 12,
-    FontNotFound = 13,
-    UnsupportedFont = 14,
-    UnshapedFormText = 15,
-}
-
-impl From<Error> for Status {
-    fn from(error: Error) -> Self {
-        match error {
-            Error::InvalidPdf => Self::InvalidPdf,
-            Error::InvalidLayout => Self::InvalidLayout,
-            Error::EncryptedPdf => Self::EncryptedPdf,
-            Error::PageNotFound => Self::PageNotFound,
-            Error::InvalidScale => Self::InvalidScale,
-            Error::Limit => Self::Limit,
-            Error::Cancelled => Self::Cancelled,
-            Error::UnsupportedContent => Self::UnsupportedContent,
-            Error::MissingFormFont => Self::MissingFormFont,
-            Error::MissingFormGlyph => Self::MissingFormGlyph,
-            Error::FontNotFound => Self::FontNotFound,
-            Error::UnsupportedFont => Self::UnsupportedFont,
-        }
-    }
-}
-
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_abi_version() -> u32 {
-    6
+    7
 }
 
 // Layouts are complete, so none of their objects is missing.
