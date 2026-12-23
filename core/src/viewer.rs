@@ -41,7 +41,7 @@ pub use standard_fonts::STANDARD_FONT_FILES;
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use crate::geometry::{Affine, Rect};
 use crate::hash::FxHashMap;
@@ -72,6 +72,8 @@ pub struct Document {
     object_cache: Cache,
     font_programs: SharedProgramCache,
     standard_fonts: Arc<StandardFonts>,
+    /// Shared by the pages, which mostly repeat the same glyphs.
+    glyph_masks: Mutex<canvas::GlyphMasks>,
     page_work: Box<[AtomicU64]>,
     has_acroform: OnceLock<bool>,
     destination_pages: OnceLock<FxHashMap<ObjRef, usize>>,
@@ -163,6 +165,7 @@ impl Document {
             object_cache: Cache::new(),
             font_programs: SharedProgramCache::default(),
             standard_fonts,
+            glyph_masks: Mutex::default(),
             page_work,
             has_acroform: OnceLock::new(),
             destination_pages: OnceLock::new(),
@@ -239,6 +242,7 @@ impl Document {
         self.standard_fonts.insert(slot, program)?;
         // The pages before cached the missing program.
         self.font_programs.forget_missing();
+        self.swap_glyph_masks(canvas::GlyphMasks::default());
         Ok(())
     }
 
@@ -284,6 +288,14 @@ impl Document {
         self.render(index, scale, [0; 4], cancel)
     }
 
+    fn swap_glyph_masks(&self, masks: canvas::GlyphMasks) -> canvas::GlyphMasks {
+        let mut shared = self
+            .glyph_masks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut shared, masks)
+    }
+
     fn render(
         &self,
         index: usize,
@@ -301,9 +313,12 @@ impl Document {
             self.font_programs.clone(),
             false,
         );
-        let draw = |isolate_groups| {
+        // A second thread that draws at the same time starts without masks.
+        let masks = self.swap_glyph_masks(canvas::GlyphMasks::default());
+        let draw = |isolate_groups, masks| {
             let mut canvas =
                 canvas::Canvas::new(width, height, pixels, background, isolate_groups, cancel)?;
+            canvas.set_glyph_masks(masks);
             let mut context = Context::new(
                 Affine::scale(scale) * page.initial_transform(true).to_kurbo(),
                 Rect::new(0.0, 0.0, width as f64, height as f64),
@@ -314,11 +329,13 @@ impl Document {
             interpret_page(&page, &mut context, &mut canvas);
             Ok::<_, Error>(canvas)
         };
-        let mut canvas = draw(false)?;
+        let mut canvas = draw(false, masks)?;
         if canvas.needs_isolation() {
+            let masks = canvas.take_glyph_masks();
             drop(canvas);
-            canvas = draw(true)?;
+            canvas = draw(true, masks)?;
         }
+        self.swap_glyph_masks(canvas.take_glyph_masks());
         Ok(Frame {
             width: width as u32,
             height: height as u32,

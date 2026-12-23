@@ -82,7 +82,7 @@ impl<'a> Reader<'a> {
     }
 
     /// Reads a single byte and advances the offset.
-    #[inline]
+    #[inline(always)]
     pub fn read_byte(&mut self) -> Option<u8> {
         let v = self.peek_byte()?;
         self.offset += 1;
@@ -105,7 +105,7 @@ impl<'a> Reader<'a> {
     }
 
     /// Peeks a single byte.
-    #[inline]
+    #[inline(always)]
     pub fn peek_byte(&self) -> Option<u8> {
         self.data.get(self.offset).copied()
     }
@@ -123,7 +123,7 @@ impl<'a> Reader<'a> {
     }
 
     /// Advances the offset by one byte.
-    #[inline]
+    #[inline(always)]
     pub fn forward(&mut self) {
         self.offset += 1;
     }

@@ -111,7 +111,7 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
     try {
         expect(() => checkBuild(output.dist)).not.toThrow()
         for (const [name, budget] of [
-            ['rentnerpdf_viewer', 1280],
+            ['rentnerpdf_viewer', 1120],
             ['rentnerpdf_viewer_images', 640],
             ['rentnerpdf_viewer_security', 240],
             ['rentnerpdf_viewer_writer', 1088],

@@ -1,6 +1,6 @@
 //! Coverage masks for repeated outline glyphs.
 //!
-//! A page repeats a small set of glyph shapes at one size. Each shape is
+//! A document repeats a small set of glyph shapes at one size. Each shape is
 //! rasterized once per quarter-pixel phase and its coverage is composited at
 //! every later occurrence, instead of scan-converting every glyph again.
 
@@ -11,21 +11,29 @@ use crate::interpreter::{BlendMode, FillRule};
 use crate::viewer::Error;
 use crate::viewer::raster;
 
-use super::blend::paint_pixel;
+use super::blend::{paint_pixel, paint_row};
 use super::{Canvas, MAX_CACHED_GLYPHS, MAX_LAYER_BYTES, active_clip};
 
 /// Sub-pixel phases per axis. Glyphs move by at most an eighth of a pixel.
 const PHASES: f64 = 4.0;
 /// Larger glyphs, such as headings at a high zoom, are filled as paths.
 const MAX_MASK_SIDE: f64 = 128.0;
+/// For the masks of a page, and for those that the next page gets.
 const MAX_MASK_BYTES: usize = 4 * 1024 * 1024;
+
+/// The font, the size and the direction, which the glyphs of a run share.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct StyleKey {
+    font: u128,
+    linear: [u64; 4],
+    even_odd: bool,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct MaskKey {
-    outline: (u128, u32),
-    linear: [u64; 4],
-    phase: [u8; 2],
-    even_odd: bool,
+    style: u32,
+    glyph: u32,
+    phase: u32,
 }
 
 struct Mask {
@@ -35,14 +43,73 @@ struct Mask {
     coverage: Box<[u8]>,
 }
 
+struct Entry {
+    /// Missing for a glyph that is filled as a path.
+    mask: Option<Mask>,
+    /// The raster work of the mask.
+    work: usize,
+    /// The last page with this glyph.
+    page: u32,
+}
+
+/// The masks of a page and of those before it.
+///
+/// A page looks the same whether or not others were drawn before: the first
+/// use of a mask counts toward the limits of the page as if it were new.
 #[derive(Default)]
-pub(super) struct GlyphMasks {
-    // `None` marks a glyph that is filled as a path.
-    masks: FxHashMap<MaskKey, Option<Mask>>,
+pub(in crate::viewer) struct GlyphMasks {
+    styles: FxHashMap<StyleKey, u32>,
+    last_style: Option<(StyleKey, u32)>,
+    indices: FxHashMap<MaskKey, usize>,
+    entries: Vec<Entry>,
     bytes: usize,
+    page: u32,
+    page_bytes: usize,
+    /// Whether a glyph of the page is filled as a path for lack of memory.
+    is_full: bool,
+}
+
+impl GlyphMasks {
+    /// The masks for the next page, unless they take too much memory.
+    pub(in crate::viewer) fn next_page(self) -> Self {
+        if self.is_full || self.bytes > MAX_MASK_BYTES {
+            return Self::default();
+        }
+        Self {
+            page: self.page.wrapping_add(1),
+            page_bytes: 0,
+            ..self
+        }
+    }
+
+    /// Whether the page has room for a mask of this size.
+    fn reserve(&mut self, bytes: usize, layer_bytes: &mut usize) -> bool {
+        if self.page_bytes + bytes > MAX_MASK_BYTES
+            || layer_bytes.saturating_add(bytes) > MAX_LAYER_BYTES
+        {
+            self.is_full = true;
+            return false;
+        }
+        self.page_bytes += bytes;
+        *layer_bytes += bytes;
+        true
+    }
+
+    fn style(&mut self, key: StyleKey) -> u32 {
+        if let Some((last, style)) = self.last_style
+            && last == key
+        {
+            return style;
+        }
+        let next = self.styles.len() as u32;
+        let style = *self.styles.entry(key).or_insert(next);
+        self.last_style = Some((key, style));
+        style
+    }
 }
 
 /// Split a device coordinate into a whole pixel and a quantized phase.
+#[inline(always)]
 fn split(value: f64) -> (f64, u8) {
     let whole = value.floor();
     let phase = ((value - whole) * PHASES).round();
@@ -75,13 +142,21 @@ impl Canvas<'_> {
         let [a, b, c, d, e, f] = device.as_coeffs();
         let (x, phase_x) = split(e);
         let (y, phase_y) = split(f);
-        let key = MaskKey {
-            outline,
+        let (font, glyph_id) = outline;
+        let style = self.glyph_masks.style(StyleKey {
+            font,
             linear: [a, b, c, d].map(f64::to_bits),
-            phase: [phase_x, phase_y],
             even_odd: matches!(rule, FillRule::EvenOdd),
+        });
+        let key = MaskKey {
+            style,
+            glyph: glyph_id,
+            phase: u32::from(phase_x) << 2 | u32::from(phase_y),
         };
-        if !self.glyph_masks.masks.contains_key(&key) {
+        let index = if let Some(&index) = self.glyph_masks.indices.get(&key) {
+            self.reuse_mask(index)?;
+            index
+        } else {
             let local = Affine::new([
                 a,
                 b,
@@ -90,13 +165,23 @@ impl Canvas<'_> {
                 f64::from(phase_x) / PHASES,
                 f64::from(phase_y) / PHASES,
             ]);
+            let before = self.budget.remaining();
             let mask = self.rasterize_glyph(glyph, outline, local, rule)?;
-            self.glyph_masks.masks.insert(key, mask);
-        }
+            let masks = &mut self.glyph_masks;
+            let index = masks.entries.len();
+            masks.entries.push(Entry {
+                mask,
+                work: before - self.budget.remaining(),
+                page: masks.page,
+            });
+            masks.bytes += size_of::<MaskKey>() + size_of::<Entry>();
+            masks.indices.insert(key, index);
+            index
+        };
 
         let layer_bbox = self.layers.last().ok_or(Error::InvalidPdf)?.bbox;
         let bounds = self.active_clip_pixels().intersect(layer_bbox);
-        let Some(Some(mask)) = self.glyph_masks.masks.get(&key) else {
+        let Some(mask) = &self.glyph_masks.entries[index].mask else {
             return Ok(false);
         };
         if mask.width == 0 || bounds.is_empty() {
@@ -117,10 +202,15 @@ impl Canvas<'_> {
         self.budget.charge((x1 - x0) * (y1 - y0))?;
         let column = (x0 as f64 - left) as usize;
         let clip = active_clip(&self.clips);
+        let is_unclipped = clip.is_none_or(|clip| clip.contains(x0..x1, y0..y1));
         let layer = self.layers.last_mut().ok_or(Error::InvalidPdf)?;
         for py in y0..y1 {
             let row = (py as f64 - top) as usize * mask.width + column;
             let coverage = &mask.coverage[row..row + (x1 - x0)];
+            if is_unclipped {
+                paint_row(layer.row_mut(py, x0..x1), rgba, coverage, blend);
+                continue;
+            }
             for (px, &alpha) in (x0..x1).zip(coverage) {
                 if alpha == 0 {
                     continue;
@@ -134,6 +224,22 @@ impl Canvas<'_> {
         Ok(true)
     }
 
+    /// Counts the first use of an earlier page's mask on this page.
+    fn reuse_mask(&mut self, index: usize) -> Result<(), Error> {
+        let page = self.glyph_masks.page;
+        let entry = &mut self.glyph_masks.entries[index];
+        if entry.page == page {
+            return Ok(());
+        }
+        entry.page = page;
+        self.budget.charge(entry.work)?;
+        let bytes = entry.mask.as_ref().map_or(0, |mask| mask.coverage.len());
+        if !self.glyph_masks.reserve(bytes, &mut self.layer_bytes) {
+            self.glyph_masks.entries[index].mask = None;
+        }
+        Ok(())
+    }
+
     fn rasterize_glyph(
         &mut self,
         glyph: &OutlineGlyph,
@@ -141,13 +247,15 @@ impl Canvas<'_> {
         local: Affine,
         rule: FillRule,
     ) -> Result<Option<Mask>, Error> {
-        if !self.glyph_cache.contains_key(&outline) && self.glyph_cache.len() >= MAX_CACHED_GLYPHS {
-            return Ok(None);
-        }
-        let path = self
-            .glyph_cache
-            .entry(outline)
-            .or_insert_with(|| glyph.outline());
+        let decoded;
+        let path = if let Some(path) = self.glyph_cache.get(&outline) {
+            path
+        } else if self.glyph_cache.len() < MAX_CACHED_GLYPHS {
+            self.glyph_cache.entry(outline).or_insert(glyph.outline())
+        } else {
+            decoded = glyph.outline();
+            &decoded
+        };
         let empty = Mask {
             left: 0.0,
             top: 0.0,
@@ -170,9 +278,7 @@ impl Canvas<'_> {
             return Ok(Some(empty));
         }
         let bytes = width * height;
-        if self.glyph_masks.bytes + bytes > MAX_MASK_BYTES
-            || self.layer_bytes.saturating_add(bytes) > MAX_LAYER_BYTES
-        {
+        if !self.glyph_masks.reserve(bytes, &mut self.layer_bytes) {
             return Ok(None);
         }
         let mut coverage = vec![0; bytes].into_boxed_slice();
@@ -186,7 +292,6 @@ impl Canvas<'_> {
             |x, y, alpha| coverage[y * width + x] = alpha,
         )?;
         self.glyph_masks.bytes += bytes;
-        self.layer_bytes = self.layer_bytes.saturating_add(bytes);
         Ok(Some(Mask {
             left,
             top,

@@ -172,7 +172,7 @@ const invoiceWasmBudget = 384 * 1024
  * for its first page, and those that load on demand.
  */
 const viewerWasmBudgets = {
-    rentnerpdf_viewer: 1280 * 1024,
+    rentnerpdf_viewer: 1120 * 1024,
     rentnerpdf_viewer_images: 640 * 1024,
     rentnerpdf_viewer_security: 240 * 1024,
     rentnerpdf_viewer_writer: 1088 * 1024,

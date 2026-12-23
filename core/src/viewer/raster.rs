@@ -26,6 +26,10 @@ impl<'a> Budget<'a> {
         }
     }
 
+    pub(super) fn remaining(&self) -> usize {
+        self.remaining
+    }
+
     pub(super) fn charge(&mut self, work: usize) -> Result<(), Error> {
         self.check_cancel()?;
         self.remaining = self.remaining.checked_sub(work).ok_or(Error::Limit)?;

@@ -23,6 +23,7 @@ use super::IMPORT_MAX_NESTING;
 use super::decode::Refusal;
 use super::meter::{Exceeded, Meter};
 
+#[inline(always)]
 pub(super) fn is_white(byte: u8) -> bool {
     matches!(byte, 0x00 | 0x09 | 0x0A | 0x0C | 0x0D | 0x20)
 }
@@ -51,6 +52,7 @@ pub(super) fn next_scan_stop(data: &[u8], from: usize) -> usize {
     data.len()
 }
 
+#[inline(always)]
 fn is_delimiter(byte: u8) -> bool {
     matches!(
         byte,
@@ -58,6 +60,7 @@ fn is_delimiter(byte: u8) -> bool {
     )
 }
 
+#[inline(always)]
 pub(super) fn is_regular(byte: u8) -> bool {
     !is_white(byte) && !is_delimiter(byte)
 }

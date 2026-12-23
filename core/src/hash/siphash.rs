@@ -179,7 +179,7 @@ impl State {
         self.v0 ^ self.v1 ^ self.v2 ^ self.v3
     }
 
-    #[inline]
+    #[inline(always)]
     fn round(&mut self) {
         self.v0 = self.v0.wrapping_add(self.v1);
         self.v2 = self.v2.wrapping_add(self.v3);
