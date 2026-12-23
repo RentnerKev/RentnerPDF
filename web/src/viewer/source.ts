@@ -11,7 +11,7 @@ import type {
     PdfInvoiceFile,
     PdfSource,
 } from './Types/viewer.ts'
-import { blockSize, maxPdfBytes } from './limits.ts'
+import { headSize, maxPdfBytes } from './limits.ts'
 import { firstRange, takeResponse } from './preload.ts'
 import { contentRange, PdfRanges, version } from './ranges.ts'
 import { xmlHeadLength } from './xml-source.ts'
@@ -197,32 +197,43 @@ async function downloadPdf(
             const validator = version(response)
             if (
                 range?.start === 0 &&
-                range.end === Math.min(blockSize, range.total) &&
+                range.end === Math.min(headSize, range.total) &&
                 (validator || range.end === range.total)
             ) {
-                const head = await readPdf(
-                    response,
-                    signal,
-                    range.end,
-                    undefined,
-                    recognize,
-                )
-                if (!validator || range.end === range.total) {
-                    onProgress?.({ loaded: head.size, total: head.size })
-                    return typed(head, isXml)
-                }
-                if (!xml) {
-                    const ranges = new PdfRanges(
-                        url.href,
-                        head,
-                        range.total,
-                        validator,
-                        readPdf,
-                        (loaded, total) => onProgress?.({ loaded, total }),
+                const ranges =
+                    validator && range.end < range.total
+                        ? new PdfRanges(
+                              url.href,
+                              range.total,
+                              validator,
+                              readPdf,
+                              (loaded, total) =>
+                                  onProgress?.({ loaded, total }),
+                          )
+                        : undefined
+                try {
+                    const head = await readPdf(
+                        response,
+                        signal,
+                        range.end,
+                        undefined,
+                        async (start) => {
+                            await recognize?.(start)
+                            if (!xml) ranges?.prepare()
+                        },
                     )
-                    const pdf = await ranges.start(signal)
-                    if (!ranges.complete) onRanges(ranges)
-                    return { pdf }
+                    if (!ranges) {
+                        onProgress?.({ loaded: head.size, total: head.size })
+                        return await typed(head, isXml)
+                    }
+                    if (!xml) {
+                        const pdf = await ranges.start(head, signal)
+                        if (!ranges.complete) onRanges(ranges)
+                        return { pdf }
+                    }
+                } catch (error) {
+                    ranges?.close()
+                    throw error
                 }
                 // XML has no parts to load on demand: read all of it.
             } else if (response.body) cancelDownload(response.body)

@@ -919,38 +919,44 @@ describe('a source of XML', () => {
     )
 })
 
+/** Serves `bytes` in the ranges that a viewer asks for, and lists them. */
+function serveRanges(bytes: Uint8Array) {
+    const ranges: string[] = []
+    const server = Bun.serve({
+        port: 0,
+        fetch(request) {
+            const range = request.headers.get('range')
+            const headers = {
+                'accept-ranges': 'bytes',
+                etag: '"1"',
+                'content-type': 'application/pdf',
+            }
+            if (range === null)
+                return new Response(new Uint8Array(bytes), {
+                    headers: {
+                        ...headers,
+                        'content-length': String(bytes.length),
+                    },
+                })
+            ranges.push(range)
+            const [, from, to] = /bytes=(\d+)-(\d+)/.exec(range)!
+            const end = Math.min(Number(to), bytes.length - 1)
+            return new Response(bytes.slice(Number(from), end + 1), {
+                status: 206,
+                headers: {
+                    ...headers,
+                    'content-range': `bytes ${from}-${end}/${bytes.length}`,
+                },
+            })
+        },
+    })
+    return { ranges, server }
+}
+
 describe('a file that arrives in parts', () => {
     test('opens before all of it is there and saves all of it', async () => {
         const bytes = await large()
-        const ranges: string[] = []
-        const server = Bun.serve({
-            port: 0,
-            fetch(request) {
-                const range = request.headers.get('range')
-                const headers = {
-                    'accept-ranges': 'bytes',
-                    etag: '"1"',
-                    'content-type': 'application/pdf',
-                }
-                if (range === null)
-                    return new Response(new Uint8Array(bytes), {
-                        headers: {
-                            ...headers,
-                            'content-length': String(bytes.length),
-                        },
-                    })
-                ranges.push(range)
-                const [, from, to] = /bytes=(\d+)-(\d+)/.exec(range)!
-                const end = Math.min(Number(to), bytes.length - 1)
-                return new Response(bytes.slice(Number(from), end + 1), {
-                    status: 206,
-                    headers: {
-                        ...headers,
-                        'content-range': `bytes ${from}-${end}/${bytes.length}`,
-                    },
-                })
-            },
-        })
+        const { ranges, server } = serveRanges(bytes)
         try {
             const url = new URL('/large.pdf', server.url)
             const pdf = await openPdf(url)
@@ -965,6 +971,32 @@ describe('a file that arrives in parts', () => {
             const saved = await (await pdf.getPdfBlob()).bytes()
             expect(Buffer.compare(saved, bytes)).toBe(0)
             pdf.close()
+        } finally {
+            await server.stop(true)
+        }
+    })
+
+    test('loads the rest of a small file once the first page is there', async () => {
+        const pdf = await PDF.load(fixture('pdf/letterhead.pdf'))
+        pdf.addAttachment('data.bin', randomBytes(300_000))
+        const bytes = await pdf.save()
+        const { ranges, server } = serveRanges(bytes)
+        try {
+            const complete = Promise.withResolvers<void>()
+            const document = await openPdf(new URL('/small.pdf', server.url), {
+                onProgress({ loaded, total }) {
+                    if (loaded === total) complete.resolve()
+                },
+            })
+            const before = ranges.length
+            await document.renderPage(0)
+            await complete.promise
+            expect(ranges.length).toBeGreaterThan(before)
+            const requests = ranges.length
+            const saved = await (await document.getPdfBlob()).bytes()
+            expect(Buffer.compare(saved, bytes)).toBe(0)
+            expect(ranges).toHaveLength(requests)
+            document.close()
         } finally {
             await server.stop(true)
         }

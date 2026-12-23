@@ -268,6 +268,7 @@ class ViewerClient {
         })
         if (reply.type !== 'rendered')
             throw new Error('Expected PDF viewer pixels')
+        this.ranges?.finish()
         return reply.frame
     }
 
@@ -393,6 +394,7 @@ class ViewerClient {
 
     close(): void {
         this.#source = undefined
+        this.ranges?.close()
         this.ranges = undefined
         this.#password = undefined
         this.#sizes = undefined
