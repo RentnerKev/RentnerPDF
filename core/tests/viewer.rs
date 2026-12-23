@@ -1145,9 +1145,20 @@ fn a_page_looks_the_same_whichever_pages_were_drawn_before() {
             )
         })
         .collect();
+    // More different glyphs than a page keeps, with text before and after them.
+    let mut many = format!("{text} BT ");
+    for step in 0..66_000 {
+        many.push_str(&format!(
+            "/F1 {:.4} Tf ( ) Tj ",
+            5.0 + f64::from(step) * 1e-4
+        ));
+    }
+    many.push_str("ET 1 0 0 1 0 -300 cm ");
+    many.push_str(text);
     for (content, scales) in [
         (text, &[1.0, 2.0, 1.0, 1.0, 0.7][..]),
         (&large, &[1.0, 1.0, 1.0]),
+        (&many, &[1.0, 1.0]),
     ] {
         let shared = open(content);
         for (step, &scale) in scales.iter().enumerate() {

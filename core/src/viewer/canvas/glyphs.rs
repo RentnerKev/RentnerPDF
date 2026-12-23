@@ -20,6 +20,9 @@ const PHASES: f64 = 4.0;
 const MAX_MASK_SIDE: f64 = 128.0;
 /// For the masks of a page, and for those that the next page gets.
 const MAX_MASK_BYTES: usize = 4 * 1024 * 1024;
+/// Different glyphs of a page, by font, size, direction and phase. The others
+/// are filled as paths, so a page cannot fill the memory with empty glyphs.
+const MAX_PAGE_GLYPHS: usize = 65_536;
 
 /// The font, the size and the direction, which the glyphs of a run share.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -65,6 +68,7 @@ pub(in crate::viewer) struct GlyphMasks {
     bytes: usize,
     page: u32,
     page_bytes: usize,
+    page_glyphs: usize,
     /// Whether a glyph of the page is filled as a path for lack of memory.
     is_full: bool,
 }
@@ -78,8 +82,19 @@ impl GlyphMasks {
         Self {
             page: self.page.wrapping_add(1),
             page_bytes: 0,
+            page_glyphs: 0,
             ..self
         }
+    }
+
+    /// Counts a glyph that is new to the page. Returns `false` beyond the limit.
+    fn admit(&mut self) -> bool {
+        if self.page_glyphs == MAX_PAGE_GLYPHS {
+            self.is_full = true;
+            return false;
+        }
+        self.page_glyphs += 1;
+        true
     }
 
     /// Whether the page has room for a mask of this size.
@@ -95,16 +110,27 @@ impl GlyphMasks {
         true
     }
 
-    fn style(&mut self, key: StyleKey) -> u32 {
+    /// The number of a style, or `None` for a new one on a page that takes no
+    /// more glyphs.
+    fn style(&mut self, key: StyleKey) -> Option<u32> {
         if let Some((last, style)) = self.last_style
             && last == key
         {
-            return style;
+            return Some(style);
         }
-        let next = self.styles.len() as u32;
-        let style = *self.styles.entry(key).or_insert(next);
+        let style = if let Some(&style) = self.styles.get(&key) {
+            style
+        } else if self.page_glyphs == MAX_PAGE_GLYPHS {
+            self.is_full = true;
+            return None;
+        } else {
+            let next = self.styles.len() as u32;
+            self.styles.insert(key, next);
+            self.bytes += size_of::<(StyleKey, u32)>();
+            next
+        };
         self.last_style = Some((key, style));
-        style
+        Some(style)
     }
 }
 
@@ -143,20 +169,27 @@ impl Canvas<'_> {
         let (x, phase_x) = split(e);
         let (y, phase_y) = split(f);
         let (font, glyph_id) = outline;
-        let style = self.glyph_masks.style(StyleKey {
+        let Some(style) = self.glyph_masks.style(StyleKey {
             font,
             linear: [a, b, c, d].map(f64::to_bits),
             even_odd: matches!(rule, FillRule::EvenOdd),
-        });
+        }) else {
+            return Ok(false);
+        };
         let key = MaskKey {
             style,
             glyph: glyph_id,
             phase: u32::from(phase_x) << 2 | u32::from(phase_y),
         };
         let index = if let Some(&index) = self.glyph_masks.indices.get(&key) {
-            self.reuse_mask(index)?;
+            if !self.reuse_mask(index)? {
+                return Ok(false);
+            }
             index
         } else {
+            if !self.glyph_masks.admit() {
+                return Ok(false);
+            }
             let local = Affine::new([
                 a,
                 b,
@@ -174,7 +207,7 @@ impl Canvas<'_> {
                 work: before - self.budget.remaining(),
                 page: masks.page,
             });
-            masks.bytes += size_of::<MaskKey>() + size_of::<Entry>();
+            masks.bytes += size_of::<(MaskKey, usize)>() + size_of::<Entry>();
             masks.indices.insert(key, index);
             index
         };
@@ -224,20 +257,26 @@ impl Canvas<'_> {
         Ok(true)
     }
 
-    /// Counts the first use of an earlier page's mask on this page.
-    fn reuse_mask(&mut self, index: usize) -> Result<(), Error> {
+    /// Counts the first use of an earlier page's mask on this page. Returns
+    /// `false` when the page takes no more glyphs.
+    fn reuse_mask(&mut self, index: usize) -> Result<bool, Error> {
         let page = self.glyph_masks.page;
-        let entry = &mut self.glyph_masks.entries[index];
-        if entry.page == page {
-            return Ok(());
+        if self.glyph_masks.entries[index].page == page {
+            return Ok(true);
         }
+        if !self.glyph_masks.admit() {
+            return Ok(false);
+        }
+        let entry = &mut self.glyph_masks.entries[index];
         entry.page = page;
-        self.budget.charge(entry.work)?;
+        let work = entry.work;
         let bytes = entry.mask.as_ref().map_or(0, |mask| mask.coverage.len());
-        if !self.glyph_masks.reserve(bytes, &mut self.layer_bytes) {
+        if self.glyph_masks.reserve(bytes, &mut self.layer_bytes) {
+            self.budget.charge(work)?;
+        } else {
             self.glyph_masks.entries[index].mask = None;
         }
-        Ok(())
+        Ok(true)
     }
 
     fn rasterize_glyph(
@@ -298,5 +337,50 @@ impl Canvas<'_> {
             width,
             coverage,
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn style(font: usize) -> StyleKey {
+        StyleKey {
+            font: font as u128,
+            linear: [0; 4],
+            even_odd: false,
+        }
+    }
+
+    #[test]
+    fn a_page_takes_a_limited_number_of_glyphs() {
+        let mut masks = GlyphMasks::default();
+        for index in 0..MAX_PAGE_GLYPHS {
+            assert_eq!(masks.style(style(index)), Some(index as u32));
+            assert!(masks.admit());
+        }
+        assert!(!masks.admit());
+        assert_eq!(masks.style(style(MAX_PAGE_GLYPHS)), None);
+        assert_eq!(masks.style(style(7)), Some(7));
+        assert_eq!(masks.styles.len(), MAX_PAGE_GLYPHS);
+
+        // The next page starts over instead of keeping them.
+        let mut next = masks.next_page();
+        assert!(next.styles.is_empty());
+        assert_eq!(next.style(style(7)), Some(0));
+        assert!(next.admit());
+    }
+
+    #[test]
+    fn styles_count_toward_the_memory_of_the_next_page() {
+        let mut masks = GlyphMasks::default();
+        let kept = MAX_MASK_BYTES / size_of::<(StyleKey, u32)>();
+        for index in 0..kept {
+            masks.style(style(index));
+        }
+        let mut masks = masks.next_page();
+        assert_eq!(masks.styles.len(), kept);
+        masks.style(style(kept));
+        assert!(masks.next_page().styles.is_empty());
     }
 }

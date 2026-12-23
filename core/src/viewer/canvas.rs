@@ -316,11 +316,12 @@ impl<'a> Canvas<'a> {
 
     /// Start with the glyph masks of the pages before.
     pub(super) fn set_glyph_masks(&mut self, masks: GlyphMasks) {
-        self.glyph_masks = masks.next_page();
+        self.glyph_masks = masks;
     }
 
+    /// The glyph masks for the next page.
     pub(super) fn take_glyph_masks(&mut self) -> GlyphMasks {
-        std::mem::take(&mut self.glyph_masks)
+        std::mem::take(&mut self.glyph_masks).next_page()
     }
 
     pub(super) fn finish(mut self) -> Result<Vec<u8>, Error> {
