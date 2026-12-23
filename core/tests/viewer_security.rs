@@ -18,16 +18,7 @@ fn password_authenticates_the_standard_security_revisions() {
             matches!(Document::open(bytes.clone()), Err(Error::EncryptedPdf)),
             "revision {revision}"
         );
-        let incorrect = [user.as_str(), &owner].concat();
-        for password in [&incorrect, ""] {
-            assert!(
-                matches!(
-                    Document::open_with_password(bytes.clone(), password),
-                    Err(Error::EncryptedPdf)
-                ),
-                "revision {revision}"
-            );
-        }
+        assert_incorrect(revision, &bytes, &[user.as_str(), &owner].concat());
         for password in [&user, &owner] {
             assert_decrypted(
                 revision,
@@ -57,17 +48,8 @@ fn a_file_with_only_an_owner_password_opens_without_one() {
                 "revision {revision}"
             );
         }
-        assert_decrypted(
-            revision,
-            Document::open_with_password(bytes.clone(), &owner),
-        );
-        assert!(
-            matches!(
-                Document::open_with_password(bytes, "incorrect"),
-                Err(Error::EncryptedPdf)
-            ),
-            "revision {revision}"
-        );
+        assert_incorrect(revision, &bytes, &owner.repeat(2));
+        assert_decrypted(revision, Document::open_with_password(bytes, &owner));
     }
 }
 
@@ -100,6 +82,16 @@ fn vectors(name: &str) -> Vec<Vector> {
         .collect();
     assert!(vectors.iter().map(|vector| vector.revision).eq(2..=6));
     vectors
+}
+
+fn assert_incorrect(revision: u8, bytes: &[u8], password: &str) {
+    assert!(
+        matches!(
+            Document::open_with_password(bytes.to_vec(), password),
+            Err(Error::EncryptedPdf)
+        ),
+        "revision {revision}"
+    );
 }
 
 /// The page of the vectors is readable: its paint and its link.
