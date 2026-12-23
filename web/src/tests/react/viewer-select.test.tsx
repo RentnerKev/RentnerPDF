@@ -161,13 +161,25 @@ clientTest('chooses an option with the keyboard', async () => {
             // eslint-disable-next-line no-await-in-loop -- One key after the other.
             expect((await press(key)).defaultPrevented).toBe(false)
 
+        // Alt and an arrow open and close the menu, other keys with Alt
+        // belong to the browser.
+        await press('ArrowDown', { altKey: true })
+        expect(menu()).toEqual(['>Auto*', 'Light', 'Dark', 'Dim'])
+        const home = await press('End', { altKey: true })
+        expect(home.defaultPrevented).toBe(false)
+        expect(menu()).toEqual(['>Auto*', 'Light', 'Dark', 'Dim'])
+        await press('ArrowDown')
+        await press('ArrowUp', { altKey: true })
+        expect(menu()).toEqual([])
+        expect(chosen).toEqual(['auto', 'light'])
+
         // Tab takes the option along to the next control.
         await press('ArrowDown')
         await press('End')
         const tab = await press('Tab')
         expect(tab.defaultPrevented).toBe(false)
         expect(menu()).toEqual([])
-        expect(chosen).toEqual(['auto', 'dim'])
+        expect(chosen).toEqual(['auto', 'light', 'dim'])
     })
 })
 
@@ -196,14 +208,22 @@ clientTest('goes to the next option with a letter', async () => {
 
 clientTest('closes when the focus or the button moves', async () => {
     await withSelect(async ({ container, trigger, chosen, menu }) => {
+        let nextFrame: (() => void) | undefined
         const view = Object.assign(new EventTarget(), {
+            requestAnimationFrame: (callback: () => void) => {
+                nextFrame = callback
+                return 1
+            },
+            cancelAnimationFrame: () => {
+                nextFrame = undefined
+            },
             innerWidth: 400,
             innerHeight: 300,
             document: trigger.ownerDocument,
             HTMLIFrameElement: Object,
         })
         Object.assign(trigger.ownerDocument, { defaultView: view })
-        const place = async (left: number, top: number) => {
+        const move = (left: number, top: number) =>
             Object.assign(trigger, {
                 getBoundingClientRect: () => ({
                     left,
@@ -212,9 +232,14 @@ clientTest('closes when the focus or the button moves', async () => {
                     width: 90,
                 }),
             })
-            await click(trigger)
+        const placed = () => {
             const { style } = partOf(container, 'selectMenu')
             return [style.left, style.top, style.minWidth]
+        }
+        const place = async (left: number, top: number) => {
+            move(left, top)
+            await click(trigger)
+            return placed()
         }
         const send = (type: string, target: object) => {
             const event = new Event(type)
@@ -224,8 +249,14 @@ clientTest('closes when the focus or the button moves', async () => {
 
         // The menu of the test page measures nothing itself.
         expect(await place(20, 10)).toEqual(['20px', '46px', '90px'])
+        // The menu follows a button that moves without an event.
+        move(60, 20)
+        nextFrame!()
+        expect(placed()).toEqual(['60px', '56px', '90px'])
+        expect(nextFrame).toBeDefined()
         await fire(trigger, 'focusout')
         expect(menu()).toEqual([])
+        expect(nextFrame).toBeUndefined()
 
         // It stays in the window and goes above the button without room below.
         expect(await place(398, 290)).toEqual(['396px', '286px', '90px'])

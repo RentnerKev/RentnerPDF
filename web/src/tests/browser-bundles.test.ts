@@ -47,9 +47,9 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // 130,849 bytes. PdfViewer starts the engine with its first render and stops
 // it if the file is XML: +467 B, 131,316 bytes.
 // The buttons draw their icons, and the selects of the toolbar have a menu
-// that an application can style: +4,744 B, 136,060 bytes.
+// that an application can style: +4,866 B, 136,182 bytes.
 const viewerCoreBudget = 50 * 1024
-const viewerBudget = 133 * 1024
+const viewerBudget = 133 * 1024 + 256
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,

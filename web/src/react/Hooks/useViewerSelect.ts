@@ -18,6 +18,8 @@ interface PageEvent {
 interface PageWindow {
     readonly innerWidth: number
     readonly innerHeight: number
+    requestAnimationFrame(callback: () => void): number
+    cancelAnimationFrame(frame: number): void
     addEventListener(
         type: string,
         listener: (event: PageEvent) => void,
@@ -71,17 +73,24 @@ export function useViewerSelect({
         popup.showPopover?.()
         const view = button.ownerDocument.defaultView
         if (!view) return
-        const box = button.getBoundingClientRect()
-        popup.style.minWidth = `${box.width}px`
-        const { width, height } = popup.getBoundingClientRect()
-        const right = view.innerWidth - width - gap
-        const below = box.bottom + gap
-        const above = box.top - gap - height
-        const top = below + height > view.innerHeight ? above : below
-        popup.style.left = `${Math.max(gap, Math.min(box.left, right))}px`
-        popup.style.top = `${Math.max(gap, top)}px`
+        let frame = 0
+        // No event tells that the toolbar moved, as it does when the page
+        // count arrives, so the menu follows its button in every frame.
+        const place = () => {
+            frame = view.requestAnimationFrame(place)
+            const box = button.getBoundingClientRect()
+            popup.style.minWidth = `${box.width}px`
+            const { width, height } = popup.getBoundingClientRect()
+            const right = view.innerWidth - width - gap
+            const below = box.bottom + gap
+            const above = box.top - gap - height
+            const top = below + height > view.innerHeight ? above : below
+            popup.style.left = `${Math.max(gap, Math.min(box.left, right))}px`
+            popup.style.top = `${Math.max(gap, top)}px`
+        }
+        place()
 
-        // Whatever moves the button leaves the menu behind.
+        // Scrolling can take the button out of sight.
         const handleMove = ({ type, target }: PageEvent) => {
             if (type === 'resize' || target?.contains?.(button))
                 setActive(undefined)
@@ -89,6 +98,7 @@ export function useViewerSelect({
         view.addEventListener('scroll', handleMove, true)
         view.addEventListener('resize', handleMove, true)
         return () => {
+            view.cancelAnimationFrame(frame)
             view.removeEventListener('scroll', handleMove, true)
             view.removeEventListener('resize', handleMove, true)
         }
@@ -117,9 +127,12 @@ export function useViewerSelect({
         const last = options.length - 1
         if (key === 'ArrowDown' || key === 'ArrowUp') {
             const step = key === 'ArrowDown' ? 1 : -1
-            if (isOpen) setActive(Math.min(last, Math.max(0, active + step)))
-            else open()
-        } else if (key.length === 1 && key !== ' ' && !event.altKey) {
+            if (!isOpen) open()
+            // With Alt, the arrows open and close a select.
+            else if (event.altKey) choose(active)
+            else setActive(Math.min(last, Math.max(0, active + step)))
+        } else if (event.altKey) return
+        else if (key.length === 1 && key !== ' ') {
             // The next option that starts with the letter.
             const first = (active ?? selected) + 1
             const letter = key.toLocaleLowerCase()

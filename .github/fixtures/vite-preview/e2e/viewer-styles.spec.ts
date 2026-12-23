@@ -187,6 +187,14 @@ test('shows the menu of a select in full where the viewer cuts off its content',
     expect(list!.x).toBeCloseTo(button!.x, 0)
     expect(list!.y).toBeCloseTo(button!.y + button!.height + 4, 0)
     expect(list!.width).toBeGreaterThanOrEqual(button!.width)
+    // The toolbar can move without an event, as when the page count arrives.
+    await viewer.evaluate((element) => {
+        element.style.marginLeft = '40px'
+    })
+    await expect
+        .poll(async () => (await menu.boundingBox())!.x)
+        .toBeCloseTo((await layout.boundingBox())!.x, 0)
+    expect((await layout.boundingBox())!.x).not.toBe(button!.x)
     await menu.getByRole('option', { name: 'Two-page spread' }).click()
     await expect(layout).toHaveText('Two-page spread')
     // Another choice does not move the other tools.
