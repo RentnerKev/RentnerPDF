@@ -89,6 +89,10 @@ const opened = (sizes: unknown = new Float64Array([100, 200])) => ({
     encrypted: false,
     sizes,
 })
+const content = (fields: readonly object[]) => ({
+    type: 'content',
+    content: { text: [], links: [], fields },
+})
 const file = new Blob(['PDF'])
 
 const locked = async () => {
@@ -283,6 +287,7 @@ describe('the engine a worker compiled', () => {
         })
         try {
             // A client of its own, which has not asked the page yet.
+            delete require.cache[require.resolve('../../viewer/startup.ts')]
             const fresh = `../../viewer/client.ts?${crypto.randomUUID()}`
             const client = (await import(
                 fresh
@@ -295,6 +300,72 @@ describe('the engine a worker compiled', () => {
         } finally {
             WebAssembly.Module = Module
         }
+    })
+})
+
+describe('the module that saves changes', () => {
+    const field = { name: 'note', type: 'text', value: '' }
+    const saved = { type: 'exported', pdf: file }
+
+    /** What a page that can compile a stream loads and passes on. */
+    async function saveForm(
+        fields: readonly object[],
+        encrypted = false,
+    ): Promise<{ loaded: string[]; writer: unknown }> {
+        const loaded: string[] = []
+        let writer: unknown
+        const page = globalThis as { document?: unknown }
+        const { fetch } = globalThis
+        const { compileStreaming } = WebAssembly
+        page.document = {}
+        globalThis.fetch = ((url: URL) => {
+            loaded.push(url.pathname.split('/').at(-1)!)
+            return Promise.resolve(url)
+        }) as unknown as typeof fetch
+        WebAssembly.compileStreaming = (async (source: Promise<URL>) => ({
+            compiled: (await source).pathname.split('/').at(-1),
+        })) as unknown as typeof compileStreaming
+        try {
+            await withWorkers(
+                (request) => {
+                    if (request.type === 'open')
+                        return { ...opened(), encrypted }
+                    if (request.type === 'content') return content(fields)
+                    if (request.type === 'fill') ({ writer } = request)
+                    return saved
+                },
+                async () => {
+                    // A base of its own has no modules of another test.
+                    const assetBaseUrl = `https://save.test/${crypto.randomUUID()}/`
+                    const pdf = await openPdf(file, { assetBaseUrl })
+                    await pdf.getPageContent(0)
+                    await Bun.sleep(0)
+                    if (!encrypted)
+                        await pdf.getPdfBlob({ formValues: { note: 'x' } })
+                    pdf.close()
+                },
+            )
+        } finally {
+            delete page.document
+            globalThis.fetch = fetch
+            WebAssembly.compileStreaming = compileStreaming
+        }
+        return { loaded, writer }
+    }
+
+    test('is there before somebody saves the form on a page', async () => {
+        const name = 'rentnerpdf_viewer_writer.wasm'
+        expect(await saveForm([field])).toEqual({
+            loaded: [name],
+            writer: { compiled: name },
+        })
+    })
+
+    test('does not load for a file without changes to save', async () => {
+        const readOnly = { ...field, readOnly: true }
+        expect((await saveForm([])).loaded).toEqual([])
+        expect((await saveForm([readOnly])).loaded).toEqual([])
+        expect((await saveForm([field], true)).loaded).toEqual([])
     })
 })
 

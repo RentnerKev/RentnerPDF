@@ -84,6 +84,16 @@ jobs:
               run: |
                   cargo clippy --locked --lib --target wasm32-unknown-unknown \
                     -- --cfg rentnerpdf_wasm
+                  # The modules of the viewer, as scripts/build-wasm.ts builds them.
+                  for module in \
+                    'rentnerpdf_host_images' \
+                    'rentnerpdf_viewer_images' \
+                    'rentnerpdf_host_images --cfg rentnerpdf_viewer_writer'
+                  do
+                    # shellcheck disable=SC2086 # One module has two flags.
+                    cargo clippy --locked --lib --target wasm32-unknown-unknown \
+                      --no-default-features --features viewer -- --cfg $module
+                  done
                   rustup target add x86_64-pc-windows-msvc
                   cargo clippy --locked --lib --target x86_64-pc-windows-msvc \
                     --features letterhead-redraw,viewer -- --cfg rentnerpdf_napi

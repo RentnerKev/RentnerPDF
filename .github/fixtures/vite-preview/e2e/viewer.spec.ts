@@ -1,5 +1,11 @@
 import { expect, type Page, type Request, test } from '@playwright/test'
-import { choose, pdfFromObjects, stream } from './viewer-helpers.ts'
+import {
+    button,
+    choose,
+    download,
+    pdfFromObjects,
+    stream,
+} from './viewer-helpers.ts'
 
 const pageCanvas = (page: Page, number: number) =>
     page.getByRole('img', { name: `Page ${number}`, exact: true })
@@ -124,6 +130,161 @@ test('starts the PDF engine while the URL is pending and reuses each viewer modu
     await openLayout()
     await expect(text).toBeVisible()
     expect(assets).toEqual(['pdf', 'layout'])
+})
+
+test('takes over the worker, the engine and the file of a preload', async ({
+    page,
+}) => {
+    await openSourceFixture(page)
+    const body = await invoiceBytes(page, 0)
+    const path = '/viewer-sources/preloaded.pdf'
+    const requests: string[] = []
+    page.context().on('request', (request) => {
+        const { pathname } = new URL(request.url())
+        if (pathname === path) requests.push('pdf')
+        else if (/\/rentnerpdf_viewer-[\w-]+\.wasm$/.test(pathname))
+            requests.push('engine')
+    })
+    const workers: string[] = []
+    page.on('worker', (worker) => workers.push(worker.url()))
+    await page.route('**' + path, (route) =>
+        route.fulfill({ contentType: 'application/pdf', body }),
+    )
+    await Promise.all([
+        page.waitForEvent('worker'),
+        page.waitForResponse('**' + path),
+        page.evaluate((url) => window.preloadPdfViewer(url), path),
+    ])
+    await expect.poll(() => requests.toSorted()).toEqual(['engine', 'pdf'])
+    await page.evaluate((url) => window.openViewerSource(url), path)
+    await expectRevision(page, 0)
+    expect(requests.toSorted()).toEqual(['engine', 'pdf'])
+    expect(workers).toHaveLength(1)
+})
+
+const hexStream = (dictionary: string, digits: string) =>
+    `<< ${dictionary} /Length ${digits.length + 1} >>\nstream\n${digits}>\nendstream`
+
+test('loads the image decoders and the writer once a PDF needs them', async ({
+    page,
+}) => {
+    await openSourceFixture(page)
+    const modules: string[] = []
+    page.context().on('request', (request) => {
+        const name = /\/rentnerpdf_viewer_(\w+?)-[\w-]+\.wasm$/.exec(
+            new URL(request.url()).pathname,
+        )?.[1]
+        if (name !== undefined) modules.push(name)
+    })
+    // A gray JPEG 2000 image at the lower left, and a JBIG2 image whose
+    // black page lies at the upper right.
+    const scan = pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /XObject << /Jpx 5 0 R /Jbig 6 0 R >> >> /Contents 4 0 R >>',
+        stream(
+            'q 80 0 0 80 0 0 cm /Jpx Do Q q 80 0 0 80 120 120 cm /Jbig Do Q',
+        ),
+        hexStream(
+            '/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter [/ASCIIHexDecode /JPXDecode]',
+            'ff4fff510029000000000008000000080000000000000000000000080000000800000000000000000001070101ff52000c00000001000004040001ff5c00044040ff90000a00000000000e0001ff93ffd9',
+        ),
+        hexStream(
+            '/Type /XObject /Subtype /Image /Width 32 /Height 32 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter [/ASCIIHexDecode /JBIG2Decode]',
+            '000000003000010000001300000020000000200000000000000000040000',
+        ),
+    ])
+    await choose(page, scan)
+    const colors = () =>
+        pageCanvas(page, 1).evaluate((element) => {
+            const { width, height } = element as HTMLCanvasElement
+            const context = (element as HTMLCanvasElement).getContext('2d')
+            return [
+                [0.2, 0.8],
+                [0.8, 0.2],
+                [0.2, 0.2],
+            ].map(
+                ([x, y]) =>
+                    context?.getImageData(
+                        Math.floor(width * x!),
+                        Math.floor(height * y!),
+                        1,
+                        1,
+                    ).data[0],
+            )
+        })
+    await expect.poll(colors).toEqual([128, 0, 255])
+    expect(modules).toEqual(['images'])
+
+    const saved = await page.evaluate(
+        async (data) => {
+            const opened = await window.openViewerCore(new Uint8Array(data))
+            try {
+                const annotations = [
+                    {
+                        type: 'comment',
+                        pageIndex: 0,
+                        x: 90,
+                        y: 90,
+                        text: 'Scan',
+                    },
+                ] as const
+                const [first, second] = [
+                    await opened.getPdfBlob({ annotations }),
+                    await opened.getPdfBlob({ annotations }),
+                ]
+                return [first.size, second.size]
+            } finally {
+                opened.close()
+            }
+        },
+        [...scan],
+    )
+    expect(saved[0]).toBeGreaterThan(scan.length)
+    expect(saved[1]).toBe(saved[0])
+    expect(modules).toEqual(['images', 'writer'])
+})
+
+test('saves changes when the writer can no longer be loaded', async ({
+    page,
+}) => {
+    const writer = /\/rentnerpdf_viewer_writer-[\w-]+\.wasm$/
+    const form = pdfFromObjects([
+        '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>',
+        '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Annots [4 0 R] >>',
+        '<< /Type /Annot /Subtype /Widget /F 4 /FT /Tx /Rect [20 100 180 130] /T (contact) /TU (Contact) /V (Before) >>',
+    ])
+    // The field of a form is enough for the module to load, and so is the
+    // first comment on a page without one.
+    await openSourceFixture(page)
+    const [loaded] = await Promise.all([
+        page.waitForResponse(writer),
+        choose(page, form),
+    ])
+    await loaded.finished()
+    await page.route(writer, (route) => route.abort())
+    await page.getByLabel('Contact').fill('After')
+    await choose(page, await download(page))
+    await expect(page.getByLabel('Contact')).toHaveValue('After')
+    await page.unroute(writer)
+
+    await openSourceFixture(page)
+    await choose(page, textPdf('Plain'))
+    await expect(pageCanvas(page, 1)).toBeInViewport()
+    await page.getByRole('region', { name: 'PDF pages' }).press('b')
+    await button(page, 'Comments').click()
+    const [added] = await Promise.all([
+        page.waitForResponse(writer),
+        (async () => {
+            await button(page, 'Add a comment').click()
+            // The layer for the comment lies above the canvas.
+            await pageCanvas(page, 1).click({ force: true })
+        })(),
+    ])
+    await added.finished()
+    await page.route(writer, (route) => route.abort())
+    expect((await download(page)).toString('latin1')).toContain('/Text')
 })
 
 /** A PDF with one page of Helvetica text. */

@@ -12,8 +12,7 @@ import { join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import {
     invoiceTarget,
-    layoutTarget,
-    viewerTarget,
+    viewerTargets,
     wasmTarget,
 } from '../../../scripts/engine-inputs.ts'
 import { readRegularDescriptor, readRegularFile } from '../lib/regularFile.ts'
@@ -211,7 +210,7 @@ export function inspectReleaseArtifacts(
             manifest: releasePackageManifest(manifest),
             name: manifest.name,
             engineFiles: wasmFiles.map((file) => `dist/wasm/pkg/${file}`),
-            targets: [wasmTarget, viewerTarget, layoutTarget, invoiceTarget],
+            targets: [wasmTarget, ...viewerTargets, invoiceTarget],
         },
         ...manifest.native.targets.map((triple) => {
             const target = nativeTarget(triple)

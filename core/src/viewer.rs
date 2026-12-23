@@ -2,13 +2,24 @@
 
 mod canvas;
 mod content;
+#[cfg(rentnerpdf_viewer_images)]
+#[allow(unsafe_code, reason = "The image ABI exports unmangled symbols.")]
+mod image_module;
 mod layout;
 mod raster;
 mod security;
 mod standard_fonts;
-#[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rentnerpdf_wasm)))]
+#[cfg(all(
+    target_arch = "wasm32",
+    target_os = "unknown",
+    not(rentnerpdf_wasm),
+    not(rentnerpdf_viewer_images)
+))]
 #[allow(unsafe_code, reason = "The viewer ABI exports unmangled symbols.")]
 mod wasm;
+
+#[cfg(rentnerpdf_host_images)]
+pub(crate) use wasm::decode_image;
 
 pub use content::{
     FieldOption, FieldRegion, FieldType, InvoiceFile, LinkDestination, LinkRegion, PageContent,

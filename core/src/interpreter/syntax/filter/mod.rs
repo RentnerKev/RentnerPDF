@@ -3,16 +3,21 @@
 pub(crate) mod ascii_hex;
 mod ccitt;
 mod dct;
+mod images;
+#[cfg(not(rentnerpdf_host_images))]
 mod jbig2;
+#[cfg(not(rentnerpdf_host_images))]
 mod jpx;
 
 #[cfg(feature = "viewer")]
 pub(crate) use dct::decode_samples as jpeg_samples;
+pub(crate) use images::*;
 
 use crate::pdf::syntax;
 
 use crate::interpreter::syntax::object::Dict;
 use crate::interpreter::syntax::object::Name;
+use crate::interpreter::syntax::object::Stream;
 use crate::interpreter::syntax::object::dict::keys::*;
 use crate::interpreter::syntax::object::stream::{DecodeFailure, FilterResult, ImageDecodeParams};
 use core::ops::Deref;
@@ -96,9 +101,15 @@ impl Filter {
                 ccitt::decode(data, params, image_params).ok_or(DecodeFailure::ImageDecode)
             }
             Self::Jbig2Decode => {
-                jbig2::decode(data, params, image_params).ok_or(DecodeFailure::ImageDecode)
+                let globals = params
+                    .get::<Stream<'_>>(JBIG2_GLOBALS)
+                    .and_then(|globals| globals.decoded_data().ok())
+                    .unwrap_or_default();
+                decode_image(ImageFormat::Jbig2, data, &globals, image_params)
+                    .ok_or(DecodeFailure::ImageDecode)
             }
-            Self::JpxDecode => jpx::decode(data, image_params).ok_or(DecodeFailure::ImageDecode),
+            Self::JpxDecode => decode_image(ImageFormat::Jpx, data, &[], image_params)
+                .ok_or(DecodeFailure::ImageDecode),
             _ => Err(DecodeFailure::StreamDecode),
         }
     }

@@ -1,7 +1,7 @@
 import { throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
+import { blockSize } from './limits.ts'
 
-export const blockSize = 256 * 1024
 const utf8Decoder = /* @__PURE__ */ new TextDecoder()
 
 interface Span {

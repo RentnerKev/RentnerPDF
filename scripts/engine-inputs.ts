@@ -14,13 +14,24 @@ import {
 export const wasmTarget = 'wasm32-unknown-unknown'
 export const viewerBinary = 'rentnerpdf_viewer.wasm'
 export const layoutBinary = 'rentnerpdf_viewer_layout.wasm'
+export const imagesBinary = 'rentnerpdf_viewer_images.wasm'
+export const writerBinary = 'rentnerpdf_viewer_writer.wasm'
 export const invoiceBinary = 'rentnerpdf_invoice.wasm'
 export const viewerTarget = `${wasmTarget}-viewer`
 export const layoutTarget = `${wasmTarget}-viewer-layout`
+export const imagesTarget = `${wasmTarget}-viewer-images`
+export const writerTarget = `${wasmTarget}-viewer-writer`
 export const invoiceTarget = `${wasmTarget}-invoice`
+/** The builds with the `viewer` feature. */
+export const viewerTargets: readonly string[] = [
+    viewerTarget,
+    layoutTarget,
+    imagesTarget,
+    writerTarget,
+]
 export const cargoMessages = '--message-format=json-render-diagnostics'
 
-// All three builds share the Cargo target. Each binary has its own receipt.
+// All builds share the Cargo target. Each binary has its own receipt.
 export function engineTarget(target: string, binary: string): string {
     if (target !== wasmTarget) return target
     switch (basename(binary)) {
@@ -28,6 +39,10 @@ export function engineTarget(target: string, binary: string): string {
             return viewerTarget
         case layoutBinary:
             return layoutTarget
+        case imagesBinary:
+            return imagesTarget
+        case writerBinary:
+            return writerTarget
         case invoiceBinary:
             return invoiceTarget
         default:

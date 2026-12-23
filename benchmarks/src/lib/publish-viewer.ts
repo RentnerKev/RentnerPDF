@@ -8,16 +8,28 @@ const documents = [
     ['s12', '500-page statement'],
 ] as const
 const viewers = ['rentner', 'iframe', 'react-pdf', 'pdfjs'] as const
+const links = [
+    ['local', ''],
+    ['network', ', 10 Mbit/s'],
+] as const
+/** Runs before 1.3.3 measured over localhost only and did not name it. */
+const localLinks = [[undefined, '']] as const
 const rounds = 12
 
 // Each column uses the same documents, clock and sample count. The p90 is
 // the nearest-rank percentile. Do not trim outliers or drop failed samples.
-function timings(samples: unknown[], id: string, viewer: string): string {
+function timings(
+    samples: unknown[],
+    link: string | undefined,
+    id: string,
+    viewer: string,
+): string {
     const values: number[] = []
     for (let round = 0; round < rounds; round++) {
         const row = samples.find(
             (sample) =>
                 isRecord(sample) &&
+                sample.link === link &&
                 sample.id === id &&
                 sample.viewer === viewer &&
                 sample.round === round,
@@ -29,7 +41,7 @@ function timings(samples: unknown[], id: string, viewer: string): string {
             row.ms <= 0
         )
             throw new Error(
-                `Invalid viewer sample for ${id}/${viewer}/${round}`,
+                `Invalid viewer sample for ${link ?? 'local'}/${id}/${viewer}/${round}`,
             )
         values.push(row.ms)
     }
@@ -46,7 +58,15 @@ export function viewerSection(
     repository: string,
 ): string | undefined {
     if (!isRecord(raw) || raw.commit !== commit) return undefined
-    const { run, samples, browser, versions } = raw
+    const { run, browser, versions } = raw
+    // The table compares viewers. The samples of the previous release stay in the file.
+    const samples = Array.isArray(raw.samples)
+        ? raw.samples.filter(
+              (sample) => !isRecord(sample) || sample.viewer !== 'baseline',
+          )
+        : []
+    const hasLinks = samples.some((sample) => isRecord(sample) && sample.link)
+    const measured = hasLinks ? links : localLinks
     if (
         typeof run !== 'string' ||
         !/^\d+$/.test(run) ||
@@ -54,8 +74,8 @@ export function viewerSection(
         typeof browser !== 'string' ||
         !/^\d+(\.\d+){3}$/.test(browser) ||
         !isRecord(versions) ||
-        !Array.isArray(samples) ||
-        samples.length !== documents.length * viewers.length * rounds
+        samples.length !==
+            measured.length * documents.length * viewers.length * rounds
     )
         throw new Error('Invalid viewer measurements or benchmark run')
     const version = (name: string) => {
@@ -75,15 +95,17 @@ export function viewerSection(
                 `React-PDF ${version('react-pdf')}`,
                 `PDF.js ${version('pdfjs-dist')}`,
             ],
-            documents.map(([id, name]) => {
-                const row: string[] = [name]
-                for (const viewer of viewers)
-                    row.push(timings(samples, id, viewer))
-                return row
-            }),
+            measured.flatMap(([link, suffix]) =>
+                documents.map(([id, name]) => {
+                    const row: string[] = [name + suffix]
+                    for (const viewer of viewers)
+                        row.push(timings(samples, link, id, viewer))
+                    return row
+                }),
+            ),
         ),
         '',
-        `Chromium ${browser.split('.')[0]} · ${rounds} fresh browser contexts per cell · Includes viewer startup and PDF transfer over localhost.`,
+        `Chromium ${browser.split('.')[0]} · ${rounds} fresh browser contexts per cell · Includes viewer startup and PDF transfer${hasLinks ? ', over localhost or a simulated connection with 10 Mbit/s and 50 ms per request' : ' over localhost'}.`,
     ].join('\n')
 }
 

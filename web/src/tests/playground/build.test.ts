@@ -61,6 +61,8 @@ describe('buildPlayground', () => {
             'wasm/pkg/rentnerpdf_viewer.js',
             'wasm/pkg/rentnerpdf_viewer.wasm',
             'wasm/pkg/rentnerpdf_viewer_layout.wasm',
+            'wasm/pkg/rentnerpdf_viewer_images.wasm',
+            'wasm/pkg/rentnerpdf_viewer_writer.wasm',
             'wasm/pkg/rentnerpdf_invoice.wasm',
             'fonts/NotoSans-Regular.ttf',
             'fonts/OFL.txt',

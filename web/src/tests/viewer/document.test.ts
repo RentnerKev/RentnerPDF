@@ -3,6 +3,7 @@ import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reade
 import {
     createDocument,
     invoiceReader,
+    prepareWriter,
     renderPageView,
     retireDocument,
     type InternalViewerDocument,
@@ -48,6 +49,7 @@ function fixture(cacheBytes = 8) {
         file: mock((_request: ViewerFileRequest) =>
             Promise.resolve(new Blob(['PDF'])),
         ),
+        prepareWriter: mock(() => {}),
         interrupt: mock(() => {}),
         close: mock(() => {}),
     }
@@ -116,6 +118,15 @@ describe('PDF viewer', () => {
         const idle = fixture()
         ;(idle.pdf as InternalViewerDocument)[retireDocument]!()
         expect(idle.renderer.close).toHaveBeenCalledTimes(1)
+    })
+
+    test('loads what saves annotations as long as it is open', () => {
+        const { pdf, renderer } = fixture()
+        const { [prepareWriter]: prepare } = pdf as InternalViewerDocument
+        prepare!()
+        pdf.close()
+        prepare!()
+        expect(renderer.prepareWriter).toHaveBeenCalledTimes(1)
     })
 
     test('cancels an active zoom, ignores its stale reply and keeps the new scale usable', async () => {

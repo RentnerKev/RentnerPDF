@@ -1,13 +1,22 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { BunPlugin } from 'bun'
 import { PDFDocument, rgb } from 'pdf-lib'
 import { rentnerPdfAdapter } from '../src/adapters/rentnerpdf.ts'
 import { loadAssets } from '../src/lib/assets.ts'
 import { scenarios } from '../src/scenarios/index.ts'
-import { editBundle, editVersions } from './edit-bundles.ts'
+import {
+    editBundle,
+    otherBundle,
+    otherViewers,
+    versions,
+    viewerBundle,
+    type PackageVersion,
+} from './bundles.ts'
 
 const output = resolve(import.meta.dir, '../results/viewer')
+// Chunk names hold a hash, so old ones would stay behind.
+await rm(output, { recursive: true, force: true })
 await mkdir(output, { recursive: true })
 // One React for every package. `react-dom/server` stays with the bundler,
 // which picks its browser build.
@@ -20,53 +29,51 @@ const sharedReact: BunPlugin = {
         )
     },
 }
-const result = await Bun.build({
-    entrypoints: ['rentner.tsx', 'react-pdf.tsx', 'pdfjs.ts'].map((name) =>
-        resolve(import.meta.dir, name),
-    ),
-    splitting: false,
-    target: 'browser',
-    format: 'esm',
-    minify: true,
-    define: { 'process.env.NODE_ENV': '"production"' },
-    outdir: output,
-    plugins: [sharedReact],
-})
-if (!result.success) throw new AggregateError(result.logs, 'Viewer bundles')
 
-// The edited document once per version, each with its own package.
-for (const version of editVersions) {
-    // eslint-disable-next-line no-await-in-loop -- one log at a time
-    const bundle = await Bun.build({
-        entrypoints: ['edit-page.tsx', 'edit-worker.ts'].map((name) =>
-            resolve(import.meta.dir, name),
-        ),
+/** Replaces the package of this checkout with the one of `version`. */
+const packageOf = ({ dist }: PackageVersion): BunPlugin => ({
+    name: 'package-version',
+    setup(build) {
+        build.onResolve({ filter: /^\.\.\/\.\.\/dist\// }, ({ path }) => ({
+            path: resolve(dist, path.slice('../../dist/'.length)),
+        }))
+    },
+})
+
+// Applications load the parts of a package that it imports on demand from
+// chunks of their own, so every page is built that way.
+async function bundle(
+    names: readonly string[],
+    outdir: string,
+    plugins: readonly BunPlugin[] = [],
+): Promise<void> {
+    const result = await Bun.build({
+        entrypoints: names.map((name) => resolve(import.meta.dir, name)),
         splitting: true,
         target: 'browser',
         format: 'esm',
         minify: true,
         define: { 'process.env.NODE_ENV': '"production"' },
-        outdir: editBundle(version),
-        plugins: [
-            sharedReact,
-            {
-                name: 'package-version',
-                setup(build) {
-                    build.onResolve(
-                        { filter: /^\.\.\/\.\.\/dist\// },
-                        ({ path }) => ({
-                            path: resolve(
-                                version.dist,
-                                path.slice('../../dist/'.length),
-                            ),
-                        }),
-                    )
-                },
-            },
-        ],
+        outdir,
+        plugins: [sharedReact, ...plugins],
     })
-    if (!bundle.success)
-        throw new AggregateError(bundle.logs, `Edit bundle: ${version.name}`)
+    if (!result.success)
+        throw new AggregateError(result.logs, `Bundle of ${names.join()}`)
+}
+for (const name of ['react-pdf', 'pdfjs'] as const)
+    // eslint-disable-next-line no-await-in-loop -- one log at a time
+    await bundle([otherViewers[name]], otherBundle(name))
+// The viewer and the edited document once per version.
+for (const version of versions) {
+    const plugins = [packageOf(version)]
+    // eslint-disable-next-line no-await-in-loop -- one log at a time
+    await bundle(['rentner.tsx'], viewerBundle(version), plugins)
+    // eslint-disable-next-line no-await-in-loop -- one log at a time
+    await bundle(
+        ['edit-page.tsx', 'edit-worker.ts'],
+        editBundle(version),
+        plugins,
+    )
 }
 
 const renderer = await rentnerPdfAdapter.setup(await loadAssets())

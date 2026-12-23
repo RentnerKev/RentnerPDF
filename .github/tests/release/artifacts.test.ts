@@ -11,8 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
     invoiceTarget,
-    layoutTarget,
-    viewerTarget,
+    viewerTargets,
     wasmTarget,
 } from '../../../scripts/engine-inputs.ts'
 import {
@@ -104,6 +103,8 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/wasm/pkg/rentnerpdf_viewer.js',
             'dist/wasm/pkg/rentnerpdf_viewer.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer_layout.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer_images.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer_writer.wasm',
             'dist/wasm/pkg/rentnerpdf_invoice.wasm',
         ]
         const contents = Object.fromEntries(
@@ -118,7 +119,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
                 '',
                 `| \`${target}\` | \`${profile}\` |`,
                 ...(target === wasmTarget
-                    ? [viewerTarget, layoutTarget, invoiceTarget].map(
+                    ? [...viewerTargets, invoiceTarget].map(
                           (variant) => `| \`${variant}\` | \`${profile}\` |`,
                       )
                     : []),
@@ -189,6 +190,8 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/wasm/pkg/rentnerpdf_viewer.js',
             'dist/wasm/pkg/rentnerpdf_viewer.wasm',
             'dist/wasm/pkg/rentnerpdf_viewer_layout.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer_images.wasm',
+            'dist/wasm/pkg/rentnerpdf_viewer_writer.wasm',
             'dist/wasm/pkg/rentnerpdf_invoice.wasm',
             thirdPartyNoticesFile,
         ]) {

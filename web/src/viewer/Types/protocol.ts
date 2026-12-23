@@ -48,7 +48,7 @@ export interface ViewerFileRequest {
 
 // Each worker owns a single document and processes one request at a time.
 export type ViewerRequest =
-    | { type: 'prepare'; layout?: boolean }
+    | { type: 'prepare'; layout?: boolean; writer?: boolean }
     | {
           type: 'open'
           source: ViewerInput
@@ -76,7 +76,13 @@ export type ViewerRequest =
           /** Validate the XML with the same module instead of reading it. */
           validate?: boolean
       }
-    | ({ type: 'fill' } & ViewerFileRequest & { values: PdfFormValues })
+    /**
+     * `pdf` is the complete file of the open document. `writer` is the
+     * module that writes changes, if the page has it.
+     */
+    | ({ type: 'fill'; pdf: Blob; writer?: object } & ViewerFileRequest & {
+              values: PdfFormValues
+          })
     | {
           type: 'render'
           index: number
@@ -89,6 +95,7 @@ export type ViewerRequest =
           source: ViewerInput
           annotations?: Blob
           parts?: ViewerFileParts
+          writer?: object
       }
     /**
      * The PDF of a layout without an open document, such as the view of

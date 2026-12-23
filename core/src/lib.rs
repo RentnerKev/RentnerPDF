@@ -11,10 +11,14 @@
 #![deny(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #![cfg_attr(
-    rentnerpdf_layout_viewer,
+    any(
+        rentnerpdf_layout_viewer,
+        rentnerpdf_host_images,
+        rentnerpdf_viewer_images
+    ),
     allow(
         dead_code,
-        reason = "the layout viewer omits PDF letterhead, markup, and tagging paths"
+        reason = "each module of the browser viewer omits paths that the others need"
     )
 )]
 

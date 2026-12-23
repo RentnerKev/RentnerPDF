@@ -1,64 +1,119 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const [enginePath, viewerPath, layoutPath] = process.argv.slice(2)
+const [engine, viewer, layout, images, writer] = process.argv
+    .slice(2)
+    .map((path) => new WebAssembly.Module(readFileSync(path)))
 assert.ok(
-    enginePath && viewerPath && layoutPath,
-    'Pass the engine, PDF and layout WASM files',
+    engine && viewer && layout && images && writer,
+    'Pass the engine and the PDF, layout, image and writer WASM files',
 )
-const engine = new WebAssembly.Module(readFileSync(enginePath))
-const viewer = new WebAssembly.Module(readFileSync(viewerPath))
-const layout = new WebAssembly.Module(readFileSync(layoutPath))
 
 // Each binary must export just its own entry points.
-const names = WebAssembly.Module.exports(engine).map(({ name }) => name)
-assert.ok(names.includes('rpdf_abi_version'))
-assert.ok(!names.some((name) => name.startsWith('rpdf_viewer_')))
-for (const module of [viewer, layout]) {
-    assert.deepEqual(WebAssembly.Module.imports(module), [])
-    const entries = WebAssembly.Module.exports(module).map(({ name }) => name)
-    assert.ok(
-        entries.every(
-            (name) =>
-                !name.startsWith('rpdf_') || name.startsWith('rpdf_viewer_'),
-        ),
-    )
-    assert.ok(entries.includes('rpdf_viewer_outline'))
-    assert.ok(entries.includes('rpdf_viewer_take_missing'))
-    for (const name of [
+const entries = (module: WebAssembly.Module): string[] =>
+    WebAssembly.Module.exports(module)
+        .map(({ name }) => name)
+        .filter((name) => name.startsWith('rpdf_'))
+        .toSorted()
+const own = (prefix: string, ...names: string[]): string[] =>
+    names.map((name) => prefix + name).toSorted()
+/** What the reader, the layout and the writer of the viewer share. */
+const shared = [
+    'abi_version',
+    'close',
+    'content_len',
+    'content_ptr',
+    'input',
+    'release_content',
+]
+const pages = [
+    ...shared,
+    'frame_height',
+    'frame_ptr',
+    'frame_width',
+    'outline',
+    'page_content',
+    'page_count',
+    'page_height',
+    'page_width',
+    'release_frame',
+    'render',
+    'take_missing',
+]
+assert.ok(entries(engine).includes('rpdf_abi_version'))
+assert.ok(!entries(engine).some((name) => name.startsWith('rpdf_viewer_')))
+assert.deepEqual(
+    entries(viewer),
+    own(
+        'rpdf_viewer_',
+        ...pages,
+        'image',
+        'invoice',
+        'is_encrypted',
+        'missing_fonts',
         'open',
         'password',
-        'is_encrypted',
-        'form_font',
-        'annotations',
-        'invoice',
-        'form_text',
-        'release_form',
         'render_transparent',
-        'fill',
-        'missing_fonts',
         'standard_font',
-    ]) {
-        assert.equal(entries.includes('rpdf_viewer_' + name), module === viewer)
-    }
-    for (const name of [
-        'open_layout',
+    ),
+)
+assert.deepEqual(
+    entries(layout),
+    own(
+        'rpdf_viewer_',
+        ...pages,
         'add_asset',
         'add_font',
         'add_font_fallback',
+        'open_layout',
         'shape',
-    ]) {
-        assert.equal(entries.includes('rpdf_viewer_' + name), module === layout)
-    }
+    ),
+)
+assert.deepEqual(
+    entries(writer),
+    own(
+        'rpdf_viewer_',
+        ...shared,
+        'annotations',
+        'fill',
+        'form_font',
+        'form_text',
+        'image',
+        'open',
+    ),
+)
+assert.deepEqual(
+    entries(images),
+    own('rpdf_images_', 'abi_version', 'decode', 'input', 'output', 'release'),
+)
+// The reader and the writer have JPEG 2000 and JBIG2 images decoded by the
+// image module, which their host connects.
+const imports = (module: WebAssembly.Module): string[] =>
+    WebAssembly.Module.imports(module).map(
+        ({ module: from, name, kind }) => `${kind} ${from}.${name}`,
+    )
+for (const module of [layout, images]) assert.deepEqual(imports(module), [])
+for (const module of [viewer, writer])
+    assert.deepEqual(imports(module), ['function images.decode'])
+let decodes = 0
+const host = { images: { decode: () => (decodes++, 0) } }
+
+for (const [module, name, expected] of [
+    [layout, 'rpdf_viewer_abi_version', 6],
+    [writer, 'rpdf_viewer_abi_version', 6],
+    [images, 'rpdf_images_abi_version', 1],
+] as const) {
+    const instance = new WebAssembly.Instance(module, host)
+    assert.equal((instance.exports[name] as () => number)(), expected)
 }
-const { exports } = new WebAssembly.Instance(viewer)
+const { exports } = new WebAssembly.Instance(viewer, host)
 function call(name: string, ...args: number[]): number {
     const operation = exports[`rpdf_viewer_${name}`]
     assert.equal(typeof operation, 'function')
     return (operation as (...args: number[]) => number)(...args)
 }
 
-assert.equal(call('abi_version'), 5)
+assert.equal(call('abi_version'), 6)
 const pdf = readFileSync('fixtures/pdf/letterhead.pdf')
 const pointer = call('input', pdf.length)
 assert.ok(pointer > 0)
@@ -106,3 +161,5 @@ call('release_content')
 assert.equal(call('content_ptr'), 0)
 call('close')
 assert.equal(call('page_count'), 0)
+// The letterhead has no image that another module decodes.
+assert.equal(decodes, 0)

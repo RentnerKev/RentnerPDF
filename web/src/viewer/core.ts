@@ -1,5 +1,6 @@
 // The canvas API can be used without installing React.
 export { openPdf, PdfPasswordError } from './client.ts'
+export { preloadPdfViewer } from './preload.ts'
 export type {
     OpenPdfOptions,
     PdfAnnotation,
@@ -24,5 +25,6 @@ export type {
     PdfDocumentSource,
     PdfSource,
     PdfViewerDocument,
+    PreloadPdfViewerOptions,
     RenderPageOptions,
 } from './Types/viewer.ts'

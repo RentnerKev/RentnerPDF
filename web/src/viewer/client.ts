@@ -9,8 +9,17 @@ import { toRentnerPdfError } from '../engine/errors.ts'
 import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.ts'
 import { fromWorkerError } from '../worker/protocol.ts'
 import { createDocument, type ViewerXmlFile } from './document.ts'
+import { takeWorker } from './preload.ts'
 import type { PdfRanges } from './ranges.ts'
 import { snapshot, type ViewerXmlInput } from './source.ts'
+import {
+    cachedModule,
+    createWorker,
+    keepModule,
+    mayCompile,
+    pageCompilation,
+    prepareEngine,
+} from './startup.ts'
 import type {
     ViewerFileRequest,
     ViewerInput,
@@ -30,78 +39,6 @@ import type {
 } from './Types/viewer.ts'
 import { isXmlSource } from './xml-source.ts'
 
-declare const Worker: new (
-    url: URL,
-    options: { type: 'module' },
-) => ViewerWorker
-declare const WebAssembly: { Module: new (bytes: Uint8Array) => object }
-
-// Bound the cache to one module per input kind. Each worker still owns
-// its own instance, document bytes and frames.
-type Cached = { base: string | undefined; module: object }
-const compiled: { pdf?: Cached; layout?: Cached } = {}
-
-function cachedModule(kind: keyof typeof compiled, base: string | undefined) {
-    const entry = compiled[kind]
-    return entry?.base === base ? entry?.module : undefined
-}
-
-// A page compiles the PDF engine while the worker script loads, instead of
-// after it, and sends the module with the open request. `null` marks a
-// page that cannot compile it: a failed download or a server without the
-// application/wasm type. Its worker compiles the engine and applies its own
-// checks and policy.
-const compiling = new Map<string | undefined, Promise<void> | null>()
-
-// A page under a policy without 'wasm-unsafe-eval' may not compile
-// WebAssembly, and Firefox cannot pass it a compiled module either: the reply
-// that carries one fails with `messageerror` (#392). Its workers compile
-// the engines. An empty module tells once whether the page may.
-let pageCompiles: boolean | undefined
-
-function mayCompile(): boolean {
-    try {
-        pageCompiles ??= !!new WebAssembly.Module(
-            Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0),
-        )
-    } catch {
-        pageCompiles = false
-    }
-    return pageCompiles
-}
-
-function viewerWasmUrl(base: string | undefined): URL {
-    if (base !== undefined)
-        return assetUrl('wasm/pkg/rentnerpdf_viewer.wasm', base)
-    return new URL('../wasm/pkg/rentnerpdf_viewer.wasm', import.meta.url)
-}
-
-function compileOnPage(base: string | undefined): boolean {
-    const page = globalThis as {
-        readonly document?: unknown
-        readonly WebAssembly?: {
-            compileStreaming?(source: unknown): Promise<object>
-        }
-    }
-    const entry = compiling.get(base)
-    if (
-        entry === null ||
-        page.document === undefined ||
-        !page.WebAssembly?.compileStreaming ||
-        !mayCompile()
-    )
-        return false
-    if (entry === undefined)
-        compiling.set(
-            base,
-            page.WebAssembly.compileStreaming(fetch(viewerWasmUrl(base))).then(
-                (module) => void (compiled.pdf = { base, module }),
-                () => void compiling.set(base, null),
-            ),
-        )
-    return true
-}
-
 /**
  * The invoice reader for the invoice tab: under `assetBaseUrl`, or the copy
  * that bundlers emit next to the viewer's files for this literal URL. The
@@ -111,19 +48,6 @@ function invoiceWasmUrl(base: string | undefined): URL {
     if (base !== undefined)
         return assetUrl('wasm/pkg/rentnerpdf_invoice.wasm', base)
     return new URL('../wasm/pkg/rentnerpdf_invoice.wasm', import.meta.url)
-}
-
-// Keep the literal Worker and URL together. Bundlers can then emit the
-// worker and follow its own WASM and font references, including hashed URLs.
-function createWorker(base: string | undefined): ViewerWorker {
-    if (base !== undefined)
-        return new Worker(assetUrl('wasm/pkg/rentnerpdf_viewer.js', base), {
-            type: 'module',
-        })
-    return new Worker(
-        new URL('../wasm/pkg/rentnerpdf_viewer.js', import.meta.url),
-        { type: 'module' },
-    )
 }
 
 function exportedPdf(reply: ViewerResponse): Blob {
@@ -193,7 +117,7 @@ class ViewerClient {
 
     #start(): ViewerWorker {
         if (this.#worker) return this.#worker
-        const worker = createWorker(this.#base)
+        const worker = takeWorker(this.#base) ?? createWorker(this.#base)
         this.#worker = worker
         worker.addEventListener('error', (event) => {
             event.preventDefault?.()
@@ -213,15 +137,7 @@ class ViewerClient {
 
     // Overlap worker startup and cold WASM/font loading with input preparation.
     prepare(kind: 'pdf' | 'layout' = 'pdf'): void {
-        const worker = this.#start()
-        if (cachedModule(kind, this.#base)) return
-        if (kind === 'pdf' && compileOnPage(this.#base)) return
-        worker.postMessage(
-            kind === 'layout'
-                ? { type: 'prepare', layout: true }
-                : { type: 'prepare' },
-            [],
-        )
+        prepareEngine(this.#start(), kind, this.#base)
     }
 
     async #load(id: number): Promise<ViewerInput> {
@@ -254,7 +170,7 @@ class ViewerClient {
         const worker = this.#start()
         const kind = 'pdf' in source ? 'pdf' : 'layout'
         try {
-            const pending = kind === 'pdf' && compiling.get(this.#base)
+            const pending = kind === 'pdf' && pageCompilation(this.#base)
             if (pending) {
                 await pending
                 this.#checkWorker(worker)
@@ -278,10 +194,7 @@ class ViewerClient {
                 )
                     throw new Error('Expected PDF viewer to open')
                 if (reply.cachedModule)
-                    compiled[kind] = {
-                        base: this.#base,
-                        module: reply.cachedModule,
-                    }
+                    keepModule(kind, this.#base, reply.cachedModule)
                 if (reply.type === 'locked')
                     throw new PdfPasswordError(password !== undefined)
                 if (reply.type === 'opened') break
@@ -362,7 +275,18 @@ class ViewerClient {
         const reply = await this.#run({ type: 'content', index })
         if (reply.type !== 'content')
             throw new Error('Expected PDF page content')
+        if (reply.content.fields?.some(({ readOnly }) => !readOnly))
+            this.prepareWriter()
         return reply.content
+    }
+
+    /**
+     * Loads the writer once there can be something to save. Its URL may stop
+     * working while somebody fills in a form: the token of a signed URL
+     * expires, or a new release of the app replaces the file.
+     */
+    prepareWriter(): void {
+        if (!this.encrypted) prepareEngine(this.#worker, 'writer', this.#base)
     }
 
     async outline(): Promise<readonly PdfOutlineItem[]> {
@@ -435,16 +359,21 @@ class ViewerClient {
                 )
         } else if (hasEdits)
             throw new Error('Cannot modify forms on a direct layout')
+        const writer = isChanged
+            ? cachedModule('writer', this.#base)
+            : undefined
         const reply = await this.#run(
             isChanged && 'pdf' in source
                 ? {
                       type: 'fill',
+                      pdf: source.pdf,
                       values: values ?? {},
                       fonts,
                       annotations,
                       parts,
+                      writer,
                   }
-                : { type: 'export', source, annotations, parts },
+                : { type: 'export', source, annotations, parts, writer },
             partial,
         )
         return exportedPdf(reply)

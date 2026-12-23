@@ -9,6 +9,7 @@ import type {
     ViewerResponse,
 } from '../../viewer/Types/protocol.ts'
 import { fixture, notoSans } from '../fixtures.ts'
+import { imageFile, jbig2Dots, maskFile, shownImages } from './image-file.ts'
 
 interface Scope {
     addEventListener: unknown
@@ -70,6 +71,11 @@ const openFile = (
         ...options,
     })
 
+const form = new Blob([new Uint8Array(fixture('pdf/viewer-form.pdf'))])
+
+const fill = (values: Record<string, string>) =>
+    send({ type: 'fill', pdf: form, values })
+
 const failure = (message: string, code?: string) => ({
     type: 'failed',
     error: code === undefined ? { message } : { rentnerpdf: { code, message } },
@@ -113,7 +119,7 @@ describe('viewer worker messages', () => {
         for (const request of [
             { type: 'outline' },
             { type: 'content', index: 0 },
-            { type: 'fill', values: {} },
+            { type: 'fill', pdf: form, values: {} },
             { type: 'export', source: { layout: layout({}, 'Text') } },
             { type: 'render', index: 0, scale: 1 },
         ] as const)
@@ -212,50 +218,6 @@ describe('viewer worker messages', () => {
         ).toMatchObject(failure('PDF password is too long'))
     })
 
-    test('writes form values into a copy of the PDF', async () => {
-        await openFile(fixture('pdf/viewer-form.pdf'))
-        const page = await send({ type: 'content', index: 0 })
-        if (page.type !== 'content') throw new Error('no content')
-        const field = page.content.fields?.find(
-            ({ type, readOnly }) => type === 'text' && !readOnly,
-        )
-        if (field === undefined) throw new Error('no text field')
-        const filled = await send({
-            type: 'fill',
-            values: { [field.name]: 'Filled' },
-        })
-        if (filled.type !== 'exported') throw new Error('not exported')
-        expect(filled.pdf.type).toBe('application/pdf')
-
-        await openFile(await filled.pdf.bytes())
-        const reopened = await send({ type: 'content', index: 0 })
-        if (reopened.type !== 'content') throw new Error('no content')
-        expect(
-            reopened.content.fields?.find(({ name }) => name === field.name),
-        ).toMatchObject({ value: 'Filled' })
-    })
-
-    test('limits the size of form values', async () => {
-        await openFile(fixture('pdf/viewer-form.pdf'))
-        const limit = failure('PDF form edit limit exceeded', 'LIMIT_EXCEEDED')
-        expect(
-            await send({ type: 'fill', values: { name: 'x'.repeat(65_537) } }),
-        ).toMatchObject(limit)
-        const many = Object.fromEntries(
-            Array.from({ length: 20 }, (_, index) => [
-                `field ${index}`,
-                'x'.repeat(60_000),
-            ]),
-        )
-        expect(await send({ type: 'fill', values: many })).toMatchObject(limit)
-        expect(
-            await send({
-                type: 'fill',
-                values: { name: 1 } as unknown as Record<string, string>,
-            }),
-        ).toMatchObject(failure('Expected a PDF form string'))
-    })
-
     test('lays out a document with the given fonts', async () => {
         const opened = await send({
             type: 'open',
@@ -281,9 +243,6 @@ describe('viewer worker messages', () => {
         if (read.type !== 'content') throw new Error('no content')
         expect(read.content.text.map(({ text }) => text).join('')).toBe(
             'Second page',
-        )
-        expect(await send({ type: 'fill', values: {} })).toMatchObject(
-            failure('Cannot fill a direct layout'),
         )
     })
 
@@ -421,16 +380,135 @@ describe('the files next to the worker', () => {
         expect(opened.cachedModule).toBeInstanceOf(WebAssembly.Module)
     })
 
+    test('write form values into a copy of the PDF', async () => {
+        await openFile(fixture('pdf/viewer-form.pdf'))
+        const page = await send({ type: 'content', index: 0 })
+        if (page.type !== 'content') throw new Error('no content')
+        const field = page.content.fields?.find(
+            ({ type, readOnly }) => type === 'text' && !readOnly,
+        )
+        if (field === undefined) throw new Error('no text field')
+        const request: ViewerRequest = {
+            type: 'fill',
+            pdf: form,
+            values: { [field.name]: 'Filled' },
+        }
+        await offline(async () => {
+            expect(await send(request)).toMatchObject(
+                failure('offline: wasm/pkg/rentnerpdf_viewer_writer.wasm'),
+            )
+        })
+        // The page can have the module already.
+        const writer = compiled('rentnerpdf_viewer_writer.wasm')
+        await offline(async () => {
+            expect(await send({ ...request, writer })).toMatchObject({
+                type: 'exported',
+            })
+        })
+        expect(await send({ ...request, writer: {} })).toMatchObject(
+            failure('Invalid cached PDF viewer module'),
+        )
+        // Or it asks the worker to load it before there is something to save.
+        deliver({ data: { type: 'prepare', writer: true } })
+        await Bun.sleep(0)
+        let filled: ViewerResponse | undefined
+        await offline(async () => {
+            filled = await send(request)
+        })
+        if (filled?.type !== 'exported') throw new Error('not exported')
+        expect(filled.pdf.type).toBe('application/pdf')
+        // The document on screen keeps its values.
+        expect(await send({ type: 'content', index: 0 })).toEqual(page)
+
+        await openFile(await filled.pdf.bytes())
+        const reopened = await send({ type: 'content', index: 0 })
+        if (reopened.type !== 'content') throw new Error('no content')
+        expect(
+            reopened.content.fields?.find(({ name }) => name === field.name),
+        ).toMatchObject({ value: 'Filled' })
+    })
+
+    test('limit the size of form values', async () => {
+        await openFile(fixture('pdf/viewer-form.pdf'))
+        const limit = failure('PDF form edit limit exceeded', 'LIMIT_EXCEEDED')
+        expect(await fill({ name: 'x'.repeat(65_537) })).toMatchObject(limit)
+        const many = Object.fromEntries(
+            Array.from({ length: 20 }, (_, index) => [
+                `field ${index}`,
+                'x'.repeat(60_000),
+            ]),
+        )
+        expect(await fill(many)).toMatchObject(limit)
+        expect(
+            await fill({ name: 1 } as unknown as Record<string, string>),
+        ).toMatchObject(failure('Expected a PDF form string'))
+    })
+
+    // Before the next test, which loads the decoders for good.
+    test('leave no frame in memory when a mask cannot be decoded', async () => {
+        // The exports of the reader that this test opens.
+        const { Instance } = WebAssembly
+        let reader: Record<string, () => number> = {}
+        WebAssembly.Instance = class extends Instance {
+            constructor(...options: ConstructorParameters<typeof Instance>) {
+                super(...options)
+                reader = this.exports as typeof reader
+            }
+        }
+        try {
+            await openFile(maskFile(), {
+                cachedModule: compiled('rentnerpdf_viewer.wasm'),
+            })
+        } finally {
+            WebAssembly.Instance = Instance
+        }
+        await offline(async () => {
+            expect(
+                await send({ type: 'render', index: 0, scale: 1 }),
+            ).toMatchObject({
+                type: 'failed',
+                error: { rentnerpdf: { code: 'INCOMPLETE_RENDER' } },
+            })
+        })
+        expect(reader.rpdf_viewer_frame_ptr?.()).toBe(0)
+    })
+
+    test('decode the JPEG 2000 and JBIG2 images of a page', async () => {
+        await openFile(imageFile())
+        const render = { type: 'render', index: 0, scale: 1 } as const
+        await offline(async () => {
+            // A scan must not look like an empty page.
+            expect(await send(render)).toMatchObject({
+                type: 'failed',
+                error: {
+                    rentnerpdf: {
+                        code: 'INCOMPLETE_RENDER',
+                        message: expect.stringMatching(
+                            /^Cannot load \S+\/rentnerpdf_viewer_images\.wasm, .*offline/,
+                        ),
+                    },
+                },
+            })
+        })
+        const drawn = await send(render)
+        if (drawn.type !== 'rendered') throw new Error('not rendered')
+        const images = { gray: 128, dots: jbig2Dots }
+        expect(shownImages(drawn.frame)).toEqual(images)
+        await offline(async () => {
+            const again = await send(render)
+            if (again.type !== 'rendered') throw new Error('not rendered')
+            expect(shownImages(again.frame)).toEqual(images)
+        })
+    })
+
     test('have the glyphs that a form lacks', async () => {
         await openOwn(pdfFile('pdf/viewer-form.pdf'))
-        const fill = (notes: string) =>
-            send({ type: 'fill', values: { notes } })
         await offline(async () => {
-            expect(await fill('Žluťoučký kůň')).toMatchObject({
+            expect(await fill({ notes: 'Žluťoučký kůň' })).toMatchObject({
                 type: 'failed',
             })
         })
-        const filled = await fill('Žluťoučký kůň')
+        const filled = await fill({ notes: 'Žluťoučký kůň' })
         if (filled.type !== 'exported') throw new Error('not exported')
         await openOwn({ type: 'open', source: { pdf: filled.pdf } })
         const read = await send({ type: 'content', index: 0 })
@@ -438,7 +516,7 @@ describe('the files next to the worker', () => {
         expect(read.content.fields).toMatchObject([
             { name: 'notes', value: 'Žluťoučký kůň' },
         ])
-        expect(await fill('漢字')).toMatchObject({
+        expect(await fill({ notes: '漢字' })).toMatchObject({
             type: 'failed',
             error: {
                 rentnerpdf: {

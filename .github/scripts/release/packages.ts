@@ -1,9 +1,11 @@
 import { isRecord } from '../lib/runtime.ts'
 import { basename } from 'node:path'
 import {
+    imagesBinary,
     invoiceBinary,
     layoutBinary,
     viewerBinary,
+    writerBinary,
 } from '../../../scripts/engine-inputs.ts'
 import type {
     NpmPackOutput,
@@ -68,6 +70,8 @@ export const viewerWasmFiles = [
     'rentnerpdf_viewer.js',
     viewerBinary,
     layoutBinary,
+    imagesBinary,
+    writerBinary,
 ] as const
 /** The invoice module of `readXmlInvoice()` and `validateXmlInvoice()`, loaded on first use. */
 export const invoiceWasmFiles = [invoiceBinary] as const

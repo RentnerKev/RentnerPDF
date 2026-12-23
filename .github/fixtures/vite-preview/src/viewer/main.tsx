@@ -1,5 +1,9 @@
 import { PdfPreview } from '@rentnerkev/pdf/react'
-import PdfViewer, { openPdf, viewerGerman } from '@rentnerkev/pdf/viewer'
+import PdfViewer, {
+    openPdf,
+    preloadPdfViewer,
+    viewerGerman,
+} from '@rentnerkev/pdf/viewer'
 import { createRoot } from 'react-dom/client'
 import { pdfEngine } from '../pdf/engine.ts'
 import { ControlledViewer } from './Components/ControlledViewer.tsx'
@@ -23,6 +27,7 @@ const language = query.get('language') === 'de' ? viewerGerman : undefined
 declare global {
     interface Window {
         openViewerCore: typeof openPdf
+        preloadPdfViewer: typeof preloadPdfViewer
         viewerProgress?: { loaded: number; total?: number }
         viewerChanges?: Readonly<Record<string, string>>
         hasRevision: (canvas: HTMLCanvasElement, revision: number) => boolean
@@ -35,6 +40,7 @@ declare global {
 }
 
 window.openViewerCore = openPdf
+window.preloadPdfViewer = preloadPdfViewer
 window.containsInvoiceColor = containsColor
 window.createViewerBytes = async (revision) =>
     (await pdfEngine()).render(viewerInvoice(false, revision))

@@ -52,6 +52,13 @@ test('guard pages load their script and each case names its error', () => {
     }
 })
 
+const viewerModules = [
+    'rentnerpdf_viewer-test.wasm',
+    'rentnerpdf_viewer_layout-test.wasm',
+    'rentnerpdf_viewer_images-test.wasm',
+    'rentnerpdf_viewer_writer-test.wasm',
+]
+
 /** A build output with the given scripts and engine files. */
 const build = (
     scripts: Record<string, string>,
@@ -70,16 +77,20 @@ const build = (
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
             'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
+            'rentnerpdf/wasm/pkg/rentnerpdf_viewer_images.wasm',
+            'rentnerpdf/wasm/pkg/rentnerpdf_viewer_writer.wasm',
             'rentnerpdf/wasm/pkg/rentnerpdf_invoice.wasm',
             'rentnerpdf/fonts/NotoSans-Regular.ttf',
-            'assets/rentnerpdf_viewer-test.wasm',
-            'assets/rentnerpdf_viewer_layout-test.wasm',
+            ...viewerModules.map((name) => `assets/${name}`),
             'assets/rentnerpdf_invoice-test.wasm',
         ])
             writeFileSync(join(dist, path), '')
         writeFileSync(
             join(dist, 'assets/rentnerpdf_viewer-worker.js'),
-            'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_viewer-test.wasm; /assets/rentnerpdf_viewer_layout-test.wasm; /assets/rentnerpdf_invoice-test.wasm',
+            [
+                'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_invoice-test.wasm',
+                ...viewerModules,
+            ].join('; /assets/'),
         )
     }
     return {
@@ -97,13 +108,18 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
     })
     try {
         expect(() => checkBuild(output.dist)).not.toThrow()
-        const pdfEngine = join(
-            output.dist,
-            'assets/rentnerpdf_viewer-test.wasm',
-        )
-        writeFileSync(pdfEngine, new Uint8Array(2 * 1024 * 1024 + 1))
-        expect(() => checkBuild(output.dist)).toThrow('2 MiB WASM budget')
-        writeFileSync(pdfEngine, '')
+        for (const [name, budget] of [
+            ['rentnerpdf_viewer', 1408],
+            ['rentnerpdf_viewer_images', 640],
+            ['rentnerpdf_viewer_writer', 1088],
+        ] as const) {
+            const module = join(output.dist, `assets/${name}-test.wasm`)
+            writeFileSync(module, new Uint8Array(budget * 1024 + 1))
+            expect(() => checkBuild(output.dist)).toThrow(
+                `${name}.wasm exceeds its ${budget} KiB WASM budget`,
+            )
+            writeFileSync(module, '')
+        }
         const invoiceReader = join(
             output.dist,
             'assets/rentnerpdf_invoice-test.wasm',
@@ -119,7 +135,7 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
         // The worker reads invoice XML for pages that cannot.
         writeFileSync(
             worker,
-            'rpdf_viewer_open; /assets/rentnerpdf_viewer-test.wasm; /assets/rentnerpdf_viewer_layout-test.wasm',
+            ['rpdf_viewer_open', ...viewerModules].join('; /assets/'),
         )
         expect(() => checkBuild(output.dist)).toThrow(
             'does not use the bundled WASM',
@@ -128,8 +144,13 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
         expect(() => checkBuild(output.dist)).toThrow(
             'does not use the bundled WASM',
         )
-        rmSync(join(output.dist, 'assets/rentnerpdf_viewer-test.wasm'))
-        expect(() => checkBuild(output.dist)).toThrow('bundled viewer worker')
+        for (const name of viewerModules) {
+            rmSync(join(output.dist, 'assets', name))
+            expect(() => checkBuild(output.dist)).toThrow(
+                'bundled viewer worker',
+            )
+            writeFileSync(join(output.dist, 'assets', name), '')
+        }
     } finally {
         output.remove()
     }
