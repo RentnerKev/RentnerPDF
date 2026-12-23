@@ -21,6 +21,16 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 | 500-page statement, 24,000 rows with running totals | 252.1 ms, 325.7 MiB      | 258.6 ms, 311.0 MiB      | +2.6%  | Not supported           | Not supported           |
 | 100-page text report                                | 30.3 ms, 180.0 MiB       | 30.7 ms, 181.4 MiB       | +1.5%  | 760.1 ms, 565.5 MiB     | 3217.4 ms, 1.02 GiB     |
 
+### PDF viewers
+
+| First visible page · median / p90 | RentnerPDF   | Chromium iframe | React-PDF 11.1.0 | PDF.js 6.5.438 |
+| --------------------------------- | ------------ | --------------- | ---------------- | -------------- |
+| 1-page invoice                    | 147 / 168 ms | 224 / 254 ms    | 213 / 226 ms     | 173 / 185 ms   |
+| 100-page text report              | 173 / 191 ms | 328 / 345 ms    | 209 / 227 ms     | 180 / 187 ms   |
+| 500-page statement                | 193 / 203 ms | 345 / 367 ms    | 226 / 238 ms     | 190 / 200 ms   |
+
+Chromium 159 · 12 fresh browser contexts per cell · Includes viewer startup and PDF transfer over localhost.
+
 [Generation results](docs/benchmarks.md) · [Viewer results](docs/benchmarks.md#pdf-viewers)
 
 ## Quick start

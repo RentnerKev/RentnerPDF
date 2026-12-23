@@ -475,7 +475,7 @@ export const publishedReport = (
         'Warm timings measure repeated renders in one process. When a scenario has no throughput batch, its rate is calculated from the warm median. Cold timings include starting a fresh process, loading the engine and rendering once. Peak RSS is the highest resident memory reported by the process. Timings on shared runners can vary between runs.',
         '',
         ...sections,
-        ...(viewer ? [viewer, ''] : []),
+        ...(viewer ? [viewer.report, ''] : []),
         ...projectionSection,
         '## Measurement environments',
         '',

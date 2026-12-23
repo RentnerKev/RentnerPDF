@@ -133,6 +133,7 @@ export const performanceSection = (
             rows,
         ),
         '',
+        ...(viewer ? [viewer.readme, ''] : []),
         [
             `[Generation results](${options.report})`,
             ...(viewer

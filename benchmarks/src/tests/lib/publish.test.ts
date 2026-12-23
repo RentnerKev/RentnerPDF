@@ -887,7 +887,7 @@ describe('release benchmark publication', () => {
         expect(report).toContain(v132Readme.note)
     })
 
-    test('shows the viewer tables of the run in the report and links them in the README', () => {
+    test('shows three documents of the viewers in the README and every table in the report', () => {
         const paired = compareReleases([
             withReferences('s8', 's12', 's3', 's13'),
         ])
@@ -898,17 +898,19 @@ describe('release benchmark publication', () => {
         }
         const report = publishedReport(comparison, options)
         expect(report).toContain('\n## PDF viewers\n')
-        expect(report).toContain('| First visible page')
+        expect(report).toContain('| 1-page invoice, 10 Mbit/s |')
         expect(report).toContain('| Drawing a page')
         const section = performanceSection(comparison, options)
         expect(section).toContain(
             '[Viewer results](docs/benchmarks.md#pdf-viewers)',
         )
-        expect(section).not.toContain('First visible page')
+        expect(section).toContain('\n### PDF viewers\n')
+        expect(section).toContain('| 500-page statement |')
+        expect(section).not.toContain('10 Mbit/s')
         expect(section).not.toContain('Drawing a page')
         // Samples of another run are not published.
         expect(publishedReport(paired, options)).not.toContain('PDF viewers')
-        expect(performanceSection(paired, options)).not.toContain('Viewer')
+        expect(performanceSection(paired, options)).not.toContain('viewers')
     })
 
     test('requires reference versions, runner, candidate commit, complete Node.js rows and valid gates', () => {
