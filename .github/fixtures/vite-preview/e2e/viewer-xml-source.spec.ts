@@ -203,6 +203,10 @@ test('recognizes XML from a URL by its content and names the saved file', async 
             contentType: 'application/octet-stream',
         }),
     )
+    // The engine starts before the response tells what the file is.
+    await page.route(pdfReader, () => {})
+    const stopped: string[] = []
+    page.on('requestfailed', (request) => stopped.push(request.url()))
     await openSources(page, '&fileName=RE-2026-0101')
     const loaded = watch(page)
     await page.evaluate(() => window.openViewerSource('/api/invoices/101'))
@@ -213,7 +217,8 @@ test('recognizes XML from a URL by its content and names the saved file', async 
     ])
     expect(file.suggestedFilename()).toBe('RE-2026-0101.xml')
     expect(loaded.workers).toEqual([])
-    expect(loaded.engine()).toEqual([])
+    expect(loaded.engine()).toHaveLength(1)
+    expect(stopped).toEqual([expect.stringMatching(pdfReader)])
 })
 
 /** Saves the report of the validation: its name and its JSON. */
