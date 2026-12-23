@@ -53,7 +53,7 @@ export function viewerButtons(
         shortcut: string,
         disabled: boolean,
         onClick: () => void,
-        text: string,
+        content: string | ReactElement,
         compact = false,
         expanded?: boolean,
         // The texts of a button that does something else at the moment.
@@ -74,9 +74,9 @@ export function viewerButtons(
                 onClick={onClick}
             >
                 {icons?.[action] ??
-                    (compact
-                        ? text
-                        : part.text(`${key as LabelledButton}Text`, text))}
+                    (typeof content === 'string'
+                        ? part.text(`${key as LabelledButton}Text`, content)
+                        : content)}
             </button>,
             nativeTitle,
         )

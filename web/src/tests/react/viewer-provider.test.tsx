@@ -65,13 +65,15 @@ test('customizes toolbar contents per viewer while preserving accessible control
     expect(customized).toContain('>Print</button>')
     expect(customized).toContain('aria-label="Page layout">Two-page spread')
     expect(customized).toContain('aria-label="Theme">Light')
-    expect(customized).not.toContain('<select')
+    expect(customized).not.toContain('role="combobox"')
 
     const standard = renderToStaticMarkup(<PdfViewer source="/default.pdf" />)
     expect(standard).toContain('>Search</button>')
-    expect(standard.match(/<select /g)).toHaveLength(2)
-    expect(standard).toContain('value="single" selected="">Single page')
-    expect(standard).toContain('value="auto" selected="">Auto')
+    expect(standard.match(/role="combobox"/g)).toHaveLength(2)
+    expect(standard).toMatch(/aria-label="Page layout"[^>]*>Single page</)
+    expect(standard).toMatch(/aria-label="Theme"[^>]*>Auto</)
+    // No menu before someone opens it.
+    expect(standard).not.toContain('role="listbox"')
 })
 
 test('inherits viewer appearance across entries and overrides only defined slots', () => {

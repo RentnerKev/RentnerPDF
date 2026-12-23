@@ -2,6 +2,7 @@
 import { memo, useEffect, type ReactElement } from 'react'
 import type { ViewerSearchBarProps } from './Types/viewer.ts'
 import { isComposing, targetValue } from './viewer-commands.ts'
+import { ViewerIcon } from './viewer-icon.tsx'
 import { viewerButtons } from './viewer-tooltip.tsx'
 
 export const ViewerSearchBar = memo(function ViewerSearchBar({
@@ -50,7 +51,7 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
                     'Shift+F3',
                     empty,
                     search.previous,
-                    '↑',
+                    <ViewerIcon name="arrowUp" />,
                 )}
                 {button(
                     'nextMatchButton',
@@ -58,7 +59,7 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
                     'F3',
                     empty,
                     search.next,
-                    '↓',
+                    <ViewerIcon name="arrowDown" />,
                 )}
                 {button(
                     'closeSearchButton',
@@ -66,7 +67,7 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
                     'Escape',
                     false,
                     search.close,
-                    '×',
+                    <ViewerIcon name="close" />,
                 )}
             </div>
         </div>

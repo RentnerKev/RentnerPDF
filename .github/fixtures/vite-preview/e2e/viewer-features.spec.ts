@@ -7,6 +7,7 @@ import {
     download,
     ownedPage,
     pdfFromObjects,
+    pick,
     pixelForPixel,
     protectedPage,
     stream,
@@ -97,12 +98,12 @@ test('loads virtual thumbnails, follows bookmarks and preserves pages in a dark 
     await button(page, 'Second chapter').click()
     await expect(page.getByLabel('Page number')).toHaveValue('2')
     await button(page, 'Toggle sidebar').click()
-    await page.getByLabel('Theme', { exact: true }).selectOption('dark')
+    await pick(page, 'Theme', 'Dark')
     await expect(page.getByLabel('PDF viewer')).toHaveAttribute(
         'data-pdf-theme',
         'dark',
     )
-    await page.getByLabel('Page layout').selectOption('spread')
+    await pick(page, 'Page layout', 'Two-page spread')
     await expect(canvas(page, 1)).toBeInViewport()
     await expect(canvas(page, 2)).toBeInViewport()
     const first = await canvas(page, 1).boundingBox()
@@ -143,7 +144,7 @@ test('reveals spread pages when navigation starts with only an edge visible', as
     await expect(page.getByLabel('Zoom level')).toHaveText('100%')
     await button(page, 'Zoom in').click()
     await button(page, 'Zoom out').click()
-    await page.getByLabel('Page layout').selectOption('spread')
+    await pick(page, 'Page layout', 'Two-page spread')
     await expect(page.getByLabel('Zoom level')).toHaveText('100%')
     await pane.evaluate((element) => {
         element.scrollLeft = 0
@@ -231,7 +232,7 @@ test('keeps both spread pages mounted when a bookmark cannot scroll them', async
     page,
 }) => {
     await choose(page, sample(0, true))
-    await page.getByLabel('Page layout').selectOption('spread')
+    await pick(page, 'Page layout', 'Two-page spread')
     await button(page, 'Toggle sidebar').click()
     await button(page, 'Outline').click()
     const pane = page.getByRole('region', { name: 'PDF pages' })

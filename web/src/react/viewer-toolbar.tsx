@@ -4,8 +4,9 @@ import type {
     PdfViewerToolbarSelectProps,
     ViewerToolbarProps,
 } from './Types/viewer.ts'
-import { targetValue } from './viewer-commands.ts'
-import { viewerButtons, withTooltip } from './viewer-tooltip.tsx'
+import { ViewerIcon } from './viewer-icon.tsx'
+import { ViewerSelect } from './viewer-select.tsx'
+import { viewerButtons } from './viewer-tooltip.tsx'
 
 export const ViewerToolbar = memo(function ViewerToolbar({
     state,
@@ -45,24 +46,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
         Select ? (
             <Select {...props} />
         ) : (
-            withTooltip(
-                part,
-                <select
-                    form=""
-                    aria-label={props.label}
-                    {...part('input', props.part)}
-                    value={props.value}
-                    onChange={(event) =>
-                        props.onValueChange(targetValue(event))
-                    }
-                >
-                    {props.options.map(({ value, label }) => (
-                        <option key={value} value={value}>
-                            {label}
-                        </option>
-                    ))}
-                </select>,
-            )
+            <ViewerSelect part={part} select={props} />
         )
     const toolButtons = [
         toolbar.sidebar &&
@@ -150,7 +134,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                         'PageUp',
                         !state.canGoBack,
                         handler.handlePreviousPage,
-                        '‹',
+                        <ViewerIcon name="left" />,
                         true,
                     )}
                     <input
@@ -175,7 +159,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                         'PageDown',
                         !state.canGoForward,
                         handler.handleNextPage,
-                        '›',
+                        <ViewerIcon name="right" />,
                         true,
                     )}
                 </div>
@@ -192,7 +176,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                         '-',
                         !state.canZoomOut,
                         handler.handleZoomOut,
-                        '−',
+                        <ViewerIcon name="minus" />,
                         true,
                     )}
                     <output
@@ -207,7 +191,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                         '=',
                         !state.canZoomIn,
                         handler.handleZoomIn,
-                        '+',
+                        <ViewerIcon name="plus" />,
                         true,
                     )}
                 </div>

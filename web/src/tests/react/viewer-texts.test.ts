@@ -76,7 +76,7 @@ const allowed = new Set([
     '{}px auto',
 ])
 const keys =
-    /^(?:(?:(?:Alt|Control|Meta|Shift)\+)?(?:\w|F3|Delete|Enter|Escape|Arrow\w+|Page(?:Up|Down))(?: |$))+$/
+    /^(?:(?:(?:Alt|Control|Meta|Shift)\+)?(?:\w|F3|Delete|Enter|Escape|Home|End|Tab|Arrow\w+|Page(?:Up|Down))(?: |$))+$/
 
 /** Whether a string of the code reads like a text for people. */
 const readsLikeText = (text: string) =>

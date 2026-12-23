@@ -14,6 +14,8 @@ const classes = {
     root: 'fixture-root fixture-rounded',
     toolbar: 'fixture-toolbar',
     button: 'fixture-button',
+    selectMenu: 'fixture-menu',
+    selectOption: 'fixture-option',
     searchInput: 'fixture-search',
     viewport: 'fixture-viewport',
     page: 'fixture-page',

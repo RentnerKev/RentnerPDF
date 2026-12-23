@@ -165,6 +165,18 @@ export async function withViewer(
     })
 }
 
+/** Picks an option from a select of the toolbar. */
+export async function pick(select: HostElement, option: string): Promise<void> {
+    await fire(select, 'click', { detail: 1 })
+    const found = select
+        .parentNode!.findAll(
+            (element) => element.getAttribute('role') === 'option',
+        )
+        .find(({ textContent }) => textContent === option)
+    if (found === undefined) throw new Error(`No option "${option}"`)
+    await fire(found, 'click', { detail: 1 })
+}
+
 export const byTag = (element: HostElement, tag: string) =>
     element.findAll(({ tagName }) => tagName === tag)
 export const byText = (element: HostElement, text: string) => {

@@ -140,8 +140,11 @@ export type PdfViewerPart =
     | 'printButton'
     | 'fullscreenButton'
     | 'sidebarButton'
+    | 'select'
     | 'pageModeSelect'
     | 'themeSelect'
+    | 'selectMenu'
+    | 'selectOption'
     | 'searchBar'
     | 'searchInput'
     | 'searchStatus'
@@ -327,7 +330,11 @@ export interface PdfViewerProps extends PdfViewerAppearance {
     readonly toolbar?: boolean | PdfViewerToolbarOptions
     /** Omitted icons keep the built-in button contents. */
     readonly toolbarIcons?: PdfViewerToolbarIcons
-    /** Optional replacement for the native page layout and theme selects. */
+    /**
+     * Optional replacement for the page layout and theme selects. Their
+     * built-in menu takes `classNames` for `select`, `selectMenu` and
+     * `selectOption`.
+     */
     readonly toolbarSelect?: ComponentType<PdfViewerToolbarSelectProps>
     /** Optional tooltip for built-in controls and external PDF links. */
     readonly tooltip?: ComponentType<PdfViewerTooltipProps>
@@ -588,6 +595,11 @@ export interface ViewerToolbarProps {
         | 'handlePageMode'
         | 'handleTheme'
     >
+}
+
+export interface ViewerSelectProps {
+    readonly part: ViewerPart
+    readonly select: PdfViewerToolbarSelectProps
 }
 
 export interface ViewerSearchBarProps {

@@ -46,8 +46,10 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // them at once: +2,489 B for openPdf, 50,860 bytes, and +2,518 B for PdfViewer,
 // 130,849 bytes. PdfViewer starts the engine with its first render and stops
 // it if the file is XML: +467 B, 131,316 bytes.
+// The buttons draw their icons, and the selects of the toolbar have a menu
+// that an application can style: +4,744 B, 136,060 bytes.
 const viewerCoreBudget = 50 * 1024
-const viewerBudget = 128 * 1024 + 512
+const viewerBudget = 133 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -57,8 +59,9 @@ const viewerBudget = 128 * 1024 + 512
 // 1.3.3: the shared parts have the keys of their texts, and the shared code
 // for the language merges it and checks its tag (#426): +1,452 B, 93,887
 // bytes. The documents and comments it shares with the viewer announce changes
-// to save: +226 B, 94,113 bytes.
-const livePreviewBudget = 92 * 1024 + 256
+// to save: +226 B, 94,113 bytes. The shared styles have those of the selects:
+// +1,202 B, 95,315 bytes.
+const livePreviewBudget = 93 * 1024 + 256
 
 const selections = [
     {

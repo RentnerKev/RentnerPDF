@@ -12,6 +12,7 @@ import type {
     ViewerRotation,
     ViewerSidebarProps,
 } from './Types/viewer.ts'
+import { ViewerIcon } from './viewer-icon.tsx'
 import { thumbnailRowHeight } from './viewer-layout.ts'
 import type { ViewerPart } from './viewer-styles.ts'
 import {
@@ -114,7 +115,7 @@ function OutlineEntry({
                         {...part('button', 'outlineDisclosure')}
                         onClick={() => setExpanded(!expanded)}
                     >
-                        {expanded ? '▾' : '▸'}
+                        <ViewerIcon name={expanded ? 'down' : 'right'} />
                     </button>
                 )}
                 {page === undefined ? (

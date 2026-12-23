@@ -27,6 +27,15 @@ class HostDocument extends EventTarget {
     }
 }
 
+/** The styles that React sets, custom properties among them. */
+class HostStyle {
+    [name: string]: unknown
+
+    setProperty(name: string, value: string): void {
+        this[name] = value
+    }
+}
+
 class HostText {
     readonly nodeType = 3
     parentNode: HostElement | null = null
@@ -62,7 +71,7 @@ export class HostElement extends EventTarget {
     readonly frames: { readonly width: number; readonly height: number }[] = []
     /** What a live preview has drawn on a canvas. */
     readonly drawing = new FakeCanvas()
-    readonly style: Record<string, unknown> = {}
+    readonly style: Record<string, unknown> = new HostStyle()
     #value: string | undefined
     readonly #attributes = new Map<string, string>()
 
