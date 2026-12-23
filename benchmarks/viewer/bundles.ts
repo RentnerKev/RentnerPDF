@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 /** A build of the package that the measurements run. */
@@ -40,11 +40,18 @@ export const editBundle = ({ name }: PackageVersion): string =>
 export const viewerBundle = ({ name }: PackageVersion): string =>
     resolve(output, name, 'viewer')
 
-/** The viewers of other packages; each page is a bundle of its own. */
-export const otherViewers = {
-    'react-pdf': 'react-pdf.tsx',
-    pdfjs: 'pdfjs.ts',
-} as const
+/** The viewers of other packages; each has a folder of its own. */
+export type OtherViewer = 'react-pdf' | 'pdfjs'
 
-export const otherBundle = (name: keyof typeof otherViewers): string =>
-    resolve(output, name)
+export const otherBundle = (name: OtherViewer): string => resolve(output, name)
+
+/** Lists the scripts that a page imports from the start. */
+export const importsFile = (page: string): string => `${page}.imports.json`
+
+/**
+ * The scripts that `page` in `folder` needs from the start, apart from its
+ * own. Bundlers such as Vite name them in the HTML, so that the browser does
+ * not wait for the first script to find the others.
+ */
+export const pageImports = (folder: string, page: string): string[] =>
+    JSON.parse(readFileSync(resolve(folder, importsFile(page)), 'utf8'))

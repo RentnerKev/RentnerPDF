@@ -81,7 +81,20 @@ bun install --cwd benchmarks/viewer --frozen-lockfile --ignore-scripts
 RENTNERPDF_BASELINE=../RentnerPDF-release bun run --cwd benchmarks/viewer measure
 ```
 
-`viewer/` measures Chromium from outside the page, with the timestamps of its compositor frames: the first visible page of every PDF viewer, and the time from an edit to the updated page in `<PdfPreview>` for a two-page invoice and a 100-page report. Each viewer is bundled with code splitting, as the bundler of an app does it, and each sample opens a PDF in a new browser context: from a local server without delay, or over a simulated connection with 50 ms per request and 10 Mbit/s shared by all of them. The server compresses scripts and WebAssembly with Brotli and answers range requests with an `ETag`, for every viewer alike. The preview runs with a server route over the same connection and with the engine in a Web Worker. `RENTNERPDF_BASELINE` is a built checkout of an earlier release (relative to the repository root) that runs in turns with the current one, in the viewer (`baseline` in the samples) and in the preview; without it, only the current version is measured. `results/viewer/viewer.json` holds every sample and the p50 and p95 of the edits. `--quick` measures one round.
+`viewer/` measures Chromium from outside the page, with the timestamps of its compositor frames: the first visible page of every PDF viewer, and the time from an edit to the updated page in `<PdfPreview>` for a two-page invoice and a 100-page report. Three of the PDFs are written by RentnerPDF and one by pdfmake.
+
+Each viewer is bundled with code splitting, as the bundler of an app does it. Its page names the scripts that it imports statically as `modulepreload`, as Vite does. Each sample opens a PDF in a new browser context (`first-page.ts`):
+
+- `local`: from a local server without delay.
+- `network`: over a simulated connection with 50 ms per request and 10 Mbit/s shared by all of them.
+- `preload`: the same connection, and the page also has a preload hint for the engine of RentnerPDF or the worker of PDF.js.
+- `cached`: the same connection, for the second visit in a browser context. The browser has the code but not the PDF.
+
+The server compresses scripts and WebAssembly with Brotli and answers range requests with an `ETag`, for every viewer alike.
+
+`drawing.ts` measures how long RentnerPDF and PDF.js take to draw a page, through the API of each package. It draws 45 pages in a row, each on a canvas of its own, at 100% and 200%, and counts the last 40. PDF.js draws with its print intent, because it otherwise waits for frames of the display, and RentnerPDF without its cache of drawn pages, because PDF.js has none.
+
+The preview runs with a server route over the same connection and with the engine in a Web Worker. `RENTNERPDF_BASELINE` is a built checkout of an earlier release (relative to the repository root) that runs in turns with the current one, in the viewer (`baseline` in the samples) and in the preview; without it, only the current version is measured. `results/viewer/viewer.json` holds every sample and the p50 and p95 of the edits. `--quick` measures one round.
 
 ## Performance budgets
 

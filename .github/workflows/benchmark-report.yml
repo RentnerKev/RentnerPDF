@@ -149,7 +149,7 @@ jobs:
         name: Measure the viewer and the live preview
         needs: [select, build]
         runs-on: ubuntu-latest
-        timeout-minutes: 45
+        timeout-minutes: 60
         steps:
             - name: Checkout candidate
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -177,13 +177,13 @@ jobs:
                   merge-multiple: false
                   digest-mismatch: error
 
-            - name: Measure first visible pages and edits in Chromium
+            - name: Measure first visible pages, drawing and edits in Chromium
               # Both releases run in turns on this runner, with the same
               # browser and documents. The baseline build has no packages of
               # its own, so it lies inside the checkout: its imports such as
               # `react-dom/static` resolve from the root `node_modules`, as
               # those of the candidate do.
-              timeout-minutes: 30
+              timeout-minutes: 45
               shell: bash
               run: |
                   export RENTNERPDF_BASELINE=rentnerpdf-baseline
