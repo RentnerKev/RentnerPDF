@@ -139,7 +139,7 @@ export function viewerSection(
     }
     const pdfjs = `PDF.js ${version('pdfjs-dist')}`
     return [
-        '### PDF viewers',
+        '## PDF viewers',
         '',
         table(
             [
@@ -172,6 +172,8 @@ export function viewerSection(
                   'Mean of 40 pages in a row through the API of each package, without a cache of drawn pages. 200% is the size for a sharp display. React-PDF draws with PDF.js.',
               ]
             : []),
+        '',
+        '[Viewer samples](../benchmarks/references/viewer.json)',
     ].join('\n')
 }
 

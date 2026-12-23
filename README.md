@@ -21,37 +21,7 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 | 500-page statement, 24,000 rows with running totals | 252.1 ms, 325.7 MiB      | 258.6 ms, 311.0 MiB      | +2.6%  | Not supported           | Not supported           |
 | 100-page text report                                | 30.3 ms, 180.0 MiB       | 30.7 ms, 181.4 MiB       | +1.5%  | 760.1 ms, 565.5 MiB     | 3217.4 ms, 1.02 GiB     |
 
-### PDF viewers
-
-| First visible page · median / p90           | RentnerPDF     | Chromium iframe | React-PDF 11.1.0 | PDF.js 6.5.438 |
-| ------------------------------------------- | -------------- | --------------- | ---------------- | -------------- |
-| 1-page invoice                              | 147 / 168 ms   | 224 / 254 ms    | 213 / 226 ms     | 173 / 185 ms   |
-| 100-page text report                        | 173 / 191 ms   | 328 / 345 ms    | 209 / 227 ms     | 180 / 187 ms   |
-| 500-page statement                          | 193 / 203 ms   | 345 / 367 ms    | 226 / 238 ms     | 190 / 200 ms   |
-| 100-page text report by pdfmake             | 201 / 206 ms   | 343 / 355 ms    | 237 / 242 ms     | 202 / 212 ms   |
-| 1-page invoice, 10 Mbit/s                   | 619 / 624 ms   | 285 / 290 ms    | 787 / 800 ms     | 672 / 677 ms   |
-| 100-page text report, 10 Mbit/s             | 742 / 755 ms   | 456 / 461 ms    | 973 / 976 ms     | 859 / 863 ms   |
-| 500-page statement, 10 Mbit/s               | 822 / 826 ms   | 1549 / 1560 ms  | 1115 / 1128 ms   | 1001 / 1005 ms |
-| 100-page text report by pdfmake, 10 Mbit/s  | 1174 / 1185 ms | 781 / 802 ms    | 1426 / 1432 ms   | 1313 / 1329 ms |
-| 1-page invoice, 10 Mbit/s, preload hint     | 554 / 555 ms   | –               | 706 / 726 ms     | 608 / 610 ms   |
-| 500-page statement, 10 Mbit/s, preload hint | 753 / 758 ms   | –               | 1037 / 1041 ms   | 938 / 943 ms   |
-| 1-page invoice, 10 Mbit/s, second visit     | 190 / 197 ms   | 300 / 309 ms    | 256 / 268 ms     | 221 / 236 ms   |
-| 500-page statement, 10 Mbit/s, second visit | 461 / 476 ms   | 1554 / 1572 ms  | 575 / 594 ms     | 548 / 558 ms   |
-
-Chromium 159 · 12 fresh browser contexts per cell · Includes viewer startup and PDF transfer, over localhost or a simulated connection with 10 Mbit/s and 50 ms per request. A preload hint names the engine of RentnerPDF or the worker of PDF.js in the page. On a second visit, the browser has the code of the viewer but not the PDF.
-
-| Drawing a page · median / p90         | RentnerPDF     | PDF.js 6.5.438 |
-| ------------------------------------- | -------------- | -------------- |
-| 100-page text report, 100%            | 4.8 / 5.0 ms   | 6.6 / 6.7 ms   |
-| 100-page text report, 200%            | 10.7 / 10.8 ms | 9.8 / 10.0 ms  |
-| 500-page statement, 100%              | 4.5 / 4.7 ms   | 6.7 / 6.9 ms   |
-| 500-page statement, 200%              | 10.5 / 10.6 ms | 9.4 / 9.6 ms   |
-| 100-page text report by pdfmake, 100% | 7.5 / 7.8 ms   | 11.3 / 11.8 ms |
-| 100-page text report by pdfmake, 200% | 13.8 / 14.1 ms | 14.1 / 14.7 ms |
-
-Mean of 40 pages in a row through the API of each package, without a cache of drawn pages. 200% is the size for a sharp display. React-PDF draws with PDF.js.
-
-[Generation results](docs/benchmarks.md) · [Viewer samples](benchmarks/references/viewer.json)
+[Generation results](docs/benchmarks.md) · [Viewer results](docs/benchmarks.md#pdf-viewers)
 
 ## Quick start
 

@@ -133,11 +133,10 @@ export const performanceSection = (
             rows,
         ),
         '',
-        ...(viewer ? [viewer, ''] : []),
         [
             `[Generation results](${options.report})`,
             ...(viewer
-                ? ['[Viewer samples](benchmarks/references/viewer.json)']
+                ? [`[Viewer results](${options.report}#pdf-viewers)`]
                 : []),
             ...(published && comparison.runUrl
                 ? [`[CI run](${comparison.runUrl})`]

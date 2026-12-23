@@ -10,6 +10,7 @@ import v121Readme from '../../../references/v1.2.1-readme.json' with { type: 'js
 import v130Readme from '../../../references/v1.3.0-readme.json' with { type: 'json' }
 import v131Readme from '../../../references/v1.3.1-readme.json' with { type: 'json' }
 import v132Readme from '../../../references/v1.3.2-readme.json' with { type: 'json' }
+import viewer from '../../../references/viewer.json' with { type: 'json' }
 import { referenceIds } from '../../lib/publish-focus.ts'
 import { publishedReport } from '../../lib/publish.ts'
 import {
@@ -884,6 +885,30 @@ describe('release benchmark publication', () => {
             '| 100-page text report | 30.3 ms, 180.0 MiB | 5.00 ms, 5.0 MiB | ×6.051, ×35.993 | 24.2 ms, 144.0 MiB |',
         )
         expect(report).toContain(v132Readme.note)
+    })
+
+    test('shows the viewer tables of the run in the report and links them in the README', () => {
+        const paired = compareReleases([
+            withReferences('s8', 's12', 's3', 's13'),
+        ])
+        const comparison = {
+            ...paired,
+            candidate: { ...paired.candidate, commit: viewer.commit },
+            runUrl: `${repository}/actions/runs/${viewer.run}`,
+        }
+        const report = publishedReport(comparison, options)
+        expect(report).toContain('\n## PDF viewers\n')
+        expect(report).toContain('| First visible page')
+        expect(report).toContain('| Drawing a page')
+        const section = performanceSection(comparison, options)
+        expect(section).toContain(
+            '[Viewer results](docs/benchmarks.md#pdf-viewers)',
+        )
+        expect(section).not.toContain('First visible page')
+        expect(section).not.toContain('Drawing a page')
+        // Samples of another run are not published.
+        expect(publishedReport(paired, options)).not.toContain('PDF viewers')
+        expect(performanceSection(paired, options)).not.toContain('Viewer')
     })
 
     test('requires reference versions, runner, candidate commit, complete Node.js rows and valid gates', () => {
