@@ -89,7 +89,8 @@ fn keep(key: &[u8]) -> Option<&'static [u8]> {
     KEYS.iter()
         .chain(RESOURCE_KEYS)
         .copied()
-        .find(|&known| known == key)
+        // Most keys of a page differ in these already.
+        .find(|&known| known.len() == key.len() && known.first() == key.first() && known == key)
 }
 
 /// The work the interpreter can spend on `data`, at most `cap`.
@@ -168,7 +169,7 @@ pub(crate) fn encrypted_xref_work(data: &[u8], cap: u64) -> Result<(), Refusal> 
             let before = model.dicts.len();
             model.header_at_offset(offset)?;
             if model.dicts.len() > before {
-                let dicts: Vec<At> = model.dicts.keys().copied().collect();
+                let dicts: Vec<At> = model.dicts.iter().map(|dict| dict.at).collect();
                 for dict_at in dicts {
                     for key in [&b"Prev"[..], b"XRefStm"] {
                         if let Some(next) = model.integer_entry::<u64>(dict_at, key)? {
@@ -226,13 +227,31 @@ struct StreamData {
     ambiguous_length: bool,
 }
 
+/// A dictionary: its entries with [`KEYS`] and where reading it ended.
+struct DictSpan {
+    at: At,
+    entries: Vec<Entry>,
+    outcome: Outcome,
+}
+
+impl DictSpan {
+    /// The span of the value of `key`.
+    fn get(&self, key: &[u8]) -> Option<(usize, usize)> {
+        self.entries
+            .iter()
+            .find(|entry| entry.key == key)
+            .map(|entry| (entry.start, entry.end))
+    }
+}
+
 struct Model<'a> {
     meter: Meter,
     /// The file, then the decoded object streams.
     buffers: Vec<Cow<'a, [u8]>>,
-    /// Dictionaries read so far: their entries with [`KEYS`] and where
-    /// reading them ended.
-    dicts: HashMap<At, (Vec<Entry>, Outcome)>,
+    /// Dictionaries read so far.
+    dicts: Vec<DictSpan>,
+    /// Where `dicts` holds the dictionary at a position.
+    dict_slots: HashMap<At, usize>,
     defs: HashMap<u32, Vec<Def>>,
     /// Definitions by the position of their header in the file, where
     /// cross-reference offsets point: number and lookup cost.
@@ -252,7 +271,8 @@ impl<'a> Model<'a> {
         Self {
             meter: Meter::new(cap),
             buffers: vec![Cow::Borrowed(data)],
-            dicts: HashMap::new(),
+            dicts: Vec::new(),
+            dict_slots: HashMap::new(),
             defs: HashMap::new(),
             headers: HashMap::new(),
             xref: Vec::new(),
@@ -316,15 +336,15 @@ impl<'a> Model<'a> {
                     buffer: 0,
                     position,
                 };
-                let (entries, outcome) = self.dict(at)?;
+                let dict = self.dict(at)?;
                 if !allow_encryption
-                    && matches!(outcome, Outcome::Done(_))
-                    && entries.iter().any(|entry| entry.key == b"Root")
-                    && entries.iter().any(|entry| entry.key == b"Encrypt")
+                    && matches!(dict.outcome, Outcome::Done(_))
+                    && dict.get(b"Root").is_some()
+                    && dict.get(b"Encrypt").is_some()
                 {
                     return Err(Refusal::Encrypted);
                 }
-                let read = outcome.position() - position;
+                let read = dict.outcome.position() - position;
                 self.meter.charge_bytes(read, 2)?;
             } else if starts_object_number(self.data(0), position) {
                 // The scan reaches each position once, in order, and only
@@ -405,7 +425,7 @@ impl<'a> Model<'a> {
                 self.header_at_offset(offset)?;
             }
         }
-        let dicts: Vec<At> = self.dicts.keys().copied().collect();
+        let dicts: Vec<At> = self.dicts.iter().map(|dict| dict.at).collect();
         for at in dicts {
             for key in [&b"Prev"[..], b"XRefStm"] {
                 if let Some(offset) = self.integer_entry(at, key)? {
@@ -429,37 +449,51 @@ impl<'a> Model<'a> {
         Ok(())
     }
 
-    /// The dictionary at `at`, read once.
-    fn dict(&mut self, at: At) -> Result<&(Vec<Entry>, Outcome), Refusal> {
-        if !self.dicts.contains_key(&at) {
-            let read = self.span(at).dict(at.position, keep)?;
-            self.meter
-                .charge_bytes(read.1.position() - at.position, 1)?;
-            self.meter.charge_bytes(1 + read.0.len(), RECORD_BYTES)?;
-            self.dicts.insert(at, read);
+    /// Where [`Self::dicts`] holds the dictionary at `at`, read once.
+    fn dict_slot(&mut self, at: At) -> Result<usize, Refusal> {
+        if let Some(&slot) = self.dict_slots.get(&at) {
+            return Ok(slot);
         }
-        self.dicts.get(&at).ok_or(Refusal::Budget)
+        let (entries, outcome) = self.span(at).dict(at.position, keep)?;
+        self.meter
+            .charge_bytes(outcome.position() - at.position, 1)?;
+        self.meter.charge_bytes(1 + entries.len(), RECORD_BYTES)?;
+        let slot = self.dicts.len();
+        self.dicts.push(DictSpan {
+            at,
+            entries,
+            outcome,
+        });
+        self.dict_slots.insert(at, slot);
+        Ok(slot)
+    }
+
+    /// The dictionary at `at`.
+    fn dict(&mut self, at: At) -> Result<&DictSpan, Refusal> {
+        let slot = self.dict_slot(at)?;
+        self.dicts.get(slot).ok_or(Refusal::Budget)
     }
 
     /// The value of `key` in the dictionary at `at`.
     fn entry(&mut self, at: At, key: &[u8]) -> Result<Option<Value>, Refusal> {
-        let span = self
-            .dict(at)?
-            .0
-            .iter()
-            .find(|entry| entry.key == key)
-            .map(|entry| (entry.start, entry.end));
-        let Some((start, end)) = span else {
+        let slot = self.dict_slot(at)?;
+        self.slot_entry(slot, key)
+    }
+
+    /// The value of `key` in the dictionary at `slot` of [`Self::dicts`], for
+    /// several keys of one dictionary.
+    fn slot_entry(&mut self, slot: usize, key: &[u8]) -> Result<Option<Value>, Refusal> {
+        let Some(dict) = self.dicts.get(slot) else {
             return Ok(None);
         };
-        self.value(
-            At {
-                position: start,
-                ..at
-            },
-            end,
-        )
-        .map(Some)
+        let Some((start, end)) = dict.get(key) else {
+            return Ok(None);
+        };
+        let at = At {
+            position: start,
+            ..dict.at
+        };
+        self.value(at, end).map(Some)
     }
 
     /// The value of `key` in the dictionary at `at` as an integer that
@@ -485,14 +519,9 @@ impl<'a> Model<'a> {
 
     /// The span length of the value of `key` in the dictionary at `at`.
     fn entry_length(&mut self, at: At, key: &[u8]) -> Result<u64, Refusal> {
-        Ok(self
-            .dict(at)?
-            .0
-            .iter()
-            .find(|entry| entry.key == key)
-            .map_or(0, |entry| {
-                u64::try_from(entry.end - entry.start).unwrap_or(u64::MAX)
-            }))
+        Ok(self.dict(at)?.get(key).map_or(0, |(start, end)| {
+            u64::try_from(end - start).unwrap_or(u64::MAX)
+        }))
     }
 
     /// The values `value` stands for: itself, or the bodies of the
@@ -639,12 +668,12 @@ impl<'a> Model<'a> {
         let unchecked: Vec<(At, usize)> = self
             .dicts
             .iter()
-            .filter_map(|(&at, (entries, end))| {
-                (matches!(end, Outcome::Done(_))
-                    && entries.iter().any(|entry| entry.key == b"Type")
-                    && !known.contains(&at))
-                .then_some((at, end.position()))
+            .filter(|dict| {
+                matches!(dict.outcome, Outcome::Done(_))
+                    && dict.get(b"Type").is_some()
+                    && !known.contains(&dict.at)
             })
+            .map(|dict| (dict.at, dict.outcome.position()))
             .collect();
         for (at, dict_end) in unchecked {
             if !self.is_object_stream(at)? {
@@ -742,7 +771,7 @@ impl<'a> Model<'a> {
                 "unresolved or ambiguous object stream length",
             ));
         }
-        let dict_end = self.dict(def.body)?.1.position();
+        let dict_end = self.dict(def.body)?.outcome.position();
         self.meter.charge_bytes(dict_end - def.body.position, 4)?;
         let Self { meter, buffers, .. } = self;
         let data = buffers.first().ok_or(Refusal::Budget)?;
@@ -1033,10 +1062,11 @@ impl<'a> Model<'a> {
             if !self.is_dict_at(*body) {
                 continue;
             }
-            if let Some(Value::Reference(root)) = self.entry(*body, b"Pages")? {
+            let slot = self.dict_slot(*body)?;
+            if let Some(Value::Reference(root)) = self.slot_entry(slot, b"Pages")? {
                 numbers.insert(root);
             }
-            if self.entry(*body, b"Kids")?.is_some() {
+            if self.slot_entry(slot, b"Kids")?.is_some() {
                 kids_lists.push(*body);
             }
         }
@@ -1092,13 +1122,7 @@ impl<'a> Model<'a> {
 
     /// The items of a node's `/Kids`, direct or by reference.
     fn kids(&mut self, node: At) -> Result<Vec<(Item, usize)>, Refusal> {
-        let Some(start) = self
-            .dict(node)?
-            .0
-            .iter()
-            .find(|entry| entry.key == b"Kids")
-            .map(|entry| entry.start)
-        else {
+        let Some((start, _)) = self.dict(node)?.get(b"Kids") else {
             return Ok(Vec::new());
         };
         let span = self.span(node);
@@ -1132,7 +1156,11 @@ impl<'a> Model<'a> {
     /// One visit of a page-tree node: reading it, its attributes, and for a
     /// page its resources (or the inherited ones) and its list entry.
     fn node(&mut self, at: At, costs: &HashMap<u32, u64>, inherited: u64) -> Result<u64, Refusal> {
-        let end = self.dict(at)?.1.position();
+        let slot = self.dict_slot(at)?;
+        let end = self
+            .dicts
+            .get(slot)
+            .map_or(at.position, |dict| dict.outcome.position());
         let mut cost = u64::try_from(end - at.position)
             .unwrap_or(u64::MAX)
             .saturating_mul(2)
@@ -1145,13 +1173,13 @@ impl<'a> Model<'a> {
             b"Kids",
             b"Type",
         ] {
-            if let Some(Value::Reference(number)) = self.entry(at, key)? {
+            if let Some(Value::Reference(number)) = self.slot_entry(slot, key)? {
                 cost = cost.saturating_add(costs.get(&number).copied().unwrap_or(LOOKUP_BYTES));
             }
         }
-        let pages = self.entry(at, b"Kids")?.is_some();
+        let pages = self.slot_entry(slot, b"Kids")?.is_some();
         let own = self.resources(at, costs)?;
-        let has_own = self.entry(at, b"Resources")?.is_some();
+        let has_own = self.slot_entry(slot, b"Resources")?.is_some();
         cost = cost.saturating_add(if has_own || pages { own } else { inherited });
         Ok(cost)
     }
