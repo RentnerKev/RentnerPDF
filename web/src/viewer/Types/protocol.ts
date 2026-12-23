@@ -20,6 +20,23 @@ export interface ViewerLayoutInput {
     readonly invoice?: PdfInvoiceFile
 }
 
+/**
+ * How the viewer wants a page other than as opaque pixels: without the white
+ * paper, so that it can lie on another page, or as a `PdfPageBitmap` where
+ * that is faster. Never both, because a bitmap rounds transparent colors.
+ */
+export type PdfPageKind = 'transparent' | 'bitmap'
+
+/**
+ * An opaque page as an `ImageBitmap`, which a canvas shows without another
+ * copy of the pixels. The cache of the document closes it.
+ */
+export interface PdfPageBitmap {
+    readonly width: number
+    readonly height: number
+    readonly bitmap: { close(): void }
+}
+
 export type ViewerInput = { pdf: Blob } | { layout: ViewerLayoutInput }
 
 /** A PDF to write next to the open document. */
@@ -91,7 +108,7 @@ export type ViewerRequest =
           type: 'render'
           index: number
           scale: number
-          isTransparent?: boolean
+          kind?: PdfPageKind
       }
     | { type: 'content'; index: number }
     | {
@@ -122,7 +139,7 @@ export type ViewerResponse =
     | { type: 'invoice'; file?: PdfInvoiceFile }
     /** The JSON of the `XmlInvoiceReading`, or of the `XmlInvoiceValidation`. */
     | { type: 'invoiceReading'; json: string }
-    | { type: 'rendered'; frame: PdfPageFrame }
+    | { type: 'rendered'; frame: PdfPageFrame | PdfPageBitmap }
     | { type: 'content'; content: PdfPageContent }
     | { type: 'exported'; pdf: Blob }
     | { type: 'failed'; error: WorkerError }

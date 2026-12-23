@@ -8,7 +8,11 @@ import {
     retireDocument,
     type InternalViewerDocument,
 } from '../../viewer/document.ts'
-import type { ViewerFileRequest } from '../../viewer/Types/protocol.ts'
+import type {
+    PdfPageBitmap,
+    PdfPageKind,
+    ViewerFileRequest,
+} from '../../viewer/Types/protocol.ts'
 import { openPdf, type PdfPageFrame } from '../../viewer.ts'
 
 const sizes = new Float64Array([100, 200, 300, 400, 500, 600])
@@ -20,8 +24,13 @@ const frame = (value: number): PdfPageFrame => ({
 })
 
 function fixture(cacheBytes = 8) {
-    const render = mock((index: number, _scale: number) =>
-        Promise.resolve(frame(index + 1)),
+    const render = mock(
+        (
+            index: number,
+            _scale: number,
+            _kind?: PdfPageKind,
+        ): Promise<PdfPageFrame | PdfPageBitmap> =>
+            Promise.resolve(frame(index + 1)),
     )
     const renderer = {
         render,
@@ -202,6 +211,55 @@ describe('PDF viewer', () => {
         })
         expect(canvasFrame.rgba[0]).toBe(1)
         expect(renderer.render).toHaveBeenCalledTimes(1)
+        pdf.close()
+    })
+
+    test('shares bitmaps with the canvas view and closes them', async () => {
+        const { pdf, renderer } = fixture()
+        const closed: number[] = []
+        renderer.render.mockImplementation(async (index, _scale, kind) =>
+            kind === 'bitmap'
+                ? {
+                      width: 1,
+                      height: 1,
+                      bitmap: { close: () => closed.push(index) },
+                  }
+                : frame(index + 1),
+        )
+        const view = (pdf as InternalViewerDocument)[renderPageView]!
+        const options = { kind: 'bitmap' } as const
+        const first = await view(0, options)
+        expect(await view(0, options)).toBe(first)
+        // The caller of the public function owns its pixels.
+        expect((await pdf.renderPage(0)).rgba[0]).toBe(1)
+        expect(renderer.render.mock.calls).toEqual([
+            [0, 1, 'bitmap'],
+            [0, 1, undefined],
+        ])
+
+        // Both count in the 8 bytes of the cache, so the bitmap has to go.
+        await view(1, options)
+        expect(closed).toEqual([])
+        await Bun.sleep(1)
+        expect(closed).toEqual([0])
+        pdf.close()
+        await Bun.sleep(1)
+        expect(closed).toEqual([0, 1])
+    })
+
+    test('closes a bitmap that it cannot keep once the canvas has it', async () => {
+        const { pdf, renderer } = fixture(3)
+        const close = mock(() => {})
+        renderer.render.mockResolvedValue({
+            width: 1,
+            height: 1,
+            bitmap: { close },
+        })
+        const view = (pdf as InternalViewerDocument)[renderPageView]!
+        await view(0, { kind: 'bitmap' })
+        expect(close).not.toHaveBeenCalled()
+        await Bun.sleep(1)
+        expect(close).toHaveBeenCalledTimes(1)
         pdf.close()
     })
 

@@ -20,6 +20,8 @@ import {
 import { maxPdfBytes } from './limits.ts'
 import { decrypt } from './security-module.ts'
 import type {
+    PdfPageBitmap,
+    PdfPageKind,
     ViewerFileParts,
     ViewerFileRequest,
     ViewerLayoutInput,
@@ -96,7 +98,20 @@ interface ViewerWorkerPort {
         type: 'message',
         handle: (event: ViewerWorkerMessageEvent) => void,
     ): void
-    postMessage(reply: ViewerResponse, transfer: ArrayBuffer[]): void
+    postMessage(reply: ViewerResponse, transfer: object[]): void
+}
+
+interface PageCanvas {
+    width: number
+    height: number
+    getContext(
+        type: '2d',
+        options: {
+            readonly alpha: boolean
+            readonly willReadFrequently: boolean
+        },
+    ): { putImageData(image: object, x: number, y: number): void } | null
+    transferToImageBitmap(): PdfPageBitmap['bitmap']
 }
 
 declare const WebAssembly: {
@@ -132,6 +147,15 @@ function resolveDedicatedPort(scope: unknown): ViewerWorkerPort {
 }
 
 const port = resolveDedicatedPort(globalThis)
+const browser = globalThis as unknown as {
+    readonly ImageData: new (
+        pixels: Uint8ClampedArray<ArrayBuffer>,
+        width: number,
+        height: number,
+    ) => object
+    readonly OffscreenCanvas?: new (width: number, height: number) => PageCanvas
+    readonly navigator?: { readonly userAgentData?: object }
+}
 const utf8Encoder = new TextEncoder()
 const utf8Decoder = new TextDecoder()
 
@@ -266,7 +290,7 @@ async function readLayout(layout: ViewerLayoutInput): Promise<LayoutBytes> {
     }
 }
 
-function post(reply: ViewerResponse, transfer: ArrayBuffer[] = []): void {
+function post(reply: ViewerResponse, transfer: object[] = []): void {
     try {
         port.postMessage(reply, transfer)
     } catch (error) {
@@ -500,7 +524,50 @@ function emitOpened(
     return viewer
 }
 
-function copyFrame(viewer: ViewerExports): PdfPageFrame {
+// Chromium hands a page over faster as a bitmap than as pixels. Firefox has
+// the same functions, but takes longer for the bitmap than it saves. Only
+// Chromium has `userAgentData`, and only with HTTPS or on localhost. Without
+// it, pages go out as pixels.
+const hasFastBitmaps =
+    browser.OffscreenCanvas !== undefined &&
+    browser.navigator?.userAgentData !== undefined
+let pageCanvas: PageCanvas | undefined
+
+/**
+ * The page as a bitmap. A canvas is only fast from its second page on, so the
+ * first page of each size gets nothing here and goes out as pixels. So does
+ * one for which the browser has no memory left.
+ */
+function drawBitmap(
+    pixels: Uint8ClampedArray<ArrayBuffer>,
+    width: number,
+    height: number,
+): PdfPageBitmap | undefined {
+    if (!hasFastBitmaps) return undefined
+    try {
+        pageCanvas ??= new browser.OffscreenCanvas(0, 0)
+        if (pageCanvas.width !== width || pageCanvas.height !== height) {
+            pageCanvas.width = width
+            pageCanvas.height = height
+            return undefined
+        }
+        // Not on the graphics card, whose loss would leave the page empty.
+        const context = pageCanvas.getContext('2d', {
+            alpha: false,
+            willReadFrequently: true,
+        })
+        if (!context) return undefined
+        context.putImageData(new browser.ImageData(pixels, width, height), 0, 0)
+        return { width, height, bitmap: pageCanvas.transferToImageBitmap() }
+    } catch {
+        return undefined
+    }
+}
+
+function takeFrame(
+    viewer: ViewerExports,
+    kind: PdfPageKind | undefined,
+): PdfPageFrame | PdfPageBitmap {
     const width = viewer.rpdf_viewer_frame_width()
     const height = viewer.rpdf_viewer_frame_height()
     const ptr = viewer.rpdf_viewer_frame_ptr() >>> 0
@@ -511,7 +578,13 @@ function copyFrame(viewer: ViewerExports): PdfPageFrame {
         ptr,
         width * height * 4,
     )
-    return { width, height, rgba: pixels.slice() }
+    return (
+        (kind === 'bitmap' && drawBitmap(pixels, width, height)) || {
+            width,
+            height,
+            rgba: pixels.slice(),
+        }
+    )
 }
 
 function readContent<T>(
@@ -917,9 +990,9 @@ async function answer(request: ViewerRequest): Promise<void> {
         case 'render': {
             if (!viewer) throw new Error('PDF viewer has no open document')
             const reader = viewer
-            const { index, scale } = request
+            const { index, scale, kind } = request
             const draw = () =>
-                request.isTransparent &&
+                kind === 'transparent' &&
                 'rpdf_viewer_render_transparent' in reader
                     ? (reader as PdfExports).rpdf_viewer_render_transparent(
                           index,
@@ -934,8 +1007,10 @@ async function answer(request: ViewerRequest): Promise<void> {
                 if (status === 0 && (await supplyStandardFonts(reader)))
                     status = draw()
                 if (needsData(reader, status)) return
-                const frame = copyFrame(reader)
-                post({ type: 'rendered', frame }, [frame.rgba.buffer])
+                const frame = takeFrame(reader, kind)
+                post({ type: 'rendered', frame }, [
+                    'bitmap' in frame ? frame.bitmap : frame.rgba.buffer,
+                ])
             } finally {
                 // Before the next request, also when the page fails after its
                 // first drawing: one whose mask lacks the image module has a
