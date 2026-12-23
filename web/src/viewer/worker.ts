@@ -151,7 +151,7 @@ const moduleUrls = {
     images: withScriptQuery(
         new URL('./rentnerpdf_viewer_images.wasm', import.meta.url),
     ),
-    // Decrypts the PDFs that a password protects.
+    // Decrypts protected PDFs.
     security: withScriptQuery(
         new URL('./rentnerpdf_viewer_security.wasm', import.meta.url),
     ),
@@ -222,11 +222,6 @@ function prepareModule(name: ModuleName): Promise<object> {
         modules.set(name, module)
     }
     return module
-}
-
-/** Loads the module early, such as while the reader types the password. */
-function warmSecurity(): void {
-    void prepareModule('security').catch(() => undefined)
 }
 
 function loadFonts(): Promise<Uint8Array[]> {
@@ -421,7 +416,8 @@ async function open({
 
     if (password !== undefined && password.length > 4096)
         throw new RangeError('PDF password is too long')
-    if (password !== undefined && !security) warmSecurity()
+    if ((password !== undefined || isEncrypted) && !security)
+        void prepareModule('security').catch(() => undefined)
     let [compiled, pdf] = (await Promise.all([
         viewerModule('pdf', cachedModule),
         readBlob(source.pdf),
@@ -432,9 +428,10 @@ async function open({
     const pdfViewer = viewer as PdfExports
     let status = passwordRequired
     // The engine cannot open a file that is known to be encrypted.
-    if (partial || !isEncrypted || password === undefined) {
+    if (partial || !isEncrypted) {
         write(pdfViewer, pdf!)
-        if (password === undefined) pdf = undefined
+        // Few files are encrypted: free the copy, and read those again.
+        pdf = undefined
         status = pdfViewer.rpdf_viewer_open()
         const missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
         if (partial && (missing || status)) {
@@ -447,8 +444,11 @@ async function open({
         }
     }
     let decryption: object | undefined
-    if (status === passwordRequired && pdf) {
+    if (status === passwordRequired) {
         decryption = await viewerModule('security', security)
+        pdf ??= await readBlob(source.pdf)
+        // Without a password, try the empty one: it opens the files that only
+        // have an owner password.
         const decrypted = decrypt(decryption, pdf, utf8Encoder.encode(password))
         pdf = undefined
         if (typeof decrypted === 'number') status = decrypted
@@ -458,7 +458,6 @@ async function open({
         }
     }
     if (status === passwordRequired) {
-        warmSecurity()
         post({
             type: 'locked',
             cachedModule: isReturned ? compiled : undefined,

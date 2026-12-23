@@ -60,7 +60,7 @@ export type ViewerRequest =
            */
           returnModule?: boolean
           password?: string
-          /** The file needs its password, as an earlier attempt has shown. */
+          /** The file is encrypted, as an earlier attempt has shown. */
           isEncrypted?: boolean
           /** The module that decrypts the file, if the page has it. */
           security?: object

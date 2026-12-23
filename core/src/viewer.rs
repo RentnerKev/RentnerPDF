@@ -80,12 +80,16 @@ pub struct Document {
 }
 
 impl Document {
-    /// Open an unencrypted PDF with the default interpreter settings.
+    /// Open a PDF with the default interpreter settings.
+    ///
+    /// This includes an encrypted PDF that only has an owner password: its
+    /// user password is empty, so that everybody can read it. A PDF with a
+    /// user password fails with [`Error::EncryptedPdf`].
     pub fn open(bytes: Vec<u8>) -> Result<Self, Error> {
         Self::open_with_settings(bytes, InterpreterSettings::default())
     }
 
-    /// Open an unencrypted PDF with application-provided font and CMap resolvers.
+    /// [`open`](Self::open) with application-provided font and CMap resolvers.
     ///
     /// Standard fonts that the application's font resolver does not supply
     /// use the substitutes from [`Document::add_standard_font`].
@@ -93,7 +97,15 @@ impl Document {
         bytes: Vec<u8>,
         settings: InterpreterSettings,
     ) -> Result<Self, Error> {
-        Self::open_inner(bytes, settings, None)
+        Self::open_inner(bytes, settings, Some(""))
+    }
+
+    /// Open a PDF that is not encrypted. Any other fails with
+    /// [`Error::EncryptedPdf`], also if it needs no password. The callers do
+    /// not link the decryption.
+    #[cfg(any(feature = "live-preview", target_arch = "wasm32"))]
+    pub(crate) fn open_unencrypted(bytes: Vec<u8>) -> Result<Self, Error> {
+        Self::open_inner(bytes, InterpreterSettings::default(), None)
     }
 
     /// Authenticate a protected PDF and open it for viewing only.

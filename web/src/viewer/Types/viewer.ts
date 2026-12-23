@@ -137,7 +137,10 @@ export interface PdfFileOptions {
 export interface OpenPdfOptions {
     /** Open an encrypted PDF locally with the supplied password. */
     readonly password?: string
-    /** Request a password, or ask for another after an incorrect attempt. */
+    /**
+     * Request a password, or ask for another after an incorrect attempt. A PDF
+     * that only has an owner password opens without it.
+     */
     readonly onPassword?: (incorrect: boolean) => string | Promise<string>
     readonly onProgress?: (progress: PdfViewerProgress) => void
     /** Allow incremental requests for large HTTP documents. Defaults to true. */

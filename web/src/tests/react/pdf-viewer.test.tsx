@@ -286,6 +286,21 @@ clientTest('asks for the password until it is right', async () => {
     })
 })
 
+clientTest('asks for no password if only the owner has one', async () => {
+    const pdf = await PDF.load(letterhead)
+    pdf.setProtection({ ownerPassword: 'chefin' })
+    await withViewer({ source: await pdf.save() }, async (viewer) => {
+        const { all, errors, until } = viewer
+        let hasAsked = false
+        await until(() => {
+            hasAsked ||= all('Password-protected PDF').length > 0
+            return hasAsked || isPainted(viewer)
+        })
+        expect(hasAsked).toBe(false)
+        expect(errors).toEqual([])
+    })
+})
+
 clientTest('a viewer that goes away stops opening its file', async () => {
     const progress: PdfViewerProgress[] = []
     const errors: unknown[] = []
