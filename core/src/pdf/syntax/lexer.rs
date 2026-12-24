@@ -100,6 +100,11 @@ impl<'a> Span<'a> {
 
     /// The byte at `position`; `Ok(None)` at the end of the data and
     /// [`Exceeded`] at the budget's bound before it.
+    ///
+    /// The viewer opens a PDF with code that its browser has not optimized
+    /// yet, and builds this reader for its size. Calls of the small functions
+    /// then cost more than their work, so they are always inlined.
+    #[inline(always)]
     fn byte(self, position: usize) -> Result<Option<u8>, Exceeded> {
         if position < self.end {
             Ok(self.data.get(position).copied())
@@ -351,6 +356,7 @@ impl<'a> Span<'a> {
 
     /// Digits at `start` as a number (saturating) and the position after
     /// them; `None` without digits.
+    #[inline(always)]
     pub(super) fn unsigned(self, start: usize) -> Result<Option<(u64, usize)>, Exceeded> {
         let mut position = start;
         let mut value = 0_u64;
@@ -366,6 +372,7 @@ impl<'a> Span<'a> {
         Ok((position > start).then_some((value, position)))
     }
 
+    #[inline(always)]
     pub(crate) fn signed(self, start: usize) -> Result<Option<(i64, usize)>, Exceeded> {
         let (negative, digits) = match self.byte(start)? {
             Some(b'-') => (true, start + 1),
