@@ -309,6 +309,54 @@ const inRounds = (change: RoundOptions['change'], cpuMsPerPdf = 5) => {
 }
 const roundsReport = (...rounds: Parameters<typeof inRounds>) =>
     publishedReport(compareReleases([inRounds(...rounds)]), options)
+/** The server's timers had no drift in any round. */
+const withoutDrift = (result: BenchmarkResults): BenchmarkResults => ({
+    ...result,
+    records: result.records.map((record) =>
+        record.server && record.rounds
+            ? {
+                  ...record,
+                  server: {
+                      ...record.server,
+                      drift: latencySummary([0]),
+                  },
+                  rounds: record.rounds.map((round) => ({
+                      ...round,
+                      server: {
+                          ...round.server!,
+                          drift: latencySummary([0]),
+                      },
+                  })),
+              }
+            : record,
+    ),
+})
+/** A result with rounds from a run of its own. */
+const separateRun = (
+    result: BenchmarkResults,
+    id: number,
+): BenchmarkResults => ({
+    ...result,
+    environment: {
+        ...result.environment,
+        ci: {
+            provider: 'github-actions',
+            runUrl: `${repository}/actions/runs/${id}`,
+        },
+    },
+    // Each run paired its candidate with a release of its own.
+    records: result.records.map((record) =>
+        record.rounds
+            ? {
+                  ...record,
+                  rounds: record.rounds.map((round, index) => ({
+                      ...round,
+                      first: index % 2 === 1,
+                  })),
+              }
+            : record,
+    ),
+})
 const onlyNode = (result: BenchmarkResults): BenchmarkResults => ({
     ...result,
     records: result.records.filter((row) => row.runtime === 'node'),
@@ -671,6 +719,43 @@ describe('release benchmark publication', () => {
                 changed((rounds) => rounds.map(({ first }) => ({ first }))),
             ]),
         ).toThrow('Invalid round 1')
+    })
+
+    test('keeps the measured timer drift when the baseline has none', () => {
+        const group = inRounds(() => 1.1)
+        const comparison = compareReleases([
+            {
+                ...group,
+                baseline: withoutDrift(group.baseline),
+                candidate: withoutDrift(group.candidate),
+            },
+        ])
+        expect(performanceSection(comparison, options)).toContain(
+            '| HTTP invoice server, timer drift p99 | 0.00 ms at 195.0 PDFs/s | 0.00 ms at 214.5 PDFs/s | – |',
+        )
+        const report = publishedReport(comparison, options)
+        expect(report).toContain(
+            '| Node.js | Timer drift p99 | 0.00 ms → 0.00 ms | – | – |',
+        )
+        expect(report).not.toContain('NaN')
+    })
+
+    test('does not pair the rounds of separate published runs', () => {
+        const group = compareReleases([inRounds(() => 1.1)]).groups[0]
+        if (!group) throw new Error('Missing archived measurements')
+        const next = separateRun(group.candidate, 456)
+        const comparison = comparePublishedReleases(
+            [{ candidate: separateRun(group.baseline, 455) }],
+            [next],
+        )
+        const report = publishedReport(comparison, options)
+        expect(report).not.toContain('### S8 rounds')
+        expect(report).not.toContain('### S13 rounds')
+        expect(report).toContain('| Node.js | Native |')
+        expect(comparison.groups[0]?.candidate).toEqual(next)
+        expect(
+            comparison.records.some(({ candidate: row }) => row.rounds),
+        ).toBe(false)
     })
 
     test('projects paired v1.2.1 comparisons onto the published v1.2.1 run', () => {

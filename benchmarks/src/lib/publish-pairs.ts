@@ -86,25 +86,44 @@ const ratios = (rounds: readonly Pair<LoadFigures>[], figure: Figure) =>
     )
 
 /**
+ * The median change; undefined when a round has none, for example because
+ * the baseline's timer had no drift.
+ */
+const medianChange = (changes: readonly number[]): number | undefined =>
+    changes.every(Number.isFinite) ? median(changes) : undefined
+
+/**
  * The candidate's record with the focus figures that its rounds support:
  * the baseline's median times the median change within a round. Speed that
- * the machine gains or loses over the rounds cancels out in it.
+ * the machine gains or loses over the rounds cancels out in it. A figure
+ * without such a change keeps the candidate's own median.
  */
 export const pairedCandidate = (pair: Pair<RunRecord>): RunRecord => {
     const rounds = pairedRounds(pair)
     if (rounds.length === 0) return pair.candidate
     const { baseline, candidate } = pair
-    const change = (figure: Figure) => median(ratios(rounds, figure))
+    const projected = (figure: Figure, before: number, after: number) => {
+        const change = medianChange(ratios(rounds, figure))
+        return change === undefined ? after : before * change
+    }
     if (baseline.server && candidate.server) {
         const { drift, pdfsPerSecond } = baseline.server
         return {
             ...candidate,
             server: {
                 ...candidate.server,
-                pdfsPerSecond: pdfsPerSecond * change('rate'),
+                pdfsPerSecond: projected(
+                    'rate',
+                    pdfsPerSecond,
+                    candidate.server.pdfsPerSecond,
+                ),
                 drift: {
                     ...candidate.server.drift,
-                    p99Ms: drift.p99Ms * change('driftP99Ms'),
+                    p99Ms: projected(
+                        'driftP99Ms',
+                        drift.p99Ms,
+                        candidate.server.drift.p99Ms,
+                    ),
                 },
             },
         }
@@ -120,8 +139,16 @@ export const pairedCandidate = (pair: Pair<RunRecord>): RunRecord => {
         throw new Error('The rounds repeat no batch of the S8 record')
     const batchChange: MassPoint = {
         ...after,
-        docsPerSecond: before.docsPerSecond * change('rate'),
-        maxRssBytes: before.maxRssBytes * change('maxRssBytes'),
+        docsPerSecond: projected(
+            'rate',
+            before.docsPerSecond,
+            after.docsPerSecond,
+        ),
+        maxRssBytes: projected(
+            'maxRssBytes',
+            before.maxRssBytes,
+            after.maxRssBytes,
+        ),
     }
     return {
         ...candidate,
@@ -190,12 +217,14 @@ export const pairedRoundsSection = (
                             ),
                         )
                     const changes = ratios(rounds, figure)
+                    const change = medianChange(changes)
+                    const spread = `${percent(Math.min(...changes))} to ${percent(Math.max(...changes))}`
                     return [
                         runtimeName(pair.baseline),
                         name,
                         `${side('baseline')} → ${side('candidate')}`,
-                        percent(median(changes)),
-                        `${percent(Math.min(...changes))} to ${percent(Math.max(...changes))}`,
+                        change === undefined ? '–' : percent(change),
+                        change === undefined ? '–' : spread,
                     ]
                 }),
             ),
@@ -243,9 +272,14 @@ export const coreWarnings = (
     const warnings = pairs.flatMap((pair) => {
         const rounds = compared(pair)
         if (rounds.length === 0) return []
-        const cores = median(ratios(rounds, 'cores'))
-        const cpu = median(ratios(rounds, 'cpuMsPerPdf'))
-        if (Math.abs(cores - 1) <= tolerance || Math.abs(cpu - 1) > tolerance)
+        const cores = medianChange(ratios(rounds, 'cores'))
+        const cpu = medianChange(ratios(rounds, 'cpuMsPerPdf'))
+        if (
+            cores === undefined ||
+            cpu === undefined ||
+            Math.abs(cores - 1) <= tolerance ||
+            Math.abs(cpu - 1) > tolerance
+        )
             return []
         const used = (id: 'baseline' | 'candidate') =>
             formatRate(median(rounds.map((round) => round[id].cores)))

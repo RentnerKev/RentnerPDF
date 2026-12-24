@@ -244,6 +244,9 @@ const referenceResults = (
     }
 }
 
+const withoutRounds = ({ rounds: _rounds, ...record }: RunRecord): RunRecord =>
+    record
+
 export function compareReleases(
     inputs: readonly ReleaseBenchmarkGroup[],
     mode: 'paired' | 'published' = 'paired',
@@ -328,9 +331,16 @@ export function compareReleases(
                         `Duplicate benchmark record across groups: ${key}`,
                     )
                 seen.add(key)
-                pairedRounds(pair)
+                if (mode === 'paired') pairedRounds(pair)
             }
-            return pairs
+            // Rounds pair two releases of one run. Those of separate runs do
+            // not belong together, so only the raw groups keep them.
+            return mode === 'paired'
+                ? pairs
+                : pairs.map(({ baseline: before, candidate: after }) => ({
+                      baseline: withoutRounds(before),
+                      candidate: withoutRounds(after),
+                  }))
         })
         .toSorted((a, b) => rank(a.baseline) - rank(b.baseline))
     for (const scenario of new Set(
