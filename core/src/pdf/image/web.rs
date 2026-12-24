@@ -23,7 +23,7 @@ impl Image {
                 png.bit_depth,
                 png.color_type,
                 png.palette.as_deref(),
-                &png.data,
+                png.data.as_ref(),
             ))),
             Repr::Sampled(samples) => {
                 let color = match (metadata.color_space, samples.alpha_channel.is_some()) {
@@ -36,9 +36,9 @@ impl Image {
                 let depth = samples.bits_per_component.as_u8();
                 let sample = usize::from(depth / 8);
                 let channels = usize::from(metadata.color_space.num_components()) * sample;
-                let colors = inflate(&samples.color_channel)?;
+                let colors = inflate(samples.color_channel.as_ref())?;
                 let alpha = match &samples.alpha_channel {
-                    Some(alpha) => Some(inflate(alpha)?),
+                    Some(alpha) => Some(inflate(alpha.as_ref())?),
                     None => None,
                 };
                 let width = metadata.size.0 as usize;

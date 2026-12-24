@@ -375,6 +375,8 @@ export const engine = await createEngine({
 
 Caches and threads never change the output: every thread count and cache state renders the same bytes.
 
+The native engine also keeps up to 16 MiB of memory from finished renders, so that the next large PDF does not have to request it from the operating system again. It frees what 256 renders in a row did not need, and [`close()`](#fonts-later-and-closing) frees everything.
+
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#options -->
 
 ```tsx

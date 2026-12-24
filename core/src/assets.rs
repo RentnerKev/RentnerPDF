@@ -23,6 +23,7 @@ pub(crate) use pdf::flatten;
 pub(crate) use raster::{RasterImage, read_embedded as read_embedded_raster};
 pub(crate) use svg::SvgImage;
 
+use crate::buffers::Buffers;
 use crate::cancel::CancelToken;
 use std::borrow::Cow;
 
@@ -166,6 +167,8 @@ pub(crate) struct LoadContext<'a> {
     /// The render's fonts, for SVG text.
     pub(crate) fonts: &'a FontSet,
     pub(crate) runs: &'a RunCache,
+    /// Where the copy of a cached asset returns to.
+    pub(crate) buffers: &'a Buffers,
     pub(crate) limits: &'a Limits,
     pub(crate) cancel: &'a CancelToken,
     pub(crate) parallel: Parallel<'a>,
@@ -596,7 +599,13 @@ impl<'bytes> Loader<'_, 'bytes> {
         };
         let asset = context
             .cache
-            .load(kind, context.fonts.generation(), bytes, read)
+            .load(
+                kind,
+                context.fonts.generation(),
+                bytes,
+                context.buffers,
+                read,
+            )
             .map_err(|error| error.at(self.ir_path()))?;
         match &asset {
             Asset::Svg(svg) if svg.warnings.is_empty() => self.count_pixels(svg.pixels)?,
@@ -669,7 +678,7 @@ impl<'bytes> Loader<'_, 'bytes> {
         self.svgs.push(SvgJob {
             slot,
             path: self.ir_path(),
-            source: Arc::new(bytes.into_owned()),
+            source: cache::source(bytes),
             key,
         });
         Ok(None)
@@ -729,6 +738,7 @@ impl<'bytes> Loader<'_, 'bytes> {
                 .map_err(|error| error.at(self.ir_path()))?;
             self.count_pixels(pixels)?;
             self.assets.slots[slot] = Some(Asset::Raster(image));
+            context.buffers.give_back(bytes);
             return Ok(());
         }
         let header = raster::header(&bytes, context.limits.max_image_pixels)
@@ -745,7 +755,7 @@ impl<'bytes> Loader<'_, 'bytes> {
             self.flush_pngs()?;
             context.cancel.check()?;
         }
-        let source = Arc::new(bytes.into_owned());
+        let source = cache::source(bytes);
         if batch {
             self.png_pixels += header.pixels;
             self.pngs.push(PngJob {

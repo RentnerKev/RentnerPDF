@@ -6,7 +6,6 @@ mod fonts;
 
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError, RwLock};
@@ -14,6 +13,7 @@ use std::sync::{Mutex, PoisonError, RwLock};
 pub use fonts::FontSet;
 
 use crate::assets::{self, AssetCache};
+use crate::buffers::Buffers;
 use crate::cancel::CancelToken;
 use crate::decode::decode;
 #[cfg(not(rentnerpdf_layout_viewer))]
@@ -351,6 +351,8 @@ pub struct Engine {
     theme_warnings: Vec<Warning>,
     assets: AssetCache,
     runs: RunCache,
+    /// The large buffers of finished renders for the next ones.
+    buffers: Arc<Buffers>,
     threads: usize,
     /// Shared admission and thread budget for the work units of renders.
     #[cfg(not(target_arch = "wasm32"))]
@@ -440,6 +442,7 @@ impl Engine {
             theme_warnings,
             assets,
             runs: RunCache::new(options.cache.max_shaped_runs),
+            buffers: Arc::default(),
             threads,
             #[cfg(not(target_arch = "wasm32"))]
             pool: WorkPool::new(threads),
@@ -580,6 +583,12 @@ impl Engine {
         (self.threads > 1 && self.active.load(Ordering::Relaxed) <= 1).then_some(&self.pool)
     }
 
+    /// Where a binding returns the file of a render once it has copied it.
+    #[cfg(all(not(target_arch = "wasm32"), any(test, rentnerpdf_napi)))]
+    pub(crate) fn buffers(&self) -> &Arc<Buffers> {
+        &self.buffers
+    }
+
     /// Counts work outside a render, such as a page export, while the
     /// returned guard lives.
     pub(crate) fn begin(&self) -> impl Drop + '_ {
@@ -662,6 +671,16 @@ impl Engine {
             .into_iter()
             .map(Cow::Owned)
             .collect();
+        self.render_assets(input, assets, diagnose_images)
+    }
+
+    /// Renders `input` with `assets` instead of its own.
+    pub(crate) fn render_assets<'a>(
+        &self,
+        mut input: RenderInput<'a>,
+        assets: Vec<Cow<'a, [u8]>>,
+        diagnose_images: bool,
+    ) -> Result<RenderOutput, Error> {
         let sink = input.progress.take();
         let cancel = input.cancel.clone();
         let progress = Progress::new(sink.as_ref(), cancel.as_ref());
@@ -716,6 +735,7 @@ impl Engine {
                     parallel,
                     &assets,
                     &WriteDocInfo::from(document),
+                    &self.buffers,
                     diagnose_images.then_some(&mut image_diagnostics),
                 )?;
                 text.progress.done(page_count);
@@ -764,6 +784,7 @@ impl Engine {
             None => self.fonts(),
         };
         let _active = Active::new(&self.active);
+        self.buffers.begin_render();
         let cancel = cancel.unwrap_or_default();
         cancel.check()?;
         progress.stage(RenderStage::Read);
@@ -817,6 +838,7 @@ impl Engine {
                 cache: &self.assets,
                 fonts: &fonts,
                 runs: &self.runs,
+                buffers: &self.buffers,
                 limits: &self.limits,
                 cancel: &cancel,
                 parallel,

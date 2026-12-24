@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use super::AssetCache;
 use crate::assets::{Asset, Kind, raster, svg};
+use crate::buffers::Buffers;
 use crate::cancel::CancelToken;
 use crate::error::{Error, ErrorCode};
 use crate::limits::Limits;
@@ -28,7 +29,7 @@ fn fixture(path: &str) -> Vec<u8> {
 
 /// Loads `bytes` and counts the reads that were not cache hits.
 fn load(cache: &AssetCache, bytes: Vec<u8>, reads: &Cell<usize>) -> Result<Asset, Error> {
-    cache.load(Kind::Raster, 0, bytes, |source| {
+    cache.load(Kind::Raster, 0, bytes, &Buffers::default(), |source| {
         reads.set(reads.get() + 1);
         let limits = Limits::default();
         let header = raster::header(&source, limits.max_image_pixels)?;
@@ -144,11 +145,17 @@ fn svgs_are_kept_per_font_generation() {
     let markup = br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="5" height="5"/></svg>"#;
     let svg = |generation: u64| {
         cache
-            .load(Kind::Svg, generation, markup.to_vec(), |source| {
-                reads.set(reads.get() + 1);
-                svg::read(&source, text, limits.max_total_image_pixels)
-                    .map(|svg| Asset::Svg(Arc::new(svg)))
-            })
+            .load(
+                Kind::Svg,
+                generation,
+                markup.to_vec(),
+                &Buffers::default(),
+                |source| {
+                    reads.set(reads.get() + 1);
+                    svg::read(&source, text, limits.max_total_image_pixels)
+                        .map(|svg| Asset::Svg(Arc::new(svg)))
+                },
+            )
             .expect("svg")
     };
     let raster = load(&cache, fixture("rgb.png"), &reads).expect("raster");
