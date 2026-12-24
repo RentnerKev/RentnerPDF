@@ -35,6 +35,7 @@ function fixture(cacheBytes = 8) {
     const renderer = {
         render,
         encrypted: false,
+        pageTime: 0,
         outline: mock(() =>
             Promise.resolve([{ title: 'Page one', page: 0, children: [] }]),
         ),
@@ -275,15 +276,32 @@ describe('PDF viewer', () => {
         expect(renderer.render).toHaveBeenCalledTimes(1)
     })
 
+    test('returns to the visible page when a background page loses its visible request', async () => {
+        const { pdf, renderer } = fixture()
+        renderer.render.mockImplementationOnce(
+            () => Promise.withResolvers<PdfPageFrame>().promise,
+        )
+        const background = pdf.renderPage(0, { priority: 'background' })
+        await Promise.resolve()
+        const visible = pdf.renderPage(1)
+        const controller = new AbortController()
+        const promoted = pdf.renderPage(0, { signal: controller.signal })
+        // Meanwhile, the page in the worker is a visible one as well.
+        await Bun.sleep(40)
+        expect(renderer.interrupt).not.toHaveBeenCalled()
+        controller.abort()
+        await expect(promoted).rejects.toMatchObject({ code: 'ABORTED' })
+        expect((await visible).rgba[0]).toBe(2)
+        expect((await background).rgba[0]).toBe(1)
+        expect(renderer.interrupt).toHaveBeenCalledTimes(1)
+        expect(renderer.render.mock.calls.map(([index]) => index)).toEqual([
+            0, 1, 0,
+        ])
+    })
+
     test('does not wait for a cancelled page where pages take long', async () => {
-        const { pdf, renderer } = fixture(0)
-        // The first page also starts the worker, so the second one counts.
-        await pdf.renderPage(0)
-        renderer.render.mockImplementationOnce(async () => {
-            await Bun.sleep(40)
-            return frame(1)
-        })
-        await pdf.renderPage(0)
+        const { pdf, renderer } = fixture()
+        renderer.pageTime = 40
         renderer.render.mockImplementationOnce(
             () => Promise.withResolvers<PdfPageFrame>().promise,
         )

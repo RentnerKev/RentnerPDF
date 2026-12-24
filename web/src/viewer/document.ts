@@ -132,6 +132,8 @@ interface PageRenderer {
     ): Promise<PdfPageFrame | PdfPageBitmap>
     content(index: number): Promise<PdfPageContent>
     readonly encrypted: boolean
+    /** How many milliseconds the worker took for the last page. */
+    readonly pageTime: number
     outline(): Promise<readonly PdfOutlineItem[]>
     invoice(): Promise<PdfInvoiceFile | undefined>
     readInvoice(
@@ -298,9 +300,6 @@ export function createDocument(
     let activeToken = 0
     let activeSince = 0
     let nextToken = 0
-    // How long the last page took in a worker that had the document open.
-    let pageTime = 0
-    let isWarm = false
     let closed = false
     let exports = 0
     let isRetired = false
@@ -360,12 +359,11 @@ export function createDocument(
             else return
             activeJob = undefined
             activeToken++
-            isWarm = false
             renderer.interrupt()
             queueMicrotask(pump)
         }
         const rest = activeSince + grace - performance.now()
-        if (rest <= 0 || (job[5] && pageTime > grace)) stop()
+        if (rest <= 0 || (job[5] && renderer.pageTime > grace)) stop()
         else setTimeout(stop, rest)
     }
 
@@ -445,13 +443,12 @@ export function createDocument(
                 // A job that nobody waits for is background work as well. A
                 // new request for the same page can still take it over.
                 target[1] = target[2].every((item) => item[0])
-                if (!target[2].length) {
-                    if (activeJob === target) yieldWorker(target)
-                    else {
-                        if (target[0]) inFlight.delete(target[0])
-                        const pos = waiting.indexOf(target)
-                        if (pos !== -1) waiting.splice(pos, 1)
-                    }
+                if (activeJob === target) {
+                    if (target[1]) yieldWorker(target)
+                } else if (!target[2].length) {
+                    if (target[0]) inFlight.delete(target[0])
+                    const pos = waiting.indexOf(target)
+                    if (pos !== -1) waiting.splice(pos, 1)
                 }
                 reject(abortedError(signal?.reason))
             }
@@ -483,13 +480,7 @@ export function createDocument(
         return schedule(
             index + '@' + scale + kind,
             options,
-            async () => {
-                const started = performance.now()
-                const frame = await renderer.render(index, scale, kind)
-                if (isWarm) pageTime = performance.now() - started
-                isWarm = true
-                return frame
-            },
+            () => renderer.render(index, scale, kind),
             frames,
             (frame) => frame.width * frame.height * 4,
             copy,

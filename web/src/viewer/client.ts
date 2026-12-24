@@ -77,6 +77,13 @@ class ViewerClient {
     #password?: string
     #loading?: AbortController
     #sizes?: Float64Array
+    /** The worker that drew the last page. */
+    #drawer?: ViewerWorker
+    /**
+     * How long it took, without opening the file or loading parts of it. The
+     * first page of a worker does not count: the browser still compiles then.
+     */
+    pageTime = 0
     encrypted = false
     ranges?: PdfRanges
 
@@ -255,8 +262,14 @@ class ViewerClient {
         }
         for (let attempt = 0; ; attempt++) {
             this.#checkWorker(worker)
+            const started = performance.now()
             // eslint-disable-next-line no-await-in-loop -- The operation must wait for all required ranges.
             const reply = await this.#request(worker, request)
+            if (reply.type === 'rendered') {
+                if (this.#drawer === worker)
+                    this.pageTime = performance.now() - started
+                this.#drawer = worker
+            }
             if (reply.type !== 'missing') return reply
             this.#checkWorker(worker)
             // eslint-disable-next-line no-await-in-loop -- A missing object can point to another remote object.
