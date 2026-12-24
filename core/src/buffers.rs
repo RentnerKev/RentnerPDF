@@ -11,8 +11,6 @@
 
 use std::borrow::Cow;
 #[cfg(not(target_arch = "wasm32"))]
-use std::sync::atomic::{AtomicU64, Ordering};
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Allocators keep smaller buffers themselves.
@@ -21,19 +19,27 @@ pub(crate) const MIN_BYTES: usize = 128 * 1024;
 /// The memory an engine holds between renders at most.
 #[cfg(not(target_arch = "wasm32"))]
 const MAX_KEPT_BYTES: usize = 16 * 1024 * 1024;
-/// A buffer that this many renders did not need is freed, so that the
-/// buffers of one large PDF do not stay for the small ones after it.
+/// A buffer is freed at the latest when this many renders have started since
+/// its last use, so that the buffers of one large PDF do not stay for the
+/// small ones after it.
 #[cfg(not(target_arch = "wasm32"))]
 const MAX_IDLE_RENDERS: u64 = 256;
 
 #[derive(Default)]
 pub(crate) struct Buffers {
+    #[cfg(not(target_arch = "wasm32"))]
+    state: Mutex<State>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+struct State {
     /// Renders so far, the clock of `MAX_IDLE_RENDERS`.
-    #[cfg(not(target_arch = "wasm32"))]
-    renders: AtomicU64,
+    renders: u64,
     /// The free buffers, the one used last at the end.
-    #[cfg(not(target_arch = "wasm32"))]
-    kept: Mutex<Vec<Kept>>,
+    kept: Vec<Kept>,
+    /// A closed store keeps nothing, also not from renders that end later.
+    closed: bool,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -43,22 +49,28 @@ struct Kept {
     render: u64,
 }
 
+// The system call that unmaps a buffer needs no lock, so every method
+// releases the lock before it frees buffers.
 #[cfg(not(target_arch = "wasm32"))]
 impl Buffers {
     /// Counts a render and frees what none of the last ones needed.
     pub(crate) fn begin_render(&self) {
-        let render = self.renders.fetch_add(1, Ordering::Relaxed) + 1;
-        if render.is_multiple_of(MAX_IDLE_RENDERS / 4) {
-            self.lock()
-                .retain(|kept| render.saturating_sub(kept.render) <= MAX_IDLE_RENDERS);
-        }
+        let mut state = self.lock();
+        state.renders += 1;
+        let render = state.renders;
+        let freed: Vec<_> = state
+            .kept
+            .extract_if(.., |kept| render - kept.render >= MAX_IDLE_RENDERS)
+            .collect();
+        drop(state);
+        drop(freed);
     }
 
     /// An empty buffer for at least `capacity` bytes. A kept one can be up
     /// to twice as large, so that a small PDF never holds a huge buffer.
     pub(crate) fn take(&self, capacity: usize) -> Vec<u8> {
         if capacity >= MIN_BYTES {
-            let mut kept = self.lock();
+            let kept = &mut self.lock().kept;
             let fits = capacity..=capacity.saturating_mul(2);
             let best = (0..kept.len())
                 .filter(|&index| fits.contains(&kept[index].bytes.capacity()))
@@ -77,8 +89,13 @@ impl Buffers {
             return;
         }
         bytes.clear();
-        let render = self.renders.load(Ordering::Relaxed);
-        let mut kept = self.lock();
+        let mut state = self.lock();
+        if state.closed {
+            drop(state);
+            return;
+        }
+        let render = state.renders;
+        let kept = &mut state.kept;
         kept.push(Kept { bytes, render });
         let mut total: usize = kept.iter().map(|kept| kept.bytes.capacity()).sum();
         let excess = kept
@@ -90,13 +107,23 @@ impl Buffers {
             })
             .count();
         let freed: Vec<_> = kept.drain(..excess).collect();
-        // The system call that unmaps a buffer needs no lock.
-        drop(kept);
+        drop(state);
         drop(freed);
     }
 
-    fn lock(&self) -> MutexGuard<'_, Vec<Kept>> {
-        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
+    /// Frees every buffer and keeps none from now on. A binding can hold the
+    /// store longer than the engine, until the host has cleaned up.
+    #[cfg(any(test, rentnerpdf_napi))]
+    pub(crate) fn close(&self) {
+        let mut state = self.lock();
+        state.closed = true;
+        let freed = std::mem::take(&mut state.kept);
+        drop(state);
+        drop(freed);
+    }
+
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -125,8 +152,12 @@ mod tests {
     use super::{Buffers, MAX_IDLE_RENDERS, MAX_KEPT_BYTES, MIN_BYTES};
 
     fn capacities(buffers: &Buffers) -> Vec<usize> {
-        let kept = buffers.lock();
-        kept.iter().map(|kept| kept.bytes.capacity()).collect()
+        let state = buffers.lock();
+        state
+            .kept
+            .iter()
+            .map(|kept| kept.bytes.capacity())
+            .collect()
     }
 
     #[test]
@@ -166,16 +197,33 @@ mod tests {
 
     #[test]
     fn small_renders_free_the_buffers_of_a_large_one() {
+        // The limit counts from the last use, whenever that was.
+        for earlier in [1, 63, 64, 65] {
+            let buffers = Buffers::default();
+            for _ in 0..earlier {
+                buffers.begin_render();
+            }
+            buffers.give(Vec::with_capacity(MIN_BYTES));
+            for _ in 1..MAX_IDLE_RENDERS {
+                buffers.begin_render();
+            }
+            assert_eq!(capacities(&buffers), [MIN_BYTES]);
+            buffers.begin_render();
+            assert!(capacities(&buffers).is_empty());
+        }
+    }
+
+    #[test]
+    fn a_closed_store_frees_its_buffers_and_keeps_no_late_ones() {
         let buffers = Buffers::default();
-        buffers.begin_render();
-        buffers.give(Vec::with_capacity(MIN_BYTES));
-        for _ in 0..MAX_IDLE_RENDERS / 2 {
-            buffers.begin_render();
-        }
-        assert_eq!(capacities(&buffers), [MIN_BYTES]);
-        for _ in 0..MAX_IDLE_RENDERS {
-            buffers.begin_render();
-        }
+        buffers.give(Vec::with_capacity(2 * MIN_BYTES));
+        let late = buffers.take(MIN_BYTES);
+        buffers.give(Vec::with_capacity(3 * MIN_BYTES));
+
+        buffers.close();
         assert!(capacities(&buffers).is_empty());
+        buffers.give(late);
+        assert!(capacities(&buffers).is_empty());
+        assert!(buffers.take(MIN_BYTES).capacity() >= MIN_BYTES);
     }
 }

@@ -387,7 +387,10 @@ impl NativeEngine {
 
     fn close(&self) {
         let open = self.0.borrow_mut().take();
-        drop(open);
+        if let Some(open) = open {
+            // The completions hold the store until the host finalizes them.
+            open.engine.buffers().close();
+        }
     }
 
     fn closed(&self) -> bool {

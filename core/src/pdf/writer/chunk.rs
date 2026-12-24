@@ -91,7 +91,9 @@ impl Chunk {
 
     /// A stream of bytes that stay with their owner until the file is
     /// written, because a photo in a PDF can be larger than all the rest.
-    pub fn shared_stream<'a>(&'a mut self, id: Ref, bytes: &'a Data) -> Stream<'a> {
+    /// Only `renumber` puts them in place: until then, `as_bytes` and
+    /// `Pdf::finish` would miss them, so this is not public.
+    pub(crate) fn shared_stream<'a>(&'a mut self, id: Ref, bytes: &'a Data) -> Stream<'a> {
         self.buf.reference(id, true);
         Stream::shared(&mut self.buf, self.settings, bytes)
     }
@@ -207,6 +209,7 @@ impl Pdf {
     }
 
     pub fn finish(mut self) -> Vec<u8> {
+        debug_assert!(self.chunk.buf.shared.is_empty());
         let mut objects: Vec<_> = self
             .chunk
             .buf

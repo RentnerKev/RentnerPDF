@@ -96,6 +96,29 @@ fn shared_streams_are_written_like_copied_ones() {
 }
 
 #[test]
+fn an_image_written_from_a_slice_is_in_the_bytes_at_once() {
+    let payload = b"image data".as_slice();
+    let settings = Settings { pretty: false };
+    let contains = |bytes: &[u8]| {
+        bytes
+            .windows(payload.len() + 8)
+            .any(|part| part == b"stream\nimage data\n")
+    };
+
+    let mut chunk = Chunk::with_settings(settings);
+    chunk.image_xobject(Ref::new(1), payload).finish();
+    assert!(contains(chunk.as_bytes()));
+
+    let mut pdf = Pdf::with_settings_and_capacity(settings, 0);
+    pdf.image_xobject(Ref::new(2), payload).finish();
+    pdf.extend(&chunk);
+    pdf.catalog(Ref::new(3)).finish();
+    let bytes = pdf.finish();
+    let images = bytes.windows(payload.len()).filter(|part| *part == payload);
+    assert_eq!(images.count(), 2);
+}
+
+#[test]
 fn names_strings_and_decimal_tokens_use_valid_pdf_syntax() -> Result<(), Box<dyn std::error::Error>>
 {
     let mut chunk = Chunk::with_settings(Settings { pretty: false });

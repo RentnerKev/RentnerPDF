@@ -497,7 +497,7 @@ impl Cacheable for Image {
 
         let mut chunk = ser.new_chunk();
         let alpha_mask = mask.zip(soft_mask_id).map(|(mask, id)| {
-            let mut s_mask = chunk.image_xobject(id, mask);
+            let mut s_mask = chunk.shared_image_xobject(id, mask);
             ser.filter_stream_deflated(mask.as_ref())
                 .write_filters(&mut s_mask);
             s_mask.width(width as i32);
@@ -508,7 +508,7 @@ impl Cacheable for Image {
             id
         });
 
-        let mut image = chunk.image_xobject(root, data);
+        let mut image = chunk.shared_image_xobject(root, data);
         filter.write_filters(&mut image);
         image.width(width as i32);
         image.height(height as i32);

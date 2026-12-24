@@ -68,7 +68,7 @@ pub(crate) struct Reference {
     pub(crate) header: bool,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Buf {
     pub(crate) bytes: Vec<u8>,
     pub(crate) references: Vec<Reference>,
