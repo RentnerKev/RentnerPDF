@@ -50,6 +50,7 @@ Existing documents, invoices and apps can behave differently:
 
 ### Fixes and compatibility
 
+- PDFs with many or large images and large tables take less time. The writer no longer copies the data of an image twice, and the native engine keeps up to 16 MiB of memory between renders instead of requesting it from the operating system again. It frees what 256 renders in a row did not need, and `close()` frees everything. With several renders at a time, the peak memory can be up to 24 MB higher, and after a table of about 7,500 to 14,600 rows, up to 25 MB more can stay in the process. [#457](https://github.com/RentnerKev/RentnerPDF/pull/457)
 - Nested columns, rows and grids keep more of their measurements, so deep layouts do not measure the same content again and again. Ordinary documents keep their layout. [#437](https://github.com/RentnerKev/RentnerPDF/pull/437) · [#441](https://github.com/RentnerKev/RentnerPDF/pull/441)
 - In Bun, an asynchronous render on an engine that belongs to another copy of the addon is refused with `InvalidArg`. A setter for `code` on `Object.prototype` no longer runs when the addon creates an error. [#438](https://github.com/RentnerKev/RentnerPDF/pull/438)
 
