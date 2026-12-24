@@ -16,18 +16,18 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 
 | Focus area                                          | RentnerPDF v1.3.2        | RentnerPDF v1.3.3        | Change | pdfmake                 | React-PDF               |
 | --------------------------------------------------- | ------------------------ | ------------------------ | ------ | ----------------------- | ----------------------- |
-| 10,000 invoices, 4 concurrent renders               | 1863.3 docs/s, 126.2 MiB | 1866.3 docs/s, 125.3 MiB | +0.2%  | 86.9 docs/s, 1.21 GiB   | 70.7 docs/s, 7.56 GiB   |
-| HTTP invoice server, timer drift p99                | 0.91 ms at 3895.1 PDFs/s | 0.97 ms at 3839.1 PDFs/s | +6.7%  | 140.3 ms at 46.4 PDFs/s | 173.1 ms at 35.8 PDFs/s |
-| 500-page statement, 24,000 rows with running totals | 252.1 ms, 325.7 MiB      | 254.3 ms, 325.3 MiB      | +0.9%  | Not supported           | Not supported           |
-| 100-page text report                                | 30.3 ms, 180.0 MiB       | 30.5 ms, 183.1 MiB       | +0.7%  | 727.6 ms, 573.9 MiB     | 3153.2 ms, 1.07 GiB     |
+| 10,000 invoices, 4 concurrent renders               | 1863.3 docs/s, 126.2 MiB | 1846.5 docs/s, 126.4 MiB | -0.9%  | 74.8 docs/s, 1.20 GiB   | 59.5 docs/s, 7.13 GiB   |
+| HTTP invoice server, timer drift p99                | 0.91 ms at 3895.1 PDFs/s | 0.93 ms at 3839.4 PDFs/s | +2.6%  | 113.1 ms at 53.4 PDFs/s | 141.4 ms at 45.6 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 252.1 ms, 325.7 MiB      | 250.0 ms, 315.5 MiB      | -0.8%  | Not supported           | Not supported           |
+| 100-page text report                                | 30.3 ms, 180.0 MiB       | 30.7 ms, 185.3 MiB       | +1.6%  | 747.3 ms, 585.3 MiB     | 3174.2 ms, 1.09 GiB     |
 
 ### PDF viewers
 
 | First visible page · median / p90 | RentnerPDF   | Chromium iframe | React-PDF 11.1.0 | PDF.js 6.5.438 |
 | --------------------------------- | ------------ | --------------- | ---------------- | -------------- |
-| 1-page invoice                    | 205 / 244 ms | 345 / 363 ms    | 307 / 320 ms     | 244 / 254 ms   |
-| 100-page text report              | 240 / 268 ms | 452 / 466 ms    | 302 / 325 ms     | 251 / 265 ms   |
-| 500-page statement                | 254 / 274 ms | 471 / 488 ms    | 329 / 352 ms     | 262 / 276 ms   |
+| 1-page invoice                    | 154 / 177 ms | 254 / 267 ms    | 225 / 230 ms     | 183 / 190 ms   |
+| 100-page text report              | 183 / 191 ms | 348 / 371 ms    | 217 / 236 ms     | 183 / 195 ms   |
+| 500-page statement                | 194 / 211 ms | 370 / 383 ms    | 241 / 254 ms     | 204 / 211 ms   |
 
 Chromium 159 · 12 fresh browser contexts per cell · Includes viewer startup and PDF transfer over localhost.
 
