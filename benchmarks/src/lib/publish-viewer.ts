@@ -36,8 +36,10 @@ const visits: readonly Visit[] = [
         ids: ['s2', 's12'],
     },
 ]
+/** The README shows these documents for the first visit, over localhost. */
+const readmeDocuments = ['s2', 's3', 's12'] as const
 /** Runs before 1.3.3 measured over localhost only and did not name it. */
-const localVisits: readonly Visit[] = [{ suffix: '', ids: ['s2', 's3', 's12'] }]
+const localVisits: readonly Visit[] = [{ suffix: '', ids: readmeDocuments }]
 
 const drawingViewers = ['rentner', 'pdfjs'] as const
 const drawings = (['s3', 's12', 's3-pdfmake'] as const).flatMap((id) =>
@@ -106,12 +108,17 @@ function drawingTable(raw: unknown, pdfjs: string): string {
     )
 }
 
-export function viewerSection(
+export interface ViewerSections {
+    readonly readme: string
+    readonly report: string
+}
+
+export function viewerSections(
     raw: unknown,
     commit: string,
     runUrl: string,
     repository: string,
-): string | undefined {
+): ViewerSections | undefined {
     if (!isRecord(raw) || raw.commit !== commit) return undefined
     const { run, browser, versions } = raw
     // The table compares viewers. The samples of the previous release stay in the file.
@@ -138,9 +145,7 @@ export function viewerSection(
         return value
     }
     const pdfjs = `PDF.js ${version('pdfjs-dist')}`
-    return [
-        '### PDF viewers',
-        '',
+    const firstPages = (rows: readonly Visit[]) =>
         table(
             [
                 'First visible page · median / p90',
@@ -149,7 +154,7 @@ export function viewerSection(
                 `React-PDF ${version('react-pdf')}`,
                 pdfjs,
             ],
-            measured.flatMap(({ link, suffix, ids, without }) =>
+            rows.flatMap(({ link, suffix, ids, without }) =>
                 ids.map((id) => {
                     const row = [documents[id] + suffix]
                     for (const viewer of viewers)
@@ -161,9 +166,21 @@ export function viewerSection(
                     return row
                 }),
             ),
-        ),
+        )
+    const method = `Chromium ${browser.split('.')[0]} · ${rounds} fresh browser contexts per cell · Includes viewer startup and PDF transfer`
+    const readme = [
+        '### PDF viewers',
         '',
-        `Chromium ${browser.split('.')[0]} · ${rounds} fresh browser contexts per cell · Includes viewer startup and PDF transfer${hasVisits ? ', over localhost or a simulated connection with 10 Mbit/s and 50 ms per request. A preload hint names the engine of RentnerPDF or the worker of PDF.js in the page. On a second visit, the browser has the code of the viewer but not the PDF' : ' over localhost'}.`,
+        firstPages([{ ...measured[0]!, ids: readmeDocuments }]),
+        '',
+        `${method} over localhost.`,
+    ].join('\n')
+    const report = [
+        '## PDF viewers',
+        '',
+        firstPages(measured),
+        '',
+        `${method}${hasVisits ? ', over localhost or a simulated connection with 10 Mbit/s and 50 ms per request. A preload hint names the engine of RentnerPDF or the worker of PDF.js in the page. On a second visit, the browser has the code of the viewer but not the PDF' : ' over localhost'}.`,
         ...(hasVisits
             ? [
                   '',
@@ -172,7 +189,10 @@ export function viewerSection(
                   'Mean of 40 pages in a row through the API of each package, without a cache of drawn pages. 200% is the size for a sharp display. React-PDF draws with PDF.js.',
               ]
             : []),
+        '',
+        '[Viewer samples](../benchmarks/references/viewer.json)',
     ].join('\n')
+    return { readme, report }
 }
 
 export function publishedViewer(
@@ -182,7 +202,7 @@ export function publishedViewer(
 ) {
     const source = new URL('../../references/viewer.json', import.meta.url)
     if (!existsSync(source)) return undefined
-    return viewerSection(
+    return viewerSections(
         JSON.parse(readFileSync(source, 'utf8')),
         commit,
         runUrl,

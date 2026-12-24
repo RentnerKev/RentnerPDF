@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { viewerSection } from '../../lib/publish-viewer.ts'
+import { viewerSections } from '../../lib/publish-viewer.ts'
 
 const repository = 'https://github.com/RentnerKev/RentnerPDF'
 const commit = 'a'.repeat(40)
@@ -52,7 +52,7 @@ const result = {
 }
 
 test('reports the median and nearest-rank p90 for every browser viewer and document', () => {
-    const table = viewerSection(result, commit, runUrl, repository)
+    const table = viewerSections(result, commit, runUrl, repository)?.report
     expect(table).toContain(
         'RentnerPDF | Chromium iframe | React-PDF 11.1.0 | PDF.js 6.5.438',
     )
@@ -64,15 +64,26 @@ test('reports the median and nearest-rank p90 for every browser viewer and docum
     expect(table).toMatch(/invoice.*preload hint +\| 265 \/ 310 ms +\| – +\|/)
     expect(table).toMatch(/statement.*second visit +\| 165 \/ 210 ms/)
     expect(
-        viewerSection(result, 'b'.repeat(40), runUrl, repository),
+        viewerSections(result, 'b'.repeat(40), runUrl, repository),
     ).toBeUndefined()
     expect(() =>
-        viewerSection(result, commit, runUrl + '4', repository),
+        viewerSections(result, commit, runUrl + '4', repository),
     ).toThrow('run')
 })
 
+test('gives the README one table with three documents over localhost', () => {
+    const readme = viewerSections(result, commit, runUrl, repository)?.readme
+    const rows = readme?.split('\n').filter((line) => line.startsWith('|'))
+    expect(rows).toHaveLength(5)
+    expect(rows?.[2]).toMatch(/^\| 1-page invoice +\| 65 \/ 110 ms/)
+    expect(rows?.[3]).toMatch(/^\| 100-page text report +\| 65 \/ 110 ms/)
+    expect(rows?.[4]).toMatch(/^\| 500-page statement +\| 65 \/ 110 ms/)
+    expect(readme).toStartWith('### PDF viewers\n')
+    expect(readme).toEndWith('PDF transfer over localhost.')
+})
+
 test('reports how fast the viewers draw, for each zoom level', () => {
-    const table = viewerSection(result, commit, runUrl, repository)
+    const table = viewerSections(result, commit, runUrl, repository)?.report
     expect(table).toMatch(
         /Drawing a page.*RentnerPDF +\| PDF\.js 6\.5\.438 +\|/,
     )
@@ -84,7 +95,7 @@ test('reports how fast the viewers draw, for each zoom level', () => {
     )
     for (const incomplete of [undefined, { samples: drawing.samples.slice(1) }])
         expect(() =>
-            viewerSection(
+            viewerSections(
                 { ...result, drawing: incomplete },
                 commit,
                 runUrl,
@@ -97,13 +108,15 @@ test('keeps the report of a run that measured over localhost only', () => {
     const local = samples
         .filter(({ link, id }) => link === 'local' && id !== 's3-pdfmake')
         .map(({ id, viewer, round, ms }) => ({ id, viewer, round, ms }))
-    const table = viewerSection(
+    const sections = viewerSections(
         { ...result, samples: local, drawing: undefined },
         commit,
         runUrl,
         repository,
     )
+    const table = sections?.report
     expect(table?.match(/65 \/ 110 ms/g)).toHaveLength(12)
+    expect(sections?.readme.match(/65 \/ 110 ms/g)).toHaveLength(12)
     expect(table).toContain('PDF transfer over localhost.')
     expect(table).not.toContain('10 Mbit/s')
     expect(table).not.toContain('Drawing')
@@ -116,13 +129,13 @@ test('leaves the previous release out of the comparison with other viewers', () 
             Object.assign({}, sample, { viewer: 'baseline', ms: 1 }),
         )
     expect(
-        viewerSection(
+        viewerSections(
             { ...result, samples: [...baseline, ...samples] },
             commit,
             runUrl,
             repository,
         ),
-    ).toBe(viewerSection(result, commit, runUrl, repository))
+    ).toEqual(viewerSections(result, commit, runUrl, repository))
 })
 
 test('rejects missing, duplicate and invalid observations instead of using a partial sample', () => {
@@ -133,7 +146,7 @@ test('rejects missing, duplicate and invalid observations instead of using a par
         [{ ...samples[0], ms: Infinity }, ...samples.slice(1)],
     ]) {
         expect(() =>
-            viewerSection(
+            viewerSections(
                 { ...result, samples: observations },
                 commit,
                 runUrl,

@@ -27,6 +27,7 @@ import {
     referenceVersions,
     s13ReadmeProjection,
 } from './publish-focus.ts'
+import { publishedViewer } from './publish-viewer.ts'
 import {
     coreWarnings,
     pairedCandidate,
@@ -450,6 +451,14 @@ export const publishedReport = (
               '',
           ]
         : []
+    const viewer =
+        comparison.runUrl && !archived
+            ? publishedViewer(
+                  candidate.commit,
+                  comparison.runUrl,
+                  options.repository,
+              )
+            : undefined
     const runId = comparison.runUrl?.split('/').at(-1) ?? '<run-id>'
     const method = published
         ? 'The baseline comes from the previous release’s published measurements. The candidate ran the corresponding workloads in a separate GitHub Actions run. Each release retains its own runner and benchmark harness.'
@@ -466,6 +475,7 @@ export const publishedReport = (
         'Warm timings measure repeated renders in one process. When a scenario has no throughput batch, its rate is calculated from the warm median. Cold timings include starting a fresh process, loading the engine and rendering once. Peak RSS is the highest resident memory reported by the process. Timings on shared runners can vary between runs.',
         '',
         ...sections,
+        ...(viewer ? [viewer.report, ''] : []),
         ...projectionSection,
         '## Measurement environments',
         '',

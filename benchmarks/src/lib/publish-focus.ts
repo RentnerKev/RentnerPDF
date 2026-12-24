@@ -3,6 +3,7 @@ import s13Readme from '../../references/v1.2.1-s13-readme.json' with { type: 'js
 import publishedV121 from '../../references/v1.2.1-readme.json' with { type: 'json' }
 import publishedV130 from '../../references/v1.3.0-readme.json' with { type: 'json' }
 import publishedV131 from '../../references/v1.3.1-readme.json' with { type: 'json' }
+import publishedV132 from '../../references/v1.3.2-readme.json' with { type: 'json' }
 import type { RunRecord, LibraryInfo } from '../measure/Types/result.ts'
 import { formatBytes, formatMs, formatRate, known } from './format.ts'
 import type { ReleaseComparison } from './release-comparison.ts'
@@ -150,6 +151,7 @@ const publishedRuns: readonly PublishedRun[] = [
     publishedV121,
     publishedV130,
     publishedV131,
+    publishedV132,
 ]
 
 /**
