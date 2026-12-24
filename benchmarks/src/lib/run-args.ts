@@ -10,6 +10,7 @@ export interface RunArgs {
     readonly runtimes: readonly Runtime[]
     readonly quick: boolean
     readonly s8Reference?: boolean
+    readonly s8Large?: boolean
     readonly coldRuns: number
     readonly out?: string
 }
@@ -47,10 +48,18 @@ export const usage = `Usage: bun run bench [options]
   --s8-reference             fixed S8 batch of 1,000 invoices at four workers,
                              also with e-invoices where a library has them
                              (defaults to scenario s8)
+  --s8-large                 only the S8 batch of 10,000 invoices with one
+                             worker per core (defaults to scenario s8)
   --out <file>               result file (default: results/<timestamp>.json);
                              with --out, results/latest.json and
                              results/report.md stay unchanged
 `
+
+const flags: ReadonlySet<string> = new Set([
+    '--quick',
+    '--s8-reference',
+    '--s8-large',
+])
 
 export const parseRunArgs = (
     args: readonly string[],
@@ -59,7 +68,7 @@ export const parseRunArgs = (
     const values = new Map<string, string>()
     for (let index = 0; index < args.length; index += 1) {
         const arg = args[index] ?? ''
-        if (arg === '--quick' || arg === '--s8-reference') continue
+        if (flags.has(arg)) continue
         if (!arg.startsWith('--'))
             throw new Error(`unexpected argument: ${arg}`)
         const value = args[index + 1]
@@ -81,8 +90,14 @@ export const parseRunArgs = (
     }
     const quick = args.includes('--quick')
     const s8Reference = args.includes('--s8-reference')
+    const s8Large = args.includes('--s8-large')
     if (quick && s8Reference) {
         throw new Error('--s8-reference cannot be combined with --quick')
+    }
+    if (s8Large && (quick || s8Reference)) {
+        throw new Error(
+            '--s8-large cannot be combined with --quick or --s8-reference',
+        )
     }
     const coldRuns = Number(values.get('cold-runs') ?? (quick ? 3 : 10))
     if (!Number.isInteger(coldRuns) || coldRuns < 0) {
@@ -92,7 +107,7 @@ export const parseRunArgs = (
     return {
         scenarios: list(
             values.get('scenario'),
-            s8Reference ? ['s8'] : scenarioIds,
+            s8Reference || s8Large ? ['s8'] : scenarioIds,
             isScenarioId,
             'scenario',
         ),
@@ -110,6 +125,7 @@ export const parseRunArgs = (
         ),
         quick,
         ...(s8Reference ? { s8Reference } : {}),
+        ...(s8Large ? { s8Large } : {}),
         coldRuns,
         ...(out ? { out } : {}),
     }

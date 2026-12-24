@@ -22,8 +22,13 @@ import {
     releaseEngines,
     releaseRuntimes,
 } from '../../lib/release-comparison.ts'
+import { pairedScenarios, withRounds } from '../../lib/pair-rounds.ts'
 import { latencySummary, summarize } from '../../lib/stats.ts'
-import type { BenchmarkResults, RunRecord } from '../../measure/Types/result.ts'
+import type {
+    BenchmarkResults,
+    PairRound,
+    RunRecord,
+} from '../../measure/Types/result.ts'
 import type { ScenarioId } from '../../scenarios/Types/scenario.ts'
 
 const repository = 'https://github.com/RentnerKev/RentnerPDF'
@@ -223,6 +228,134 @@ const withEInvoices = (
             ],
         }
     }),
+})
+/** Speeds of the baseline in four rounds; another process slows the first. */
+const roundSpeeds = [100, 200, 210, 190]
+interface RoundOptions {
+    readonly candidate: boolean
+    /** The candidate's speed over the baseline's in a round. */
+    readonly change: (round: number) => number
+    readonly cpuMsPerPdf: number
+}
+/** The rounds of a native S8 or S13 record. */
+const roundsOf = (
+    { mass, server }: RunRecord,
+    { candidate, change, cpuMsPerPdf }: RoundOptions,
+): PairRound[] =>
+    roundSpeeds.map((speed, index) => {
+        const rate = candidate ? speed * change(index) : speed
+        const first = (index % 2 === 0) !== candidate
+        const batch = mass?.find(({ documents }) => documents === 10_000)
+        if (batch)
+            return {
+                first,
+                mass: {
+                    ...batch,
+                    docsPerSecond: rate,
+                    wallMs: (10_000 / rate) * 1000,
+                    cpuMsPerDocument: cpuMsPerPdf,
+                },
+            }
+        return {
+            first,
+            server: {
+                ...server!,
+                pdfs: rate,
+                pdfsPerSecond: rate,
+                cpuMs: cpuMsPerPdf * rate,
+                drift: latencySummary([1000 / rate]),
+            },
+        }
+    })
+const addRounds = (
+    result: BenchmarkResults,
+    round: RoundOptions,
+): BenchmarkResults =>
+    pairedScenarios.reduce(
+        (merged, id) =>
+            withRounds(
+                merged,
+                id,
+                new Map(
+                    merged.records
+                        .filter(
+                            ({ scenario, library }) =>
+                                scenario === id && library === 'rentnerpdf',
+                        )
+                        .map((record) => [
+                            record.runtime,
+                            roundsOf(record, round),
+                        ]),
+                ),
+            ),
+        result,
+    )
+/** The four focus areas, with rounds for S8 and S13. */
+const inRounds = (change: RoundOptions['change'], cpuMsPerPdf = 5) => {
+    const group = withReferences('s8', 's12', 's3', 's13')
+    return {
+        ...group,
+        baseline: addRounds(group.baseline, {
+            candidate: false,
+            change,
+            cpuMsPerPdf: 5,
+        }),
+        candidate: addRounds(group.candidate, {
+            candidate: true,
+            change,
+            cpuMsPerPdf,
+        }),
+    }
+}
+const roundsReport = (...rounds: Parameters<typeof inRounds>) =>
+    publishedReport(compareReleases([inRounds(...rounds)]), options)
+/** The server's timers had no drift in any round. */
+const withoutDrift = (result: BenchmarkResults): BenchmarkResults => ({
+    ...result,
+    records: result.records.map((record) =>
+        record.server && record.rounds
+            ? {
+                  ...record,
+                  server: {
+                      ...record.server,
+                      drift: latencySummary([0]),
+                  },
+                  rounds: record.rounds.map((round) => ({
+                      ...round,
+                      server: {
+                          ...round.server!,
+                          drift: latencySummary([0]),
+                      },
+                  })),
+              }
+            : record,
+    ),
+})
+/** A result with rounds from a run of its own. */
+const separateRun = (
+    result: BenchmarkResults,
+    id: number,
+): BenchmarkResults => ({
+    ...result,
+    environment: {
+        ...result.environment,
+        ci: {
+            provider: 'github-actions',
+            runUrl: `${repository}/actions/runs/${id}`,
+        },
+    },
+    // Each run paired its candidate with a release of its own.
+    records: result.records.map((record) =>
+        record.rounds
+            ? {
+                  ...record,
+                  rounds: record.rounds.map((round, index) => ({
+                      ...round,
+                      first: index % 2 === 1,
+                  })),
+              }
+            : record,
+    ),
 })
 const onlyNode = (result: BenchmarkResults): BenchmarkResults => ({
     ...result,
@@ -510,6 +643,119 @@ describe('release benchmark publication', () => {
         expect(() =>
             performanceSection(compareReleases([pair('s3')]), options),
         ).toThrow('Missing README focus')
+    })
+
+    test('publishes the median change of the rounds instead of one measurement', () => {
+        // The last round of the candidate has a lucky machine.
+        const comparison = compareReleases([
+            inRounds((round) => (round === 3 ? 1.5 : 1.1)),
+        ])
+        const section = performanceSection(comparison, options)
+        expect(section).toContain(
+            '| 10,000 invoices, 4 concurrent renders | 195.0 docs/s, 5.0 MiB | 214.5 docs/s, 4.0 MiB | +10.0% |',
+        )
+        expect(section).toContain(
+            '| HTTP invoice server, timer drift p99 | 5.13 ms at 195.0 PDFs/s | 4.67 ms at 214.5 PDFs/s | -9.1% |',
+        )
+        const report = publishedReport(comparison, options)
+        expect(report).toContain('### S8 rounds')
+        expect(report).toContain('### S13 rounds')
+        expect(report).toContain('on the native engine 4 times in turns')
+        expect(report).toContain(
+            '| Node.js | Docs/s | 195.0 → 225.5 | +10.0% | +10.0% to +50.0% |',
+        )
+        expect(report).toContain(
+            '| Bun | CPU per PDF | 5.00 ms → 5.00 ms | 0.0% | 0.0% to 0.0% |',
+        )
+        // The raw data keeps every round for the release notes check.
+        expect(
+            comparison.groups[0]?.candidate.records.find(
+                ({ rounds }) => rounds !== undefined,
+            )?.rounds,
+        ).toHaveLength(4)
+    })
+
+    test('warns when only the CPU cores in use explain a change', () => {
+        const warned = roundsReport(() => 1.1)
+        expect(warned).toContain('> [!WARNING]')
+        expect(warned).toContain(
+            '> - Node.js, Native: 0.97 CPU cores for v1.9.9, 1.07 for v1.10.0',
+        )
+        // Less CPU time per PDF is a gain of the release itself.
+        expect(roundsReport(() => 1.1, 4.5)).not.toContain('[!WARNING]')
+        expect(roundsReport(() => 1.02)).not.toContain('[!WARNING]')
+    })
+
+    test('rejects rounds that do not belong together', () => {
+        const group = inRounds(() => 1.1)
+        const changed = (
+            edit: (rounds: readonly PairRound[]) => readonly PairRound[],
+        ) => ({
+            ...group,
+            candidate: {
+                ...group.candidate,
+                records: group.candidate.records.map((record) =>
+                    record.rounds
+                        ? Object.assign({}, record, {
+                              rounds: edit(record.rounds),
+                          })
+                        : record,
+                ),
+            },
+        })
+        expect(() =>
+            compareReleases([changed((rounds) => rounds.slice(1))]),
+        ).toThrow('different number of rounds')
+        // Both releases cannot run first in the same round.
+        expect(() =>
+            compareReleases([
+                changed((rounds) =>
+                    rounds.map((round) => ({ ...round, first: !round.first })),
+                ),
+            ]),
+        ).toThrow('Invalid round 1')
+        expect(() =>
+            compareReleases([
+                changed((rounds) => rounds.map(({ first }) => ({ first }))),
+            ]),
+        ).toThrow('Invalid round 1')
+    })
+
+    test('keeps the measured timer drift when the baseline has none', () => {
+        const group = inRounds(() => 1.1)
+        const comparison = compareReleases([
+            {
+                ...group,
+                baseline: withoutDrift(group.baseline),
+                candidate: withoutDrift(group.candidate),
+            },
+        ])
+        expect(performanceSection(comparison, options)).toContain(
+            '| HTTP invoice server, timer drift p99 | 0.00 ms at 195.0 PDFs/s | 0.00 ms at 214.5 PDFs/s | – |',
+        )
+        const report = publishedReport(comparison, options)
+        expect(report).toContain(
+            '| Node.js | Timer drift p99 | 0.00 ms → 0.00 ms | – | – |',
+        )
+        expect(report).not.toContain('NaN')
+    })
+
+    test('does not pair the rounds of separate published runs', () => {
+        const group = compareReleases([inRounds(() => 1.1)]).groups[0]
+        if (!group) throw new Error('Missing archived measurements')
+        const next = separateRun(group.candidate, 456)
+        const comparison = comparePublishedReleases(
+            [{ candidate: separateRun(group.baseline, 455) }],
+            [next],
+        )
+        const report = publishedReport(comparison, options)
+        expect(report).not.toContain('### S8 rounds')
+        expect(report).not.toContain('### S13 rounds')
+        expect(report).toContain('| Node.js | Native |')
+        expect(comparison.groups[0]?.candidate).toEqual(next)
+        expect(
+            comparison.records.some(({ candidate: row }) => row.rounds),
+        ).toBe(false)
     })
 
     test('projects paired v1.2.1 comparisons onto the published v1.2.1 run', () => {
