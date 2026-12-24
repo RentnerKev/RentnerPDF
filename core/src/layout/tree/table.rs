@@ -523,12 +523,8 @@ impl<'a> Builder<'a> {
             .and_then(|rows| usize::try_from(rows).ok())
             .unwrap_or(0);
         // Reserve arena storage up front so large data tables avoid repeated
-        // reallocations and fragmentation (especially in WebAssembly).
-        let estimated_boxes = body
-            .saturating_add(2)
-            .saturating_mul(1_usize.saturating_add(count.saturating_mul(2)))
-            .min(self.text.limits.max_nodes);
-        self.tree.nodes.reserve(estimated_boxes);
+        // reallocations and fragmentation (especially in WebAssembly). The
+        // tree starts with room for every box, those of data tables included.
         let estimated_pending = body
             .saturating_add(2)
             .saturating_mul(count)

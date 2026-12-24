@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use crate::buffers::Buffers;
 use crate::pdf::configure::{ValidationError, ValidationReport};
 use crate::pdf::destination::NamedDestination;
 use crate::pdf::embed::EmbeddedFile;
@@ -36,6 +37,11 @@ impl Document {
         Self {
             ser: Serializer::new(settings),
         }
+    }
+
+    /// Takes the buffer of the file from `buffers`. Who receives the file can give it back.
+    pub(crate) fn set_buffers(&mut self, buffers: Arc<Buffers>) {
+        self.ser.buffers = buffers;
     }
 
     /// Starts an A4 page.

@@ -78,6 +78,7 @@ fn load_assets(
 ) -> Result<Assets<'static>, crate::Error> {
     let cache = AssetCache::new(0);
     let context = assets::LoadContext {
+        buffers: &crate::buffers::Buffers::default(),
         cache: &cache,
         fonts,
         runs: &RUNS,

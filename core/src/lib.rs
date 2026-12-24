@@ -30,6 +30,8 @@ mod attachments;
 #[cfg(any(test, rentnerpdf_napi, rentnerpdf_wasm))]
 mod bindings;
 #[forbid(unsafe_code)]
+mod buffers;
+#[forbid(unsafe_code)]
 mod cancel;
 #[forbid(unsafe_code)]
 mod channel;

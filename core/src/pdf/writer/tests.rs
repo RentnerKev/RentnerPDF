@@ -1,5 +1,6 @@
 use super::types::SystemInfo;
-use super::{Chunk, Name, Pdf, Ref, Settings, Str, TextStr, types::UnicodeCmap};
+use super::{Chunk, Finish, Name, Pdf, Ref, Settings, Str, TextStr, types::UnicodeCmap};
+use crate::data::Data;
 
 #[test]
 fn the_xref_offsets_match_the_indirect_headers_and_link_free_objects()
@@ -57,6 +58,41 @@ fn remapping_changes_only_reference_tokens_across_two_passes()
     assert!(text.contains("/Label(2 0 R)"));
     assert!(text.contains("\nstream\n1 0 R\n2 0 obj\nendobj\nendstream"));
     Ok(())
+}
+
+#[test]
+fn shared_streams_are_written_like_copied_ones() {
+    let settings = Settings { pretty: false };
+    let payloads: [&'static [u8]; 3] = [b"1 0 R\n2 0 obj\nendobj", b"", b"last"];
+    let build = |shared: bool| {
+        let mut combined = Chunk::with_settings(settings);
+        for (index, payload) in (0..).zip(payloads) {
+            let mut chunk = Chunk::with_settings(settings);
+            let (parent, stream) = (Ref::new(2 * index + 1), Ref::new(2 * index + 2));
+            let data = Data::from(payload);
+            let mut object = if shared {
+                chunk.shared_stream(stream, &data)
+            } else {
+                chunk.stream(stream, payload)
+            };
+            object.pair(Name(b"Parent"), parent);
+            object.finish();
+            chunk.indirect(parent).dict().pair(Name(b"Content"), stream);
+            combined.extend(&chunk);
+        }
+        combined
+    };
+
+    let (copied, shared) = (build(false), build(true));
+    let bytes: usize = payloads.iter().map(|payload| payload.len()).sum();
+    assert_eq!(shared.len() + bytes, copied.len());
+    assert_eq!(shared.file_len(), copied.file_len());
+    let renumbered = |chunk: &Chunk| {
+        let chunk = chunk.renumber(|id| Ref::new(id.get() + 100));
+        let ids: Vec<_> = chunk.refs().map(Ref::get).collect();
+        (ids, chunk.as_bytes().to_vec())
+    };
+    assert_eq!(renumbered(&shared), renumbered(&copied));
 }
 
 #[test]

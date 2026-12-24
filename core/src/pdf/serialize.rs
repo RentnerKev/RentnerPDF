@@ -30,6 +30,7 @@ use std::num::NonZeroU16;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::buffers::Buffers;
 use crate::fonts::sfnt::GlyphId;
 use crate::hash::{SipHashable, stable_hash_base64};
 use crate::pdf::color::rgb;
@@ -185,6 +186,8 @@ pub(crate) struct Serializer {
     pub(crate) page_tree_ref: Ref,
     cache: HashMap<u128, Ref>,
     chunks: Vec<Chunk>,
+    /// Where the buffer of the file comes from.
+    pub(crate) buffers: Arc<Buffers>,
     errors: ValidationReport,
     limits: Limits,
     /// The location of the drawing operation, which validation errors report.
@@ -256,6 +259,7 @@ impl Serializer {
             chunks: (0..Section::COUNT)
                 .map(|_| Chunk::with_settings(chunk_settings))
                 .collect(),
+            buffers: Arc::default(),
             errors: Vec::new(),
             limits: Limits::new(),
             location: None,
@@ -666,7 +670,7 @@ impl Serializer {
                 }
                 remapper[index] = Some(next.bump());
             }
-            chunks_len += chunk.len();
+            chunks_len += chunk.file_len();
         }
         let map = |old: Ref| {
             usize::try_from(old.get())
@@ -676,7 +680,8 @@ impl Serializer {
         };
 
         let capacity = chunks_len + chunks_len / 10 + 200;
-        let mut pdf = Pdf::with_settings_and_capacity(self.chunk_settings, capacity);
+        let buffer = self.buffers.take(capacity);
+        let mut pdf = Pdf::with_settings_and_buffer(self.chunk_settings, buffer);
         let settings = Arc::clone(&self.settings);
         let version = settings.pdf_version();
         version.set_version(&mut pdf);

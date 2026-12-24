@@ -13,6 +13,7 @@ use super::connection::{Connection, Deferred, Receiver, Reference, Signal};
 use super::js::{Env, Error, Result, Value};
 use super::progress::{Spacing, Throttle};
 use super::{EngineResult, invoice_result, js_error, render_result};
+use crate::buffers::Buffers;
 use crate::{ProgressSink, RenderProgress};
 
 pub(super) enum OutputKind {
@@ -58,14 +59,24 @@ fn report_progress<'js>(env: &Env<'js>, callback: Value<'js>, progress: &RenderP
     }));
 }
 
-/// What the promise of `rendered` settles with: a value or a rejection.
+/// What the promise of `rendered` settles with: a value or a rejection. The
+/// value has a copy of the PDF, so its buffer returns to the engine.
 fn conclusion<'js>(
     env: &Env<'js>,
     rendered: Rendered,
+    buffers: &Buffers,
 ) -> Result<std::result::Result<Value<'js>, Value<'js>>> {
     match rendered {
-        Ok(Output::Pdf(pdf)) => env.buffer(pdf).map(Ok),
-        Ok(Output::Detailed(output)) => render_result(env, output).map(Ok),
+        Ok(Output::Pdf(pdf)) => {
+            let copy = env.buffer_copy(&pdf);
+            buffers.give(pdf);
+            copy.map(Ok)
+        }
+        Ok(Output::Detailed(output)) => {
+            let result = render_result(env, &output);
+            buffers.give(output.pdf);
+            result.map(Ok)
+        }
         Ok(Output::Invoice(file)) => invoice_result(env, file).map(Ok),
         Ok(Output::Json(json)) => env.string(&json).map(Ok),
         Err(error) => js_error(env, &error).map(Err),
@@ -73,12 +84,12 @@ fn conclusion<'js>(
 }
 
 impl Resolver {
-    fn settle(self, env: &Env<'_>, rendered: Rendered) {
+    fn settle(self, env: &Env<'_>, rendered: Rendered, buffers: &Buffers) {
         let Self {
             deferred, progress, ..
         } = self;
         drop(progress);
-        let conclusion = catch_unwind(AssertUnwindSafe(|| conclusion(env, rendered)))
+        let conclusion = catch_unwind(AssertUnwindSafe(|| conclusion(env, rendered, buffers)))
             .unwrap_or_else(|_| Err(Error::internal("could not convert the render result")))
             .or_else(|error| error.into_value(env).map(Err))
             .or_else(|_| env.clear_exception().map(Err));
@@ -188,6 +199,8 @@ struct Local {
     pending: RefCell<HashMap<u64, Resolver>>,
     next_id: Cell<u64>,
     queue: Arc<Queue>,
+    /// The engine's store of buffers. The engine itself may be closed.
+    buffers: Arc<Buffers>,
 }
 
 impl Receiver for Local {
@@ -217,7 +230,7 @@ impl Receiver for Local {
             // Release the borrow before conversion/settlement, which may reenter JS.
             let resolver = self.pending.borrow_mut().remove(&id);
             if let Some(resolver) = resolver {
-                resolver.settle(env, rendered);
+                resolver.settle(env, rendered, &self.buffers);
             }
         }
         if self.pending.borrow().is_empty() {
@@ -239,7 +252,7 @@ pub(super) struct Completions {
 }
 
 impl Completions {
-    pub(super) fn new(env: &Env<'_>) -> Result<Self> {
+    pub(super) fn new(env: &Env<'_>, buffers: Arc<Buffers>) -> Result<Self> {
         let (connection, local) = Connection::open(env, "rentnerPdfCompletion", |signal| {
             Rc::new(Local {
                 pending: RefCell::default(),
@@ -248,6 +261,7 @@ impl Completions {
                     signal,
                     waiting: Mutex::default(),
                 }),
+                buffers,
             })
         })?;
         Ok(Self { local, connection })
@@ -264,6 +278,7 @@ impl Completions {
             pending,
             next_id,
             queue,
+            ..
         } = &*self.local;
         let id = next_id.get();
         let next = id

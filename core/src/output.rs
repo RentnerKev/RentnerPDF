@@ -50,6 +50,7 @@ use crate::pdf::{Location, Surface};
 use crate::pdf::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
 
 use crate::assets::Assets;
+use crate::buffers::Buffers;
 use crate::diagnostic::ImageDiagnostic;
 use crate::display::{
     ContentKey, DisplayItem, DisplayPage, Fill, FilledRect, GlyphRunRef, ImageItem, LinkArea,
@@ -122,6 +123,7 @@ pub(crate) fn write(
     parallel: Parallel<'_>,
     assets: &Assets,
     source: &WriteDocInfo,
+    buffers: &Arc<Buffers>,
     mut image_diagnostics: Option<&mut Vec<ImageDiagnostic>>,
 ) -> Result<Vec<u8>, Error> {
     let TextContext {
@@ -156,6 +158,7 @@ pub(crate) fn write(
         settings.render_svg_glyph_fn = svg_glyph::render;
     }
     let mut document = PdfDocument::new_with(settings);
+    document.set_buffers(Arc::clone(buffers));
     const PAGE_COMPRESS_BATCH: usize = 16;
     let deferred_compression = parallel.is_enabled() && list.page_count() >= 4;
     if deferred_compression {

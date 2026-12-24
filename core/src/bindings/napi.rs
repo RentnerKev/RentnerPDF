@@ -27,12 +27,15 @@ mod raw;
 #[allow(unsafe_code)]
 mod scope;
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::ffi::CStr;
+use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::buffers::{Buffers, MIN_BYTES};
 use crate::{
     CancelToken, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, InvoiceFile,
     InvoiceSearch, Limits, PageExport, PageSelection, PdfMerge, ProgressSink, RenderInput,
@@ -87,8 +90,8 @@ fn warnings<'js>(env: &Env<'js>, warnings: &[crate::Warning]) -> Result<Value<'j
     })
 }
 
-fn render_result<'js>(env: &Env<'js>, output: RenderOutput) -> Result<Value<'js>> {
-    let pdf = env.buffer(output.pdf)?;
+fn render_result<'js>(env: &Env<'js>, output: &RenderOutput) -> Result<Value<'js>> {
+    let pdf = env.buffer_copy(&output.pdf)?;
     let pages = u32::try_from(output.page_count).unwrap_or(u32::MAX);
     let warnings = warnings(env, &output.warnings)?;
     let diagnostics = env.array(output.diagnostics.iter(), |diagnostic| {
@@ -129,7 +132,7 @@ fn invoice_result<'js>(env: &Env<'js>, file: Option<InvoiceFile>) -> Result<Valu
     };
     env.object_with(&[
         Field::named(c"name", env.string(&name)?),
-        Field::named(c"xml", env.buffer(xml)?),
+        Field::named(c"xml", env.buffer_copy(&xml)?),
     ])
 }
 
@@ -238,9 +241,56 @@ impl<'js> Input<'js> {
     }
 }
 
+/// The small assets that a job keeps in one buffer.
+const MAX_SHARED_BYTES: usize = 4 * 1024 * 1024;
+
+/// A job's copies of its assets.
+struct AssetCopies {
+    /// The small assets one after another. Many separate copies would leave
+    /// the allocator with free memory that it returns to the system.
+    shared: Vec<u8>,
+    assets: Vec<AssetCopy>,
+}
+
+enum AssetCopy {
+    Shared(Range<usize>),
+    /// A large asset, which the engine can keep without copying it again.
+    Own(Vec<u8>),
+}
+
+impl AssetCopies {
+    fn new(assets: &[&[u8]], buffers: &Buffers) -> Self {
+        let mut total = 0;
+        let own: Vec<bool> = assets
+            .iter()
+            .map(|asset| {
+                let own = asset.len() >= MIN_BYTES || total + asset.len() > MAX_SHARED_BYTES;
+                total += if own { 0 } else { asset.len() };
+                own
+            })
+            .collect();
+        let mut shared = buffers.take(total);
+        let assets = assets
+            .iter()
+            .zip(own)
+            .map(|(asset, own)| {
+                if own {
+                    let mut copy = buffers.take(asset.len());
+                    copy.extend_from_slice(asset);
+                    return AssetCopy::Own(copy);
+                }
+                let start = shared.len();
+                shared.extend_from_slice(asset);
+                AssetCopy::Shared(start..shared.len())
+            })
+            .collect();
+        Self { shared, assets }
+    }
+}
+
 struct Job {
     data: Vec<u8>,
-    assets: Vec<Vec<u8>>,
+    assets: AssetCopies,
     format: Format,
     cancel: Option<CancelToken>,
     fonts: FontSet,
@@ -253,12 +303,17 @@ impl Job {
         kind: OutputKind,
         progress: Option<ProgressSink>,
     ) -> EngineResult<Output> {
-        guarded(|| {
+        let AssetCopies { shared, assets } = self.assets;
+        let output = guarded(|| {
+            let assets = assets.into_iter().map(|asset| match asset {
+                AssetCopy::Shared(range) => Cow::Borrowed(&shared[range]),
+                AssetCopy::Own(bytes) => Cow::Owned(bytes),
+            });
             let mut input = self
                 .format
                 .input(
                     RenderInput::owned(self.data, self.format.kind()),
-                    self.assets,
+                    Vec::new(),
                     self.cancel,
                 )
                 .with_fonts(self.fonts);
@@ -266,14 +321,23 @@ impl Job {
                 input = input.with_progress(progress);
             }
             match kind {
-                OutputKind::Pdf => engine.render(input).map(Output::Pdf),
-                OutputKind::Detailed => engine.render_detailed(input).map(Output::Detailed),
+                OutputKind::Pdf => engine
+                    .render_assets(input, assets.collect(), false)
+                    .map(|output| Output::Pdf(output.pdf)),
+                OutputKind::Detailed => engine
+                    .render_assets(input, assets.collect(), true)
+                    .map(Output::Detailed),
                 #[cfg(feature = "live-preview")]
-                OutputKind::Preview(request) => {
-                    engine.render_preview(input, &request).map(Output::Pdf)
-                }
+                OutputKind::Preview(request) => engine
+                    .render_preview(
+                        input.with_assets(assets.map(Cow::into_owned).collect()),
+                        &request,
+                    )
+                    .map(Output::Pdf),
             }
-        })
+        });
+        engine.buffers().give(shared);
+        output
     }
 }
 
@@ -316,8 +380,8 @@ impl NativeEngine {
         options.default_fonts = collect(default_fonts)?;
         let engine = guarded(|| Engine::new(options))?;
         Ok(Self(RefCell::new(Some(Rc::new(OpenEngine {
+            completions: Completions::new(env, Arc::clone(engine.buffers()))?,
             engine: Arc::new(engine),
-            completions: Completions::new(env)?,
         })))))
     }
 
@@ -360,7 +424,9 @@ impl NativeEngine {
                 &input.assets,
             )
         })?;
-        env.buffer(output)
+        let pdf = env.buffer_copy(&output);
+        open.engine.buffers().give(output);
+        pdf
     }
 
     fn render_async<'js>(
@@ -378,7 +444,7 @@ impl NativeEngine {
                 .prepare(env, initial.engine.limits())?
                 .map(|input| Job {
                     data: input.data.to_vec(),
-                    assets: input.assets.into_iter().map(<[u8]>::to_vec).collect(),
+                    assets: AssetCopies::new(&input.assets, initial.engine.buffers()),
                     format: input.format,
                     cancel,
                     fonts: initial.engine.fonts(),
@@ -515,5 +581,31 @@ impl NativeEngine {
         open.engine
             .spawn(move |engine| ticket.complete(job(engine, sink)));
         Ok(promise)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AssetCopies, AssetCopy, Buffers, MAX_SHARED_BYTES, MIN_BYTES};
+
+    #[test]
+    fn small_assets_share_a_buffer_up_to_its_limit() {
+        let large = vec![1; MIN_BYTES];
+        let small = vec![2; MIN_BYTES - 1];
+        let fitting = MAX_SHARED_BYTES / small.len();
+        let mut assets: Vec<&[u8]> = vec![&large, b"", b"logo"];
+        assets.extend(std::iter::repeat_n(small.as_slice(), fitting + 1));
+
+        let copies = AssetCopies::new(&assets, &Buffers::default());
+        assert!(copies.shared.len() <= MAX_SHARED_BYTES);
+        let own = |copy: &&AssetCopy| matches!(copy, AssetCopy::Own(_));
+        assert_eq!(copies.assets.iter().filter(own).count(), 2);
+        for (asset, copy) in assets.iter().zip(&copies.assets) {
+            let bytes = match copy {
+                AssetCopy::Shared(range) => &copies.shared[range.clone()],
+                AssetCopy::Own(bytes) => bytes,
+            };
+            assert_eq!(bytes, *asset);
+        }
     }
 }
