@@ -14,6 +14,12 @@ impl AsRef<[u8]> for Data {
     }
 }
 
+impl PartialEq for Data {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_ref() == other.as_ref()
+    }
+}
+
 impl Hash for Data {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.as_ref().hash(state);

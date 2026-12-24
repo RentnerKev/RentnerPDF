@@ -108,11 +108,6 @@ impl<'js> Env<'js> {
         };
     }
 
-    /// A `Buffer` with a copy of `bytes`, which are freed at once.
-    pub(super) fn buffer(&self, bytes: Vec<u8>) -> Result<Value<'js>> {
-        self.buffer_copy(&bytes)
-    }
-
     pub(super) fn optional(&self, value: Option<Value<'js>>) -> Result<Option<Value<'js>>> {
         match value {
             Some(value) if !matches!(self.value_type(value)?, raw::NULL | raw::UNDEFINED) => {

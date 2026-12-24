@@ -4,6 +4,7 @@ use std::ops::{Deref, DerefMut};
 use super::Filter;
 use super::integer::IntegerBuffer;
 use super::real::RealBuffer;
+use crate::data::Data;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
@@ -71,13 +72,19 @@ pub(crate) struct Reference {
 pub struct Buf {
     pub(crate) bytes: Vec<u8>,
     pub(crate) references: Vec<Reference>,
+    /// Bytes that belong at these offsets of `bytes`, in ascending order.
+    pub(crate) shared: Vec<(usize, Data)>,
     pub(crate) limits: Limits,
 }
 
 impl Buf {
     pub(crate) fn with_capacity(capacity: usize) -> Self {
+        Self::with_buffer(Vec::with_capacity(capacity))
+    }
+
+    pub(crate) fn with_buffer(bytes: Vec<u8>) -> Self {
         Self {
-            bytes: Vec::with_capacity(capacity),
+            bytes,
             ..Self::default()
         }
     }
@@ -558,14 +565,24 @@ pub(crate) enum End<'a> {
     Value,
     Object,
     Stream(&'a [u8]),
+    /// A stream whose bytes are copied only when the file is written.
+    SharedStream(&'a Data),
 }
 
 impl End<'_> {
     fn finish(self, out: &mut Buf, settings: Settings) {
-        if let Self::Stream(bytes) = self {
-            out.raw(b"\nstream\n");
-            out.raw(bytes);
-            out.raw(b"\nendstream");
+        match self {
+            Self::Value | Self::Object => {}
+            Self::Stream(bytes) => {
+                out.raw(b"\nstream\n");
+                out.raw(bytes);
+                out.raw(b"\nendstream");
+            }
+            Self::SharedStream(bytes) => {
+                out.raw(b"\nstream\n");
+                out.shared.push((out.bytes.len(), bytes.clone()));
+                out.raw(b"\nendstream");
+            }
         }
         if !matches!(self, Self::Value) {
             out.raw(b"\nendobj\n");
@@ -726,8 +743,17 @@ pub struct Stream<'a>(Dict<'a>);
 
 impl<'a> Stream<'a> {
     pub(crate) fn new(buf: &'a mut Buf, settings: Settings, bytes: &'a [u8]) -> Self {
-        let mut dict = Obj::new(buf, settings, 0, End::Stream(bytes)).dict();
-        dict.pair(Name(b"Length"), bytes.len());
+        Self::ending_with(buf, settings, End::Stream(bytes), bytes.len())
+    }
+
+    pub(crate) fn shared(buf: &'a mut Buf, settings: Settings, bytes: &'a Data) -> Self {
+        let length = bytes.as_ref().len();
+        Self::ending_with(buf, settings, End::SharedStream(bytes), length)
+    }
+
+    fn ending_with(buf: &'a mut Buf, settings: Settings, end: End<'a>, length: usize) -> Self {
+        let mut dict = Obj::new(buf, settings, 0, end).dict();
+        dict.pair(Name(b"Length"), length);
         Self(dict)
     }
 

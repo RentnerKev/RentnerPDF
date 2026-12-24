@@ -22,6 +22,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use super::{Asset, Kind};
+use crate::buffers::Buffers;
 use crate::error::Error;
 
 /// Default budget: decoded images of about 64 MiB.
@@ -46,6 +47,13 @@ pub(crate) struct AssetCache {
     clock: PaddedClock,
     // Only writers acquire this lock. Hits update their own entry's recency.
     budget: Mutex<Budget>,
+}
+
+/// The bytes of an asset to keep, without the spare room of a reused buffer.
+pub(super) fn source(bytes: Cow<'_, [u8]>) -> Arc<Vec<u8>> {
+    let mut bytes = bytes.into_owned();
+    bytes.shrink_to_fit();
+    Arc::new(bytes)
 }
 
 /// Fast seeded 64-bit hash over asset bytes; `find()` always verifies exact bytes.
@@ -178,7 +186,7 @@ impl AssetCache {
 
     /// The cached asset with the same kind and bytes (and, for kinds that
     /// depend on fonts, font generation `fonts`), or the result of `read`,
-    /// which is then cached.
+    /// which is then cached. A copy that is not needed returns to `buffers`.
     ///
     /// # Errors
     ///
@@ -188,17 +196,19 @@ impl AssetCache {
         kind: Kind,
         fonts: u64,
         bytes: impl Into<Cow<'a, [u8]>>,
+        buffers: &Buffers,
         read: impl FnOnce(Arc<Vec<u8>>) -> Result<Asset, Error>,
     ) -> Result<Asset, Error> {
         let bytes = bytes.into();
         let Some(key) = self.key(kind, fonts, &bytes) else {
-            return read(Arc::new(bytes.into_owned()));
+            return read(source(bytes));
         };
         if let Some(asset) = self.find(key, &bytes) {
+            buffers.give_back(bytes);
             return Ok(asset);
         }
         // Read without the lock, so other renders are not blocked.
-        let source = Arc::new(bytes.into_owned());
+        let source = source(bytes);
         let asset = read(Arc::clone(&source))?;
         Ok(self.insert(key, source, asset))
     }

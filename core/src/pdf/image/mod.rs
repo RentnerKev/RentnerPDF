@@ -105,9 +105,9 @@ enum SampleSpace {
 
 struct SampledRepr {
     /// The zlib-compressed colour samples.
-    color_channel: Vec<u8>,
+    color_channel: Data,
     /// The zlib-compressed alpha samples, if any pixel is not opaque.
-    alpha_channel: Option<Vec<u8>>,
+    alpha_channel: Option<Data>,
     bits_per_component: BitsPerComponent,
 }
 
@@ -118,7 +118,7 @@ struct JpegRepr {
 }
 
 struct PngRepr {
-    data: Vec<u8>,
+    data: Data,
     bit_depth: u8,
     color_type: png::Color,
     palette: Option<Vec<u8>>,
@@ -221,10 +221,14 @@ impl Image {
     pub fn embedding(&self) -> Option<(ImageEmbedding, usize)> {
         Some(match self.0.inner.as_ref().ok()? {
             Repr::Jpeg(jpeg) => (ImageEmbedding::Jpeg, jpeg.data.as_ref().len()),
-            Repr::Png(png) => (ImageEmbedding::Png, png.data.len()),
+            Repr::Png(png) => (ImageEmbedding::Png, png.data.as_ref().len()),
             Repr::Sampled(samples) => (
                 ImageEmbedding::Flate,
-                samples.color_channel.len() + samples.alpha_channel.as_ref().map_or(0, Vec::len),
+                samples.color_channel.as_ref().len()
+                    + samples
+                        .alpha_channel
+                        .as_ref()
+                        .map_or(0, |alpha| alpha.as_ref().len()),
             ),
         })
     }
@@ -266,7 +270,7 @@ impl Image {
         let inner = if png.can_embed() {
             let palette = png.palette.filter(|_| header.color == png::Color::Indexed);
             Ok(Repr::Png(PngRepr {
-                data: png.idat,
+                data: png.idat.into(),
                 bit_depth: header.depth,
                 color_type: header.color,
                 palette,
@@ -393,14 +397,14 @@ impl Image {
         };
         #[cfg(rentnerpdf_layout_viewer)]
         let repr = Repr::Sampled(SampledRepr {
-            color_channel: image.color_channel().to_vec(),
-            alpha_channel: image.alpha_channel().map(<[u8]>::to_vec),
+            color_channel: image.color_channel().to_vec().into(),
+            alpha_channel: image.alpha_channel().map(|alpha| alpha.to_vec().into()),
             bits_per_component,
         });
         #[cfg(not(rentnerpdf_layout_viewer))]
         let repr = Repr::Sampled(SampledRepr {
-            color_channel: encode_zlib(image.color_channel()),
-            alpha_channel: image.alpha_channel().map(encode_zlib),
+            color_channel: encode_zlib(image.color_channel()).into(),
+            alpha_channel: image.alpha_channel().map(|alpha| encode_zlib(alpha).into()),
             bits_per_component,
         });
         Ok(Self::new(Ok(repr), metadata, sip))
@@ -466,29 +470,36 @@ impl Cacheable for Image {
         };
 
         let (width, height) = self.0.metadata.size;
-        let filter = match repr {
-            Repr::Sampled(s) => ser.filter_stream_deflated(&s.color_channel),
-            Repr::Jpeg(j) => ser.filter_stream_jpeg(j.data.as_ref(), j.disable_color_transform),
-            Repr::Png(p) => ser.filter_stream_png(
-                &p.data,
-                p.color_type.samples() as i32,
-                i32::from(p.bit_depth),
-                width as i32,
-            ),
+        let (data, filter) = match repr {
+            Repr::Sampled(s) => {
+                let data = &s.color_channel;
+                (data, ser.filter_stream_deflated(data.as_ref()))
+            }
+            Repr::Jpeg(j) => {
+                let filter = ser.filter_stream_jpeg(j.data.as_ref(), j.disable_color_transform);
+                (&j.data, filter)
+            }
+            Repr::Png(p) => {
+                let filter = ser.filter_stream_png(
+                    p.data.as_ref(),
+                    p.color_type.samples() as i32,
+                    i32::from(p.bit_depth),
+                    width as i32,
+                );
+                (&p.data, filter)
+            }
         };
-        let mask_filter = match repr {
-            Repr::Sampled(s) => s
-                .alpha_channel
-                .as_ref()
-                .map(|data| ser.filter_stream_deflated(data)),
+        let mask = match repr {
+            Repr::Sampled(s) => s.alpha_channel.as_ref(),
             Repr::Jpeg(_) | Repr::Png(_) => None,
         };
         let bits = i32::from(repr.bits_per_component());
 
         let mut chunk = ser.new_chunk();
-        let alpha_mask = mask_filter.zip(soft_mask_id).map(|(mask, id)| {
-            let mut s_mask = chunk.image_xobject(id, mask.data());
-            mask.write_filters(&mut s_mask);
+        let alpha_mask = mask.zip(soft_mask_id).map(|(mask, id)| {
+            let mut s_mask = chunk.shared_image_xobject(id, mask);
+            ser.filter_stream_deflated(mask.as_ref())
+                .write_filters(&mut s_mask);
             s_mask.width(width as i32);
             s_mask.height(height as i32);
             // The colour space of a soft mask must be DeviceGray.
@@ -497,7 +508,7 @@ impl Cacheable for Image {
             id
         });
 
-        let mut image = chunk.image_xobject(root, filter.data());
+        let mut image = chunk.shared_image_xobject(root, data);
         filter.write_filters(&mut image);
         image.width(width as i32);
         image.height(height as i32);
@@ -575,8 +586,8 @@ fn sampled(data: &[u8], space: SampleSpace, bits_per_component: BitsPerComponent
         (SampleSpace::LumaAlpha, BitsPerComponent::Sixteen) => split_channels::<2, 2>(data),
     };
     Repr::Sampled(SampledRepr {
-        color_channel,
-        alpha_channel,
+        color_channel: color_channel.into(),
+        alpha_channel: alpha_channel.map(Data::from),
         bits_per_component,
     })
 }
@@ -591,8 +602,8 @@ fn sampled(data: &[u8], space: SampleSpace, bits_per_component: BitsPerComponent
         (SampleSpace::LumaAlpha, BitsPerComponent::Sixteen) => split_raw_channels::<2, 2>(data),
     };
     Repr::Sampled(SampledRepr {
-        color_channel,
-        alpha_channel,
+        color_channel: color_channel.into(),
+        alpha_channel: alpha_channel.map(Data::from),
         bits_per_component,
     })
 }

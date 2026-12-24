@@ -1,10 +1,11 @@
 use std::io::Write;
-use std::ops::{Deref, DerefMut};
+use std::ops::{Deref, DerefMut, Range};
 
 use super::integer::IntegerBuffer;
 use super::syntax::{End, Reference};
 use super::writers::{Catalog, DocumentInfo};
 use super::{Buf, Limits, Name, Obj, Ref, Settings, Str, Stream};
+use crate::data::Data;
 
 #[derive(Clone)]
 pub struct Chunk {
@@ -18,18 +19,32 @@ impl Chunk {
     }
 
     pub fn with_settings_and_capacity(settings: Settings, capacity: usize) -> Self {
+        Self::with_settings_and_buffer(settings, Vec::with_capacity(capacity))
+    }
+
+    /// An empty chunk that writes to `buffer`, which must be empty.
+    pub(crate) fn with_settings_and_buffer(settings: Settings, buffer: Vec<u8>) -> Self {
+        debug_assert!(buffer.is_empty());
         Self {
-            buf: Buf::with_capacity(capacity),
+            buf: Buf::with_buffer(buffer),
             settings,
         }
     }
 
+    /// The bytes of a chunk without shared streams.
     pub fn as_bytes(&self) -> &[u8] {
+        debug_assert!(self.buf.shared.is_empty());
         self.buf.as_slice()
     }
 
     pub(crate) fn len(&self) -> usize {
         self.buf.len()
+    }
+
+    /// The size in the file, with the shared streams.
+    pub(crate) fn file_len(&self) -> usize {
+        let shared = self.buf.shared.iter();
+        self.len() + shared.map(|(_, bytes)| bytes.as_ref().len()).sum::<usize>()
     }
 
     pub fn limits(&self) -> &Limits {
@@ -74,9 +89,18 @@ impl Chunk {
         Stream::new(&mut self.buf, self.settings, bytes)
     }
 
+    /// A stream of bytes that stay with their owner until the file is
+    /// written, because a photo in a PDF can be larger than all the rest.
+    /// Only `renumber` puts them in place: until then, `as_bytes` and
+    /// `Pdf::finish` would miss them, so this is not public.
+    pub(crate) fn shared_stream<'a>(&'a mut self, id: Ref, bytes: &'a Data) -> Stream<'a> {
+        self.buf.reference(id, true);
+        Stream::shared(&mut self.buf, self.settings, bytes)
+    }
+
     pub fn extend(&mut self, other: &Self) {
         let start = self.len();
-        self.buf.raw(other.as_bytes());
+        self.buf.raw(&other.buf);
         self.buf
             .references
             .extend(other.buf.references.iter().map(|reference| Reference {
@@ -84,21 +108,29 @@ impl Chunk {
                 end: start + reference.end,
                 ..*reference
             }));
+        self.buf.shared.extend(
+            other
+                .buf
+                .shared
+                .iter()
+                .map(|(offset, bytes)| (start + offset, bytes.clone())),
+        );
         self.buf.limits.merge(other.limits());
     }
 
     pub fn renumber(&self, mapping: impl FnMut(Ref) -> Ref) -> Self {
-        let mut output = Self::with_settings_and_capacity(self.settings, self.len());
+        let mut output = Self::with_settings_and_capacity(self.settings, self.file_len());
         self.renumber_into(&mut output, mapping);
         output
     }
 
     pub fn renumber_into(&self, output: &mut Self, mut mapping: impl FnMut(Ref) -> Ref) {
         let mut copied = 0;
+        let mut shared = self.buf.shared.as_slice();
         // Only reference tokens produced by the serializer are edited. A
         // string or compressed stream can contain the same sequence of bytes.
         for reference in &self.buf.references {
-            output.buf.raw(&self.buf[copied..reference.offset]);
+            self.copy_into(output, copied..reference.offset, &mut shared);
             let id = mapping(reference.id);
             let start = output.len();
             output
@@ -112,8 +144,22 @@ impl Chunk {
             });
             copied = reference.end;
         }
-        output.buf.raw(&self.buf[copied..]);
+        self.copy_into(output, copied..self.len(), &mut shared);
         output.buf.limits.merge(self.limits());
+    }
+
+    /// Copies `range` and the streams of `shared` that belong into it.
+    fn copy_into(&self, output: &mut Self, range: Range<usize>, shared: &mut &[(usize, Data)]) {
+        let mut copied = range.start;
+        while let Some(((offset, bytes), rest)) = shared.split_first()
+            && *offset <= range.end
+        {
+            output.buf.raw(&self.buf[copied..*offset]);
+            output.buf.raw(bytes.as_ref());
+            copied = *offset;
+            *shared = rest;
+        }
+        output.buf.raw(&self.buf[copied..range.end]);
     }
 }
 
@@ -126,7 +172,12 @@ pub struct Pdf {
 
 impl Pdf {
     pub fn with_settings_and_capacity(settings: Settings, capacity: usize) -> Self {
-        let mut chunk = Chunk::with_settings_and_capacity(settings, capacity);
+        Self::with_settings_and_buffer(settings, Vec::with_capacity(capacity))
+    }
+
+    /// A file that is written to `buffer`, which must be empty.
+    pub(crate) fn with_settings_and_buffer(settings: Settings, buffer: Vec<u8>) -> Self {
+        let mut chunk = Chunk::with_settings_and_buffer(settings, buffer);
         chunk.buf.raw(b"%PDF-1.7\n%\x80\x80\x80\x80\n\n");
         Self {
             chunk,
@@ -158,6 +209,7 @@ impl Pdf {
     }
 
     pub fn finish(mut self) -> Vec<u8> {
+        debug_assert!(self.chunk.buf.shared.is_empty());
         let mut objects: Vec<_> = self
             .chunk
             .buf

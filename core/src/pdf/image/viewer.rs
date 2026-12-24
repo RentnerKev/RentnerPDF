@@ -70,7 +70,7 @@ impl Image {
                         color: png.color_type,
                         interlaced: false,
                     },
-                    &png.data,
+                    png.data.as_ref(),
                     png.palette.as_deref().unwrap_or_default(),
                     None,
                 )
@@ -86,9 +86,9 @@ impl Image {
                     let alpha = samples
                         .alpha_channel
                         .as_ref()
-                        .map(|bytes| inflate(bytes, alpha_len))
+                        .map(|bytes| inflate(bytes.as_ref(), alpha_len))
                         .transpose()?;
-                    let color = inflate(&samples.color_channel, color_len)?;
+                    let color = inflate(samples.color_channel.as_ref(), color_len)?;
                     (color, alpha)
                 };
                 #[cfg(rentnerpdf_layout_viewer)]
@@ -96,14 +96,15 @@ impl Image {
                     let alpha_len = pixels.checked_mul(bytes_per_sample).ok_or(Error::Limit)?;
                     let alpha = match &samples.alpha_channel {
                         Some(bytes) => {
+                            let bytes = bytes.as_ref();
                             if bytes.len() != alpha_len {
                                 return Err(Error::InvalidLayout);
                             }
-                            Some(bytes.clone())
+                            Some(bytes.to_vec())
                         }
                         None => None,
                     };
-                    (samples.color_channel.clone(), alpha)
+                    (samples.color_channel.as_ref().to_vec(), alpha)
                 };
                 (color, alpha)
             }

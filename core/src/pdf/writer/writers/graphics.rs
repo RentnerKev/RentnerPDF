@@ -1,4 +1,5 @@
 use super::*;
+use crate::data::Data;
 
 dictionary_writers! {
     FunctionShading [],
@@ -19,6 +20,15 @@ impl Chunk {
     chunk_records! { function_shading => FunctionShading }
     chunk_streams! {
         icc_profile => IccProfile, image_xobject => ImageXObject, form_xobject => FormXObject,
+    }
+
+    /// An image as a [shared stream](Self::shared_stream).
+    pub(crate) fn shared_image_xobject<'a>(
+        &'a mut self,
+        id: Ref,
+        bytes: &'a Data,
+    ) -> ImageXObject<'a> {
+        ImageXObject::new(self.shared_stream(id, bytes))
     }
 
     pub fn tiling_pattern<'a>(&'a mut self, id: Ref, bytes: &'a [u8]) -> TilingPattern<'a> {
