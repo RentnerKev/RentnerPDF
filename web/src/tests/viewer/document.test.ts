@@ -68,6 +68,14 @@ function fixture(cacheBytes = 8) {
     }
 }
 
+/** Waits until the document has stopped its worker, which gets some time. */
+async function workerStop({
+    interrupt,
+}: ReturnType<typeof fixture>['renderer']): Promise<void> {
+    // eslint-disable-next-line no-await-in-loop -- Polls the mock.
+    while (interrupt.mock.calls.length === 0) await Bun.sleep(1)
+}
+
 describe('PDF viewer', () => {
     test('validates page index, scale and cache size before any worker operation', async () => {
         const { pdf, renderer } = fixture()
@@ -175,6 +183,118 @@ describe('PDF viewer', () => {
             [1, 1],
             [0, 1],
         ])
+    })
+
+    test('lets short background work finish before a visible page', async () => {
+        const { pdf, renderer } = fixture()
+        const pending = Promise.withResolvers<PdfPageFrame>()
+        renderer.render.mockImplementationOnce(() => pending.promise)
+        const background = pdf.renderPage(0, { priority: 'background' })
+        await Promise.resolve()
+        const visible = pdf.renderPage(1)
+        const later = pdf.renderPage(2, { priority: 'background' })
+        pending.resolve(frame(7))
+        expect((await background).rgba[0]).toBe(7)
+        expect((await visible).rgba[0]).toBe(2)
+        await later
+        await Bun.sleep(40)
+        expect(renderer.interrupt).not.toHaveBeenCalled()
+        expect(renderer.render.mock.calls.map(([index]) => index)).toEqual([
+            0, 1, 2,
+        ])
+    })
+
+    test('keeps the worker when a cancelled page is about to finish', async () => {
+        const { pdf, renderer } = fixture()
+        const pending = Promise.withResolvers<PdfPageFrame>()
+        renderer.render.mockImplementationOnce(() => pending.promise)
+        const controller = new AbortController()
+        const old = pdf.renderPage(0, { signal: controller.signal })
+        await Promise.resolve()
+        const next = pdf.renderPage(1)
+        controller.abort()
+        // The caller hears of it at once, and not when the worker is done.
+        await expect(old).rejects.toMatchObject({ code: 'ABORTED' })
+        expect(renderer.render).toHaveBeenCalledTimes(1)
+        pending.resolve(frame(7))
+        expect((await next).rgba[0]).toBe(2)
+        // What the worker has drawn anyway serves the next request.
+        expect((await pdf.renderPage(0)).rgba[0]).toBe(7)
+        await Bun.sleep(40)
+        expect(renderer.interrupt).not.toHaveBeenCalled()
+        expect(renderer.render).toHaveBeenCalledTimes(2)
+    })
+
+    test('hands a cancelled page that is still drawn to a new request', async () => {
+        const { pdf, renderer } = fixture()
+        const pending = Promise.withResolvers<PdfPageFrame>()
+        renderer.render.mockImplementationOnce(() => pending.promise)
+        const controller = new AbortController()
+        const old = pdf.renderPage(0, { signal: controller.signal })
+        await Promise.resolve()
+        controller.abort()
+        await expect(old).rejects.toMatchObject({ code: 'ABORTED' })
+        const again = pdf.renderPage(0)
+        // Somebody waits for the page again, so it may take its time.
+        await Bun.sleep(40)
+        expect(renderer.interrupt).not.toHaveBeenCalled()
+        pending.resolve(frame(7))
+        expect((await again).rgba[0]).toBe(7)
+        expect(renderer.render).toHaveBeenCalledTimes(1)
+    })
+
+    test('stops a cancelled operation that takes long even if nothing waits', async () => {
+        const { pdf, renderer } = fixture()
+        renderer.file.mockImplementationOnce(
+            () => Promise.withResolvers<Blob>().promise,
+        )
+        const controller = new AbortController()
+        const file = pdf.getPdfBlob({ signal: controller.signal })
+        await Promise.resolve()
+        controller.abort()
+        await expect(file).rejects.toMatchObject({ code: 'ABORTED' })
+        await workerStop(renderer)
+        expect((await pdf.renderPage(0)).rgba[0]).toBe(1)
+        expect(renderer.interrupt).toHaveBeenCalledTimes(1)
+    })
+
+    test('does not stop background work for a visible page that was cancelled', async () => {
+        const { pdf, renderer } = fixture()
+        const pending = Promise.withResolvers<PdfPageFrame>()
+        renderer.render.mockImplementationOnce(() => pending.promise)
+        const background = pdf.renderPage(0, { priority: 'background' })
+        await Promise.resolve()
+        const controller = new AbortController()
+        const visible = pdf.renderPage(1, { signal: controller.signal })
+        controller.abort()
+        await expect(visible).rejects.toMatchObject({ code: 'ABORTED' })
+        await Bun.sleep(40)
+        expect(renderer.interrupt).not.toHaveBeenCalled()
+        pending.resolve(frame(7))
+        expect((await background).rgba[0]).toBe(7)
+        expect(renderer.render).toHaveBeenCalledTimes(1)
+    })
+
+    test('does not wait for a cancelled page where pages take long', async () => {
+        const { pdf, renderer } = fixture(0)
+        // The first page also starts the worker, so the second one counts.
+        await pdf.renderPage(0)
+        renderer.render.mockImplementationOnce(async () => {
+            await Bun.sleep(40)
+            return frame(1)
+        })
+        await pdf.renderPage(0)
+        renderer.render.mockImplementationOnce(
+            () => Promise.withResolvers<PdfPageFrame>().promise,
+        )
+        const controller = new AbortController()
+        const old = pdf.renderPage(1, { signal: controller.signal })
+        await Promise.resolve()
+        controller.abort()
+        await expect(old).rejects.toMatchObject({ code: 'ABORTED' })
+        // Any other page would get 25 ms from its start.
+        await Bun.sleep(5)
+        expect(renderer.interrupt).toHaveBeenCalledTimes(1)
     })
 
     test('evicts the least recently used scale by byte budget and protects cached pixels', async () => {
@@ -315,7 +435,7 @@ test('reads invoice XML in the worker in turn with other work', async () => {
     )
     expect(renderer.readInvoice.mock.calls[1]).toEqual(['<v/>', limits, true])
 
-    // A reading given up stops the worker, as other work does.
+    // A reading given up stops the worker if it takes long, as other work does.
     renderer.readInvoice.mockImplementationOnce(
         () => Promise.withResolvers<string>().promise,
     )
@@ -324,6 +444,7 @@ test('reads invoice XML in the worker in turn with other work', async () => {
     await Promise.resolve()
     controller.abort()
     await expect(given).rejects.toMatchObject({ code: 'ABORTED' })
+    await workerStop(renderer)
     expect(renderer.interrupt).toHaveBeenCalledTimes(1)
     await expect(
         reader.read('<c/>', limits, { signal: AbortSignal.abort() }),
@@ -385,7 +506,7 @@ test('a late reply from preempted bookmark extraction does not populate the cach
     const pixels = Promise.withResolvers<PdfPageFrame>()
     renderer.render.mockImplementationOnce(() => pixels.promise)
     const visible = pdf.renderPage(0)
-    await Promise.resolve()
+    await workerStop(renderer)
     stale.resolve([{ title: 'Stale', page: 0, children: [] }])
     await Promise.resolve()
     const current = pdf.getOutline()

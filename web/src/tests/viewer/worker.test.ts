@@ -98,17 +98,24 @@ test('cancelling during worker restart keeps the next worker free of stale reque
         postMessage(request: ViewerRequest) {
             const reply = (data: ViewerResponse) =>
                 this.dispatchEvent(new MessageEvent('message', { data }))
+            const open = () =>
+                reply({
+                    type: 'opened',
+                    encrypted: false,
+                    sizes: new Float64Array([1, 1, 1, 1]),
+                })
             queueMicrotask(() => {
                 if (request.type === 'open') {
-                    reply({
-                        type: 'opened',
-                        encrypted: false,
-                        sizes: new Float64Array([1, 1, 1, 1]),
-                    })
-                    if (this.id === 2) restarting.abort()
+                    if (this.id === 2) {
+                        // The reply comes after the worker was stopped.
+                        restarting.abort()
+                        setTimeout(open, 40)
+                    } else open()
                 }
                 if (request.type === 'render') {
                     renders.push([this.id, request.index])
+                    // The first worker never answers.
+                    if (this.id === 1) return
                     setTimeout(
                         () =>
                             reply({
@@ -143,10 +150,16 @@ test('cancelling during worker restart keeps the next worker free of stale reque
             first.abort()
             await expect(active).rejects.toMatchObject({ code: 'ABORTED' })
 
-            const cancelled = pdf.renderPage(0, { signal: restarting.signal })
+            // Another scale, because the same one would take over the page
+            // that the first worker still draws.
+            const cancelled = pdf.renderPage(0, {
+                scale: 2,
+                signal: restarting.signal,
+            })
             const current = pdf.renderPage(1)
             await expect(cancelled).rejects.toMatchObject({ code: 'ABORTED' })
             expect((await current).rgba[0]).toBe(1)
+            await Bun.sleep(50)
             expect(renders).toEqual([
                 [1, 0],
                 [3, 1],

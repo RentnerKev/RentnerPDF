@@ -750,7 +750,6 @@ describe('invoice data', () => {
                     await expect(reading).rejects.toMatchObject({
                         code: 'ABORTED',
                     })
-                    expect(terminated).toEqual([1])
                     expect(
                         await readDocumentInvoice(
                             pdf,
@@ -758,6 +757,7 @@ describe('invoice data', () => {
                             new AbortController().signal,
                         ),
                     ).toEqual(unsupported)
+                    expect(terminated).toEqual([1])
                     pdf.close()
                 },
             ),

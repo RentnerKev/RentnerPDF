@@ -48,8 +48,11 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // it if the file is XML: +467 B, 131,316 bytes.
 // The buttons draw their icons, and the selects of the toolbar have a menu
 // that an application can style: +4,866 B, 136,182 bytes.
-const viewerCoreBudget = 50 * 1024
-const viewerBudget = 133 * 1024 + 256
+// 1.3.4: work that ends soon keeps its worker when it is cancelled or in the
+// way of a visible page: +296 B for openPdf, 51,490 bytes, and +313 B for
+// PdfViewer, 136,495 bytes.
+const viewerCoreBudget = 50 * 1024 + 512
+const viewerBudget = 133 * 1024 + 512
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -61,7 +64,8 @@ const viewerBudget = 133 * 1024 + 256
 // bytes. The documents and comments it shares with the viewer announce changes
 // to save: +226 B, 94,113 bytes. The shared styles have those of the selects:
 // +1,202 B, 95,315 bytes.
-const livePreviewBudget = 93 * 1024 + 256
+// 1.3.4: the document that both share keeps its worker (+313 B, 95,628 bytes).
+const livePreviewBudget = 93 * 1024 + 512
 
 const selections = [
     {
