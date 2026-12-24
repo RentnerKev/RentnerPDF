@@ -98,17 +98,24 @@ test('cancelling during worker restart keeps the next worker free of stale reque
         postMessage(request: ViewerRequest) {
             const reply = (data: ViewerResponse) =>
                 this.dispatchEvent(new MessageEvent('message', { data }))
+            const open = () =>
+                reply({
+                    type: 'opened',
+                    encrypted: false,
+                    sizes: new Float64Array([1, 1, 1, 1]),
+                })
             queueMicrotask(() => {
                 if (request.type === 'open') {
-                    reply({
-                        type: 'opened',
-                        encrypted: false,
-                        sizes: new Float64Array([1, 1, 1, 1]),
-                    })
-                    if (this.id === 2) restarting.abort()
+                    if (this.id === 2) {
+                        // The reply comes after the worker was stopped.
+                        restarting.abort()
+                        setTimeout(open, 40)
+                    } else open()
                 }
                 if (request.type === 'render') {
                     renders.push([this.id, request.index])
+                    // The first worker never answers.
+                    if (this.id === 1) return
                     setTimeout(
                         () =>
                             reply({
@@ -143,14 +150,119 @@ test('cancelling during worker restart keeps the next worker free of stale reque
             first.abort()
             await expect(active).rejects.toMatchObject({ code: 'ABORTED' })
 
-            const cancelled = pdf.renderPage(0, { signal: restarting.signal })
+            // Another scale, because the same one would take over the page
+            // that the first worker still draws.
+            const cancelled = pdf.renderPage(0, {
+                scale: 2,
+                signal: restarting.signal,
+            })
             const current = pdf.renderPage(1)
             await expect(cancelled).rejects.toMatchObject({ code: 'ABORTED' })
             expect((await current).rgba[0]).toBe(1)
+            await Bun.sleep(50)
             expect(renders).toEqual([
                 [1, 0],
                 [3, 1],
             ])
+        } finally {
+            pdf.close()
+        }
+    } finally {
+        globalThis.Worker = worker
+    }
+})
+
+test('neither opening the file nor the first page of a worker makes pages count as slow', async () => {
+    const terminated: number[] = []
+    let workers = 0
+    let drawing = Promise.withResolvers<void>()
+    /** What happens to the next page; all others arrive at once. */
+    let next: 'slow' | 'fails' | undefined
+    class TestWorker extends EventTarget {
+        readonly id = ++workers
+
+        postMessage(request: ViewerRequest) {
+            const reply = (data: ViewerResponse, delay: number) =>
+                setTimeout(
+                    () =>
+                        this.dispatchEvent(
+                            new MessageEvent('message', { data }),
+                        ),
+                    delay,
+                )
+            if (request.type === 'open')
+                reply(
+                    {
+                        type: 'opened',
+                        encrypted: false,
+                        sizes: new Float64Array([1, 1, 1, 1]),
+                    },
+                    this.id === 1 ? 0 : 40,
+                )
+            if (request.type !== 'render') return
+            const outcome = next
+            next = undefined
+            drawing.resolve()
+            if (outcome === 'fails') this.dispatchEvent(new Event('error'))
+            else
+                reply(
+                    {
+                        type: 'rendered',
+                        frame: {
+                            width: 1,
+                            height: 1,
+                            rgba: new Uint8ClampedArray(4),
+                        },
+                    },
+                    outcome === 'slow' ? 40 : 0,
+                )
+        }
+
+        terminate() {
+            terminated.push(this.id)
+        }
+    }
+
+    const worker = globalThis.Worker
+    globalThis.Worker = TestWorker as unknown as typeof Worker
+    try {
+        const pdf = await openPdf(new Blob(['PDF']), { cacheBytes: 0 })
+        const cancel = async () => {
+            const controller = new AbortController()
+            drawing = Promise.withResolvers()
+            const page = pdf.renderPage(0, { signal: controller.signal })
+            await drawing.promise
+            controller.abort()
+            await expect(page).rejects.toMatchObject({ code: 'ABORTED' })
+        }
+        try {
+            next = 'slow'
+            await pdf.renderPage(1)
+            await cancel()
+            await pdf.renderPage(1)
+            expect(terminated).toEqual([])
+
+            // The worker has drawn before, so this page counts.
+            next = 'slow'
+            await pdf.renderPage(1)
+            await cancel()
+            expect(terminated).toEqual([1])
+
+            // The second worker opens the file and draws two fast pages.
+            await pdf.renderPage(1)
+            await pdf.renderPage(1)
+            await cancel()
+            await pdf.renderPage(1)
+            expect(terminated).toEqual([1])
+
+            // A worker that fails is replaced without the document.
+            next = 'fails'
+            await expect(pdf.renderPage(1)).rejects.toThrow()
+            expect(terminated).toEqual([1, 2])
+            await pdf.renderPage(1)
+            await cancel()
+            await pdf.renderPage(1)
+            expect(terminated).toEqual([1, 2])
         } finally {
             pdf.close()
         }

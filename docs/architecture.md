@@ -65,7 +65,7 @@ A failed step returns an error with a stable code and the path in the document. 
 2. A dedicated worker loads the WebAssembly module and opens the PDF. For a protected PDF it checks the password and decrypts the file in memory.
 3. The worker draws one page at a time and returns its pixels, text, links and form fields.
 4. The page shows the pixels on a canvas and places text, links and form controls above it.
-5. Closing the viewer or canceling an operation stops the worker.
+5. Closing the viewer stops the worker. So does canceling an operation, unless it ends within 25 milliseconds, because a new worker has to open the PDF again.
 
 A RentnerPDF document is laid out in the worker and drawn from its display list, without creating a PDF first. Only its download, an export of selected pages and merging need the PDF writer. The worker then loads the full engine, which returns the new file.
 

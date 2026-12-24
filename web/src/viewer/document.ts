@@ -132,6 +132,8 @@ interface PageRenderer {
     ): Promise<PdfPageFrame | PdfPageBitmap>
     content(index: number): Promise<PdfPageContent>
     readonly encrypted: boolean
+    /** How many milliseconds the worker took for the last page. */
+    readonly pageTime: number
     outline(): Promise<readonly PdfOutlineItem[]>
     invoice(): Promise<PdfInvoiceFile | undefined>
     readInvoice(
@@ -165,7 +167,14 @@ type PageJob = [
     waiters: Waiter<unknown>[],
     execute: () => Promise<() => void>,
     rejectAll: (reason: unknown) => void,
+    isPage: boolean,
 ]
+
+/**
+ * How many milliseconds a job may take before other work stops it. A new
+ * worker, which has to open the document again, takes at least as long.
+ */
+const grace = 25
 
 const freeze = Object.freeze
 const freezeList = <T>(items: readonly T[]): readonly T[] => {
@@ -289,6 +298,7 @@ export function createDocument(
     const inFlight = new Map<string, PageJob>()
     let activeJob: PageJob | undefined
     let activeToken = 0
+    let activeSince = 0
     let nextToken = 0
     let closed = false
     let exports = 0
@@ -309,6 +319,7 @@ export function createDocument(
         const token = ++nextToken
         activeJob = job
         activeToken = token
+        activeSince = performance.now()
         try {
             const commit = await job[3]()
             if (activeToken === token) {
@@ -332,6 +343,28 @@ export function createDocument(
         const visible = waiting.findIndex((job) => !job[1])
         const [next] = waiting.splice(Math.max(0, visible), 1)
         if (next) void run(next)
+    }
+
+    // The active job is in the way of a visible page, or nobody waits for it
+    // any more. Most jobs end sooner than a new worker starts, so stop only
+    // one that takes longer. Pages of a document take about the same time.
+    function yieldWorker(job: PageJob): void {
+        const token = activeToken
+        const stop = () => {
+            if (activeJob !== job || activeToken !== token || !job[1]) return
+            if (!job[2].length) {
+                if (job[0]) inFlight.delete(job[0])
+            } else if (waiting.some(([, background]) => !background))
+                waiting.unshift(job)
+            else return
+            activeJob = undefined
+            activeToken++
+            renderer.interrupt()
+            queueMicrotask(pump)
+        }
+        const rest = activeSince + grace - performance.now()
+        if (rest <= 0 || (job[5] && renderer.pageTime > grace)) stop()
+        else setTimeout(stop, rest)
     }
 
     // One worker owns the document. Serialize extraction, rasterization and
@@ -394,6 +427,7 @@ export function createDocument(
                             rej(reason)
                         }
                     },
+                    cache === (frames as unknown),
                 ]
                 if (key) inFlight.set(key, job)
                 waiting.push(job)
@@ -406,19 +440,15 @@ export function createDocument(
                 const index = target[2].indexOf(waiter)
                 if (index === -1) return
                 target[2].splice(index, 1)
-                if (!target[2].length) {
+                // A job that nobody waits for is background work as well. A
+                // new request for the same page can still take it over.
+                target[1] = target[2].every((item) => item[0])
+                if (activeJob === target) {
+                    if (target[1]) yieldWorker(target)
+                } else if (!target[2].length) {
                     if (target[0]) inFlight.delete(target[0])
-                    if (activeJob === target) {
-                        activeJob = undefined
-                        activeToken++
-                        renderer.interrupt()
-                        if (waiting.length) queueMicrotask(pump)
-                    } else {
-                        const pos = waiting.indexOf(target)
-                        if (pos !== -1) waiting.splice(pos, 1)
-                    }
-                } else {
-                    target[1] = target[2].every((item) => item[0])
+                    const pos = waiting.indexOf(target)
+                    if (pos !== -1) waiting.splice(pos, 1)
                 }
                 reject(abortedError(signal?.reason))
             }
@@ -431,14 +461,10 @@ export function createDocument(
             ]
             signal?.addEventListener('abort', abort, { once: true })
             target[2].push(waiter)
-            if (!target[1] && activeJob?.[1] && activeJob !== target) {
-                waiting.unshift(activeJob)
-                activeJob = undefined
-                activeToken++
-                renderer.interrupt()
-                if (!created) queueMicrotask(pump)
-            }
-            if (created && !activeJob) queueMicrotask(pump)
+            if (!activeJob) {
+                if (created) queueMicrotask(pump)
+            } else if (!target[1] && activeJob[1] && activeJob !== target)
+                yieldWorker(activeJob)
         })
     }
 
