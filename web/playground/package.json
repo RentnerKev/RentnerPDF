@@ -10,11 +10,11 @@
         "@codemirror/lint": "6.9.8",
         "@codemirror/search": "6.7.3",
         "@codemirror/state": "6.7.6",
-        "@codemirror/view": "6.44.3",
+        "@codemirror/view": "6.44.4",
         "@lezer/highlight": "1.2.5",
         "@rentnerkev/select": "6.2.1",
         "@rentnerkev/tooltips": "2.3.3",
-        "lucide-react": "1.94.0",
+        "lucide-react": "1.95.0",
         "sucrase": "3.35.1"
     }
 }
