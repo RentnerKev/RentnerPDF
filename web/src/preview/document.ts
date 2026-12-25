@@ -33,6 +33,20 @@ export interface PageSource {
     export(document: LiveDocument, options: PdfFileOptions): Promise<Blob>
 }
 
+/** Whether two revisions have the same pages, apart from their content. */
+export function sameSizes(
+    a: readonly PdfPageSize[],
+    b: readonly PdfPageSize[],
+): boolean {
+    return (
+        a.length === b.length &&
+        a.every(
+            ({ width, height }, index) =>
+                width === b[index]?.width && height === b[index]?.height,
+        )
+    )
+}
+
 const contents = new WeakMap<PreviewPage, PdfPageContent>()
 
 /** Selectable text and links; the same object for an unchanged page. */

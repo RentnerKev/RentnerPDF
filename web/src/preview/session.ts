@@ -10,22 +10,22 @@ import { isLocalPreview } from '../engine/preview.ts'
 import type {
     PdfFileOptions,
     PdfPageOptions,
-    PdfPageSize,
     RenderPageOptions,
 } from '../viewer/Types/viewer.types.ts'
 import { isPdf, listVersion, pdfBlob, readAnswer } from './answer.ts'
 import { PreviewCache } from './cache.ts'
-import { findDamage } from './damage.ts'
+import { CanvasPainter } from './canvas-painter.ts'
 import { decodeDrawList } from './decode.ts'
-import { LiveDocument, type PageSource } from './document.ts'
+import { LiveDocument, sameSizes, type PageSource } from './document.ts'
 import {
     drawLetterheads,
     letterheadScale,
+    rasterScale,
     settleLetterheads,
 } from './letterhead.ts'
-import { detailOf, PagePainter } from './paint.ts'
 import {
     knownContent,
+    pagesAround,
     pagesRequest,
     pdfRequest,
     PREVIEW_VERSION,
@@ -33,7 +33,7 @@ import {
     type PageRange,
 } from './request.ts'
 import type { Canvas } from './Types/canvas.types.ts'
-import type { DrawList, Op, PreviewPage } from './Types/draw-list.types.ts'
+import type { DrawList, PreviewPage } from './Types/draw-list.types.ts'
 import type { PageView, PreviewSessionOptions } from './Types/session.types.ts'
 
 /**
@@ -57,9 +57,6 @@ const EVERY_PAGE: PageRange = { first: 0, count: 0 }
 const BACKGROUND_PAGES = 32
 /** Pages a document keeps besides the cache. */
 const MAX_KEPT_PAGES = 24
-/** Pixels per point of letterheads, so that small zoom steps reuse them. */
-const RASTER_SCALES = [1, 1.5, 2, 3, 4]
-const DEFAULT_RASTER_SCALE = 2
 
 interface Revision<Input> {
     readonly id: number
@@ -85,37 +82,10 @@ interface Load<Input> {
     readonly reject: (error: unknown) => void
 }
 
-interface Painted {
-    readonly ops: readonly Op[]
-    readonly scale: number
-    /** The same operations can draw a letterhead with more pixels. */
-    readonly letterheads: number
-}
-
-function sameSizes(
-    a: readonly PdfPageSize[],
-    b: readonly PdfPageSize[],
-): boolean {
-    return (
-        a.length === b.length &&
-        a.every(
-            ({ width, height }, index) =>
-                width === b[index]?.width && height === b[index]?.height,
-        )
-    )
-}
-
-/** The pages of `indices` and their neighbors, which a scroll shows next. */
-function pagesAround(indices: readonly number[]): PageRange {
-    const first = Math.max(0, Math.min(...indices) - 1)
-    return { first, count: Math.max(...indices) + 2 - first }
-}
-
 export class PreviewSession<Input> implements PageSource {
     readonly cache = new PreviewCache()
     readonly #options: PreviewSessionOptions<Input>
-    readonly #painter = new PagePainter()
-    readonly #painted = new WeakMap<Canvas, Painted>()
+    readonly #painter = new CanvasPainter()
     readonly #views = new Set<PageView>()
     readonly #loads = new Set<Load<Input>>()
     readonly #jobs = new Set<Job<Input>>()
@@ -234,7 +204,11 @@ export class PreviewSession<Input> implements PageSource {
         const page =
             document.page(index) ??
             (await this.load(document, index, { signal, priority }))
-        const isPainted = this.#paint(view, page, document.getPageSize(index))
+        const isPainted = this.#painter.paint(
+            view,
+            page,
+            document.getPageSize(index),
+        )
         if (this.#isCoarse()) queueMicrotask(() => this.#pump())
         return isPainted
     }
@@ -251,44 +225,6 @@ export class PreviewSession<Input> implements PageSource {
         if (!isPdf(bytes))
             throw new Error('render did not return the requested PDF')
         return pdfBlob(bytes)
-    }
-
-    #paint(
-        { surface, scale }: PageView,
-        page: PreviewPage,
-        size: PdfPageSize,
-    ): boolean {
-        const { ops } = page
-        const letterheads = letterheadScale(page)
-        const context = surface.getContext('2d', { alpha: false })
-        if (context === null) return false
-        // The size of the page in the viewer of the exported PDF.
-        const width = Math.max(1, Math.ceil(size.width * scale))
-        const height = Math.max(1, Math.ceil(size.height * scale))
-        const last = this.#painted.get(surface)
-        const isSameCanvas =
-            last?.scale === scale &&
-            surface.width === width &&
-            surface.height === height
-        const damage = findDamage(
-            isSameCanvas && last.letterheads === letterheads
-                ? last.ops
-                : undefined,
-            ops,
-        )
-        if (!isSameCanvas) {
-            surface.width = width
-            surface.height = height
-        }
-        if (damage !== undefined)
-            this.#painter.paint(
-                context,
-                ops,
-                scale,
-                damage === 'all' ? undefined : damage,
-            )
-        this.#painted.set(surface, { ops, scale, letterheads })
-        return true
     }
 
     async #render(
@@ -353,19 +289,6 @@ export class PreviewSession<Input> implements PageSource {
             : pagesAround([...this.#views].map(({ index }) => index))
     }
 
-    #rasterScale(): number {
-        if (this.#views.size === 0) return DEFAULT_RASTER_SCALE
-        const scale = Math.max(
-            ...[...this.#views].map(
-                (view) => view.scale * detailOf(view.scale),
-            ),
-        )
-        return (
-            RASTER_SCALES.find((step) => step >= scale) ??
-            Math.max(...RASTER_SCALES)
-        )
-    }
-
     #visibleContent(): PreviewPage[] {
         const pages = [...this.#views].map(({ index }) =>
             this.#document?.page(index),
@@ -375,7 +298,7 @@ export class PreviewSession<Input> implements PageSource {
 
     /** Whether a visible letterhead has fewer pixels than its canvas. */
     #isCoarse(): boolean {
-        const scale = this.#rasterScale()
+        const scale = rasterScale(this.#views)
         return this.#visibleContent().some(
             (page) => letterheadScale(page) < scale,
         )
@@ -399,7 +322,7 @@ export class PreviewSession<Input> implements PageSource {
             document,
             range,
             known: knownContent(this.cache, current),
-            scale: this.#rasterScale(),
+            scale: rasterScale(this.#views),
             controller: new AbortController(),
         }
         this.#jobs.add(job)
@@ -549,7 +472,11 @@ export class PreviewSession<Input> implements PageSource {
         for (const view of this.#views) {
             const page = pages.get(view.index)
             if (page !== undefined)
-                this.#paint(view, page, document.getPageSize(view.index))
+                this.#painter.paint(
+                    view,
+                    page,
+                    document.getPageSize(view.index),
+                )
         }
     }
 }

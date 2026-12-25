@@ -85,6 +85,12 @@ function header(flags: number): Writer {
     return writer
 }
 
+/** The pages of `indices` and their neighbors, which a scroll shows next. */
+export function pagesAround(indices: readonly number[]): PageRange {
+    const first = Math.max(0, Math.min(...indices) - 1)
+    return { first, count: Math.max(...indices) + 2 - first }
+}
+
 /** Asks for the finished PDF. */
 export function pdfRequest(): string {
     return header(WANTS_PDF).finish()
