@@ -7,11 +7,13 @@
     reason = "the tests build valid font tables"
 )]
 
+use super::features::Plan;
 use super::tests::reference;
 use super::*;
-use crate::fonts::sfnt::Tag;
 use crate::fonts::sfnt::glyf::{Glyph as Glyf, Loca};
+use crate::fonts::sfnt::{FontRef, Tag, UnicodeMap};
 use crate::text::fonts::{FontOrigin, FontRegistry, Variation};
+use crate::text::run_cache::RawGlyph;
 use crate::text::style::NumericVariants;
 
 use super::random_tables::{Generator, Random, Table};

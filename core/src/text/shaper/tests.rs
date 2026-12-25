@@ -3,11 +3,14 @@
     reason = "licensed reference fonts and shaping fixtures are valid"
 )]
 
+use super::features::Plan;
 use super::*;
 
 #[path = "script_cases.rs"]
 mod script_cases;
+use crate::fonts::sfnt::Location;
 use crate::text::fonts::{FontOrigin, FontRegistry, Variation};
+use crate::text::run_cache::RawGlyph;
 use crate::text::style::NumericVariants;
 use harfrust::{Buffer, Feature, ShapeOptions, ShapePlan, ShaperFont, Tag};
 
