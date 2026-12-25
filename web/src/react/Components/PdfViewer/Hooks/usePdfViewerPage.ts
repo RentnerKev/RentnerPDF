@@ -6,8 +6,8 @@ import type {
 import {
     paintPageView,
     renderPageView,
-    type InternalViewerDocument,
-} from '../../../../viewer/document.ts'
+} from '../../../../viewer/internal-document.ts'
+import type { InternalViewerDocument } from '../../../../viewer/Types/document.types.ts'
 import type { PdfViewerPageProps } from '../Types/viewer.types.ts'
 
 export interface BrowserCanvas {

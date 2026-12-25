@@ -24,7 +24,7 @@ import type { PageRotation } from '../../../../engine/Types/page-export.types.ts
 import type {
     ViewerInvoiceDocument,
     ViewerXmlFile,
-} from '../../../../viewer/document.ts'
+} from '../../../../viewer/Types/document.types.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
 import type { ViewerAnnotations } from '../Hooks/useViewerAnnotations.ts'
 import type { ViewerForms } from '../Hooks/useViewerForms.ts'

@@ -3,10 +3,8 @@ import type {
     PdfAnnotation,
     PdfViewerDocument,
 } from '../../../../viewer/core.ts'
-import {
-    prepareWriter,
-    type InternalViewerDocument,
-} from '../../../../viewer/document.ts'
+import { prepareWriter } from '../../../../viewer/internal-document.ts'
+import type { InternalViewerDocument } from '../../../../viewer/Types/document.types.ts'
 import { useLatest } from '../../../Hooks/useLatest.ts'
 import type {
     ViewerAnnotationTools,

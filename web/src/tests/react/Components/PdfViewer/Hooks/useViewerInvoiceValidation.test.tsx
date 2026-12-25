@@ -9,11 +9,11 @@ import {
 import type { InvoiceValidationState } from '../../../../../react/Components/InvoiceView/Types/invoice-validation.types.ts'
 import type { ViewerInvoiceState } from '../../../../../react/Components/PdfViewer/Hooks/useViewerInvoice.ts'
 import { useViewerInvoiceValidation } from '../../../../../react/Components/PdfViewer/Hooks/useViewerInvoiceValidation.ts'
-import {
-    invoiceReader,
-    type ViewerInvoiceDocument,
-    type ViewerInvoiceReader,
-} from '../../../../../viewer/document.ts'
+import { invoiceReader } from '../../../../../viewer/internal-document.ts'
+import type {
+    ViewerInvoiceDocument,
+    ViewerInvoiceReader,
+} from '../../../../../viewer/Types/document.types.ts'
 import { screenOf, withReactRoot } from '../../../client-root.ts'
 import {
     invalidXml,

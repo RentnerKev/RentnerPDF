@@ -7,7 +7,7 @@ import {
     type ChangeEvent,
     type KeyboardEvent,
 } from 'react'
-import { xmlInvoiceDocument } from '../../../../viewer/document.ts'
+import { xmlInvoiceDocument } from '../../../../viewer/internal-document.ts'
 import type {
     PdfViewerLogicResult,
     PdfViewerPageMode,

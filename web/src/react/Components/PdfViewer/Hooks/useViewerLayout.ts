@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { openPdf, type PdfSource } from '../../../../viewer/core.ts'
-import {
-    retireDocument,
-    type InternalViewerDocument,
-} from '../../../../viewer/document.ts'
+import { retireDocument } from '../../../../viewer/internal-document.ts'
+import type { InternalViewerDocument } from '../../../../viewer/Types/document.types.ts'
 import type { ViewerDocumentState } from '../Types/viewer.types.ts'
 import { opening, pageSizes } from './useViewerFile.ts'
 

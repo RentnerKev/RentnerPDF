@@ -3,11 +3,11 @@ import {
     paintCanvasFrame,
     type BrowserCanvas,
 } from '../../../../../react/Components/PdfViewer/Hooks/usePdfViewerPage.ts'
-import {
-    renderPageView,
-    type InternalRenderOptions,
-    type InternalViewerDocument,
-} from '../../../../../viewer/document.ts'
+import { renderPageView } from '../../../../../viewer/internal-document.ts'
+import type {
+    InternalRenderOptions,
+    InternalViewerDocument,
+} from '../../../../../viewer/Types/document.types.ts'
 import type {
     PdfPageBitmap,
     PdfPageKind,

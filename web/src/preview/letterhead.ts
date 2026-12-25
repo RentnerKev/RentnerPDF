@@ -1,7 +1,7 @@
 // Letterheads from an engine without a rasterizer: it sends the PDF page, and
 // the engine of the PDF viewer draws it.
-import { renderPageView } from '../viewer/document.ts'
-import type { InternalViewerDocument } from '../viewer/document.ts'
+import { renderPageView } from '../viewer/internal-document.ts'
+import type { InternalViewerDocument } from '../viewer/Types/document.types.ts'
 import { browser } from './surface.ts'
 import type { PdfPicture, PreviewPage } from './Types/draw-list.types.ts'
 

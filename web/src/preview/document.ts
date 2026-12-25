@@ -1,6 +1,6 @@
 // One revision of a live preview as a document of the viewer.
-import { paintPageView } from '../viewer/document.ts'
-import type { InternalViewerDocument } from '../viewer/document.ts'
+import { paintPageView } from '../viewer/internal-document.ts'
+import type { InternalViewerDocument } from '../viewer/Types/document.types.ts'
 import type {
     PdfFileOptions,
     PdfOutlineItem,

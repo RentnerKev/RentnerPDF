@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ViewerLayoutWriter } from '../../../../viewer/document.ts'
+import type { ViewerLayoutWriter } from '../../../../viewer/Types/document.types.ts'
 import { downloadBlob, downloadName } from '../viewer-files.ts'
 import type { ViewerInvoiceState } from './useViewerInvoice.ts'
 

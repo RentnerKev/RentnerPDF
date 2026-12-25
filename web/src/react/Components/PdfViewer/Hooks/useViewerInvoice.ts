@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { XmlInvoiceReading } from '../../../../invoice/Types/xml-invoice.types.ts'
 import type { PdfInvoiceFile } from '../../../../viewer/core.ts'
-import {
-    layoutWriter,
-    type ViewerInvoiceDocument,
-} from '../../../../viewer/document.ts'
+import { layoutWriter } from '../../../../viewer/internal-document.ts'
+import type { ViewerInvoiceDocument } from '../../../../viewer/Types/document.types.ts'
 import { readDocumentInvoice } from '../../../../viewer/read-invoice.ts'
 import type { InvoicePages } from '../../InvoiceView/Types/invoice-comparison.types.ts'
 import type { ViewerInvoiceProps } from '../Types/viewer.types.ts'

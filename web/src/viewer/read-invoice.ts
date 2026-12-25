@@ -16,11 +16,11 @@ import {
 } from '../invoice/wasm-invoice-reader.ts'
 import { runXmlInvoice } from '../invoice/xml-invoice-engine.ts'
 import { xmlInvoiceEngine } from '../invoice/xml-invoice-reader.ts'
-import {
-    invoiceReader,
-    type ViewerInvoiceDocument,
-    type ViewerInvoiceReader,
-} from './document.ts'
+import { invoiceReader } from './internal-document.ts'
+import type {
+    ViewerInvoiceDocument,
+    ViewerInvoiceReader,
+} from './Types/document.types.ts'
 
 // The copies of the reader that the page cannot instantiate, by URL: after
 // a failed download, or under a policy without 'wasm-unsafe-eval'. Their

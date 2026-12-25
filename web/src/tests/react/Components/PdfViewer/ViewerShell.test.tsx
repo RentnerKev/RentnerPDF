@@ -5,11 +5,11 @@ import {
     invoiceWasmEngine,
     readWithin,
 } from '../../../../invoice/wasm-invoice-reader.ts'
-import {
-    invoiceReader,
-    type ViewerInvoiceReader,
-    type ViewerLayoutWriter,
-} from '../../../../viewer/document.ts'
+import { invoiceReader } from '../../../../viewer/internal-document.ts'
+import type {
+    ViewerInvoiceReader,
+    ViewerLayoutWriter,
+} from '../../../../viewer/Types/document.types.ts'
 import type {
     PdfAnnotation,
     PdfFileOptions,

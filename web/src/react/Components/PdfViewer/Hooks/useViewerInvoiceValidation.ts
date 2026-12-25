@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { ViewerInvoiceDocument } from '../../../../viewer/document.ts'
+import type { ViewerInvoiceDocument } from '../../../../viewer/Types/document.types.ts'
 import { validateDocumentInvoice } from '../../../../viewer/read-invoice.ts'
 import type {
     InvoiceValidationOutcome,
