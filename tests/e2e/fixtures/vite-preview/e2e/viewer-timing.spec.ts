@@ -1,5 +1,8 @@
 import { expect, type Page, test } from '@playwright/test'
 import { revisionColors } from '../src/viewer/markers.ts'
+import { builtInPdfViewer } from './built-in-pdf-viewer.ts'
+
+test.use(builtInPdfViewer)
 
 type Mode = 'bytes' | 'document' | 'iframe'
 

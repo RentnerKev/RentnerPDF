@@ -1,9 +1,12 @@
 import { expect, type Page, test } from '@playwright/test'
 import type { RendererLog } from '../src/preview/renderer-log.ts'
+import { builtInPdfViewer } from './built-in-pdf-viewer.ts'
 
 // `<PdfPreview>` and `usePdf()` from `@rentnerkev/pdf/react` in a React app
 // built for production: rendering, debouncing, cancellation by a newer
 // draft, failures, a hidden and revealed Activity, and unmounting.
+
+test.use(builtInPdfViewer)
 
 function preview(page: Page) {
     return page.locator('iframe[title="Invoice preview"]')
