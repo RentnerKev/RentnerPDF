@@ -28,7 +28,7 @@ mod texture;
 use blend::{multiply_alpha, paint_pixel};
 pub(super) use glyphs::GlyphMasks;
 use group::{Group, GroupKind};
-use ink::Ink;
+pub(super) use ink::Ink;
 
 const MAX_LAYER_BYTES: usize = 128 * 1024 * 1024;
 const MAX_STACK_DEPTH: usize = 64;
@@ -799,6 +799,12 @@ impl<'a> Canvas<'a> {
 
     pub(super) fn charge(&mut self, work: usize) -> Result<(), Error> {
         self.budget.charge(work)
+    }
+
+    /// Charges `work` for every visible pixel of `area`.
+    pub(super) fn charge_pixels(&mut self, area: Rect, work: usize) -> Result<(), Error> {
+        let bounds = PixelRect::from_rect(area, self.size).intersect(self.active_clip_pixels());
+        self.budget.charge(bounds.pixels().saturating_mul(work))
     }
 
     pub(super) fn remove_clip(&mut self) -> Result<(), Error> {

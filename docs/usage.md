@@ -875,6 +875,27 @@ const archived = (
 - An `absolute` box whose positioned ancestor lies outside of the faded box fades with the same opacity, but as a picture of its own.
 - PDF/A-1 forbids transparency, so opacity below 100 % fails there with `STANDARD_VIOLATION`. PDF/A-2 and later allow it.
 
+### Gradients
+
+`bg-linear-*`, `bg-radial-*` and `bg-conic-*` paint a gradient behind a box, with the colors of `from-*`, `via-*` and `to-*`. The classes are those of Tailwind CSS v4: directions and angles (`bg-linear-to-r`, `bg-linear-45`), shapes and centers (`bg-radial-[circle_at_top_left]`), start angles (`bg-conic-180`), stop positions (`from-10%`) and colors with alpha (`to-sky-500/50`). The older names `bg-gradient-to-*` work too. Gradients work on `Page`, `View`, `Text`, inline text, and on rows and cells.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#gradients -->
+
+```tsx
+const banner = (
+    <View className="rounded-lg bg-linear-to-r from-teal-700 to-sky-500 p-4">
+        <Text className="font-bold text-white">Annual report</Text>
+    </View>
+)
+```
+
+- Brackets take a whole gradient with up to 48 stops: `bg-linear-[90deg,#0f766e,#fff_60%,#0ea5e9]`.
+- Colors mix in OKLab, like in Tailwind. `/srgb`, `/hsl`, `/oklch` and `/longer` after the class choose another way (`bg-linear-to-r/oklch`). PDFs only mix sRGB colors, so RentnerPDF adds stops in between until every color channel is within 1/255 of the exact color.
+- A gradient follows rounded corners and fills the box inside of its borders, as in CSS. Below a translucent border its outer colors go on, where CSS starts the gradient again. The background color (`bg-white`) shows through its transparent colors.
+- A box that continues on the next page has one gradient over its whole height, and every page shows its part of it. Inline text on several lines has one gradient along all of them. A gradient on `Page` covers every sheet of its own.
+- PDF/A allows all three kinds. Transparent colors fail in PDF/A-1 with `STANDARD_VIOLATION`, like all transparency there.
+- Repeating gradients, color hints, gradient text (`bg-clip-text`) and background images are not supported.
+
 ### Themes
 
 The engine starts from Tailwind's default theme plus RentnerPDF's paper tokens (`bg-paper`, `text-ink`, `p-page`). Add the app's tokens from CSS, JS overrides, or both:
@@ -2790,7 +2811,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); baseline alignment in table cells                                                                                                                                                                                                    |
-| Graphics      | Shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; CSS gradients                                                                                                                                                  |
+| Graphics      | Shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; background images, repeating gradients and gradient text                                                                                                       |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                          |

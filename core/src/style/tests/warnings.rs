@@ -37,7 +37,7 @@ fn unsupported_utilities_explain_alternatives() {
     for (class, code) in [
         ("shadow-md", WarningCode::UnsupportedClass),
         ("space-x-4", WarningCode::UnsupportedClass),
-        ("bg-linear-to-r", WarningCode::UnsupportedClass),
+        ("bg-cover", WarningCode::UnsupportedClass),
         ("fixed", WarningCode::UnsupportedClass),
         ("w-screen", WarningCode::UnsupportedClass),
         ("nth-3:p-4", WarningCode::UnsupportedClass),
@@ -231,12 +231,12 @@ fn arbitrary_colors_explain_why_they_fail() {
         (
             "bg-[url(x.png)]",
             WarningCode::UnsupportedClass,
-            "background images and gradients are not supported",
+            "background images are not supported; use bg-linear-*, bg-radial-* or bg-conic-* for gradients",
         ),
         (
             "bg-[linear-gradient(red,blue)]",
             WarningCode::UnsupportedClass,
-            "background images and gradients are not supported",
+            "background images are not supported; use bg-linear-*, bg-radial-* or bg-conic-* for gradients",
         ),
     ] {
         let issue = issue(&system, class);

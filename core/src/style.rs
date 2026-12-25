@@ -16,6 +16,7 @@ mod color;
 mod computed;
 mod decl;
 mod document;
+mod gradient;
 mod inline;
 mod suggest;
 mod theme;
@@ -28,7 +29,7 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::{BuildHasher, RandomState};
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
-pub(crate) use color::{Color, ColorKeyword, Rgba, parse_hex, parse_keyword};
+pub(crate) use color::{Color, ColorKeyword, Rgba, lerp, parse_hex, parse_keyword};
 pub(crate) use computed::{ComputedStyle, Edges};
 pub(crate) use decl::{
     Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Direction, Display, Distribute,
@@ -39,6 +40,7 @@ pub(crate) use document::{
     ColumnWidth, ComputedId, DocumentStyles, LineHeight, NodeStyle, PageStyle, StylePools,
     StyledInline, TableStyle, TextDecorations, TextStyle, TextStyleId, style_document,
 };
+pub(crate) use gradient::{Gradient, GradientShape, LinearDirection, RadialExtent, RadialSize};
 pub use theme::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub(crate) use units::Length;
 pub(crate) use values::{CssValueSyntax, font_families, split_top_level_with};

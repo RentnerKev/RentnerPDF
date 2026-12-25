@@ -32,9 +32,9 @@ use crate::ir::{
 use crate::navigation::{self, Navigation};
 use crate::parallel::Parallel;
 use crate::style::{
-    BreakBetween, BreakInside, ComputedId, ComputedStyle, Direction, DocumentStyles, LengthOrAuto,
-    NodeStyle, ObjectFit, ObjectPosition, PageStyle, Position, StylePools, StyledInline,
-    TextStyleId,
+    BreakBetween, BreakInside, ComputedId, ComputedStyle, Direction, DocumentStyles, Gradient,
+    LengthOrAuto, NodeStyle, ObjectFit, ObjectPosition, PageStyle, Position, Rgba, StylePools,
+    StyledInline, TextStyleId,
 };
 use crate::text::{FontRegistry, TextContext, Typesetter};
 
@@ -383,6 +383,8 @@ pub(super) struct PageTemplate {
     pub(super) content_top: f32,
     pub(super) content_bottom: f32,
     pub(super) background: Option<Fill>,
+    /// Painted over the background color, once per page.
+    pub(super) gradient: Option<Arc<Gradient>>,
     /// The opacity of each page with everything on it.
     pub(super) opacity: f32,
     /// How far content, headers and footers move right on even pages of the
@@ -471,6 +473,7 @@ impl BoxTree {
             box_styles: FxHashMap::default(),
             languages: FxHashMap::default(),
             paragraphs: FxHashMap::default(),
+            gradients: FxHashMap::default(),
         };
         for (index, (page, page_style)) in document.pages.iter().zip(&styles.pages).enumerate() {
             builder.page(index, page, page_style, document.meta.lang.as_deref())?;
@@ -631,7 +634,12 @@ struct Builder<'a> {
     /// Effective languages are interned once to keep paragraph lookups allocation-free.
     languages: FxHashMap<Box<str>, usize>,
     paragraphs: FxHashMap<(TextStyleId, usize), Arc<PreparedParagraph>>,
+    gradients: FxHashMap<GradientKey, Option<Arc<Gradient>>>,
 }
+
+/// What a gradient depends on besides the box: the computed style, the text
+/// color and the font size.
+type GradientKey = (ComputedId, [u32; 5]);
 
 /// Pre-resolved box node properties reused across repeated data-table rows.
 struct PreparedBox {
@@ -882,6 +890,8 @@ impl Builder<'_> {
         }
 
         let numbering = page.numbering.as_ref();
+        let color = self.pools.color(style.node.color);
+        let gradient = self.gradient(style.node.computed, color, style.node.font_size);
         self.tree.templates.push(PageTemplate {
             root,
             content_end,
@@ -890,6 +900,7 @@ impl Builder<'_> {
             content_top,
             content_bottom,
             background: style.background.map(fill),
+            gradient,
             opacity: self
                 .pools
                 .computed(style.node.computed)
@@ -1087,13 +1098,16 @@ impl Builder<'_> {
                     let lang = span.lang.as_deref().or(parent.lang);
                     let paragraph = self.prepared_paragraph(style.text, lang);
                     let paint = output.styles.len();
+                    let text = self.pools.text(style.text);
+                    let font_size = paragraph.style.font_size;
                     output.styles.push(InlinePaint::span(
                         self.fonts,
-                        self.pools.text(style.text),
+                        text,
                         paragraph,
                         &output.styles,
                         parent.paint,
                         style,
+                        self.gradient(style.computed, text.color, font_size),
                     ));
                     let path = format!("{}[{index}].text", parent.path);
                     self.inline_parts(
@@ -1451,6 +1465,18 @@ impl Builder<'_> {
         self.push_prepared(&prepared, parent, child_index, kind)
     }
 
+    /// The gradient behind boxes and spans of a computed style, resolved
+    /// once for each text color and font size.
+    fn gradient(&mut self, id: ComputedId, color: Rgba, font_size: f32) -> Option<Arc<Gradient>> {
+        let pools = self.pools;
+        let style = pools.computed(id).gradient.as_deref()?;
+        let key = [color.r, color.g, color.b, color.a, font_size].map(f32::to_bits);
+        self.gradients
+            .entry((id, key))
+            .or_insert_with(|| style.resolve(color, font_size).map(Arc::new))
+            .clone()
+    }
+
     fn prepare_box(&mut self, style: &NodeStyle, role: NodeRole) -> PreparedBox {
         let box_style = self.box_style(style, role);
         let computed = self.pools.computed(style.computed);
@@ -1463,11 +1489,14 @@ impl Builder<'_> {
             // The page background repeats on every page; the template paints it.
             None
         } else {
+            let color = self.pools.color(style.color);
+            let gradient = self.gradient(style.computed, color, style.font_size);
             Some(Decoration::new(
                 computed,
-                self.pools.color(style.color),
+                color,
                 style.font_size,
                 &box_style,
+                gradient,
             ))
             .filter(Decoration::is_needed)
             .map(Rc::new)

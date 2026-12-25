@@ -265,6 +265,8 @@ pub(crate) enum DisplayItem {
     Rect(FilledRect),
     /// A filled shape: rounded backgrounds and borders.
     Path(Box<FilledPath>),
+    /// A box filled with a gradient.
+    Gradient(Box<GradientPath>),
     /// A stroked line: dashed and dotted borders.
     Stroke(Box<StrokedPath>),
     Image(Box<ImageItem>),
@@ -286,6 +288,13 @@ pub(crate) struct FilledPath {
     pub(crate) path: VectorPath,
     pub(crate) rule: FillRule,
     pub(crate) fill: Fill,
+}
+
+/// A path in page coordinates filled with a gradient (nonzero rule).
+#[derive(Clone)]
+pub(crate) struct GradientPath {
+    pub(crate) path: VectorPath,
+    pub(crate) gradient: Arc<Gradient>,
 }
 
 /// A path in page coordinates stroked with one color.

@@ -4,8 +4,8 @@
 use std::borrow::Cow;
 
 use crate::display::{
-    DisplayItem, DisplayPage, Fill, GlyphRunRef, ImageItem, LineJoin, LinkTarget, PdfPageItem,
-    Segment, VectorOp, VectorPath,
+    DisplayItem, DisplayPage, Fill, FillRule, GlyphRunRef, ImageItem, LineJoin, LinkTarget,
+    PdfPageItem, Segment, VectorOp, VectorPath,
 };
 use crate::error::{Error, ErrorCode};
 use crate::geometry::{Affine, BezPath, Point};
@@ -175,6 +175,14 @@ impl<'e, 'a> PageWriter<'e, 'a> {
                     out.u8(op::FILL);
                     out.u8(graphic::rule(item.rule));
                     out.fill(item.fill);
+                    out.path(Some(&path));
+                }
+            }
+            DisplayItem::Gradient(item) => {
+                if let Some(path) = vector_path(&item.path) {
+                    out.u8(op::FILL_GRADIENT);
+                    out.u8(graphic::rule(FillRule::NonZero));
+                    graphic::write_gradient(out, &item.gradient, 1.0);
                     out.path(Some(&path));
                 }
             }

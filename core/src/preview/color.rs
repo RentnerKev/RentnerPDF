@@ -173,7 +173,8 @@ fn paint(out: &mut Sink, fill: &Fill, path: &OutlinePath) {
             out.f32s(&[gradient.start_angle, gradient.end_angle]);
             stops(out, &gradient.stops);
         }
-        InnerPaint::Pattern(_) => return,
+        // No color glyph has these.
+        InnerPaint::ConicGradient(_) | InnerPaint::Pattern(_) => return,
     }
     out.path(Some(&path.to_bez_path()));
 }

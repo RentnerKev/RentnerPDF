@@ -1,12 +1,14 @@
-//! Paint properties of a box: background and border colors, the border
+//! Paint properties of a box: background and border colors, a gradient, the border
 //! line style, corner radii and the outline. Border widths come from the laid-out box,
 //! so `%` and `em` widths are already resolved; radii resolve against the
 //! box's size when it is painted.
 
+use std::sync::Arc;
+
 use super::box_style::{BoxStyle, Dimension};
 use super::paint::BorderLine;
 use crate::display::Fill;
-use crate::style::{BorderStyle, ComputedStyle, Length, Rgba};
+use crate::style::{BorderStyle, ComputedStyle, Gradient, Length, Rgba};
 
 pub(super) fn fill(color: Rgba) -> Fill {
     Fill {
@@ -65,11 +67,13 @@ fn border_line(style: Option<BorderStyle>) -> BorderLine {
     }
 }
 
-/// Background, per-side border colors, border line style, radii and
+/// Background color and gradient, per-side border colors, border line style, radii and
 /// outline; `None` colors paint nothing.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct Decoration {
     pub(super) background: Option<Fill>,
+    /// Painted over the background color.
+    pub(super) gradient: Option<Arc<Gradient>>,
     /// Top, right, bottom, left.
     pub(super) borders: [Option<Fill>; 4],
     pub(super) line: BorderLine,
@@ -85,6 +89,7 @@ impl Decoration {
         color: Rgba,
         font_size: f32,
         box_style: &BoxStyle,
+        gradient: Option<Arc<Gradient>>,
     ) -> Self {
         let visible = |color: Rgba| (color.a > 0.0).then(|| fill(color));
         let background = computed
@@ -110,6 +115,7 @@ impl Decoration {
         .map(|radius| radius.unwrap_or(Length::ZERO));
         Self {
             background,
+            gradient,
             borders: [
                 side(colors.top, border.top),
                 side(colors.right, border.right),
@@ -125,6 +131,7 @@ impl Decoration {
     /// Whether the box paints a background, a border or an outline.
     pub(super) fn is_visible(&self) -> bool {
         self.background.is_some()
+            || self.gradient.is_some()
             || self.borders.iter().any(Option::is_some)
             || self.outline.is_some()
     }

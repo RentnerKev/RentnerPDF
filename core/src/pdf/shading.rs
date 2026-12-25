@@ -4,10 +4,12 @@
 //! is an exponential function (two stops) or a stitching function (more). The repeat and
 //! reflect spread methods of linear gradients, and sweep gradients, become a function-based
 //! shading whose colour is a PostScript calculator function; these are prohibited by PDF/A-1
-//! and reported as `ValidationError::ContainsPostScript`.
+//! and reported as `ValidationError::ContainsPostScript`. Conic gradients are meshes ([`conic`]).
 //!
 //! A gradient whose stops have opacities below one is drawn through a luminosity soft mask
 //! made from the same shading with the opacities as grey values (`Mask::from_shading`).
+
+mod conic;
 
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
@@ -81,6 +83,8 @@ impl Hash for PostScriptGradient {
 pub(crate) enum GradientProperties {
     RadialAxial(RadialAxialGradient),
     PostScript(PostScriptGradient),
+    /// Once around the origin.
+    Conic(Vec<Stop>),
 }
 
 impl GradientProperties {
@@ -88,6 +92,7 @@ impl GradientProperties {
         match self {
             Self::RadialAxial(gradient) => &gradient.stops,
             Self::PostScript(gradient) => &gradient.stops,
+            Self::Conic(stops) => stops,
         }
     }
 
@@ -295,6 +300,10 @@ impl Cacheable for ShadingFunction {
                 shading.function(function);
                 shading.domain([domain.left, domain.right, domain.top, domain.bottom]);
                 shading.finish();
+            }
+            GradientProperties::Conic(stops) => {
+                let space = ser.register_color_space(space);
+                conic::write(root, stops, use_opacities, space, &mut stream_chunk, ser);
             }
         }
         ser.chunk(Section::ShadingFunctions).extend(&chunk);

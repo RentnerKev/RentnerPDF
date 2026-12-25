@@ -144,6 +144,27 @@ const faded = (photo: Uint8Array) => [
     text({ className: 'opacity-0' }, 'Invisible'),
 ]
 
+/** Gradients behind boxes and text, one of them inside of a faded box. */
+const gradients = () => [
+    ...[
+        'bg-linear-to-br from-sky-400 via-white to-indigo-700',
+        'rounded-full bg-radial-[at_25%_30%] from-yellow-200 to-red-700',
+        'border-8 border-black/30 bg-conic-45/longer from-red-600 to-red-600',
+        'bg-lime-200 bg-conic from-blue-700 to-transparent',
+        'bg-linear-[90deg,#f00_25%,#0a0_25%,#0a0_75%,#00f_75%] opacity-50',
+    ].map((className) =>
+        view({ className: `mb-4 h-[25mm] w-[90mm] ${className}` }),
+    ),
+    text({ className: 'text-2xl' }, [
+        'Plain and ',
+        {
+            t: 'span',
+            className: 'bg-linear-to-r from-amber-200 to-rose-400',
+            text: 'marked words that go on in the next line of the paragraph',
+        },
+    ]),
+]
+
 /** The documents that the preview and the PDF show side by side. */
 export const comparisons: Readonly<
     Record<string, (files: ComparisonFiles) => DocumentInput>
@@ -166,6 +187,10 @@ export const comparisons: Readonly<
     opacity: ({ photo }) =>
         document({ lang: 'en' }, [
             page({ className: 'p-[15mm]' }, faded(photo)),
+        ]),
+    gradients: () =>
+        document({ lang: 'en' }, [
+            page({ className: 'p-[15mm]' }, gradients()),
         ]),
     emoji: () =>
         document({ lang: 'en' }, [
