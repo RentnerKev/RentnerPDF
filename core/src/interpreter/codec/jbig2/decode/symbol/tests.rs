@@ -1,4 +1,8 @@
+use super::header::{HuffmanTableSelection, SymbolDictionaryFlags};
 use super::*;
+use crate::interpreter::codec::jbig2::decode::{
+    AdaptiveTemplatePixel, RefinementTemplate, Template,
+};
 use crate::interpreter::codec::jbig2::error::DecodeError;
 
 const REEXPORTED: usize = 1000;

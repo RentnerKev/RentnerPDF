@@ -1,5 +1,9 @@
 use super::*;
+use crate::interpreter::codec::jbig2::decode::{
+    CombinationOperator, RefinementTemplate, RegionSegmentInfo,
+};
 use crate::interpreter::codec::jbig2::error::DecodeError;
+use crate::interpreter::codec::jbig2::huffman_table::TableLine;
 
 const TOO_MANY_INSTANCES: DecodeError = DecodeError::Symbol(SymbolError::TooManyInstances);
 const TOO_MANY_PIXELS: DecodeError = DecodeError::Symbol(SymbolError::TooManyInstancePixels);

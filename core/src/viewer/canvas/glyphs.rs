@@ -4,15 +4,14 @@
 //! rasterized once per quarter-pixel phase and its coverage is composited at
 //! every later occurrence, instead of scan-converting every glyph again.
 
+use super::blend::{paint_pixel, paint_row};
+use super::clip::active_clip;
+use super::{Canvas, MAX_CACHED_GLYPHS, MAX_LAYER_BYTES};
 use crate::geometry::{Affine, Vec2};
 use crate::hash::FxHashMap;
 use crate::interpreter::font::OutlineGlyph;
 use crate::interpreter::{BlendMode, FillRule};
-use crate::viewer::Error;
-use crate::viewer::raster;
-
-use super::blend::{paint_pixel, paint_row};
-use super::{Canvas, MAX_CACHED_GLYPHS, MAX_LAYER_BYTES, active_clip};
+use crate::viewer::{Error, raster};
 
 /// Sub-pixel phases per axis. Glyphs move by at most an eighth of a pixel.
 const PHASES: f64 = 4.0;

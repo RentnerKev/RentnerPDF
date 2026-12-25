@@ -1,0 +1,451 @@
+//! The values a node takes from its parents.
+
+use std::borrow::Cow;
+use std::cell::Cell;
+use std::sync::Arc;
+
+use super::pools::TextStyleId;
+use super::{LineHeight, TextDecorations, TextStyle};
+use crate::ir::{Dir, FontSynthesis, Node, OverflowWrap, RowChild, TableChild, WordBreak};
+use crate::style::color::Rgba;
+use crate::style::computed::ComputedStyle;
+use crate::style::decl::{
+    Direction, FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens,
+    LineHeight as SpecifiedLineHeight, Overflow, Position, TextAlign as SpecifiedTextAlign,
+    TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle as SpecifiedTextWrapStyle,
+};
+use crate::text::{
+    FontStyle, FontVariation, Hyphens, MAX_FONT_SIZE, NumericVariants, ParagraphStyle, TextAlign,
+    TextDirection, TextIndent, TextWrapMode, TextWrapStyle, Truncation, WhiteSpaceCollapse,
+    first_strong_direction,
+};
+
+/// Tailwind's preflight sets `line-height: 1.5` on the root element.
+pub(super) const ROOT_LINE_HEIGHT: f32 = 1.5;
+
+/// CSS initial values of `widows` and `orphans`.
+pub(super) const DEFAULT_WIDOWS: u16 = 2;
+pub(super) const DEFAULT_ORPHANS: u16 = 2;
+
+/// Inherited properties as CSS computes them: a unitless line height
+/// inherits as a multiplier, a length as an absolute value.
+#[derive(Debug, Clone)]
+pub(super) struct Inherited {
+    /// Set when text first uses these effective properties.
+    pub(super) cached_text_style: Cell<Option<TextStyleId>>,
+    pub(super) font_family: Option<Arc<[Box<str>]>>,
+    pub(super) font_weight: u16,
+    pub(super) font_style: SpecifiedFontStyle,
+    pub(super) font_synthesis: FontSynthesis,
+    /// `font-stretch` percentage.
+    pub(super) font_stretch: f32,
+    /// `font-variation-settings`; `None` is `normal`.
+    pub(super) font_variations: Option<Arc<[FontVariation]>>,
+    /// The direction an ancestor's (or the node's own) `dir` set; `None`
+    /// without any `dir`, where layout runs left to right and every line of
+    /// text detects its own direction. `auto` when the node's own `dir` is
+    /// `auto`: a text node then detects its direction per line.
+    pub(super) dir: NodeDirection,
+    pub(super) font_size: f32,
+    pub(super) line_height: InheritedLineHeight,
+    pub(super) text_align: Option<SpecifiedTextAlign>,
+    pub(super) color: Rgba,
+    /// The absolute part of `letter-spacing` in points: `em` resolves where
+    /// it is specified.
+    pub(super) letter_spacing: f32,
+    /// The percentage part of `letter-spacing`: it inherits as a
+    /// percentage and resolves against each text's own font size.
+    pub(super) letter_spacing_percent: f32,
+    /// As with `letter-spacing`, only `em` resolves where it is specified;
+    /// a percentage takes the line width of each text.
+    pub(super) text_indent: TextIndent,
+    pub(super) text_transform: TextTransform,
+    pub(super) white_space_collapse: WhiteSpaceCollapse,
+    pub(super) text_wrap_mode: TextWrapMode,
+    pub(super) word_break: WordBreak,
+    pub(super) overflow_wrap: OverflowWrap,
+    pub(super) hyphens: SpecifiedHyphens,
+    pub(super) text_wrap_style: SpecifiedTextWrapStyle,
+    pub(super) widows: u16,
+    pub(super) orphans: u16,
+    pub(super) numeric: NumericVariants,
+    pub(super) decorations: TextDecorations,
+    /// How the text in this box is cut. Not inherited: only text directly
+    /// in the box takes it ([`Inherited::text_child`]).
+    pub(super) truncation: Truncation,
+    /// `lang` of the nearest node that sets one, or the document's; only
+    /// checked against `hyphens: auto` here (layout passes it on itself).
+    pub(super) lang: Option<Arc<str>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum InheritedLineHeight {
+    Normal,
+    Multiplier(f32),
+    Points(f32),
+}
+
+/// A node's direction from its own or an ancestor's `dir`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct NodeDirection {
+    /// `None` without any `dir`.
+    pub(super) direction: Option<Direction>,
+    /// Whether the node's own `dir` is `auto`.
+    pub(super) auto: bool,
+}
+
+impl NodeDirection {
+    pub(super) fn layout(self) -> Direction {
+        self.direction.unwrap_or_default()
+    }
+}
+
+/// The direction of the first strong character in the text of `nodes`
+/// (HTML's `dir="auto"` on a container): text nodes in document order,
+/// skipping subtrees with a `dir` of their own.
+pub(super) fn auto_direction(nodes: &[Node]) -> Option<TextDirection> {
+    nodes.iter().find_map(|node| match node {
+        Node::Text(text) if text.dir.is_none() => first_strong_direction(&text.text.literal_text()),
+        Node::View(view) if view.dir.is_none() => auto_direction(&view.children),
+        Node::Table(table) if table.dir.is_none() => table_auto_direction(table),
+        Node::Text(_) | Node::View(_) | Node::Table(_) | Node::Image(_) | Node::Svg(_) => None,
+    })
+}
+
+/// [`auto_direction`] of an element table's cells; the cells of a data
+/// table are not read.
+pub(super) fn table_auto_direction(table: &crate::ir::TableNode) -> Option<TextDirection> {
+    table.children.iter().find_map(|TableChild::Row(row)| {
+        row.children.iter().find_map(|RowChild::Cell(cell)| {
+            if cell.dir.is_none() {
+                auto_direction(&cell.children)
+            } else {
+                None
+            }
+        })
+    })
+}
+
+/// How a style cuts the text in its box; `None` when it does not say.
+/// `text-overflow` needs a box that hides its overflow, as in CSS.
+fn own_truncation(style: &ComputedStyle) -> Option<Truncation> {
+    if style.overflow.is_none() && style.text_overflow.is_none() && style.line_clamp.is_none() {
+        return None;
+    }
+    Some(Truncation {
+        overflowing: style.text_overflow == Some(TextOverflow::Ellipsis)
+            && matches!(style.overflow, Some(Overflow::Hidden | Overflow::Clip)),
+        max_lines: style.line_clamp.flatten(),
+    })
+}
+
+impl Inherited {
+    /// The child's inherited values after applying its computed style.
+    pub(super) fn child(&self, style: &ComputedStyle) -> Cow<'_, Self> {
+        self.child_with(style, None, None, None)
+    }
+
+    pub(super) fn child_with(
+        &self,
+        style: &ComputedStyle,
+        direction: Option<NodeDirection>,
+        lang: Option<&str>,
+        column_align: Option<SpecifiedTextAlign>,
+    ) -> Cow<'_, Self> {
+        self.compute_child(
+            style,
+            direction,
+            lang,
+            column_align,
+            style.position == Some(Position::Absolute),
+            own_truncation(style).unwrap_or_default(),
+        )
+    }
+
+    /// [`child_with`](Self::child_with) for a text node. Text directly in a
+    /// box is cut as the box says, unless the text has rules of its own.
+    pub(super) fn text_child(
+        &self,
+        style: &ComputedStyle,
+        direction: NodeDirection,
+        lang: Option<&str>,
+    ) -> Cow<'_, Self> {
+        self.compute_child(
+            style,
+            Some(direction),
+            lang,
+            None,
+            style.position == Some(Position::Absolute),
+            own_truncation(style).unwrap_or(self.truncation),
+        )
+    }
+
+    pub(super) fn span(&self, style: &ComputedStyle, lang: Option<&str>) -> Cow<'_, Self> {
+        // The paragraph around the span decides where its lines end.
+        let truncation = Truncation::default();
+        self.compute_child(style, Some(self.dir), lang, None, false, truncation)
+    }
+
+    fn compute_child(
+        &self,
+        style: &ComputedStyle,
+        direction: Option<NodeDirection>,
+        lang: Option<&str>,
+        column_align: Option<SpecifiedTextAlign>,
+        reset_decorations: bool,
+        truncation: Truncation,
+    ) -> Cow<'_, Self> {
+        let direction = direction.unwrap_or(NodeDirection {
+            auto: false,
+            ..self.dir
+        });
+        let new_lang = lang.filter(|lang| Some(*lang) != self.lang.as_deref());
+        let text_align = style.text_align.or(column_align).or(self.text_align);
+        if !style.sets_inherited
+            && direction == self.dir
+            && new_lang.is_none()
+            && text_align == self.text_align
+            && truncation == self.truncation
+        {
+            return Cow::Borrowed(self);
+        }
+        // A value text cannot render is an `INVALID_VALUE` warning
+        // (`Styler::check_text_size`); the child keeps the parent's value.
+        let font_size = self.child_font_size(style).unwrap_or(self.font_size);
+        let line_height = self
+            .child_line_height(style, font_size)
+            .unwrap_or(self.line_height);
+        let color = style
+            .color
+            .map_or(self.color, |color| color.resolve(self.color));
+        let mut decorations = if reset_decorations {
+            TextDecorations::default()
+        } else {
+            self.decorations
+        };
+        let line_color = style
+            .text_decoration_color
+            .map_or(color, |line| line.resolve(color));
+        // CSS Text 4: the computed value is an absolute length and a
+        // percentage of the font size; only `em` resolves here.
+        let finite = |value: f32| if value.is_finite() { value } else { 0.0 };
+        let (letter_spacing, letter_spacing_percent) = style.letter_spacing.map_or(
+            (self.letter_spacing, self.letter_spacing_percent),
+            |spacing| {
+                (
+                    finite(spacing.pt + spacing.em * font_size),
+                    finite(spacing.percent),
+                )
+            },
+        );
+        let text_indent = style
+            .text_indent
+            .map_or(self.text_indent, |indent| TextIndent {
+                points: finite(indent.pt + indent.em * font_size),
+                percent: finite(indent.percent),
+            });
+        match style.text_decoration_line {
+            Some(TextDecorationLine::Underline) => decorations.underline = Some(line_color),
+            Some(TextDecorationLine::Overline) => decorations.overline = Some(line_color),
+            Some(TextDecorationLine::LineThrough) => decorations.line_through = Some(line_color),
+            Some(TextDecorationLine::None) | None => {}
+        }
+        Cow::Owned(Self {
+            cached_text_style: Cell::new(None),
+            font_family: style
+                .font_family
+                .clone()
+                .or_else(|| self.font_family.clone()),
+            font_weight: style.font_weight.unwrap_or(self.font_weight),
+            font_style: style.font_style.unwrap_or(self.font_style),
+            font_synthesis: style.font_synthesis.unwrap_or(self.font_synthesis),
+            font_stretch: style.font_stretch.unwrap_or(self.font_stretch),
+            font_variations: style
+                .font_variation_settings
+                .clone()
+                .or_else(|| self.font_variations.clone()),
+            dir: direction,
+            font_size,
+            line_height,
+            text_align,
+            color,
+            letter_spacing,
+            letter_spacing_percent,
+            text_indent,
+            text_transform: style.text_transform.unwrap_or(self.text_transform),
+            white_space_collapse: style
+                .white_space_collapse
+                .unwrap_or(self.white_space_collapse),
+            text_wrap_mode: style.text_wrap_mode.unwrap_or(self.text_wrap_mode),
+            word_break: style.word_break.unwrap_or(self.word_break),
+            overflow_wrap: style.overflow_wrap.unwrap_or(self.overflow_wrap),
+            hyphens: style.hyphens.unwrap_or(self.hyphens),
+            text_wrap_style: style.text_wrap_style.unwrap_or(self.text_wrap_style),
+            // `widows-0` is invalid CSS; the class parser only accepts counts from 1.
+            widows: style.widows.unwrap_or(self.widows).max(1),
+            orphans: style.orphans.unwrap_or(self.orphans).max(1),
+            // An element's own numeric utilities replace the inherited value.
+            numeric: style.numeric.unwrap_or(self.numeric),
+            decorations,
+            truncation,
+            lang: new_lang.map_or_else(|| self.lang.clone(), |lang| Some(Arc::from(lang))),
+        })
+    }
+
+    /// The font size of a child with the computed style `style`; `Err` with
+    /// a size that text cannot render: not finite or above
+    /// [`MAX_FONT_SIZE`].
+    pub(super) fn child_font_size(&self, style: &ComputedStyle) -> Result<f32, f32> {
+        let Some(size) = style.font_size else {
+            return Ok(self.font_size);
+        };
+        // `%` and `em` in `font-size` refer to the parent's font size.
+        let points = size.resolve(self.font_size, self.font_size);
+        if points.is_finite() && points <= MAX_FONT_SIZE {
+            Ok(points.max(0.0))
+        } else {
+            Err(points)
+        }
+    }
+
+    /// The line height of a child with the computed style `style` and the
+    /// font size `font_size`; `Err` with a length that resolves to no finite
+    /// number of points.
+    pub(super) fn child_line_height(
+        &self,
+        style: &ComputedStyle,
+        font_size: f32,
+    ) -> Result<InheritedLineHeight, f32> {
+        Ok(match style.line_height {
+            None => self.line_height,
+            Some(SpecifiedLineHeight::Normal) => InheritedLineHeight::Normal,
+            // Parsing bounds a multiplier, so it stays finite at any font size.
+            Some(SpecifiedLineHeight::Multiplier(multiplier)) => {
+                InheritedLineHeight::Multiplier(multiplier)
+            }
+            // `%` and `em` in `line-height` refer to the element's own font size.
+            Some(SpecifiedLineHeight::Length(length)) => {
+                let points = length.resolve(font_size, font_size);
+                if !points.is_finite() {
+                    return Err(points);
+                }
+                // Only a `calc()` with a negative part gets here below zero;
+                // CSS clamps its result.
+                InheritedLineHeight::Points(points.max(0.0))
+            }
+        })
+    }
+
+    pub(super) fn layout_direction(&self) -> Direction {
+        self.dir.layout()
+    }
+
+    /// The direction of a node with the `dir` attribute `dir`, and whether
+    /// it is `auto`. `content` gives the direction of the node's first strong
+    /// character for `auto`; without one, `auto` is left to right, as in
+    /// HTML.
+    pub(super) fn resolve_dir(
+        &self,
+        dir: Option<Dir>,
+        content: impl FnOnce() -> Option<TextDirection>,
+    ) -> NodeDirection {
+        match dir {
+            None => NodeDirection {
+                auto: false,
+                ..self.dir
+            },
+            Some(Dir::Ltr) => NodeDirection {
+                direction: Some(Direction::Ltr),
+                auto: false,
+            },
+            Some(Dir::Rtl) => NodeDirection {
+                direction: Some(Direction::Rtl),
+                auto: false,
+            },
+            Some(Dir::Auto) => NodeDirection {
+                direction: Some(match content() {
+                    Some(TextDirection::Rtl) => Direction::Rtl,
+                    Some(TextDirection::Ltr | TextDirection::Auto) | None => Direction::Ltr,
+                }),
+                auto: true,
+            },
+        }
+    }
+
+    /// `letter-spacing` in points at this font size.
+    pub(super) fn letter_spacing(&self) -> f32 {
+        let points = self.letter_spacing + self.letter_spacing_percent / 100.0 * self.font_size;
+        if points.is_finite() { points } else { 0.0 }
+    }
+
+    pub(super) fn text_style(&self) -> TextStyle {
+        let paragraph = ParagraphStyle {
+            font_family: self
+                .font_family
+                .iter()
+                .flat_map(|families| families.iter())
+                .map(|family| family.to_string())
+                .collect(),
+            font_weight: self.font_weight,
+            font_style: match self.font_style {
+                SpecifiedFontStyle::Normal => FontStyle::Normal,
+                SpecifiedFontStyle::Italic => FontStyle::Italic,
+            },
+            font_synthesis: self.font_synthesis,
+            font_stretch: self.font_stretch,
+            font_variations: self
+                .font_variations
+                .as_deref()
+                .map(<[FontVariation]>::to_vec)
+                .unwrap_or_default(),
+            // Without a `dir`, or with `dir="auto"` on the text itself,
+            // every line of input detects its own direction.
+            direction: match (self.dir.auto, self.dir.direction) {
+                (true, _) | (false, None) => TextDirection::Auto,
+                (false, Some(Direction::Ltr)) => TextDirection::Ltr,
+                (false, Some(Direction::Rtl)) => TextDirection::Rtl,
+            },
+            font_size: self.font_size,
+            text_align: match self.text_align {
+                Some(SpecifiedTextAlign::Left) => TextAlign::Left,
+                Some(SpecifiedTextAlign::Right) => TextAlign::Right,
+                Some(SpecifiedTextAlign::Center) => TextAlign::Center,
+                Some(SpecifiedTextAlign::End) => TextAlign::End,
+                Some(SpecifiedTextAlign::Justify) => TextAlign::Justify,
+                Some(SpecifiedTextAlign::Start) | None => TextAlign::Start,
+            },
+            letter_spacing: self.letter_spacing(),
+            text_indent: self.text_indent,
+            white_space_collapse: self.white_space_collapse,
+            text_wrap_mode: self.text_wrap_mode,
+            word_break: self.word_break,
+            overflow_wrap: self.overflow_wrap,
+            hyphens: match self.hyphens {
+                SpecifiedHyphens::None => Hyphens::None,
+                SpecifiedHyphens::Manual => Hyphens::Manual,
+                SpecifiedHyphens::Auto => Hyphens::Auto,
+            },
+            text_wrap_style: match self.text_wrap_style {
+                SpecifiedTextWrapStyle::Auto => TextWrapStyle::Auto,
+                SpecifiedTextWrapStyle::Balance => TextWrapStyle::Balance,
+                SpecifiedTextWrapStyle::Pretty => TextWrapStyle::Pretty,
+            },
+            numeric: self.numeric,
+            ..ParagraphStyle::default()
+        };
+        TextStyle {
+            paragraph,
+            line_height: match self.line_height {
+                InheritedLineHeight::Normal => LineHeight::Normal,
+                InheritedLineHeight::Multiplier(multiplier) => {
+                    LineHeight::Points(multiplier * self.font_size)
+                }
+                InheritedLineHeight::Points(points) => LineHeight::Points(points),
+            },
+            color: self.color,
+            text_transform: self.text_transform,
+            decorations: self.decorations,
+            truncation: self.truncation,
+        }
+    }
+}

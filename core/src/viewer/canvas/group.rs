@@ -5,14 +5,14 @@
 //! objects of its group. A non-isolated group blends them with everything below the group as
 //! well, so [`Canvas::close_group`] composes that backdrop from the layers underneath.
 
-use crate::geometry::Rect;
-use crate::interpreter::{BlendMode, SoftMask};
-use crate::viewer::Error;
-
 use super::blend::paint_pixel;
 #[cfg(not(rentnerpdf_layout_viewer))]
 use super::blend::{blend_colors, multiply_alpha};
-use super::{Canvas, Layer, MAX_STACK_DEPTH, PixelRect, try_vec};
+use super::pixels::{Layer, PixelRect, try_vec};
+use super::{Canvas, MAX_STACK_DEPTH};
+use crate::geometry::Rect;
+use crate::interpreter::{BlendMode, SoftMask};
+use crate::viewer::Error;
 
 /// The entries of a group dictionary that select the backdrop of its objects.
 #[derive(Clone, Copy, Default)]

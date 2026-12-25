@@ -5,6 +5,7 @@
 //! limit never depends on itself. On the vertical axis, all three keywords
 //! are the height of the content.
 
+use super::frame::Frame;
 use super::*;
 use crate::layout::image::ImageLeaf;
 

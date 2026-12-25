@@ -1,6 +1,7 @@
 //! Normal block flow. Adjacent vertical margins keep their largest positive
 //! and smallest negative component, including margins shared with a parent.
 
+use super::frame::Frame;
 use super::*;
 use crate::layout::geometry::Margins;
 

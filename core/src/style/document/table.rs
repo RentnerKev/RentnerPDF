@@ -19,7 +19,8 @@
 use std::borrow::Cow;
 use std::fmt::Display;
 
-use super::{Inherited, NodeStyle, Styler, UNSTYLED};
+use super::inherited::Inherited;
+use super::{NodeStyle, Styler, UNSTYLED};
 use crate::error::Error;
 use crate::ir::{self, CellNode, RowNode, StyleLength, TableChild, TableNode};
 use crate::style::decl::{TextAlign, Track, TrackBreadth};

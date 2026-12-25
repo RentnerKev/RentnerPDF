@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
+use super::frame::Frame;
 use super::*;
+use crate::layout::box_style::BoxStyle;
 use crate::layout::flow::EPSILON;
 use crate::style::{GridLine, Track, TrackBreadth};
 

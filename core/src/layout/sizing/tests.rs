@@ -1,7 +1,6 @@
-use super::{
-    BOX_MEASUREMENTS, CACHE_BLOCK_LEN, KEPT_MEASUREMENTS, LayoutCaches, LayoutInput, LayoutOutput,
-    Measurement, MeasurementCache, Size,
-};
+use super::cache::BOX_MEASUREMENTS;
+use super::cache::{CACHE_BLOCK_LEN, KEPT_MEASUREMENTS, Measurement, MeasurementCache};
+use super::{LayoutCaches, LayoutInput, LayoutOutput, Size};
 
 #[test]
 fn boxes_keep_their_last_measurements() {

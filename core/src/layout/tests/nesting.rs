@@ -9,7 +9,7 @@
 
 use super::{Laid, lay_out, view};
 use crate::layout::geometry::Layout;
-use crate::layout::sizing::{
+use crate::layout::sizing::cache::{
     BOX_MEASUREMENTS, EXTRA_WORK, EXTRA_WORK_LIMIT, ExtraWork, WORK_BUDGET,
 };
 

@@ -1,8 +1,11 @@
 use super::*;
+use crate::interpreter::codec::jpx::j2c::codestream::parameters::{
+    CodingStyleFlags, CodingStyleParameters,
+};
+use crate::interpreter::codec::jpx::j2c::codestream::size::ComponentSizeInfo;
 use crate::interpreter::codec::jpx::j2c::codestream::{
-    CodeBlockStyle, CodingStyleComponent, CodingStyleDefault, CodingStyleFlags,
-    CodingStyleParameters, ComponentSizeInfo, QuantizationInfo, QuantizationStyle, SizeData,
-    WaveletTransform,
+    CodeBlockStyle, CodingStyleComponent, CodingStyleDefault, QuantizationInfo, QuantizationStyle,
+    SizeData, WaveletTransform,
 };
 
 /// Test case for the example in B.4.

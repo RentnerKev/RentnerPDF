@@ -1,30 +1,10 @@
 //! PDF fonts: font dictionaries with their embedded font programs, mapping character
 //! codes to glyphs and drawing the outlines of those glyphs.
 
-use crate::geometry::{BezPath, Vec2};
-use crate::hash::FxHashMap;
-use crate::interpreter::cache::{CacheKey, hash128};
-use crate::interpreter::pdf_font::cid::Type0Font;
-use crate::interpreter::pdf_font::generated::{
-    mac_expert, mac_os_roman, mac_roman, standard, tex_glyph_names, win_ansi, zapf_dings,
-};
-use crate::interpreter::pdf_font::true_type::TrueTypeFont;
-use crate::interpreter::pdf_font::type1::Type1Font;
-use crate::interpreter::syntax::object::Name;
-use crate::interpreter::syntax::object::dict::keys::SUBTYPE;
-use crate::interpreter::syntax::object::dict::keys::*;
-use crate::interpreter::syntax::object::{Dict, Stream};
-use cmap::CMap;
-use outline::OutlineFont;
-use program::FontProgram;
-use std::cell::RefCell;
-use std::fmt::Debug;
-use std::ops::Deref;
-use std::rc::Rc;
-use std::sync::Arc;
-
+mod cache;
 mod cid;
 mod cmap;
+mod fallback;
 mod generated;
 mod glyph_names;
 mod outline;
@@ -33,12 +13,37 @@ mod standard_font;
 mod true_type;
 mod type1;
 mod type3;
+mod unicode;
 
+use std::fmt::Debug;
+use std::ops::Deref;
+use std::rc::Rc;
+use std::sync::Arc;
+
+pub use cache::FontCache;
+pub(crate) use cache::{FontLoader, ProgramLoader, SharedProgramCache};
 #[cfg(feature = "viewer")]
 pub(crate) use cmap::CMap as FormCMap;
-pub use cmap::{BfString, CMapName, CharacterCollection, WritingMode};
+pub use cmap::{BfString, CMapName, WritingMode};
+pub(crate) use fallback::stretch_factor;
+pub use fallback::{FallbackFontQuery, FontQuery};
+use outline::OutlineFont;
+use program::FontProgram;
 pub use standard_font::StandardFont;
 pub use type3::{Type3Font, Type3Glyph};
+pub(crate) use unicode::{
+    glyph_name_to_unicode, normalized_glyph_name, read_to_unicode, unicode_from_name,
+};
+
+use crate::geometry::{BezPath, Vec2};
+use crate::interpreter::pdf_font::cid::Type0Font;
+use crate::interpreter::pdf_font::generated::{
+    mac_expert, mac_os_roman, mac_roman, standard, win_ansi,
+};
+use crate::interpreter::pdf_font::true_type::TrueTypeFont;
+use crate::interpreter::pdf_font::type1::Type1Font;
+use crate::interpreter::syntax::object::dict::keys::{SUBTYPE, *};
+use crate::interpreter::syntax::object::{Dict, Name};
 
 /// The advance in PDF text units of a WinAnsi code in standard Helvetica.
 #[cfg(feature = "viewer")]
@@ -204,78 +209,6 @@ impl<'a> Font<'a> {
     }
 }
 
-/// A cache for the fonts of a document and the font programs they use, so that each of
-/// them is only loaded once.
-#[derive(Clone, Default)]
-pub struct FontCache<'a>(Rc<FontCacheInner<'a>>);
-
-impl<'a> FontCache<'a> {
-    /// Create a new, empty cache.
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    #[cfg(feature = "viewer")]
-    pub(crate) fn with_shared(programs: SharedProgramCache, allow_metrics_only: bool) -> Self {
-        Self(Rc::new(FontCacheInner {
-            fonts: RefCell::default(),
-            standard_fonts: RefCell::default(),
-            programs,
-            allow_metrics_only,
-        }))
-    }
-
-    /// Return the font described by a font dictionary.
-    pub fn font(
-        &self,
-        dict: &Dict<'a>,
-        font_resolver: &FontResolverFn,
-        cmap_resolver: &CMapResolverFn,
-    ) -> Option<Font<'a>> {
-        let key = dict.cache_key();
-
-        if let Some(font) = self.0.fonts.borrow().get(&key) {
-            return font.clone();
-        }
-
-        let loader = FontLoader {
-            programs: self.program_loader(font_resolver),
-            cmap_resolver,
-        };
-        let font = Font::new(dict, &loader);
-        self.0.fonts.borrow_mut().insert(key, font.clone());
-
-        font
-    }
-
-    /// Return one of the 14 standard fonts.
-    pub fn standard_font(
-        &self,
-        font: StandardFont,
-        font_resolver: &FontResolverFn,
-    ) -> Option<Font<'a>> {
-        let key = font as u8;
-        if let Some(cached) = self.0.standard_fonts.borrow().get(&key) {
-            return cached.clone();
-        }
-        let resolved = Font::new_standard(font, &self.program_loader(font_resolver));
-        self.0
-            .standard_fonts
-            .borrow_mut()
-            .insert(key, resolved.clone());
-        resolved
-    }
-
-    fn program_loader<'l>(&'l self, font_resolver: &'l FontResolverFn) -> ProgramLoader<'l> {
-        ProgramLoader {
-            font_resolver,
-            cache: &self.0.programs,
-            #[cfg(feature = "viewer")]
-            allow_metrics_only: self.0.allow_metrics_only,
-        }
-    }
-}
-
 /// A glyph of a [`Font`].
 #[derive(Clone, Debug)]
 pub enum FontGlyph<'a> {
@@ -334,268 +267,10 @@ impl OutlineGlyph {
     }
 }
 
-/// A query for a font.
-#[derive(Hash)]
-pub enum FontQuery {
-    /// A query for one of the 14 PDF standard fonts.
-    Standard(StandardFont),
-    /// A query for a font that is not embedded in the PDF file.
-    ///
-    /// Note that this type of query is currently not supported,
-    /// but will be implemented in the future.
-    Fallback(FallbackFontQuery),
-}
-
-/// A query for a font with specific properties.
-#[derive(Debug, Clone, Hash)]
-pub struct FallbackFontQuery {
-    /// The postscript name of the font.
-    pub post_script_name: Option<String>,
-    /// The name of the font.
-    pub font_name: Option<String>,
-    /// The family of the font.
-    pub font_family: Option<String>,
-    /// The stretch of the font.
-    pub font_stretch: FontStretch,
-    /// The weight of the font.
-    pub font_weight: u32,
-    /// Whether the font is monospaced.
-    pub is_fixed_pitch: bool,
-    /// Whether the font is serif.
-    pub is_serif: bool,
-    /// Whether the font is italic.
-    pub is_italic: bool,
-    /// Whether the font is bold.
-    pub is_bold: bool,
-    /// Whether the font is small cap.
-    pub is_small_cap: bool,
-    /// The character collection (registry/ordering) if this is a CID font.
-    pub character_collection: Option<CharacterCollection>,
-}
-
-impl FallbackFontQuery {
-    pub(crate) fn new(dict: &Dict<'_>) -> Self {
-        let post_script_name = dict
-            .get::<Name<'_>>(BASE_FONT)
-            .map(|n| strip_subset_prefix(n.as_str()).to_string());
-
-        let mut data = Self {
-            post_script_name,
-            ..Default::default()
-        };
-
-        if let Some(descriptor) = dict.get::<Dict<'_>>(FONT_DESC) {
-            // `/FontName` is an entry of the font descriptor (ISO 32000-2, table 120).
-            data.font_name = descriptor
-                .get::<Name<'_>>(FONT_NAME)
-                .map(|n| strip_subset_prefix(n.as_str()).to_string());
-            data.font_family = descriptor
-                .get::<Name<'_>>(FONT_FAMILY)
-                .map(|n| n.as_str().to_string());
-            data.font_stretch = descriptor
-                .get::<Name<'_>>(FONT_STRETCH)
-                .map(|n| FontStretch::from_string(n.as_str()))
-                .unwrap_or(FontStretch::Normal);
-            data.font_weight = descriptor.get::<u32>(FONT_WEIGHT).unwrap_or(400);
-
-            if let Some(flags) = descriptor
-                .get::<u32>(FLAGS)
-                .map(FontFlags::from_bits_truncate)
-            {
-                data.is_fixed_pitch = flags.contains(FontFlags::FIXED_PITCH);
-                data.is_serif = flags.contains(FontFlags::SERIF);
-                data.is_italic = flags.contains(FontFlags::ITALIC);
-                data.is_small_cap = flags.contains(FontFlags::SMALL_CAP);
-                data.is_bold = flags.contains(FontFlags::FORCE_BOLD);
-            }
-            // Weights of 700 and above are bold (ISO 32000-2, table 120).
-            data.is_bold |= data.font_weight >= 700;
-        }
-
-        data.is_italic |= data
-            .post_script_name
-            .as_ref()
-            .is_some_and(|s| s.contains("Italic"));
-
-        data.is_bold |= data
-            .post_script_name
-            .as_ref()
-            .is_some_and(|s| s.contains("Bold"));
-
-        data
-    }
-
-    /// Do a best-effort fallback to the 14 standard fonts based on the query.
-    pub fn pick_standard_font(&self) -> StandardFont {
-        if self.is_fixed_pitch {
-            match (self.is_bold, self.is_italic) {
-                (true, true) => StandardFont::CourierBoldOblique,
-                (true, false) => StandardFont::CourierBold,
-                (false, true) => StandardFont::CourierOblique,
-                (false, false) => StandardFont::Courier,
-            }
-        } else if !self.is_serif {
-            match (self.is_bold, self.is_italic) {
-                (true, true) => StandardFont::HelveticaBoldOblique,
-                (true, false) => StandardFont::HelveticaBold,
-                (false, true) => StandardFont::HelveticaOblique,
-                (false, false) => StandardFont::Helvetica,
-            }
-        } else {
-            match (self.is_bold, self.is_italic) {
-                (true, true) => StandardFont::TimesBoldItalic,
-                (true, false) => StandardFont::TimesBold,
-                (false, true) => StandardFont::TimesItalic,
-                (false, false) => StandardFont::TimesRoman,
-            }
-        }
-    }
-}
-
-impl Default for FallbackFontQuery {
-    fn default() -> Self {
-        Self {
-            post_script_name: None,
-            font_name: None,
-            font_family: None,
-            font_stretch: FontStretch::Normal,
-            font_weight: 400,
-            is_fixed_pitch: false,
-            is_serif: false,
-            is_italic: false,
-            is_bold: false,
-            is_small_cap: false,
-            character_collection: None,
-        }
-    }
-}
-
-/// The font stretch.
-#[derive(Debug, Copy, Clone, Hash)]
-pub enum FontStretch {
-    /// Normal.
-    Normal,
-    /// Ultra condensed.
-    UltraCondensed,
-    /// Extra condensed.
-    ExtraCondensed,
-    /// Condensed.
-    Condensed,
-    /// Semi condensed.
-    SemiCondensed,
-    /// Semi expanded.
-    SemiExpanded,
-    /// Expanded.
-    Expanded,
-    /// Extra expanded.
-    ExtraExpanded,
-    /// Ultra expanded.
-    UltraExpanded,
-}
-
-impl FontStretch {
-    fn from_string(s: &str) -> Self {
-        match s {
-            "UltraCondensed" => Self::UltraCondensed,
-            "ExtraCondensed" => Self::ExtraCondensed,
-            "Condensed" => Self::Condensed,
-            "SemiCondensed" => Self::SemiCondensed,
-            "SemiExpanded" => Self::SemiExpanded,
-            "Expanded" => Self::Expanded,
-            "ExtraExpanded" => Self::ExtraExpanded,
-            "UltraExpanded" => Self::UltraExpanded,
-            _ => Self::Normal,
-        }
-    }
-}
-
 /// Whether `data` holds a font program the interpreter can read.
 #[cfg(feature = "viewer")]
 pub(crate) fn is_font_program(data: &FontData) -> bool {
     FontProgram::new(Arc::clone(data), 0).is_some()
-}
-
-#[derive(Clone, Default)]
-pub(crate) struct SharedProgramCache(Arc<std::sync::Mutex<FxHashMap<u128, Option<FontProgram>>>>);
-
-impl SharedProgramCache {
-    /// Drops the programs that could not be loaded, so a resolver that has
-    /// since received them is asked again.
-    #[cfg(feature = "viewer")]
-    pub(crate) fn forget_missing(&self) {
-        self.0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .retain(|_, program| program.is_some());
-    }
-}
-
-#[derive(Default)]
-struct FontCacheInner<'a> {
-    fonts: RefCell<FxHashMap<u128, Option<Font<'a>>>>,
-    standard_fonts: RefCell<FxHashMap<u8, Option<Font<'a>>>>,
-    programs: SharedProgramCache,
-    #[cfg(feature = "viewer")]
-    allow_metrics_only: bool,
-}
-
-pub(crate) struct FontLoader<'l> {
-    pub(crate) programs: ProgramLoader<'l>,
-    pub(crate) cmap_resolver: &'l CMapResolverFn,
-}
-
-pub(crate) struct ProgramLoader<'l> {
-    font_resolver: &'l FontResolverFn,
-    cache: &'l SharedProgramCache,
-    #[cfg(feature = "viewer")]
-    allow_metrics_only: bool,
-}
-
-impl ProgramLoader<'_> {
-    pub(crate) fn load(&self, stream: &Stream<'_>) -> Option<FontProgram> {
-        let key = hash128(&("font program", stream.cache_key()));
-
-        self.get_or_insert_with(key, || {
-            FontProgram::new(Arc::new(stream.decoded_data().ok()?.into_owned()), 0)
-        })
-    }
-
-    pub(crate) fn resolve(&self, query: &FontQuery) -> Option<FontProgram> {
-        let key = hash128(&("resolved font program", query));
-
-        let program = self.get_or_insert_with(key, || {
-            (self.font_resolver)(query).and_then(|(data, index)| FontProgram::new(data, index))
-        });
-        #[cfg(feature = "viewer")]
-        let program = program.or_else(|| self.allow_metrics_only.then(FontProgram::metrics_only));
-        program
-    }
-
-    fn get_or_insert_with(
-        &self,
-        key: u128,
-        f: impl FnOnce() -> Option<FontProgram>,
-    ) -> Option<FontProgram> {
-        {
-            let locked = self
-                .cache
-                .0
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(program) = locked.get(&key) {
-                return program.clone();
-            }
-        }
-
-        let program = f();
-        self.cache
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(key, program.clone());
-
-        program
-    }
 }
 
 #[derive(Clone, Debug)]
@@ -645,17 +320,6 @@ crate::flags! {
     }
 }
 
-/// The horizontal scale that stretches a glyph of `actual_width` to the
-/// `expected_width` the PDF states, or 1 where no finite scale exists.
-pub(crate) fn stretch_factor(expected_width: f32, actual_width: f32) -> f64 {
-    let factor = expected_width / actual_width;
-    if actual_width != 0.0 && actual_width != expected_width && factor.is_finite() {
-        f64::from(factor)
-    } else {
-        1.0
-    }
-}
-
 /// Strip the 6-character subset prefix from a PostScript font name.
 ///
 /// PDF subset fonts use names like "ABCDEF+TimesNewRoman". This function
@@ -666,133 +330,6 @@ pub(crate) fn strip_subset_prefix(name: &str) -> &str {
         Some((prefix, rest)) if prefix.len() == 6 => rest,
         _ => name,
     }
-}
-
-/// Convert a glyph name to its Unicode value, if possible, as described in the Adobe Glyph List
-/// Specification (<https://github.com/adobe-type-tools/agl-specification>), with the AGL
-/// extended by glyph names used in the Computer Modern and AMS fonts.
-pub(crate) fn glyph_name_to_unicode(name: &str, is_zapf_dingbats: bool) -> Option<BfString> {
-    let base = name.split('.').next().unwrap_or_default();
-    if !base.contains('_') {
-        if let Some(c) = is_zapf_dingbats
-            .then(|| zapf_dings::glyph_name_to_unicode(base))
-            .flatten()
-        {
-            return Some(BfString::Char(c));
-        }
-        if let Some(unicode_str) = glyph_names::get(base).or_else(|| tex_glyph_names::get(base)) {
-            return bf_string_from_str(unicode_str);
-        }
-        if let Some(unicode_str) = uni_component(base) {
-            return bf_string_from_str(&unicode_str);
-        }
-        return u_component(base).map(BfString::Char);
-    }
-
-    let mut out = String::new();
-
-    for component in base.split('_') {
-        if let Some(c) = is_zapf_dingbats
-            .then(|| zapf_dings::glyph_name_to_unicode(component))
-            .flatten()
-        {
-            out.push(c);
-        } else if let Some(unicode_str) =
-            glyph_names::get(component).or_else(|| tex_glyph_names::get(component))
-        {
-            out.push_str(unicode_str);
-        } else if let Some(unicode_str) = uni_component(component) {
-            out.push_str(&unicode_str);
-        } else if let Some(c) = u_component(component) {
-            out.push(c);
-        }
-    }
-
-    bf_string_from_str(&out)
-}
-
-fn uni_component(component: &str) -> Option<String> {
-    let digits = component.strip_prefix("uni")?.as_bytes();
-
-    if digits.is_empty() || digits.len() % 4 != 0 {
-        return None;
-    }
-
-    digits
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|group| char::from_u32(parse_uppercase_hex(group)?))
-        .collect()
-}
-
-fn u_component(component: &str) -> Option<char> {
-    let digits = component.strip_prefix('u')?.as_bytes();
-
-    if !(4..=6).contains(&digits.len()) {
-        return None;
-    }
-
-    char::from_u32(parse_uppercase_hex(digits)?)
-}
-
-fn parse_uppercase_hex(digits: &[u8]) -> Option<u32> {
-    digits.iter().try_fold(0_u32, |value, digit| {
-        let digit = match digit {
-            b'0'..=b'9' => digit - b'0',
-            b'A'..=b'F' => digit - b'A' + 10,
-            _ => return None,
-        };
-
-        Some(value * 16 + u32::from(digit))
-    })
-}
-
-fn bf_string_from_str(s: &str) -> Option<BfString> {
-    let mut chars = s.chars();
-    match (chars.next(), chars.next()) {
-        (Some(c), None) => Some(BfString::Char(c)),
-        (Some(_), Some(_)) => Some(BfString::String(s.to_string())),
-        (None, _) => None,
-    }
-}
-
-pub(crate) fn unicode_from_name(name: &str) -> Option<char> {
-    let convert = |input: &str| u32::from_str_radix(input, 16).ok().and_then(char::from_u32);
-
-    name.starts_with("uni")
-        .then(|| name.get(3..).and_then(convert))
-        .or_else(|| {
-            name.starts_with("u")
-                .then(|| name.get(1..).and_then(convert))
-        })
-        .flatten()
-}
-
-pub(crate) fn read_to_unicode(dict: &Dict<'_>, cmap_resolver: &CMapResolverFn) -> Option<CMap> {
-    if let Some(stream) = dict.get::<Stream<'_>>(TO_UNICODE) {
-        return CMap::from_stream(&stream, |name| (cmap_resolver)(name));
-    }
-
-    // See PDFJS-11915, where `Identity-H` is used for `ToUnicode`. I don't
-    // believe it's valid, but at least mupdf seems to be able to deal with it.
-    let name = dict.get::<Name<'_>>(TO_UNICODE)?;
-    let data = (cmap_resolver)(CMapName::from_bytes(name.as_ref()))?;
-    CMap::parse(data, |name| (cmap_resolver)(name))
-}
-
-// When mapping to glyphs, some fonts might only have a glyph for the "normalized"
-// name.
-pub(crate) fn normalized_glyph_name(mut name: &str) -> &str {
-    if name == "nbspace" {
-        name = "space";
-    }
-
-    if name == "sfthyphen" {
-        name = "hyphen";
-    }
-
-    name
 }
 
 #[cfg(test)]

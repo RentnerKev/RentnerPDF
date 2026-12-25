@@ -1,6 +1,7 @@
-use crate::parallel::SHAPING_ITEMS_PER_WORKER;
+use std::num::NonZeroUsize;
 
-use super::{Active, Engine, EngineOptions, Error, NonZeroUsize, Parallel, Threads};
+use super::{Active, Engine, EngineOptions, Error, Parallel, Threads};
+use crate::parallel::SHAPING_ITEMS_PER_WORKER;
 
 #[test]
 fn each_dispatch_uses_the_pool_only_when_the_render_is_alone() -> Result<(), Error> {
