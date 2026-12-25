@@ -3,7 +3,7 @@ import type {
     NativeTheme,
 } from '../../native/binding.generated.js'
 import { assertIrVersion } from '../../ir/version.ts'
-import type { NativeBinding } from '../../native/loader.ts'
+import type { NativeBinding } from '../../native/Types/loader.types.ts'
 import type { BackendTheme } from '../../theme/Types/theme.types.ts'
 import { subscribeAbort } from '../abort.ts'
 import type {

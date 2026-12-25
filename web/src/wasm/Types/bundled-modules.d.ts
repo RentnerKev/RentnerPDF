@@ -9,6 +9,6 @@ declare module '*/wasm/pkg/rentnerpdf_wasm.js' {
 
 /** A `.wasm` file that Workers bundlers import as a compiled module. */
 declare module '*.wasm?module' {
-    const module: import('../loader.ts').WasmCompiledModule
+    const module: import('./binding.types.ts').WasmCompiledModule
     export default module
 }

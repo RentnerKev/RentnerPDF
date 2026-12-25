@@ -1,5 +1,12 @@
+import type {
+    PdfFileOptions,
+    PdfPageOptions,
+    RenderPageOptions,
+} from '../../viewer/Types/viewer.types.ts'
+import type { PreviewCache } from '../cache.ts'
 import type { LiveDocument } from '../document.ts'
 import type { Canvas } from './canvas.types.ts'
+import type { PreviewPage } from './draw-list.types.ts'
 
 export interface PreviewRenderOptions {
     /**
@@ -37,4 +44,21 @@ export interface PageView {
     readonly surface: Canvas
     readonly index: number
     readonly scale: number
+}
+
+/** What a document asks its session for. */
+export interface PageSource {
+    readonly cache: PreviewCache
+    load(
+        document: LiveDocument,
+        index: number,
+        options: PdfPageOptions,
+    ): Promise<PreviewPage>
+    paint(
+        document: LiveDocument,
+        surface: Canvas,
+        index: number,
+        options: RenderPageOptions,
+    ): Promise<boolean>
+    export(document: LiveDocument, options: PdfFileOptions): Promise<Blob>
 }

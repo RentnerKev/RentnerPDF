@@ -121,3 +121,15 @@ export interface PageRenderer {
     interrupt(): void
     close(): void
 }
+
+/** Keeps pages or what they contain, as `createCache()` returns it. */
+export type Cache<T> = readonly [
+    read: (key: string, readOnly?: boolean) => T | undefined,
+    store: (key: string, value: T, bytes: number) => boolean,
+    clear: () => void,
+]
+
+/** A source that holds XML instead of a PDF. */
+export interface ViewerXmlInput {
+    readonly xml: Blob
+}

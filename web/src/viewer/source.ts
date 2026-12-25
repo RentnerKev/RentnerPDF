@@ -15,6 +15,7 @@ import { headSize, maxPdfBytes } from './limits.ts'
 import { firstRange, takeResponse } from './preload.ts'
 import { contentRange, PdfRanges, version } from './ranges.ts'
 import { xmlHeadLength } from './xml-source.ts'
+import type { ViewerXmlInput } from './Types/document.types.ts'
 
 interface SourceOptions {
     readonly onProgress?: OpenPdfOptions['onProgress']
@@ -23,11 +24,6 @@ interface SourceOptions {
 
 /** Tells XML from a PDF by the first bytes of a file. */
 type XmlTest = (head: Blob) => Promise<boolean>
-
-/** A source that holds XML instead of a PDF. */
-export interface ViewerXmlInput {
-    readonly xml: Blob
-}
 
 /** The file as XML or as a PDF, by its first bytes. */
 async function typed(

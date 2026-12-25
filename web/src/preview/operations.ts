@@ -1,15 +1,14 @@
 // The drawing operations of a page or graphic.
 import { decodeText, type ListReader } from './reader.ts'
-import type { Face, GlyphRun, Op, Resource } from './Types/draw-list.types.ts'
+import type {
+    Face,
+    GlyphRun,
+    Op,
+    OperationTables,
+} from './Types/draw-list.types.ts'
 
 /** Glyph positions are multiples of 1/256 point. */
 const GLYPH_UNITS = 256
-
-/** The page's own numbering of what its operations refer to. */
-export interface OperationTables {
-    readonly faces: readonly Face[]
-    readonly resources: readonly Resource[]
-}
 
 /** Canvas composite operations in the order of `pdf::BlendMode`. */
 const blendModes = [

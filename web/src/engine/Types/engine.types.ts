@@ -2,7 +2,7 @@
 import type { DocumentInput, PdfSource } from '../../ir/Types/input.types.ts'
 import type { ThemeInput } from '../../theme/Types/theme.types.ts'
 import type { PdfElement } from '../../jsx/Types/element.types.ts'
-import type { WasmModuleSource } from '../../wasm/loader.ts'
+import type { WasmModuleSource } from '../../wasm/Types/binding.types.ts'
 import type { BackendChoice, BackendName } from './backend.types.ts'
 import type {
     GetInvoiceFileOptions,

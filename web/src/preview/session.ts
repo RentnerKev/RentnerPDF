@@ -16,7 +16,7 @@ import { isPdf, listVersion, pdfBlob, readAnswer } from './answer.ts'
 import { PreviewCache } from './cache.ts'
 import { CanvasPainter } from './canvas-painter.ts'
 import { decodeDrawList } from './decode.ts'
-import { LiveDocument, sameSizes, type PageSource } from './document.ts'
+import { LiveDocument, sameSizes } from './document.ts'
 import {
     drawLetterheads,
     letterheadScale,
@@ -29,12 +29,15 @@ import {
     pagesRequest,
     pdfRequest,
     PREVIEW_VERSION,
-    type KnownContent,
-    type PageRange,
 } from './request.ts'
 import type { Canvas } from './Types/canvas.types.ts'
 import type { DrawList, PreviewPage } from './Types/draw-list.types.ts'
-import type { PageView, PreviewSessionOptions } from './Types/session.types.ts'
+import type { KnownContent, PageRange } from './Types/request.types.ts'
+import type {
+    PageSource,
+    PageView,
+    PreviewSessionOptions,
+} from './Types/session.types.ts'
 
 /**
  * Requests to a server overlap: on a connection with a long round trip, one

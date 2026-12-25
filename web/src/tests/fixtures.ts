@@ -1,6 +1,6 @@
 // Shared fixtures (`fixtures/`) for the TypeScript tests.
 import { readFileSync } from 'node:fs'
-import type { DataChannel } from '../engine/channel.ts'
+import type { DataChannel } from '../engine/Types/channel.types.ts'
 import type {
     DocumentInput,
     LetterheadInput,

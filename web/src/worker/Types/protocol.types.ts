@@ -5,7 +5,7 @@ import type {
     BackendWarning,
     EncodedDocument,
 } from '../../engine/Types/backend.types.ts'
-import type { WasmModuleSource } from '../../wasm/loader.ts'
+import type { WasmModuleSource } from '../../wasm/Types/binding.types.ts'
 
 /** Marks the messages of this protocol and its version. */
 export type WorkerProtocol = 'rentnerpdf-worker/1'

@@ -1,13 +1,7 @@
 import { readBlob } from './blobs.ts'
 import type { ViewerLayoutInput } from './Types/protocol.types.ts'
+import type { LayoutBytes } from './Types/worker.types.ts'
 import { loadFonts } from './worker-assets.ts'
-
-export interface LayoutBytes {
-    readonly ir: Uint8Array
-    readonly assets: readonly Uint8Array[]
-    /** Font files in registration order and whether they are defaults. */
-    readonly fonts: readonly (readonly [Uint8Array, boolean])[]
-}
 
 export async function readLayout(
     layout: ViewerLayoutInput,

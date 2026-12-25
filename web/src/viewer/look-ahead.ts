@@ -1,6 +1,7 @@
 // What the first page of a PDF needs, read from the text of its objects. It
 // only decides which bytes to request ahead of the engine, which still
 // resolves every object itself and asks for what this misses.
+import type { LookAhead, LookAheadKind } from './Types/look-ahead.types.ts'
 
 /** Entries that lead away from what a page shows or that load on demand. */
 const besides = new Set([
@@ -39,20 +40,12 @@ function references(
     return ids
 }
 
-type Kind = 'catalog' | 'first' | 'node' | 'content'
-
-/** An object to look at, and what it is to the first page. */
-export interface LookAhead {
-    readonly id: number
-    readonly kind: Kind
-}
-
 /**
  * What `text`, the dictionary of an object, needs next. The engine reads all
  * nodes of the page tree for the sizes of the pages, and the content of a
  * page only to draw it. The first child of a `first` node is one as well.
  */
-export function lookAhead(kind: Kind, text: string): LookAhead[] {
+export function lookAhead(kind: LookAheadKind, text: string): LookAhead[] {
     if (kind === 'catalog')
         return references(text, (name) => name === 'Pages').map((id) => ({
             id,

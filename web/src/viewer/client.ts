@@ -7,9 +7,9 @@ import {
 import { assetUrl, resolveAssetBaseUrl } from '../engine/asset-base.ts'
 import { PdfPasswordError, ViewerClient } from './client-worker.ts'
 import { createDocument } from './document.ts'
-import { resolvePdfUrl, snapshot, type ViewerXmlInput } from './source.ts'
+import { resolvePdfUrl, snapshot } from './source.ts'
 import { startEngine, stopEngine } from './startup.ts'
-import type { ViewerXmlFile } from './Types/document.types.ts'
+import type { ViewerXmlFile, ViewerXmlInput } from './Types/document.types.ts'
 import type {
     OpenPdfOptions,
     PdfSource,

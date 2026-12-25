@@ -3,31 +3,7 @@
 // `EngineOptions.assetBaseUrl` or the adjacent pkg directory from the local
 // build or the published package.
 import { assetUrl, readFileUrl } from '../engine/asset-base.ts'
-
-/** Values supplied by either the current glue or a same-IR override. */
-export type RawWasmBinding = Omit<
-    typeof import('./abi.ts'),
-    'createWasmValues' | 'resetWasm'
-> & {
-    readonly resetWasm?: () => void
-    readonly __wbg_reset_state?: () => void
-}
-
-/** Bundles with the typed value boundary include its adapter in the glue. */
-export type WasmBinding = RawWasmBinding & {
-    readonly createWasmValues?: typeof import('./values.ts').createWasmValues
-}
-
-/**
- * The compiled `rentnerpdf_wasm_bg.wasm`: its bytes, its URL or a compiled
- * `WebAssembly.Module` (Cloudflare Workers import `.wasm` files as one).
- * The module is typed as `object` so the package needs no DOM types.
- */
-export type WasmModuleSource =
-    Uint8Array | ArrayBuffer | URL | string | WasmCompiledModule
-
-/** A compiled `WebAssembly.Module`. */
-export type WasmCompiledModule = object
+import type { WasmBinding, WasmModuleSource } from './Types/binding.types.ts'
 
 const moduleFile = 'rentnerpdf_wasm_bg.wasm'
 

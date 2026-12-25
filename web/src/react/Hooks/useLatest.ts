@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { type RefObject, useLayoutEffect, useRef } from 'react'
 
 /** The value of the last committed render, for callbacks that stay the same. */
 export function useLatest<Value>(value: Value): RefObject<Value> {

@@ -29,7 +29,8 @@ import { useBundledInvoiceWasm } from './invoice/xml-invoice-reader.ts'
 import invoiceModule from './wasm/pkg/rentnerpdf_invoice.wasm?module'
 import * as glue from './wasm/pkg/rentnerpdf_wasm.js'
 import wasmModule from './wasm/pkg/rentnerpdf_wasm_bg.wasm?module'
-import { useBundledWasm, type WasmBinding } from './wasm/loader.ts'
+import { useBundledWasm } from './wasm/loader.ts'
+import type { WasmBinding } from './wasm/Types/binding.types.ts'
 
 export * from './index.ts'
 

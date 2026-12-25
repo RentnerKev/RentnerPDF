@@ -1,5 +1,4 @@
 // What the WebAssembly modules of the viewer worker export.
-import type { ImageReader } from '../image-module.ts'
 
 export interface ModuleExports {
     readonly memory: { readonly buffer: ArrayBuffer }
@@ -50,4 +49,18 @@ export interface WriterExports extends ModuleExports {
     rpdf_viewer_form_text(): number
     rpdf_viewer_annotations(): number
     rpdf_viewer_fill(): number
+}
+
+/** What the reader exports for its images. */
+export interface ImageReader {
+    readonly memory: { readonly buffer: ArrayBuffer }
+    /** The place for a decoded image of this length, or 0 without memory. */
+    rpdf_viewer_image(length: number): number
+}
+
+export interface LayoutBytes {
+    readonly ir: Uint8Array
+    readonly assets: readonly Uint8Array[]
+    /** Font files in registration order and whether they are defaults. */
+    readonly fonts: readonly (readonly [Uint8Array, boolean])[]
 }

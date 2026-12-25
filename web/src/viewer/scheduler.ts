@@ -2,8 +2,7 @@
 // export, coalescing duplicate in-flight work and letting visible pages
 // preempt background search.
 import { abortedError, throwIfAborted } from '../engine/abort.ts'
-import type { Cache } from './page-cache.ts'
-import type { PageRenderer } from './Types/document.types.ts'
+import type { Cache, PageRenderer } from './Types/document.types.ts'
 import type { PdfPageOptions } from './Types/viewer.types.ts'
 
 type Waiter<T> = readonly [

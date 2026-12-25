@@ -1,93 +1,22 @@
-import type { DataChannel } from '../engine/channel.ts'
 import type {
     BackendDebugPath,
     BackendImageDiagnostic,
-    BackendInvoiceFile,
     BackendProgress,
     BackendRenderResult,
     BackendWarning,
     BackendWrapDiagnostic,
 } from '../engine/Types/backend.types.ts'
+import type { DataChannel } from '../engine/Types/channel.types.ts'
 import type { EngineErrorData } from '../engine/Types/errors.types.ts'
 import type { EngineStats } from '../engine/Types/render-options.types.ts'
+import type { EngineOptions, WasmBufferSource } from './abi.ts'
 import type {
-    EngineOptions,
-    WasmBufferSource,
+    RawWasmBinding,
+    RegisteredFont,
+    WasmEngine,
     WasmRenderReport,
-} from './abi.ts'
-import type { RawWasmBinding } from './loader.ts'
-
-/** A font in registration order, identified as a user or default font. */
-export type RegisteredFont = readonly [bytes: Uint8Array, isDefault: boolean]
-
-/** Values the WASM backend uses, regardless of the installed glue version. */
-export interface WasmEngine {
-    readonly maxInputBytes: number
-    readonly maxAssetBytes: number
-    readonly maxFontBytes: number
-    // `progress` receives the render's progress; the glue of older builds
-    // ignores it.
-    render(
-        input: Uint8Array,
-        assets: Uint8Array[],
-        progress?: BackendProgress,
-    ): Uint8Array
-    renderDetailed(
-        input: Uint8Array,
-        assets: Uint8Array[],
-        progress?: BackendProgress,
-    ): BackendRenderResult
-    renderMarkup(
-        markup: Uint8Array,
-        assets: Uint8Array[],
-        channel?: DataChannel,
-        progress?: BackendProgress,
-    ): Uint8Array
-    renderMarkupDetailed(
-        markup: Uint8Array,
-        assets: Uint8Array[],
-        channel?: DataChannel,
-        progress?: BackendProgress,
-    ): BackendRenderResult
-    /** Absent in the glue of older builds, which render the PDF instead. */
-    renderPreview?(
-        input: Uint8Array,
-        assets: Uint8Array[],
-        request: string,
-        progress?: BackendProgress,
-    ): Uint8Array
-    renderMarkupPreview?(
-        markup: Uint8Array,
-        assets: Uint8Array[],
-        channel: DataChannel | undefined,
-        request: string,
-        progress?: BackendProgress,
-    ): Uint8Array
-    exportPages(source: Uint8Array, pages: readonly number[]): Uint8Array
-    mergePdfs(
-        sources: readonly Uint8Array[],
-        parts: readonly number[],
-    ): Uint8Array
-    getInvoiceFile(source: Uint8Array): BackendInvoiceFile | undefined
-    stats(): EngineStats
-    themeWarnings(): readonly BackendWarning[]
-    registerFont(font: Uint8Array): void
-    free(): void
-}
-
-/** The value conversions provided by the WebAssembly glue. */
-export interface WasmValues {
-    instantiateEngine(
-        options: EngineOptions,
-        fonts: readonly RegisteredFont[],
-    ): WasmEngine
-    prepareDebugMarkup(
-        markup: Uint8Array,
-        maxInputBytes: number,
-    ): Uint8Array | undefined
-    markupDebugPaths(markup: Uint8Array): readonly BackendDebugPath[]
-    decodeWasmError(error: unknown): unknown
-}
+    WasmValues,
+} from './Types/binding.types.ts'
 
 const typedArrayPrototype: object = Object.getPrototypeOf(Uint8Array.prototype)
 

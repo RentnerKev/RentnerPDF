@@ -1,11 +1,6 @@
+import type { Cache } from './Types/document.types.ts'
 import type { PdfPageBitmap } from './Types/protocol.types.ts'
 import type { PdfPageFrame } from './Types/viewer.types.ts'
-
-export type Cache<T> = readonly [
-    read: (key: string, readOnly?: boolean) => T | undefined,
-    store: (key: string, value: T, bytes: number) => boolean,
-    clear: () => void,
-]
 
 // Only the viewer gets bitmaps, and it shares those of the cache.
 export function copyFrame<T extends PdfPageFrame | PdfPageBitmap>(frame: T): T {

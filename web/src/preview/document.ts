@@ -11,27 +11,10 @@ import type {
     PdfTextRun,
     RenderPageOptions,
 } from '../viewer/Types/viewer.types.ts'
-import type { PreviewCache } from './cache.ts'
 import { createSurface } from './surface.ts'
 import type { Canvas } from './Types/canvas.types.ts'
 import type { PreviewPage } from './Types/draw-list.types.ts'
-
-/** What a document asks its session for. */
-export interface PageSource {
-    readonly cache: PreviewCache
-    load(
-        document: LiveDocument,
-        index: number,
-        options: PdfPageOptions,
-    ): Promise<PreviewPage>
-    paint(
-        document: LiveDocument,
-        surface: Canvas,
-        index: number,
-        options: RenderPageOptions,
-    ): Promise<boolean>
-    export(document: LiveDocument, options: PdfFileOptions): Promise<Blob>
-}
+import type { PageSource } from './Types/session.types.ts'
 
 /** Whether two revisions have the same pages, apart from their content. */
 export function sameSizes(

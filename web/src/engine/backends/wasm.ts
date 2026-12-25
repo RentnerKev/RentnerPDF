@@ -1,11 +1,11 @@
 import { assertIrVersion } from '../../ir/version.ts'
 import type { EngineOptions } from '../../wasm/abi.ts'
-import type { WasmBinding } from '../../wasm/loader.ts'
 import type {
     RegisteredFont,
+    WasmBinding,
     WasmEngine,
     WasmValues,
-} from '../../wasm/values.ts'
+} from '../../wasm/Types/binding.types.ts'
 import { engineError, errorMessage, withEngineErrorData } from '../errors.ts'
 import { throttleProgress } from '../progress.ts'
 import type {

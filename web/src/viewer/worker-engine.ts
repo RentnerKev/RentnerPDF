@@ -2,10 +2,10 @@
 import { engineError } from '../engine/errors.ts'
 import { decodeImage } from './image-module.ts'
 import type {
+    LayoutExports,
     ModuleExports,
     PdfExports,
     ViewerExports,
-    LayoutExports,
     WriterExports,
 } from './Types/worker.types.ts'
 import { prepareModule } from './worker-assets.ts'

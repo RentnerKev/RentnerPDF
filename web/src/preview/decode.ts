@@ -4,18 +4,19 @@ import type {
     PdfPageLink,
 } from '../viewer/Types/viewer.types.ts'
 import type { PreviewCache } from './cache.ts'
-import { type OperationTables, readOperation } from './operations.ts'
+import { readOperation } from './operations.ts'
 import { ListReader } from './reader.ts'
-import type { KnownContent } from './request.ts'
 import { browser } from './surface.ts'
 import type {
     DrawList,
     Face,
     Op,
+    OperationTables,
     PageElement,
     PreviewPage,
     Resource,
 } from './Types/draw-list.types.ts'
+import type { KnownContent } from './Types/request.types.ts'
 
 const noTables: OperationTables = { faces: [], resources: [] }
 

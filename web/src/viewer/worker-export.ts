@@ -1,15 +1,16 @@
 import { engineError, withEngineErrorData } from '../engine/errors.ts'
 import { mergeParts, pageEntries } from '../engine/page-export.ts'
 import * as binding from '../wasm/abi.ts'
-import type { WasmEngine } from '../wasm/values.ts'
+import type { WasmEngine } from '../wasm/Types/binding.types.ts'
 import { readBlob } from './blobs.ts'
 import { maxPdfBytes } from './limits.ts'
 import type {
     ViewerFileParts,
     ViewerLayoutInput,
 } from './Types/protocol.types.ts'
+import type { LayoutBytes } from './Types/worker.types.ts'
 import { engineUrl } from './worker-assets.ts'
-import { readLayout, type LayoutBytes } from './worker-layout.ts'
+import { readLayout } from './worker-layout.ts'
 
 // Only a print or download of a direct layout, the PDF of invoice XML, an
 // export of selected pages and merging need the PDF writer.

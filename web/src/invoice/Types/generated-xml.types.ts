@@ -1,5 +1,6 @@
 import type { Invoice, InvoiceProfile } from './invoice.types.ts'
 import type { XmlInvoiceThreadValidator } from './xml-invoice-reader.types.ts'
+import type { XmlInvoiceFinding } from './xml-invoice-validation.types.ts'
 
 /** XML that RentnerPDF wrote for an invoice, before an output returns it. */
 export interface GeneratedInvoiceXml {
@@ -21,3 +22,6 @@ export interface InvoiceXmlCheck {
      */
     readonly signal?: AbortSignal | undefined
 }
+
+/** The findings once a validation has run; undefined if none could load. */
+export type PendingFindings = Promise<readonly XmlInvoiceFinding[] | undefined>

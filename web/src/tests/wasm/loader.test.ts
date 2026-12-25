@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { WasmBinding } from '../../wasm/loader.ts'
+import type { WasmBinding } from '../../wasm/Types/binding.types.ts'
 
 let folder: string
 const path = process.env.RENTNERPDF_WASM_PATH

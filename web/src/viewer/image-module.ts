@@ -1,14 +1,8 @@
 // JPEG 2000 and JBIG2 images are rare, so their decoders have a WebAssembly
 // module of their own. The reader calls it through an import while it draws.
+import type { ImageReader } from './Types/worker.types.ts'
 
 type Memory = { readonly buffer: ArrayBuffer }
-
-/** What the reader exports for its images. */
-export interface ImageReader {
-    readonly memory: Memory
-    /** The place for a decoded image of this length, or 0 without memory. */
-    rpdf_viewer_image(length: number): number
-}
 
 interface ImageExports {
     readonly memory: Memory

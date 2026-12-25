@@ -5,17 +5,15 @@
 // empty cells. Columns reference their cells as
 // `{ at, len }`. Rust validates everything again; the checks here give
 // errors with the row and key instead of a channel offset.
-import type { Document, TableColumn } from '../ir/ir.generated.ts'
-import type { TableColumnInput } from '../ir/Types/input.types.ts'
+import type { TableColumn } from '../ir/ir.generated.ts'
 import { concatBytes, utf8Encoder } from './bytes.ts'
 import { engineError } from './errors.ts'
-
-export type ChannelRange = NonNullable<TableColumn['text']>
-export type DataChannel = NonNullable<Document['channel']>
-
-/** A data table column to encode; its custom cells as the IR has them. */
-export type DataColumn = Omit<TableColumnInput, 'cells'> &
-    Pick<TableColumn, 'cells'>
+import type {
+    ChannelCells,
+    ChannelRange,
+    DataChannel,
+    DataColumn,
+} from './Types/channel.types.ts'
 
 function invalid(message: string, path: string): Error {
     return engineError('INVALID_DOCUMENT', message, path)
@@ -62,12 +60,6 @@ function reserve(bytes: Bytes, length: number): Bytes {
     )
     next.set(bytes)
     return next
-}
-
-/** Where a data table's column cells go: the channel, or a cache in front of it. */
-export interface ChannelCells {
-    text(rows: readonly object[], key: string, path: string): ChannelRange
-    values(rows: readonly object[], key: string, path: string): ChannelRange
 }
 
 /** Whether a data table column holds numbers in minor units (`format` or `sum: true`). */

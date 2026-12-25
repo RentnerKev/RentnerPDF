@@ -339,7 +339,7 @@ export type {
     PdfNode,
     SourceLocation,
 } from './jsx/Types/element.types.ts'
-export type { WasmModuleSource } from './wasm/loader.ts'
+export type { WasmModuleSource } from './wasm/Types/binding.types.ts'
 // The render worker, also at `@rentnerkev/pdf/worker`. Experimental: its API
 // and protocol are exempt from SemVer in 1.x until promoted.
 export { createWorkerEngine } from './worker/client.ts'

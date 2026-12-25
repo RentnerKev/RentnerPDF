@@ -11,12 +11,12 @@ import {
     withStatus,
 } from '../pdf-render.ts'
 import { sameDocument } from '../same-document.ts'
-import { useLatest } from './useLatest.ts'
 import type {
     PdfRendererSource,
     UsePdfOptions,
     UsePdfResult,
 } from '../Types/preview.types.ts'
+import { useLatest } from './useLatest.ts'
 
 /**
  * Renders `document` (an element of the own JSX runtime or an IR document)
