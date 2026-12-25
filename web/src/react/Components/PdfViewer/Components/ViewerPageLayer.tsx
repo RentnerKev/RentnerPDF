@@ -1,18 +1,15 @@
 /** @jsxImportSource react */
 import {
     memo,
-    useLayoutEffect,
-    useMemo,
-    useRef,
     type CSSProperties,
     type ReactElement,
     type ReactNode,
 } from 'react'
 import type { PdfTextRun } from '../../../../viewer/core.ts'
 import { useViewerPageContent } from '../Hooks/useViewerPageContent.ts'
+import { useViewerTextLayer } from '../Hooks/useViewerTextLayer.ts'
 import type { PdfViewerPageProps } from '../Types/viewer.types.ts'
 import { ViewerFields } from './ViewerFields.tsx'
-import { safeViewerLink } from '../viewer-links.ts'
 import type { PdfSearchMatch } from '../viewer-search.ts'
 import type { ViewerPart, ViewerPartProps } from '../viewer-styles.ts'
 import { withTooltip } from '../viewer-tooltip.tsx'
@@ -20,11 +17,6 @@ import { withTooltip } from '../viewer-tooltip.tsx'
 interface LayerProps extends Omit<PdfViewerPageProps, 'page'> {
     readonly index: number
     readonly scale: number
-}
-
-interface TextElement {
-    readonly offsetWidth: number
-    readonly style: { transform: string }
 }
 
 const textLayerStyle: CSSProperties = {
@@ -46,9 +38,6 @@ const linkStyle: CSSProperties = {
     position: 'absolute',
     display: 'block',
 }
-
-const emptyHighlights: ReadonlyMap<number, readonly PdfSearchMatch[]> =
-    new Map()
 
 function markedText(
     highlightPart: ViewerPartProps,
@@ -95,47 +84,14 @@ const TextLayer = memo(function TextLayer({
     readonly matches: readonly PdfSearchMatch[]
     readonly active: PdfSearchMatch | undefined
 }): ReactElement {
-    const layer = useRef<HTMLDivElement>(null)
-    const highlights = useMemo(() => {
-        if (matches.length === 0) return emptyHighlights
-        const grouped = new Map<number, PdfSearchMatch[]>()
-        for (const match of matches) {
-            for (let i = match.firstRun; i <= match.lastRun; i++) {
-                const items = grouped.get(i)
-                if (items) items.push(match)
-                else grouped.set(i, [match])
-            }
-        }
-        return grouped
-    }, [matches])
-    useLayoutEffect(() => {
-        const node = layer.current as {
-            children: ArrayLike<TextElement>
-        } | null
-        if (!node) return
-        // Measure natural text widths together before writing any transforms.
-        // The canvas supplies the glyphs; the browser supplies caret positions.
-        const widths = Array.from(node.children, (child) => child.offsetWidth)
-        runs.forEach((run, i) => {
-            const width = widths[i]
-            const element = node.children[i]
-            if (element && width)
-                element.style.transform =
-                    'rotate(' +
-                    (run.angle ?? 0) +
-                    'deg) scaleX(' +
-                    (run.width * scale) / width +
-                    ')'
-        })
-    }, [runs, scale, part])
-
+    const { state, refs } = useViewerTextLayer(part, runs, scale, matches)
     const textRunPart = part('textRun')
     const highlightPart = part('highlight')
     const activeHighlightPart = part('highlight', 'activeHighlight')
 
     return (
         <div
-            ref={layer}
+            ref={refs.layer}
             {...part('textLayer')}
             data-text-layer=""
             style={textLayerStyle}
@@ -158,7 +114,7 @@ const TextLayer = memo(function TextLayer({
                         activeHighlightPart,
                         run,
                         i,
-                        highlights.get(i),
+                        state.highlights.get(i),
                         active,
                     )}
                 </span>
@@ -186,16 +142,13 @@ export const ViewerPageLayer = memo(function ViewerPageLayer({
     goToPage,
     onError,
 }: LayerProps): ReactElement | null {
-    const content = useViewerPageContent(document, session, index, onError)
-    const links = content?.links
+    const { content, safeLinks } = useViewerPageContent(
+        document,
+        session,
+        index,
+        onError,
+    ).state
     const pageCount = document.pageCount
-    const safeLinks = useMemo(
-        () =>
-            links?.map((link) =>
-                'href' in link ? safeViewerLink(link.href) : undefined,
-            ),
-        [links],
-    )
     if (content === undefined) return null
     const linkPart = part('link')
     return (

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type {
     PdfPageContent,
     PdfViewerDocument,
 } from '../../../../viewer/core.ts'
+import { safeViewerLink } from '../viewer-links.ts'
 
 const browser = globalThis as {
     requestAnimationFrame?(callback: () => void): number
@@ -13,7 +14,7 @@ export function useViewerPageContent(
     session: object,
     index: number,
     onError: (error: unknown) => void,
-): PdfPageContent | undefined {
+) {
     const [result, setResult] = useState<{
         readonly session: object
         readonly index: number
@@ -44,7 +45,17 @@ export function useViewerPageContent(
     }, [document, session, index, onError])
 
     // The text of the last revision stays until the page has a newer one.
-    return result?.session === session && result.index === index
-        ? result.content
-        : undefined
+    const content =
+        result?.session === session && result.index === index
+            ? result.content
+            : undefined
+    const links = content?.links
+    const safeLinks = useMemo(
+        () =>
+            links?.map((link) =>
+                'href' in link ? safeViewerLink(link.href) : undefined,
+            ),
+        [links],
+    )
+    return { state: { content, safeLinks } }
 }

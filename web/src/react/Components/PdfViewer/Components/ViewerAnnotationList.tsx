@@ -1,16 +1,13 @@
 /** @jsxImportSource react */
-import {
-    memo,
-    useCallback,
-    useLayoutEffect,
-    useRef,
-    type ReactElement,
-    type ReactNode,
-} from 'react'
+import { memo, type ReactElement, type ReactNode } from 'react'
 import type {
     ViewerAnnotationListProps,
     ViewerPageNavigation,
 } from '../Types/viewer.types.ts'
+import {
+    useAnnotationItem,
+    useViewerAnnotationList,
+} from '../Hooks/useViewerAnnotationList.ts'
 import type { ViewerAnnotations } from '../Hooks/useViewerAnnotations.ts'
 import type { ViewerAnnotation } from '../viewer-annotations.ts'
 import { targetValue } from '../viewer-commands.ts'
@@ -18,11 +15,6 @@ import type { ViewerPart } from '../viewer-styles.ts'
 import { thumbnailScroll } from './ViewerThumbnail.tsx'
 import { ViewerIcon } from './ViewerIcon.tsx'
 import { withTooltip } from '../viewer-tooltip.tsx'
-
-// The package also typechecks without the DOM library.
-interface Focusable {
-    focus(): void
-}
 
 /** A click on a button must not end the selection of the text. */
 function keepSelection(event: { preventDefault(): void }) {
@@ -47,10 +39,7 @@ const AnnotationItem = memo(function AnnotationItem({
     readonly onRemove: (id: number) => void
     readonly goToPage: ViewerPageNavigation
 }): ReactElement {
-    const input = useRef<HTMLTextAreaElement>(null)
-    useLayoutEffect(() => {
-        if (focused) (input.current as unknown as Focusable | null)?.focus()
-    }, [focused])
+    const { refs } = useAnnotationItem(focused)
     const { id, annotation } = item
     const { text } = part
     const { pageIndex } = annotation
@@ -103,7 +92,7 @@ const AnnotationItem = memo(function AnnotationItem({
             </div>
             {isComment ? (
                 <textarea
-                    ref={input}
+                    ref={refs.input}
                     {...part('input', 'commentInput')}
                     aria-label={text(
                         'commentInput',
@@ -134,16 +123,7 @@ export const ViewerAnnotationList = memo(function ViewerAnnotationList({
     const { text } = part
     const { state, handler } = annotations
     const { items, isPlacing, focused } = state
-    const commentButton = useRef<HTMLButtonElement>(null)
-    const handleRemove = useCallback(
-        (id: number) => {
-            handler.handleRemove(id)
-            // The button that had the focus is gone.
-            const button = commentButton.current as unknown as Focusable | null
-            button?.focus()
-        },
-        [handler],
-    )
+    const list = useViewerAnnotationList(annotations)
     return (
         <>
             <div
@@ -172,18 +152,13 @@ export const ViewerAnnotationList = memo(function ViewerAnnotationList({
                     part,
                     <button
                         type="button"
-                        ref={commentButton}
+                        ref={list.refs.commentButton}
                         {...part('button', 'commentButton')}
                         aria-label={text('commentButton', 'Add a comment')}
                         aria-keyshortcuts="C"
                         aria-pressed={isPlacing}
                         onMouseDown={keepSelection}
-                        onClick={(event) => {
-                            // Without a pointer, there is no place to click.
-                            if (isPlacing) handler.handleCancel()
-                            else if (event.detail === 0) handler.handleComment()
-                            else handler.handlePlacing()
-                        }}
+                        onClick={list.handler.handleCommentButton}
                     >
                         {icons?.commentButton ??
                             text('commentButtonText', 'Comment')}
@@ -216,7 +191,7 @@ export const ViewerAnnotationList = memo(function ViewerAnnotationList({
                         item={item}
                         focused={focused?.id === item.id ? focused : undefined}
                         handler={handler}
-                        onRemove={handleRemove}
+                        onRemove={list.handler.handleRemove}
                         goToPage={goToPage}
                     />
                 ))}

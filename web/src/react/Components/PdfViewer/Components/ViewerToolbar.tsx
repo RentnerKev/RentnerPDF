@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
-import { memo, useMemo, type ReactElement } from 'react'
+import { memo, type ReactElement } from 'react'
+import { useViewerToolbar } from '../Hooks/useViewerToolbar.ts'
 import type {
     PdfViewerToolbarSelectProps,
     ViewerToolbarProps,
@@ -18,24 +19,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
     const { toolbar, pageCount, search, filesBusy, isFullscreen } = state
     const { text } = part
     const empty = pageCount === 0
-    // An application's select gets the same options until they change.
-    const [pageModes, themes] = useMemo(
-        () => [
-            [
-                { value: 'single', label: text('singlePage', 'Single page') },
-                {
-                    value: 'spread',
-                    label: text('pageSpread', 'Two-page spread'),
-                },
-            ],
-            [
-                { value: 'auto', label: text('themeAuto', 'Auto') },
-                { value: 'light', label: text('themeLight', 'Light') },
-                { value: 'dark', label: text('themeDark', 'Dark') },
-            ],
-        ],
-        [text],
-    )
+    const { pageModes, themes } = useViewerToolbar(text).state
     const button = viewerButtons(
         part,
         isFullscreen
