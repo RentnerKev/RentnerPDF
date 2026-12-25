@@ -1,19 +1,10 @@
 // The values that the text of the pages writes, as the comparison with the
 // invoice data reads them. German and English numbers and dates count; each
 // value must stand on its own and not be part of a longer number or word.
-import type { InvoicePageText } from './Types/invoice-comparison.types.ts'
-
-/** A value on a page and what it can mean, one reading for an unambiguous one. */
-export interface PageToken {
-    readonly start: number
-    readonly end: number
-    readonly readings: readonly string[]
-    /**
-     * The amount that ends with this one where a space or an apostrophe
-     * groups its thousands, as `1 234,56` does with `234,56`.
-     */
-    readonly grouped?: PageToken
-}
+import type {
+    InvoicePageText,
+    PageToken,
+} from './Types/invoice-comparison.types.ts'
 
 /** A date with the order of its day and month left open, as in `03/04/2026`. */
 interface SlashDate extends PageToken {

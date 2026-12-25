@@ -167,3 +167,47 @@ export interface InvoiceComparisonLogicResult {
         readonly handleJump: (jump: InvoiceJump) => void
     }
 }
+
+/** A value on a page and what it can mean, one reading for an unambiguous one. */
+export interface PageToken {
+    readonly start: number
+    readonly end: number
+    readonly readings: readonly string[]
+    /**
+     * The amount that ends with this one where a space or an apostrophe
+     * groups its thousands, as `1 234,56` does with `234,56`.
+     */
+    readonly grouped?: PageToken
+}
+
+/** The value of a kind that a label shows, in canonical form. */
+export interface LabelledValue {
+    readonly label: InvoiceLabel
+    readonly place: InvoicePagePlace
+    readonly readings: readonly string[]
+    /**
+     * Further values that the label names, each at its own place: the later
+     * dates in the cell of a label of the due date, or the amount with the
+     * thousands before this one.
+     */
+    readonly further?: readonly PageToken[]
+}
+
+/** The values of a page, and the labels with the values they show. */
+export interface PageValues {
+    readonly page: InvoicePageText
+    readonly tokens: Readonly<
+        Record<'amount' | 'rate' | 'date', readonly PageToken[]>
+    >
+    readonly labelled: ReadonlyMap<InvoiceValueKind, readonly LabelledValue[]>
+}
+
+/** What the pages say about one value. */
+export interface Evidence {
+    readonly same: InvoicePagePlace[]
+    readonly differs: InvoicePagePlace[]
+    /** Another value under a label that can name several. */
+    readonly mayDiffer: InvoicePagePlace[]
+    readonly ambiguous: InvoicePagePlace[]
+    readonly found: InvoicePagePlace[]
+}
