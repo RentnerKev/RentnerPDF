@@ -25,9 +25,12 @@ export function rustTestCode(
     const modules = new Set(
         Array.from(items.values()).flatMap((found) => found.modules),
     )
-    const onlyTests = (path: string): boolean =>
-        modules.has(path) ||
-        Array.from(modules).some((module) => path.startsWith(`${module}/`))
+    function onlyTests(path: string): boolean {
+        return (
+            modules.has(path) ||
+            Array.from(modules).some((module) => path.startsWith(`${module}/`))
+        )
+    }
     // A test file can place its own modules elsewhere with `#[path]`.
     for (const [path, source] of sources) {
         if (!onlyTests(path)) continue

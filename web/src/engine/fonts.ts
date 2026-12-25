@@ -1,6 +1,6 @@
 // Font files as engines take them: `EngineOptions.fonts` and
 // `registerFont()` accept the same bytes as image sources.
-import type { FontSource } from './Types/engine.ts'
+import type { FontSource } from './Types/engine.types.ts'
 
 /**
  * The bytes of a font file; `name` says in errors where it came from, for
@@ -15,7 +15,10 @@ export function fontBytes(font: FontSource, name: string): Uint8Array {
 }
 
 /** `EngineOptions.fonts` as bytes. */
-export const fontList = (
+export function fontList(
     fonts: readonly FontSource[] | undefined,
-): Uint8Array[] =>
-    (fonts ?? []).map((font, index) => fontBytes(font, `fonts[${index}]`))
+): Uint8Array[] {
+    return (fonts ?? []).map((font, index) =>
+        fontBytes(font, `fonts[${index}]`),
+    )
+}

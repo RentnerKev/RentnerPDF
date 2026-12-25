@@ -16,8 +16,9 @@ import {
 } from '../../index.ts'
 import { settle } from '../settle.ts'
 
-const decode = (bytes: Uint8Array): unknown =>
-    JSON.parse(new TextDecoder().decode(bytes))
+function decode(bytes: Uint8Array): unknown {
+    return JSON.parse(new TextDecoder().decode(bytes))
+}
 
 describe('encodeDocument', () => {
     test('writes documents without images as plain JSON', () => {

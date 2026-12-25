@@ -19,7 +19,7 @@ afterAll(() => {
     for (const engine of engines) void engine.close()
 })
 
-const inChannel = async (limits?: LimitsInput): Promise<WorkerEngine> => {
+async function inChannel(limits?: LimitsInput): Promise<WorkerEngine> {
     const channel = new MessageChannel()
     serveRenderWorker(channel.port2)
     const engine = await createWorkerEngine({

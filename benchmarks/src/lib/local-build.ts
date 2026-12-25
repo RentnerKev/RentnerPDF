@@ -40,11 +40,11 @@ interface LocalBuild {
  * The native binary that `web/src/native/loader.ts` loads on this machine,
  * `rentnerpdf.<target>.node`, or `undefined` where RentnerPDF has none.
  */
-export const nativeBinaryName = (
+export function nativeBinaryName(
     platform: string = process.platform,
     arch: string = process.arch,
     musl: () => boolean = linuxUsesMusl,
-): string | undefined => {
+): string | undefined {
     if (arch !== 'x64' && arch !== 'arm64') return undefined
     if (platform === 'win32') return `rentnerpdf.win32-${arch}-msvc.node`
     if (platform === 'linux') {
@@ -57,9 +57,9 @@ export const nativeBinaryName = (
  * The local build of the checkout at `root`. Other targets' binaries in
  * web/src/native, such as a Linux cross-build on Windows, are ignored.
  */
-export const localBuild = (
+export function localBuild(
     root: string = repositoryRoot,
-): LocalBuild | undefined => {
+): LocalBuild | undefined {
     const dist = join(root, 'dist')
     const wasmPkg = join(root, 'web', 'src', 'wasm', 'pkg')
     const entry = join(dist, 'index.js')
@@ -101,9 +101,9 @@ export const missingWasmBuildMessage =
  * Size of the local distribution with one selected engine. Native and WASM
  * builds bundle their engine in the same package as the TypeScript output.
  */
-export const localInstallSize = async (
+export async function localInstallSize(
     backend: 'native' | 'wasm' = 'native',
-): Promise<InstallSize> => {
+): Promise<InstallSize> {
     const build = localBuild()
     if (!build) throw new Error(missingBuildMessage)
     if (backend === 'wasm' && build.wasm === undefined) {

@@ -5,7 +5,7 @@ import type {
     Backend,
     BackendOptions,
     EncodedDocument,
-} from '../../engine/Types/backend.ts'
+} from '../../engine/Types/backend.types.ts'
 import { loadWasmBinding } from '../../wasm/loader.ts'
 import { fixture, notoSans } from '../fixtures.ts'
 
@@ -103,7 +103,7 @@ const ir = new TextEncoder().encode(
 )
 const document: EncodedDocument = { ir, assets: [] }
 
-const prepare = (backend: Backend) => {
+function prepare(backend: Backend) {
     // A font registered after creation must be there after a restart too.
     backend.registerFont(hebrew)
     return backend
@@ -114,8 +114,12 @@ const trapping = prepare(
 )
 const other = prepare(createWasmBackend(binding, options))
 const before = await trapping.render(document)
-const same = (pdf: Uint8Array) =>
-    pdf.length === before.length && pdf.every((byte, at) => byte === before[at])
+function same(pdf: Uint8Array) {
+    return (
+        pdf.length === before.length &&
+        pdf.every((byte, at) => byte === before[at])
+    )
+}
 
 trapNext = true
 const failure = await trapping.render(document).then(

@@ -10,27 +10,32 @@ import {
 
 const root = fileURLToPath(new URL('../../..', import.meta.url))
 
-const pullRequest = (title: string, labels: string[]) => ({
-    title,
-    labels: labels.map((name) => ({ name })),
-})
+function pullRequest(title: string, labels: string[]) {
+    return {
+        title,
+        labels: labels.map((name) => ({ name })),
+    }
+}
 
-const labeled = (name: string, login: string) => ({
-    event: 'labeled',
-    actor: { login },
-    label: { name },
-})
+function labeled(name: string, login: string) {
+    return {
+        event: 'labeled',
+        actor: { login },
+        label: { name },
+    }
+}
 
-const forkQuery = (login: string, branch: string) =>
-    pullRequestQuery({
+function forkQuery(login: string, branch: string) {
+    return pullRequestQuery({
         workflow_run: {
             head_branch: branch,
             head_repository: { owner: { login } },
         },
     })
+}
 
-const workflow = (name: string) =>
-    Bun.YAML.parse(
+function workflow(name: string) {
+    return Bun.YAML.parse(
         readFileSync(`${root}/.github/workflows/${name}`, 'utf8'),
     ) as {
         name: string
@@ -40,6 +45,7 @@ const workflow = (name: string) =>
             { steps: { uses?: string; with?: Record<string, unknown> }[] }
         >
     }
+}
 
 describe('title labels', () => {
     test('follow the commit type and the breaking marker', () => {

@@ -3,7 +3,7 @@ import { memo, type ReactElement } from 'react'
 import { validationNote } from '../../../../invoice/xml-invoice-report.ts'
 import { useInvoiceValidationLogic } from '../Hooks/useInvoiceValidationLogic.ts'
 import { validationCss } from '../invoice-validation-styles.ts'
-import type { InvoiceValidationProps } from '../Types/invoice-validation.ts'
+import type { InvoiceValidationProps } from '../Types/invoice-validation.types.ts'
 import { InvoiceFindingList } from './InvoiceFindingList.tsx'
 import { InvoiceSection } from './InvoiceSection.tsx'
 

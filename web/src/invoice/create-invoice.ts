@@ -1,4 +1,4 @@
-import type { DocumentAttributes } from '../components/Types/props.ts'
+import type { DocumentAttributes } from '../components/Types/props.types.ts'
 import { decimalAmount, readDecimal, roundDecimal } from './decimal.ts'
 import { invoiceDocumentAttributes } from './document-attributes.ts'
 import { invoiceDocument } from './document-symbol.ts'
@@ -13,7 +13,7 @@ import {
     optionalText,
 } from './input.ts'
 import { registerInvoice } from './profile-cache.ts'
-import type { InvoiceXmlCheck } from './Types/generated-xml.ts'
+import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'
 import type {
     Invoice,
     InvoiceAllowance,
@@ -23,8 +23,8 @@ import type {
     InvoiceProfile,
     InvoiceTax,
     InvoiceTaxSubtotal,
-} from './Types/invoice.ts'
-import type { PreparedInvoiceDocument } from './Types/presentation.ts'
+} from './Types/invoice.types.ts'
+import type { PreparedInvoiceDocument } from './Types/presentation.types.ts'
 import { invoiceError } from './validation.ts'
 
 /**
@@ -121,7 +121,9 @@ function combineTax(
 }
 
 /** The VAT breakdown group of a tax: its category and rate. */
-const taxGroupKey = (tax: InvoiceTax): string => `${tax.category}/${tax.rate}`
+function taxGroupKey(tax: InvoiceTax): string {
+    return `${tax.category}/${tax.rate}`
+}
 
 function addToGroup(
     groups: Map<string, TaxGroup>,

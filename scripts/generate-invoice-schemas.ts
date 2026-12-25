@@ -67,7 +67,7 @@ function parseXml(text: string, file: string): XmlFile {
         /<([^\s/>]+)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/y
     const endTag = /<\/([^\s>]+)\s*>/y
     const attribute = /([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
-    const skip = (from: number, end: string) => {
+    function skip(from: number, end: string) {
         const index = text.indexOf(end, from)
         if (index < 0) throw new Error(`${file}: unterminated markup`)
         return index
@@ -150,8 +150,9 @@ function xsdName(node: XmlNode): string {
     return name.slice(XSD.length + 2)
 }
 
-const xsdChildren = (node: XmlNode) =>
-    node.children.filter((child) => xsdName(child) !== 'annotation')
+function xsdChildren(node: XmlNode) {
+    return node.children.filter((child) => xsdName(child) !== 'annotation')
+}
 
 // --- The schema documents ---------------------------------------------------
 
@@ -651,7 +652,9 @@ const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123'
 const MAX_NAME = 64
 
 /** The bits that numbers below `count` need. */
-const bitsFor = (count: number) => Math.max(1, Math.ceil(Math.log2(count)))
+function bitsFor(count: number) {
+    return Math.max(1, Math.ceil(Math.log2(count)))
+}
 
 /**
  * Numbers of `width` bits as a little-endian bit stream, with two bytes of
@@ -682,7 +685,9 @@ function splitWords(name: string): string[] {
     return words
 }
 
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+function compare(a: string, b: string) {
+    return a < b ? -1 : a > b ? 1 : 0
+}
 
 interface ElementEntry {
     readonly namespace: number
@@ -706,8 +711,8 @@ interface Tables {
 }
 
 /** The key of a simple type in the tables: its value and its attributes. */
-const simpleSignature = (content: Content & { kind: 'simple' }) =>
-    JSON.stringify([
+function simpleSignature(content: Content & { kind: 'simple' }) {
+    return JSON.stringify([
         content.value.lexical,
         content.attributes.map((a) => [
             a.name,
@@ -716,6 +721,7 @@ const simpleSignature = (content: Content & { kind: 'simple' }) =>
             a.fixed ?? '',
         ]),
     ])
+}
 
 /** The types reachable from the roots, the complex ones first, and their elements. */
 function buildTables(workspace: string, syntax: Syntax): Tables {
@@ -757,13 +763,13 @@ function buildTables(workspace: string, syntax: Syntax): Tables {
     if (complex.length + signatures.length > 256)
         throw new Error(`${syntax.module}: more than 256 types`)
 
-    const namespaceTag = (uri: string) => {
+    function namespaceTag(uri: string) {
         const tag = syntax.namespaces.findIndex(([, known]) => known === uri)
         if (tag < 0) throw new Error(`${syntax.module}: no prefix for ${uri}`)
         return tag
     }
     const entries = new Map<string, ElementEntry>()
-    const entryOf = ({ element }: Particle) => {
+    function entryOf({ element }: Particle) {
         const type = typeIndex.get(element.type)!
         const key = `{${element.namespace}}${element.name} ${type}`
         let entry = entries.get(key)
@@ -919,7 +925,9 @@ function itemLines(items: readonly string[], indent = 4): string {
     return lines.join('\n')
 }
 
-const numberLines = (values: readonly number[]) => itemLines(values.map(String))
+function numberLines(values: readonly number[]) {
+    return itemLines(values.map(String))
+}
 
 const PERMISSION = 'This document and translations of it may be copied'
 

@@ -8,22 +8,24 @@ import { notoSans } from '../fixtures.ts'
 
 const font = notoSans
 
-const withClasses = (pageClass: string, textClass?: string): DocumentInput => ({
-    pages: [
-        {
-            className: pageClass,
-            children: [
-                {
-                    t: 'text',
-                    text: 'Hello',
-                    ...(textClass === undefined
-                        ? {}
-                        : { className: textClass }),
-                },
-            ],
-        },
-    ],
-})
+function withClasses(pageClass: string, textClass?: string): DocumentInput {
+    return {
+        pages: [
+            {
+                className: pageClass,
+                children: [
+                    {
+                        t: 'text',
+                        text: 'Hello',
+                        ...(textClass === undefined
+                            ? {}
+                            : { className: textClass }),
+                    },
+                ],
+            },
+        ],
+    }
+}
 
 describe('renderDetailed', () => {
     test('returns the PDF, the page count and no warnings for valid classes', async () => {

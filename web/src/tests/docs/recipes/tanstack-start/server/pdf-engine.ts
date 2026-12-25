@@ -8,8 +8,9 @@ import { themeFromCssFile } from '@rentnerkev/pdf/node'
 let engine: Promise<Engine> | undefined
 
 // One engine per server process, created on first use.
-export const pdfEngine = (): Promise<Engine> =>
-    (engine ??= themeFromCssFile('src/styles.css').then((theme) =>
+export function pdfEngine(): Promise<Engine> {
+    return (engine ??= themeFromCssFile('src/styles.css').then((theme) =>
         createEngine({ theme }),
     ))
+}
 // #endregion engine

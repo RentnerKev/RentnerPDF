@@ -5,7 +5,7 @@
 // context nor async components).
 import { createElement, Fragment as ReactFragment, type ReactNode } from 'react'
 import { hostName } from '../../components/host.ts'
-import type { HostName } from '../../components/Types/host.ts'
+import type { HostName } from '../../components/Types/host.types.ts'
 import { TocEntry, type TocEntryProps } from '../../index.ts'
 import { pageVariantNames } from '../../ir/page-variants.ts'
 import { Fragment, isElement } from '../../jsx/element.ts'
@@ -16,7 +16,7 @@ const reactHosts: Record<HostName, (props: never) => ReactNode> = components
 const regionNames = ['header', 'footer'] as const
 
 /** A page's props with its element-valued props converted as well. */
-const pageProps = (props: Record<string, unknown>): Record<string, unknown> => {
+function pageProps(props: Record<string, unknown>): Record<string, unknown> {
     const converted: Record<string, unknown> = { ...props }
     for (const region of regionNames) {
         if (props[region] !== undefined && props[region] !== null) {
@@ -39,9 +39,7 @@ const pageProps = (props: Record<string, unknown>): Record<string, unknown> => {
 }
 
 /** A data table's props with what the columns' `cell` returns converted. */
-const tableProps = (
-    props: Record<string, unknown>,
-): Record<string, unknown> => {
+function tableProps(props: Record<string, unknown>): Record<string, unknown> {
     const { columns } = props
     if (!Array.isArray(columns)) return { ...props }
     const converted: unknown[] = []
@@ -108,7 +106,9 @@ export function toReact(node: unknown): ReactNode {
         )
     }
     const type = node.type as (props: object) => unknown
-    const Converted = () => toReact(type(props))
+    function Converted() {
+        return toReact(type(props))
+    }
     Object.defineProperty(Converted, 'name', { value: type.name })
     return createElement(Converted)
 }

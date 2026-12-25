@@ -6,7 +6,7 @@
 import { invoiceToXml, readXmlInvoice } from '../../index.ts'
 import { sha256Hex } from '../../invoice/sha256.ts'
 import { xmlInvoiceDocument } from '../../invoice/xml-invoice-document.ts'
-import type { PdfElement } from '../../jsx/Types/element.ts'
+import type { PdfElement } from '../../jsx/Types/element.types.ts'
 import { fixture } from '../fixtures.ts'
 import { manyLinesInvoice } from '../react/Components/InvoiceView/many-lines.ts'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'

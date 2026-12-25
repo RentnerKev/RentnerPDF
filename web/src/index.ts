@@ -85,7 +85,7 @@ export type {
     ViewAttributes,
     ViewProps,
     ViewRole,
-} from './components/Types/props.ts'
+} from './components/Types/props.types.ts'
 export { createEngine } from './engine/create-engine.ts'
 export { createInvoice } from './invoice/create-invoice.ts'
 export { loadInvoiceValidation } from './invoice/generated-xml-validation.ts'
@@ -112,7 +112,7 @@ export type {
     InvoiceValidationOptions,
     InvoiceXmlFormat,
     InvoiceXmlOptions,
-} from './invoice/Types/invoice.ts'
+} from './invoice/Types/invoice.types.ts'
 export type {
     EInvoiceOptions,
     InvoiceAmountProps,
@@ -120,23 +120,23 @@ export type {
     InvoiceDateProps,
     InvoicePartyProps,
     InvoiceTableProps,
-} from './invoice/Types/presentation.ts'
+} from './invoice/Types/presentation.types.ts'
 export { readXmlInvoice } from './invoice/read-xml-invoice.ts'
 export { renderXmlInvoice } from './invoice/render-xml-invoice.ts'
-export type { XmlInvoiceRenderOptions } from './invoice/Types/render-xml-invoice.ts'
+export type { XmlInvoiceRenderOptions } from './invoice/Types/render-xml-invoice.types.ts'
 export { validateXmlInvoice } from './invoice/validate-xml-invoice.ts'
 export { createXmlInvoiceReport } from './invoice/xml-invoice-report.ts'
 export type {
     XmlInvoiceReport,
     XmlInvoiceReportOptions,
-} from './invoice/Types/xml-invoice-report.ts'
+} from './invoice/Types/xml-invoice-report.types.ts'
 export type {
     XmlInvoiceFinding,
     XmlInvoiceRuleSet,
     XmlInvoiceUnchecked,
     XmlInvoiceValidation,
     XmlInvoiceValidationReport,
-} from './invoice/Types/xml-invoice-validation.ts'
+} from './invoice/Types/xml-invoice-validation.types.ts'
 export type {
     XmlInvoice,
     XmlInvoiceAddress,
@@ -174,7 +174,7 @@ export type {
     XmlInvoiceTaxSubtotal,
     XmlInvoiceTotals,
     XmlInvoiceValue,
-} from './invoice/Types/xml-invoice.ts'
+} from './invoice/Types/xml-invoice.types.ts'
 export { RentnerPdfError } from './engine/errors.ts'
 export {
     exportPages,
@@ -183,7 +183,10 @@ export {
     render,
     renderPreview,
 } from './engine/render.ts'
-export type { BackendChoice, BackendName } from './engine/Types/backend.ts'
+export type {
+    BackendChoice,
+    BackendName,
+} from './engine/Types/backend.types.ts'
 export type {
     CacheOptions,
     Engine,
@@ -191,19 +194,19 @@ export type {
     FontFallbackRule,
     FontSource,
     RenderInput,
-} from './engine/Types/engine.ts'
+} from './engine/Types/engine.types.ts'
 export type {
     GetInvoiceFileOptions,
     InvoiceFile,
-} from './engine/Types/invoice-file.ts'
-export type { Limits, LimitsInput } from './engine/Types/limits.ts'
+} from './engine/Types/invoice-file.types.ts'
+export type { Limits, LimitsInput } from './engine/Types/limits.types.ts'
 export type {
     ExportPagesOptions,
     MergePdfsOptions,
     MergeSource,
     PageRotation,
     PageSelection,
-} from './engine/Types/page-export.ts'
+} from './engine/Types/page-export.types.ts'
 export type {
     BatchFailed,
     BatchOptions,
@@ -215,11 +218,11 @@ export type {
     RenderOptions,
     RenderProgress,
     RenderStage,
-} from './engine/Types/render-options.ts'
+} from './engine/Types/render-options.types.ts'
 export type {
     RentnerPdfErrorCode,
     RentnerPdfErrorOptions,
-} from './engine/Types/errors.ts'
+} from './engine/Types/errors.types.ts'
 export type {
     ImageDiagnostic,
     ImageEmbedding,
@@ -229,7 +232,7 @@ export type {
     RentnerPdfWarningCode,
     WrapDiagnostic,
     WrapReason,
-} from './engine/Types/render-result.ts'
+} from './engine/Types/render-result.types.ts'
 export {
     anchor,
     cell,
@@ -299,7 +302,7 @@ export type {
     TableColumnInput,
     TableNodeInput,
     ViewNodeInput,
-} from './ir/Types/input.ts'
+} from './ir/Types/input.types.ts'
 export { IR_VERSION } from './ir/version.ts'
 export { createContext, useContext } from './jsx/context.ts'
 export {
@@ -308,7 +311,11 @@ export {
     isElement,
 } from './jsx/element.ts'
 export { renderToIr, renderToIrSync } from './jsx/evaluate.ts'
-export type { Context, Provider, ProviderProps } from './jsx/Types/context.ts'
+export type {
+    Context,
+    Provider,
+    ProviderProps,
+} from './jsx/Types/context.types.ts'
 // The tailwind-merge config, also at `@rentnerkev/pdf/tailwind-merge`.
 export { isLineCount, rentnerPdfMergeConfig } from './tailwind/merge-config.ts'
 export type {
@@ -316,7 +323,7 @@ export type {
     ClassValidator,
     RentnerPdfClassGroupId,
     RentnerPdfMergeConfig,
-} from './tailwind/Types/merge-config.ts'
+} from './tailwind/Types/merge-config.types.ts'
 export { DEFAULT_THEME_SCOPES, themeFromCss } from './theme/theme-from-css.ts'
 export type {
     Theme,
@@ -324,14 +331,14 @@ export type {
     ThemeInput,
     ThemeStylesheet,
     ThemeVariables,
-} from './theme/Types/theme.ts'
+} from './theme/Types/theme.types.ts'
 export type {
     Component,
     Key,
     PdfElement,
     PdfNode,
     SourceLocation,
-} from './jsx/Types/element.ts'
+} from './jsx/Types/element.types.ts'
 export type { WasmModuleSource } from './wasm/loader.ts'
 // The render worker, also at `@rentnerkev/pdf/worker`. Experimental: its API
 // and protocol are exempt from SemVer in 1.x until promoted.
@@ -342,4 +349,4 @@ export type {
     RenderWorkerPort,
     WorkerEngine,
     WorkerEngineOptions,
-} from './worker/Types/worker-engine.ts'
+} from './worker/Types/worker-engine.types.ts'

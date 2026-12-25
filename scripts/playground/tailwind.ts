@@ -1,23 +1,27 @@
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
-import type { Stylesheet, TailwindCompile } from './Types/playground.ts'
+import type { Stylesheet, TailwindCompile } from './Types/playground.types.ts'
 
-const read = async (path: string): Promise<Stylesheet> => ({
-    path,
-    base: dirname(path),
-    content: await readFile(path, 'utf8'),
-})
+async function read(path: string): Promise<Stylesheet> {
+    return {
+        path,
+        base: dirname(path),
+        content: await readFile(path, 'utf8'),
+    }
+}
 
 /**
  * Every token of the sources that could be a class, the way Tailwind's
  * scanner sees them; Tailwind ignores the ones that are no utility.
  */
-const candidatesOf = (sources: readonly string[]): string[] => [
-    ...new Set(
-        sources.flatMap((source) => source.match(/[^\s"'`{}<>=;]+/g) ?? []),
-    ),
-]
+function candidatesOf(sources: readonly string[]): string[] {
+    return [
+        ...new Set(
+            sources.flatMap((source) => source.match(/[^\s"'`{}<>=;]+/g) ?? []),
+        ),
+    ]
+}
 
 /**
  * Compiles the playground's CSS entry with the installed `tailwindcss`

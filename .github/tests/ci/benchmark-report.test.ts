@@ -27,7 +27,7 @@ const workflow = Bun.YAML.parse(
 }
 
 /** Resolves `github.a.b || github.c` as GitHub does for these operands. */
-const evaluate = (expression: string, github: object): string => {
+function evaluate(expression: string, github: object): string {
     for (const operand of expression.split('||')) {
         const value = operand
             .trim()
@@ -46,8 +46,8 @@ const evaluate = (expression: string, github: object): string => {
 }
 
 /** The concurrency group of a `labeled` event on pull request 7. */
-const groupFor = (label: string) =>
-    workflow.concurrency.group.replaceAll(
+function groupFor(label: string) {
+    return workflow.concurrency.group.replaceAll(
         /\$\{\{(.+?)\}\}/g,
         (_, expression: string) =>
             evaluate(expression, {
@@ -56,6 +56,7 @@ const groupFor = (label: string) =>
                 event: { pull_request: { number: 7 }, label: { name: label } },
             }),
     )
+}
 
 test('another label on the pull request does not cancel a benchmark run', () => {
     expect(workflow.concurrency['cancel-in-progress']).toBe(true)
@@ -102,7 +103,7 @@ test('the load scenarios are repeated in pairs on a warmed-up runner', () => {
     ])
     for (const entry of paired)
         expect(entry.scenarios.split(',')).toContain(entry['paired-scenario']!)
-    const position = (name: string) => {
+    function position(name: string) {
         const index = steps.findIndex((step) => step.name === name)
         expect(index).toBeGreaterThanOrEqual(0)
         return index

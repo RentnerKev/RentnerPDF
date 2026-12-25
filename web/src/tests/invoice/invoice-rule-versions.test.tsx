@@ -57,18 +57,20 @@ const addedCodes = createInvoice({
     ],
 } satisfies InvoiceInput)
 
-const document = (profile: InvoiceProfile) => (
-    <Document
-        title="Invoice INV-2026-419"
-        lang="en"
-        creationDate="2026-12-01T09:30:00+01:00"
-        eInvoice={{ invoice: addedCodes, profile }}
-    >
-        <Page>
-            <Text>Invoice</Text>
-        </Page>
-    </Document>
-)
+function document(profile: InvoiceProfile) {
+    return (
+        <Document
+            title="Invoice INV-2026-419"
+            lang="en"
+            creationDate="2026-12-01T09:30:00+01:00"
+            eInvoice={{ invoice: addedCodes, profile }}
+        >
+            <Page>
+                <Text>Invoice</Text>
+            </Page>
+        </Document>
+    )
+}
 
 const snapshots = new Map(
     caseSnapshots().map(({ invoiceCase, xml }) => [
@@ -90,14 +92,15 @@ async function reportOf(xml: string): Promise<XmlInvoiceValidationReport> {
     return validation
 }
 
-const errorsOf = ({ findings }: XmlInvoiceValidationReport) =>
-    [
+function errorsOf({ findings }: XmlInvoiceValidationReport) {
+    return [
         ...new Set(
             findings
                 .filter(({ severity }) => severity === 'error')
                 .map(({ rule }) => rule),
         ),
     ].toSorted()
+}
 
 describe('the codes that CEN 1.3.17 added', () => {
     test('are written in an invoice of EN 16931', async () => {

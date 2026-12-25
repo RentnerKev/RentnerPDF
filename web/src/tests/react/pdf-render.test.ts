@@ -2,31 +2,38 @@
 // renders through the signal, and the kept PDF on failure.
 import { describe, expect, test } from 'bun:test'
 import { RentnerPdfError } from '../../engine/errors.ts'
-import type { RenderOptions } from '../../engine/Types/render-options.ts'
-import type { RenderResult } from '../../engine/Types/render-result.ts'
+import type { RenderOptions } from '../../engine/Types/render-options.types.ts'
+import type { RenderResult } from '../../engine/Types/render-result.types.ts'
 import { document, page, text } from '../../ir/factories.ts'
 import {
     debounceDelay,
     initialPdfState,
     schedulePdfRender,
 } from '../../react/pdf-render.ts'
-import type { PdfRenderer, UsePdfState } from '../../react/Types/preview.ts'
+import type {
+    PdfRenderer,
+    UsePdfState,
+} from '../../react/Types/preview.types.ts'
 
-const doc = (label: string) => document({}, [page({}, [text(label)])])
+function doc(label: string) {
+    return document({}, [page({}, [text(label)])])
+}
 
-const result = (label: string): RenderResult => ({
-    pdf: new TextEncoder().encode(`%PDF-${label}`),
-    pageCount: 1,
-    warnings: [
-        {
-            code: 'UNKNOWN_CLASS',
-            message: `warning of ${label}`,
-            className: 'x',
-        },
-    ],
-    diagnostics: [],
-    imageDiagnostics: [],
-})
+function result(label: string): RenderResult {
+    return {
+        pdf: new TextEncoder().encode(`%PDF-${label}`),
+        pageCount: 1,
+        warnings: [
+            {
+                code: 'UNKNOWN_CLASS',
+                message: `warning of ${label}`,
+                className: 'x',
+            },
+        ],
+        diagnostics: [],
+        imageDiagnostics: [],
+    }
+}
 
 /** A renderer that answers when the test resolves the render. */
 function manualRenderer() {
@@ -56,14 +63,15 @@ function manualRenderer() {
 /** A state holder that applies updates like React's functional setState. */
 function stateHolder() {
     let state: UsePdfState = initialPdfState
-    const update = (change: (current: UsePdfState) => UsePdfState) => {
+    function update(change: (current: UsePdfState) => UsePdfState) {
         state = change(state)
     }
     return { update, current: () => state }
 }
 
-const tick = (ms = 0): Promise<void> =>
-    new Promise((resolve) => setTimeout(resolve, ms))
+function tick(ms = 0): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms))
+}
 
 describe('schedulePdfRender', () => {
     test('shows the progress while the document renders', async () => {
@@ -234,7 +242,7 @@ describe('schedulePdfRender', () => {
     test('the engine may be a promise or a function that returns one', async () => {
         const { renderer, calls } = manualRenderer()
         let created = 0
-        const lazy = async (): Promise<PdfRenderer> => {
+        async function lazy(): Promise<PdfRenderer> {
             created++
             return renderer
         }

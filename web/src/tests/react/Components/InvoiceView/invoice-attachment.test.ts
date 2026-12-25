@@ -8,13 +8,17 @@ import {
 const pdf = 'application/pdf'
 const binary = 'application/octet-stream'
 
-const saved = (name: string | undefined, mimeType?: string) =>
-    savedFile({ content: '', name, mimeType }, 'attachment')
-const nameOf = (name: string | undefined, mimeType = pdf) =>
-    saved(name, mimeType).name
+function saved(name: string | undefined, mimeType?: string) {
+    return savedFile({ content: '', name, mimeType }, 'attachment')
+}
+function nameOf(name: string | undefined, mimeType = pdf) {
+    return saved(name, mimeType).name
+}
 
 /** The bytes that a name takes in a file system. */
-const size = (name: string) => new TextEncoder().encode(name).length
+function size(name: string) {
+    return new TextEncoder().encode(name).length
+}
 
 test('uses the types that the validation allows, and no others', () => {
     const lists = readFileSync(

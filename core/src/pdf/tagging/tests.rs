@@ -2,9 +2,10 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::num::NonZeroU16;
+use std::num::{NonZeroU16, NonZeroU32};
 
 use super::*;
+use crate::geometry::Rect;
 use crate::pdf::action::LinkAction;
 use crate::pdf::annotation::{Annotation, LinkAnnotation, Target};
 use crate::pdf::configure::{Accessibility, ConfigurationBuilder, ValidationReport};

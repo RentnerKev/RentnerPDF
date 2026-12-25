@@ -15,22 +15,24 @@ import {
     viewerTargets,
     wasmTarget,
 } from '../../../scripts/engine-inputs.ts'
-import { readRegularDescriptor, readRegularFile } from '../lib/regularFile.ts'
+import { readRegularDescriptor, readRegularFile } from '../lib/regular-file.ts'
 import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import { verifyEngineNotices } from './engine-notices.ts'
 import type { ReleaseArtifact } from './Types/registry.types.ts'
 import {
     binaryFileName,
-    documentationFiles,
-    legalFiles,
-    maxTarballBytes,
     nativeTarget,
-    nativePackageManifest,
-    releasePackageManifest,
-    thirdPartyNoticesFile,
     validPackageIndex,
     validRootManifest,
     wasmFiles,
+} from '../../../scripts/package-targets.ts'
+import {
+    documentationFiles,
+    legalFiles,
+    maxTarballBytes,
+    nativePackageManifest,
+    releasePackageManifest,
+    thirdPartyNoticesFile,
 } from './packages.ts'
 
 const receiptName = 'verification.json'

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { isLibraryId } from '../adapters/index.ts'
-import type { LibraryId } from '../adapters/Types/adapter.ts'
+import type { LibraryId } from '../adapters/Types/adapter.types.ts'
 import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
 import { isRecord } from '../lib/record.ts'
 import { referenceMassPoint } from '../lib/results.ts'
@@ -9,9 +9,9 @@ import type {
     BenchmarkResults,
     RunRecord,
     Runtime,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import { isScenarioId } from '../scenarios/index.ts'
-import type { ScenarioId } from '../scenarios/Types/scenario.ts'
+import type { ScenarioId } from '../scenarios/Types/scenario.types.ts'
 import type {
     BinaryMetric,
     Budget,
@@ -21,11 +21,12 @@ import type {
     PlatformLimit,
     RecordField,
     RecordMetric,
-} from './Types/budget.ts'
+} from './Types/budget.types.ts'
 import { needsFirstLimit } from './evaluate.ts'
 
-const isNumber = (value: unknown): value is number =>
-    typeof value === 'number' && Number.isFinite(value)
+function isNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value)
+}
 
 const fields: ReadonlySet<string> = new Set<RecordField>([
     'warm-median',
@@ -38,19 +39,22 @@ const fields: ReadonlySet<string> = new Set<RecordField>([
     'batch-e-invoice-wall',
 ])
 
-const isRecordMetric = (value: unknown): value is RecordMetric =>
-    isRecord(value) &&
-    value.kind === 'record' &&
-    typeof value.library === 'string' &&
-    isLibraryId(value.library) &&
-    typeof value.scenario === 'string' &&
-    isScenarioId(value.scenario) &&
-    (value.runtime === 'bun' || value.runtime === 'node') &&
-    typeof value.field === 'string' &&
-    fields.has(value.field) &&
-    (!value.field.startsWith('batch-') || value.scenario === 's8')
+function isRecordMetric(value: unknown): value is RecordMetric {
+    return (
+        isRecord(value) &&
+        value.kind === 'record' &&
+        typeof value.library === 'string' &&
+        isLibraryId(value.library) &&
+        typeof value.scenario === 'string' &&
+        isScenarioId(value.scenario) &&
+        (value.runtime === 'bun' || value.runtime === 'node') &&
+        typeof value.field === 'string' &&
+        fields.has(value.field) &&
+        (!value.field.startsWith('batch-') || value.scenario === 's8')
+    )
+}
 
-const isMetric = (value: unknown): value is BudgetMetric => {
+function isMetric(value: unknown): value is BudgetMetric {
     if (!isRecord(value)) return false
     if (value.kind === 'binary-size') {
         return ['native', 'wasm', 'wasm-gzip'].includes(value.binary as string)
@@ -63,52 +67,66 @@ const isMetric = (value: unknown): value is BudgetMetric => {
     return isRecordMetric(value)
 }
 
-const isLimit = (value: unknown): value is PlatformLimit =>
-    isRecord(value) &&
-    (value.max === undefined || isNumber(value.max)) &&
-    (value.baseline === undefined || isNumber(value.baseline)) &&
-    (value.tolerance === undefined ||
-        (isNumber(value.tolerance) && value.tolerance >= 0)) &&
-    // A baseline needs a tolerance, and a budget needs one kind of limit.
-    (value.baseline === undefined) === (value.tolerance === undefined) &&
-    (value.baseline !== undefined || value.max !== undefined)
+function isLimit(value: unknown): value is PlatformLimit {
+    return (
+        isRecord(value) &&
+        (value.max === undefined || isNumber(value.max)) &&
+        (value.baseline === undefined || isNumber(value.baseline)) &&
+        (value.tolerance === undefined ||
+            (isNumber(value.tolerance) && value.tolerance >= 0)) &&
+        // A baseline needs a tolerance, and a budget needs one kind of limit.
+        (value.baseline === undefined) === (value.tolerance === undefined) &&
+        (value.baseline !== undefined || value.max !== undefined)
+    )
+}
 
 /** The fields of a budget that the base-branch comparison reads. */
-const hasBudgetLimits = (value: unknown): value is Record<string, unknown> =>
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    /^[a-z0-9-]+$/.test(value.id) &&
-    typeof value.description === 'string' &&
-    ['bytes', 'ms', 'ratio'].includes(value.unit as string) &&
-    (value.tier === undefined ||
-        value.tier === 'pull-request' ||
-        value.tier === 'full') &&
-    isRecord(value.platforms) &&
-    Object.entries(value.platforms).every(
-        ([platform, limit]) =>
-            (platform === 'linux' || platform === 'windows') && isLimit(limit),
+function hasBudgetLimits(value: unknown): value is Record<string, unknown> {
+    return (
+        isRecord(value) &&
+        typeof value.id === 'string' &&
+        /^[a-z0-9-]+$/.test(value.id) &&
+        typeof value.description === 'string' &&
+        ['bytes', 'ms', 'ratio'].includes(value.unit as string) &&
+        (value.tier === undefined ||
+            value.tier === 'pull-request' ||
+            value.tier === 'full') &&
+        isRecord(value.platforms) &&
+        Object.entries(value.platforms).every(
+            ([platform, limit]) =>
+                (platform === 'linux' || platform === 'windows') &&
+                isLimit(limit),
+        )
     )
+}
 
-const isBudget = (value: unknown): value is Budget =>
-    hasBudgetLimits(value) &&
-    isMetric(value.metric) &&
-    (value.aggregate === undefined ||
-        value.aggregate === 'median' ||
-        value.aggregate === 'min') &&
-    typeof value.variance === 'string'
+function isBudget(value: unknown): value is Budget {
+    return (
+        hasBudgetLimits(value) &&
+        isMetric(value.metric) &&
+        (value.aggregate === undefined ||
+            value.aggregate === 'median' ||
+            value.aggregate === 'min') &&
+        typeof value.variance === 'string'
+    )
+}
 
-const isUnique = (ids: readonly unknown[]): boolean =>
-    new Set(ids).size === ids.length
+function isUnique(ids: readonly unknown[]): boolean {
+    return new Set(ids).size === ids.length
+}
 
-export const isBudgetFile = (value: unknown): value is BudgetFile =>
-    isRecord(value) &&
-    isNumber(value.repeats) &&
-    value.repeats >= 1 &&
-    Array.isArray(value.budgets) &&
-    value.budgets.every(isBudget) &&
-    isUnique(value.budgets.map((budget) => budget.id))
+export function isBudgetFile(value: unknown): value is BudgetFile {
+    return (
+        isRecord(value) &&
+        isNumber(value.repeats) &&
+        value.repeats >= 1 &&
+        Array.isArray(value.budgets) &&
+        value.budgets.every(isBudget) &&
+        isUnique(value.budgets.map((budget) => budget.id))
+    )
+}
 
-export const readBudgetFile = async (path: string): Promise<BudgetFile> => {
+export async function readBudgetFile(path: string): Promise<BudgetFile> {
     const parsed: unknown = JSON.parse(await readFile(path, 'utf8'))
     if (!isBudgetFile(parsed)) throw new Error(`invalid budget file: ${path}`)
     return parsed
@@ -121,10 +139,10 @@ export const readBudgetFile = async (path: string): Promise<BudgetFile> => {
  * removed still counts as removed. Anything else throws: an unreadable base
  * must not hide loosened or removed budgets.
  */
-export const parseBaseBudgetFile = (
+export function parseBaseBudgetFile(
     value: unknown,
     path: string,
-): BudgetFile | undefined => {
+): BudgetFile | undefined {
     if (isRecord(value) && value.budgets === undefined) return undefined
     if (
         !isRecord(value) ||
@@ -138,20 +156,21 @@ export const parseBaseBudgetFile = (
 }
 
 /** The budget platform of this machine, or `undefined` for others. */
-export const currentPlatform = (
+export function currentPlatform(
     platform: NodeJS.Platform = process.platform,
-): BudgetPlatform | undefined => {
+): BudgetPlatform | undefined {
     if (platform === 'linux') return 'linux'
     if (platform === 'win32') return 'windows'
     return undefined
 }
 
 /** Whether a run on `platform` measures the budget (see `Budget.platforms`). */
-export const isMeasured = (
+export function isMeasured(
     { platforms }: Pick<Budget, 'platforms'>,
     platform: BudgetPlatform,
-): boolean =>
-    platforms[platform] !== undefined || needsFirstLimit({ platforms })
+): boolean {
+    return platforms[platform] !== undefined || needsFirstLimit({ platforms })
+}
 
 /** One harness invocation: a scenario and runtime with the libraries it needs. */
 interface HarnessRun {
@@ -160,14 +179,14 @@ interface HarnessRun {
     readonly libraries: readonly LibraryId[]
 }
 
-const recordMetrics = (metric: BudgetMetric): RecordMetric[] => {
+function recordMetrics(metric: BudgetMetric): RecordMetric[] {
     if (metric.kind === 'record') return [metric]
     if (metric.kind === 'ratio') return [metric.numerator, metric.denominator]
     return []
 }
 
 /** The harness runs the record and ratio budgets need, in a stable order. */
-export const harnessRuns = (budgets: readonly Budget[]): HarnessRun[] => {
+export function harnessRuns(budgets: readonly Budget[]): HarnessRun[] {
     const runs = new Map<
         string,
         { run: HarnessRun; libraries: Set<LibraryId> }
@@ -194,10 +213,7 @@ export const harnessRuns = (budgets: readonly Budget[]): HarnessRun[] => {
     }))
 }
 
-const fieldValue = (
-    record: RunRecord,
-    field: RecordField,
-): number | undefined => {
+function fieldValue(record: RunRecord, field: RecordField): number | undefined {
     switch (field) {
         case 'warm-median':
             return record.warm?.warm.medianMs
@@ -219,10 +235,10 @@ const fieldValue = (
 }
 
 /** A record value from harness results; failed or ungated records count as missing. */
-const recordValue = (
+function recordValue(
     results: readonly BenchmarkResults[],
     metric: RecordMetric,
-): number | undefined => {
+): number | undefined {
     for (const result of results) {
         const record = result.records.find(
             (entry) =>
@@ -239,10 +255,10 @@ const recordValue = (
 }
 
 /** The value of a record or ratio budget in one repeat of the harness runs. */
-export const metricValue = (
+export function metricValue(
     results: readonly BenchmarkResults[],
     metric: BudgetMetric,
-): number | undefined => {
+): number | undefined {
     if (metric.kind === 'record') return recordValue(results, metric)
     if (metric.kind === 'ratio') {
         for (const result of results) {
@@ -261,7 +277,7 @@ export const metricValue = (
 }
 
 /** Sizes of the local build; deterministic for a commit and platform. */
-export const binarySize = async (metric: BinaryMetric): Promise<number> => {
+export async function binarySize(metric: BinaryMetric): Promise<number> {
     const build = localBuild()
     if (build === undefined) throw new Error(missingBuildMessage)
     if (metric.binary === 'native') return (await readFile(build.native)).length

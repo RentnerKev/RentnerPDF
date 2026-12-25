@@ -8,18 +8,18 @@ import { formatBytes, formatDuration } from '../../../lib/document/format.ts'
 import type {
     KeyedProblemView,
     LabeledLocation,
-} from '../../../lib/document/Types/problems.ts'
+} from '../../../lib/document/Types/problems.types.ts'
 import type {
     EditorDiagnostic,
     EditorReveal,
-} from '../../../lib/editor/Types/editor.ts'
+} from '../../../lib/editor/Types/editor.types.ts'
 import type {
     DocumentRenderState,
     DocumentSelection,
     PanelProblem,
     PlaygroundExample,
     PlaygroundLogicResult,
-} from '../Types/playground.ts'
+} from '../Types/playground.types.ts'
 import { useDevServer } from './useDevServer.ts'
 import { useDocumentRender } from './useDocumentRender.ts'
 
@@ -41,17 +41,20 @@ function renderSummary({ status, stats }: DocumentRenderState): string {
     return `${label} · ${stats.pageCount} ${pages} · ${formatBytes(stats.bytes)} · ${formatDuration(stats.milliseconds)} · ${stats.backend}`
 }
 
-const messageOf = (error: unknown): string =>
-    error instanceof Error ? error.message : String(error)
+function messageOf(error: unknown): string {
+    return error instanceof Error ? error.message : String(error)
+}
 
 /** A problem for the panel: its location is a link when it can be shown. */
-const panelProblem = (
+function panelProblem(
     view: KeyedProblemView,
     canReveal: (location: LabeledLocation) => boolean,
-): PanelProblem => ({
-    ...view,
-    canReveal: view.location !== undefined && canReveal(view.location),
-})
+): PanelProblem {
+    return {
+        ...view,
+        canReveal: view.location !== undefined && canReveal(view.location),
+    }
+}
 
 async function fetchExample(
     file: string,
@@ -68,8 +71,9 @@ async function fetchExample(
 }
 
 /** The picker's value of a selection. */
-const selectionValue = ({ kind, id }: DocumentSelection): string =>
-    `${kind}:${id}`
+function selectionValue({ kind, id }: DocumentSelection): string {
+    return `${kind}:${id}`
+}
 
 /** What a previous page kept across a development reload, if valid. */
 interface KeptState {
@@ -101,13 +105,14 @@ const kept =
         : undefined
 
 /** `invoice` for the example `invoice` or the app file `src/invoice.tsx`. */
-const documentName = (
+function documentName(
     selection: DocumentSelection,
     appFile: string | undefined,
-): string =>
-    selection.kind === 'example'
+): string {
+    return selection.kind === 'example'
         ? selection.id || 'document'
         : (/([^/]+?)(\.[^./]+)?$/.exec(appFile ?? '')?.[1] ?? 'document')
+}
 
 export function usePlaygroundLogic(): PlaygroundLogicResult {
     const [selection, setSelection] = useState<DocumentSelection>({
@@ -153,7 +158,7 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
             setSource(keptSource ?? '')
             setReveal(undefined)
 
-            const load = async () => {
+            async function load() {
                 let text: string
                 try {
                     text = await fetchExample(example.file, signal)
@@ -180,7 +185,7 @@ export function usePlaygroundLogic(): PlaygroundLogicResult {
     const showAppSource = useCallback(
         (id: string, shown: string, line?: number) => {
             const signal = nextSourceRequest()
-            const load = async () => {
+            async function load() {
                 let text: string
                 try {
                     text = await fetchAppSource(id, shown, signal)

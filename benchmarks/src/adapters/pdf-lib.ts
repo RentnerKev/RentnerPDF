@@ -8,14 +8,14 @@ import {
 } from 'pdf-lib'
 import { reportPageLabel } from '../lib/text-report.ts'
 import { chartLayout } from '../scenarios/charts.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
 import type {
     ChartsScenario,
     ImagesScenario,
-} from '../scenarios/Types/scenario.ts'
-import type { Adapter, Assets } from './Types/adapter.ts'
+} from '../scenarios/Types/scenario.types.ts'
+import type { Adapter, Assets } from './Types/adapter.types.ts'
 
-const color = (hex: string) => {
+function color(hex: string) {
     const value = Number.parseInt(hex.slice(1), 16)
     return rgb(
         (value >> 16) / 255,
@@ -26,9 +26,8 @@ const color = (hex: string) => {
 const muted = color('#6b7280')
 const stripe = color('#f3f4f6')
 
-const text =
-    (page: PDFPage, font: PDFFont, size: number) =>
-    (
+function text(page: PDFPage, font: PDFFont, size: number) {
+    return (
         value: string,
         x: number,
         top: number,
@@ -51,14 +50,15 @@ const text =
             ...(options.color === undefined ? {} : { color: options.color }),
         })
     }
+}
 
-const invoice = async (
+async function invoice(
     doc: PDFDocument,
     view: InvoiceView,
     regular: PDFFont,
     medium: PDFFont,
     logo: Assets['logo'],
-): Promise<void> => {
+): Promise<void> {
     const page = doc.addPage(PageSizes.A4)
     const left = 57
     const right = page.getWidth() - left
@@ -138,11 +138,11 @@ const invoice = async (
     })
 }
 
-const catalog = async (
+async function catalog(
     doc: PDFDocument,
     scenario: ImagesScenario,
     font: PDFFont,
-): Promise<void> => {
+): Promise<void> {
     const { photos, icons } = scenario.images()
     const [jpegs, pngs] = await Promise.all([
         Promise.all(photos.map(async (photo) => doc.embedJpg(photo))),
@@ -171,11 +171,11 @@ const catalog = async (
     }
 }
 
-const charts = (
+function charts(
     doc: PDFDocument,
     scenario: ChartsScenario,
     font: PDFFont,
-): void => {
+): void {
     const { width, height, margin, gap, captionHeight, fontSize } = chartLayout
     for (const rows of scenario.pageRows) {
         const page = doc.addPage(PageSizes.A4)

@@ -1,21 +1,24 @@
-import type { CssImport, ImportKind } from './Types/css-imports.ts'
+import type { CssImport, ImportKind } from './Types/css-imports.types.ts'
 
 /** The code units matched by ECMAScript's whitespace character class. */
-const isSpace = (code: number): boolean =>
-    (code >= 0x09 && code <= 0x0d) ||
-    code === 0x20 ||
-    code === 0xa0 ||
-    code === 0x1680 ||
-    (code >= 0x2000 && code <= 0x200a) ||
-    code === 0x2028 ||
-    code === 0x2029 ||
-    code === 0x202f ||
-    code === 0x205f ||
-    code === 0x3000 ||
-    code === 0xfeff
+function isSpace(code: number): boolean {
+    return (
+        (code >= 0x09 && code <= 0x0d) ||
+        code === 0x20 ||
+        code === 0xa0 ||
+        code === 0x1680 ||
+        (code >= 0x2000 && code <= 0x200a) ||
+        code === 0x2028 ||
+        code === 0x2029 ||
+        code === 0x202f ||
+        code === 0x205f ||
+        code === 0x3000 ||
+        code === 0xfeff
+    )
+}
 
 /** The index after a string starting at `start` (its quote). */
-const skipString = (css: string, start: number): number => {
+function skipString(css: string, start: number): number {
     const quote = css[start]
     let index = start + 1
     while (index < css.length && css[index] !== quote) {
@@ -25,19 +28,20 @@ const skipString = (css: string, start: number): number => {
 }
 
 /** The index after a comment starting at `start`, or the end of the text. */
-const skipComment = (css: string, start: number): number => {
+function skipComment(css: string, start: number): number {
     const end = css.indexOf('*/', start + 2)
     return end === -1 ? css.length : end + 2
 }
 
 /** Reads a string literal's content; an unterminated one runs to the end. */
-const unquote = (literal: string): string =>
-    literal.length > 1 && literal.endsWith(literal.charAt(0))
+function unquote(literal: string): string {
+    return literal.length > 1 && literal.endsWith(literal.charAt(0))
         ? literal.slice(1, -1)
         : literal.slice(1)
+}
 
 /** Splits `url(x) layer(base) print` into the specifier and the rest. */
-const parsePrelude = (prelude: string): CssImport | undefined => {
+function parsePrelude(prelude: string): CssImport | undefined {
     const text = prelude.trim()
     let specifier: string
     let rest: string
@@ -123,17 +127,20 @@ export function cssImports(css: string): CssImport[] {
 }
 
 /** Whether an import's media query list applies to paper. */
-export const appliesToPrint = (media: string): boolean =>
-    media === '' ||
-    media
-        .split(',')
-        .map((query) =>
-            query
-                .trim()
-                .toLowerCase()
-                .replace(/^only\s+/, ''),
-        )
-        .some((query) => query === 'print' || query === 'all')
+export function appliesToPrint(media: string): boolean {
+    return (
+        media === '' ||
+        media
+            .split(',')
+            .map((query) =>
+                query
+                    .trim()
+                    .toLowerCase()
+                    .replace(/^only\s+/, ''),
+            )
+            .some((query) => query === 'print' || query === 'all')
+    )
+}
 
 /** How `themeFromCssFile()` treats an import specifier. */
 export function importKind({ specifier, url }: CssImport): ImportKind {

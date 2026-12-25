@@ -5,7 +5,7 @@
 // number inside a run, a justified paragraph, a Hebrew phrase inside a link
 // and the tagged Strong, Em, Code and Link elements of every paragraph.
 import { Document, Link, Page, PageNumber, Text, View } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 
 const code = 'bg-slate-100 text-[8pt] text-rose-800'
 const link = 'text-blue-700 underline'
@@ -19,8 +19,9 @@ function Item({ children }: { children?: PdfNode }): PdfElement {
     )
 }
 
-const clause = (index: number): string =>
-    `Clause ${index}. This placeholder text stands in for the body of a privacy policy; it only fills the page, so that the paragraph with the long link starts near its bottom.`
+function clause(index: number): string {
+    return `Clause ${index}. This placeholder text stands in for the body of a privacy policy; it only fills the page, so that the paragraph with the long link starts near its bottom.`
+}
 
 export function InlineText(): PdfElement {
     return (

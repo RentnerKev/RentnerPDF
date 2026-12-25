@@ -2,19 +2,19 @@ import PdfKitDocument from 'pdfkit'
 import { buffer } from 'node:stream/consumers'
 import { reportPageLabel } from '../lib/text-report.ts'
 import { chartLayout } from '../scenarios/charts.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
 import type {
     ChartsScenario,
     ImagesScenario,
     Scenario,
-} from '../scenarios/Types/scenario.ts'
-import type { Adapter } from './Types/adapter.ts'
+} from '../scenarios/Types/scenario.types.ts'
+import type { Adapter } from './Types/adapter.types.ts'
 
-const drawInvoice = (
+function drawInvoice(
     doc: PDFKit.PDFDocument,
     view: InvoiceView,
     logo: Buffer,
-): void => {
+): void {
     const left = doc.page.margins.left
     const width = doc.page.width - left - doc.page.margins.right
     doc.image(logo, left, 42, { width: 120, height: 36 })
@@ -92,10 +92,7 @@ const drawInvoice = (
     )
 }
 
-const drawCatalog = (
-    doc: PDFKit.PDFDocument,
-    scenario: ImagesScenario,
-): void => {
+function drawCatalog(doc: PDFKit.PDFDocument, scenario: ImagesScenario): void {
     const images = scenario.images()
     const { widthPt, heightPt, columnGapPt, rowGapPt } = scenario.cell
     for (const rows of scenario.pageRows) {
@@ -130,10 +127,7 @@ const drawCatalog = (
     }
 }
 
-const drawCharts = (
-    doc: PDFKit.PDFDocument,
-    scenario: ChartsScenario,
-): void => {
+function drawCharts(doc: PDFKit.PDFDocument, scenario: ChartsScenario): void {
     const { width, height, margin, gap, captionHeight, fontSize } = chartLayout
     for (const rows of scenario.pageRows) {
         doc.addPage().fontSize(fontSize)
@@ -155,11 +149,7 @@ const drawCharts = (
     }
 }
 
-const draw = (
-    doc: PDFKit.PDFDocument,
-    scenario: Scenario,
-    logo: Buffer,
-): void => {
+function draw(doc: PDFKit.PDFDocument, scenario: Scenario, logo: Buffer): void {
     switch (scenario.kind) {
         case 'hello':
             doc.fontSize(12).text(scenario.text)

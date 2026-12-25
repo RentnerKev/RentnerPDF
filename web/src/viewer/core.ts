@@ -27,4 +27,4 @@ export type {
     PdfViewerDocument,
     PreloadPdfViewerOptions,
     RenderPageOptions,
-} from './Types/viewer.ts'
+} from './Types/viewer.types.ts'

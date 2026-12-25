@@ -11,12 +11,13 @@ import { invoiceDocument, type Draft } from './invoice-document.ts'
 // One worker engine per page, created on first use, so server rendering
 // never creates a worker.
 let engine: Promise<WorkerEngine> | undefined
-export const pdfEngine = (): Promise<WorkerEngine> =>
-    (engine ??= createWorkerEngine({
+export function pdfEngine(): Promise<WorkerEngine> {
+    return (engine ??= createWorkerEngine({
         worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
             type: 'module',
         }),
     }))
+}
 
 // The browser's PDF viewer in an <iframe>; it renders again once the draft
 // has stayed unchanged for 200 ms and keeps the previous PDF meanwhile.

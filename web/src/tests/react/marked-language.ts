@@ -4,7 +4,9 @@ import type { PdfViewerLanguage } from '../../react.ts'
 import { viewerGerman } from '../../react.ts'
 import type { HostElement } from './client-root.ts'
 
-const mark = (text: string) => `⟦${text}⟧`
+function mark(text: string) {
+    return `⟦${text}⟧`
+}
 
 type Entry = PdfViewerLanguage[keyof PdfViewerLanguage]
 

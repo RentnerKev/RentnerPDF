@@ -1,11 +1,11 @@
 import { validatedInvoiceToCii } from './cii.ts'
 import { checkGeneratedXml } from './generated-xml-validation.ts'
-import type { GeneratedInvoiceXml } from './Types/generated-xml.ts'
+import type { GeneratedInvoiceXml } from './Types/generated-xml.types.ts'
 import type {
     Invoice,
     InvoiceProfile,
     InvoiceXmlOptions,
-} from './Types/invoice.ts'
+} from './Types/invoice.types.ts'
 import { invoiceToUbl } from './ubl.ts'
 import { assertValidInvoice, invoiceError } from './validation.ts'
 
@@ -14,12 +14,14 @@ function writtenXml(
     invoice: Invoice,
     format: InvoiceXmlOptions['format'],
 ): GeneratedInvoiceXml {
-    const cii = (profile: InvoiceProfile): GeneratedInvoiceXml => ({
-        invoice,
-        profile,
-        syntax: 'cii',
-        xml: validatedInvoiceToCii(invoice, profile),
-    })
+    function cii(profile: InvoiceProfile): GeneratedInvoiceXml {
+        return {
+            invoice,
+            profile,
+            syntax: 'cii',
+            xml: validatedInvoiceToCii(invoice, profile),
+        }
+    }
     switch (format) {
         case 'factur-x':
             return cii('EN 16931')

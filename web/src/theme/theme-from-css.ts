@@ -3,7 +3,7 @@ import type {
     Theme,
     ThemeFromCssOptions,
     ThemeStylesheet,
-} from './Types/theme.ts'
+} from './Types/theme.types.ts'
 import { themeWarningList } from './warnings.ts'
 
 /**
@@ -15,9 +15,9 @@ export const DEFAULT_THEME_SCOPES: readonly string[] = Object.freeze([
 ])
 
 /** Validates `scopes` (a list of selectors) and copies it. */
-export const themeScopes = (
+export function themeScopes(
     scopes: readonly string[] | undefined,
-): readonly string[] => {
+): readonly string[] {
     if (scopes === undefined) return DEFAULT_THEME_SCOPES
     if (
         !Array.isArray(scopes) ||
@@ -29,16 +29,17 @@ export const themeScopes = (
 }
 
 /** A frozen stylesheet entry. */
-export const themeStylesheet = (
+export function themeStylesheet(
     css: string,
     scopes: readonly string[],
     source: string | undefined,
-): ThemeStylesheet =>
-    Object.freeze({
+): ThemeStylesheet {
+    return Object.freeze({
         css,
         scopes,
         ...(source === undefined ? {} : { source }),
     })
+}
 
 /**
  * Reads design tokens from app CSS, such as a Tailwind CSS entry with

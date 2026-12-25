@@ -1,12 +1,14 @@
 /** @jsxImportSource react */
 // Snippets of docs/usage.md: the React path. Placeholder data only.
-const loadInvoice = async (id: string): Promise<InvoiceData> => ({
-    number: id,
-    items: [
-        { name: 'Consulting', cents: 120_000 },
-        { name: 'Travel expenses', cents: 14_550 },
-    ],
-})
+async function loadInvoice(id: string): Promise<InvoiceData> {
+    return {
+        number: id,
+        items: [
+            { name: 'Consulting', cents: 120_000 },
+            { name: 'Travel expenses', cents: 14_550 },
+        ],
+    }
+}
 
 // #region render
 import { createContext, use, useContext } from 'react'

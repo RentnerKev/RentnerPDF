@@ -1,4 +1,4 @@
-import type { TocEntryProps } from './Types/props.ts'
+import type { TocEntryProps } from './Types/props.types.ts'
 
 /** The link, text and reference props shared by both runtimes and the factory. */
 export function tocEntryParts({

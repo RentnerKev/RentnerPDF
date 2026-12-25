@@ -1,9 +1,9 @@
 // Pages of text and invoice data for the tests of the comparison with the
 // pages. The data is the synthetic Factur-X invoice of the ZUGFeRD recipe.
 import { readXmlInvoice } from '../../../../invoice/read-xml-invoice.ts'
-import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
+import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.types.ts'
 import { invoicePageText } from '../../../../react/Components/InvoiceView/invoice-page-text.ts'
-import type { InvoicePageText } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.ts'
+import type { InvoicePageText } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.types.ts'
 import type { PdfTextRun } from '../../../../viewer/core.ts'
 import { fixture } from '../../../fixtures.ts'
 
@@ -34,13 +34,16 @@ export function runsOf(lines: readonly PageLine[]): PdfTextRun[] {
 }
 
 /** The text of a page with these lines. */
-export const pageOf = (
+export function pageOf(
     page: number,
     lines: readonly PageLine[],
-): InvoicePageText => invoicePageText(page, runsOf(lines))
+): InvoicePageText {
+    return invoicePageText(page, runsOf(lines))
+}
 
-export const facturXml = (): string =>
-    new TextDecoder().decode(fixture('zugferd/factur-x.xml'))
+export function facturXml(): string {
+    return new TextDecoder().decode(fixture('zugferd/factur-x.xml'))
+}
 
 export async function invoiceOf(xml: string): Promise<XmlInvoice> {
     const reading = await readXmlInvoice(xml)
@@ -49,11 +52,12 @@ export async function invoiceOf(xml: string): Promise<XmlInvoice> {
 }
 
 /** The Factur-X invoice with a VAT identifier for the buyer as well. */
-export const withBuyerVatId = (xml: string): string =>
-    xml.replace(
+export function withBuyerVatId(xml: string): string {
+    return xml.replace(
         '<ram:CountryID>DE</ram:CountryID>\n                </ram:PostalTradeAddress>\n            </ram:BuyerTradeParty>',
         '<ram:CountryID>DE</ram:CountryID>\n                </ram:PostalTradeAddress>\n                <ram:SpecifiedTaxRegistration>\n                    <ram:ID schemeID="VA">DE987654321</ram:ID>\n                </ram:SpecifiedTaxRegistration>\n            </ram:BuyerTradeParty>',
     )
+}
 
 /** A German page of the Factur-X invoice, as the ZUGFeRD recipe writes it. */
 export const germanPage: readonly PageLine[] = [

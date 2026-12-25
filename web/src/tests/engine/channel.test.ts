@@ -13,10 +13,11 @@ import {
     text,
 } from '../../index.ts'
 
-const decode = (bytes: Uint8Array): unknown =>
-    JSON.parse(new TextDecoder().decode(bytes))
+function decode(bytes: Uint8Array): unknown {
+    return JSON.parse(new TextDecoder().decode(bytes))
+}
 
-const u32 = (bytes: Uint8Array | undefined): number[] => {
+function u32(bytes: Uint8Array | undefined): number[] {
     if (bytes === undefined) return []
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     return Array.from({ length: bytes.byteLength / 4 }, (_, index) =>
@@ -24,7 +25,7 @@ const u32 = (bytes: Uint8Array | undefined): number[] => {
     )
 }
 
-const f64 = (bytes: Uint8Array | undefined): number[] => {
+function f64(bytes: Uint8Array | undefined): number[] {
     if (bytes === undefined) return []
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     return Array.from({ length: bytes.byteLength / 8 }, (_, index) =>
@@ -56,7 +57,7 @@ const columns = [
 ] satisfies TableColumn<Item>[]
 
 /** The message of the error `run` throws. */
-const message = (run: () => void): string => {
+function message(run: () => void): string {
     try {
         run()
     } catch (error) {
@@ -66,8 +67,9 @@ const message = (run: () => void): string => {
 }
 
 /** Encodes a page with `nodes`; throws the encoder's error. */
-const encodePage = (...nodes: NodeInput[]) =>
-    encodeDocument(document({}, [page({}, nodes)]))
+function encodePage(...nodes: NodeInput[]) {
+    return encodeDocument(document({}, [page({}, nodes)]))
+}
 
 describe('the columnar channel', () => {
     test('transfers exactly the ASCII bytes and used typed array cells', () => {

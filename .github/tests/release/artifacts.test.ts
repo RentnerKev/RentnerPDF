@@ -19,11 +19,13 @@ import {
     verifyReleaseArtifacts,
 } from '../../scripts/release/artifacts.ts'
 import {
+    nativeTarget,
+    validRootManifest,
+} from '../../../scripts/package-targets.ts'
+import {
     releasePackageManifest,
     nativePackageManifest,
-    nativeTarget,
     thirdPartyNoticesFile,
-    validRootManifest,
 } from '../../scripts/release/packages.ts'
 
 test('requires public exports, fonts, bindings and every bundled engine and rejects changes after testing', async () => {
@@ -113,8 +115,8 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
         )
         const noticePath = `package/${thirdPartyNoticesFile}`
         const manual = readFileSync(thirdPartyNoticesFile, 'utf8')
-        const noticesFor = (target: string, profile: string) =>
-            [
+        function noticesFor(target: string, profile: string) {
+            return [
                 manual,
                 '## Packaged engines',
                 '',
@@ -133,6 +135,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
                     .split('\n')
                     .map((line) => (line ? `    ${line}` : '')),
             ].join('\n')
+        }
         const notices = noticesFor(wasmTarget, 'wasm-release')
         contents[noticePath] = notices
         contents['package/LICENSE'] = readFileSync('LICENSE', 'utf8')

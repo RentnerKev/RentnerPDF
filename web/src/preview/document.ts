@@ -10,11 +10,11 @@ import type {
     PdfPageSize,
     PdfTextRun,
     RenderPageOptions,
-} from '../viewer/Types/viewer.ts'
+} from '../viewer/Types/viewer.types.ts'
 import type { PreviewCache } from './cache.ts'
 import { createSurface } from './surface.ts'
-import type { Canvas } from './Types/canvas.ts'
-import type { PreviewPage } from './Types/draw-list.ts'
+import type { Canvas } from './Types/canvas.types.ts'
+import type { PreviewPage } from './Types/draw-list.types.ts'
 
 /** What a document asks its session for. */
 export interface PageSource {

@@ -70,7 +70,10 @@ function glueFromSources(directory: string): string {
  * `web/src`. Needs the native, WebAssembly and package builds.
  */
 export function measureTypeScript(directory: string): Coverage {
-    const coverage = measure(resolve(directory, 'tests'), [])
+    const coverage = measure(resolve(directory, 'tests'), [
+        './web',
+        './scripts/tests',
+    ])
     const wasm = measure(resolve(directory, 'wasm'), ['web/src/tests/wasm'], {
         RENTNERPDF_WASM_PATH: glueFromSources(resolve(directory, 'glue')),
     })

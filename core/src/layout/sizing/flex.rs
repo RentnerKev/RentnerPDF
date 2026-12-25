@@ -1,6 +1,9 @@
 //! Flex line collection, flexible length resolution and alignment in logical axes.
 
+use super::frame::Frame;
 use super::*;
+use crate::layout::box_style::BoxStyle;
+use crate::layout::geometry::Rect;
 use crate::style::{FlexDirection, FlexWrap};
 
 #[derive(Clone, Copy)]

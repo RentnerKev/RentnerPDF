@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import type { ComponentPropsWithRef } from 'react'
 import { useToolbarSelectLogic } from '../Hooks/useToolbarSelectLogic.ts'
-import type { ToolbarSelectProps } from '../Types/playground.ts'
+import type { ToolbarSelectProps } from '../Types/playground.types.ts'
 
 const icons: Readonly<Record<string, LucideIcon>> = {
     'example:invoice': ReceiptText,

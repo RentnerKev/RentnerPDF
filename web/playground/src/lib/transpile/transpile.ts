@@ -1,4 +1,7 @@
-import type { TranspileError, TranspileResult } from './Types/transpile.ts'
+import type {
+    TranspileError,
+    TranspileResult,
+} from './Types/transpile.types.ts'
 
 // The editor's document becomes an ES module in the browser, so the
 // playground needs no server and can be hosted as static files. Sucrase
@@ -20,7 +23,7 @@ interface SucraseError {
 const prefix = /^Error transforming [^:]*: /
 const position = / \(\d+:\d+\)$/
 
-const toError = (value: unknown): TranspileError => {
+function toError(value: unknown): TranspileError {
     if (typeof value !== 'object' || value === null) {
         return { message: String(value) }
     }

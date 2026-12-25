@@ -1,5 +1,5 @@
-import type { XmlInvoiceReadOptions } from './Types/xml-invoice.ts'
-import type { XmlInvoiceValidation } from './Types/xml-invoice-validation.ts'
+import type { XmlInvoiceReadOptions } from './Types/xml-invoice.types.ts'
+import type { XmlInvoiceValidation } from './Types/xml-invoice-validation.types.ts'
 import { readWithin } from './wasm-invoice-reader.ts'
 import { runXmlInvoice, wasmUrlOf } from './xml-invoice-engine.ts'
 import { xmlInvoiceEngine } from './xml-invoice-reader.ts'

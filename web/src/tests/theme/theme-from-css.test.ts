@@ -7,8 +7,9 @@ import {
 } from '../../theme/css-imports.ts'
 import { normalizeTheme } from '../../theme/normalize.ts'
 
-const kind = (specifier: string, url = false) =>
-    importKind({ specifier, url, media: '' })
+function kind(specifier: string, url = false) {
+    return importKind({ specifier, url, media: '' })
+}
 
 describe('themeFromCss', () => {
     test('keeps the CSS with the default scope as plain, frozen data', () => {

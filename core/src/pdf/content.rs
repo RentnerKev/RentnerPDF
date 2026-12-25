@@ -16,28 +16,29 @@
 //! `start_marked_content_with_properties` and `end_marked_content`; it flushes the fast state.
 //! The builder numbers the marked-content sequences of its stream.
 
+mod paint;
+mod path;
+mod text;
+
+pub(crate) use paint::write_fill_color;
+use path::{Seg, bounds_of, map_segment, segments, stroke_bounds};
+
 use crate::geometry::matrix::{Bounds, Matrix};
-use crate::geometry::{
-    BezPath, Cap, Join, PathEl, Point, Shape, Size, Stroke as PathStroke, stroke,
-};
-use crate::pdf::color::{Color, ColorSpace, MaybeDeviceColorSpace, rgb};
+use crate::geometry::{BezPath, Point, Size};
+use crate::pdf::color::{Color, rgb};
 use crate::pdf::configure::{PdfVersion, ValidationError};
 use crate::pdf::graphics_state::{ExtGState, GraphicsStates};
 use crate::pdf::image::Image;
 use crate::pdf::mask::Mask;
 use crate::pdf::num::NormalizedF32;
-use crate::pdf::paint::{Fill, FillRule, InnerPaint, LineCap, LineJoin, Paint, Stroke};
-use crate::pdf::pattern::{ShadingPattern, TilingPattern};
+use crate::pdf::paint::{Fill, FillRule, InnerPaint, LineCap, Stroke};
 use crate::pdf::resource::{ResourceDictionaryBuilder, ResourceKind};
 use crate::pdf::serialize::Serializer;
 use crate::pdf::shading::ShadingFunction;
 use crate::pdf::stream::Stream;
 use crate::pdf::tagging::ContentTag;
-use crate::pdf::writer::types::ColorSpaceOperand;
 use crate::pdf::writer::{Content, Name, Ref};
 use crate::pdf::xobject::{GroupColorSpace, XObject};
-
-mod text;
 
 /// The deepest `q` nesting that PDF/A allows.
 const MAX_Q_DEPTH: usize = 28;
@@ -55,143 +56,6 @@ struct FastState {
     fill_rgb: Option<rgb::Color>,
     /// The text rendering mode set inside the open `BT`.
     text_mode: Option<crate::pdf::writer::types::TextRenderingMode>,
-}
-
-/// A path segment in single precision.
-#[derive(Clone, Copy)]
-enum Seg {
-    Move(f32, f32),
-    Line(f32, f32),
-    Quad(f32, f32, f32, f32),
-    Cubic(f32, f32, f32, f32, f32, f32),
-    Close,
-}
-
-/// The path as the drawing code sees it: coordinates in single precision, consecutive moves
-/// collapsed, a missing leading move and the move after a close inserted, trailing moves
-/// dropped.
-fn segments(path: &BezPath) -> Vec<Seg> {
-    let point = |p: Point| (p.x as f32, p.y as f32);
-    let mut out: Vec<Seg> = Vec::new();
-    let mut last_move = (0.0, 0.0);
-    let mut move_required = true;
-    for element in path.iter() {
-        match element {
-            PathEl::MoveTo(p) => {
-                let (x, y) = point(p);
-                if matches!(out.last(), Some(Seg::Move(..))) {
-                    out.pop();
-                }
-                out.push(Seg::Move(x, y));
-                last_move = (x, y);
-                move_required = false;
-            }
-            PathEl::ClosePath => {
-                if !out.is_empty() && !matches!(out.last(), Some(Seg::Close)) {
-                    out.push(Seg::Close);
-                }
-                move_required = true;
-            }
-            other => {
-                if move_required {
-                    out.push(Seg::Move(last_move.0, last_move.1));
-                    move_required = false;
-                }
-                match other {
-                    PathEl::LineTo(p) => {
-                        let (x, y) = point(p);
-                        out.push(Seg::Line(x, y));
-                    }
-                    PathEl::QuadTo(a, b) => {
-                        let (ax, ay) = point(a);
-                        let (bx, by) = point(b);
-                        out.push(Seg::Quad(ax, ay, bx, by));
-                    }
-                    PathEl::CurveTo(a, b, c) => {
-                        let (ax, ay) = point(a);
-                        let (bx, by) = point(b);
-                        let (cx, cy) = point(c);
-                        out.push(Seg::Cubic(ax, ay, bx, by, cx, cy));
-                    }
-                    PathEl::MoveTo(_) | PathEl::ClosePath => {}
-                }
-            }
-        }
-    }
-    if matches!(out.last(), Some(Seg::Move(..))) {
-        out.pop();
-    }
-    out
-}
-
-/// The box around all points of the path, control points included.
-fn bounds_of(segs: &[Seg]) -> Option<Bounds> {
-    let mut bounds: Option<Bounds> = None;
-    let mut add = |x: f32, y: f32| {
-        let point = Bounds::from_ltrb(x, y, x, y);
-        match &mut bounds {
-            Some(bounds) => bounds.expand(&point),
-            None => bounds = Some(point),
-        }
-    };
-    for seg in segs {
-        match *seg {
-            Seg::Move(x, y) | Seg::Line(x, y) => add(x, y),
-            Seg::Quad(a, b, c, d) => {
-                add(a, b);
-                add(c, d);
-            }
-            Seg::Cubic(a, b, c, d, e, f) => {
-                add(a, b);
-                add(c, d);
-                add(e, f);
-            }
-            Seg::Close => {}
-        }
-    }
-    bounds.filter(|b| {
-        b.left.is_finite() && b.top.is_finite() && b.right.is_finite() && b.bottom.is_finite()
-    })
-}
-
-/// The box of the outline of the stroked path.
-fn stroke_bounds(stroke_style: &Stroke, path: &BezPath) -> Option<Bounds> {
-    let mut style = PathStroke::new(f64::from(stroke_style.width))
-        .with_miter_limit(f64::from(stroke_style.miter_limit))
-        .with_cap(match stroke_style.line_cap {
-            LineCap::Butt => Cap::Butt,
-            LineCap::Round => Cap::Round,
-            LineCap::Square => Cap::Square,
-        })
-        .with_join(match stroke_style.line_join {
-            LineJoin::Miter => Join::Miter,
-            LineJoin::Round => Join::Round,
-            LineJoin::Bevel => Join::Bevel,
-        });
-    if let Some(dash) = &stroke_style.dash {
-        style = style.with_dashes(
-            f64::from(dash.offset),
-            dash.array.iter().map(|length| f64::from(*length)),
-        );
-    }
-    let outline = stroke(path.iter(), &style, 0.1);
-    if outline.is_empty() {
-        return None;
-    }
-    Bounds::from_rect(outline.bounding_box())
-}
-
-/// Where a colour or pattern is set.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Target {
-    Fill,
-    Stroke,
-}
-
-/// Either a device colour space (no resource) or the name of one in the dictionary.
-enum ContentColorSpace {
-    Device,
-    Named(String),
 }
 
 /// The builder of one content stream.
@@ -250,18 +114,6 @@ impl ContentBuilder {
         !self.active_variable_text
             && self.graphics_states.cur().transform() == Matrix::IDENTITY
             && self.graphics_states.cur().ext_g_state().is_empty()
-    }
-
-    /// The colour space of a colour. Form fields prefer device colour spaces, because Adobe
-    /// Acrobat does not render the appearance of text boxes and choice fields in interactive
-    /// mode if they use another colour space. That is still PDF/A compliant because of the
-    /// sRGB output intent.
-    fn get_color_space(&self, ser: &mut Serializer, color: &Color) -> ColorSpace {
-        if self.active_variable_text {
-            color.color_space_prefer_device()
-        } else {
-            color.color_space(ser)
-        }
     }
 
     fn ensure_root_scope(&mut self) {
@@ -400,20 +252,6 @@ impl ContentBuilder {
         match &mut self.bbox {
             Some(current) => current.expand(&bbox),
             None => self.bbox = Some(bbox),
-        }
-    }
-
-    fn set_fill_opacity(&mut self, alpha: NormalizedF32) {
-        if alpha.get() != 1.0 {
-            self.graphics_states
-                .combine(&ExtGState::new().non_stroking_alpha(alpha));
-        }
-    }
-
-    fn set_stroke_opacity(&mut self, alpha: NormalizedF32) {
-        if alpha.get() != 1.0 {
-            self.graphics_states
-                .combine(&ExtGState::new().stroking_alpha(alpha));
         }
     }
 
@@ -601,26 +439,6 @@ impl ContentBuilder {
         );
     }
 
-    fn set_fast_rgb_fill(&mut self, color: rgb::Color, ser: &mut Serializer) {
-        if self.fast.fill_rgb == Some(color) {
-            return;
-        }
-        if ser.settings.no_device_cs {
-            if !self.fast.fill_cs_emitted {
-                let space = self.content_color_space(ser, rgb::color_space(true));
-                if let ContentColorSpace::Named(name) = space {
-                    self.content.set_fill_color_space(Name(name.as_bytes()));
-                }
-                self.fast.fill_cs_emitted = true;
-            }
-            self.content.set_fill_color(color.to_pdf_color());
-        } else {
-            let [r, g, b] = color.to_pdf_color();
-            self.content.set_fill_rgb(r, g, b);
-        }
-        self.fast.fill_rgb = Some(color);
-    }
-
     pub(crate) fn push_clip_path(&mut self, path: &BezPath, rule: FillRule) {
         self.flush_fast_state();
         self.content_save_state();
@@ -736,127 +554,6 @@ impl ContentBuilder {
         );
     }
 
-    fn content_color_space(
-        &mut self,
-        ser: &mut Serializer,
-        space: ColorSpace,
-    ) -> ContentColorSpace {
-        match ser.register_color_space(space) {
-            MaybeDeviceColorSpace::ColorSpace(object) => {
-                ContentColorSpace::Named(self.resources.register(ResourceKind::ColorSpace, object))
-            }
-            MaybeDeviceColorSpace::DeviceGray
-            | MaybeDeviceColorSpace::DeviceRgb
-            | MaybeDeviceColorSpace::DeviceCmyk => ContentColorSpace::Device,
-        }
-    }
-
-    fn set_solid(&mut self, target: Target, space: ContentColorSpace, color: &Color) {
-        set_solid_color(&mut self.content, target, &space, color);
-    }
-
-    fn set_pattern(&mut self, target: Target, name: &str) {
-        match target {
-            Target::Fill => {
-                self.content
-                    .set_fill_color_space(ColorSpaceOperand::Pattern);
-                self.content.set_fill_pattern([], Name(name.as_bytes()));
-            }
-            Target::Stroke => {
-                self.content
-                    .set_stroke_color_space(ColorSpaceOperand::Pattern);
-                self.content.set_stroke_pattern([], Name(name.as_bytes()));
-            }
-        }
-    }
-
-    /// Sets the colour, gradient or pattern that paints.
-    fn set_paint(
-        &mut self,
-        target: Target,
-        bounds: Bounds,
-        paint: &Paint,
-        opacity: NormalizedF32,
-        ser: &mut Serializer,
-    ) {
-        let (properties, transform) = match &paint.0 {
-            InnerPaint::Color(color) => {
-                let space = self.get_color_space(ser, color);
-                let space = self.content_color_space(ser, space);
-                self.set_solid(target, space, color);
-                return;
-            }
-            InnerPaint::LinearGradient(gradient) => gradient.gradient_properties(bounds),
-            InnerPaint::RadialGradient(gradient) => gradient.gradient_properties(),
-            InnerPaint::SweepGradient(gradient) => gradient.gradient_properties(bounds),
-            InnerPaint::ConicGradient(gradient) => gradient.gradient_properties(bounds),
-            InnerPaint::Pattern(pattern) => {
-                let transform = Matrix::from_affine(pattern.transform)
-                    .post_concat(self.cur_transform_with_root());
-                let tiling = TilingPattern::new(
-                    pattern.stream.clone(),
-                    transform,
-                    opacity,
-                    pattern.width,
-                    pattern.height,
-                    ser,
-                );
-                let object = ser.register(tiling);
-                let name = self.resources.register(ResourceKind::Pattern, object);
-                self.set_pattern(target, &name);
-                return;
-            }
-        };
-        if let Some((color, opacity)) = properties.single_stop_color() {
-            // A gradient with one stop is a solid colour.
-            self.set_fill_opacity(opacity);
-            let space = self.get_color_space(ser, color);
-            let space = self.content_color_space(ser, space);
-            self.set_solid(target, space, color);
-            return;
-        }
-        let mask = Mask::from_shading(properties.clone(), transform, bounds, ser);
-        let pattern = ShadingPattern::new(
-            properties,
-            self.cur_transform_with_root().pre_concat(transform),
-        );
-        let object = ser.register(pattern);
-        let name = self.resources.register(ResourceKind::Pattern, object);
-        if let Some(mask) = mask {
-            let state = ExtGState::new().mask(ser.register(mask));
-            self.uses_mask = true;
-            let object = state.register(ser);
-            let state_name = self.resources.register(ResourceKind::ExtGState, object);
-            self.content.set_parameters(Name(state_name.as_bytes()));
-        }
-        self.set_pattern(target, &name);
-    }
-
-    fn set_fill_properties(&mut self, bounds: Bounds, fill: &Fill, ser: &mut Serializer) {
-        self.set_paint(Target::Fill, bounds, &fill.paint, fill.opacity, ser);
-    }
-
-    fn set_stroke_properties(&mut self, bounds: Bounds, stroke: &Stroke, ser: &mut Serializer) {
-        self.set_paint(Target::Stroke, bounds, &stroke.paint, stroke.opacity, ser);
-        // Only values that differ from the PDF defaults are written.
-        if stroke.width != 1.0 {
-            self.content.set_line_width(stroke.width);
-        }
-        if stroke.miter_limit != 10.0 {
-            self.content.set_miter_limit(stroke.miter_limit);
-        }
-        if stroke.line_cap != LineCap::Butt {
-            self.content.set_line_cap(stroke.line_cap.to_pdf());
-        }
-        if stroke.line_join != LineJoin::Miter {
-            self.content.set_line_join(stroke.line_join.to_pdf());
-        }
-        if let Some(dash) = &stroke.dash {
-            self.content
-                .set_dash_pattern(dash.array.iter().copied(), dash.offset);
-        }
-    }
-
     /// Writes the path construction operators. PDF has no quadratic curves, so they are
     /// raised to cubic ones.
     fn write_segments(&mut self, segs: &[Seg]) {
@@ -894,88 +591,5 @@ impl ContentBuilder {
                 }
             }
         }
-    }
-}
-
-/// Sets the colour of fills or strokes in a colour space.
-fn set_solid_color(
-    content: &mut Content,
-    target: Target,
-    space: &ContentColorSpace,
-    color: &Color,
-) {
-    let fill = target == Target::Fill;
-    match space {
-        ContentColorSpace::Device => match color {
-            Color::Rgb(color) => {
-                let [r, g, b] = color.to_pdf_color();
-                if fill {
-                    content.set_fill_rgb(r, g, b);
-                } else {
-                    content.set_stroke_rgb(r, g, b);
-                }
-            }
-            Color::Luma(color) => {
-                if fill {
-                    content.set_fill_gray(color.to_pdf_color());
-                } else {
-                    content.set_stroke_gray(color.to_pdf_color());
-                }
-            }
-        },
-        ContentColorSpace::Named(name) => {
-            if fill {
-                content.set_fill_color_space(Name(name.as_bytes()));
-                content.set_fill_color(color.pdf_components());
-            } else {
-                content.set_stroke_color_space(Name(name.as_bytes()));
-                content.set_stroke_color(color.pdf_components());
-            }
-        }
-    }
-}
-
-/// Sets the fill colour of a content stream that no `ContentBuilder` builds.
-pub(crate) fn write_fill_color(
-    content: &mut Content,
-    ser: &mut Serializer,
-    resources: &mut ResourceDictionaryBuilder,
-    space: ColorSpace,
-    color: &Color,
-) {
-    let space = match ser.register_color_space(space) {
-        MaybeDeviceColorSpace::ColorSpace(object) => {
-            ContentColorSpace::Named(resources.register(ResourceKind::ColorSpace, object))
-        }
-        MaybeDeviceColorSpace::DeviceGray
-        | MaybeDeviceColorSpace::DeviceRgb
-        | MaybeDeviceColorSpace::DeviceCmyk => ContentColorSpace::Device,
-    };
-    set_solid_color(content, Target::Fill, &space, color);
-}
-
-fn map_segment(seg: Seg, transform: Matrix) -> Seg {
-    let map = |x, y| transform.map(x, y);
-    match seg {
-        Seg::Move(x, y) => {
-            let (x, y) = map(x, y);
-            Seg::Move(x, y)
-        }
-        Seg::Line(x, y) => {
-            let (x, y) = map(x, y);
-            Seg::Line(x, y)
-        }
-        Seg::Quad(a, b, c, d) => {
-            let (a, b) = map(a, b);
-            let (c, d) = map(c, d);
-            Seg::Quad(a, b, c, d)
-        }
-        Seg::Cubic(a, b, c, d, e, f) => {
-            let (a, b) = map(a, b);
-            let (c, d) = map(c, d);
-            let (e, f) = map(e, f);
-            Seg::Cubic(a, b, c, d, e, f)
-        }
-        Seg::Close => Seg::Close,
     }
 }

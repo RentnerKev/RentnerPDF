@@ -23,10 +23,10 @@ import { runScenario } from './intellisense/run.ts'
 import type {
     ScenarioProject,
     ScenarioReport,
-} from './intellisense/Types/intellisense.ts'
+} from './intellisense/Types/intellisense.types.ts'
 
 const fixture = fileURLToPath(
-    new URL('../../.github/fixtures/tanstack-start/', import.meta.url),
+    new URL('../../tests/e2e/fixtures/tanstack-start/', import.meta.url),
 )
 const {
     mode: which,
@@ -43,7 +43,7 @@ const reports: ScenarioReport[] = []
 try {
     await createPdfPackage(tempRoot)
     const serverBin = await installLanguageServer(tempRoot)
-    const scenario = async (create: () => Promise<ScenarioProject>) => {
+    async function scenario(create: () => Promise<ScenarioProject>) {
         const started = performance.now()
         const project = await create()
         reports.push(

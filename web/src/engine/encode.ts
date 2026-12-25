@@ -23,7 +23,7 @@ import type {
     PageVariantInput,
     TableColumnInput,
     TableNodeInput,
-} from '../ir/Types/input.ts'
+} from '../ir/Types/input.types.ts'
 import { IR_VERSION } from '../ir/version.ts'
 import {
     Assets,
@@ -35,7 +35,7 @@ import {
 import { utf8Encoder } from './bytes.ts'
 import { ColumnarChannel, type DataColumn, encodeDataTable } from './channel.ts'
 import { engineError } from './errors.ts'
-import type { EncodedDocument } from './Types/backend.ts'
+import type { EncodedDocument } from './Types/backend.types.ts'
 
 const regionSlots = ['header', 'footer'] as const
 

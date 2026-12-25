@@ -4,15 +4,14 @@
 //! rasterized once per quarter-pixel phase and its coverage is composited at
 //! every later occurrence, instead of scan-converting every glyph again.
 
+use super::blend::{paint_pixel, paint_row};
+use super::clip::active_clip;
+use super::{Canvas, MAX_CACHED_GLYPHS, MAX_LAYER_BYTES};
 use crate::geometry::{Affine, Vec2};
 use crate::hash::FxHashMap;
 use crate::interpreter::font::OutlineGlyph;
 use crate::interpreter::{BlendMode, FillRule};
-use crate::viewer::Error;
-use crate::viewer::raster;
-
-use super::blend::{paint_pixel, paint_row};
-use super::{Canvas, MAX_CACHED_GLYPHS, MAX_LAYER_BYTES, active_clip};
+use crate::viewer::{Error, raster};
 
 /// Sub-pixel phases per axis. Glyphs move by at most an eighth of a pixel.
 const PHASES: f64 = 4.0;
@@ -341,46 +340,4 @@ impl Canvas<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn style(font: usize) -> StyleKey {
-        StyleKey {
-            font: font as u128,
-            linear: [0; 4],
-            even_odd: false,
-        }
-    }
-
-    #[test]
-    fn a_page_takes_a_limited_number_of_glyphs() {
-        let mut masks = GlyphMasks::default();
-        for index in 0..MAX_PAGE_GLYPHS {
-            assert_eq!(masks.style(style(index)), Some(index as u32));
-            assert!(masks.admit());
-        }
-        assert!(!masks.admit());
-        assert_eq!(masks.style(style(MAX_PAGE_GLYPHS)), None);
-        assert_eq!(masks.style(style(7)), Some(7));
-        assert_eq!(masks.styles.len(), MAX_PAGE_GLYPHS);
-
-        // The next page starts over instead of keeping them.
-        let mut next = masks.next_page();
-        assert!(next.styles.is_empty());
-        assert_eq!(next.style(style(7)), Some(0));
-        assert!(next.admit());
-    }
-
-    #[test]
-    fn styles_count_toward_the_memory_of_the_next_page() {
-        let mut masks = GlyphMasks::default();
-        let kept = MAX_MASK_BYTES / size_of::<(StyleKey, u32)>();
-        for index in 0..kept {
-            masks.style(style(index));
-        }
-        let mut masks = masks.next_page();
-        assert_eq!(masks.styles.len(), kept);
-        masks.style(style(kept));
-        assert!(masks.next_page().styles.is_empty());
-    }
-}
+mod tests;

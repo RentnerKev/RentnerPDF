@@ -1,27 +1,27 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { LibraryId } from '../adapters/Types/adapter.ts'
+import type { LibraryId } from '../adapters/Types/adapter.types.ts'
 import { combineGates, runGate } from '../lib/gate.ts'
 import { isConcurrencyPoint } from '../lib/results.ts'
 import type { RunArgs } from '../lib/run-args.ts'
-import type { ConcurrencyJob } from '../measure/Types/job.ts'
+import type { ConcurrencyJob } from '../measure/Types/job.types.ts'
 import type {
     ConcurrencyPoint,
     GateResult,
     RunRecord,
     Runtime,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import { invoiceScenario } from '../scenarios/invoice.ts'
 import { concurrencyScenario } from '../scenarios/load.ts'
 import { runJobPoint } from './job-point.ts'
 import { childScripts, outDir } from './paths.ts'
 
 /** S9: every concurrency level in a fresh process; its first PDF passes the gate. */
-export const measureConcurrency = async (
+export async function measureConcurrency(
     library: LibraryId,
     runtime: Runtime,
     args: RunArgs,
-): Promise<RunRecord> => {
+): Promise<RunRecord> {
     const base = { library, scenario: concurrencyScenario.id, runtime }
     const plan = args.quick
         ? concurrencyScenario.quick

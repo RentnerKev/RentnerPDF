@@ -1,6 +1,10 @@
 // The browser's canvas API as far as the preview uses it. It draws nothing:
 // it records which fills, strokes and images reached a canvas.
-import type { Canvas, Context, MatrixInit } from '../../preview/Types/canvas.ts'
+import type {
+    Canvas,
+    Context,
+    MatrixInit,
+} from '../../preview/Types/canvas.types.ts'
 
 export class FakePath {
     readonly calls: string[] = []
@@ -88,7 +92,9 @@ export class FakeCanvas {
     }
 }
 
-export const canvas = (): FakeCanvas & Canvas => new FakeCanvas()
+export function canvas(): FakeCanvas & Canvas {
+    return new FakeCanvas()
+}
 
 /** Every bitmap decoded so far. */
 export const bitmaps: { width: number; height: number; size: number }[] = []

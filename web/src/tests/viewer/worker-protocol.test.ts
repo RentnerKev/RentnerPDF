@@ -8,8 +8,8 @@ import type {
     ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
-} from '../../viewer/Types/protocol.ts'
-import type { PdfPageFrame } from '../../viewer/Types/viewer.ts'
+} from '../../viewer/Types/protocol.types.ts'
+import type { PdfPageFrame } from '../../viewer/Types/viewer.types.ts'
 import { fixture, notoSans } from '../fixtures.ts'
 import { imageFile, jbig2Dots, maskFile, shownImages } from './image-file.ts'
 
@@ -70,10 +70,11 @@ let answered = Promise.withResolvers<ViewerResponse>()
 
 // The client hands the compiled modules to the worker; without them the
 // worker looks for the files next to its bundle.
-const compiled = (name: string): WebAssembly.Module =>
-    new WebAssembly.Module(
+function compiled(name: string): WebAssembly.Module {
+    return new WebAssembly.Module(
         readFileSync(new URL(`../../wasm/pkg/${name}`, import.meta.url)),
     )
+}
 let pdfModule: WebAssembly.Module
 let layoutModule: WebAssembly.Module
 
@@ -106,7 +107,7 @@ afterAll(() => {
     Object.assign(scope, original)
 })
 
-const send = async (data: ViewerRequest): Promise<ViewerResponse> => {
+async function send(data: ViewerRequest): Promise<ViewerResponse> {
     answered = Promise.withResolvers()
     deliver({ data })
     const reply = await answered.promise
@@ -115,56 +116,67 @@ const send = async (data: ViewerRequest): Promise<ViewerResponse> => {
     return reply
 }
 
-const openFile = (
+function openFile(
     bytes: Uint8Array,
     options: Partial<Extract<ViewerRequest, { type: 'open' }>> = {},
-) =>
-    send({
+) {
+    return send({
         type: 'open',
         source: { pdf: new Blob([new Uint8Array(bytes)]) },
         cachedModule: pdfModule,
         returnModule: true,
         ...options,
     })
+}
 
 const form = new Blob([new Uint8Array(fixture('pdf/viewer-form.pdf'))])
 
-const fill = (values: Record<string, string>) =>
-    send({ type: 'fill', pdf: form, values })
+function fill(values: Record<string, string>) {
+    return send({ type: 'fill', pdf: form, values })
+}
 
-const failure = (message: string, code?: string) => ({
-    type: 'failed',
-    error: code === undefined ? { message } : { rentnerpdf: { code, message } },
-})
+function failure(message: string, code?: string) {
+    return {
+        type: 'failed',
+        error:
+            code === undefined
+                ? { message }
+                : { rentnerpdf: { code, message } },
+    }
+}
 
 const encoder = new TextEncoder()
-const layout = (
+function layout(
     changes: Partial<ViewerLayoutInput> = {},
     ...lines: string[]
-): ViewerLayoutInput => ({
-    ir: new Blob([
-        encoder.encode(
-            JSON.stringify({
-                v: 1,
-                pages: lines.map((text) => ({
-                    size: { width: 200, height: 100 },
-                    children: [{ t: 'text', text }],
-                })),
-            }),
-        ),
-    ]),
-    assets: [],
-    fonts: [new Blob([new Uint8Array(notoSans)])],
-    hasDefaultFonts: false,
-    fontFallback: [],
-    ...changes,
-})
+): ViewerLayoutInput {
+    return {
+        ir: new Blob([
+            encoder.encode(
+                JSON.stringify({
+                    v: 1,
+                    pages: lines.map((text) => ({
+                        size: { width: 200, height: 100 },
+                        children: [{ t: 'text', text }],
+                    })),
+                }),
+            ),
+        ]),
+        assets: [],
+        fonts: [new Blob([new Uint8Array(notoSans)])],
+        hasDefaultFonts: false,
+        fontFallback: [],
+        ...changes,
+    }
+}
 
-const isOpaque = (pixels: Uint8ClampedArray) =>
-    pixels.every((value, index) => index % 4 !== 3 || value === 255)
+function isOpaque(pixels: Uint8ClampedArray) {
+    return pixels.every((value, index) => index % 4 !== 3 || value === 255)
+}
 
-const draw = (scale: number, kind?: PdfPageKind) =>
-    send({ type: 'render', index: 0, scale, kind })
+function draw(scale: number, kind?: PdfPageKind) {
+    return send({ type: 'render', index: 0, scale, kind })
+}
 
 function pixelsOf(reply: ViewerResponse): PdfPageFrame {
     if (reply.type !== 'rendered' || 'bitmap' in reply.frame)
@@ -172,12 +184,13 @@ function pixelsOf(reply: ViewerResponse): PdfPageFrame {
     return reply.frame
 }
 
-const openLayout = async (changes: Partial<ViewerLayoutInput>) =>
-    send({
+async function openLayout(changes: Partial<ViewerLayoutInput>) {
+    return send({
         type: 'open',
         cachedModule: layoutModule,
         source: { layout: layout(changes, 'Text') },
     })
+}
 
 describe('viewer worker messages', () => {
     test('a request before a document is opened fails', async () => {
@@ -395,19 +408,25 @@ describe('viewer worker messages', () => {
     })
 })
 
-const fileName = (url: unknown) => String(url).split('/').pop()!
+function fileName(url: unknown) {
+    return String(url).split('/').pop()!
+}
 /**
  * Opens a document without an engine from the page, which keeps the one the
  * worker compiles where it may compile WebAssembly itself.
  */
-const openOwn = async (
+async function openOwn(
     source: ViewerRequest & { type: 'open' },
     returnModule = true,
-) => send({ ...source, cachedModule: undefined, returnModule })
-const pdfFile = (path: string): ViewerRequest & { type: 'open' } => ({
-    type: 'open',
-    source: { pdf: new Blob([new Uint8Array(fixture(path))]) },
-})
+) {
+    return send({ ...source, cachedModule: undefined, returnModule })
+}
+function pdfFile(path: string): ViewerRequest & { type: 'open' } {
+    return {
+        type: 'open',
+        source: { pdf: new Blob([new Uint8Array(fixture(path))]) },
+    }
+}
 
 describe('the files next to the worker', () => {
     // The worker is bundled into `wasm/pkg`, so its source looks for the
@@ -416,7 +435,7 @@ describe('the files next to the worker', () => {
     const { readFile } = promises
     let isOffline = false
     const folder = new URL('../../', import.meta.url)
-    const available = (path: string) => {
+    function available(path: string) {
         if (isOffline) throw new Error(`offline: ${path}`)
         return new URL(path, folder)
     }
@@ -435,7 +454,7 @@ describe('the files next to the worker', () => {
     const defaultLayout = {
         layout: layout({ fonts: [], hasDefaultFonts: true }, 'Text'),
     }
-    const offline = async (run: () => Promise<void>) => {
+    async function offline(run: () => Promise<void>) {
         isOffline = true
         try {
             await run()
@@ -628,7 +647,7 @@ describe('the files next to the worker', () => {
         const pdf = await PDF.load(fixture('pdf/letterhead.pdf'))
         pdf.setProtection({ userPassword: 'geheim' })
         const locked = await pdf.save()
-        const open = async (options: Parameters<typeof openFile>[1]) => {
+        async function open(options: Parameters<typeof openFile>[1]) {
             const reply = await openFile(locked, {
                 password: 'geheim',
                 ...options,

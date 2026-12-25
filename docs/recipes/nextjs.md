@@ -1,6 +1,6 @@
 # Next.js
 
-CI uses Next.js 16.5.0 (Turbopack) and React 19.3.1 in the [Next.js fixture](../../.github/fixtures/nextjs). It runs the standalone server away from the project and renders an App Router route and a Pages Router API route on the native and WebAssembly engines. The [example app](../../examples/nextjs/README.md) with the PDF viewer and the live preview runs in Chromium and Firefox with the same packages. `next dev` was checked locally on Windows with Next.js 16.5.0.
+CI uses Next.js 16.5.0 (Turbopack) and React 19.3.1 in the [Next.js fixture](../../tests/e2e/fixtures/nextjs). It runs the standalone server away from the project and renders an App Router route and a Pages Router API route on the native and WebAssembly engines. The [example app](../../examples/nextjs/README.md) with the PDF viewer and the live preview runs in Chromium and Firefox with the same packages. `next dev` was checked locally on Windows with Next.js 16.5.0.
 
 ## Install and configuration
 
@@ -127,8 +127,9 @@ const previewBody = z.object({ draft: invoiceDraft, request: z.string() })
 
 // One engine per server process, shared by all requests.
 let engine: Promise<Engine> | undefined
-const pdfEngine = (): Promise<Engine> =>
-    (engine ??= createEngine({ limits: { maxPages: 50 } }))
+function pdfEngine(): Promise<Engine> {
+    return (engine ??= createEngine({ limits: { maxPages: 50 } }))
+}
 
 // In your app, check the session and limit the rate of requests here.
 export async function POST(httpRequest: Request): Promise<Response> {
@@ -152,20 +153,21 @@ The client asks it for the pages:
 <!-- snippet: examples/nextjs/src/pdf/render-on-server.ts -->
 
 ```ts
-import type { PreviewRender } from '@rentnerkev/pdf/react'
+import type { PreviewRenderOptions } from '@rentnerkev/pdf/react'
 import type { InvoiceDraft } from './invoice-draft'
 
 /** The preview route lays out the pages. The browser loads no WebAssembly. */
-export const renderOnServer: PreviewRender<InvoiceDraft> = (
-    draft,
-    { request, signal },
-) =>
-    fetch('/api/invoice-preview', {
+export function renderOnServer(
+    draft: InvoiceDraft,
+    { request, signal }: PreviewRenderOptions,
+) {
+    return fetch('/api/invoice-preview', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ draft, request }),
         signal,
     })
+}
 ```
 
 A client component (`'use client'`) shows them with `<PdfPreview input={draft} render={renderOnServer} toolbar />`. The server renders its `fallback`. The download in the toolbar gets the PDF from the same route, so both use `invoiceDocument()`.
@@ -180,25 +182,28 @@ The same component can render with the WebAssembly engine in a Web Worker:
 
 ```ts
 import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
-import type { PreviewRender } from '@rentnerkev/pdf/react'
+import type { PreviewRenderOptions } from '@rentnerkev/pdf/react'
 import { invoiceDocument } from './invoice-document'
 import type { InvoiceDraft } from './invoice-draft'
 
 // One engine per browser tab, started by the first render. Next.js serves
 // the worker, the WebAssembly and the default fonts with the app.
 let engine: Promise<WorkerEngine> | undefined
-const pdfEngine = (): Promise<WorkerEngine> =>
-    (engine ??= createWorkerEngine({
+function pdfEngine(): Promise<WorkerEngine> {
+    return (engine ??= createWorkerEngine({
         worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
             type: 'module',
         }),
     }))
+}
 
 /** A Web Worker lays out the pages. The draft never leaves the browser. */
-export const renderInBrowser: PreviewRender<InvoiceDraft> = async (
-    draft,
-    options,
-) => (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
+export async function renderInBrowser(
+    draft: InvoiceDraft,
+    options: PreviewRenderOptions,
+) {
+    return (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
+}
 ```
 
 The worker, `pdf.worker.ts`:

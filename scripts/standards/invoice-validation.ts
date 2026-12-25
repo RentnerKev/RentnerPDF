@@ -20,6 +20,7 @@ import {
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import type { XmlInvoiceFinding } from '../../web/src/index.ts'
 import {
     type CaseSnapshot,
     caseSnapshots,
@@ -48,8 +49,9 @@ import {
  */
 const deviations: readonly RegExp[] = [/^UBL-CR-\d+$/, /^CII-SR-\d+$/]
 
-const isDeviation = (rule: string) =>
-    deviations.some((pattern) => pattern.test(rule))
+function isDeviation(rule: string) {
+    return deviations.some((pattern) => pattern.test(rule))
+}
 
 /**
  * The findings of a KoSIT report by severity; information is left out. A
@@ -129,22 +131,26 @@ export function kositAssessment(
         throw new Error(
             `KoSIT chose the scenario ${scenario.trim()} for ${name}`,
         )
-    const verdict = /<rep:assessment>\s*<rep:(accept|reject)\b/.exec(
+    const assessed = /<rep:assessment>\s*<rep:(accept|reject)\b/.exec(
         report,
     )?.[1]
-    if (verdict === undefined)
+    if (assessed === undefined)
         throw new Error(`KoSIT assessed nothing for ${name}`)
     const findings = kositFindings(report)
-    const accepted = verdict === 'accept'
+    const accepted = assessed === 'accept'
     if (accepted !== (findings.errors.length === 0))
         throw new Error(
-            `KoSIT's verdict on ${name} (${verdict}) does not follow from its errors [${findings.errors.join(', ')}]`,
+            `KoSIT's verdict on ${name} (${assessed}) does not follow from its errors [${findings.errors.join(', ')}]`,
         )
     return { accepted, findings }
 }
 
-const sameRules = (left: readonly string[], right: readonly string[]) =>
-    left.length === right.length && left.every((rule, i) => rule === right[i])
+function sameRules(left: readonly string[], right: readonly string[]) {
+    return (
+        left.length === right.length &&
+        left.every((rule, i) => rule === right[i])
+    )
+}
 
 /** The findings without the deliberate deviations, which are warnings. */
 function comparable(findings: ExpectedFindings): ExpectedFindings {
@@ -210,7 +216,7 @@ function validateWithKosit(
     snapshots: readonly CaseSnapshot[],
 ): Map<string, KositAssessment> {
     const directory = tools ?? defaultToolsDirectory
-    const installed = (tool: Tool): string => {
+    function installed(tool: Tool): string {
         const path = verifiedTool(tool, directory)
         if (path === undefined)
             throw new Error(
@@ -268,6 +274,20 @@ function validateWithKosit(
     )
 }
 
+/** The rules of the findings with a severity, each once. */
+function brokenRules(
+    findings: readonly XmlInvoiceFinding[],
+    severity: XmlInvoiceFinding['severity'],
+): string[] {
+    return [
+        ...new Set(
+            findings
+                .filter((finding) => finding.severity === severity)
+                .map(({ rule }) => (rule.startsWith('XSD-') ? 'XSD' : rule)),
+        ),
+    ].toSorted()
+}
+
 /** RentnerPDF's verdict and findings for each case, by case name. */
 async function validateWithRentnerPdf(
     snapshots: readonly CaseSnapshot[],
@@ -281,27 +301,20 @@ async function validateWithRentnerPdf(
             throw new Error(
                 `${invoiceCase.name}: RentnerPDF did not check the invoice (${validation.status})`,
             )
-        const rules = (severity: 'error' | 'warning') =>
-            [
-                ...new Set(
-                    validation.findings
-                        .filter((finding) => finding.severity === severity)
-                        .map((finding) =>
-                            finding.rule.startsWith('XSD-')
-                                ? 'XSD'
-                                : finding.rule,
-                        ),
-                ),
-            ].toSorted()
         results.set(invoiceCase.name, {
             valid: validation.status === 'valid',
-            findings: { errors: rules('error'), warnings: rules('warning') },
+            findings: {
+                errors: brokenRules(validation.findings, 'error'),
+                warnings: brokenRules(validation.findings, 'warning'),
+            },
         })
     }
     return results
 }
 
-const verdict = (valid: boolean) => (valid ? 'valid' : 'invalid')
+function verdict(valid: boolean) {
+    return valid ? 'valid' : 'invalid'
+}
 
 /**
  * Differences in the verdicts on a case: KoSIT's against the recorded

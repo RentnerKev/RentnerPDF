@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { libraries } from '../../adapters/index.ts'
-import type { LibraryId } from '../../adapters/Types/adapter.ts'
+import type { LibraryId } from '../../adapters/Types/adapter.types.ts'
 import { loadAssets } from '../../lib/assets.ts'
 import { scenarios } from '../../scenarios/index.ts'
 

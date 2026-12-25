@@ -3,7 +3,7 @@
 // and the corpus fonts (fixtures/fonts/corpus.json) they register.
 import { readFileSync } from 'node:fs'
 import { type ThemeInput, themeFromCss } from '../../index.ts'
-import type { CorpusFontsFile, CorpusThemeFile } from './Types/corpus.ts'
+import type { CorpusFontsFile, CorpusThemeFile } from './Types/corpus.types.ts'
 
 const fixtures = new URL('../../../../fixtures/', import.meta.url)
 

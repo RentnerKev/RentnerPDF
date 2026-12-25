@@ -12,7 +12,7 @@ import type {
     RentnerPdfViteOptions,
     RentnerPdfVitePlugin,
     ResolveContextLike,
-} from './Types/plugin.ts'
+} from './Types/plugin.types.ts'
 
 /** Entry points that read files; never part of a client bundle. */
 const serverEntries = new Set(['@rentnerkev/pdf/node', '@rentnerkev/pdf/ai'])
@@ -29,7 +29,7 @@ export const NITRO_TRACE_DEPS = Object.freeze([
     'react-dom',
 ])
 
-const installed = (require: NodeJS.Require, name: string): boolean => {
+function installed(require: NodeJS.Require, name: string): boolean {
     try {
         require.resolve(`${name}/package.json`)
         return true
@@ -59,18 +59,22 @@ function addNitroTraceDeps({ options }: NitroLike): void {
 }
 
 /** The build error for a file-reading entry in a client bundle. */
-const serverEntryMessage = (
+function serverEntryMessage(
     source: string,
     importer: string | undefined,
-): string =>
-    `${importer ?? 'A module'} imports ${source} into a client bundle. RentnerPDF renders on the server: import it from server functions, server routes or other server-only modules. Type-only imports (\`import type\`) are fine.`
+): string {
+    return `${importer ?? 'A module'} imports ${source} into a client bundle. RentnerPDF renders on the server: import it from server functions, server routes or other server-only modules. Type-only imports (\`import type\`) are fine.`
+}
 
 /** Whether a hook runs for the client: by environment, else by the build flag. */
-const isClient = (
+function isClient(
     environment: EnvironmentLike | undefined,
     ssr: boolean,
-): boolean =>
-    environment === undefined ? !ssr : environment.config.consumer === 'client'
+): boolean {
+    return environment === undefined
+        ? !ssr
+        : environment.config.consumer === 'client'
+}
 
 /**
  * The optional Vite plugin (D-23). In Nitro builds (TanStack Start, Nitro

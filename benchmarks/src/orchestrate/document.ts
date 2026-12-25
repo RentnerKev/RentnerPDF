@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { LibraryId } from '../adapters/Types/adapter.ts'
+import type { LibraryId } from '../adapters/Types/adapter.types.ts'
 import { childArgv } from '../lib/child-args.ts'
 import { runChild } from '../lib/child-process.ts'
 import { runGate } from '../lib/gate.ts'
@@ -11,9 +11,9 @@ import type {
     RunRecord,
     Runtime,
     TimeSummary,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import { scenarios } from '../scenarios/index.ts'
-import type { DocumentScenarioId } from '../scenarios/Types/scenario.ts'
+import type { DocumentScenarioId } from '../scenarios/Types/scenario.types.ts'
 import {
     childScripts,
     childTimeoutMs,
@@ -22,12 +22,12 @@ import {
     outDir,
 } from './paths.ts'
 
-const coldStart = async (
+async function coldStart(
     runtime: Runtime,
     args: string[],
     runs: number,
     timeoutMs: number,
-): Promise<TimeSummary> => {
+): Promise<TimeSummary> {
     // One discarded run warms the OS file cache, as hyperfine's --warmup does.
     const durations: number[] = []
     for (let index = 0; index <= runs; index += 1) {
@@ -49,12 +49,12 @@ const coldStart = async (
  * A document scenario: a warm process (mitata samples, batch, memory), the
  * correctness gate on its first PDF, then cold starts in fresh processes.
  */
-export const measureDocument = async (
+export async function measureDocument(
     library: LibraryId,
     scenario: DocumentScenarioId,
     runtime: Runtime,
     args: RunArgs,
-): Promise<RunRecord> => {
+): Promise<RunRecord> {
     const base = { library, scenario, runtime }
     const out = join(outDir, `${library}-${scenario}-${runtime}.pdf`)
     const { sampling, timeLimitMs } = scenarios[scenario]

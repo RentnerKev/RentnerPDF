@@ -15,9 +15,9 @@ import {
     invoiceWasmFiles,
     viewerWasmFiles,
     wasmFiles,
-} from '../../.github/scripts/release/packages.ts'
+} from '../package-targets.ts'
 import { compileCss } from './tailwind.ts'
-import type { PlaygroundBuildOptions } from './Types/playground.ts'
+import type { PlaygroundBuildOptions } from './Types/playground.types.ts'
 
 // Builds the playground into one static directory:
 //
@@ -75,12 +75,13 @@ const packageSource: BunPlugin = {
 /** The default output directory (git-ignored). */
 export const defaultOutDir = resolve(playground, 'dist')
 
-const failed = (step: string, logs: readonly unknown[]): Error =>
-    new Error(
+function failed(step: string, logs: readonly unknown[]): Error {
+    return new Error(
         `Playground build failed (${step}):\n${logs.map(String).join('\n')}`,
     )
+}
 
-const sourceFiles = async (directory: string): Promise<string[]> => {
+async function sourceFiles(directory: string): Promise<string[]> {
     const entries = await readdir(directory, {
         recursive: true,
         withFileTypes: true,
@@ -175,7 +176,7 @@ export async function buildPlayground({
     const out = resolve(outDir)
     await rm(out, { recursive: true, force: true })
     await mkdir(out, { recursive: true })
-    const buildCss = async () => {
+    async function buildCss() {
         const sources = await Promise.all(
             [
                 ...(await sourceFiles(resolve(playground, 'src'))),

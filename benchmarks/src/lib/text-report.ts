@@ -1,4 +1,7 @@
-import type { ReportChapter, ReportData } from '../scenarios/Types/report.ts'
+import type {
+    ReportChapter,
+    ReportData,
+} from '../scenarios/Types/report.types.ts'
 import { random } from './random.ts'
 
 // Deterministic placeholder text for S3: the same seed always yields the same
@@ -76,20 +79,26 @@ interface TextReportShape {
 }
 
 /** The S3 footer: "Page 3 of 100", right-aligned in every library. */
-export const reportPageLabel = (page: number, total: number): string =>
-    `Page ${page} of ${total}`
+export function reportPageLabel(page: number, total: number): string {
+    return `Page ${page} of ${total}`
+}
 
-export const textReport = (shape: TextReportShape): ReportData => {
+export function textReport(shape: TextReportShape): ReportData {
     const next = random(shape.seed)
-    const pick = <T>(values: readonly T[]): T =>
-        values[Math.floor(next() * values.length)] as T
-    const sentence = (): string => {
+    function pick<T>(values: readonly T[]): T {
+        return values[Math.floor(next() * values.length)] as T
+    }
+    function sentence(): string {
         const length = 9 + Math.floor(next() * 8)
         const text = Array.from({ length }, () => pick(words)).join(' ')
         return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
     }
-    const paragraph = (): string =>
-        Array.from({ length: shape.sentencesPerParagraph }, sentence).join(' ')
+    function paragraph(): string {
+        return Array.from(
+            { length: shape.sentencesPerParagraph },
+            sentence,
+        ).join(' ')
+    }
     const chapters: ReportChapter[] = Array.from(
         { length: shape.chapters },
         (_, chapter) => ({
@@ -111,8 +120,8 @@ export const textReport = (shape: TextReportShape): ReportData => {
 }
 
 /** Every printed string of a report, in reading order. */
-export const reportStrings = (report: ReportData): string[] =>
-    report.chapters.flatMap((chapter) => [
+export function reportStrings(report: ReportData): string[] {
+    return report.chapters.flatMap((chapter) => [
         chapter.title,
         chapter.intro,
         ...chapter.sections.flatMap((section) => [
@@ -120,3 +129,4 @@ export const reportStrings = (report: ReportData): string[] =>
             ...section.paragraphs,
         ]),
     ])
+}

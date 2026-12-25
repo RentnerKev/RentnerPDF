@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react'
-import { downloadBlob } from '../../../viewer-files.ts'
+import { downloadBlob } from '../../PdfViewer/viewer-files.ts'
 import { attachmentBytes, savedFile } from '../invoice-attachment.ts'
 import type {
     InvoiceAttachmentFile,
     InvoiceAttachmentLogicResult,
     InvoiceAttachmentProps,
-} from '../Types/invoice-attachment.ts'
+} from '../Types/invoice-attachment.types.ts'
 
 export function useInvoiceAttachmentLogic({
     part: { text },

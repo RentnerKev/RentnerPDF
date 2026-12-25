@@ -4,7 +4,9 @@
 let utf8: TextEncoder | undefined
 
 /** The shared UTF-8 encoder, created on first use. */
-export const utf8Encoder = (): TextEncoder => (utf8 ??= new TextEncoder())
+export function utf8Encoder(): TextEncoder {
+    return (utf8 ??= new TextEncoder())
+}
 
 /** Whether two byte views hold the same bytes, compared a word at a time. */
 export function equalBytes(left: Uint8Array, right: Uint8Array): boolean {

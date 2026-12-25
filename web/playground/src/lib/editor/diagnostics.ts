@@ -1,6 +1,6 @@
 import type { Diagnostic } from '@codemirror/lint'
 import type { Text } from '@codemirror/state'
-import type { EditorDiagnostic, EditorReveal } from './Types/editor.ts'
+import type { EditorDiagnostic, EditorReveal } from './Types/editor.types.ts'
 
 /**
  * The document range of a location: from its column to the end of the
@@ -23,11 +23,12 @@ export function locationRange(
 }
 
 /** The playground's problems as CodeMirror lint diagnostics. */
-export const toDiagnostics = (
+export function toDiagnostics(
     doc: Text,
     diagnostics: readonly EditorDiagnostic[],
-): Diagnostic[] =>
-    diagnostics.flatMap(({ severity, message, ...location }) => {
+): Diagnostic[] {
+    return diagnostics.flatMap(({ severity, message, ...location }) => {
         const range = locationRange(doc, location)
         return range === undefined ? [] : [{ ...range, severity, message }]
     })
+}

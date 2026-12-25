@@ -2,7 +2,10 @@ import { resolve } from 'node:path'
 import { isMain, requiredEnv } from '../lib/runtime.ts'
 import { verifyReleaseArtifacts } from './artifacts.ts'
 import { verifyNpmRelease } from './identity.ts'
-import { npmPackageName, releasePackageNames } from './packages.ts'
+import {
+    npmPackageName,
+    releasePackageNames,
+} from '../../../scripts/package-targets.ts'
 import {
     assertArtifactIdentity,
     assertChannelProgression,
@@ -43,7 +46,7 @@ export async function publishRelease(
             'Expected the verified main package and all six platforms at one version',
         )
 
-    const check = async (artifact: ReleaseArtifact) => {
+    async function check(artifact: ReleaseArtifact) {
         const snapshot = await operations.read(artifact)
         if (snapshot.published)
             assertArtifactIdentity(snapshot.published, artifact)
@@ -56,8 +59,10 @@ export async function publishRelease(
         packages.map((artifact) => operations.trust(artifact.name)),
     )
 
-    const publish = async (artifact: ReleaseArtifact) => {
-        const read = () => check(artifact)
+    async function publish(artifact: ReleaseArtifact) {
+        function read() {
+            return check(artifact)
+        }
         const snapshot = await read()
         if (snapshot.published) {
             if (snapshot.latest !== artifact.version || !snapshot.available)

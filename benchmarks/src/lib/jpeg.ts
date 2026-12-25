@@ -113,7 +113,7 @@ const chromaAc: HuffmanSpec = {
 }
 
 /** Canonical Huffman codes (T.81 Annex C) by symbol: [code, length]. */
-const huffmanCodes = ({ counts, symbols }: HuffmanSpec) => {
+function huffmanCodes({ counts, symbols }: HuffmanSpec) {
     const codes = new Map<number, readonly [number, number]>()
     let code = 0
     let index = 0
@@ -128,7 +128,7 @@ const huffmanCodes = ({ counts, symbols }: HuffmanSpec) => {
     return codes
 }
 
-const scaledTable = (base: readonly number[], quality: number): number[] => {
+function scaledTable(base: readonly number[], quality: number): number[] {
     const scale = quality < 50 ? 5000 / quality : 200 - quality * 2
     return base.map((value) =>
         Math.min(255, Math.max(1, Math.floor((value * scale + 50) / 100))),
@@ -142,7 +142,7 @@ const cosines = Array.from({ length: 64 }, (_, index) => {
     return Math.cos(((2 * x + 1) * u * Math.PI) / 16)
 })
 
-const forwardDct = (block: Float64Array): Float64Array => {
+function forwardDct(block: Float64Array): Float64Array {
     const rows = new Float64Array(64)
     for (let y = 0; y < 8; y += 1) {
         for (let u = 0; u < 8; u += 1) {
@@ -194,7 +194,7 @@ class BitWriter {
 }
 
 /** The magnitude category of a coefficient and its value bits. */
-const category = (value: number): readonly [number, number] => {
+function category(value: number): readonly [number, number] {
     const magnitude = Math.abs(value)
     const size = magnitude === 0 ? 0 : Math.floor(Math.log2(magnitude)) + 1
     const bits = value < 0 ? value + (1 << size) - 1 : value
@@ -208,21 +208,21 @@ interface Component {
     previousDc: number
 }
 
-const encodeBlock = (
+function encodeBlock(
     writer: BitWriter,
     samples: Float64Array,
     component: Component,
-): void => {
+): void {
     const coefficients = forwardDct(samples)
     const quantized = zigzag.map((natural) =>
         Math.round(
             (coefficients[natural] ?? 0) / (component.quant[natural] ?? 1),
         ),
     )
-    const emit = (
+    function emit(
         table: Map<number, readonly [number, number]>,
         symbol: number,
-    ) => {
+    ) {
         const [code, length] = table.get(symbol) ?? [0, 0]
         writer.write(code, length)
     }
@@ -250,27 +250,27 @@ const encodeBlock = (
     if (zeros > 0) emit(component.ac, 0x00)
 }
 
-const segment = (marker: number, body: readonly number[]): number[] => [
-    0xff,
-    marker,
-    (body.length + 2) >> 8,
-    (body.length + 2) & 0xff,
-    ...body,
-]
+function segment(marker: number, body: readonly number[]): number[] {
+    return [
+        0xff,
+        marker,
+        (body.length + 2) >> 8,
+        (body.length + 2) & 0xff,
+        ...body,
+    ]
+}
 
-const huffmanSegment = (classAndId: number, spec: HuffmanSpec): number[] => [
-    classAndId,
-    ...spec.counts,
-    ...spec.symbols,
-]
+function huffmanSegment(classAndId: number, spec: HuffmanSpec): number[] {
+    return [classAndId, ...spec.counts, ...spec.symbols]
+}
 
 /** Encodes a baseline JPEG of `width` × `height` pixels at `quality` (1–100). */
-export const encodeJpeg = (
+export function encodeJpeg(
     width: number,
     height: number,
     pixel: (x: number, y: number) => Rgb,
     quality = 85,
-): Uint8Array => {
+): Uint8Array {
     const luma = scaledTable(lumaQuant, quality)
     const chroma = scaledTable(chromaQuant, quality)
     const components: Component[] = [

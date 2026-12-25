@@ -140,7 +140,7 @@ const java =
         : 'java')
 
 /** Explains how to get what is missing and stops with exit code 2. */
-const missing = (problem: string): never => {
+function missing(problem: string): never {
     const list = tools
         .map(
             (tool) =>
@@ -163,11 +163,14 @@ const javaVersion = spawnSync(java, ['-version'], { encoding: 'utf8' })
 if (javaVersion.error !== undefined || javaVersion.status !== 0) {
     missing(`Java was not found (${java}).`)
 }
-const requireTool = (tool: Tool): string =>
-    verifiedTool(tool, toolsDirectory) ??
-    missing(
-        `${tool.name} ${tool.version} is missing or has the wrong checksum in ${toolsDirectory}.`,
+function requireTool(tool: Tool): string {
+    return (
+        verifiedTool(tool, toolsDirectory) ??
+        missing(
+            `${tool.name} ${tool.version} is missing or has the wrong checksum in ${toolsDirectory}.`,
+        )
     )
+}
 const verapdfJar = requireTool(verapdf)
 const mustangJar =
     values.zugferd || values['e-invoices'] ? requireTool(mustang) : undefined
@@ -177,17 +180,19 @@ const out = resolve(
 )
 mkdirSync(out, { recursive: true })
 
-const withStandard = (
+function withStandard(
     document: DocumentInput,
     standard: Standard,
-): DocumentInput => ({
-    ...document,
-    meta: {
-        ...document.meta,
-        creationDate: document.meta?.creationDate ?? creationDate,
-    },
-    standards: [standard],
-})
+): DocumentInput {
+    return {
+        ...document,
+        meta: {
+            ...document.meta,
+            creationDate: document.meta?.creationDate ?? creationDate,
+        },
+        standards: [standard],
+    }
+}
 
 /**
  * Two letter pages on stationery with every drawing feature the engine

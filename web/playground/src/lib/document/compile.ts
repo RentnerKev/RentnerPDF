@@ -1,10 +1,10 @@
 import { fetchAppFileBuild } from '../dev/app-files.ts'
 import { transpileDocument } from '../transpile/transpile.ts'
-import type { TranspileResult } from '../transpile/Types/transpile.ts'
+import type { TranspileResult } from '../transpile/Types/transpile.types.ts'
 import { importDocument } from './load.ts'
 import { buildProblems, errorProblem, syntaxProblems } from './problems.ts'
-import type { CompiledDocument } from './Types/compile.ts'
-import type { DocumentOrigin } from './Types/problems.ts'
+import type { CompiledDocument } from './Types/compile.types.ts'
+import type { DocumentOrigin } from './Types/problems.types.ts'
 
 async function importCompiled(
     url: string,

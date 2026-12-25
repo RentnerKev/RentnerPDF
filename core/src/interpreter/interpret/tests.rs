@@ -1,8 +1,8 @@
 #![allow(clippy::expect_used)]
 use crate::geometry::Rect;
 use crate::interpreter::font::FontData;
+use crate::interpreter::geometry::TransformExt;
 use crate::interpreter::syntax::Pdf;
-use crate::interpreter::util::TransformExt;
 use crate::interpreter::{
     Context, DummyDevice, InterpreterCache, InterpreterSettings, InterpreterWarning, interpret_page,
 };

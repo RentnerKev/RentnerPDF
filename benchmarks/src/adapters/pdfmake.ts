@@ -5,8 +5,8 @@ import type {
     TableCell,
 } from 'pdfmake/interfaces'
 import { reportPageLabel } from '../lib/text-report.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
-import type { ReportData } from '../scenarios/Types/report.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
+import type { ReportData } from '../scenarios/Types/report.types.ts'
 import { ledgerCells, ledgerLayout } from '../lib/ledger.ts'
 import { chartLayout, chartSvg } from '../scenarios/charts.ts'
 import type {
@@ -15,8 +15,8 @@ import type {
     ImagesScenario,
     Scenario,
     TableScenario,
-} from '../scenarios/Types/scenario.ts'
-import type { Adapter } from './Types/adapter.ts'
+} from '../scenarios/Types/scenario.types.ts'
+import type { Adapter } from './Types/adapter.types.ts'
 
 // pdfmake's server build is CommonJS and exports an instance, so it is loaded
 // with require(); a namespace import would not expose its methods in Node.
@@ -26,23 +26,24 @@ const pdfmake: typeof import('pdfmake') = createRequire(import.meta.url)(
 
 const muted = '#6b7280'
 
-const percentWidths = (view: InvoiceView): string[] => {
+function percentWidths(view: InvoiceView): string[] {
     const total = view.columns.reduce((sum, column) => sum + column.weight, 0)
     return view.columns.map(
         (column) => `${((column.weight / total) * 100).toFixed(2)}%`,
     )
 }
 
-const row = (view: InvoiceView, values: readonly string[]): TableCell[] =>
-    view.columns.map((column, index) => ({
+function row(view: InvoiceView, values: readonly string[]): TableCell[] {
+    return view.columns.map((column, index) => ({
         text: values[index] ?? '',
         alignment: column.align,
     }))
+}
 
-const invoiceDocument = (
+function invoiceDocument(
     view: InvoiceView,
     logoDataUrl: string,
-): TDocumentDefinitions => {
+): TDocumentDefinitions {
     const content: Content[] = [
         {
             columns: [
@@ -154,52 +155,57 @@ const invoiceDocument = (
 // Chapters start on new pages. S3 has no keep-with-next: pdfmake's only way
 // to keep a heading with the next block, the `pageBreakBefore` hook, re-runs
 // the layout and would make S3 about six times slower.
-const reportDocument = (report: ReportData): TDocumentDefinitions => ({
-    info: { title: report.title },
-    pageSize: 'A4',
-    pageMargins: [57, 42, 57, 64],
-    defaultStyle: { font: 'Roboto', fontSize: 10, lineHeight: 1.2 },
-    // The page number in the bottom margin of every page, its top at 805 pt
-    // (778 pt margin top + 27 pt) as in the other libraries.
-    footer: (currentPage, pageCount) => ({
-        text: reportPageLabel(currentPage, pageCount),
-        alignment: 'right',
-        fontSize: 7,
-        color: '#6b7280',
-        margin: [57, 27, 57, 0],
-    }),
-    styles: {
-        chapter: { fontSize: 18, bold: true, margin: [0, 0, 0, 12] },
-        section: { fontSize: 12, bold: true, margin: [0, 10, 0, 4] },
-        paragraph: { margin: [0, 0, 0, 6] },
-    },
-    content: report.chapters.flatMap((chapter, index): Content[] => [
-        {
-            text: chapter.title,
-            style: 'chapter',
-            ...(index > 0 ? { pageBreak: 'before' as const } : {}),
+function reportDocument(report: ReportData): TDocumentDefinitions {
+    return {
+        info: { title: report.title },
+        pageSize: 'A4',
+        pageMargins: [57, 42, 57, 64],
+        defaultStyle: { font: 'Roboto', fontSize: 10, lineHeight: 1.2 },
+        // The page number in the bottom margin of every page, its top at 805 pt
+        // (778 pt margin top + 27 pt) as in the other libraries.
+        footer: (currentPage, pageCount) => ({
+            text: reportPageLabel(currentPage, pageCount),
+            alignment: 'right',
+            fontSize: 7,
+            color: '#6b7280',
+            margin: [57, 27, 57, 0],
+        }),
+        styles: {
+            chapter: { fontSize: 18, bold: true, margin: [0, 0, 0, 12] },
+            section: { fontSize: 12, bold: true, margin: [0, 10, 0, 4] },
+            paragraph: { margin: [0, 0, 0, 6] },
         },
-        { text: chapter.intro, style: 'paragraph' },
-        ...chapter.sections.flatMap((section): Content[] => [
-            { text: section.heading, style: 'section' },
-            ...section.paragraphs.map((paragraph): Content => ({
-                text: paragraph,
-                style: 'paragraph',
-            })),
+        content: report.chapters.flatMap((chapter, index): Content[] => [
+            {
+                text: chapter.title,
+                style: 'chapter',
+                ...(index > 0 ? { pageBreak: 'before' as const } : {}),
+            },
+            { text: chapter.intro, style: 'paragraph' },
+            ...chapter.sections.flatMap((section): Content[] => [
+                { text: section.heading, style: 'section' },
+                ...section.paragraphs.map((paragraph): Content => ({
+                    text: paragraph,
+                    style: 'paragraph',
+                })),
+            ]),
         ]),
-    ]),
-})
+    }
+}
 
-const imageKey = (cell: CatalogCell): string => `${cell.kind}${cell.index}`
+function imageKey(cell: CatalogCell): string {
+    return `${cell.kind}${cell.index}`
+}
 
-const dataUrl = (bytes: Uint8Array, mime: string): string =>
-    `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`
+function dataUrl(bytes: Uint8Array, mime: string): string {
+    return `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`
+}
 
 // pdfmake takes in-memory images as data URLs in the `images` dictionary;
 // they are built once per process, like the logo.
 let catalogImages: Record<string, string> | undefined
 
-const catalogImageUrls = (scenario: ImagesScenario): Record<string, string> => {
+function catalogImageUrls(scenario: ImagesScenario): Record<string, string> {
     if (catalogImages === undefined) {
         const { photos, icons } = scenario.images()
         catalogImages = Object.fromEntries([
@@ -217,7 +223,7 @@ const catalogImageUrls = (scenario: ImagesScenario): Record<string, string> => {
 }
 
 // S5: rows of fixed-width columns, a page break before each page's first row.
-const catalogDocument = (scenario: ImagesScenario): TDocumentDefinitions => {
+function catalogDocument(scenario: ImagesScenario): TDocumentDefinitions {
     const { widthPt, heightPt, columnGapPt, rowGapPt } = scenario.cell
     return {
         info: { title: 'Image catalog' },
@@ -252,13 +258,15 @@ const catalogDocument = (scenario: ImagesScenario): TDocumentDefinitions => {
 // heights and zebra rows through the layout's `fillColor`. With padding 0
 // above and below, `heights` is the whole row height; `verticalAlignment`
 // centers the line like the other libraries.
-const tableDocument = (scenario: TableScenario): TDocumentDefinitions => {
+function tableDocument(scenario: TableScenario): TDocumentDefinitions {
     const { margins, fontSize, rowHeight, cellPaddingX, columns } = ledgerLayout
-    const cell = (text: string, index: number, bold = false): TableCell => ({
-        text,
-        bold,
-        alignment: columns[index]?.align ?? 'left',
-    })
+    function cell(text: string, index: number, bold = false): TableCell {
+        return {
+            text,
+            bold,
+            alignment: columns[index]?.align ?? 'left',
+        }
+    }
     return {
         info: { title: 'Journal' },
         pageSize: 'A4',
@@ -301,10 +309,10 @@ const tableDocument = (scenario: TableScenario): TDocumentDefinitions => {
     }
 }
 
-const document = (
+function document(
     scenario: Scenario,
     logoDataUrl: string,
-): TDocumentDefinitions => {
+): TDocumentDefinitions {
     switch (scenario.kind) {
         case 'hello':
             return helloDocument(scenario.text)
@@ -323,7 +331,7 @@ const document = (
     }
 }
 
-const chartsDocument = (scenario: ChartsScenario): TDocumentDefinitions => {
+function chartsDocument(scenario: ChartsScenario): TDocumentDefinitions {
     const { width, height, margin, gap, fontSize } = chartLayout
     return {
         info: { title: scenario.title },
@@ -347,13 +355,15 @@ const chartsDocument = (scenario: ChartsScenario): TDocumentDefinitions => {
     }
 }
 
-const helloDocument = (text: string): TDocumentDefinitions => ({
-    info: { title: 'Hello world' },
-    pageSize: 'A4',
-    pageMargins: [57, 42, 57, 64],
-    defaultStyle: { font: 'Roboto', fontSize: 12 },
-    content: [{ text }],
-})
+function helloDocument(text: string): TDocumentDefinitions {
+    return {
+        info: { title: 'Hello world' },
+        pageSize: 'A4',
+        pageMargins: [57, 42, 57, 64],
+        defaultStyle: { font: 'Roboto', fontSize: 12 },
+        content: [{ text }],
+    }
+}
 
 export const pdfmakeAdapter: Adapter = {
     setup: async (assets) => {

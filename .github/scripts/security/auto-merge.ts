@@ -12,7 +12,7 @@ import {
     isWorkflowContents,
     isWorkflowDefinition,
     isWorkflowRunEvent,
-} from './dependabotValidation.ts'
+} from './dependabot-validation.ts'
 import { eligibleDependabot } from './dependabot-provenance.ts'
 
 function verify(): AutoMergeIdentity | undefined {
@@ -58,11 +58,12 @@ function verify(): AutoMergeIdentity | undefined {
         `repos/${repository}/pulls/${prNumber}/commits?per_page=100`,
         isBotCommits,
     )
-    const definition = (ref: string) =>
-        api(
+    function definition(ref: string) {
+        return api(
             `repos/${repository}/contents/.github/workflows/dependabot-metadata.yml?ref=${encodeURIComponent(ref)}`,
             isWorkflowContents,
         ).content
+    }
     if (
         !eligibleDependabot({
             repository,
@@ -84,23 +85,29 @@ function verify(): AutoMergeIdentity | undefined {
     return { repository, prNumber, head: event.head_sha }
 }
 
+function isSameIdentity(
+    identity: AutoMergeIdentity | undefined,
+    expected: AutoMergeIdentity,
+): identity is AutoMergeIdentity {
+    return (
+        identity !== undefined &&
+        identity.repository === expected.repository &&
+        identity.prNumber === expected.prNumber &&
+        identity.head === expected.head
+    )
+}
+
 export function enableVerifiedDependabotMerge(
     operations: AutoMergeOperations,
 ): boolean {
     const initial = operations.verify()
     if (!initial) return false
-    const matches = (
-        identity: AutoMergeIdentity | undefined,
-    ): identity is AutoMergeIdentity =>
-        identity !== undefined &&
-        identity.repository === initial.repository &&
-        identity.prNumber === initial.prNumber &&
-        identity.head === initial.head
     const fresh = operations.verify()
-    if (!matches(fresh)) throw new Error('Dependabot provenance changed')
+    if (!isSameIdentity(fresh, initial))
+        throw new Error('Dependabot provenance changed')
     operations.approve(fresh)
     const beforeMerge = operations.verify()
-    if (!matches(beforeMerge))
+    if (!isSameIdentity(beforeMerge, initial))
         throw new Error('Dependabot head changed before merge')
     operations.enableAutoMerge(beforeMerge)
     return true

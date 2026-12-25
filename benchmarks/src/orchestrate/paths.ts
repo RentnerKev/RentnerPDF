@@ -8,8 +8,9 @@ export const resultsDir = join(harnessRoot, 'results')
 /** PDFs that pass through the correctness gate. */
 export const outDir = join(resultsDir, 'out')
 
-const script = (name: string): string =>
-    fileURLToPath(new URL(`../measure/${name}`, import.meta.url))
+function script(name: string): string {
+    return fileURLToPath(new URL(`../measure/${name}`, import.meta.url))
+}
 
 export const childScripts = {
     document: script('child.ts'),
@@ -24,15 +25,16 @@ export const childScripts = {
  * (`timeLimitMs`); there the WebAssembly engine on Node.js takes about 25
  * to 40 seconds per render on CI.
  */
-export const childTimeoutMs = (large: boolean): number =>
-    large ? 7_200_000 : 3_600_000
+export function childTimeoutMs(large: boolean): number {
+    return large ? 7_200_000 : 3_600_000
+}
 
 /**
  * Why a child failed: the memory limit, the time limit (`timeoutMs`, when
  * the child ran that long), the last stderr lines, the signal or the exit
  * code.
  */
-export const failure = (outcome: ChildOutcome, timeoutMs?: number): string => {
+export function failure(outcome: ChildOutcome, timeoutMs?: number): string {
     const stderr = stderrTail(outcome.stderr, 3)
     if (outcome.memoryLimitBytes !== undefined) {
         const gib = (outcome.memoryLimitBytes / 1024 ** 3).toFixed(1)

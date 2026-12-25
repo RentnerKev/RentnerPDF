@@ -53,8 +53,9 @@ interface Download {
     readonly file: Promise<Uint8Array>
 }
 
-const read = async (url: string): Promise<Uint8Array> =>
-    (await fetch(url)).bytes()
+async function read(url: string): Promise<Uint8Array> {
+    return (await fetch(url)).bytes()
+}
 
 /** Gives the page a `document` while `run` uses it. */
 export async function withPageDocument(

@@ -3,8 +3,8 @@ import {
     reportStrings,
     textReport,
 } from '../lib/text-report.ts'
-import type { ReportData } from './Types/report.ts'
-import type { ReportScenario } from './Types/scenario.ts'
+import type { ReportData } from './Types/report.types.ts'
+import type { ReportScenario } from './Types/scenario.types.ts'
 
 // S11: the S3 report at 50 times its length. 1,250 chapters of about three
 // and a half pages, each starting on a new page, end at 5,000 pages in every
@@ -12,14 +12,15 @@ import type { ReportScenario } from './Types/scenario.ts'
 // that measure other scenarios never pay for it.
 const pages = 5_000
 let cached: ReportData | undefined
-const data = (): ReportData =>
-    (cached ??= textReport({
+function data(): ReportData {
+    return (cached ??= textReport({
         seed: 2026,
         chapters: 1_250,
         sectionsPerChapter: 4,
         paragraphsPerSection: 4,
         sentencesPerParagraph: 10,
     }))
+}
 
 export const largeReportScenario: ReportScenario = {
     id: 's11',

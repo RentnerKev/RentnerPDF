@@ -1,4 +1,4 @@
-import type { RentnerPdfMergeConfig } from './Types/merge-config.ts'
+import type { RentnerPdfMergeConfig } from './Types/merge-config.types.ts'
 
 /** A line count for `widows-*` and `orphans-*`: `widows-2` or `widows-[3]`. */
 export function isLineCount(classPart: string): boolean {

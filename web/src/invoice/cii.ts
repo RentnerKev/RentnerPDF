@@ -1,5 +1,5 @@
 import { invoiceProfileCache } from './profile-cache.ts'
-import type { Invoice, InvoiceProfile } from './Types/invoice.ts'
+import type { Invoice, InvoiceProfile } from './Types/invoice.types.ts'
 import { assertValidInvoice } from './validation.ts'
 import {
     billingProcess,

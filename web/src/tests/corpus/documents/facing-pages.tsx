@@ -13,7 +13,7 @@ import {
     TotalPages,
     View,
 } from '../../../index.ts'
-import type { PdfElement } from '../../../jsx/Types/element.ts'
+import type { PdfElement } from '../../../jsx/Types/element.types.ts'
 
 const size = { width: 240, height: 170 }
 

@@ -3,13 +3,13 @@ import type {
     DocumentOrigin,
     LabeledLocation,
     ProblemLocation,
-} from './Types/problems.ts'
+} from './Types/problems.types.ts'
 
 /** An element's JSX source (development runtime) as a problem location. */
-export const sourceLocation = (
+export function sourceLocation(
     source: SourceLocation | undefined,
-): ProblemLocation | undefined =>
-    source === undefined
+): ProblemLocation | undefined {
+    return source === undefined
         ? undefined
         : {
               file: source.fileName,
@@ -18,9 +18,11 @@ export const sourceLocation = (
                   ? {}
                   : { column: source.columnNumber }),
           }
+}
 
-const escape = (text: string): string =>
-    text.replaceAll(/[$()*+.?[\\\]^{|}]/g, '\\$&')
+function escape(text: string): string {
+    return text.replaceAll(/[$()*+.?[\\\]^{|}]/g, '\\$&')
+}
 
 /**
  * The first frame of `stack` inside the document's module: V8 writes
@@ -62,10 +64,12 @@ export function componentStackLocation(
 }
 
 /** `invoice.tsx:12` or `invoice.tsx:12:5`. */
-export const labelLocation = (location: ProblemLocation): LabeledLocation => ({
-    ...location,
-    label:
-        location.column === undefined
-            ? `${location.file}:${location.line}`
-            : `${location.file}:${location.line}:${location.column}`,
-})
+export function labelLocation(location: ProblemLocation): LabeledLocation {
+    return {
+        ...location,
+        label:
+            location.column === undefined
+                ? `${location.file}:${location.line}`
+                : `${location.file}:${location.line}:${location.column}`,
+    }
+}

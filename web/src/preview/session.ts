@@ -12,7 +12,7 @@ import type {
     PdfPageOptions,
     PdfPageSize,
     RenderPageOptions,
-} from '../viewer/Types/viewer.ts'
+} from '../viewer/Types/viewer.types.ts'
 import { isPdf, listVersion, pdfBlob, readAnswer } from './answer.ts'
 import { PreviewCache } from './cache.ts'
 import { findDamage } from './damage.ts'
@@ -32,9 +32,9 @@ import {
     type KnownContent,
     type PageRange,
 } from './request.ts'
-import type { Canvas } from './Types/canvas.ts'
-import type { DrawList, Op, PreviewPage } from './Types/draw-list.ts'
-import type { PageView, PreviewSessionOptions } from './Types/session.ts'
+import type { Canvas } from './Types/canvas.types.ts'
+import type { DrawList, Op, PreviewPage } from './Types/draw-list.types.ts'
+import type { PageView, PreviewSessionOptions } from './Types/session.types.ts'
 
 /**
  * Requests to a server overlap: on a connection with a long round trip, one
@@ -92,15 +92,18 @@ interface Painted {
     readonly letterheads: number
 }
 
-const sameSizes = (
+function sameSizes(
     a: readonly PdfPageSize[],
     b: readonly PdfPageSize[],
-): boolean =>
-    a.length === b.length &&
-    a.every(
-        ({ width, height }, index) =>
-            width === b[index]?.width && height === b[index]?.height,
+): boolean {
+    return (
+        a.length === b.length &&
+        a.every(
+            ({ width, height }, index) =>
+                width === b[index]?.width && height === b[index]?.height,
+        )
     )
+}
 
 /** The pages of `indices` and their neighbors, which a scroll shows next. */
 function pagesAround(indices: readonly number[]): PageRange {

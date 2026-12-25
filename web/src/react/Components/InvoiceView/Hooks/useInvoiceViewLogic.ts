@@ -1,11 +1,11 @@
 import { useCallback, useId, useMemo, useState } from 'react'
-import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
-import type { ViewerText } from '../../../Types/viewer-language.ts'
+import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.types.ts'
+import type { ViewerText } from '../../PdfViewer/Types/viewer-language.types.ts'
 import { invoiceViewModel } from '../invoice-view-model.ts'
 import type {
     InvoiceSectionKey,
     InvoiceViewLogicResult,
-} from '../Types/invoice-view.ts'
+} from '../Types/invoice-view.types.ts'
 
 const sections: readonly InvoiceSectionKey[] = [
     'document',

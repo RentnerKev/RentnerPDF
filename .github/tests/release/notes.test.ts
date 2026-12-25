@@ -6,7 +6,7 @@ import {
     compareReleases,
 } from '../../../benchmarks/src/lib/release-comparison.ts'
 import { isBenchmarkResults } from '../../../benchmarks/src/lib/results.ts'
-import type { BenchmarkResults } from '../../../benchmarks/src/measure/Types/result.ts'
+import type { BenchmarkResults } from '../../../benchmarks/src/measure/Types/result.types.ts'
 import benchmarkManifest from '../../../benchmarks/package.json' with { type: 'json' }
 import { command } from '../../scripts/lib/runtime.ts'
 import {
@@ -229,8 +229,8 @@ test('uses the committed README comparison and rewrites its report link for the 
 
 test('rejects changed published measurements, stale tags and unrelated candidate runs', () => {
     const { baseline, candidate, published, raw, readme } = report()
-    const check = (data: unknown, tag = 'v1.2.0', previous = 'v1.1.0') =>
-        releaseBenchmarks(
+    function check(data: unknown, tag = 'v1.2.0', previous = 'v1.1.0') {
+        return releaseBenchmarks(
             data,
             readme,
             repository,
@@ -239,6 +239,7 @@ test('rejects changed published measurements, stale tags and unrelated candidate
             published,
             base,
         )
+    }
     expect(() => check([baseline, candidate])).toThrow('baseline and candidate')
     expect(() => check(raw, 'v1.3.0')).toThrow('release range')
     expect(() => check(raw, 'v1.2.0', 'v1.0.0')).toThrow('release range')
@@ -259,16 +260,18 @@ test('rejects changed published measurements, stale tags and unrelated candidate
             ...others,
         ]),
     ).toThrow('preserve the published baseline')
-    const elsewhere = (side: typeof baseline) => ({
-        ...side,
-        environment: {
-            ...side.environment,
-            ci: {
-                provider: 'github-actions',
-                runUrl: 'https://example.com/actions/runs/123',
+    function elsewhere(side: typeof baseline) {
+        return {
+            ...side,
+            environment: {
+                ...side.environment,
+                ci: {
+                    provider: 'github-actions',
+                    runUrl: 'https://example.com/actions/runs/123',
+                },
             },
-        },
-    })
+        }
+    }
     expect(() =>
         check(
             raw.map((group) => ({
@@ -284,8 +287,8 @@ test('rejects fresh competitor measurements in a release archive', () => {
     const references = measurement(measured)
     const [first, ...others] = raw
     if (!first) throw new Error('Missing archived measurement pair')
-    const check = (group: unknown) =>
-        releaseBenchmarks(
+    function check(group: unknown) {
+        return releaseBenchmarks(
             [group, ...others],
             readme,
             repository,
@@ -294,6 +297,7 @@ test('rejects fresh competitor measurements in a release archive', () => {
             published,
             base,
         )
+    }
     expect(() => check({ ...first, comparison: references })).toThrow(
         'preserve the published baseline',
     )
@@ -311,14 +315,16 @@ test('rejects fresh competitor measurements in a release archive', () => {
     ).toThrow('must measure only RentnerPDF')
 })
 
-const onCandidateRunner = (result: BenchmarkResults): BenchmarkResults => ({
-    ...result,
-    environment: {
-        ...result.environment,
-        cpu: 'candidate runner',
-        ci: { provider: 'github-actions', runUrl },
-    },
-})
+function onCandidateRunner(result: BenchmarkResults): BenchmarkResults {
+    return {
+        ...result,
+        environment: {
+            ...result.environment,
+            cpu: 'candidate runner',
+            ci: { provider: 'github-actions', runUrl },
+        },
+    }
+}
 
 test('verifies same-run archives against the predecessor tag and their own runner', () => {
     const comparison = compareReleases([
@@ -338,8 +344,8 @@ test('verifies same-run archives against the predecessor tag and their own runne
     )
     const readme = `# Example\n\n${performance}\n`
     const raw = comparison.groups
-    const check = (data: unknown, previousCommit = base) =>
-        releaseBenchmarks(
+    function check(data: unknown, previousCommit = base) {
+        return releaseBenchmarks(
             data,
             readme,
             repository,
@@ -348,6 +354,7 @@ test('verifies same-run archives against the predecessor tag and their own runne
             [],
             previousCommit,
         )
+    }
     const result = check(raw)
     expect(result.measured).toBe(measured)
     expect(result.runId).toBe('123')
@@ -529,8 +536,9 @@ test('renders notes on a pull request only when it prepares an unreleased versio
         }
     }
     const steps = workflow.jobs.notes.steps
-    const index = (name: string) =>
-        steps.findIndex((step) => step.name === name)
+    function index(name: string) {
+        return steps.findIndex((step) => step.name === name)
+    }
     const check = steps.findIndex((step) => step.id === 'release')
     expect(check).toBeGreaterThan(index('Test release note preparation'))
     expect(steps[check]?.run).toContain('refs/tags/v$version^{commit}')

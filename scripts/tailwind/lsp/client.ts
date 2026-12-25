@@ -4,7 +4,7 @@
  */
 import type { Subprocess } from 'bun'
 
-import type { RequestHandler, RpcMessage } from './Types/lsp.ts'
+import type { RequestHandler, RpcMessage } from './Types/lsp.types.ts'
 
 interface Pending {
     readonly timer: ReturnType<typeof setTimeout>

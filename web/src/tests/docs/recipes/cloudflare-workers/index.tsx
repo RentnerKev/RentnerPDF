@@ -1,6 +1,6 @@
 // `src/index.tsx` of the Cloudflare Workers recipe. Type-checked only: the
 // font imports are Data modules that only Wrangler provides. The Workers job
-// runs the fixture in `.github/fixtures/cloudflare-workers`, which creates
+// runs the fixture in `tests/e2e/fixtures/cloudflare-workers`, which creates
 // its engine the same way.
 
 // #region worker

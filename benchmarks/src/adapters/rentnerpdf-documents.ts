@@ -3,10 +3,10 @@
 // automatic runtime (`jsx(Text, { className, children })`). The own JSX
 // runtime, React and the factories each provide `h`, so S14 compares the
 // three authoring paths on the same trees (see the benchmark method in benchmarks/README.md).
-import type { EInvoiceOptions } from '../../../web/src/invoice/Types/presentation.ts'
+import type { EInvoiceOptions } from '../../../web/src/invoice/Types/presentation.types.ts'
 import { ledgerLayout } from '../lib/ledger.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
-import type { TableScenario } from '../scenarios/Types/scenario.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
+import type { TableScenario } from '../scenarios/Types/scenario.types.ts'
 
 /** The components the documents use. */
 export type HostName =
@@ -83,10 +83,11 @@ export function invoiceDocument<N>(
         width: `${column.weight}fr`,
         align: column.align,
     }))
-    const cells = (values: readonly string[]): N[] =>
-        view.columns.map((_, index) =>
+    function cells(values: readonly string[]): N[] {
+        return view.columns.map((_, index) =>
             h('Cell', { children: values[index] ?? '' }),
         )
+    }
     return h('Document', {
         title: view.title,
         ...(eInvoice === undefined

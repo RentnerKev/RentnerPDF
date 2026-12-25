@@ -4,7 +4,7 @@ import { stableVersion, validRelease } from '../release/identity.ts'
 import {
     isPackageIdentity,
     isReleaseMetadata,
-} from '../release/releaseValidation.ts'
+} from '../release/release-validation.ts'
 
 const stableTag = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/
 

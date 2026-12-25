@@ -4,7 +4,7 @@
 // and footer rows, fixed, percentage, `fr` and `auto` columns and vertical
 // alignment. All names and numbers are placeholders.
 import { Cell, Document, Page, Row, Table, Text } from '../../../index.ts'
-import type { PdfElement } from '../../../jsx/Types/element.ts'
+import type { PdfElement } from '../../../jsx/Types/element.types.ts'
 
 const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
 

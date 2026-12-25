@@ -9,7 +9,7 @@ import { datasetOf } from '../components/dataset.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { markReactComponent } from '../components/react-component.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
-import type { HostName } from '../components/Types/host.ts'
+import type { HostName } from '../components/Types/host.types.ts'
 import type {
     AnchorProps,
     CellProps,
@@ -34,7 +34,7 @@ import type {
     TotalPagesProps,
     UntypedTableColumn,
     ViewProps,
-} from '../components/Types/props.ts'
+} from '../components/Types/props.types.ts'
 import {
     isAttachmentSource,
     isImageSource,
@@ -62,14 +62,15 @@ import {
     view,
 } from '../ir/factories.ts'
 import type { Attachment } from '../ir/ir.generated.ts'
-import type { LetterheadInput } from '../ir/Types/input.ts'
+import type { LetterheadInput } from '../ir/Types/input.types.ts'
 import { attributeValue, markupProps } from './attributes.ts'
 import { CellColumnContext } from './cell-column.ts'
 import { InvoiceContext } from './invoice-context.ts'
 import { RegistryContext, type RenderRegistry } from './registry.ts'
 
-const invalid = (message: string): RentnerPdfError =>
-    new RentnerPdfError('INVALID_DOCUMENT', message)
+function invalid(message: string): RentnerPdfError {
+    return new RentnerPdfError('INVALID_DOCUMENT', message)
+}
 
 const captureOwnerStack: (() => unknown) | undefined = (() => {
     const capture: unknown = Reflect.get(React, 'captureOwnerStack')
@@ -79,18 +80,18 @@ const captureOwnerStack: (() => unknown) | undefined = (() => {
 })()
 
 /** The owner stack of the element being rendered (React development builds). */
-const ownerStack = (): string | undefined => {
+function ownerStack(): string | undefined {
     if (captureOwnerStack === undefined) return undefined
     const stack: unknown = captureOwnerStack()
     return typeof stack === 'string' && stack !== '' ? stack : undefined
 }
 
 /** An `rpdf-*` element with the IR fields as attributes (no children). */
-const element0 = (
+function element0(
     registry: RenderRegistry,
     tag: string,
     fields: object,
-): ReactElement => {
+): ReactElement {
     const props: Record<string, string> = markupProps(fields)
     const stack = ownerStack()
     if (stack !== undefined) props.debug = registry.debugId(stack)
@@ -98,12 +99,12 @@ const element0 = (
 }
 
 /** An `rpdf-*` element with the IR fields as attributes and one child slot. */
-const element1 = (
+function element1(
     registry: RenderRegistry,
     tag: string,
     fields: object,
     children: ReactNode,
-): ReactElement => {
+): ReactElement {
     const props: Record<string, string> = markupProps(fields)
     const stack = ownerStack()
     if (stack !== undefined) props.debug = registry.debugId(stack)
@@ -111,12 +112,12 @@ const element1 = (
 }
 
 /** An `rpdf-*` element with pre-built markup attributes and one child slot. */
-const rawElement1 = (
+function rawElement1(
     registry: RenderRegistry,
     tag: string,
     props: Record<string, string> | null,
     children: ReactNode,
-): ReactElement => {
+): ReactElement {
     const stack = ownerStack()
     if (stack !== undefined) {
         const withDebug = props ?? {}
@@ -127,12 +128,12 @@ const rawElement1 = (
 }
 
 /** An `rpdf-*` element with the IR fields as attributes and variadic children. */
-const element = (
+function element(
     registry: RenderRegistry,
     tag: string,
     fields: object,
     ...children: ReactNode[]
-): ReactElement => {
+): ReactElement {
     const props: Record<string, string> = markupProps(fields)
     const stack = ownerStack()
     if (stack !== undefined) props.debug = registry.debugId(stack)
@@ -143,7 +144,7 @@ const element = (
  * Whether `children` may contain a React component or element that reads
  * `InlineTextContext`; primitive text and arrays of primitives never do.
  */
-const needsInlineContext = (children: ReactNode): boolean => {
+function needsInlineContext(children: ReactNode): boolean {
     if (children === null || children === undefined) return false
     const kind = typeof children
     if (kind === 'string' || kind === 'number' || kind === 'boolean') {
@@ -162,9 +163,9 @@ const needsInlineContext = (children: ReactNode): boolean => {
  * Direct `rpdf-*` props for `View` and outer `Text` when neither `bookmark`
  * nor `marker` is set, avoiding intermediate IR objects and `Object.entries`.
  */
-const simpleBoxProps = (
+function simpleBoxProps(
     props: ViewProps<ReactNode> | TextProps<ReactNode>,
-): Record<string, string> | null => {
+): Record<string, string> | null {
     let out: Record<string, string> | null = null
     if (props.className !== undefined) {
         out ??= {}
@@ -202,9 +203,7 @@ const simpleBoxProps = (
     return out
 }
 
-const rowProps = (
-    props: RowProps<ReactNode>,
-): Record<string, string> | null => {
+function rowProps(props: RowProps<ReactNode>): Record<string, string> | null {
     let out: Record<string, string> | null = null
     if (props.header !== undefined) {
         out ??= {}
@@ -234,10 +233,10 @@ const rowProps = (
     return out
 }
 
-const cellProps = (
+function cellProps(
     props: CellProps<ReactNode>,
     column: number | undefined,
-): Record<string, string> | null => {
+): Record<string, string> | null {
     let out: Record<string, string> | null = null
     if (props.colSpan !== undefined) {
         out ??= {}
@@ -288,7 +287,7 @@ const cellProps = (
 }
 
 /** Whether children render nothing: nullish, booleans and blank strings. */
-const isEmpty = (children: ReactNode): boolean => {
+function isEmpty(children: ReactNode): boolean {
     if (children === null || children === undefined) return true
     if (typeof children === 'boolean') return true
     if (typeof children === 'string') return /^\s*$/.test(children)
@@ -296,7 +295,7 @@ const isEmpty = (children: ReactNode): boolean => {
     return false
 }
 
-const describe = (node: ReactNode): string => {
+function describe(node: ReactNode): string {
     if (Array.isArray(node)) {
         return describe(node.find((child: ReactNode) => !isEmpty(child)))
     }
@@ -317,7 +316,7 @@ const describe = (node: ReactNode): string => {
 }
 
 /** `Image`, `Svg`, `Anchor`, `PageBreak` and the placeholders render no children. */
-const noChildren = (name: HostName, props: object): void => {
+function noChildren(name: HostName, props: object): void {
     const children = (props as { children?: ReactNode }).children
     if (!isEmpty(children)) {
         throw invalid(`<${name}> has no children; found ${describe(children)}`)
@@ -349,10 +348,10 @@ function component<P extends object>(
 /** The descendants of a paragraph also include elements rendered by components. */
 const InlineTextContext = /*#__PURE__*/ React.createContext(false)
 
-const letterheadFields = (
+function letterheadFields(
     registry: RenderRegistry,
     { src, page: index }: LetterheadInput,
-): { asset: number; page?: number } => {
+): { asset: number; page?: number } {
     if (!isImageSource(src)) throw invalid(sourceMessages.letterhead)
     const asset = registry.asset(src)
     return index === undefined ? { asset } : { asset, page: index }
@@ -363,10 +362,10 @@ const letterheadFields = (
  * `tagged` and Factur-X descriptor, and attachments with their content in
  * the registry.
  */
-const documentFields = (
+function documentFields(
     registry: RenderRegistry,
     attributes: DocumentAttributes,
-): Record<string, unknown> => {
+): Record<string, unknown> {
     const {
         meta,
         standards,
@@ -463,7 +462,7 @@ export const Page = /*#__PURE__*/ component<PageProps<ReactNode>>(
         }
         // Header and footer elements render inside `rpdf-slot`s.
         const slots: ReactElement[] = []
-        const slot = (name: string, content: ReactNode): void => {
+        function slot(name: string, content: ReactNode): void {
             slots.push(React.createElement('rpdf-slot', { name }, content))
         }
         if (header !== undefined && header !== null) slot('header', header)

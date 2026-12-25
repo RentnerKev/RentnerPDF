@@ -15,6 +15,8 @@ on:
             - core/build/**
             - scripts/build-*.ts
             - scripts/engine-inputs.ts
+            - scripts/lib/**
+            - scripts/package-targets.ts
             - scripts/rewrite-declarations.ts
             - package.json
             - bun.lock

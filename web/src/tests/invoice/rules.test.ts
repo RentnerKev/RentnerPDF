@@ -34,16 +34,19 @@ const input = {
     lines: [line],
 } satisfies InvoiceInput
 
-const taxed = (tax: InvoiceTax, changes: Partial<InvoiceInput> = {}) => ({
-    ...changes,
-    lines: [{ ...line, tax }],
-})
+function taxed(tax: InvoiceTax, changes: Partial<InvoiceInput> = {}) {
+    return {
+        ...changes,
+        lines: [{ ...line, tax }],
+    }
+}
 
 /** The broken rules of an EN 16931 invoice, each with its place. */
-const issues = (changes: Partial<InvoiceInput>) =>
-    validateInvoice(createInvoice({ ...input, ...changes }), {
+function issues(changes: Partial<InvoiceInput>) {
+    return validateInvoice(createInvoice({ ...input, ...changes }), {
         profile: 'EN 16931',
     }).map(({ rule, path }) => `${rule} ${path}`)
+}
 
 describe('validateInvoice', () => {
     test('a seller needs an identifier and a tax registration', () => {
@@ -131,10 +134,12 @@ describe('validateInvoice', () => {
 
 describe('createInvoice', () => {
     const exempt = { category: 'E', rate: '0' } satisfies InvoiceTax
-    const pair = (first: InvoiceTax, second: InvoiceTax) => [
-        { ...line, tax: first },
-        { ...line, tax: second },
-    ]
+    function pair(first: InvoiceTax, second: InvoiceTax) {
+        return [
+            { ...line, tax: first },
+            { ...line, tax: second },
+        ]
+    }
     const allowance = {
         amount: '1',
         tax: standard,
@@ -201,7 +206,9 @@ describe('createInvoice', () => {
             { allowances: [{ ...allowance, tax: { ...standard, rate: '7' } }] },
         ],
     ])('rejects a wrong %s', (path, changes) => {
-        const create = () => createInvoice({ ...input, ...changes })
+        function create() {
+            return createInvoice({ ...input, ...changes })
+        }
         expect(create).toThrow(
             expect.objectContaining({
                 code: 'INVOICE_INVALID',

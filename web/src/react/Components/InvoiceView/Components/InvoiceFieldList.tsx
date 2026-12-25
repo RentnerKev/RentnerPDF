@@ -1,7 +1,10 @@
 /** @jsxImportSource react */
 import type { ReactElement } from 'react'
 import { onDemand } from '../../../on-demand.ts'
-import type { InvoiceField, InvoiceValueProps } from '../Types/invoice-view.ts'
+import type {
+    InvoiceField,
+    InvoiceValueProps,
+} from '../Types/invoice-view.types.ts'
 import { InvoiceValue } from './InvoiceValue.tsx'
 
 // Few invoices embed files; what saves them comes with the first one.

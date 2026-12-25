@@ -25,46 +25,52 @@ import {
 import { localPreview } from '../engine/preview.ts'
 import { progressReporter, withProgressEnd } from '../engine/progress.ts'
 import { toRenderResult } from '../engine/render-result.ts'
-import type { RenderInput } from '../engine/Types/engine.ts'
-import type { InvoiceFile } from '../engine/Types/invoice-file.ts'
-import type { SourceLocator } from '../engine/Types/errors.ts'
-import type { RenderOptions } from '../engine/Types/render-options.ts'
-import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
+import type { RenderInput } from '../engine/Types/engine.types.ts'
+import type { InvoiceFile } from '../engine/Types/invoice-file.types.ts'
+import type { SourceLocator } from '../engine/Types/errors.types.ts'
+import type { RenderOptions } from '../engine/Types/render-options.types.ts'
+import type {
+    PdfBytes,
+    RenderResult,
+} from '../engine/Types/render-result.types.ts'
 import { connectWorker } from './connection.ts'
 import type {
     WorkerConnection,
     WorkerRequestFactory,
-} from './Types/connection.ts'
-import type { WorkerReply } from './Types/protocol.ts'
+} from './Types/connection.types.ts'
+import type { WorkerReply } from './Types/protocol.types.ts'
 import type {
     RenderWorkerPort,
     WorkerEngine,
     WorkerEngineOptions,
-} from './Types/worker-engine.ts'
+} from './Types/worker-engine.types.ts'
 
-const unexpected = (reply: WorkerReply): TypeError =>
-    new TypeError(`unexpected answer from the render worker: ${reply.type}`)
+function unexpected(reply: WorkerReply): TypeError {
+    return new TypeError(
+        `unexpected answer from the render worker: ${reply.type}`,
+    )
+}
 
-const stop = (worker: RenderWorkerPort): void => {
+function stop(worker: RenderWorkerPort): void {
     if (worker.terminate !== undefined) worker.terminate()
     else worker.close?.()
 }
 
-const readPdf = (reply: WorkerReply): PdfBytes => {
+function readPdf(reply: WorkerReply): PdfBytes {
     if (reply.type !== 'rendered') throw unexpected(reply)
     return arrayBufferBytes(reply.pdf)
 }
 
-const readInvoice = (reply: WorkerReply): InvoiceFile | undefined => {
+function readInvoice(reply: WorkerReply): InvoiceFile | undefined {
     if (reply.type !== 'invoiceFile') throw unexpected(reply)
     const { file } = reply
     return file && { name: file.name, xml: arrayBufferBytes(file.xml) }
 }
 
-const readResult = (
+function readResult(
     reply: WorkerReply,
     locate: SourceLocator | undefined,
-): RenderResult => {
+): RenderResult {
     if (reply.type !== 'renderedDetailed') throw unexpected(reply)
     return toRenderResult(reply.result, locate)
 }
@@ -191,24 +197,25 @@ export async function createWorkerEngine({
     // Requests are not tracked: closing cancels them (their signals) and
     // stops the worker at once instead of waiting for its answer.
     const lifecycle = new EngineLifecycle()
-    const close = (): Promise<void> =>
-        lifecycle.close(() => {
+    function close(): Promise<void> {
+        return lifecycle.close(() => {
             connected.close(
                 new RentnerPdfError('ENGINE_CLOSED', 'the engine was closed'),
             )
             stop(worker)
         })
+    }
 
     /**
      * Has the worker read PDFs or write one from others; `prepare` copies
      * them. A worker that does not know the request fails it at once.
      */
-    const askWorker = async <T>(
+    async function askWorker<T>(
         signal: AbortSignal,
         { known, task }: { readonly known: boolean; readonly task: string },
         prepare: WorkerRequestFactory,
         read: (reply: WorkerReply) => T,
-    ): Promise<T> => {
+    ): Promise<T> {
         throwIfAborted(signal)
         try {
             const request = prepare()
@@ -222,12 +229,18 @@ export async function createWorkerEngine({
             throw toRentnerPdfError(error)
         }
     }
-    const writeInWorker = (
+    function writeInWorker(
         signal: AbortSignal,
         task: string,
         prepare: WorkerRequestFactory,
-    ): Promise<PdfBytes> =>
-        askWorker(signal, { known: exportsPages, task }, prepare, readPdf)
+    ): Promise<PdfBytes> {
+        return askWorker(
+            signal,
+            { known: exportsPages, task },
+            prepare,
+            readPdf,
+        )
+    }
 
     return {
         backend: 'wasm',

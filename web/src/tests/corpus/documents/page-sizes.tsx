@@ -2,7 +2,7 @@
 // page padding and backgrounds, and a template whose content continues on a
 // second page of the same size.
 import { Document, Page, Text, View } from '../../../index.ts'
-import type { PdfElement } from '../../../jsx/Types/element.ts'
+import type { PdfElement } from '../../../jsx/Types/element.types.ts'
 
 function Label({
     title,

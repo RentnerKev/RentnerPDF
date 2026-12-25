@@ -13,18 +13,24 @@ import {
 } from '../../../../react/Components/InvoiceView/invoice-page-values.ts'
 import { pageOf } from './invoice-pages.ts'
 
-const readingsOf = (
+function readingsOf(
     tokens: readonly { readonly readings: readonly string[] }[],
-) => tokens.map(({ readings }) => readings)
+) {
+    return tokens.map(({ readings }) => readings)
+}
 
 /** The readings of each amount, then that of the amount it may end. */
-const amountsOf = (line: string) =>
-    amountTokens(pageOf(0, [line])).map(({ readings, grouped }) =>
+function amountsOf(line: string) {
+    return amountTokens(pageOf(0, [line])).map(({ readings, grouped }) =>
         readings.concat(grouped?.readings ?? []),
     )
-const ratesOf = (line: string) => readingsOf(rateTokens(pageOf(0, [line])))
-const datesOf = (...lines: string[]) =>
-    readingsOf(dateTokens([pageOf(0, lines)]).get(0)!)
+}
+function ratesOf(line: string) {
+    return readingsOf(rateTokens(pageOf(0, [line])))
+}
+function datesOf(...lines: string[]) {
+    return readingsOf(dateTokens([pageOf(0, lines)]).get(0)!)
+}
 
 describe('canonical values', () => {
     test('drops signs and zeros that do not change a number', () => {
@@ -202,10 +208,12 @@ describe('identifiers and names', () => {
             'USt-IdNr.:',
             'DE123456789',
         ])
-        const after = (label: string) =>
-            labelled.text.indexOf(label) + label.length
-        const text = (range: readonly [number, number] | undefined) =>
-            range && labelled.text.slice(...range)
+        function after(label: string) {
+            return labelled.text.indexOf(label) + label.length
+        }
+        function text(range: readonly [number, number] | undefined) {
+            return range && labelled.text.slice(...range)
+        }
         expect(text(identifierAfter(labelled, after('rechnungsnr.')))).toBe(
             're-2026-1',
         )

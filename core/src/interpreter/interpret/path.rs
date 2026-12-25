@@ -1,7 +1,7 @@
 use crate::geometry::{BezPath, Cap, Join, PathEl};
 use crate::interpreter::context::{Context, path_as_rect};
 use crate::interpreter::device::Device;
-use crate::interpreter::util::{BezPathExt, Float32Ext, x_y_advances};
+use crate::interpreter::geometry::{BezPathExt, Float32Ext, x_y_advances};
 use crate::interpreter::{DrawMode, FillRule, StrokeProps};
 
 pub(crate) fn fill_path<'a>(

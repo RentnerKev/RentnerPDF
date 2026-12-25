@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { useCodeEditorLogic } from './Hooks/useCodeEditorLogic.ts'
-import type { EditorProps } from './Types/editor.ts'
+import type { EditorProps } from './Types/editor.types.ts'
 
 export function Editor(props: EditorProps) {
     const { refs } = useCodeEditorLogic(props)

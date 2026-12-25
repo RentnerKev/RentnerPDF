@@ -16,7 +16,9 @@ import {
     parseRepeatableBuildOptions,
 } from '../../scripts/ci/repeatable-build.ts'
 
-const all = (): boolean => true
+function all(): boolean {
+    return true
+}
 
 test('accepts the release targets only', () => {
     expect(
@@ -56,7 +58,7 @@ test('gives the second build its own caches and no compiler wrapper', () => {
 test('hashes a directory by names and contents, not by file times', () => {
     const directory = mkdtempSync(join(tmpdir(), 'repeatable-build-'))
     try {
-        const write = (name: string, files: Record<string, string>): string => {
+        function write(name: string, files: Record<string, string>): string {
             const path = join(directory, name)
             mkdirSync(join(path, 'nested'), { recursive: true })
             for (const [file, content] of Object.entries(files))

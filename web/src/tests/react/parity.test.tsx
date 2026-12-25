@@ -31,7 +31,7 @@ beforeAll(async () => {
 const logo = fixture('images/rgb.png')
 
 /** The part of a scenario file below its marker. */
-const sharedBody = (file: string): string => {
+function sharedBody(file: string): string {
     const source = readFileSync(
         new URL(`./scenarios/${file}`, import.meta.url),
         'utf8',

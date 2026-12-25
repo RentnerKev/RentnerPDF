@@ -17,18 +17,20 @@ const words =
     'Die Zahlungserinnerung betrifft Rechnungsbeträge aus Lieferungen und Leistungen des Abrechnungszeitraums.'
 
 /** A paragraph in a 155 pt wide box; `lang: null` leaves the document without a language. */
-const paragraph = (
+function paragraph(
     text: Record<string, unknown>,
     lang: string | null = 'de-DE',
-): DocumentInput => ({
-    ...(lang === null ? {} : { meta: { lang } }),
-    pages: [
-        {
-            className: 'px-[220pt]',
-            children: [{ t: 'text', text: words, ...text }],
-        },
-    ],
-})
+): DocumentInput {
+    return {
+        ...(lang === null ? {} : { meta: { lang } }),
+        pages: [
+            {
+                className: 'px-[220pt]',
+                children: [{ t: 'text', text: words, ...text }],
+            },
+        ],
+    }
+}
 
 describe('line breaking', () => {
     test('JSX carries the document hyphenation options into IR', async () => {

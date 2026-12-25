@@ -5,16 +5,19 @@
 // `createEngine`.
 import { isElement } from '../jsx/element.ts'
 import { evaluate, evaluateSync } from '../jsx/evaluate.ts'
-import type { Scope } from '../jsx/Types/context.ts'
-import type { Evaluated } from '../jsx/Types/evaluate.ts'
+import type { Scope } from '../jsx/Types/context.types.ts'
+import type { Evaluated } from '../jsx/Types/evaluate.types.ts'
 import { normalizeTheme } from '../theme/normalize.ts'
 import { resolveAssetBaseUrl } from './asset-base.ts'
 import { fontList } from './fonts.ts'
 import { engineNumbers } from './options.ts'
 import { toWarning } from './render-result.ts'
-import type { BackendWarning, PreparedEngineOptions } from './Types/backend.ts'
-import type { EngineOptions, RenderInput } from './Types/engine.ts'
-import type { RenderWarning } from './Types/render-result.ts'
+import type {
+    BackendWarning,
+    PreparedEngineOptions,
+} from './Types/backend.types.ts'
+import type { EngineOptions, RenderInput } from './Types/engine.types.ts'
+import type { RenderWarning } from './Types/render-result.types.ts'
 
 /**
  * Validates `options` (fonts, threads, cache sizes, limits, theme, asset
@@ -48,26 +51,31 @@ export function prepareEngineOptions(
 }
 
 /** `Engine.themeWarnings`: the collected warnings, then the backend's. */
-export const engineThemeWarnings = (
+export function engineThemeWarnings(
     collected: readonly RenderWarning[],
     backend: readonly BackendWarning[],
-): readonly RenderWarning[] =>
-    Object.freeze([
+): readonly RenderWarning[] {
+    return Object.freeze([
         ...collected,
         ...backend.map((warning) => toWarning(warning, undefined)),
     ])
+}
 
 /**
  * Evaluates an element to the IR, until `signal` aborts; IR documents pass
  * through. The element is in `scope` from its start (see `evaluate`).
  */
-export const prepareInput = async (
+export async function prepareInput(
     input: RenderInput,
     signal?: AbortSignal,
     scope?: Scope,
-): Promise<Evaluated> =>
-    isElement(input) ? evaluate(input, signal, scope) : { document: input }
+): Promise<Evaluated> {
+    return isElement(input)
+        ? evaluate(input, signal, scope)
+        : { document: input }
+}
 
 /** Like {@link prepareInput}, for synchronous component trees. */
-export const prepareInputSync = (input: RenderInput): Evaluated =>
-    isElement(input) ? evaluateSync(input) : { document: input }
+export function prepareInputSync(input: RenderInput): Evaluated {
+    return isElement(input) ? evaluateSync(input) : { document: input }
+}

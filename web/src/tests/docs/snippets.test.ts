@@ -43,23 +43,27 @@ import type {
 } from './recipes/node-and-bun/frameworks.tsx'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
-const read = (file: string): string =>
-    readFileSync(join(root, file), 'utf8').replaceAll('\r\n', '\n')
+function read(file: string): string {
+    return readFileSync(join(root, file), 'utf8').replaceAll('\r\n', '\n')
+}
 
-const isPdf = (bytes: Uint8Array): boolean =>
-    new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
+function isPdf(bytes: Uint8Array): boolean {
+    return new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
+}
 
-const sha256 = (bytes: Uint8Array): string =>
-    createHash('sha256').update(bytes).digest('hex')
+function sha256(bytes: Uint8Array): string {
+    return createHash('sha256').update(bytes).digest('hex')
+}
 
 /** The Factur-X PDF and the XRechnung that an example app opens. */
-const exampleInvoices = (
+function exampleInvoices(
     example: string,
-): [pdf: Uint8Array<ArrayBuffer>, xml: Uint8Array<ArrayBuffer>] => {
-    const bytes = (name: string) =>
-        new Uint8Array(
+): [pdf: Uint8Array<ArrayBuffer>, xml: Uint8Array<ArrayBuffer>] {
+    function bytes(name: string) {
+        return new Uint8Array(
             readFileSync(join(root, 'examples', example, 'public', name)),
         )
+    }
     return [bytes('invoice.pdf'), bytes('xrechnung.xml')]
 }
 
@@ -102,13 +106,13 @@ type Module = Record<string, unknown>
 const loaded = new Map<string, Module>()
 let workspace = ''
 
-const exported = <T>(module: string, name: string): T => {
+function exported<T>(module: string, name: string): T {
     const value = loaded.get(module)?.[name]
     if (value === undefined) throw new Error(`${module} exports no ${name}`)
     return value as T
 }
 
-const cleanResult = (module: string, name = 'result'): RenderResult => {
+function cleanResult(module: string, name = 'result'): RenderResult {
     const result = exported<RenderResult>(module, name)
     expect(isPdf(result.pdf)).toBe(true)
     expect(result.warnings).toEqual([])
@@ -119,8 +123,9 @@ beforeAll(async () => {
     workspace = mkdtempSync(join(tmpdir(), 'rentnerpdf-docs-'))
     mkdirSync(join(workspace, 'fonts'))
     mkdirSync(join(workspace, 'src'))
-    const copy = (from: string, to: string): void =>
+    function copy(from: string, to: string): void {
         copyFileSync(join(root, from), join(workspace, to))
+    }
     copy('fixtures/images/rgb.png', 'logo.png')
     copy('fixtures/pdf/letterhead.pdf', 'letterhead.pdf')
     copy('fixtures/e-invoices/all-fields-credit-note.ubl.xml', 'xrechnung.xml')

@@ -1,4 +1,4 @@
-import { rules } from '../../viewer-styles.ts'
+import { rules } from '../PdfViewer/viewer-styles.ts'
 
 /** What the sidebar has while it shows the tab. */
 const invoiceTab = '>[data-pdf-part~="invoicePanel"]'

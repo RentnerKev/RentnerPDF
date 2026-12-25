@@ -19,8 +19,8 @@ import type {
     ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
-} from '../../viewer/Types/protocol.ts'
-import type { PdfViewerDocument } from '../../viewer/Types/viewer.ts'
+} from '../../viewer/Types/protocol.types.ts'
+import type { PdfViewerDocument } from '../../viewer/Types/viewer.types.ts'
 import { xmlInvoiceLayout } from '../../viewer/xml-invoice-layout.ts'
 import { fixture } from '../fixtures.ts'
 
@@ -84,28 +84,32 @@ async function withRefusedReader(
     }
 }
 
-const opened = (sizes: unknown = new Float64Array([100, 200])) => ({
-    type: 'opened',
-    encrypted: false,
-    sizes,
-})
-const content = (fields: readonly object[]) => ({
-    type: 'content',
-    content: { text: [], links: [], fields },
-})
+function opened(sizes: unknown = new Float64Array([100, 200])) {
+    return {
+        type: 'opened',
+        encrypted: false,
+        sizes,
+    }
+}
+function content(fields: readonly object[]) {
+    return {
+        type: 'content',
+        content: { text: [], links: [], fields },
+    }
+}
 const file = new Blob(['PDF'])
 
-const locked = async (
+async function locked(
     protection: Parameters<PDF['setProtection']>[0] = {
         userPassword: 'geheim',
     },
-) => {
+) {
     const pdf = await PDF.load(fixture('pdf/viewer-form.pdf'))
     pdf.setProtection(protection)
     return pdf.save()
 }
 
-const randomBytes = (length: number) => {
+function randomBytes(length: number) {
     const bytes = new Uint8Array(length)
     for (let at = 0; at < length; at += 65_536)
         crypto.getRandomValues(bytes.subarray(at, at + 65_536))
@@ -113,7 +117,7 @@ const randomBytes = (length: number) => {
 }
 
 /** A file with much more data than its page and its invoice need. */
-const large = async () => {
+async function large() {
     const pdf = await PDF.load(fixture('pdf/letterhead.pdf'))
     pdf.addAttachment('factur-x.xml', fixture('zugferd/factur-x.xml'))
     pdf.addAttachment('data.bin', randomBytes(3_000_000))
@@ -405,7 +409,9 @@ async function onPage(
         WebAssembly.compileStreaming = compileStreaming
     }
 }
-const newBase = () => `https://engine.test/${crypto.randomUUID()}/`
+function newBase() {
+    return `https://engine.test/${crypto.randomUUID()}/`
+}
 
 describe('the engine for a source of PdfViewer', () => {
     test('loads at once and only once, unless the path names XML', async () => {
@@ -847,12 +853,13 @@ async function withoutWorkers(run: () => Promise<void>): Promise<void> {
 }
 
 /** The text runs of each page. */
-const pageTexts = (document: PdfViewerDocument) =>
-    Promise.all(
+function pageTexts(document: PdfViewerDocument) {
+    return Promise.all(
         Array.from({ length: document.pageCount }, async (_, index) =>
             (await document.getPageContent(index)).text.map(({ text }) => text),
         ),
     )
+}
 
 async function openXml(
     source: Parameters<typeof openViewerSource>[0],
@@ -871,15 +878,16 @@ describe('a source of XML', () => {
         maxElements: 1_000_000,
         maxAttributes: 1_000_000,
     }
-    const read = (
+    function read(
         source: ViewerXmlFile,
         signal = new AbortController().signal,
-    ) =>
-        readDocumentInvoice(
+    ) {
+        return readDocumentInvoice(
             xmlInvoiceDocument(source, 'invoice.xml'),
             xml,
             signal,
         )
+    }
 
     test('opens and reads on the page without a worker or the PDF engine', async () => {
         await withoutWorkers(async () => {

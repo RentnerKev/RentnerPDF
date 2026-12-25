@@ -28,10 +28,11 @@ test('a document source brings its own fonts for the pages and the download', as
         fontFallback,
     })
     try {
-        const widthOf = async (pdf: typeof own) =>
-            (await pdf.getPageContent(0)).text.find(
+        async function widthOf(pdf: typeof own) {
+            return (await pdf.getPageContent(0)).text.find(
                 (run) => run.text === 'Title',
             )!.width
+        }
         expect(await widthOf(own)).not.toBeCloseTo(await widthOf(standard), 1)
         const file = await own.getPdfBlob()
         expect(Buffer.from(await file.arrayBuffer())).toEqual(

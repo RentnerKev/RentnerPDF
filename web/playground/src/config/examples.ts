@@ -1,4 +1,4 @@
-import type { PlaygroundExample } from '../features/playground/Types/playground.ts'
+import type { PlaygroundExample } from '../features/playground/Types/playground.types.ts'
 
 export const playgroundExamples: readonly PlaygroundExample[] = [
     { id: 'invoice', title: 'Invoice (JSX)', file: 'invoice.tsx' },

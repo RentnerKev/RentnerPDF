@@ -6,7 +6,7 @@ import {
     binaryFileName,
     nativeTarget,
     validRootManifest,
-} from '../.github/scripts/release/packages.ts'
+} from './package-targets.ts'
 import manifest from '../package.json' with { type: 'json' }
 import {
     cargoMessages,

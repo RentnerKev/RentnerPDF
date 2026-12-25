@@ -54,8 +54,12 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // 1.4.0: the invoice tab covers the pages of a narrow viewer and makes way for
 // the page to show. The viewer keeps the tab meanwhile; what finds out about
 // it comes with the tab: +279 B, 136,800 bytes.
-const viewerCoreBudget = 50 * 1024 + 512
-const viewerBudget = 133 * 1024 + 768
+// Named functions are declarations instead of arrow functions, here and in the
+// budgets below. They minify to a few more characters, which compression takes
+// away again: +748 B for openPdf, 52,275 bytes (19,022 with gzip, 17 fewer),
+// and +1,572 B for PdfViewer, 138,382 bytes (49,817 with gzip, 301 more).
+const viewerCoreBudget = 51 * 1024 + 256
+const viewerBudget = 135 * 1024 + 256
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -70,8 +74,8 @@ const viewerBudget = 133 * 1024 + 768
 // +228 B, 95,543 bytes.
 // 1.4.0: the shared shell keeps a tab that makes way for the pages: +245 B,
 // 95,788 bytes. Opacity layers only have the rows of their content (#421):
-// +902 B, 96,690 bytes.
-const livePreviewBudget = 94 * 1024 + 512
+// +902 B, 96,690 bytes. Function declarations: +977 B, 97,667 bytes.
+const livePreviewBudget = 95 * 1024 + 512
 
 const selections = [
     {
@@ -90,7 +94,11 @@ const selections = [
         entry: 'viewer',
         symbol: 'PdfViewerProvider',
         budget: 2 * 1024,
-        excluded: [...engineModules, 'viewer/', 'react/pdf-viewer.js'],
+        excluded: [
+            ...engineModules,
+            'viewer/',
+            'react/Components/PdfViewer/PdfViewer.js',
+        ],
     },
     {
         entry: 'viewer',
@@ -98,7 +106,11 @@ const selections = [
         // 1.3.3: 15,006 bytes, of which 3.6 KB name the codes of invoices and
         // the fields they share with the PDF of an invoice.
         budget: 15 * 1024,
-        excluded: [...engineModules, 'viewer/', 'react/pdf-viewer.js'],
+        excluded: [
+            ...engineModules,
+            'viewer/',
+            'react/Components/PdfViewer/PdfViewer.js',
+        ],
     },
     ...['viewer', 'viewer/core'].map((entry) => ({
         entry,
@@ -162,7 +174,8 @@ const selections = [
             // and the WebAssembly engine keeps copies of the fonts.
             // 1.3.1: draw lists for the canvas preview, page export and merging.
             // 1.3.2: the embedded invoice XML of a PDF.
-            budget: 10 * 1024 + 256,
+            // 1.4.0: function declarations: +266 B, 10,520 bytes.
+            budget: 10 * 1024 + 512,
             excluded: [
                 'jsx/evaluate',
                 'engine/encode',
@@ -246,7 +259,8 @@ const selections = [
         // 1.3.2: the embedded invoice XML of a PDF.
         // 1.3.3: the native engine validates the XML of e-invoices on its
         // render threads (#418): +265 B, 50,688 bytes.
-        budget: 49 * 1024 + 512,
+        // 1.4.0: function declarations: +1,204 B, 51,892 bytes.
+        budget: 50 * 1024 + 768,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
@@ -273,7 +287,7 @@ for (const { entry, symbol, budget, excluded } of selections) {
                         )
                         // Comes with the first use of its tab.
                         builder.onResolve(
-                            { filter: /\/viewer-invoice\.js$/ },
+                            { filter: /\/ViewerInvoice\.js$/ },
                             ({ path, kind }) =>
                                 kind === 'dynamic-import'
                                     ? { path, external: true }
@@ -362,10 +376,11 @@ const assetReference =
  * Blanks block comments, as Vite skips them, and marks `@vite-ignore`
  * comments with `viteIgnore`.
  */
-const withoutComments = (code: string): string =>
-    code.replace(/\/\*[^]*?\*\//g, (comment) =>
+function withoutComments(code: string): string {
+    return code.replace(/\/\*[^]*?\*\//g, (comment) =>
         comment.includes('@vite-ignore') ? ` ${viteIgnore} ` : ' ',
     )
+}
 
 test('only the viewer requests automatic worker, WASM and font assets', () => {
     const dist = fileURLToPath(new URL('../../../dist/', import.meta.url))
@@ -454,7 +469,7 @@ async function splitBuild(entry: string) {
         ]),
     )
     /** The chunk of a module, by its path in `dist/react` or `folder`. */
-    const chunkOf = (module: string, folder = 'react'): string => {
+    function chunkOf(module: string, folder = 'react'): string {
         const [path] = Object.entries(outputs).find(([, { inputs }]) =>
             Object.keys(inputs).some((input) =>
                 input
@@ -465,7 +480,7 @@ async function splitBuild(entry: string) {
         return path.replace(/^\.\//, '')
     }
     /** The chunk and everything it imports at once. */
-    const loadedWith = (path: string, seen = new Set<string>()) => {
+    function loadedWith(path: string, seen = new Set<string>()) {
         if (seen.has(path)) return seen
         seen.add(path)
         const output = outputs[path] ?? outputs[`./${path}`]
@@ -474,45 +489,57 @@ async function splitBuild(entry: string) {
                 loadedWith(next.replace(/^\.\//, ''), seen)
         return seen
     }
-    const total = (chunks: Iterable<string>): number =>
-        [...chunks].reduce((sum, chunk) => sum + (sizes.get(chunk) ?? 0), 0)
+    function total(chunks: Iterable<string>): number {
+        return [...chunks].reduce(
+            (sum, chunk) => sum + (sizes.get(chunk) ?? 0),
+            0,
+        )
+    }
     /** The modules with code in the chunks. */
-    const modulesOf = (chunks: Iterable<string>): string[] =>
-        [...chunks].flatMap((chunk) =>
+    function modulesOf(chunks: Iterable<string>): string[] {
+        return [...chunks].flatMap((chunk) =>
             Object.entries(
                 (outputs[chunk] ?? outputs[`./${chunk}`])?.inputs ?? {},
             )
                 .filter(([, { bytesInOutput }]) => bytesInOutput > 0)
                 .map(([input]) => input.replaceAll('\\', '/')),
         )
+    }
     return { chunkOf, loadedWith, total, modulesOf }
 }
 
 test('loads the canvas preview and the tools of PdfPreview on demand', async () => {
-    const { chunkOf, loadedWith, total } = await splitBuild('pdf-preview')
+    const { chunkOf, loadedWith, total } = await splitBuild(
+        'Components/PdfPreview/PdfPreview',
+    )
 
-    const entry = loadedWith(chunkOf('pdf-preview'))
+    const entry = loadedWith(chunkOf('Components/PdfPreview/PdfPreview'))
     expect(total(entry)).toBeGreaterThan(1024)
     // 1.3.1: `usePdf()` keeps the render progress.
-    expect(total(entry)).toBeLessThanOrEqual(5 * 1024 + 768)
-    const preview = loadedWith(chunkOf('live-preview'))
+    // 1.4.0: function declarations: +111 B, 5,962 bytes.
+    expect(total(entry)).toBeLessThanOrEqual(5 * 1024 + 896)
+    const preview = loadedWith(
+        chunkOf('Components/PdfPreview/Components/LivePreview'),
+    )
     expect(total(preview)).toBeGreaterThan(32 * 1024)
     expect(total(preview)).toBeLessThanOrEqual(livePreviewBudget)
-    for (const tool of [
-        'viewer-toolbar',
-        'viewer-search-bar',
-        'viewer-sidebar',
-    ])
-        expect(preview.has(chunkOf(tool))).toBe(false)
+    for (const tool of ['ViewerToolbar', 'ViewerSearchBar', 'ViewerSidebar'])
+        expect(
+            preview.has(chunkOf(`Components/PdfViewer/Components/${tool}`)),
+        ).toBe(false)
 })
 
 test('loads the invoice tab of PdfViewer on demand', async () => {
-    const { chunkOf, loadedWith, total } = await splitBuild('pdf-viewer')
-    const viewer = loadedWith(chunkOf('pdf-viewer'))
-    const tab = [...loadedWith(chunkOf('viewer-invoice'))].filter(
-        (chunk) => !viewer.has(chunk),
+    const { chunkOf, loadedWith, total } = await splitBuild(
+        'Components/PdfViewer/PdfViewer',
     )
-    expect(viewer.has(chunkOf('viewer-invoice'))).toBe(false)
+    const viewer = loadedWith(chunkOf('Components/PdfViewer/PdfViewer'))
+    const tab = [
+        ...loadedWith(chunkOf('Components/PdfViewer/Components/ViewerInvoice')),
+    ].filter((chunk) => !viewer.has(chunk))
+    expect(
+        viewer.has(chunkOf('Components/PdfViewer/Components/ViewerInvoice')),
+    ).toBe(false)
     expect(tab).toContain(chunkOf('Components/InvoiceView/InvoiceView'))
     // 1.3.2: the tab reads the invoice XML and shows the whole invoice with
     // its own styles. It also shows an XML source, with its own messages.
@@ -531,7 +558,8 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     // 1.4.0: the tab covers the pages of a narrow viewer, where it keeps the
     // focus on what is visible, and a table that does not fit scrolls in a
     // frame of its own, also with the keyboard: +1,706 B, 35,753 bytes.
-    expect(total(tab)).toBeLessThanOrEqual(35 * 1024)
+    // Function declarations: +424 B, 36,177 bytes.
+    expect(total(tab)).toBeLessThanOrEqual(35 * 1024 + 512)
     // What cleans its name, decodes and saves it comes with the first
     // embedded file: 1,955 bytes. The keys of its three texts (#426): +143 B,
     // 2,098 bytes.
@@ -579,10 +607,13 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
 })
 
 test('loads the PDF view of an XML source with its first PDF', async () => {
-    const { chunkOf, loadedWith, total, modulesOf } =
-        await splitBuild('pdf-viewer')
-    const viewer = loadedWith(chunkOf('pdf-viewer'))
-    const tab = loadedWith(chunkOf('viewer-invoice'))
+    const { chunkOf, loadedWith, total, modulesOf } = await splitBuild(
+        'Components/PdfViewer/PdfViewer',
+    )
+    const viewer = loadedWith(chunkOf('Components/PdfViewer/PdfViewer'))
+    const tab = loadedWith(
+        chunkOf('Components/PdfViewer/Components/ViewerInvoice'),
+    )
     const layout = chunkOf('xml-invoice-layout', 'viewer')
     const view = [...loadedWith(layout)].filter((chunk) => !tab.has(chunk))
     expect(tab.has(layout)).toBe(false)

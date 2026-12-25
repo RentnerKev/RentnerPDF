@@ -12,8 +12,9 @@ import type { TableColumn } from '../ir/ir.generated.ts'
 const root = new URL('../../../fixtures/', import.meta.url)
 
 /** A fixture file's bytes, by its path below `fixtures/`. */
-export const fixture = (path: string): Uint8Array =>
-    new Uint8Array(readFileSync(new URL(path, root)))
+export function fixture(path: string): Uint8Array {
+    return new Uint8Array(readFileSync(new URL(path, root)))
+}
 
 /** The bundled Noto Sans Regular. */
 export const notoSans = new Uint8Array(
@@ -37,12 +38,13 @@ interface ChannelCells {
     readonly value: (index: number) => number | null
 }
 
-const channelCells = (
+function channelCells(
     channel: DataChannel | undefined,
     assets: readonly Uint8Array[],
-): ChannelCells => {
-    const buffer = (index: number | undefined): Uint8Array =>
-        assets[index ?? -1] ?? new Uint8Array()
+): ChannelCells {
+    function buffer(index: number | undefined): Uint8Array {
+        return assets[index ?? -1] ?? new Uint8Array()
+    }
     const text = new TextDecoder().decode(buffer(channel?.text))
     const endsBytes = buffer(channel?.ends)
     const ends = new DataView(
@@ -56,8 +58,9 @@ const channelCells = (
         valuesBytes.byteOffset,
         valuesBytes.byteLength,
     )
-    const end = (index: number): number =>
-        index < 0 ? 0 : ends.getUint32(index * 4, true)
+    function end(index: number): number {
+        return index < 0 ? 0 : ends.getUint32(index * 4, true)
+    }
     return {
         text: (index) => text.slice(end(index - 1), end(index)),
         value: (index) => {
@@ -71,11 +74,11 @@ const channelCells = (
  * A data table with its rows rebuilt from the channel as `data`; element
  * rows and custom cells get their sources.
  */
-const withData = (
+function withData(
     node: WireNode,
     assets: readonly Uint8Array[],
     cells: ChannelCells,
-): NodeInput => {
+): NodeInput {
     const { rows = 0, columns = [], children, ...rest } = node
     const data = Array.from({ length: rows }, (_, row) => {
         const item: Record<string, string | number | null> = {}
@@ -123,12 +126,12 @@ type WirePage = Omit<
     last?: WireVariant
 }
 
-const withSources = (
+function withSources(
     nodes: readonly WireNode[] | undefined,
     assets: readonly Uint8Array[],
     cells: ChannelCells,
-): NodeInput[] | undefined =>
-    nodes?.map((node) => {
+): NodeInput[] | undefined {
+    return nodes?.map((node) => {
         if (node.t === 'image' || node.t === 'svg') {
             const { asset, ...rest } = node
             const src = assets[asset ?? -1]
@@ -143,6 +146,7 @@ const withSources = (
             children === undefined ? node : { ...node, children }
         ) as NodeInput
     })
+}
 
 /**
  * An IR fixture (`<directory>/<name>.json`, `ir/` by default) as the
@@ -164,9 +168,9 @@ export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
     } catch {
         // A fixture without images has no asset list.
     }
-    const letterheadSource = (
+    function letterheadSource(
         letterhead: { asset?: number; page?: number } | null | undefined,
-    ): LetterheadInput | null | undefined => {
+    ): LetterheadInput | null | undefined {
         if (letterhead === null || letterhead === undefined) return letterhead
         const { asset, ...rest } = letterhead
         const src = assets[asset ?? -1]
@@ -176,12 +180,13 @@ export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
     // The parsed JSON is ours to change.
     const cells = channelCells(wire.channel, assets)
     delete wire.channel
-    const regionSource = (
+    function regionSource(
         node: WireNode | null | undefined,
-    ): NodeInput | null | undefined =>
-        node === null || node === undefined
+    ): NodeInput | null | undefined {
+        return node === null || node === undefined
             ? node
             : withSources([node], assets, cells)?.[0]
+    }
     for (const page of wire.pages) {
         page.children = withSources(page.children, assets, cells)
         page.letterhead = letterheadSource(page.letterhead) ?? undefined
@@ -202,9 +207,11 @@ export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
 }
 
 /** Latin-1 text of a PDF, for searching its uncompressed parts. */
-export const pdfText = (pdf: Uint8Array): string =>
-    new TextDecoder('latin1').decode(pdf)
+export function pdfText(pdf: Uint8Array): string {
+    return new TextDecoder('latin1').decode(pdf)
+}
 
 /** Number of page objects of a PDF written by the PDF writer (not `/Pages` or `/PageLabel`). */
-export const pageCount = (pdf: Uint8Array): number =>
-    pdfText(pdf).match(/\/Type\/Page(?![A-Za-z])/g)?.length ?? 0
+export function pageCount(pdf: Uint8Array): number {
+    return pdfText(pdf).match(/\/Type\/Page(?![A-Za-z])/g)?.length ?? 0
+}

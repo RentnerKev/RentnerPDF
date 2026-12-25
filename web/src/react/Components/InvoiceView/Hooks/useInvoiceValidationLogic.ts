@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo } from 'react'
 import { createXmlInvoiceReport } from '../../../../invoice/xml-invoice-report.ts'
-import { downloadBlob } from '../../../viewer-files.ts'
+import { downloadBlob } from '../../PdfViewer/viewer-files.ts'
 import {
     findingGroups,
     reportNameOf,
@@ -11,7 +11,7 @@ import {
 import type {
     InvoiceValidationLogicResult,
     InvoiceValidationProps,
-} from '../Types/invoice-validation.ts'
+} from '../Types/invoice-validation.types.ts'
 
 const none: readonly never[] = []
 
@@ -66,11 +66,11 @@ export function useInvoiceValidationLogic({
 
     const handleDownloadReport = useCallback(() => {
         if (validation.status !== 'ready') return
-        const { file, pdfName } = validation
-        const download = async () => {
+        const { file, pdfName, result: checked } = validation
+        async function download() {
             try {
                 const json = await createXmlInvoiceReport(
-                    validation.result,
+                    checked,
                     new Uint8Array(await file.xml.arrayBuffer()),
                     { fileName: file.name },
                 )

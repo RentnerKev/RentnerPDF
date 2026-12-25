@@ -27,9 +27,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::interpreter::encode::{EncodedShadingPattern, EncodedShadingType, texture_dimensions};
 use crate::interpreter::font::{Glyph, GlyphRun};
+use crate::interpreter::geometry::TransformExt;
 use crate::interpreter::gradient::SvgGradient;
 use crate::interpreter::pattern::{Pattern, TilingPattern};
-use crate::interpreter::util::TransformExt;
 use crate::interpreter::{
     BlendMode, CacheKey, ClipPath, Context, Device, DrawMode, DrawProps, Image, ImageDrawProps,
     InterpreterCache, InterpreterSettings, InterpreterWarning, Paint, RenderContent, SoftMask,

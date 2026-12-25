@@ -1,7 +1,7 @@
 import { getDefaultEngine } from '../engine/render.ts'
-import type { PdfBytes } from '../engine/Types/render-result.ts'
+import type { PdfBytes } from '../engine/Types/render-result.types.ts'
 import { readXmlInvoice } from './read-xml-invoice.ts'
-import type { XmlInvoiceRenderOptions } from './Types/render-xml-invoice.ts'
+import type { XmlInvoiceRenderOptions } from './Types/render-xml-invoice.types.ts'
 import { xmlInvoiceView } from './xml-invoice-view.ts'
 
 /**

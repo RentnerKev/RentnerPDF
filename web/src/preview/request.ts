@@ -6,7 +6,7 @@ import type {
     PreviewOutline,
     PreviewPage,
     Resource,
-} from './Types/draw-list.ts'
+} from './Types/draw-list.types.ts'
 
 /** The version of the draw list; `PREVIEW_VERSION` of the engine. */
 export const PREVIEW_VERSION = 1
@@ -86,7 +86,9 @@ function header(flags: number): Writer {
 }
 
 /** Asks for the finished PDF. */
-export const pdfRequest = (): string => header(WANTS_PDF).finish()
+export function pdfRequest(): string {
+    return header(WANTS_PDF).finish()
+}
 
 /** The content of `cache` and the `current` pages that a request lists. */
 export function knownContent(
@@ -102,8 +104,9 @@ export function knownContent(
     }
     // A page of a face that is not listed could not be drawn.
     const listed = new Set(faces.values())
-    const isDrawable = ({ ops }: PreviewPage) =>
-        ops.every((op) => op.op !== 'glyphs' || listed.has(op.face))
+    function isDrawable({ ops }: PreviewPage) {
+        return ops.every((op) => op.op !== 'glyphs' || listed.has(op.face))
+    }
     const pages = new Map<string, PreviewPage>()
     const resources = new Map<string, Resource>()
     for (const page of current) {

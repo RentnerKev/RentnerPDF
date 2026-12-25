@@ -30,16 +30,22 @@ interface TextObject {
     size?: number
 }
 
-const upright = (matrix: ArrayLike<unknown>): boolean =>
-    matrix[0] === 1 && matrix[1] === 0 && matrix[2] === 0 && matrix[3] === -1
+function upright(matrix: ArrayLike<unknown>): boolean {
+    return (
+        matrix[0] === 1 &&
+        matrix[1] === 0 &&
+        matrix[2] === 0 &&
+        matrix[3] === -1
+    )
+}
 
 // Typst rounds coordinates in the PDF content stream.
 const positionTolerancePt = 0.01
 
 /** Read the upright, filled text objects emitted by the pinned Typst exporter. */
-const paintedArabic = async (
+async function paintedArabic(
     page: PdfPage,
-): Promise<PaintedGlyph[] | undefined> => {
+): Promise<PaintedGlyph[] | undefined> {
     const { OPS } = await getResolvedPDFJS()
     const { fnArray, argsArray } = await page.getOperatorList()
     const glyphs: PaintedGlyph[] = []
@@ -155,9 +161,9 @@ const paintedArabic = async (
  * (typst/typst#4225). Read the advancing glyphs in RTL order and accept the
  * result only when shaping it reproduces every painted outline and position.
  */
-export const readTypstArabic = async (
+export async function readTypstArabic(
     page: PdfPage,
-): Promise<string | undefined> => {
+): Promise<string | undefined> {
     const painted = await paintedArabic(page)
     const first = painted?.[0]
     if (!painted || !first) return

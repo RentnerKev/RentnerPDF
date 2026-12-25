@@ -32,43 +32,47 @@ import { fixture, notoSans, pdfText } from '../fixtures.ts'
 const logo = fixture('images/rgb.png')
 const chart = fixture('images/chart.svg')
 
-const Report = () => (
-    <Document title="Report" lang="en" standard="pdf-ua-1">
-        <Page>
-            <Text role="h1">Summary</Text>
-            <View role="figure" alt="Revenue chart">
-                <Svg src={chart} className="w-32" />
-            </View>
-            <Image src={logo} alt="" className="w-8" />
-            <Table>
-                <Row header>
-                    <Cell>Region</Cell>
-                    <Cell>Revenue</Cell>
-                </Row>
-                <Row>
-                    <Cell role="th" scope="row">
-                        North
-                    </Cell>
-                    <Cell value={1200} />
-                </Row>
-            </Table>
-        </Page>
-    </Document>
-)
+function Report() {
+    return (
+        <Document title="Report" lang="en" standard="pdf-ua-1">
+            <Page>
+                <Text role="h1">Summary</Text>
+                <View role="figure" alt="Revenue chart">
+                    <Svg src={chart} className="w-32" />
+                </View>
+                <Image src={logo} alt="" className="w-8" />
+                <Table>
+                    <Row header>
+                        <Cell>Region</Cell>
+                        <Cell>Revenue</Cell>
+                    </Row>
+                    <Row>
+                        <Cell role="th" scope="row">
+                            North
+                        </Cell>
+                        <Cell value={1200} />
+                    </Row>
+                </Table>
+            </Page>
+        </Document>
+    )
+}
 
 /** A document with an image without alt text. */
-const Untold = ({ tagged, ua }: { tagged?: boolean; ua?: boolean }) => (
-    <Document
-        title="T"
-        lang="en"
-        tagged={tagged}
-        {...(ua === true ? { standard: 'pdf-ua-1' as const } : {})}
-    >
-        <Page>
-            <Image src={logo} className="w-8" />
-        </Page>
-    </Document>
-)
+function Untold({ tagged, ua }: { tagged?: boolean; ua?: boolean }) {
+    return (
+        <Document
+            title="T"
+            lang="en"
+            tagged={tagged}
+            {...(ua === true ? { standard: 'pdf-ua-1' as const } : {})}
+        >
+            <Page>
+                <Image src={logo} className="w-8" />
+            </Page>
+        </Document>
+    )
+}
 
 describe('tagged PDF', () => {
     test('JSX and factories build the same IR', () => {

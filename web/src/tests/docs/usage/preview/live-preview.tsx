@@ -3,16 +3,17 @@
 // of its document, rendered by a server route or by the page's own worker.
 
 // #region live
-import { PdfPreview, type PreviewRender } from '@rentnerkev/pdf/react'
+import { PdfPreview, type PreviewRenderOptions } from '@rentnerkev/pdf/react'
 import type { Draft } from './invoice-document.ts'
 
-const fetchPreview: PreviewRender<Draft> = (draft, { request, signal }) =>
-    fetch('/api/invoice-preview', {
+function fetchPreview(draft: Draft, { request, signal }: PreviewRenderOptions) {
+    return fetch('/api/invoice-preview', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ draft, request }),
         signal,
     })
+}
 
 // `input` is the data of the document. The pages follow every change of it.
 export function InvoiceEditorPreview({
@@ -39,8 +40,12 @@ export function InvoiceEditorPreview({
 import { invoiceDocument } from './invoice-document.ts'
 import { pdfEngine } from './preview.tsx'
 
-export const renderInWorker: PreviewRender<Draft> = async (draft, options) =>
-    (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
+export async function renderInWorker(
+    draft: Draft,
+    options: PreviewRenderOptions,
+) {
+    return (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
+}
 // #endregion worker
 
 // #region viewer

@@ -2,7 +2,7 @@
 // for PDFs. The documents and `preloadPdfViewer()` share this state, so a
 // route can start both before the code of the viewer has arrived.
 import { assetUrl } from '../engine/asset-base.ts'
-import type { ViewerWorker } from './Types/protocol.ts'
+import type { ViewerWorker } from './Types/protocol.types.ts'
 
 declare const Worker: new (
     url: URL,
@@ -51,9 +51,11 @@ const compiling: Record<'pdf' | 'writer', Compilations> = {
 }
 
 /** The compilation of the PDF engine on this page, if there is one. */
-export const pageCompilation = (
+export function pageCompilation(
     base: string | undefined,
-): Promise<void> | undefined => compiling.pdf.get(base)?.done
+): Promise<void> | undefined {
+    return compiling.pdf.get(base)?.done
+}
 
 // A page under a policy without 'wasm-unsafe-eval' may not compile
 // WebAssembly, and Firefox cannot pass it a compiled module either: the reply

@@ -1,4 +1,4 @@
-import type { TypographyScenario } from './Types/scenario.ts'
+import type { TypographyScenario } from './Types/scenario.types.ts'
 
 const title = 'Multilingual typography'
 const latin =

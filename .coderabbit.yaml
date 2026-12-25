@@ -40,6 +40,10 @@ reviews:
           instructions: |
               Focus on failure propagation, cleanup, command injection, path handling and reliable
               exit codes. Ignore formatting-only feedback.
+        - path: 'tests/e2e/scripts/**'
+          instructions: |
+              Focus on failure propagation, cleanup, command injection, path handling and reliable
+              exit codes. Ignore formatting-only feedback.
         - path: '.github/**'
           instructions: |
               Check least privilege, pinned actions, untrusted PR boundaries, commit identity and

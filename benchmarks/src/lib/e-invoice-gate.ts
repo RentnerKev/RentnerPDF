@@ -1,8 +1,8 @@
 import { pathToFileURL } from 'node:url'
 import { extractAttachments, type getDocumentProxy } from 'unpdf'
-import type { XmlInvoiceValidation } from '../../../web/src/invoice/Types/xml-invoice-validation.ts'
-import type { GateCheck } from '../measure/Types/result.ts'
-import type { InvoiceScenario } from '../scenarios/Types/scenario.ts'
+import type { XmlInvoiceValidation } from '../../../web/src/invoice/Types/xml-invoice-validation.types.ts'
+import type { GateCheck } from '../measure/Types/result.types.ts'
+import type { InvoiceScenario } from '../scenarios/Types/scenario.types.ts'
 import { localBuild, missingBuildMessage } from './local-build.ts'
 import { isRecord } from './record.ts'
 
@@ -15,7 +15,7 @@ type ValidateXmlInvoice = (xml: string) => Promise<XmlInvoiceValidation>
  * `validateXmlInvoice()` of the measured build, or `undefined` for builds
  * before v1.3.2, which do not export it.
  */
-const loadValidation = async (): Promise<ValidateXmlInvoice | undefined> => {
+async function loadValidation(): Promise<ValidateXmlInvoice | undefined> {
     const build = localBuild()
     if (build === undefined) throw new Error(missingBuildMessage)
     // The documented development override, as in the RentnerPDF adapter.
@@ -26,7 +26,7 @@ const loadValidation = async (): Promise<ValidateXmlInvoice | undefined> => {
         : undefined
 }
 
-const validationCheck = async (xml: string): Promise<GateCheck> => {
+async function validationCheck(xml: string): Promise<GateCheck> {
     const name = 'e-invoice validation'
     const validate = await loadValidation()
     if (validate === undefined) {
@@ -59,10 +59,10 @@ const validationCheck = async (xml: string): Promise<GateCheck> => {
  * invoice, and `validateXmlInvoice()` without errors (skipped for builds
  * without it).
  */
-export const eInvoiceChecks = async (
+export async function eInvoiceChecks(
     pdf: Awaited<ReturnType<typeof getDocumentProxy>>,
     scenario: InvoiceScenario,
-): Promise<GateCheck[]> => {
+): Promise<GateCheck[]> {
     const attachment = (await extractAttachments(pdf)).find(
         ({ filename }) => filename === 'factur-x.xml',
     )

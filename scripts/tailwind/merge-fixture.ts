@@ -10,7 +10,7 @@ import {
     rentnerPdfMergeConfig,
 } from '../../web/src/tailwind-merge.ts'
 import { mergeCases } from './merge-cases.ts'
-import type { MergeFixture } from './Types/merge-fixture.ts'
+import type { MergeFixture } from './Types/merge-fixture.types.ts'
 
 /**
  * An app's own merge config: RentnerPDF's class groups plus its custom
@@ -54,5 +54,6 @@ export const mergeFixturePath = resolve(
     'fixtures/classname/tailwind-merge.json',
 )
 
-export const serializeMergeFixture = (fixture: MergeFixture): string =>
-    `${JSON.stringify(fixture, null, 4)}\n`
+export function serializeMergeFixture(fixture: MergeFixture): string {
+    return `${JSON.stringify(fixture, null, 4)}\n`
+}

@@ -1,11 +1,11 @@
-import type { DataTableAttributes } from '../components/Types/props.ts'
+import type { DataTableAttributes } from '../components/Types/props.types.ts'
 import {
     formatInvoiceDate,
     invoiceNumberFormats,
     invoiceRateFormat,
 } from './format.ts'
 import { invoiceLabels } from './labels.ts'
-import type { InvoiceAddress } from './Types/invoice.ts'
+import type { InvoiceAddress } from './Types/invoice.types.ts'
 import type {
     InvoiceAmountProps,
     InvoiceTableProps,
@@ -15,13 +15,15 @@ import type {
     InvoicePartyProps,
     InvoicePresentation,
     InvoiceTotalRow,
-} from './Types/presentation.ts'
+} from './Types/presentation.types.ts'
 
-const label = (name: string, value: string | undefined): string | undefined =>
-    value === undefined ? undefined : `${name}: ${value}`
+function label(name: string, value: string | undefined): string | undefined {
+    return value === undefined ? undefined : `${name}: ${value}`
+}
 
-const isString = (value: string | undefined): value is string =>
-    value !== undefined
+function isString(value: string | undefined): value is string {
+    return value !== undefined
+}
 
 // The address country decides whether the postal code precedes the city
 // ("10115 Berlin") or follows it ("London SW1A 1AA"). Other countries keep
@@ -193,10 +195,12 @@ function invoiceTotalRows({
     const { decimal, money } = invoiceNumberFormats(locale, invoice.currency)
     const percent = invoiceRateFormat(locale, decimal)
     const { totals } = invoice
-    const amountRow = (title: string, value: string): InvoiceTotalRow => ({
-        label: title,
-        amount: money(value),
-    })
+    function amountRow(title: string, value: string): InvoiceTotalRow {
+        return {
+            label: title,
+            amount: money(value),
+        }
+    }
     const data = [amountRow(labels.lineNetAmount, totals.lineNetAmount)]
     if (invoice.allowances.length > 0) {
         data.push(amountRow(labels.allowanceTotal, totals.allowanceTotal))

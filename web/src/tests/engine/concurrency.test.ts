@@ -11,7 +11,7 @@ import { longDocument } from './batch-documents.ts'
 const THREADS = 4
 
 /** Samples the engine and the event loop every millisecond until stopped. */
-const probe = (sample: () => void) => {
+function probe(sample: () => void) {
     let last = performance.now()
     let maxGapMs = 0
     const timer = setInterval(() => {

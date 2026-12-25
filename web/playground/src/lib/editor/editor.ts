@@ -40,20 +40,23 @@ import {
 import { classHighlighter } from '@lezer/highlight'
 import { packageCompletions } from './completions.ts'
 import { locationRange, toDiagnostics } from './diagnostics.ts'
-import type { CodeEditor, CodeEditorOptions } from './Types/editor.ts'
+import type { CodeEditor, CodeEditorOptions } from './Types/editor.types.ts'
 
 // The playground's code editor: CodeMirror with TypeScript and JSX
 // highlighting, folding, bracket handling, search, completion of the
 // package's exports and the render's problems as lint markers. Tab indents;
 // Escape, then Tab moves the focus on (CodeMirror's tab focus mode).
 
-const languageFor = (file: string) =>
-    javascript({ typescript: true, jsx: !file.endsWith('.ts') })
+function languageFor(file: string) {
+    return javascript({ typescript: true, jsx: !file.endsWith('.ts') })
+}
 
-const readOnlyFor = (readOnly: boolean) => [
-    EditorState.readOnly.of(readOnly),
-    EditorView.contentAttributes.of({ 'aria-readonly': String(readOnly) }),
-]
+function readOnlyFor(readOnly: boolean) {
+    return [
+        EditorState.readOnly.of(readOnly),
+        EditorView.contentAttributes.of({ 'aria-readonly': String(readOnly) }),
+    ]
+}
 
 // Colours come from CSS variables in styles.css, so the editor follows the
 // page's light and dark scheme; syntax tokens get classHighlighter's

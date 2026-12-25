@@ -2,10 +2,10 @@
 import { expect, test } from 'bun:test'
 import * as React from 'react'
 import { readXmlInvoice } from '../../../../invoice/read-xml-invoice.ts'
-import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
+import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.types.ts'
 import { InvoiceView } from '../../../../react/Components/InvoiceView/InvoiceView.tsx'
-import type { PdfViewerLanguage } from '../../../../react/Types/viewer-language.ts'
-import { viewerParts } from '../../../../react/viewer-styles.ts'
+import type { PdfViewerLanguage } from '../../../../react/Components/PdfViewer/Types/viewer-language.types.ts'
+import { viewerParts } from '../../../../react/Components/PdfViewer/viewer-styles.ts'
 import { fixture } from '../../../fixtures.ts'
 import { fire, withReactRoot, type HostElement } from '../../client-root.ts'
 import { markedGerman, unmarkedTexts } from '../../marked-language.ts'
@@ -20,17 +20,20 @@ async function invoiceOf(xml: string | Uint8Array): Promise<XmlInvoice> {
     return reading.invoice
 }
 
-const creditNote = () =>
-    invoiceOf(fixture('e-invoices/all-fields-credit-note.cii.xml'))
+function creditNote() {
+    return invoiceOf(fixture('e-invoices/all-fields-credit-note.cii.xml'))
+}
 
-const byTag = (element: HostElement, tag: string) =>
-    element.findAll(({ tagName }) => tagName === tag)
+function byTag(element: HostElement, tag: string) {
+    return element.findAll(({ tagName }) => tagName === tag)
+}
 
 /** The text of each cell of the rows of a table body. */
-const cells = (table: HostElement) =>
-    byTag(byTag(table, 'TBODY')[0]!, 'TR').map((row) =>
+function cells(table: HostElement) {
+    return byTag(byTag(table, 'TBODY')[0]!, 'TR').map((row) =>
         row.children.map(({ textContent }) => textContent),
     )
+}
 
 async function withInvoiceView(
     invoice: XmlInvoice,
@@ -128,10 +131,11 @@ clientTest('switches between formatted and original values', async () => {
         const [toggle] = byTag(view, 'BUTTON')
         expect(toggle?.textContent).toBe('Show original values')
         expect(toggle?.getAttribute('aria-pressed')).toBe('false')
-        const issueDate = () =>
-            byTag(view, 'DT').find(
+        function issueDate() {
+            return byTag(view, 'DT').find(
                 ({ textContent }) => textContent === 'Issue date',
             )!.parentNode!.children[1]!
+        }
         expect(issueDate().textContent).toBe('Dec 18, 2026')
         // The tooltip has the text of the XML.
         expect(issueDate().children[0]?.getAttribute('title')).toBe(
@@ -156,7 +160,9 @@ clientTest('switches between formatted and original values', async () => {
 
 clientTest('opens the details of a line item below it', async () => {
     await withInvoiceView(await creditNote(), async (view) => {
-        const lines = () => byTag(view, 'TABLE')[0]!
+        function lines() {
+            return byTag(view, 'TABLE')[0]!
+        }
         const buttons = byTag(lines(), 'BUTTON')
         // The second line has nothing beyond its columns.
         expect(buttons.map(({ textContent }) => textContent)).toEqual([
@@ -227,10 +233,11 @@ clientTest('has each label and name from the language', async () => {
             expect(labels.length).toBeGreaterThan(80)
             // The subject codes of the notes have no names.
             expect(labels.flatMap(unmarkedTexts)).toEqual(['(AAI)', '(ADU)'])
-            const values = (label: string) =>
-                byTag(view, 'DT')
+            function values(label: string) {
+                return byTag(view, 'DT')
                     .filter(({ textContent }) => textContent === `⟦${label}⟧`)
                     .map((term) => term.parentNode!.children[1]!.textContent)
+            }
             expect(values('Dokumentart')).toEqual(['⟦Gutschrift⟧ (381)'])
             expect(values('Rechnungsdatum')).toEqual(['18.12.2026'])
             expect(values('Abrechnungszeitraum')[0]).toBe(

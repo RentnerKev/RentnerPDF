@@ -5,14 +5,15 @@ import type {
     DocumentModuleState,
     DocumentRenderHandler,
     DocumentRequest,
-} from '../Types/playground.ts'
+} from '../Types/playground.types.ts'
 
 const idle: DocumentModuleState = { status: 'idle', problems: [] }
 
-const compile = (request: DocumentRequest, signal: AbortSignal) =>
-    request.kind === 'source'
+function compile(request: DocumentRequest, signal: AbortSignal) {
+    return request.kind === 'source'
         ? compileSource(request.source, request.file, signal)
         : compileAppFile(request.id, signal)
+}
 
 /**
  * Schedules transpilation and module loading. The last document stays while
@@ -40,7 +41,7 @@ export function useDocumentModule(): {
             const controller = new AbortController()
             const { signal } = controller
             request.current = controller
-            const load = async () => {
+            async function load() {
                 timer.current = undefined
                 if (next.kind === 'source' && next.source.trim() === '') {
                     setModule(idle)

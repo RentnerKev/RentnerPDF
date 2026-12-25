@@ -1,11 +1,13 @@
 import type {
     IntellisenseMode,
     IntellisenseOptions,
-} from './Types/intellisense.ts'
+} from './Types/intellisense.types.ts'
 
 const modes: ReadonlySet<string> = new Set(['bun', 'tanstack', 'all'])
 
-const isMode = (value: string): value is IntellisenseMode => modes.has(value)
+function isMode(value: string): value is IntellisenseMode {
+    return modes.has(value)
+}
 
 /**
  * Reads `[bun|tanstack|all] [--tanstack-source <path>] [--keep]`. The path

@@ -18,10 +18,13 @@ async function invoiceOf(xml: string | Uint8Array): Promise<XmlInvoice> {
     return reading.invoice
 }
 
-const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+function text(bytes: Uint8Array) {
+    return new TextDecoder().decode(bytes)
+}
 
-const isValue = (node: object): node is XmlInvoiceValue =>
-    typeof (node as { readonly text?: unknown }).text === 'string'
+function isValue(node: object): node is XmlInvoiceValue {
+    return typeof (node as { readonly text?: unknown }).text === 'string'
+}
 
 /** Every value of the model with the key that holds it. */
 function valuesOf(
@@ -57,10 +60,16 @@ const references: Readonly<Record<string, string>> = {
     quot: '"',
     apos: "'",
 }
-const unescape = (written: string) =>
-    written.replace(/&(\w+);/g, (_, name: string) => references[name] ?? '')
+function unescape(written: string) {
+    return written.replace(
+        /&(\w+);/g,
+        (_, name: string) => references[name] ?? '',
+    )
+}
 /** `name` as a literal in a regular expression. */
-const escape = (name: string) => name.replace(/[\\^$.*+?()[\]{}|-]/g, '\\$&')
+function escape(name: string) {
+    return name.replace(/[\\^$.*+?()[\]{}|-]/g, '\\$&')
+}
 
 /**
  * Checks the text, line, column and last step of the path of every value
@@ -114,8 +123,9 @@ function fieldsOf(
     group: string,
     fields: Map<string, boolean>,
 ): Map<string, boolean> {
-    const record = (field: string, defined: boolean) =>
+    function record(field: string, defined: boolean) {
         fields.set(field, (fields.get(field) ?? false) || defined)
+    }
     for (const [key, child] of Object.entries(node)) {
         if (['line', 'column', 'path', 'value', 'text'].includes(key)) {
             if (typeof child === 'object') record(`${group}.${key}`, true)
@@ -143,29 +153,29 @@ const formats: readonly InvoiceXmlFormat[] = [
 ]
 
 /** The values that the model has for a party of `createInvoice()`. */
-const party = (input: Partial<InvoicePartyInput>) => ({
-    name: input.name,
-    vatId: input.vatId,
-    ids: input.id === undefined ? [] : [input.id],
-    legalRegistrationId: input.legalRegistrationId,
-    electronicAddress: input.electronicAddress?.id,
-    address: input.address,
-    contact: input.contact,
-})
+function party(input: Partial<InvoicePartyInput>) {
+    return {
+        name: input.name,
+        vatId: input.vatId,
+        ids: input.id === undefined ? [] : [input.id],
+        legalRegistrationId: input.legalRegistrationId,
+        electronicAddress: input.electronicAddress?.id,
+        address: input.address,
+        contact: input.contact,
+    }
+}
 
-const tax = ({
-    category,
-    rate,
-    exemptionReason,
-}: Invoice['lines'][0]['tax']) => ({
-    category,
-    rate,
-    exemptionReason,
-})
+function tax({ category, rate, exemptionReason }: Invoice['lines'][0]['tax']) {
+    return {
+        category,
+        rate,
+        exemptionReason,
+    }
+}
 
 /** The values of the model without what differs between the syntaxes. */
-const comparable = (invoice: XmlInvoice): Record<string, unknown> =>
-    JSON.parse(
+function comparable(invoice: XmlInvoice): Record<string, unknown> {
+    return JSON.parse(
         JSON.stringify(
             { ...invoice, syntax: undefined },
             (key, value: unknown) =>
@@ -182,6 +192,7 @@ const comparable = (invoice: XmlInvoice): Record<string, unknown> =>
                     : value,
         ),
     ) as Record<string, unknown>
+}
 
 const creditNoteCases = [
     ['cii', 'e-invoices/all-fields-credit-note.cii.xml'],
@@ -406,25 +417,26 @@ describe('the invoice data of the XML', () => {
         })
 
         test('are the same in CII and UBL', () => {
-            const cii = comparable(creditNotes.cii.invoice)
-            const ubl = comparable(creditNotes.ubl.invoice)
+            const fromCii = comparable(creditNotes.cii.invoice)
+            const fromUbl = comparable(creditNotes.ubl.invoice)
             // BT-8 uses the code lists of each syntax: 29 and 35 for the date of the invoice.
             expect(creditNotes.cii.invoice.taxPointDateCode?.value).toBe('29')
             expect(creditNotes.ubl.invoice.taxPointDateCode?.value).toBe('35')
-            expect(ubl).toEqual({
-                ...cii,
-                taxPointDateCode: ubl['taxPointDateCode'],
+            expect(fromUbl).toEqual({
+                ...fromCii,
+                taxPointDateCode: fromUbl['taxPointDateCode'],
             })
         })
     })
 })
 
-const cii = (profile: string, body: string, encoding = 'UTF-8') =>
-    `<?xml version="1.0" encoding="${encoding}"?>
+function cii(profile: string, body: string, encoding = 'UTF-8') {
+    return `<?xml version="1.0" encoding="${encoding}"?>
 <CrossIndustryInvoice xmlns="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:a="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">
     <ExchangedDocumentContext><a:GuidelineSpecifiedDocumentContextParameter><a:ID>${profile}</a:ID></a:GuidelineSpecifiedDocumentContextParameter></ExchangedDocumentContext>
     ${body}
 </CrossIndustryInvoice>`
+}
 
 describe('the invoice data of CII', () => {
     test('names the profile by its identifier', async () => {

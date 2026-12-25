@@ -39,26 +39,26 @@ export type {
     InvoiceDateProps,
     InvoicePartyProps,
     InvoiceTableProps,
-} from './invoice/Types/presentation.ts'
+} from './invoice/Types/presentation.types.ts'
 export {
     renderToPdf,
     renderToPdfDetailed,
     renderToPreview,
 } from './react/render.ts'
-export { PdfPreview } from './react/pdf-preview.ts'
-export { PdfViewer } from './react/pdf-viewer.tsx'
-export { PdfViewerProvider } from './react/pdf-viewer-provider.tsx'
-export { viewerGerman } from './react/viewer-german.ts'
-export { usePdf } from './react/use-pdf.ts'
+export { PdfPreview } from './react/Components/PdfPreview/PdfPreview.ts'
+export { PdfViewer } from './react/Components/PdfViewer/PdfViewer.tsx'
+export { PdfViewerProvider } from './react/Components/PdfViewer/PdfViewerProvider.tsx'
+export { viewerGerman } from './react/Components/PdfViewer/viewer-german.ts'
+export { usePdf } from './react/Hooks/usePdf.ts'
 export type {
     PdfLivePreviewProps,
     PdfPreviewElement,
-} from './react/Types/live-preview.ts'
+} from './react/Components/PdfPreview/Types/live-preview.types.ts'
 export type {
     PreviewAnswer,
     PreviewRender,
     PreviewRenderOptions,
-} from './preview/Types/session.ts'
+} from './preview/Types/session.types.ts'
 export type {
     PdfPreviewProps,
     PdfRenderer,
@@ -67,7 +67,7 @@ export type {
     UsePdfOptions,
     UsePdfResult,
     UsePdfState,
-} from './react/Types/preview.ts'
+} from './react/Types/preview.types.ts'
 export type {
     PdfViewerProps,
     PdfViewerProviderProps,
@@ -80,17 +80,17 @@ export type {
     PdfViewerToolbarOptions,
     PdfViewerToolbarSelectProps,
     PdfViewerTooltipProps,
-} from './react/Types/viewer.ts'
+} from './react/Components/PdfViewer/Types/viewer.types.ts'
 export type {
     PdfViewerCodeNames,
     PdfViewerLanguage,
     PdfViewerTexts,
     PdfViewerUnitName,
-} from './react/Types/viewer-language.ts'
+} from './react/Components/PdfViewer/Types/viewer-language.types.ts'
 export type {
     RenderToPdfOptions,
     RenderToPreviewOptions,
-} from './react/Types/render.ts'
+} from './react/Types/render.types.ts'
 export type {
     AnchorProps,
     AttachmentAttributes,
@@ -126,7 +126,7 @@ export type {
     TotalPagesProps,
     ViewProps,
     ViewRole,
-} from './components/Types/props.ts'
+} from './components/Types/props.types.ts'
 // The IR types the props use, as in the main entry.
 export type {
     Dir,

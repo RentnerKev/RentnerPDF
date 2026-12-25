@@ -1,7 +1,11 @@
 import { table } from '../lib/format.ts'
 import { acceptanceLabel, acceptanceLine } from './acceptance.ts'
 import { budgetsPassed, formatValue } from './evaluate.ts'
-import type { BudgetOutcome, BudgetStatus, BudgetTier } from './Types/budget.ts'
+import type {
+    BudgetOutcome,
+    BudgetStatus,
+    BudgetTier,
+} from './Types/budget.types.ts'
 
 const statusLabel: Record<BudgetStatus, string> = {
     pass: 'pass',
@@ -11,7 +15,7 @@ const statusLabel: Record<BudgetStatus, string> = {
     'no limit': 'no limit',
 }
 
-const spread = (outcome: BudgetOutcome): string => {
+function spread(outcome: BudgetOutcome): string {
     if (outcome.samples.length < 2) return '–'
     const low = Math.min(...outcome.samples)
     const high = Math.max(...outcome.samples)
@@ -23,14 +27,14 @@ const tierTitle: Record<BudgetTier, string> = {
     full: 'all budgets',
 }
 
-export const budgetSummary = (
+export function budgetSummary(
     outcomes: readonly BudgetOutcome[],
     context: {
         readonly platform: string
         readonly repeats: number
         readonly tier?: BudgetTier
     },
-): string => {
+): string {
     const passed = budgetsPassed(outcomes)
     const failing = outcomes.filter((outcome) => outcome.status === 'fail')
     const accepted = outcomes.filter((outcome) => outcome.status === 'accepted')

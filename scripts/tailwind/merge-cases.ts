@@ -3,7 +3,7 @@
  * Rust test `core/src/style/tests/merge_fixture.rs` asserts
  * that RentnerPDF computes the same style for the input and the merged list.
  */
-import type { MergeCase } from './Types/merge-fixture.ts'
+import type { MergeCase } from './Types/merge-fixture.types.ts'
 
 export const mergeCases: readonly MergeCase[] = [
     { name: 'padding last wins', input: 'p-2 p-4' },

@@ -21,27 +21,32 @@ import { lineOf } from '../source-lines.ts'
 
 const created = new Date(Date.UTC(2026, 11, 1, 8, 30))
 
-const Report = () => (
-    <Document title="Report" creator="Billing 4.2" creationDate={created}>
-        <Page>
-            <Text role="h1">Summary</Text>
-            <Link href="https://example.com/report" className="text-blue-700">
-                <Text>Online version</Text>
-            </Link>
-            <Link href="#terms">
-                <Text>Terms</Text>
-            </Link>
-            <Text role="h2" bookmark={false}>
-                Draft
-            </Text>
-            <View bookmark="Details" className="h-4" />
-        </Page>
-        <Page>
-            <Anchor id="terms" bookmark={{ title: 'Terms', level: 1 }} />
-            <Text id="clause-1">Clause 1</Text>
-        </Page>
-    </Document>
-)
+function Report() {
+    return (
+        <Document title="Report" creator="Billing 4.2" creationDate={created}>
+            <Page>
+                <Text role="h1">Summary</Text>
+                <Link
+                    href="https://example.com/report"
+                    className="text-blue-700"
+                >
+                    <Text>Online version</Text>
+                </Link>
+                <Link href="#terms">
+                    <Text>Terms</Text>
+                </Link>
+                <Text role="h2" bookmark={false}>
+                    Draft
+                </Text>
+                <View bookmark="Details" className="h-4" />
+            </Page>
+            <Page>
+                <Anchor id="terms" bookmark={{ title: 'Terms', level: 1 }} />
+                <Text id="clause-1">Clause 1</Text>
+            </Page>
+        </Document>
+    )
+}
 
 describe('links, anchors and the outline', () => {
     test('JSX and factories build the same IR', () => {

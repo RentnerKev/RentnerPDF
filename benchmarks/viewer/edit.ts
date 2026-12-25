@@ -31,11 +31,13 @@ export interface EditSample extends EditRoute {
     readonly ms: number
 }
 
-const rgbOf = (color: string): [number, number, number] => [
-    parseInt(color.slice(1, 3), 16),
-    parseInt(color.slice(3, 5), 16),
-    parseInt(color.slice(5, 7), 16),
-]
+function rgbOf(color: string): [number, number, number] {
+    return [
+        parseInt(color.slice(1, 3), 16),
+        parseInt(color.slice(3, 5), 16),
+        parseInt(color.slice(5, 7), 16),
+    ]
+}
 const marks = markColors.map(rgbOf)
 
 /** Which of the two marks a compositor frame shows. */
@@ -107,7 +109,7 @@ async function measurePage(
             maxHeight: 480,
             everyNthFrame: 1,
         })
-        const elapsed = async (start: number): Promise<number> => {
+        async function elapsed(start: number): Promise<number> {
             const timeout = setTimeout(
                 () =>
                     visible.reject(
@@ -196,12 +198,15 @@ export function summarizeEdits(samples: readonly EditSample[]) {
     return Object.fromEntries(
         [...groups].map(([name, group]) => {
             const times = group.map(({ ms }) => ms).toSorted((a, b) => a - b)
-            const rank = (share: number) =>
-                times[Math.ceil(times.length * share) - 1]!
+            function rank(share: number) {
+                return times[Math.ceil(times.length * share) - 1]!
+            }
             return [name, { p50: rank(0.5), p95: rank(0.95) }]
         }),
     )
 }
 
 /** The engine of the preview route, with the fonts of the package. */
-export const previewEngine = (): Promise<Engine> => createEngine()
+export function previewEngine(): Promise<Engine> {
+    return createEngine()
+}

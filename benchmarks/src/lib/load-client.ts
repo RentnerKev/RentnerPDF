@@ -18,18 +18,18 @@ interface LoadOutcome {
  * Keeps `concurrency` `/invoice` requests in flight until `durationMs` has
  * passed; requests in flight at the deadline still complete and count.
  */
-export const invoiceLoad = async (
+export async function invoiceLoad(
     base: string,
     concurrency: number,
     durationMs: number,
-): Promise<LoadOutcome> => {
+): Promise<LoadOutcome> {
     const start = performance.now()
     const deadline = start + durationMs
     const latencies: number[] = []
     let pdfs = 0
     let failures = 0
     let first: Uint8Array | undefined
-    const lane = async (): Promise<void> => {
+    async function lane(): Promise<void> {
         while (performance.now() < deadline) {
             const sent = performance.now()
             try {
@@ -59,20 +59,21 @@ export const invoiceLoad = async (
     }
 }
 
-const pause = async (ms: number): Promise<void> =>
-    new Promise((resolve) => {
+async function pause(ms: number): Promise<void> {
+    return new Promise((resolve) => {
         setTimeout(resolve, ms)
     })
+}
 
 /**
  * Calls `/health` one request at a time, `intervalMs` apart, while
  * `active()` holds; returns the latencies.
  */
-const healthProbe = async (
+async function healthProbe(
     base: string,
     intervalMs: number,
     active: () => boolean,
-): Promise<number[]> => {
+): Promise<number[]> {
     const latencies: number[] = []
     while (active()) {
         const sent = performance.now()
@@ -91,12 +92,12 @@ const healthProbe = async (
  * `durationMs` of `invoiceLoad` with `healthProbe` alongside; rejects with
  * the probe's error once the load has ended.
  */
-export const probedLoad = async (
+export async function probedLoad(
     base: string,
     concurrency: number,
     durationMs: number,
     probeIntervalMs: number,
-): Promise<{ readonly load: LoadOutcome; readonly health: number[] }> => {
+): Promise<{ readonly load: LoadOutcome; readonly health: number[] }> {
     let loading = true
     const probe = healthProbe(base, probeIntervalMs, () => loading)
     // The probe fails at once when the server dies (a crash, an OOM kill)

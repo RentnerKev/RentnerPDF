@@ -4,7 +4,7 @@ import {
     ledgerRows,
     ledgerSample,
 } from '../lib/ledger.ts'
-import type { TableScenario } from './Types/scenario.ts'
+import type { TableScenario } from './Types/scenario.types.ts'
 
 const headers = ledgerLayout.columns.map((column) => column.header)
 
@@ -15,7 +15,7 @@ let cachedTable: LedgerData | undefined
 let cachedStatement: StatementData | undefined
 
 // Each ledger is prepared only in processes that use it, before rendering.
-const tableData = (): LedgerData => {
+function tableData(): LedgerData {
     if (cachedTable !== undefined) return cachedTable
     const rows = ledgerRows(10_000, 2026)
     cachedTable = {
@@ -55,7 +55,7 @@ export const tableScenario: TableScenario = {
     },
 }
 
-const statementData = (): StatementData => {
+function statementData(): StatementData {
     if (cachedStatement !== undefined) return cachedStatement
     const rows = ledgerRows(24_000, 1226)
     const total = rows.reduce((sum, row) => sum + row.amountCents, 0)

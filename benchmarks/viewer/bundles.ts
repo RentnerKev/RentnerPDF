@@ -10,10 +10,7 @@ export interface PackageVersion {
     readonly isLive: boolean
 }
 
-const version = (
-    name: PackageVersion['name'],
-    root: string,
-): PackageVersion => {
+function version(name: PackageVersion['name'], root: string): PackageVersion {
     const dist = resolve(root, 'dist')
     const wasm = resolve(root, 'web/src/wasm/pkg')
     for (const path of [dist, wasm])
@@ -33,25 +30,32 @@ export const versions: readonly PackageVersion[] = [
 const output = resolve(import.meta.dirname, '../results/viewer')
 
 /** Where `prepare.ts` writes the page and the worker of a version. */
-export const editBundle = ({ name }: PackageVersion): string =>
-    resolve(output, name)
+export function editBundle({ name }: PackageVersion): string {
+    return resolve(output, name)
+}
 
 /** Where `prepare.ts` writes the PDF viewer page of a version. */
-export const viewerBundle = ({ name }: PackageVersion): string =>
-    resolve(output, name, 'viewer')
+export function viewerBundle({ name }: PackageVersion): string {
+    return resolve(output, name, 'viewer')
+}
 
 /** The viewers of other packages; each has a folder of its own. */
 export type OtherViewer = 'react-pdf' | 'pdfjs'
 
-export const otherBundle = (name: OtherViewer): string => resolve(output, name)
+export function otherBundle(name: OtherViewer): string {
+    return resolve(output, name)
+}
 
 /** Lists the scripts that a page imports from the start. */
-export const importsFile = (page: string): string => `${page}.imports.json`
+export function importsFile(page: string): string {
+    return `${page}.imports.json`
+}
 
 /**
  * The scripts that `page` in `folder` needs from the start, apart from its
  * own. Bundlers such as Vite name them in the HTML, so that the browser does
  * not wait for the first script to find the others.
  */
-export const pageImports = (folder: string, page: string): string[] =>
-    JSON.parse(readFileSync(resolve(folder, importsFile(page)), 'utf8'))
+export function pageImports(folder: string, page: string): string[] {
+    return JSON.parse(readFileSync(resolve(folder, importsFile(page)), 'utf8'))
+}

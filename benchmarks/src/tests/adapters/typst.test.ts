@@ -1,7 +1,7 @@
 import { NodeCompiler } from '@myriaddreamin/typst-ts-node-compiler'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { extractText, getDocumentProxy, getResolvedPDFJS } from 'unpdf'
-import type { Renderer } from '../../adapters/Types/adapter.ts'
+import type { Renderer } from '../../adapters/Types/adapter.types.ts'
 import { typstAdapter } from '../../adapters/typst.ts'
 import { loadArabicFont, loadAssets } from '../../lib/assets.ts'
 import { runGate } from '../../lib/gate.ts'
@@ -21,7 +21,7 @@ import { typographyScenario } from '../../scenarios/typography.ts'
  * Typst paints each cell fill as a rectangle at the origin of a transform to
  * the cell's top-left corner.
  */
-const zebraRows = async (bytes: Uint8Array): Promise<number[][]> => {
+async function zebraRows(bytes: Uint8Array): Promise<number[][]> {
     const { OPS } = await getResolvedPDFJS()
     const pdf = await getDocumentProxy(new Uint8Array(bytes))
     return Promise.all(
@@ -143,7 +143,7 @@ describe('Typst statement pagination', () => {
             const headers = ledgerLayout.columns
                 .map((column) => column.header)
                 .join(' ')
-            const carry = (end: number): string => {
+            function carry(end: number): string {
                 const cents = rows
                     .slice(0, end)
                     .reduce((sum, row) => sum + row.amountCents, 0)

@@ -7,16 +7,17 @@ import type {
     BackendProgress,
     BackendRenderResult,
     EncodedDocument,
-} from '../../engine/Types/backend.ts'
+} from '../../engine/Types/backend.types.ts'
 import { serveWorker } from '../../worker/serve.ts'
-import type { WorkerEngineInit } from '../../worker/Types/protocol.ts'
+import type { WorkerEngineInit } from '../../worker/Types/protocol.types.ts'
 import type {
     RenderWorkerEvent,
     RenderWorkerPort,
-} from '../../worker/Types/worker-engine.ts'
+} from '../../worker/Types/worker-engine.types.ts'
 
-export const pdfOf = (text: string): Uint8Array<ArrayBuffer> =>
-    new TextEncoder().encode(`%PDF-${text}`)
+export function pdfOf(text: string): Uint8Array<ArrayBuffer> {
+    return new TextEncoder().encode(`%PDF-${text}`)
+}
 
 /** What a fake backend saw. */
 export interface BackendLog {
@@ -40,10 +41,11 @@ export interface FakeBackendOptions {
     readonly themeWarnings?: Backend['themeWarnings']
 }
 
-const irText = (document: EncodedDocument): string =>
-    new TextDecoder().decode(document.ir)
+function irText(document: EncodedDocument): string {
+    return new TextDecoder().decode(document.ir)
+}
 
-const unused = (): never => {
+function unused(): never {
     throw new Error('not used by the worker')
 }
 
@@ -52,11 +54,11 @@ export function fakeBackend(
     log: BackendLog,
     { render, themeWarnings = [] }: FakeBackendOptions = {},
 ): Backend {
-    const renderDetailed = async (
+    async function renderDetailed(
         document: EncodedDocument,
         _signal?: AbortSignal,
         progress?: BackendProgress,
-    ): Promise<BackendRenderResult> => {
+    ): Promise<BackendRenderResult> {
         log.documents.push(document)
         const result = (await render?.(document, progress)) ?? {
             pdf: pdfOf(irText(document)),
@@ -113,12 +115,14 @@ export function fakeBackend(
     }
 }
 
-export const emptyLog = (): BackendLog => ({
-    inits: [],
-    documents: [],
-    returned: [],
-    fonts: [],
-})
+export function emptyLog(): BackendLog {
+    return {
+        inits: [],
+        documents: [],
+        returned: [],
+        fonts: [],
+    }
+}
 
 /** A worker served in this thread: `port` is the page's end. */
 export interface ServedWorker {
@@ -163,7 +167,7 @@ export interface RecordingPort extends RenderWorkerPort {
 
 export function recordingPort(): RecordingPort {
     const listeners = new Map<string, Set<Listener>>()
-    const on = (type: string): Set<Listener> => {
+    function on(type: string): Set<Listener> {
         let set = listeners.get(type)
         if (set === undefined) {
             set = new Set()

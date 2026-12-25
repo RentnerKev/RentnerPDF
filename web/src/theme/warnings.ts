@@ -1,5 +1,5 @@
-import type { RenderWarning } from '../engine/Types/render-result.ts'
-import type { ThemeWarningList } from './Types/theme.ts'
+import type { RenderWarning } from '../engine/Types/render-result.types.ts'
+import type { ThemeWarningList } from './Types/theme.types.ts'
 
 /**
  * Warnings one theme collects at most; the rest are summed up in a last
@@ -9,15 +9,16 @@ import type { ThemeWarningList } from './Types/theme.ts'
 export const MAX_THEME_WARNINGS = 100
 
 /** An `INVALID_THEME` warning, optionally at a stylesheet. */
-const themeWarning = (
+function themeWarning(
     message: string,
     path: string | undefined,
-): RenderWarning =>
-    Object.freeze({
+): RenderWarning {
+    return Object.freeze({
         code: 'INVALID_THEME' as const,
         message,
         ...(path === undefined ? {} : { path }),
     })
+}
 
 /** A list of at most [`MAX_THEME_WARNINGS`] warnings and a summary. */
 export function themeWarningList(): ThemeWarningList {

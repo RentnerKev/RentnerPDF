@@ -1,16 +1,17 @@
 //! Render-local style storage shared by the style traversal and box builder.
 
-use std::collections::{HashMap, hash_map::Entry};
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use std::num::NonZeroU32;
 use std::sync::{Arc, LazyLock};
 
-use super::{
-    ComputedStyle, Direction, Inherited, InheritedLineHeight, Rgba, StyledInline, TableStyle,
-    TextStyle,
-};
+use super::inherited::{Inherited, InheritedLineHeight};
+use super::{Rgba, StyledInline, TableStyle, TextStyle};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{OverflowWrap, WordBreak};
+use crate::style::computed::ComputedStyle;
+use crate::style::decl::Direction;
 use crate::text::{FontVariation, NumericVariants, TextWrapMode, Truncation, WhiteSpaceCollapse};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

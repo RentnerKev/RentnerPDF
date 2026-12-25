@@ -1,10 +1,10 @@
 // Automatic JSX runtime: `jsxImportSource: '@rentnerkev/pdf'` imports this
 // module as `@rentnerkev/pdf/jsx-runtime`.
 import { createElement } from './jsx/element.ts'
-import type { Component, Key, PdfElement } from './jsx/Types/element.ts'
+import type { Component, Key, PdfElement } from './jsx/Types/element.types.ts'
 
 export { Fragment } from './jsx/element.ts'
-export type { JSX } from './jsx/Types/jsx.ts'
+export type { JSX } from './jsx/Types/jsx.types.ts'
 
 /**
  * Creates a lazy element. The JSX transform calls it for every tag; code

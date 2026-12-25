@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import type {
     InvoiceLineRow as Line,
     InvoiceValueProps,
-} from '../Types/invoice-view.ts'
+} from '../Types/invoice-view.types.ts'
 import { InvoiceLineRow } from './InvoiceLineRow.tsx'
 import { InvoiceTable } from './InvoiceTable.tsx'
 

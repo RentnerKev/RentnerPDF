@@ -9,9 +9,9 @@ import {
     longDocument,
 } from './batch-documents.ts'
 
-const readAll = async (
+async function readAll(
     stream: ReadableStream<Uint8Array>,
-): Promise<{ bytes: Uint8Array; chunks: number }> => {
+): Promise<{ bytes: Uint8Array; chunks: number }> {
     const parts: Uint8Array[] = []
     for await (const chunk of stream) parts.push(chunk)
     return { bytes: Buffer.concat(parts), chunks: parts.length }

@@ -11,4 +11,6 @@ export function rememberAssetBase(assetBaseUrl: string | undefined): void {
 }
 
 /** The resolved `assetBaseUrl` of the engine created last with one. */
-export const lastAssetBase = (): string | undefined => assetBase
+export function lastAssetBase(): string | undefined {
+    return assetBase
+}

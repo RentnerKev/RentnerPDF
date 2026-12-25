@@ -1,12 +1,14 @@
+//! The cache of loaded resources and the keys of the objects in it.
+
 use crate::geometry::{Affine, Rect};
-use crate::hash::FxHashMap;
+use crate::hash::{FxHashMap, SipHasher13};
 use crate::interpreter::syntax::object::{
     Array, Dict, MaybeRef, Name, Null, ObjRef, Object, Stream,
 };
 use crate::interpreter::syntax::page::Resources;
-use crate::interpreter::util::hash128;
 use std::any::Any;
 use std::collections::hash_map::Entry;
+use std::hash::Hash;
 use std::sync::{Arc, Mutex, PoisonError};
 
 type CacheMap = FxHashMap<u128, Option<Box<dyn Any + Send + Sync>>>;
@@ -56,6 +58,13 @@ impl Cache {
             }
         }
     }
+}
+
+/// Calculate a 128-bit siphash of a value.
+pub(crate) fn hash128<T: Hash + ?Sized>(value: &T) -> u128 {
+    let mut state = SipHasher13::new();
+    value.hash(&mut state);
+    state.finish128()
 }
 
 /// A trait for objects that can generate a unique cache key.

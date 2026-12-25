@@ -6,6 +6,7 @@
 //! width. Neither gets smaller than the content, unless the box has a
 //! minimum of its own or hides its overflow.
 
+use super::frame::Frame;
 use super::*;
 
 impl BoxTree {

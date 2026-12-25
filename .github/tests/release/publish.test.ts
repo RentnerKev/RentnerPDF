@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import {
     npmPackageName,
     releasePackageNames,
-} from '../../scripts/release/packages.ts'
+} from '../../../scripts/package-targets.ts'
 import { publishRelease } from '../../scripts/release/publish.ts'
 import type {
     ExpectedArtifact,
@@ -18,15 +18,17 @@ const packages = releasePackageNames.map((name) => ({
 const platform = packages[1]!
 const main = packages[0]!
 
-const accepted = (artifact: ExpectedArtifact): RegistrySnapshot => ({
-    published: {
-        name: artifact.name,
-        version: artifact.version,
-        dist: { integrity: artifact.integrity },
-    },
-    latest: artifact.version,
-    available: true,
-})
+function accepted(artifact: ExpectedArtifact): RegistrySnapshot {
+    return {
+        published: {
+            name: artifact.name,
+            version: artifact.version,
+            dist: { integrity: artifact.integrity },
+        },
+        latest: artifact.version,
+        available: true,
+    }
+}
 
 function registry() {
     const uploads: string[] = []

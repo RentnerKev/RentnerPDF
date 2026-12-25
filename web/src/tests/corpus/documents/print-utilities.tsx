@@ -5,7 +5,7 @@
 // propagation; numeric font variants; CSS `transform` in SVG markup next to
 // the `transform` attribute.
 import { Document, Image, Page, Svg, Text, View } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 import { corpusImage } from '../images.ts'
 
 const borders = [

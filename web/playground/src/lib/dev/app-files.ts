@@ -1,4 +1,4 @@
-import type { AppFileBuild, AppFileSummary } from './Types/dev-server.ts'
+import type { AppFileBuild, AppFileSummary } from './Types/dev-server.types.ts'
 
 // The page's side of the development server's app file preview
 // (`bun run playground:dev -- --file <path>`).

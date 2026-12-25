@@ -1,4 +1,4 @@
-import { rules } from '../../viewer-styles.ts'
+import { rules } from '../PdfViewer/viewer-styles.ts'
 
 // The styles of the validation section come with its code, as those of the
 // tab come with the tab. The section reuses the tab's notes, lists and

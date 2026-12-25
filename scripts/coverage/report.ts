@@ -7,25 +7,30 @@ export interface LineCount {
     readonly total: number
 }
 
-const percent = ({ covered, total }: LineCount): string =>
-    `${((100 * covered) / total).toFixed(2)} %`
+function percent({ covered, total }: LineCount): string {
+    return `${((100 * covered) / total).toFixed(2)} %`
+}
 
-const sum = (name: string, counts: readonly LineCount[]): LineCount => ({
-    name,
-    covered: counts.reduce((lines, count) => lines + count.covered, 0),
-    total: counts.reduce((lines, count) => lines + count.total, 0),
-})
+function sum(name: string, counts: readonly LineCount[]): LineCount {
+    return {
+        name,
+        covered: counts.reduce((lines, count) => lines + count.covered, 0),
+        total: counts.reduce((lines, count) => lines + count.total, 0),
+    }
+}
 
 /** Files with executable lines; type-only files have none. */
-const fileCounts = (coverage: Coverage): LineCount[] =>
-    Array.from(coverage, ([name, lines]) => ({
+function fileCounts(coverage: Coverage): LineCount[] {
+    return Array.from(coverage, ([name, lines]) => ({
         name,
         covered: Array.from(lines.values()).filter((count) => count > 0).length,
         total: lines.size,
     })).filter(({ total }) => total > 0)
+}
 
-export const totalCount = (name: string, coverage: Coverage): LineCount =>
-    sum(name, fileCounts(coverage))
+export function totalCount(name: string, coverage: Coverage): LineCount {
+    return sum(name, fileCounts(coverage))
+}
 
 function table(
     heading: string,
@@ -46,8 +51,9 @@ function table(
 }
 
 /** The totals of the measured languages as a Markdown table. */
-export const totalsTable = (totals: readonly LineCount[]): string =>
-    table('Language', totals, false)
+export function totalsTable(totals: readonly LineCount[]): string {
+    return table('Language', totals, false)
+}
 
 /**
  * The modules directly below `root` and the files with the most uncovered

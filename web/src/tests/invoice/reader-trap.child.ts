@@ -2,7 +2,7 @@
 // reader module that traps on demand stands in for the bundled one, so the
 // readers of the other test files stay as they are.
 import { readXmlInvoice } from '../../invoice/read-xml-invoice.ts'
-import type { XmlInvoiceEngine } from '../../invoice/Types/xml-invoice-reader.ts'
+import type { XmlInvoiceEngine } from '../../invoice/Types/xml-invoice-reader.types.ts'
 import { invoiceWasmEngine } from '../../invoice/wasm-invoice-reader.ts'
 import {
     readyXmlInvoiceEngine,
@@ -18,7 +18,7 @@ let trapNext = false
 function fakeExports() {
     const memory = new WebAssembly.Memory({ initial: 1 })
     const output = new TextEncoder().encode(`{"instance":${++instances}}`)
-    const run = () => {
+    function run() {
         if (trapNext) {
             trapNext = false
             throw new WebAssembly.RuntimeError('unreachable')
@@ -49,8 +49,9 @@ Object.defineProperty(WebAssembly, 'Instance', {
 const compiled = {}
 useBundledInvoiceWasm(compiled)
 
-const read = (engine: XmlInvoiceEngine | undefined) =>
-    engine && JSON.parse(engine.read('<x/>', true, 1e6, 64, 1e6, 1e6))
+function read(engine: XmlInvoiceEngine | undefined) {
+    return engine && JSON.parse(engine.read('<x/>', true, 1e6, 64, 1e6, 1e6))
+}
 
 const first = await xmlInvoiceEngine()
 const before = await readXmlInvoice('<x/>')

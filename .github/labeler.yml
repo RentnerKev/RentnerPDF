@@ -13,7 +13,7 @@
           - any-glob-to-any-file:
                 - 'core/{src,tests}/{preview,viewer}*'
                 - 'core/{src,tests}/{preview,viewer}/**'
-                - 'web/src/**/{preview,viewer}/**'
+                - 'web/src/**/{preview,viewer,PdfPreview,PdfViewer}/**'
                 - 'web/src/**/*{preview,Preview,viewer,Viewer}*'
 
 'area: playground':
@@ -33,3 +33,4 @@ ci:
                 - '.github/scripts/**'
                 - '.github/tests/**'
                 - '.github/workflows/**'
+                - 'tests/e2e/**'

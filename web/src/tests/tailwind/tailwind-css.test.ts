@@ -11,20 +11,23 @@ import {
     tailwindVariantList,
     variantListPath,
 } from '../../../../scripts/tailwind/design-system.ts'
-import type { DesignSystem } from '../../../../scripts/tailwind/Types/design-system.ts'
+import type { DesignSystem } from '../../../../scripts/tailwind/Types/design-system.types.ts'
 
 // `@rentnerkev/pdf/tailwind.css` inside Tailwind's own design system, as
 // Tailwind CSS IntelliSense and Tailwind builds see it.
 let designSystem: DesignSystem
 
-const read = (path: string) => ({
-    path,
-    base: '.',
-    content: readFileSync(path, 'utf8'),
-})
+function read(path: string) {
+    return {
+        path,
+        base: '.',
+        content: readFileSync(path, 'utf8'),
+    }
+}
 
-const committed = (path: string): string =>
-    readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
+function committed(path: string): string {
+    return readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
+}
 
 beforeAll(async () => {
     designSystem = await loadDesignSystem()

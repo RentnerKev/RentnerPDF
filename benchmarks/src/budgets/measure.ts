@@ -3,15 +3,15 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runChild, stderrTail } from '../lib/child-process.ts'
 import { isBenchmarkResults } from '../lib/results.ts'
-import type { BenchmarkResults } from '../measure/Types/result.ts'
+import type { BenchmarkResults } from '../measure/Types/result.types.ts'
 import { harnessRoot, resultsDir } from '../orchestrate/paths.ts'
 import { binarySize, harnessRuns, isMeasured, metricValue } from './metrics.ts'
-import type { Budget, BudgetPlatform } from './Types/budget.ts'
+import type { Budget, BudgetPlatform } from './Types/budget.types.ts'
 
 const runScript = fileURLToPath(new URL('../run.ts', import.meta.url))
 export const budgetResultsDir = join(resultsDir, 'budgets')
 
-const log = (line: string): void => {
+function log(line: string): void {
     process.stdout.write(`${line}\n`)
 }
 
@@ -21,11 +21,11 @@ const log = (line: string): void => {
  * the harness runs `repeats` times (each repeat runs every scenario once,
  * so repeats interleave). Returns the values per budget id.
  */
-export const measureBudgets = async (
+export async function measureBudgets(
     budgets: readonly Budget[],
     platform: BudgetPlatform,
     repeats: number,
-): Promise<Record<string, number[]>> => {
+): Promise<Record<string, number[]>> {
     const active = budgets.filter((budget) => isMeasured(budget, platform))
     const samples: Record<string, number[]> = {}
     for (const budget of active) {

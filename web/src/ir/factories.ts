@@ -33,7 +33,7 @@ import type {
     TocEntryProps,
     TotalPagesProps,
     ViewAttributes,
-} from '../components/Types/props.ts'
+} from '../components/Types/props.types.ts'
 import type {
     Bookmark,
     MarkerSet,
@@ -59,16 +59,17 @@ import type {
     TableColumnInput,
     TableNodeInput,
     ViewNodeInput,
-} from './Types/input.ts'
+} from './Types/input.types.ts'
 import { IR_VERSION } from './version.ts'
 
 /** A `Date` as ISO 8601 in UTC; an invalid date fails in the engine. */
-const isoDate = (date: Date | string): string =>
-    typeof date === 'string' || Number.isNaN(date.getTime())
+function isoDate(date: Date | string): string {
+    return typeof date === 'string' || Number.isNaN(date.getTime())
         ? String(date)
         : date.toISOString()
+}
 
-const meta = (attributes: DocumentAttributes): Meta | undefined => {
+function meta(attributes: DocumentAttributes): Meta | undefined {
     const { keywords, lang, dir, creator, creationDate, xmp } = attributes
     const result: Meta = {}
     for (const key of ['title', 'author', 'subject'] as const) {
@@ -97,7 +98,7 @@ const meta = (attributes: DocumentAttributes): Meta | undefined => {
     return Object.keys(result).length ? result : undefined
 }
 
-const bookmarkOf = (input: BookmarkInput): false | Bookmark => {
+function bookmarkOf(input: BookmarkInput): false | Bookmark {
     if (input === false) return false
     if (typeof input === 'string') return { title: input }
     const result: Bookmark = {}
@@ -107,14 +108,14 @@ const bookmarkOf = (input: BookmarkInput): false | Bookmark => {
 }
 
 /** Copies `marker` onto an IR node as its `markers`. */
-const markersOf = (
+function markersOf(
     input:
         | string
         | MarkerAssignment
         | TextMarkerAssignment
         | readonly (string | MarkerAssignment | TextMarkerAssignment)[]
         | undefined,
-): MarkerSet[] | undefined => {
+): MarkerSet[] | undefined {
     if (input === undefined) return undefined
     const list = (Array.isArray(input) ? input : [input]) as readonly (
         string | TextMarkerAssignment
@@ -129,16 +130,16 @@ const markersOf = (
 }
 
 /** Copies the values of `data-*` attributes onto an IR node. */
-const copyDataset = (
+function copyDataset(
     target: { dataset?: Readonly<Record<string, string>> },
     attributes: DatasetAttributes,
-): void => {
+): void {
     const dataset = datasetOf(attributes)
     if (dataset !== undefined) target.dataset = dataset
 }
 
 /** Copies `id`, `data-*`, `bookmark` and `marker` (as its `markers`) onto an IR node. */
-const navigation = (
+function navigation(
     target: {
         id?: string
         dataset?: Readonly<Record<string, string>>
@@ -148,7 +149,7 @@ const navigation = (
     attributes: NavigationAttributes & {
         readonly marker?: Parameters<typeof markersOf>[0]
     },
-): void => {
+): void {
     const { id, bookmark } = attributes
     if (id !== undefined) target.id = id
     copyDataset(target, attributes)
@@ -171,24 +172,29 @@ const textObjectKinds: ReadonlySet<unknown> = new Set([
     'span',
 ])
 
-const isTextObject = (value: unknown): value is TextObject =>
-    typeof value === 'object' &&
-    value !== null &&
-    textObjectKinds.has((value as { t?: unknown }).t)
+function isTextObject(value: unknown): value is TextObject {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        textObjectKinds.has((value as { t?: unknown }).t)
+    )
+}
 
 /** Whether a cell's content is text (literals, placeholders and inline runs). */
-const isTextInput = (
+function isTextInput(
     content: readonly NodeInput[] | TextInput,
-): content is TextInput =>
-    !Array.isArray(content)
+): content is TextInput {
+    return !Array.isArray(content)
         ? true
         : content.length > 0 &&
-          content.every(
-              (part: unknown) => typeof part !== 'object' || isTextObject(part),
-          )
+              content.every(
+                  (part: unknown) =>
+                      typeof part !== 'object' || isTextObject(part),
+              )
+}
 
 /** A value that is not text, for the error message. */
-const describePart = (part: unknown): string => {
+function describePart(part: unknown): string {
     if (part === null || part === undefined) return String(part)
     if (typeof part !== 'object') return `a ${typeof part}`
     const kind: unknown = Reflect.get(part, 't')
@@ -196,7 +202,7 @@ const describePart = (part: unknown): string => {
 }
 
 /** Joins adjacent strings; plain text stays a string. */
-export const textContent = (input: TextInput): TextContent => {
+export function textContent(input: TextInput): TextContent {
     if (typeof input === 'string') return input
     const list: readonly TextInputPart[] = Array.isArray(input)
         ? input
@@ -231,13 +237,11 @@ export const textContent = (input: TextInput): TextContent => {
     return parts
 }
 
-const letterheadOf = ({
-    src,
-    page: index,
-}: LetterheadInput): LetterheadInput =>
-    index === undefined ? { src } : { src, page: index }
+function letterheadOf({ src, page: index }: LetterheadInput): LetterheadInput {
+    return index === undefined ? { src } : { src, page: index }
+}
 
-const variantOf = (variant: PageVariantProps<NodeInput>): PageVariantInput => {
+function variantOf(variant: PageVariantProps<NodeInput>): PageVariantInput {
     const result: PageVariantInput = {}
     if (variant.header !== undefined) result.header = variant.header
     if (variant.footer !== undefined) result.footer = variant.footer
@@ -289,13 +293,14 @@ export function document(
 }
 
 /** An attachment with its date as ISO 8601. */
-const attachmentOf = ({
+function attachmentOf({
     modificationDate,
     ...rest
-}: AttachmentAttributes): AttachmentInput =>
-    modificationDate === undefined
+}: AttachmentAttributes): AttachmentInput {
+    return modificationDate === undefined
         ? { ...rest }
         : { ...rest, modificationDate: isoDate(modificationDate) }
+}
 
 /**
  * Builds a page template from its attributes, header, footer, variants and
@@ -334,7 +339,7 @@ export function page(
 }
 
 /** Copies shared styling, language, direction and accessibility fields onto an IR node. */
-const copyAttrs = (
+function copyAttrs(
     target: Record<string, unknown>,
     attributes: {
         readonly className?: string
@@ -344,7 +349,7 @@ const copyAttrs = (
         readonly lang?: string
         readonly dir?: string
     },
-): void => {
+): void {
     if (attributes.className !== undefined)
         target.className = attributes.className
     if (attributes.style !== undefined) target.style = attributes.style
@@ -520,10 +525,10 @@ export function keep(
  * A data table column with its custom cells: `cell` rendered for every
  * row, `null` and `undefined` as plain cells.
  */
-const dataColumnOf = (
+function dataColumnOf(
     { cell: render, ...column }: UntypedTableColumn,
     rows: unknown,
-): TableColumnInput => {
+): TableColumnInput {
     // Without an array of rows, the encoder reports `data`.
     if (render === undefined || !Array.isArray(rows)) return column
     const cells = (rows as readonly object[]).map(

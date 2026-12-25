@@ -9,7 +9,7 @@ import {
 } from '../lib/runtime.ts'
 import type { BotCommit, PullRequest } from './Types/dependabot.types.ts'
 import { verifiedDependabotCommits } from './dependabot-provenance.ts'
-import { isBotCommits, isPullRequest } from './dependabotValidation.ts'
+import { isBotCommits, isPullRequest } from './dependabot-validation.ts'
 
 const oid = /^[a-f0-9]{40}$/
 const cargoPath = /^core\/Cargo\.(lock|toml)$/

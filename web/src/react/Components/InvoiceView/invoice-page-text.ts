@@ -2,12 +2,12 @@
 // the runs of the page content joined in reading order, folded for
 // matching, with the way back to the runs for the marks on the pages.
 import type { PdfTextRun } from '../../../viewer/core.ts'
-import { markMatch, type TextMark } from '../../viewer-annotations.ts'
-import { runSeparator } from '../../viewer-search.ts'
+import { markMatch, type TextMark } from '../PdfViewer/viewer-annotations.ts'
+import { runSeparator } from '../PdfViewer/viewer-search.ts'
 import type {
     InvoicePagePlace,
     InvoicePageText,
-} from './Types/invoice-comparison.ts'
+} from './Types/invoice-comparison.types.ts'
 
 /** Parts of a line further apart than this many text heights are cells. */
 const cellGap = 1.5
@@ -89,8 +89,9 @@ export function invoicePageText(
 }
 
 /** Whether a page has any text, which a scanned page lacks. */
-export const hasPageText = ({ runs }: InvoicePageText): boolean =>
-    runs.some((run) => run.text.trim() !== '')
+export function hasPageText({ runs }: InvoicePageText): boolean {
+    return runs.some((run) => run.text.trim() !== '')
+}
 
 /** The run that holds a character of the source. */
 function runAt(starts: readonly number[], offset: number): number {

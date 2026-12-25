@@ -2,32 +2,31 @@
 //! one, as refinements or aggregations of earlier symbols, or as a collective bitmap per
 //! height class, and the list of symbols the dictionary exports.
 
+mod contexts;
+mod header;
+
 use std::sync::Arc;
 
+pub(crate) use contexts::RetainedContexts;
+use contexts::{ArithmeticContext, HuffmanContext, SymbolDecodeContext};
+pub(crate) use header::{SymbolDictionaryHeader, parse};
+
 use crate::interpreter::codec::jbig2::bitmap::{Bitmap, WORD_BITS, WORD_BYTES, Word};
-use crate::interpreter::codec::jbig2::decode::generic::{
-    decode_bitmap_mmr, parse_adaptive_template_pixels,
-};
+use crate::interpreter::codec::jbig2::decode::generic::decode_bitmap_mmr;
 use crate::interpreter::codec::jbig2::decode::text::{
     DecodeContext, ReferenceCorner, SymbolBitmaps, TextRegionContexts, TextRegionFlags,
     TextRegionHeader, TextRegionHuffmanFlags, decode_with,
 };
 use crate::interpreter::codec::jbig2::decode::{
-    AdaptiveTemplatePixel, CombinationOperator, RefinementTemplate, RegionSegmentInfo, Template,
-    parse_refinement_at_pixels,
+    CombinationOperator, RegionSegmentInfo, generic, generic_refinement,
 };
-use crate::interpreter::codec::jbig2::decode::{generic, generic_refinement};
 use crate::interpreter::codec::jbig2::error::{
     DecodeError, HuffmanError, OverflowError, ParseError, Result, SymbolError, bail,
 };
-use crate::interpreter::codec::jbig2::huffman_table::{
-    HuffmanTable, TABLE_B1, TABLE_B2, TABLE_B3, TABLE_B4, TABLE_B5, TABLE_B15,
-};
-use crate::interpreter::codec::jbig2::integer_decoder::IntegerDecoder;
+use crate::interpreter::codec::jbig2::huffman_table::{HuffmanTable, TABLE_B1, TABLE_B15};
 use crate::interpreter::codec::jbig2::memory::MemoryBudget;
-use crate::interpreter::codec::jbig2::reader::Reader;
 use crate::interpreter::codec::jbig2::work::InstanceAllowance;
-use crate::interpreter::codec::mq::{ArithmeticDecoder, ArithmeticDecoderContext};
+use crate::interpreter::codec::mq::ArithmeticDecoder;
 
 pub(crate) const MAX_SYMBOLS: u32 = 1 << 20;
 
@@ -170,20 +169,6 @@ pub(crate) fn decode(
         exported_symbols: exported,
         retained_contexts,
     })
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct RetainedContexts {
-    pub(crate) template: Template,
-    pub(crate) refinement_template: RefinementTemplate,
-    pub(crate) generic_region: Vec<ArithmeticDecoderContext>,
-    pub(crate) refinement_region: Vec<ArithmeticDecoderContext>,
-}
-
-impl RetainedContexts {
-    fn memory_size(&self) -> usize {
-        size_of_val(self.generic_region.as_slice()) + size_of_val(self.refinement_region.as_slice())
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -436,168 +421,6 @@ impl<'a> Symbols<'a> {
     }
 }
 
-struct SymbolDecodeContext<'a> {
-    header: &'a SymbolDictionaryHeader<'a>,
-    a_ctx: ArithmeticContext<'a>,
-    h_ctx: HuffmanContext<'a>,
-    symbols: Symbols<'a>,
-    // The aggregated symbols of the dictionary share the instances its data pays for.
-    instances: InstanceAllowance,
-    budget: &'a mut MemoryBudget,
-    symbol_widths: Vec<u32>,
-    height_class_first_symbol: u32,
-    symbols_decoded_count: u32,
-    total_width: u32,
-    height_class_height: u32,
-}
-
-impl SymbolDecodeContext<'_> {
-    fn total_symbols(&self) -> u32 {
-        self.symbols.input_count() + self.header.num_new_symbols
-    }
-}
-
-struct ArithmeticContext<'a> {
-    decoder: ArithmeticDecoder<'a>,
-    height_class_delta_decoder: IntegerDecoder,
-    symbol_width_delta_decoder: IntegerDecoder,
-    export_run_length_decoder: IntegerDecoder,
-    aggregation_instance_count_decoder: IntegerDecoder,
-    generic_region_contexts: Vec<ArithmeticDecoderContext>,
-    refinement_region_contexts: Vec<ArithmeticDecoderContext>,
-    text_region_contexts: Option<TextRegionContexts>,
-}
-
-impl<'a> ArithmeticContext<'a> {
-    fn new(
-        data: &'a [u8],
-        header: &SymbolDictionaryHeader<'_>,
-        input_contexts: Option<&RetainedContexts>,
-        budget: &mut MemoryBudget,
-    ) -> Result<Self> {
-        let decoder = ArithmeticDecoder::new(data);
-
-        let height_class_delta_decoder = IntegerDecoder::new();
-        let symbol_width_delta_decoder = IntegerDecoder::new();
-        let export_run_length_decoder = IntegerDecoder::new();
-        let aggregation_instance_count_decoder = IntegerDecoder::new();
-
-        let flags = &header.flags;
-        let (generic_region_contexts, refinement_region_contexts) = if flags.bitmap_context_used {
-            let ctx = input_contexts.ok_or(SymbolError::Invalid)?;
-
-            if ctx.template != flags.template
-                || ctx.refinement_template != flags.refinement_template
-            {
-                bail!(SymbolError::Invalid);
-            }
-
-            budget.charge(ctx.memory_size())?;
-            (ctx.generic_region.clone(), ctx.refinement_region.clone())
-        } else {
-            // Huffman coding codes symbol bitmaps with MMR or uncompressed, and only
-            // refinements use the refinement contexts; retained contexts have both.
-            let retained = flags.bitmap_context_retained;
-            let num_contexts = if !flags.use_huffman || retained {
-                1 << flags.template.context_bits()
-            } else {
-                0
-            };
-            let num_refinement_contexts = if flags.use_refagg || retained {
-                1 << flags.refinement_template.context_bits()
-            } else {
-                0
-            };
-
-            budget
-                .charge_array::<ArithmeticDecoderContext>(num_contexts + num_refinement_contexts)?;
-            (
-                vec![ArithmeticDecoderContext::default(); num_contexts],
-                vec![ArithmeticDecoderContext::default(); num_refinement_contexts],
-            )
-        };
-
-        Ok(Self {
-            decoder,
-            height_class_delta_decoder,
-            symbol_width_delta_decoder,
-            export_run_length_decoder,
-            aggregation_instance_count_decoder,
-            generic_region_contexts,
-            refinement_region_contexts,
-            text_region_contexts: None,
-        })
-    }
-}
-
-struct HuffmanContext<'a> {
-    height_class_delta_table: &'a HuffmanTable,
-    symbol_width_delta_table: &'a HuffmanTable,
-    collective_bitmap_size_table: &'a HuffmanTable,
-    aggregation_instance_count_table: &'a HuffmanTable,
-    export_run_length_table: &'a HuffmanTable,
-    aggregation_symbol_codes: Option<HuffmanTable>,
-    reader: Reader<'a>,
-}
-
-impl<'a> HuffmanContext<'a> {
-    fn new(
-        data: &'a [u8],
-        header: &SymbolDictionaryHeader<'_>,
-        referred_tables: &'a [HuffmanTable],
-    ) -> Result<Self> {
-        let reader = Reader::new(data);
-
-        let custom_count = [
-            header.flags.delta_height_table == HuffmanTableSelection::UserSupplied,
-            header.flags.delta_width_table == HuffmanTableSelection::UserSupplied,
-            header.flags.collective_bitmap_size_table == HuffmanTableSelection::UserSupplied,
-            header.flags.aggregate_instance_table == HuffmanTableSelection::UserSupplied,
-        ]
-        .into_iter()
-        .filter(|x| *x)
-        .count();
-
-        if referred_tables.len() < custom_count {
-            bail!(HuffmanError::MissingTables);
-        }
-
-        let mut custom_table_idx = 0;
-        let mut get_custom = || -> &HuffmanTable {
-            let table = &referred_tables[custom_table_idx];
-            custom_table_idx += 1;
-            table
-        };
-
-        let mut get_table = |selection: HuffmanTableSelection| -> &HuffmanTable {
-            match selection {
-                HuffmanTableSelection::TableB1 => &TABLE_B1,
-                HuffmanTableSelection::TableB2 => &TABLE_B2,
-                HuffmanTableSelection::TableB3 => &TABLE_B3,
-                HuffmanTableSelection::TableB4 => &TABLE_B4,
-                HuffmanTableSelection::TableB5 => &TABLE_B5,
-                HuffmanTableSelection::UserSupplied => get_custom(),
-            }
-        };
-
-        let height_class_delta_table = get_table(header.flags.delta_height_table);
-        let symbol_width_delta_table = get_table(header.flags.delta_width_table);
-        let collective_bitmap_size_table = get_table(header.flags.collective_bitmap_size_table);
-        let aggregation_instance_count_table = get_table(header.flags.aggregate_instance_table);
-        let export_run_length_table = get_table(HuffmanTableSelection::TableB1);
-
-        Ok(Self {
-            reader,
-            height_class_delta_table,
-            symbol_width_delta_table,
-            collective_bitmap_size_table,
-            aggregation_instance_count_table,
-            export_run_length_table,
-            aggregation_symbol_codes: None,
-        })
-    }
-}
-
 fn decode_height_class_collective_bitmap(ctx: &mut SymbolDecodeContext<'_>) -> Result<()> {
     let bitmap_size = ctx
         .h_ctx
@@ -755,199 +578,6 @@ fn export_symbols(ctx: &mut SymbolDecodeContext<'_>) -> Result<Vec<Arc<Bitmap>>>
     Ok(exported)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum HuffmanTableSelection {
-    TableB1,
-    TableB2,
-    TableB3,
-    TableB4,
-    TableB5,
-    UserSupplied,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct SymbolDictionaryFlags {
-    pub(crate) use_huffman: bool,
-    pub(crate) use_refagg: bool,
-    pub(crate) delta_height_table: HuffmanTableSelection,
-    pub(crate) delta_width_table: HuffmanTableSelection,
-    pub(crate) collective_bitmap_size_table: HuffmanTableSelection,
-    pub(crate) aggregate_instance_table: HuffmanTableSelection,
-    pub(crate) bitmap_context_used: bool,
-    pub(crate) bitmap_context_retained: bool,
-    pub(crate) template: Template,
-    pub(crate) refinement_template: RefinementTemplate,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct SymbolDictionaryHeader<'a> {
-    pub(crate) flags: SymbolDictionaryFlags,
-    pub(crate) adaptive_template_pixels: [AdaptiveTemplatePixel; 4],
-    pub(crate) refinement_at_pixels: Vec<AdaptiveTemplatePixel>,
-    pub(crate) num_exported_symbols: u32,
-    pub(crate) num_new_symbols: u32,
-    pub(crate) data: &'a [u8],
-}
-
-pub(crate) fn parse<'a>(reader: &mut Reader<'a>) -> Result<SymbolDictionaryHeader<'a>> {
-    let flags_word = reader.read_u16().ok_or(ParseError::UnexpectedEof)?;
-
-    let use_huffman = flags_word & 0x0001 != 0;
-    let use_refagg = flags_word & 0x0002 != 0;
-
-    let delta_height_table = match (flags_word >> 2) & 0x03 {
-        0 => HuffmanTableSelection::TableB4,
-        1 => HuffmanTableSelection::TableB5,
-        3 => HuffmanTableSelection::UserSupplied,
-        _ => bail!(HuffmanError::InvalidSelection),
-    };
-
-    let delta_width_table = match (flags_word >> 4) & 0x03 {
-        0 => HuffmanTableSelection::TableB2,
-        1 => HuffmanTableSelection::TableB3,
-        3 => HuffmanTableSelection::UserSupplied,
-        _ => bail!(HuffmanError::InvalidSelection),
-    };
-
-    let collective_bitmap_size_table = if flags_word & 0x0040 != 0 {
-        HuffmanTableSelection::UserSupplied
-    } else {
-        HuffmanTableSelection::TableB1
-    };
-
-    let aggregate_instance_table = if flags_word & 0x0080 != 0 {
-        HuffmanTableSelection::UserSupplied
-    } else {
-        HuffmanTableSelection::TableB1
-    };
-
-    let bitmap_context_used = flags_word & 0x0100 != 0;
-    let bitmap_context_retained = flags_word & 0x0200 != 0;
-    let template = Template::from_byte((flags_word >> 10) as u8);
-    let refinement_template = RefinementTemplate::from_byte((flags_word >> 12) as u8);
-
-    let flags = SymbolDictionaryFlags {
-        use_huffman,
-        use_refagg,
-        delta_height_table,
-        delta_width_table,
-        collective_bitmap_size_table,
-        aggregate_instance_table,
-        bitmap_context_used,
-        bitmap_context_retained,
-        template,
-        refinement_template,
-    };
-
-    let at_pixels = if !use_huffman {
-        parse_adaptive_template_pixels(reader, template)?
-    } else {
-        [AdaptiveTemplatePixel::default(); 4]
-    };
-
-    let refinement_at_pixels = if use_refagg && refinement_template == RefinementTemplate::Template0
-    {
-        parse_refinement_at_pixels(reader)?
-    } else {
-        Vec::new()
-    };
-    let num_exported_symbols = reader.read_u32().ok_or(ParseError::UnexpectedEof)?;
-    let num_new_symbols = reader.read_u32().ok_or(ParseError::UnexpectedEof)?;
-
-    if num_exported_symbols > MAX_SYMBOLS || num_new_symbols > MAX_SYMBOLS {
-        bail!(OverflowError::SymbolCount)
-    }
-
-    let data = reader.tail().ok_or(ParseError::UnexpectedEof)?;
-
-    Ok(SymbolDictionaryHeader {
-        flags,
-        adaptive_template_pixels: at_pixels,
-        refinement_at_pixels,
-        num_exported_symbols,
-        num_new_symbols,
-        data,
-    })
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
-mod tests {
-    use super::*;
-    use crate::interpreter::codec::jbig2::error::DecodeError;
-
-    const REEXPORTED: usize = 1000;
-
-    // A Huffman-coded dictionary with the standard tables and without refinements.
-    fn huffman_header(exported: u32, new: u32, data: &[u8]) -> SymbolDictionaryHeader<'_> {
-        SymbolDictionaryHeader {
-            flags: SymbolDictionaryFlags {
-                use_huffman: true,
-                use_refagg: false,
-                delta_height_table: HuffmanTableSelection::TableB4,
-                delta_width_table: HuffmanTableSelection::TableB2,
-                collective_bitmap_size_table: HuffmanTableSelection::TableB1,
-                aggregate_instance_table: HuffmanTableSelection::TableB1,
-                bitmap_context_used: false,
-                bitmap_context_retained: false,
-                template: Template::Template0,
-                refinement_template: RefinementTemplate::Template0,
-            },
-            adaptive_template_pixels: [AdaptiveTemplatePixel::default(); 4],
-            refinement_at_pixels: Vec::new(),
-            num_exported_symbols: exported,
-            num_new_symbols: new,
-            data,
-        }
-    }
-
-    // A dictionary without new symbols that exports its 1000 input symbols: the export runs
-    // 0 (`00000` in table B.1) and 1000 (`110` and 728 in 16 bits).
-    fn reexport(budget: &mut MemoryBudget) -> Result<SymbolDictionary> {
-        let symbol = Arc::new(Bitmap::new(1, 1, &mut MemoryBudget::new(usize::MAX))?);
-        let input = vec![&symbol; REEXPORTED];
-        let header = huffman_header(REEXPORTED as u32, 0, &[0x06, 0x02, 0xD8]);
-
-        decode(&header, &input, &[], None, budget)
-    }
-
-    fn rows(bitmap: &Bitmap) -> Vec<String> {
-        (0..bitmap.height)
-            .map(|y| {
-                (0..bitmap.width)
-                    .map(|x| char::from(b'0' + bitmap.get_pixel(x, y)))
-                    .collect()
-            })
-            .collect()
-    }
-
-    // Two symbols of height 2 (`10` in table B.4) and widths 5 and 7 (`1110010` and `110` in
-    // B.2, then `111111`), whose uncompressed collective bitmap (`00000` in B.1) has two
-    // rows of 12 pixels with set padding bits; both are exported (runs 0 and 2 in B.1).
-    #[test]
-    fn uncompressed_collective_bitmaps_are_cut_into_symbols() {
-        let data = [0xB9, 0x6F, 0xC0, 0x8C, 0x10, 0x73, 0xEF, 0x00, 0x80];
-        let header = huffman_header(2, 2, &data);
-
-        let dictionary = decode(&header, &[], &[], None, &mut MemoryBudget::new(usize::MAX));
-        let symbols = dictionary.unwrap().exported_symbols;
-        assert_eq!(rows(&symbols[0]), ["10001", "01110"]);
-        assert_eq!(rows(&symbols[1]), ["1000001", "0111110"]);
-    }
-
-    // Dictionaries that re-export the symbols of the dictionaries they refer to hold a list
-    // of them each, which the page budget pays for.
-    #[test]
-    fn reexported_symbols_are_charged_and_retained() {
-        let list = REEXPORTED * size_of::<Arc<Bitmap>>();
-
-        let mut budget = MemoryBudget::new(list - 1);
-        let error = reexport(&mut budget).err();
-        assert_eq!(error, Some(DecodeError::MemoryLimitExceeded));
-
-        let mut budget = MemoryBudget::new(list);
-        let dictionary = reexport(&mut budget).unwrap();
-        assert_eq!(dictionary.exported_symbols.len(), REEXPORTED);
-        assert_eq!(budget.retained(), list);
-    }
-}
+mod tests;

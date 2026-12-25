@@ -1,6 +1,6 @@
 import { formatBytes, formatMs } from '../lib/format.ts'
 import { percentile } from '../lib/stats.ts'
-import type { Acceptance } from './Types/acceptance.ts'
+import type { Acceptance } from './Types/acceptance.types.ts'
 import type {
     Budget,
     BudgetFile,
@@ -8,49 +8,56 @@ import type {
     BudgetPlatform,
     BudgetTier,
     PlatformLimit,
-} from './Types/budget.ts'
+} from './Types/budget.types.ts'
 
 /** A budget's tier; budgets without one run in the full run only. */
-const tierOf = (budget: Pick<Budget, 'tier'>): BudgetTier =>
-    budget.tier ?? 'full'
+function tierOf(budget: Pick<Budget, 'tier'>): BudgetTier {
+    return budget.tier ?? 'full'
+}
 
 /** Whether a run of `tier` checks `budget`: the full run checks all. */
-export const inTier = (budget: Pick<Budget, 'tier'>, tier: BudgetTier) =>
-    tier === 'full' || tierOf(budget) === 'pull-request'
+export function inTier(budget: Pick<Budget, 'tier'>, tier: BudgetTier) {
+    return tier === 'full' || tierOf(budget) === 'pull-request'
+}
 
 /**
  * Whether a budget left the pull-request checks: checked on every pull
  * request on the base branch, in the full run only now. That loosens it
  * like a higher limit does.
  */
-export const isDemoted = (
+export function isDemoted(
     budget: Pick<Budget, 'tier'>,
     before: Pick<Budget, 'tier'> | undefined,
-): boolean =>
-    before !== undefined &&
-    tierOf(before) === 'pull-request' &&
-    tierOf(budget) === 'full'
+): boolean {
+    return (
+        before !== undefined &&
+        tierOf(before) === 'pull-request' &&
+        tierOf(budget) === 'full'
+    )
+}
 
 /** Whether a budget has no limit on any platform yet, only measurements. */
-export const needsFirstLimit = (budget: Pick<Budget, 'platforms'>): boolean =>
-    Object.keys(budget.platforms).length === 0
+export function needsFirstLimit(budget: Pick<Budget, 'platforms'>): boolean {
+    return Object.keys(budget.platforms).length === 0
+}
 
-export const median = (values: readonly number[]): number =>
-    percentile(
+export function median(values: readonly number[]): number {
+    return percentile(
         values.toSorted((a, b) => a - b),
         0.5,
     )
+}
 
 /** The repeats of `budget` combined: their median, or their minimum. */
-export const aggregateOf = (
+export function aggregateOf(
     budget: Pick<Budget, 'aggregate'>,
     values: readonly number[],
-): number => (budget.aggregate === 'min' ? Math.min(...values) : median(values))
+): number {
+    return budget.aggregate === 'min' ? Math.min(...values) : median(values)
+}
 
 /** The effective limit: the lower of the baseline bound and `max`. */
-export const limitOf = (
-    limit: PlatformLimit | undefined,
-): number | undefined => {
+export function limitOf(limit: PlatformLimit | undefined): number | undefined {
     if (limit === undefined) return undefined
     const bounds = [
         ...(limit.baseline === undefined || limit.tolerance === undefined
@@ -65,23 +72,23 @@ export const limitOf = (
  * Whether a budget is looser than on the base branch: a higher effective
  * limit, or a limit that was removed. New budgets only tighten.
  */
-export const isLoosened = (
+export function isLoosened(
     current: PlatformLimit | undefined,
     base: PlatformLimit | undefined,
-): boolean => {
+): boolean {
     const before = limitOf(base)
     if (before === undefined) return false
     const after = limitOf(current)
     return after === undefined || after > before
 }
 
-export const formatValue = (unit: Budget['unit'], value: number): string => {
+export function formatValue(unit: Budget['unit'], value: number): string {
     if (unit === 'bytes') return formatBytes(value)
     if (unit === 'ms') return formatMs(value)
     return `${value.toFixed(3)}×`
 }
 
-const describeLimit = (unit: Budget['unit'], limit: PlatformLimit): string => {
+function describeLimit(unit: Budget['unit'], limit: PlatformLimit): string {
     const parts = [
         ...(limit.baseline === undefined || limit.tolerance === undefined
             ? []
@@ -107,15 +114,16 @@ interface Evaluation {
     readonly tier?: BudgetTier
 }
 
-const accepted = (acceptance: Acceptance, id: string): string | undefined =>
-    acceptance.label ? acceptance.justifications[id] : undefined
+function accepted(acceptance: Acceptance, id: string): string | undefined {
+    return acceptance.label ? acceptance.justifications[id] : undefined
+}
 
 const noValue = 'no value: the run failed or did not pass the gate'
 
-const evaluateOne = (
+function evaluateOne(
     budget: Budget,
     { base, platform, samples, acceptance }: Evaluation,
-): BudgetOutcome => {
+): BudgetOutcome {
     const limit = budget.platforms[platform]
     const before = base?.budgets.find((entry) => entry.id === budget.id)
     const loosened =
@@ -190,11 +198,11 @@ const evaluateOne = (
  * Every budget of the file that the run's tier checks, plus budgets that
  * the file removed or (in a pull-request run) moved to the full run.
  */
-export const evaluateBudgets = (evaluation: Evaluation): BudgetOutcome[] => {
+export function evaluateBudgets(evaluation: Evaluation): BudgetOutcome[] {
     const { file, base, platform, acceptance } = evaluation
     const tier = evaluation.tier ?? 'full'
     const current = new Set(file.budgets.map((budget) => budget.id))
-    const unchecked = (budget: Budget, detail: string): BudgetOutcome => {
+    function unchecked(budget: Budget, detail: string): BudgetOutcome {
         const justification = accepted(acceptance, budget.id)
         return {
             id: budget.id,
@@ -239,14 +247,15 @@ export const evaluateBudgets = (evaluation: Evaluation): BudgetOutcome[] => {
 }
 
 /** The check passes when no budget failed or went unmeasured. */
-export const budgetsPassed = (outcomes: readonly BudgetOutcome[]): boolean =>
-    outcomes.every(
+export function budgetsPassed(outcomes: readonly BudgetOutcome[]): boolean {
+    return outcomes.every(
         (outcome) =>
             outcome.status !== 'fail' && outcome.status !== 'not measured',
     )
+}
 
 /** The measured value of a budget as a baseline. */
-const baselineOf = (budget: Budget, values: readonly number[]): number => {
+function baselineOf(budget: Budget, values: readonly number[]): number {
     const value = aggregateOf(budget, values)
     return budget.unit === 'bytes'
         ? Math.round(value)
@@ -258,40 +267,44 @@ const baselineOf = (budget: Budget, values: readonly number[]): number => {
  * first limit needs. {@link updateBaselines} leaves them out: the limit
  * also needs a tolerance, which the variance of the runs decides.
  */
-export const firstBaselines = (
+export function firstBaselines(
     file: BudgetFile,
     samples: Readonly<Record<string, readonly number[]>>,
-): { readonly id: string; readonly baseline: number }[] =>
-    file.budgets.flatMap((budget) => {
+): { readonly id: string; readonly baseline: number }[] {
+    return file.budgets.flatMap((budget) => {
         const values = samples[budget.id] ?? []
         return needsFirstLimit(budget) && values.length > 0
             ? [{ id: budget.id, baseline: baselineOf(budget, values) }]
             : []
     })
+}
 
 /**
  * Sets the measured values as the platform's baselines; keeps tolerances,
  * and budgets that have no baseline there.
  */
-export const updateBaselines = (
+export function updateBaselines(
     file: BudgetFile,
     platform: BudgetPlatform,
     samples: Readonly<Record<string, readonly number[]>>,
-): BudgetFile => ({
-    ...file,
-    budgets: file.budgets.map((budget) => {
-        const limit = budget.platforms[platform]
-        const values = samples[budget.id] ?? []
-        if (limit?.baseline === undefined || values.length === 0) return budget
-        return {
-            ...budget,
-            platforms: {
-                ...budget.platforms,
-                [platform]: {
-                    ...limit,
-                    baseline: baselineOf(budget, values),
+): BudgetFile {
+    return {
+        ...file,
+        budgets: file.budgets.map((budget) => {
+            const limit = budget.platforms[platform]
+            const values = samples[budget.id] ?? []
+            if (limit?.baseline === undefined || values.length === 0)
+                return budget
+            return {
+                ...budget,
+                platforms: {
+                    ...budget.platforms,
+                    [platform]: {
+                        ...limit,
+                        baseline: baselineOf(budget, values),
+                    },
                 },
-            },
-        }
-    }),
-})
+            }
+        }),
+    }
+}

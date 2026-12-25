@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { CustomTooltip } from '@rentnerkev/tooltips'
-import type { ProblemsPanelProps } from '../Types/playground.ts'
+import type { ProblemsPanelProps } from '../Types/playground.types.ts'
 
 const toneClass = {
     error: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',

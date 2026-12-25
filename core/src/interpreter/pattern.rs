@@ -2,10 +2,12 @@
 
 use crate::geometry::{Affine, BezPath, Rect, Shape};
 use crate::interpreter::cache::Cache;
+use crate::interpreter::cache::hash128;
 use crate::interpreter::color::{Color, ColorSpace};
 use crate::interpreter::context::{Context, InterpreterCache};
 use crate::interpreter::device::Device;
 use crate::interpreter::font::GlyphRun;
+use crate::interpreter::geometry::{Float32Ext, RectExt};
 use crate::interpreter::interpret::state::{ActiveTransferFunction, State};
 use crate::interpreter::shading::Shading;
 use crate::interpreter::syntax::content::TypedIter;
@@ -17,7 +19,6 @@ use crate::interpreter::syntax::object::dict::keys::{
 use crate::interpreter::syntax::object::{Object, dict_or_stream};
 use crate::interpreter::syntax::page::Resources;
 use crate::interpreter::syntax::xref::XRef;
-use crate::interpreter::util::{Float32Ext, RectExt, hash128};
 use crate::interpreter::x_object::soft_mask::SoftMask;
 use crate::interpreter::{
     BlendMode, CacheKey, ClipPath, DrawMode, DrawProps, Image, ImageDrawProps,

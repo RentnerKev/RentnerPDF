@@ -11,7 +11,7 @@ import type {
     DocumentScenarioId,
     Scenario,
     ScenarioId,
-} from './Types/scenario.ts'
+} from './Types/scenario.types.ts'
 
 /** The document scenarios; the load scenarios live in `load.ts`. */
 export const scenarios: Record<DocumentScenarioId, Scenario> = {
@@ -54,9 +54,12 @@ export const scenarioIds: readonly ScenarioId[] = [
     's13',
 ]
 
-export const isDocumentScenarioId = (
+export function isDocumentScenarioId(
     value: string,
-): value is DocumentScenarioId => Object.hasOwn(scenarios, value)
+): value is DocumentScenarioId {
+    return Object.hasOwn(scenarios, value)
+}
 
-export const isScenarioId = (value: string): value is ScenarioId =>
-    isDocumentScenarioId(value) || isLoadScenarioId(value)
+export function isScenarioId(value: string): value is ScenarioId {
+    return isDocumentScenarioId(value) || isLoadScenarioId(value)
+}

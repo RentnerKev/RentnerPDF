@@ -18,13 +18,13 @@ import {
     readBudgetFile,
 } from './budgets/metrics.ts'
 import { budgetSummary } from './budgets/summary.ts'
-import type { Acceptance } from './budgets/Types/acceptance.ts'
+import type { Acceptance } from './budgets/Types/acceptance.types.ts'
 import type {
     BudgetFile,
     BudgetPlatform,
     BudgetTier,
     Measurements,
-} from './budgets/Types/budget.ts'
+} from './budgets/Types/budget.types.ts'
 import { flag } from './lib/child-args.ts'
 import { environment, runtimeVersions } from './lib/environment.ts'
 import { isRecord } from './lib/record.ts'
@@ -51,10 +51,11 @@ const defaultBudgets = fileURLToPath(
     new URL('../budgets.json', import.meta.url),
 )
 
-const isTier = (value: string): value is BudgetTier =>
-    value === 'pull-request' || value === 'full'
+function isTier(value: string): value is BudgetTier {
+    return value === 'pull-request' || value === 'full'
+}
 
-const options = (args: readonly string[]) => {
+function options(args: readonly string[]) {
     const repeats = flag(args, 'repeats')
     const tier = flag(args, 'tier') ?? 'full'
     if (!isTier(tier)) throw new Error('--tier must be pull-request or full')
@@ -71,12 +72,11 @@ const options = (args: readonly string[]) => {
     }
 }
 
-const readJson = async (path: string): Promise<unknown> =>
-    JSON.parse(await readFile(path, 'utf8'))
+async function readJson(path: string): Promise<unknown> {
+    return JSON.parse(await readFile(path, 'utf8'))
+}
 
-const readAcceptance = async (
-    path: string | undefined,
-): Promise<Acceptance> => {
+async function readAcceptance(path: string | undefined): Promise<Acceptance> {
     if (path === undefined) return { label: false, justifications: {} }
     const parsed = await readJson(path)
     if (
@@ -92,24 +92,28 @@ const readAcceptance = async (
     return parsed as unknown as Acceptance
 }
 
-const readBase = async (
+async function readBase(
     path: string | undefined,
-): Promise<BudgetFile | undefined> =>
-    path === undefined
+): Promise<BudgetFile | undefined> {
+    return path === undefined
         ? undefined
         : parseBaseBudgetFile(await readJson(path), path)
+}
 
-const isMeasurements = (value: unknown): value is Measurements =>
-    isRecord(value) &&
-    typeof value.platform === 'string' &&
-    isRecord(value.samples) &&
-    Object.values(value.samples).every(
-        (entry) =>
-            Array.isArray(entry) &&
-            entry.every((sample) => typeof sample === 'number'),
+function isMeasurements(value: unknown): value is Measurements {
+    return (
+        isRecord(value) &&
+        typeof value.platform === 'string' &&
+        isRecord(value.samples) &&
+        Object.values(value.samples).every(
+            (entry) =>
+                Array.isArray(entry) &&
+                entry.every((sample) => typeof sample === 'number'),
+        )
     )
+}
 
-const main = async (): Promise<void> => {
+async function main(): Promise<void> {
     const args = process.argv.slice(2)
     if (args.includes('--help')) {
         process.stdout.write(usage)

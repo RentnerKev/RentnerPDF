@@ -1,5 +1,5 @@
 // How the live preview replays drawing operations on a canvas. The browser
-// checks in .github/fixtures/vite-preview compare the resulting pixels.
+// checks in tests/e2e/fixtures/vite-preview compare the resulting pixels.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createGradient } from '../../preview/gradients.ts'
 import { invert, multiply } from '../../preview/matrix.ts'
@@ -13,7 +13,7 @@ import type {
     Op,
     Picture,
     StrokeStyle,
-} from '../../preview/Types/draw-list.ts'
+} from '../../preview/Types/draw-list.types.ts'
 import {
     canvas,
     FakeCanvas,
@@ -31,23 +31,26 @@ afterAll(() => removeFakeCanvas())
 const red = [255, 0, 0, 255] as const
 const blue = [0, 0, 255, 255] as const
 
-const gradient = (changes: Partial<Gradient>): Gradient => ({
-    opacity: 1,
-    transform: [1, 0, 0, 1, 0, 0],
-    spread: 'pad',
-    shape: { kind: 'linear', line: [0, 0, 10, 0] },
-    stops: [
-        { offset: 0, color: red },
-        { offset: 1, color: blue },
-    ],
-    ...changes,
-})
+function gradient(changes: Partial<Gradient>): Gradient {
+    return {
+        opacity: 1,
+        transform: [1, 0, 0, 1, 0, 0],
+        spread: 'pad',
+        shape: { kind: 'linear', line: [0, 0, 10, 0] },
+        stops: [
+            { offset: 0, color: red },
+            { offset: 1, color: blue },
+        ],
+        ...changes,
+    }
+}
 
-const create = (changes: Partial<Gradient>): FakeGradient =>
-    createGradient(
+function create(changes: Partial<Gradient>): FakeGradient {
+    return createGradient(
         canvas().getContext(),
         gradient(changes),
     ) as unknown as FakeGradient
+}
 
 describe('gradients', () => {
     test('a padded linear gradient keeps its line and its stops', () => {
@@ -181,24 +184,28 @@ describe('matrices', () => {
     })
 })
 
-const path = (...box: number[]): FakePath => {
+function path(...box: number[]): FakePath {
     const made = new FakePath()
     made.rect(...box)
     return made
 }
 
-const shape = (...box: [number, number, number, number]) => ({
-    path: path(...box),
-    isBox: true,
-    source: new Uint8Array(),
-    top: box[1],
-    bottom: box[1] + box[3],
-})
+function boxShape(...box: [number, number, number, number]) {
+    return {
+        path: path(...box),
+        isBox: true,
+        source: new Uint8Array(),
+        top: box[1],
+        bottom: box[1] + box[3],
+    }
+}
 
-const fill = (
+function fill(
     color: string | Gradient,
     ...box: [number, number, number, number]
-): Op => ({ op: 'fill', rule: 'nonzero', paint: color, ...shape(...box) })
+): Op {
+    return { op: 'fill', rule: 'nonzero', paint: color, ...boxShape(...box) }
+}
 
 const line: StrokeStyle = {
     width: 2,
@@ -286,7 +293,7 @@ describe('painting a page', () => {
         const clip: Op = {
             op: 'clip',
             rule: 'evenodd',
-            ...shape(0, 0, 10, 10),
+            ...boxShape(0, 0, 10, 10),
         }
         const { calls } = paint([clip, fill('#000', 0, 0, 5, 5)])
         expect(calls.map(({ name }) => name)).toEqual([
@@ -407,12 +414,14 @@ describe('painting a page', () => {
     })
 
     test('a gradient stroke covers the line it was stroked with', () => {
-        const stroke = (color: string | Gradient, style = line): Op => ({
-            op: 'stroke',
-            style,
-            paint: color,
-            ...shape(0, 0, 5, 5),
-        })
+        function stroke(color: string | Gradient, style = line): Op {
+            return {
+                op: 'stroke',
+                style,
+                paint: color,
+                ...boxShape(0, 0, 5, 5),
+            }
+        }
         const { calls } = paint([
             stroke('#abc'),
             stroke(gradient({ opacity: 0.5 })),
@@ -474,24 +483,26 @@ describe('painting glyphs', () => {
             ],
         ]),
     }
-    const run = (changes: Partial<GlyphRun>): GlyphRun => ({
-        op: 'glyphs',
-        face,
-        size: 10,
-        baseline: 20,
-        bold: 0,
-        color: '#111',
-        knockout: false,
-        text: 'ab c',
-        // A glyph, an empty one, one with a color bitmap and a glyph.
-        ids: [1, 2, -1, 1],
-        xs: [0, 5, 10, 15],
-        ys: undefined,
-        end: 20,
-        top: 10,
-        bottom: 22,
-        ...changes,
-    })
+    function run(changes: Partial<GlyphRun>): GlyphRun {
+        return {
+            op: 'glyphs',
+            face,
+            size: 10,
+            baseline: 20,
+            bold: 0,
+            color: '#111',
+            knockout: false,
+            text: 'ab c',
+            // A glyph, an empty one, one with a color bitmap and a glyph.
+            ids: [1, 2, -1, 1],
+            xs: [0, 5, 10, 15],
+            ys: undefined,
+            end: 20,
+            top: 10,
+            bottom: 22,
+            ...changes,
+        }
+    }
 
     test('each outline is placed on the baseline', () => {
         const { calls } = paint([run({ ys: [0, 0, 0, 2] })])

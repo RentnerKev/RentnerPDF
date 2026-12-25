@@ -1,6 +1,6 @@
 // The drawing operations of a page or graphic.
 import { decodeText, type ListReader } from './reader.ts'
-import type { Face, GlyphRun, Op, Resource } from './Types/draw-list.ts'
+import type { Face, GlyphRun, Op, Resource } from './Types/draw-list.types.ts'
 
 /** Glyph positions are multiples of 1/256 point. */
 const GLYPH_UNITS = 256

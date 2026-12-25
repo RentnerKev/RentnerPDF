@@ -9,5 +9,10 @@
         "types": ["node"]
     },
     "include": ["web/playground/src", "web/playground/examples"],
-    "exclude": ["dist", "node_modules", "web/playground/dist"]
+    "exclude": [
+        "dist",
+        "node_modules",
+        "web/playground/dist",
+        "web/playground/src/tests"
+    ]
 }

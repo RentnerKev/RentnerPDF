@@ -16,16 +16,19 @@ import { lineOf } from '../source-lines.ts'
 const chart = fixture('images/chart.svg')
 const markup = new TextDecoder().decode(chart)
 
-const nestedSvgDocument = (depth: number) =>
-    document({}, [
+function nestedSvgDocument(depth: number) {
+    return document({}, [
         page({}, [
             svg({
                 src: `<svg xmlns="http://www.w3.org/2000/svg">${'<g opacity=".95">'.repeat(depth)}<rect width="5" height="5"/>${'</g>'.repeat(depth)}</svg>`,
             }),
         ]),
     ])
+}
 
-const Child = (): string => 'label'
+function Child(): string {
+    return 'label'
+}
 
 describe('Svg', () => {
     test('renders markup and file bytes alike, through JSX and factories', async () => {

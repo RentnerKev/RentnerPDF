@@ -5,7 +5,7 @@ import { cachedFormat } from '../../../invoice/format.ts'
 import type {
     PdfViewerUnitName,
     ViewerText,
-} from '../../Types/viewer-language.ts'
+} from '../PdfViewer/Types/viewer-language.types.ts'
 
 /** Invoice type codes (UNTDID 1001) of EN 16931, XRechnung and Factur-X. */
 export const documentTypes: Readonly<Record<string, string>> = {
@@ -111,8 +111,9 @@ export function codeName<Name = string>(
 }
 
 /** The name of a syntax in the language of the viewer. */
-export const syntaxName = ({ language }: ViewerText, syntax: string): string =>
-    codeName(syntax, language.syntaxes, syntaxNames) ?? syntax
+export function syntaxName({ language }: ViewerText, syntax: string): string {
+    return codeName(syntax, language.syntaxes, syntaxNames) ?? syntax
+}
 
 const pluralRules = new Map<string, Intl.PluralRules>()
 

@@ -4,24 +4,28 @@
 // of `invoiceLabels()`. A value of the XML has a line of its own or a labelled
 // one, as the components show the invoices of `createInvoice()`.
 import type { InvoiceLabels } from './labels.ts'
-import type { InvoiceTotals } from './Types/invoice.ts'
-import type { InvoiceRows, InvoiceTotalRow } from './Types/presentation.ts'
+import type { InvoiceTotals } from './Types/invoice.types.ts'
+import type {
+    InvoiceRows,
+    InvoiceTotalRow,
+} from './Types/presentation.types.ts'
 import type {
     XmlInvoice,
     XmlInvoiceAmount,
     XmlInvoiceParty,
     XmlInvoicePaymentMeans,
     XmlInvoiceTaxSubtotal,
-} from './Types/xml-invoice.ts'
-import type { XmlInvoiceText } from './Types/xml-invoice-view.ts'
+} from './Types/xml-invoice.types.ts'
+import type { XmlInvoiceText } from './Types/xml-invoice-view.types.ts'
 import { addressLines } from './xml-invoice-details.ts'
 import { joined, present } from './xml-invoice-text.ts'
 
 const ibanPattern = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/
 
 /** `label: value`, or undefined without a value. */
-const labelled = (label: string, value: string | undefined) =>
-    value === undefined ? undefined : `${label}: ${value}`
+function labelled(label: string, value: string | undefined) {
+    return value === undefined ? undefined : `${label}: ${value}`
+}
 
 function partyRows(
     title: string,
@@ -157,7 +161,7 @@ export function xmlInvoiceRows(
     locale: string,
 ): InvoiceRows {
     const { totals, payment } = invoice
-    const total = (label: string, amount: XmlInvoiceAmount | undefined) => {
+    function total(label: string, amount: XmlInvoiceAmount | undefined) {
         const shown = text.money(amount)
         return shown === undefined ? undefined : { label, amount: shown }
     }

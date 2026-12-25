@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { createWorkerEngine } from '../../dist/index.js'
-import { PdfPreview, type PreviewRender } from '../../dist/react.js'
+import { PdfPreview, type PreviewRenderOptions } from '../../dist/react.js'
 import { editDocument, type EditDocument } from './edit-documents.ts'
 
 declare global {
@@ -21,23 +21,31 @@ const name: EditDocument =
 const base = new URL('.', import.meta.url).href
 const fill = { width: '100%', height: '100%' }
 
-const workerEngine = () =>
-    createWorkerEngine({
+function workerEngine() {
+    return createWorkerEngine({
         worker: new Worker(base + 'edit-worker.js', { type: 'module' }),
         assetBaseUrl: base,
     })
+}
 let engine: ReturnType<typeof workerEngine> | undefined
-const pdfEngine = () => (engine ??= workerEngine())
+function pdfEngine() {
+    return (engine ??= workerEngine())
+}
 
-const renderInWorker: PreviewRender<number> = async (count, options) =>
-    (await pdfEngine()).renderPreview(editDocument(name, count), options)
+async function renderInWorker(count: number, options: PreviewRenderOptions) {
+    return (await pdfEngine()).renderPreview(editDocument(name, count), options)
+}
 
-const renderOnServer: PreviewRender<number> = (count, { request, signal }) =>
-    fetch('/preview', {
+function renderOnServer(
+    count: number,
+    { request, signal }: PreviewRenderOptions,
+) {
+    return fetch('/preview', {
         method: 'POST',
         body: JSON.stringify({ name, count, request }),
         signal,
     })
+}
 
 function Editor() {
     const [count, setCount] = useState(0)

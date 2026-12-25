@@ -1,17 +1,20 @@
 import { createEngine } from './create-engine.ts'
-import type { PdfSource } from '../ir/Types/input.ts'
-import type { Engine, RenderInput } from './Types/engine.ts'
+import type { PdfSource } from '../ir/Types/input.types.ts'
+import type { Engine, RenderInput } from './Types/engine.types.ts'
 import type {
     GetInvoiceFileOptions,
     InvoiceFile,
-} from './Types/invoice-file.ts'
+} from './Types/invoice-file.types.ts'
 import type {
     ExportPagesOptions,
     MergePdfsOptions,
     MergeSource,
-} from './Types/page-export.ts'
-import type { PreviewOptions, RenderOptions } from './Types/render-options.ts'
-import type { PdfBytes } from './Types/render-result.ts'
+} from './Types/page-export.types.ts'
+import type {
+    PreviewOptions,
+    RenderOptions,
+} from './Types/render-options.types.ts'
+import type { PdfBytes } from './Types/render-result.types.ts'
 
 let defaultEngine: Promise<Engine> | undefined
 

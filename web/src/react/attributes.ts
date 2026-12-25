@@ -11,7 +11,7 @@ type MarkupProps = Record<string, string>
 
 const attributeNames = new Map<string, string>()
 
-const kebab = (name: string): string => {
+function kebab(name: string): string {
     let attribute = attributeNames.get(name)
     if (attribute === undefined) {
         attribute = name.replace(

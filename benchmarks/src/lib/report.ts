@@ -2,14 +2,14 @@ import type {
     BenchmarkResults,
     LibraryInfo,
     RunRecord,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import {
     isDocumentScenarioId,
     scenarioIds,
     scenarios,
 } from '../scenarios/index.ts'
 import { loadScenarios } from '../scenarios/load.ts'
-import type { Scenario } from '../scenarios/Types/scenario.ts'
+import type { Scenario } from '../scenarios/Types/scenario.types.ts'
 import { formatBytes, formatMs, gateLabel, table } from './format.ts'
 import { backendSection } from './report-backends.ts'
 import { loadSection, referenceBatchComparison } from './report-load.ts'
@@ -18,10 +18,11 @@ import { loadSection, referenceBatchComparison } from './report-load.ts'
 const detailLength = 240
 
 /** Free text as one Markdown table cell: one line, no column separator. */
-const cell = (value: string): string =>
-    value.replaceAll(/\s*[\r\n]+\s*/g, ' ').replaceAll('|', '/')
+function cell(value: string): string {
+    return value.replaceAll(/\s*[\r\n]+\s*/g, ' ').replaceAll('|', '/')
+}
 
-const recordRow = (record: RunRecord): string[] => {
+function recordRow(record: RunRecord): string[] {
     const warm = record.warm
     return [
         record.library,
@@ -39,7 +40,7 @@ const recordRow = (record: RunRecord): string[] => {
 }
 
 /** One line per library that does not support the scenario yet. */
-export const unsupportedNotes = (records: readonly RunRecord[]): string[] => {
+export function unsupportedNotes(records: readonly RunRecord[]): string[] {
     const reasons = new Map<string, string>()
     for (const record of records) {
         if (record.unsupported) reasons.set(record.library, record.unsupported)
@@ -49,8 +50,8 @@ export const unsupportedNotes = (records: readonly RunRecord[]): string[] => {
     )
 }
 
-const checkRows = (records: readonly RunRecord[]): string[][] =>
-    records.flatMap((record) => [
+function checkRows(records: readonly RunRecord[]): string[][] {
+    return records.flatMap((record) => [
         ...(record.error
             ? [
                   [
@@ -79,6 +80,7 @@ const checkRows = (records: readonly RunRecord[]): string[][] =>
                 ]
             }),
     ])
+}
 
 /** RentnerPDF's authoring paths in S14, in the report's order. */
 const authoringPaths = [
@@ -89,10 +91,10 @@ const authoringPaths = [
 
 const authoringScenarios = ['s2', 's4', 's12'] as const
 
-const overhead = (
+function overhead(
     median: number | undefined,
     base: number | undefined,
-): string => {
+): string {
     if (median === undefined || base === undefined || base === 0) return '–'
     const sign = median >= base ? '+' : '−'
     return `${sign}${formatMs(Math.abs(median - base))} (${(median / base).toFixed(2)}×)`
@@ -102,7 +104,7 @@ const overhead = (
  * S14: the same documents through the factories, the own JSX runtime and
  * React; empty when no authoring path besides the JSX runtime ran.
  */
-export const authoringSection = (records: readonly RunRecord[]): string => {
+export function authoringSection(records: readonly RunRecord[]): string {
     const paths = new Set<string>(
         records.map((record) => record.library as string),
     )
@@ -119,13 +121,14 @@ export const authoringSection = (records: readonly RunRecord[]): string => {
             ),
         ]
         for (const runtime of runtimes) {
-            const find = (library: string): RunRecord | undefined =>
-                records.find(
+            function find(library: string): RunRecord | undefined {
+                return records.find(
                     (record) =>
                         record.library === library &&
                         record.scenario === scenario &&
                         record.runtime === runtime,
                 )
+            }
             const base = find('rentnerpdf-factories')?.warm?.warm.medianMs
             for (const [library, label] of authoringPaths) {
                 const record = find(library)
@@ -172,10 +175,10 @@ export const authoringSection = (records: readonly RunRecord[]): string => {
     ].join('\n')
 }
 
-const documentSection = (
+function documentSection(
     scenario: Scenario,
     records: readonly RunRecord[],
-): string => {
+): string {
     const notes = unsupportedNotes(records)
     return [
         `## ${scenario.id.toUpperCase()} – ${scenario.title}`,
@@ -202,7 +205,7 @@ const documentSection = (
 }
 
 /** Every scenario that ran, in the report's order, then S10 and S14. */
-const scenarioSections = (records: readonly RunRecord[]): string[] => {
+function scenarioSections(records: readonly RunRecord[]): string[] {
     const sections = scenarioIds.map((id) => {
         const own = records.filter((record) => record.scenario === id)
         if (own.length === 0) return ''
@@ -217,8 +220,8 @@ const scenarioSections = (records: readonly RunRecord[]): string[] => {
     ].filter((section) => section !== '')
 }
 
-export const librariesTable = (libraries: readonly LibraryInfo[]): string =>
-    table(
+export function librariesTable(libraries: readonly LibraryInfo[]): string {
+    return table(
         [
             'Library',
             'Package',
@@ -236,9 +239,10 @@ export const librariesTable = (libraries: readonly LibraryInfo[]): string =>
             library.referenceEngine ?? '–',
         ]),
     )
+}
 
 /** Errors and every check that did not pass, informational ones included. */
-const gateFindings = (records: readonly RunRecord[]): string => {
+function gateFindings(records: readonly RunRecord[]): string {
     const checks = checkRows(records)
     return checks.length === 0
         ? 'All checks passed.'
@@ -251,7 +255,7 @@ const gateFindings = (records: readonly RunRecord[]): string => {
 const methodLine =
     'Warm: median and p95 of renders in a warm process (mitata). Docs/s: sequential batch. Cold start: wall time of a fresh process that loads the library, sets it up and renders once. Peak RSS: `process.resourceUsage().maxRSS` of the warm process.'
 
-export const markdownReport = (results: BenchmarkResults): string => {
+export function markdownReport(results: BenchmarkResults): string {
     const env = results.environment
     const runtimes = Object.entries(env.runtimes)
         .map(([name, version]) => `${name} ${version}`)

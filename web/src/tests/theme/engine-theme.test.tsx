@@ -11,30 +11,39 @@ import {
 import { notoSans } from '../fixtures.ts'
 import { same } from '../same-bytes.ts'
 
-const fixtureCss = (path: string): string =>
-    readFileSync(
+function fixtureCss(path: string): string {
+    return readFileSync(
         new URL(`../../../../fixtures/${path}`, import.meta.url),
         'utf8',
     )
+}
 
 const app = themeFromCss(fixtureCss('themes/tanstack-dummy-styles.css'), {
     source: 'web/src/styles.css',
 })
 const table = themeFromCss(fixtureCss('themes/rentner-table/theme.css'))
 
-const box = (className: string) => (
-    <Document>
-        <Page size="A5">
-            <View className={`h-10 ${className}`} />
-        </Page>
-    </Document>
-)
+function box(className: string) {
+    return (
+        <Document>
+            <Page size="A5">
+                <View className={`h-10 ${className}`} />
+            </Page>
+        </Document>
+    )
+}
 
 const backends = ['native', 'wasm'] as const
 
 describe.each(backends)('themes on the %s backend', (backend) => {
-    const engine = (options: EngineOptions = {}) =>
-        createEngine({ fonts: [notoSans], backend, strict: true, ...options })
+    function engine(options: EngineOptions = {}) {
+        return createEngine({
+            fonts: [notoSans],
+            backend,
+            strict: true,
+            ...options,
+        })
+    }
 
     test('app and sibling tokens render like their values', async () => {
         const themed = await engine({ theme: [app, table] })

@@ -12,18 +12,18 @@ import { tmpdir } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sha256, wasmTarget } from '../../../scripts/engine-inputs.ts'
-import { flagValue } from '../lib/args.ts'
-import { run } from '../lib/process.ts'
+import { flagValue } from '../../../scripts/lib/args.ts'
+import { run } from '../../../scripts/lib/process.ts'
 import { isMain, parseJson } from '../lib/runtime.ts'
 import {
     binaryFileName,
-    nativePackageManifest,
     nativeTarget,
     npmPackageName,
     validPackageIndex,
     validRootManifest,
     wasmFiles,
-} from '../release/packages.ts'
+} from '../../../scripts/package-targets.ts'
+import { nativePackageManifest } from '../release/packages.ts'
 
 // Builds the release artifacts of one target twice from the committed HEAD
 // and compares their SHA-256 hashes. The first build runs in the caller's
@@ -188,8 +188,9 @@ async function build(
     env: NodeJS.ProcessEnv,
     { target, zigbuild }: RepeatableBuildOptions,
 ): Promise<Digests> {
-    const bun = (args: readonly string[]): Promise<void> =>
-        run(process.execPath, args, checkout, env)
+    function bun(args: readonly string[]): Promise<void> {
+        return run(process.execPath, args, checkout, env)
+    }
     await run(
         'git',
         ['clone', '--quiet', '--no-hardlinks', root, checkout],

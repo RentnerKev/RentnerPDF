@@ -11,8 +11,9 @@ import { snippetDocuments, syncSnippets } from './docs/snippets.ts'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const check = process.argv.includes('--check')
-const read = (file: string): string =>
-    readFileSync(resolve(root, file), 'utf8').replaceAll('\r\n', '\n')
+function read(file: string): string {
+    return readFileSync(resolve(root, file), 'utf8').replaceAll('\r\n', '\n')
+}
 
 let failed = false
 for (const document of snippetDocuments) {

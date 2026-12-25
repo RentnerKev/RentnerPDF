@@ -1,11 +1,11 @@
-import type { DocumentAttributes } from '../components/Types/props.ts'
+import type { DocumentAttributes } from '../components/Types/props.types.ts'
 import { invoiceDocument } from './document-symbol.ts'
-import type { InvoiceXmlCheck } from './Types/generated-xml.ts'
+import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'
 import type {
     EInvoiceOptions,
     InvoicePresentation,
     PreparedInvoiceDocument,
-} from './Types/presentation.ts'
+} from './Types/presentation.types.ts'
 import { invoiceError } from './validation.ts'
 
 /**

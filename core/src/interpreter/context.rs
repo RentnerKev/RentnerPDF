@@ -3,6 +3,7 @@ use crate::interpreter::cache::{Cache, CacheKey};
 use crate::interpreter::color::{Color, ColorSpace};
 use crate::interpreter::convert::convert_transform;
 use crate::interpreter::font::{FontCache, PositionedGlyph, StandardFont};
+use crate::interpreter::geometry::{BezPathExt, Float64Ext};
 use crate::interpreter::interpret::stack::StateStack;
 use crate::interpreter::interpret::state::{
     ClipType, CompositingState, PaintData, PaintState, State, TextState, TextStateFont,
@@ -13,7 +14,6 @@ use crate::interpreter::syntax::object::Dict;
 use crate::interpreter::syntax::object::Name;
 use crate::interpreter::syntax::page::Resources;
 use crate::interpreter::syntax::xref::XRef;
-use crate::interpreter::util::{BezPathExt, Float64Ext};
 use crate::interpreter::{
     ClipPath, Device, DrawProps, FillRule, InterpreterSettings, InterpreterWarning, Paint,
     StrokeProps,

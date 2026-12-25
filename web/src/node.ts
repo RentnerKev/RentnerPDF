@@ -3,4 +3,4 @@
 // system. The theme reader's limits are documented in 07 – Security and
 // not exported: they are tuning constants, not API.
 export { themeFromCssFile } from './theme/theme-from-css-file.ts'
-export type { ThemeFromCssFileOptions } from './theme/Types/theme.ts'
+export type { ThemeFromCssFileOptions } from './theme/Types/theme.types.ts'

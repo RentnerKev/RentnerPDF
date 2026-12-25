@@ -14,7 +14,7 @@ import type {
     BackendOptions,
     BackendProgress,
     EncodedDocument,
-} from '../Types/backend.ts'
+} from '../Types/backend.types.ts'
 
 /** A same-IR override from before the typed value boundary. */
 interface LegacyBinding {
@@ -38,12 +38,12 @@ interface LegacyBinding {
 const restarts = new WeakMap<() => void, number>()
 
 /** The reset function of the glue; builds without it cannot recover. */
-const resetOf = (binding: WasmBinding): (() => void) | undefined => {
+function resetOf(binding: WasmBinding): (() => void) | undefined {
     // eslint-disable-next-line no-underscore-dangle -- same-IR legacy glue
     return binding.resetWasm ?? binding.__wbg_reset_state
 }
 
-const restartsOf = (binding: WasmBinding): number => {
+function restartsOf(binding: WasmBinding): number {
     const reset = resetOf(binding)
     return reset === undefined ? 0 : (restarts.get(reset) ?? 0)
 }
@@ -66,23 +66,28 @@ function resetModule(binding: WasmBinding, trap: Error): unknown {
 }
 
 /** Runtime errors and the stack overflow names used by browsers. */
-const isWasmTrap = (error: unknown): error is Error =>
-    error instanceof Error &&
-    (error.name === 'RuntimeError' ||
-        error.name === 'RangeError' ||
-        error.name === 'InternalError')
+function isWasmTrap(error: unknown): error is Error {
+    return (
+        error instanceof Error &&
+        (error.name === 'RuntimeError' ||
+            error.name === 'RangeError' ||
+            error.name === 'InternalError')
+    )
+}
 
 /** A render's progress, throttled like the native addon's. */
-const throttled = (progress: BackendProgress | undefined) =>
-    progress && throttleProgress(progress)
+function throttled(progress: BackendProgress | undefined) {
+    return progress && throttleProgress(progress)
+}
 
-const stoppedError = (trap: Error): Error =>
-    engineError(
+function stoppedError(trap: Error): Error {
+    return engineError(
         'INTERNAL',
         `the WebAssembly engine stopped: ${trap.message}`,
         undefined,
         { cause: trap },
     )
+}
 
 function checkSize(bytes: number, limit: number, subject: string): void {
     if (bytes > limit) {
@@ -181,7 +186,7 @@ export function createWasmBackend(
         ...options.fonts.map((font) => [font, false] as const),
         ...options.defaultFonts.map((font) => [font, true] as const),
     ]
-    const newEngine = () => {
+    function newEngine() {
         try {
             return createInstance(binding, options, fonts, values)
         } catch (error) {
@@ -210,7 +215,7 @@ export function createWasmBackend(
     let stopped: unknown
 
     /** This engine on the current instance, created again after a reset. */
-    const current = (): WasmEngine => {
+    function current(): WasmEngine {
         if (stopped !== undefined) {
             throw engineError(
                 'INTERNAL',
@@ -238,7 +243,7 @@ export function createWasmBackend(
         return engine
     }
 
-    const guard = <T>(run: (engine: WasmEngine) => T): T => {
+    function guard<T>(run: (engine: WasmEngine) => T): T {
         const target = current()
         try {
             return run(target)
@@ -249,7 +254,7 @@ export function createWasmBackend(
         }
     }
 
-    const checkSizes = (input: Uint8Array, assets: Uint8Array[]) => {
+    function checkSizes(input: Uint8Array, assets: Uint8Array[]) {
         if (values !== undefined) return
         const assetBytes = assets.reduce(
             (total, asset) => total + asset.byteLength,
@@ -258,7 +263,7 @@ export function createWasmBackend(
         checkSize(assetBytes, maxAssetBytes, 'assets have')
         checkSize(input.byteLength, maxInputBytes, 'input has')
     }
-    const renderSync = ({ ir, assets }: EncodedDocument): Uint8Array => {
+    function renderSync({ ir, assets }: EncodedDocument): Uint8Array {
         checkSizes(ir, assets)
         return guard((target) => target.render(ir, assets))
     }

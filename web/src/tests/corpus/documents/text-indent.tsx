@@ -2,7 +2,7 @@
 // aligning lines, in right-to-left text, with inline boxes, in columns as
 // wide as their content, and in a paragraph that continues on the next page.
 import { Document, Page, Text, View } from '../../../index.ts'
-import type { PdfElement } from '../../../jsx/Types/element.ts'
+import type { PdfElement } from '../../../jsx/Types/element.types.ts'
 
 const prose =
     'A new paragraph starts a little further in, so the reader sees where the next thought begins without a gap between the paragraphs.'

@@ -9,7 +9,7 @@ import type {
     ModuleInfoLike,
     OutputBundleLike,
     RenderedModuleLike,
-} from './Types/plugin.ts'
+} from './Types/plugin.types.ts'
 
 /**
  * The package modules that load the engine: the backend selection behind
@@ -25,13 +25,16 @@ const workerRuntime = 'worker/serve'
 /** The package's entry modules, which re-export the names apps import. */
 const entryModule = /^(?:index|react|worker|jsx-runtime|jsx-dev-runtime)$/
 
-const slashes = (path: string): string => path.replaceAll('\\', '/')
+function slashes(path: string): string {
+    return path.replaceAll('\\', '/')
+}
 
 /** The package's compiled modules: the directory above this one. */
 const packageRoot = `${slashes(dirname(dirname(fileURLToPath(import.meta.url))))}/`
 
-const comparable = (path: string): string =>
-    process.platform === 'win32' ? path.toLowerCase() : path
+function comparable(path: string): string {
+    return process.platform === 'win32' ? path.toLowerCase() : path
+}
 
 /**
  * A module's path inside the package without its extension, such as
@@ -60,8 +63,9 @@ interface ClientEngineUse {
     readonly importers: readonly string[]
 }
 
-const escape = (name: string): string =>
-    name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+function escape(name: string): string {
+    return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
 
 /**
  * Finds engine modules that survived tree shaking in `bundle` and walks up
@@ -143,7 +147,7 @@ export function clientEngineUse(
  * A module id as the error names it: relative to the project root, without
  * the query of a framework's virtual module (`?tsr-split=component`).
  */
-export const displayId = (id: string, root: string | undefined): string => {
+export function displayId(id: string, root: string | undefined): string {
     const path = slashes(id)
         .replace(/^\0/, '')
         .replace(/[?#].*$/, '')

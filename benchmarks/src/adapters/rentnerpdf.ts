@@ -12,21 +12,21 @@ import type {
     TextProps,
     TotalPagesProps,
     ViewProps,
-} from '../../../web/src/components/Types/props.ts'
+} from '../../../web/src/components/Types/props.types.ts'
 import type {
     BatchOptions,
     BatchRendered,
-} from '../../../web/src/engine/Types/render-options.ts'
+} from '../../../web/src/engine/Types/render-options.types.ts'
 import type {
     Invoice,
     InvoiceInput,
-} from '../../../web/src/invoice/Types/invoice.ts'
-import type { EInvoiceOptions } from '../../../web/src/invoice/Types/presentation.ts'
+} from '../../../web/src/invoice/Types/invoice.types.ts'
+import type { EInvoiceOptions } from '../../../web/src/invoice/Types/presentation.types.ts'
 import type {
     Component,
     PdfElement,
     PdfNode,
-} from '../../../web/src/jsx/Types/element.ts'
+} from '../../../web/src/jsx/Types/element.types.ts'
 import { eInvoiceInput } from '../lib/e-invoice.ts'
 import {
     localBuild,
@@ -34,8 +34,8 @@ import {
     missingWasmBuildMessage,
 } from '../lib/local-build.ts'
 import { chartLayout, chartSvg } from '../scenarios/charts.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
-import type { ReportData } from '../scenarios/Types/report.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
+import type { ReportData } from '../scenarios/Types/report.types.ts'
 import type {
     CatalogCell,
     ChartsScenario,
@@ -45,14 +45,14 @@ import type {
     Scenario,
     TableScenario,
     TypographyScenario,
-} from '../scenarios/Types/scenario.ts'
+} from '../scenarios/Types/scenario.types.ts'
 import {
     type Build,
     invoiceDocument,
     ledgerDocument,
     type Logo,
 } from './rentnerpdf-documents.ts'
-import type { Adapter } from './Types/adapter.ts'
+import type { Adapter } from './Types/adapter.types.ts'
 
 /** The engine backends the harness compares in S10. */
 export type Backend = 'native' | 'wasm'
@@ -97,13 +97,11 @@ interface WasmGlue {
     default(): Promise<{ readonly memory: { readonly buffer: ArrayBuffer } }>
 }
 
-const load = async (
-    backend: Backend,
-): Promise<{
+async function load(backend: Backend): Promise<{
     pdf: RentnerPdf
     runtime: JsxRuntime
     glueUrl?: string
-}> => {
+}> {
     const build = localBuild()
     if (!build) throw new Error(missingBuildMessage)
     // The documented development overrides of the native and WASM loaders.
@@ -130,7 +128,7 @@ const load = async (
  * imported the glue from the same URL, so this import is the same module,
  * and its init function returns the existing exports.
  */
-const wasmMemory = async (glueUrl: string): Promise<() => number> => {
+async function wasmMemory(glueUrl: string): Promise<() => number> {
     const glue = (await import(glueUrl)) as WasmGlue
     const { memory } = await glue.default()
     return () => memory.buffer.byteLength
@@ -149,11 +147,11 @@ const wasmMemory = async (glueUrl: string): Promise<() => number> => {
 //
 // The page padding matches the other adapters' 42/57/64 pt margins:
 // pt-14 = 14 × 0.25 rem = 42 pt, px-19 = 57 pt; text-base is 12 pt.
-const helloComponent = (
+function helloComponent(
     { Document, Page, Text }: RentnerPdf,
     { jsx }: JsxRuntime,
-): Component<{ text: string }> =>
-    function Hello({ text }) {
+): Component<{ text: string }> {
+    return function Hello({ text }) {
         return jsx(Document, {
             title: 'Hello world',
             children: jsx(Page, {
@@ -163,6 +161,7 @@ const helloComponent = (
             }),
         })
     }
+}
 
 // The S3 report, written as JSX (compiled to `jsx()` as above):
 //
@@ -197,13 +196,14 @@ const helloComponent = (
 const chapterClass = 'mb-[12pt] text-[18pt] leading-[24pt] font-bold'
 const sectionClass = 'mb-[4pt] pt-[10pt] text-[12pt] leading-[16pt] font-bold'
 
-const reportComponent = (
+function reportComponent(
     { Document, Page, Text, PageNumber, TotalPages }: RentnerPdf,
     { jsx }: JsxRuntime,
-): Component<{ report: ReportData }> =>
-    function Report({ report }) {
-        const paragraph = (text: string): PdfElement =>
-            jsx(Text, { className: 'mb-[6pt]', children: text })
+): Component<{ report: ReportData }> {
+    return function Report({ report }) {
+        function paragraph(text: string): PdfElement {
+            return jsx(Text, { className: 'mb-[6pt]', children: text })
+        }
         return jsx(Document, {
             title: report.title,
             children: jsx(Page, {
@@ -241,6 +241,7 @@ const reportComponent = (
             }),
         })
     }
+}
 
 // The S5 catalog (compiled to `jsx()` as above). The image bytes are the
 // same buffers in every render; the engine's image cache recognizes them by
@@ -263,17 +264,20 @@ const reportComponent = (
 //             </Page>
 //         ))}
 //     </Document>
-const catalogComponent = (
+function catalogComponent(
     { Document, Page, Text, View, Image }: RentnerPdf,
     { jsx }: JsxRuntime,
-): Component<{ scenario: ImagesScenario }> =>
-    function Catalog({ scenario }) {
+): Component<{ scenario: ImagesScenario }> {
+    return function Catalog({ scenario }) {
         const images = scenario.images()
         const { widthPt, heightPt, columnGapPt, rowGapPt } = scenario.cell
-        const bytes = (cell: CatalogCell): Uint8Array =>
-            (cell.kind === 'photo' ? images.photos : images.icons)[
-                cell.index
-            ] ?? new Uint8Array()
+        function bytes(cell: CatalogCell): Uint8Array {
+            return (
+                (cell.kind === 'photo' ? images.photos : images.icons)[
+                    cell.index
+                ] ?? new Uint8Array()
+            )
+        }
         return jsx(Document, {
             title: 'Image catalog',
             children: scenario.pageRows.map((rows) =>
@@ -304,12 +308,13 @@ const catalogComponent = (
             ),
         })
     }
+}
 
-const typographyComponent = (
+function typographyComponent(
     { Document, Page, Text }: RentnerPdf,
     { jsx }: JsxRuntime,
-): Component<{ scenario: TypographyScenario }> =>
-    function Typography({ scenario }) {
+): Component<{ scenario: TypographyScenario }> {
+    return function Typography({ scenario }) {
         return jsx(Document, {
             title: scenario.title,
             lang: 'de-DE',
@@ -336,12 +341,13 @@ const typographyComponent = (
             }),
         })
     }
+}
 
-const chartsComponent = (
+function chartsComponent(
     { Document, Page, View, Text, Svg }: RentnerPdf,
     { jsx }: JsxRuntime,
-): Component<{ scenario: ChartsScenario }> =>
-    function Charts({ scenario }) {
+): Component<{ scenario: ChartsScenario }> {
+    return function Charts({ scenario }) {
         const { width, height, margin, gap, captionHeight, fontSize } =
             chartLayout
         return jsx(Document, {
@@ -373,6 +379,7 @@ const chartsComponent = (
             ),
         })
     }
+}
 
 // The S2 invoice and the S4/S12 ledgers live in rentnerpdf-documents.ts,
 // shared with the factory and React adapters of S14; here they are
@@ -380,99 +387,103 @@ const chartsComponent = (
 // is the same component with `eInvoice`:
 //
 //     <Invoice view={scenario.view} eInvoice={{ invoice, profile: 'EN 16931' }} />
-const jsxBuild =
-    (pdf: RentnerPdf, { jsx }: JsxRuntime): Build<PdfElement> =>
-    (name, props) =>
-        jsx(pdf[name] as Component<object>, props)
+function jsxBuild(pdf: RentnerPdf, { jsx }: JsxRuntime): Build<PdfElement> {
+    return (name, props) => jsx(pdf[name] as Component<object>, props)
+}
 
-const invoiceComponent = (
+function invoiceComponent(
     h: Build<PdfElement>,
     logo: Logo,
-): Component<{ view: InvoiceView; eInvoice?: EInvoiceOptions }> =>
-    function Invoice({ view, eInvoice }) {
+): Component<{ view: InvoiceView; eInvoice?: EInvoiceOptions }> {
+    return function Invoice({ view, eInvoice }) {
         return invoiceDocument(h, view, logo, eInvoice)
     }
+}
 
-const ledgerComponent = (
+function ledgerComponent(
     h: Build<PdfElement>,
-): Component<{ scenario: TableScenario }> =>
-    function Ledger({ scenario }) {
+): Component<{ scenario: TableScenario }> {
+    return function Ledger({ scenario }) {
         return ledgerDocument(h, scenario)
     }
+}
 
-const rentnerPdfAdapterFor = (backend: Backend): Adapter => ({
-    setup: async (assets) => {
-        const { pdf, runtime, glueUrl } = await load(backend)
-        // Same Roboto files as the other libraries. S6 adds the fixture
-        // script and emoji fonts, without the bundled Noto Sans family.
-        const engine = await pdf.createEngine({
-            fonts: [
-                assets.fonts.regular.bytes,
-                assets.fonts.bold.bytes,
-                ...(assets.typographyFonts ?? []),
-            ],
-            defaultFont: false,
-            backend,
-        })
-        const memory =
-            glueUrl === undefined ? undefined : await wasmMemory(glueUrl)
-        const Hello = helloComponent(pdf, runtime)
-        const Report = reportComponent(pdf, runtime)
-        const Catalog = catalogComponent(pdf, runtime)
-        const Typography = typographyComponent(pdf, runtime)
-        const Charts = chartsComponent(pdf, runtime)
-        const h = jsxBuild(pdf, runtime)
-        const Invoice = invoiceComponent(h, assets.logo)
-        const Ledger = ledgerComponent(h)
-        // Building the invoice model is part of every e-invoice's render.
-        const invoiceElement = (scenario: InvoiceScenario): PdfElement =>
-            runtime.jsx(Invoice, {
-                view: scenario.view,
-                ...(scenario.eInvoice === true
-                    ? {
-                          eInvoice: {
-                              invoice: pdf.createInvoice(
-                                  eInvoiceInput(scenario.invoice),
-                              ),
-                              profile: 'EN 16931',
-                          },
-                      }
-                    : {}),
+function rentnerPdfAdapterFor(backend: Backend): Adapter {
+    return {
+        setup: async (assets) => {
+            const { pdf, runtime, glueUrl } = await load(backend)
+            // Same Roboto files as the other libraries. S6 adds the fixture
+            // script and emoji fonts, without the bundled Noto Sans family.
+            const engine = await pdf.createEngine({
+                fonts: [
+                    assets.fonts.regular.bytes,
+                    assets.fonts.bold.bytes,
+                    ...(assets.typographyFonts ?? []),
+                ],
+                defaultFont: false,
+                backend,
             })
-        const element = (scenario: Scenario): PdfElement => {
-            switch (scenario.kind) {
-                case 'hello':
-                    return runtime.jsx(Hello, { text: scenario.text })
-                case 'report':
-                    return runtime.jsx(Report, { report: scenario.report })
-                case 'images':
-                    return runtime.jsx(Catalog, { scenario })
-                case 'typography':
-                    return runtime.jsx(Typography, { scenario })
-                case 'charts':
-                    return runtime.jsx(Charts, { scenario })
-                case 'invoice':
-                    return invoiceElement(scenario)
-                case 'table':
-                    return runtime.jsx(Ledger, { scenario })
+            const memory =
+                glueUrl === undefined ? undefined : await wasmMemory(glueUrl)
+            const Hello = helloComponent(pdf, runtime)
+            const Report = reportComponent(pdf, runtime)
+            const Catalog = catalogComponent(pdf, runtime)
+            const Typography = typographyComponent(pdf, runtime)
+            const Charts = chartsComponent(pdf, runtime)
+            const h = jsxBuild(pdf, runtime)
+            const Invoice = invoiceComponent(h, assets.logo)
+            const Ledger = ledgerComponent(h)
+            // Building the invoice model is part of every e-invoice's render.
+            function invoiceElement(scenario: InvoiceScenario): PdfElement {
+                return runtime.jsx(Invoice, {
+                    view: scenario.view,
+                    ...(scenario.eInvoice === true
+                        ? {
+                              eInvoice: {
+                                  invoice: pdf.createInvoice(
+                                      eInvoiceInput(scenario.invoice),
+                                  ),
+                                  profile: 'EN 16931',
+                              },
+                          }
+                        : {}),
+                })
             }
-        }
-        function* documents(
-            scenarios: Iterable<Scenario>,
-        ): Iterable<PdfElement> {
-            for (const scenario of scenarios) yield element(scenario)
-        }
-        return {
-            render: async (scenario) => engine.render(element(scenario)),
-            renderBatch: (scenarios, concurrency) =>
-                engine.renderMany(documents(scenarios), {
-                    concurrency,
-                    stopOnError: true,
-                }),
-            ...(memory === undefined ? {} : { wasmMemoryBytes: memory }),
-        }
-    },
-})
+            function element(scenario: Scenario): PdfElement {
+                switch (scenario.kind) {
+                    case 'hello':
+                        return runtime.jsx(Hello, { text: scenario.text })
+                    case 'report':
+                        return runtime.jsx(Report, { report: scenario.report })
+                    case 'images':
+                        return runtime.jsx(Catalog, { scenario })
+                    case 'typography':
+                        return runtime.jsx(Typography, { scenario })
+                    case 'charts':
+                        return runtime.jsx(Charts, { scenario })
+                    case 'invoice':
+                        return invoiceElement(scenario)
+                    case 'table':
+                        return runtime.jsx(Ledger, { scenario })
+                }
+            }
+            function* documents(
+                scenarios: Iterable<Scenario>,
+            ): Iterable<PdfElement> {
+                for (const scenario of scenarios) yield element(scenario)
+            }
+            return {
+                render: async (scenario) => engine.render(element(scenario)),
+                renderBatch: (scenarios, concurrency) =>
+                    engine.renderMany(documents(scenarios), {
+                        concurrency,
+                        stopOnError: true,
+                    }),
+                ...(memory === undefined ? {} : { wasmMemoryBytes: memory }),
+            }
+        },
+    }
+}
 
 /** The documented path: JSX and `className` on the native engine. */
 export const rentnerPdfAdapter: Adapter = rentnerPdfAdapterFor('native')

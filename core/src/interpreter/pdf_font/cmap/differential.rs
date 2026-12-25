@@ -15,8 +15,8 @@
 
 use super::{BfString, CMap, CharacterCollection, CidFamily, CodeRange, Ranges, WritingMode};
 use crate::interpreter::syntax::Pdf;
+use crate::interpreter::syntax::bytes::find_needle;
 use crate::interpreter::syntax::object::Object;
-use crate::interpreter::syntax::util::find_needle;
 use std::collections::{BTreeSet, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};

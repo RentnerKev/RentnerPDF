@@ -27,14 +27,14 @@ import type {
     ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
-} from './Types/protocol.ts'
+} from './Types/protocol.types.ts'
 import type {
     PdfInvoiceFile,
     PdfPageContent,
     PdfPageFrame,
     PdfOutlineItem,
     PdfFormValues,
-} from './Types/viewer.ts'
+} from './Types/viewer.types.ts'
 
 interface ModuleExports {
     readonly memory: { readonly buffer: ArrayBuffer }
@@ -265,8 +265,9 @@ interface LayoutBytes {
     readonly fonts: readonly (readonly [Uint8Array, boolean])[]
 }
 
-const readBlob = async (blob: Blob): Promise<Uint8Array> =>
-    new Uint8Array(await blob.arrayBuffer())
+async function readBlob(blob: Blob): Promise<Uint8Array> {
+    return new Uint8Array(await blob.arrayBuffer())
+}
 
 async function readLayout(layout: ViewerLayoutInput): Promise<LayoutBytes> {
     const [ir, assets, fonts, defaultFonts] = await Promise.all([
@@ -693,11 +694,11 @@ async function fill(
     const writer = instantiate<WriterExports>(compiled)
     write(writer, bytes)
     check(writer.rpdf_viewer_open())
-    const run = () => {
+    function run() {
         write(writer, edits)
         return writer.rpdf_viewer_fill()
     }
-    const addFont = (font: Uint8Array, isSupplied: boolean) => {
+    function addFont(font: Uint8Array, isSupplied: boolean) {
         write(writer, font)
         check(writer.rpdf_viewer_form_font(Number(isSupplied)))
     }
@@ -730,7 +731,9 @@ async function fill(
     )
 }
 
-const copyBytes = (bytes: Uint8Array): Uint8Array => bytes.slice()
+function copyBytes(bytes: Uint8Array): Uint8Array {
+    return bytes.slice()
+}
 
 // Only the layout module has the text engine.
 async function shape(requests: Uint8Array): Promise<Uint8Array> {
@@ -742,10 +745,11 @@ async function shape(requests: Uint8Array): Promise<Uint8Array> {
 
 // Only a print or download of a direct layout, the PDF of invoice XML, an
 // export of selected pages and merging need the PDF writer.
-const loadWriter = () =>
-    binding.default(
+function loadWriter() {
+    return binding.default(
         withScriptQuery(new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url)),
     )
+}
 
 /** The PDF that `produce` gets from an engine with the fonts of a layout. */
 function writePdf(
@@ -990,14 +994,15 @@ async function answer(request: ViewerRequest): Promise<void> {
             if (!viewer) throw new Error('PDF viewer has no open document')
             const reader = viewer
             const { index, scale, kind } = request
-            const draw = () =>
-                kind === 'transparent' &&
-                'rpdf_viewer_render_transparent' in reader
+            function draw() {
+                return kind === 'transparent' &&
+                    'rpdf_viewer_render_transparent' in reader
                     ? (reader as PdfExports).rpdf_viewer_render_transparent(
                           index,
                           scale,
                       )
                     : reader.rpdf_viewer_render(index, scale)
+            }
             try {
                 // Earlier pages and text requests may already name the fonts.
                 await supplyStandardFonts(reader)

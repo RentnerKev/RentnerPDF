@@ -1,4 +1,4 @@
-import type { Invoice } from './Types/invoice.ts'
+import type { Invoice } from './Types/invoice.types.ts'
 import {
     billingProcess,
     xmlDeclaration,

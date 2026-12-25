@@ -46,8 +46,8 @@ function parse(xml: string): XmlElement {
 }
 
 /** The elements at a path below `element`, for example `cac:Item/cbc:Name`. */
-const find = (element: XmlElement, path: string): XmlElement[] =>
-    path
+function find(element: XmlElement, path: string): XmlElement[] {
+    return path
         .split('/')
         .reduce(
             (found, name) =>
@@ -56,14 +56,17 @@ const find = (element: XmlElement, path: string): XmlElement[] =>
                 ),
             [element],
         )
+}
 
-const texts = (element: XmlElement, path: string): string[] =>
-    find(element, path).map(({ text }) => text)
+function texts(element: XmlElement, path: string): string[] {
+    return find(element, path).map(({ text }) => text)
+}
 
-const ubl = (invoice: Invoice): XmlElement =>
-    parse(invoiceToXml(invoice, { format: 'xrechnung-ubl' }))
+function ubl(invoice: Invoice): XmlElement {
+    return parse(invoiceToXml(invoice, { format: 'xrechnung-ubl' }))
+}
 
-const sample = (name: string): Invoice => {
+function sample(name: string): Invoice {
     const found = eInvoiceSamples().find((item) => item.name === name)
     if (found === undefined) throw new Error(`No sample ${name}`)
     return found.invoice

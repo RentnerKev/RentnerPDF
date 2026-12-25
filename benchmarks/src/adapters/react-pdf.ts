@@ -12,8 +12,8 @@ import {
 } from '@react-pdf/renderer'
 import { createElement as h, type ReactElement } from 'react'
 import { reportPageLabel } from '../lib/text-report.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
-import type { ReportData } from '../scenarios/Types/report.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
+import type { ReportData } from '../scenarios/Types/report.types.ts'
 import { ledgerCells, ledgerLayout } from '../lib/ledger.ts'
 import { chartLayout } from '../scenarios/charts.ts'
 import type {
@@ -22,8 +22,8 @@ import type {
     ImagesScenario,
     Scenario,
     TableScenario,
-} from '../scenarios/Types/scenario.ts'
-import type { Adapter } from './Types/adapter.ts'
+} from '../scenarios/Types/scenario.types.ts'
+import type { Adapter } from './Types/adapter.types.ts'
 
 type PdfDocument = Parameters<typeof renderToBuffer>[0]
 
@@ -87,8 +87,8 @@ const styles = StyleSheet.create({
     },
 })
 
-const cells = (view: InvoiceView, values: readonly string[]): ReactElement[] =>
-    view.columns.map((column, index) =>
+function cells(view: InvoiceView, values: readonly string[]): ReactElement[] {
+    return view.columns.map((column, index) =>
         h(
             Text,
             {
@@ -101,9 +101,10 @@ const cells = (view: InvoiceView, values: readonly string[]): ReactElement[] =>
             values[index] ?? '',
         ),
     )
+}
 
-const invoiceDocument = (view: InvoiceView, logo: Logo): PdfDocument =>
-    h(
+function invoiceDocument(view: InvoiceView, logo: Logo): PdfDocument {
+    return h(
         Document,
         { title: view.title },
         h(
@@ -207,6 +208,7 @@ const invoiceDocument = (view: InvoiceView, logo: Logo): PdfDocument =>
             ),
         ),
     )
+}
 
 const reportStyles = StyleSheet.create({
     page: {
@@ -249,8 +251,8 @@ const reportStyles = StyleSheet.create({
 
 // Chapters start on new pages (`break`); like the other adapters, S3 has no
 // keep-with-next for headings.
-const reportDocument = (report: ReportData): PdfDocument =>
-    h(
+function reportDocument(report: ReportData): PdfDocument {
+    return h(
         Document,
         { title: report.title },
         h(
@@ -305,6 +307,7 @@ const reportDocument = (report: ReportData): PdfDocument =>
             }),
         ),
     )
+}
 
 interface ImageSource {
     readonly data: Buffer
@@ -315,10 +318,10 @@ interface ImageSource {
 // built once per process, like the logo.
 let catalogSources: Map<string, ImageSource> | undefined
 
-const catalogSource = (
+function catalogSource(
     scenario: ImagesScenario,
     cell: CatalogCell,
-): ImageSource | undefined => {
+): ImageSource | undefined {
     if (catalogSources === undefined) {
         const { photos, icons } = scenario.images()
         catalogSources = new Map([
@@ -336,7 +339,7 @@ const catalogSource = (
 }
 
 // S5: one page per twelve cells, rows of fixed-width views.
-const catalogDocument = (scenario: ImagesScenario): PdfDocument => {
+function catalogDocument(scenario: ImagesScenario): PdfDocument {
     const { widthPt, heightPt, columnGapPt, rowGapPt } = scenario.cell
     return h(
         Document,
@@ -394,7 +397,7 @@ const catalogDocument = (scenario: ImagesScenario): PdfDocument => {
     )
 }
 
-const document = (scenario: Scenario, logo: Logo): PdfDocument => {
+function document(scenario: Scenario, logo: Logo): PdfDocument {
     switch (scenario.kind) {
         case 'hello':
             return helloDocument(scenario.text)
@@ -413,7 +416,7 @@ const document = (scenario: Scenario, logo: Logo): PdfDocument => {
     }
 }
 
-const chartsDocument = (scenario: ChartsScenario): PdfDocument => {
+function chartsDocument(scenario: ChartsScenario): PdfDocument {
     const { width, height, margin, gap, captionHeight, fontSize } = chartLayout
     return h(
         Document,
@@ -470,8 +473,8 @@ const chartsDocument = (scenario: ChartsScenario): PdfDocument => {
     )
 }
 
-const helloDocument = (text: string): PdfDocument =>
-    h(
+function helloDocument(text: string): PdfDocument {
+    return h(
         Document,
         { title: 'Hello world' },
         h(
@@ -480,6 +483,7 @@ const helloDocument = (text: string): PdfDocument =>
             h(Text, { style: { fontSize: 12 } }, text),
         ),
     )
+}
 
 // S4: React-PDF has no table component; its documented pattern is rows of
 // `View`s with `flexDirection: 'row'`. The header row is `fixed`, so it
@@ -509,21 +513,22 @@ const ledgerCellStyles = ledgerLayout.columns.map((column) => ({
     ...(column.width === null ? { flex: 1 } : { width: column.width }),
 }))
 
-const ledgerRow = (
+function ledgerRow(
     values: readonly string[],
     style: (typeof ledgerStyles)[keyof typeof ledgerStyles][],
     extra: { key?: number; fixed?: boolean },
-): ReactElement =>
-    h(
+): ReactElement {
+    return h(
         View,
         { ...extra, wrap: false, style: [ledgerStyles.row, ...style] },
         ...values.map((value, index) =>
             h(Text, { key: index, style: ledgerCellStyles[index] }, value),
         ),
     )
+}
 
-const tableDocument = (scenario: TableScenario): PdfDocument =>
-    h(
+function tableDocument(scenario: TableScenario): PdfDocument {
+    return h(
         Document,
         { title: 'Journal' },
         h(
@@ -543,6 +548,7 @@ const tableDocument = (scenario: TableScenario): PdfDocument =>
             ),
         ),
     )
+}
 
 export const reactPdfAdapter: Adapter = {
     setup: async (assets) => {

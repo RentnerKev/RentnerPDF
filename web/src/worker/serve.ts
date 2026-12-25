@@ -4,7 +4,7 @@
 // components or JSX, only bytes.
 import { createWasmBackend } from '../engine/backends/wasm.ts'
 import { loadDefaultFonts } from '../engine/default-fonts.ts'
-import type { Backend, BackendProgress } from '../engine/Types/backend.ts'
+import type { Backend, BackendProgress } from '../engine/Types/backend.types.ts'
 import { loadWasmBinding } from '../wasm/loader.ts'
 import {
     WORKER_PROTOCOL,
@@ -18,22 +18,22 @@ import type {
     WorkerReply,
     WorkerRequest,
     WorkerResponse,
-} from './Types/protocol.ts'
+} from './Types/protocol.types.ts'
 import type {
     RenderWorkerEvent,
     RenderWorkerPort,
-} from './Types/worker-engine.ts'
+} from './Types/worker-engine.types.ts'
 
 /** Creates the worker's engine; tests replace it. */
 type OpenBackend = (init: WorkerEngineInit) => Promise<Backend>
 
 /** The WebAssembly engine with the bundled fonts, loaded in this realm. */
-const openWasmBackend: OpenBackend = async ({
+async function openWasmBackend({
     settings,
     defaultFont,
     wasmModule,
     assetBaseUrl,
-}) => {
+}: WorkerEngineInit): Promise<Backend> {
     const [binding, defaultFonts] = await Promise.all([
         loadWasmBinding(wasmModule, assetBaseUrl),
         defaultFont ? loadDefaultFonts(assetBaseUrl) : [],
@@ -81,11 +81,11 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
     let backend: Promise<Backend> | undefined
     let queue = Promise.resolve()
 
-    const send = (response: WorkerResponse, transfer: ArrayBuffer[]): void => {
+    function send(response: WorkerResponse, transfer: ArrayBuffer[]): void {
         port.postMessage(response, transfer)
     }
 
-    const answer = async (request: WorkerRequest): Promise<void> => {
+    async function answer(request: WorkerRequest): Promise<void> {
         const { id } = request
         try {
             if (request.type === 'init') {

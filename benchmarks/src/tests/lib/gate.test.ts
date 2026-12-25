@@ -11,7 +11,9 @@ import {
 } from '../../lib/gate.ts'
 import { invoiceScenario } from '../../scenarios/invoice.ts'
 
-const pdf = (body: string): Uint8Array => new TextEncoder().encode(body)
+function pdf(body: string): Uint8Array {
+    return new TextEncoder().encode(body)
+}
 
 test('checks report paragraphs across page footers and still requires the page labels', () => {
     const extracted =
@@ -112,23 +114,27 @@ describe('gateResult', () => {
     })
 })
 
-const failed = (name: string) =>
-    expect.objectContaining({ name, status: 'failed', required: true })
+function failed(name: string) {
+    return expect.objectContaining({ name, status: 'failed', required: true })
+}
 
-const spawned = (
+function spawned(
     result: Partial<SpawnSyncReturns<string>>,
-): SpawnSyncReturns<string> => ({
-    pid: 1,
-    output: [],
-    stdout: '',
-    stderr: '',
-    status: 0,
-    signal: null,
-    ...result,
-})
+): SpawnSyncReturns<string> {
+    return {
+        pid: 1,
+        output: [],
+        stdout: '',
+        stderr: '',
+        status: 0,
+        signal: null,
+        ...result,
+    }
+}
 
-const spawnError = (code: string): Error =>
-    Object.assign(new Error(`spawnSync qpdf ${code}`), { code })
+function spawnError(code: string): Error {
+    return Object.assign(new Error(`spawnSync qpdf ${code}`), { code })
+}
 
 describe('qpdfResult', () => {
     test('reports the errors from stderr on one line', () => {

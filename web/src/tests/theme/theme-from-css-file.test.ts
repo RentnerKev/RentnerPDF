@@ -20,13 +20,16 @@ const fixtures = fileURLToPath(
 )
 let project: string
 
-const write = (path: string, css: string): void => {
+function write(path: string, css: string): void {
     mkdirSync(join(project, path, '..'), { recursive: true })
     writeFileSync(join(project, path), css)
 }
 
-const paths = (theme: { stylesheets: readonly { source?: string }[] }) =>
-    theme.stylesheets.map(({ source }) => source?.replace(/^.*?app\//, ''))
+function paths(theme: { stylesheets: readonly { source?: string }[] }) {
+    return theme.stylesheets.map(({ source }) =>
+        source?.replace(/^.*?app\//, ''),
+    )
+}
 
 beforeAll(() => {
     project = mkdtempSync(join(tmpdir(), 'rentnerpdf-theme-'))
@@ -105,8 +108,9 @@ describe('themeFromCssFile', () => {
             return message
         })
         expect(messages).toHaveLength(6)
-        const has = (text: string) =>
-            messages.some((message) => message.includes(text))
+        function has(text: string) {
+            return messages.some((message) => message.includes(text))
+        }
         expect(
             has(
                 "'./cycle-a.css'` is not followed: it imports a file that is already being read",

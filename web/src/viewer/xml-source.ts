@@ -33,5 +33,8 @@ export function isXmlHead(head: Uint8Array): boolean {
 }
 
 /** Whether a file of a viewer source is XML, by `isXmlHead()`. */
-export const isXmlSource = async (file: Blob): Promise<boolean> =>
-    isXmlHead(new Uint8Array(await file.slice(0, xmlHeadLength).arrayBuffer()))
+export async function isXmlSource(file: Blob): Promise<boolean> {
+    return isXmlHead(
+        new Uint8Array(await file.slice(0, xmlHeadLength).arrayBuffer()),
+    )
+}

@@ -1,7 +1,7 @@
 import { type FSWatcher, watch } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { WatchOptions } from './Types/playground.ts'
+import type { WatchOptions } from './Types/playground.types.ts'
 
 // `bun run playground:dev` rebuilds the playground when its sources change:
 // the app and examples (web/playground), the package it bundles (web/src)
@@ -15,7 +15,7 @@ const watched = [
     { directory: resolve(root, 'web/src'), ignore: ['tests'] },
 ] as const
 
-const ignored = (filename: string, prefixes: readonly string[]): boolean => {
+function ignored(filename: string, prefixes: readonly string[]): boolean {
     const path = filename.replaceAll('/', sep)
     return prefixes.some(
         (prefix) => path === prefix || path.startsWith(prefix + sep),
@@ -35,7 +35,7 @@ export function watchPlayground({
     let running = false
     let pending = false
 
-    const run = async (): Promise<void> => {
+    async function run(): Promise<void> {
         if (running) {
             pending = true
             return
@@ -52,7 +52,7 @@ export function watchPlayground({
         }
     }
 
-    const schedule = (): void => {
+    function schedule(): void {
         clearTimeout(timer)
         timer = setTimeout(() => void run(), delayMs)
     }

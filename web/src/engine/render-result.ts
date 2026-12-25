@@ -4,8 +4,8 @@ import type {
     BackendRenderResult,
     BackendWarning,
     BackendWrapDiagnostic,
-} from './Types/backend.ts'
-import type { SourceLocator } from './Types/errors.ts'
+} from './Types/backend.types.ts'
+import type { SourceLocator } from './Types/errors.types.ts'
 import type {
     ImageDiagnostic,
     ImageEmbedding,
@@ -14,7 +14,7 @@ import type {
     RentnerPdfWarningCode,
     WrapDiagnostic,
     WrapReason,
-} from './Types/render-result.ts'
+} from './Types/render-result.types.ts'
 
 const warningCodes: ReadonlySet<string> =
     /* @__PURE__ */ new Set<RentnerPdfWarningCode>([
@@ -30,14 +30,15 @@ const warningCodes: ReadonlySet<string> =
         'UNSUPPORTED_SVG_FEATURE',
     ])
 
-export const isWarningCode = (value: string): value is RentnerPdfWarningCode =>
-    warningCodes.has(value)
+export function isWarningCode(value: string): value is RentnerPdfWarningCode {
+    return warningCodes.has(value)
+}
 
 /** Converts a binding's warning; `locate` adds the JSX source of its node. */
-export const toWarning = (
+export function toWarning(
     { code, message, path, className, suggestion }: BackendWarning,
     locate: SourceLocator | undefined,
-): RenderWarning => {
+): RenderWarning {
     if (!isWarningCode(code)) {
         throw new TypeError(`unknown warning code from the engine: ${code}`)
     }
@@ -61,13 +62,14 @@ const wrapReasons: ReadonlySet<string> = /* @__PURE__ */ new Set<WrapReason>([
     'FORCED_OVERSIZE',
 ])
 
-const isWrapReason = (value: string): value is WrapReason =>
-    wrapReasons.has(value)
+function isWrapReason(value: string): value is WrapReason {
+    return wrapReasons.has(value)
+}
 
-const toDiagnostic = (
+function toDiagnostic(
     { pageIndex, path, reason, message }: BackendWrapDiagnostic,
     locate: SourceLocator | undefined,
-): WrapDiagnostic => {
+): WrapDiagnostic {
     if (!isWrapReason(reason)) {
         throw new TypeError(`unknown wrap reason from the engine: ${reason}`)
     }
@@ -88,13 +90,14 @@ const imageEmbeddings: ReadonlySet<string> =
         'decoded',
     ])
 
-const isImageEmbedding = (value: string): value is ImageEmbedding =>
-    imageEmbeddings.has(value)
+function isImageEmbedding(value: string): value is ImageEmbedding {
+    return imageEmbeddings.has(value)
+}
 
-const toImageDiagnostic = (
+function toImageDiagnostic(
     { embedding, ...image }: BackendImageDiagnostic,
     locate: SourceLocator | undefined,
-): ImageDiagnostic => {
+): ImageDiagnostic {
     if (!isImageEmbedding(embedding)) {
         throw new TypeError(
             `unknown image embedding from the engine: ${embedding}`,
@@ -112,24 +115,26 @@ const toImageDiagnostic = (
  * Converts a binding's result; absent optional fields stay absent. `locate`
  * adds the JSX source of each warning's and diagnostic's node.
  */
-export const toRenderResult = (
+export function toRenderResult(
     result: BackendRenderResult,
     locate?: SourceLocator,
-): RenderResult => ({
-    pdf: arrayBufferBytes(result.pdf),
-    pageCount: result.pageCount,
-    warnings:
-        result.warnings.length === 0
-            ? (result.warnings as [])
-            : result.warnings.map((warning) => toWarning(warning, locate)),
-    diagnostics:
-        result.diagnostics.length === 0
-            ? (result.diagnostics as [])
-            : result.diagnostics.map((diagnostic) =>
-                  toDiagnostic(diagnostic, locate),
-              ),
-    imageDiagnostics:
-        result.imageDiagnostics?.map((image) =>
-            toImageDiagnostic(image, locate),
-        ) ?? [],
-})
+): RenderResult {
+    return {
+        pdf: arrayBufferBytes(result.pdf),
+        pageCount: result.pageCount,
+        warnings:
+            result.warnings.length === 0
+                ? (result.warnings as [])
+                : result.warnings.map((warning) => toWarning(warning, locate)),
+        diagnostics:
+            result.diagnostics.length === 0
+                ? (result.diagnostics as [])
+                : result.diagnostics.map((diagnostic) =>
+                      toDiagnostic(diagnostic, locate),
+                  ),
+        imageDiagnostics:
+            result.imageDiagnostics?.map((image) =>
+                toImageDiagnostic(image, locate),
+            ) ?? [],
+    }
+}

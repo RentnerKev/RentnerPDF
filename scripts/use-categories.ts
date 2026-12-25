@@ -95,44 +95,61 @@ interface Character {
 
 type Rule = (character: Character) => boolean
 
-const isBase: Rule = ({ syllabic, general, joining }) =>
-    [
-        'Number',
-        'Consonant',
-        'Consonant_Head_Letter',
-        'Tone_Letter',
-        'Vowel_Independent',
-    ].includes(syllabic) ||
-    (['C', 'D', 'L', 'R'].includes(joining) && syllabic !== 'Joiner') ||
-    (general === 'Lo' &&
+function isBase({ syllabic, general, joining }: Character): boolean {
+    return (
         [
-            'Avagraha',
-            'Bindu',
-            'Consonant_Final',
-            'Consonant_Medial',
-            'Consonant_Subjoined',
-            'Vowel',
-            'Vowel_Dependent',
-        ].includes(syllabic))
-const isGenericBase: Rule = ({ code, syllabic }) =>
-    syllabic === 'Consonant_Placeholder' || genericBases.has(code)
-const isJoiner: Rule = ({ syllabic, general, ignorable }) =>
-    syllabic === 'Joiner' || (ignorable && ['Mc', 'Me', 'Mn'].includes(general))
-const isHalantOrVowelModifier: Rule = ({ code }) => code === 0x0dca
-const isSakot: Rule = ({ code }) => code === 0x1a60
-const isSpace: Rule = (character) =>
-    character.general === 'Zs' && !isGenericBase(character)
-const isSymbolModifier: Rule = ({ syllabic }) => syllabic === 'Symbol_Modifier'
-const isWordJoiner: Rule = (character) =>
-    (character.ignorable &&
-        !fillers.has(character.code) &&
-        character.syllabic === 'Other' &&
-        !isJoiner(character)) ||
-    character.general === 'Cn'
-const is =
-    (...values: string[]): Rule =>
-    ({ syllabic }) =>
-        values.includes(syllabic)
+            'Number',
+            'Consonant',
+            'Consonant_Head_Letter',
+            'Tone_Letter',
+            'Vowel_Independent',
+        ].includes(syllabic) ||
+        (['C', 'D', 'L', 'R'].includes(joining) && syllabic !== 'Joiner') ||
+        (general === 'Lo' &&
+            [
+                'Avagraha',
+                'Bindu',
+                'Consonant_Final',
+                'Consonant_Medial',
+                'Consonant_Subjoined',
+                'Vowel',
+                'Vowel_Dependent',
+            ].includes(syllabic))
+    )
+}
+function isGenericBase({ code, syllabic }: Character): boolean {
+    return syllabic === 'Consonant_Placeholder' || genericBases.has(code)
+}
+function isJoiner({ syllabic, general, ignorable }: Character): boolean {
+    return (
+        syllabic === 'Joiner' ||
+        (ignorable && ['Mc', 'Me', 'Mn'].includes(general))
+    )
+}
+function isHalantOrVowelModifier({ code }: Character): boolean {
+    return code === 0x0dca
+}
+function isSakot({ code }: Character): boolean {
+    return code === 0x1a60
+}
+function isSpace(character: Character): boolean {
+    return character.general === 'Zs' && !isGenericBase(character)
+}
+function isSymbolModifier({ syllabic }: Character): boolean {
+    return syllabic === 'Symbol_Modifier'
+}
+function isWordJoiner(character: Character): boolean {
+    return (
+        (character.ignorable &&
+            !fillers.has(character.code) &&
+            character.syllabic === 'Other' &&
+            !isJoiner(character)) ||
+        character.general === 'Cn'
+    )
+}
+function is(...values: string[]): Rule {
+    return ({ syllabic }) => values.includes(syllabic)
+}
 
 /** The rules of gen-use-table.py, of which exactly one applies. */
 const rules: [string, Rule][] = [
@@ -418,4 +435,6 @@ function positioned(category: string, position: string, code: number): string {
     return category + match[0]
 }
 
-const hex = (code: number) => code.toString(16).toUpperCase().padStart(4, '0')
+function hex(code: number) {
+    return code.toString(16).toUpperCase().padStart(4, '0')
+}

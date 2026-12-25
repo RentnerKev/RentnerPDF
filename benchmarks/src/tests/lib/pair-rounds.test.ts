@@ -12,46 +12,52 @@ import type {
     PairRound,
     RunRecord,
     ServerResult,
-} from '../../measure/Types/result.ts'
+} from '../../measure/Types/result.types.ts'
 
-const batch = (documents: number, docsPerSecond: number): MassPoint => ({
-    workers: 4,
-    parallelism: 'async',
-    documents,
-    wallMs: (documents / docsPerSecond) * 1000,
-    docsPerSecond,
-    cpuMsPerDocument: 2,
-    maxRssBytes: docsPerSecond,
-    readyRssBytes: 1,
-})
-const server = (pdfsPerSecond: number, drift: number): ServerResult => ({
-    server: 'node:http',
-    drift: latencySummary([drift]),
-    cpuMs: 1,
-    maxRssBytes: 1,
-    concurrency: 8,
-    durationMs: 1000,
-    pdfs: pdfsPerSecond,
-    pdfsPerSecond,
-    invoiceLatency: latencySummary([drift]),
-    health: latencySummary([drift]),
-})
+function batch(documents: number, docsPerSecond: number): MassPoint {
+    return {
+        workers: 4,
+        parallelism: 'async',
+        documents,
+        wallMs: (documents / docsPerSecond) * 1000,
+        docsPerSecond,
+        cpuMsPerDocument: 2,
+        maxRssBytes: docsPerSecond,
+        readyRssBytes: 1,
+    }
+}
+function server(pdfsPerSecond: number, drift: number): ServerResult {
+    return {
+        server: 'node:http',
+        drift: latencySummary([drift]),
+        cpuMs: 1,
+        maxRssBytes: 1,
+        concurrency: 8,
+        durationMs: 1000,
+        pdfs: pdfsPerSecond,
+        pdfsPerSecond,
+        invoiceLatency: latencySummary([drift]),
+        health: latencySummary([drift]),
+    }
+}
 const gate = { passed: true, checks: [] }
-const results = (...records: RunRecord[]): BenchmarkResults => ({
-    environment: {
-        date: '2026-12-23T00:00:00Z',
-        commit: 'a'.repeat(40),
-        os: 'linux',
-        arch: 'x64',
-        cpu: 'test',
-        cores: 4,
-        memoryBytes: 1,
-        runtimes: { node: '24.23.0' },
-        quick: false,
-    },
-    libraries: [],
-    records,
-})
+function results(...records: RunRecord[]): BenchmarkResults {
+    return {
+        environment: {
+            date: '2026-12-23T00:00:00Z',
+            commit: 'a'.repeat(40),
+            os: 'linux',
+            arch: 'x64',
+            cpu: 'test',
+            cores: 4,
+            memoryBytes: 1,
+            runtimes: { node: '24.23.0' },
+            quick: false,
+        },
+        libraries: [],
+        records,
+    }
+}
 
 describe('release pair rounds', () => {
     test('each release runs first equally often', () => {
@@ -100,8 +106,9 @@ describe('release pair rounds', () => {
                 false,
             ),
         ).toEqual({ first: false, server: server(1, 1) })
-        const rejected = (result: BenchmarkResults, message: string) =>
-            expect(() => roundOf(result, commit, true)).toThrow(message)
+        function rejected(result: BenchmarkResults, message: string) {
+            return expect(() => roundOf(result, commit, true)).toThrow(message)
+        }
         rejected(results(record, record), 'one measurement')
         rejected(results({ ...record, error: 'crashed' }), 'crashed')
         rejected(

@@ -2,11 +2,11 @@
 
 use std::rc::Rc;
 
+use super::Canvas;
+use super::ink::Ink;
+use super::pixels::PixelRect;
 use crate::interpreter::{Paint, SoftMask};
 use crate::viewer::Error;
-
-use super::ink::Ink;
-use super::{Canvas, PixelRect};
 
 #[derive(Default)]
 pub(super) struct Textures;

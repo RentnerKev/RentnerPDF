@@ -1,22 +1,28 @@
 // Finds what a click on a page means and names it for screen readers.
-import type { PdfPageBox, PdfPageContent } from '../viewer/Types/viewer.ts'
-import type { PageElement } from './Types/draw-list.ts'
+import type {
+    PdfPageBox,
+    PdfPageContent,
+} from '../viewer/Types/viewer.types.ts'
+import type { PageElement } from './Types/draw-list.types.ts'
 
 const MAX_LABEL = 80
 
-const contains = (
+function contains(
     { x, y, width, height }: PdfPageBox,
     left: number,
     top: number,
-): boolean => left >= x && left <= x + width && top >= y && top <= y + height
+): boolean {
+    return left >= x && left <= x + width && top >= y && top <= y + height
+}
 
 /** The innermost element at a point: the last one in paint order. */
-export const elementAt = (
+export function elementAt(
     elements: readonly PageElement[],
     x: number,
     y: number,
-): PageElement | undefined =>
-    elements.findLast((element) => contains(element, x, y))
+): PageElement | undefined {
+    return elements.findLast((element) => contains(element, x, y))
+}
 
 /** The start of the element's text, or else its `id` or `unnamed`. */
 export function elementLabel(

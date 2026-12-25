@@ -2,39 +2,42 @@ import { invoiceScenarioOf, sampleInvoice } from '../scenarios/invoice.ts'
 import type {
     InvoiceData,
     InvoiceScenario,
-} from '../scenarios/Types/scenario.ts'
+} from '../scenarios/Types/scenario.types.ts'
 import { sampleItems } from './invoice.ts'
 
-const padded = (value: number, length: number): string =>
-    String(value).padStart(length, '0')
+function padded(value: number, length: number): string {
+    return String(value).padStart(length, '0')
+}
 
 /**
  * Invoice `index` of an S8 batch: the S2 layout with its own number,
  * customer, quantities and prices, like a real billing run. Placeholder
  * data only; the same index always yields the same invoice.
  */
-export const batchInvoice = (index: number): InvoiceData => ({
-    ...sampleInvoice,
-    number: `RE-2026-${padded(index + 1, 5)}`,
-    customerNumber: `K-${padded(10_000 + index, 5)}`,
-    customer: {
-        name: `Customer ${index + 1} GmbH`,
-        street: `Placeholder Road ${(index % 200) + 1}`,
-        city: `${padded(10_000 + ((index * 7_919) % 89_000), 5)} Demo Town`,
-        country: 'Germany',
-    },
-    items: sampleItems(20, index),
-})
+export function batchInvoice(index: number): InvoiceData {
+    return {
+        ...sampleInvoice,
+        number: `RE-2026-${padded(index + 1, 5)}`,
+        customerNumber: `K-${padded(10_000 + index, 5)}`,
+        customer: {
+            name: `Customer ${index + 1} GmbH`,
+            street: `Placeholder Road ${(index % 200) + 1}`,
+            city: `${padded(10_000 + ((index * 7_919) % 89_000), 5)} Demo Town`,
+            country: 'Germany',
+        },
+        items: sampleItems(20, index),
+    }
+}
 
 /**
  * The scenario of batch invoice `index`, built inside the measured loop
  * for every library alike (building it costs far less than a render);
  * `eInvoice` embeds its Factur-X XML.
  */
-export const batchScenario = (
+export function batchScenario(
     index: number,
     eInvoice = false,
-): InvoiceScenario => {
+): InvoiceScenario {
     const scenario = invoiceScenarioOf(batchInvoice(index))
     return eInvoice ? { ...scenario, eInvoice } : scenario
 }
@@ -43,7 +46,7 @@ export const batchScenario = (
  * A cheap check of every batch output: a PDF header and an end-of-file
  * marker in the last kilobyte. Sampled documents pass the full gate.
  */
-export const looksLikePdf = (bytes: Uint8Array): boolean => {
+export function looksLikePdf(bytes: Uint8Array): boolean {
     if (bytes.byteLength < 64) return false
     const decoder = new TextDecoder('latin1')
     const head = decoder.decode(bytes.subarray(0, 5))

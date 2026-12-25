@@ -1,8 +1,10 @@
-import type { PdfAnnotation } from './Types/viewer.ts'
+import type { PdfAnnotation } from './Types/viewer.types.ts'
 
-const words = (...values: number[]) => new Uint32Array(values)
+function words(...values: number[]) {
+    return new Uint32Array(values)
+}
 
-const numbers = (path: string, ...values: number[]) => {
+function numbers(path: string, ...values: number[]) {
     if (!values.every(Number.isFinite))
         throw new TypeError(`${path} must have finite coordinates`)
     return new Float32Array(values)

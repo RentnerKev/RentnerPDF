@@ -1,8 +1,11 @@
-import type { DatasetAttributes } from './Types/props.ts'
+import type { DatasetAttributes } from './Types/props.types.ts'
 
 /** `line-id` as `lineId`, like the DOM names the attribute `data-line-id`. */
-const camelCase = (name: string): string =>
-    name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())
+function camelCase(name: string): string {
+    return name.replace(/-([a-z])/g, (_, letter: string) =>
+        letter.toUpperCase(),
+    )
+}
 
 /**
  * The `dataset` and the `data-*` attributes of an element, or `undefined`

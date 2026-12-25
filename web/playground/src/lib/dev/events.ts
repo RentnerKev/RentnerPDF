@@ -1,4 +1,4 @@
-import type { DevEventName, DevEvents } from './Types/dev-server.ts'
+import type { DevEventName, DevEvents } from './Types/dev-server.types.ts'
 
 type DevEventHandlers = {
     readonly [Name in DevEventName]: (data: DevEvents[Name]) => void

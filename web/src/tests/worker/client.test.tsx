@@ -19,7 +19,7 @@ import {
 
 const served: ServedWorker[] = []
 
-const serve = (...options: Parameters<typeof servedWorker>): ServedWorker => {
+function serve(...options: Parameters<typeof servedWorker>): ServedWorker {
     const worker = servedWorker(...options)
     served.push(worker)
     return worker
@@ -259,7 +259,9 @@ describe('createWorkerEngine', () => {
         const worker = serve()
         const engine = await createWorkerEngine({ worker: worker.port })
         const updates: unknown[] = []
-        const onProgress = (progress: unknown) => updates.push(progress)
+        function onProgress(progress: unknown) {
+            updates.push(progress)
+        }
         await engine.renderDetailed(hello, { onProgress })
         await engine.render(hello, { onProgress })
         expect(updates).toEqual([

@@ -64,13 +64,15 @@ export const xrechnung: Tool = {
 const cenVersion = '1.3.17'
 
 /** A part of the CEN validation artefacts of EN 16931 (EUPL-1.2). */
-const cen = (syntax: 'cii' | 'ubl', sha256: string): Tool => ({
-    name: `CEN validation artefacts (${syntax.toUpperCase()})`,
-    version: cenVersion,
-    url: `https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-${cenVersion}/en16931-${syntax}-${cenVersion}.zip`,
-    sha256,
-    file: `en16931-${syntax}-${cenVersion}.zip`,
-})
+function cen(syntax: 'cii' | 'ubl', sha256: string): Tool {
+    return {
+        name: `CEN validation artefacts (${syntax.toUpperCase()})`,
+        version: cenVersion,
+        url: `https://github.com/ConnectingEurope/eInvoicing-EN16931/releases/download/validation-${cenVersion}/en16931-${syntax}-${cenVersion}.zip`,
+        sha256,
+        file: `en16931-${syntax}-${cenVersion}.zip`,
+    }
+}
 
 /**
  * The CEN validation artefacts that check every profile but XRechnung,
@@ -102,8 +104,9 @@ export const defaultToolsDirectory = resolve(
     'node_modules/.cache/rentnerpdf-standards',
 )
 
-const sha256 = (bytes: Uint8Array): string =>
-    createHash('sha256').update(bytes).digest('hex')
+function checksum(bytes: Uint8Array): string {
+    return createHash('sha256').update(bytes).digest('hex')
+}
 
 /** The tool's path when it is in `directory` with the pinned checksum. */
 export function verifiedTool(
@@ -112,7 +115,7 @@ export function verifiedTool(
 ): string | undefined {
     const path = join(directory, tool.file)
     if (!existsSync(path)) return undefined
-    return sha256(readFileSync(path)) === tool.sha256 ? path : undefined
+    return checksum(readFileSync(path)) === tool.sha256 ? path : undefined
 }
 
 /**
@@ -125,7 +128,7 @@ export async function installTools(
     wanted: readonly Tool[] = tools,
 ): Promise<void> {
     mkdirSync(directory, { recursive: true })
-    const install = async (tool: Tool): Promise<void> => {
+    async function install(tool: Tool): Promise<void> {
         if (verifiedTool(tool, directory) !== undefined) return
         console.log(`Downloading ${tool.name} ${tool.version} from ${tool.url}`)
         const response = await fetch(tool.url)
@@ -133,7 +136,7 @@ export async function installTools(
             throw new Error(`${tool.url}: HTTP ${response.status}`)
         }
         const bytes = new Uint8Array(await response.arrayBuffer())
-        const actual = sha256(bytes)
+        const actual = checksum(bytes)
         if (actual !== tool.sha256) {
             throw new Error(
                 `${tool.name} ${tool.version} has SHA-256 ${actual}, expected ${tool.sha256}; nothing was installed`,

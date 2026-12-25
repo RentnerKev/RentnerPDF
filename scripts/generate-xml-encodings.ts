@@ -195,18 +195,20 @@ const variants: Readonly<Record<string, string>> = {
 }
 
 /** The Rust name of the table of a single-byte encoding. */
-const tableName = (name: string) =>
-    name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')
+function tableName(name: string) {
+    return name.toUpperCase().replace(/[^A-Z0-9]+/g, '_')
+}
 
 /** The runtime's decoder for a WHATWG label, which its types list only in part. */
-const decoderFor = (
+function decoderFor(
     label: string,
     options?: ConstructorParameters<typeof TextDecoder>[1],
-) =>
-    new TextDecoder(
+) {
+    return new TextDecoder(
         label as ConstructorParameters<typeof TextDecoder>[0],
         options,
     )
+}
 
 /** Code points of the bytes 0x80 to 0xFF; 0 where the encoding has none. */
 function table(name: string): readonly number[] {

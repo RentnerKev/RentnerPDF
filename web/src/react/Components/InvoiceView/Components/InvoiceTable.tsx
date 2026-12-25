@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import type { ReactElement } from 'react'
 import { useInvoiceTableLogic } from '../Hooks/useInvoiceTableLogic.ts'
-import type { InvoiceTableProps } from '../Types/invoice-view.ts'
+import type { InvoiceTableProps } from '../Types/invoice-view.types.ts'
 
 const frame = { overflowX: 'auto' } as const
 

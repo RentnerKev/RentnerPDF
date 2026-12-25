@@ -21,7 +21,7 @@ import {
     positiveInteger,
     requiredEnv,
 } from '../lib/runtime.ts'
-import { isPackageIdentity } from './releaseValidation.ts'
+import { isPackageIdentity } from './release-validation.ts'
 
 const sha = /^[a-f0-9]{40}$/
 const banner = '.github/assets/release-banners/new-release-banner.png'
@@ -358,7 +358,9 @@ function prepareNotes(directory: string): void {
         base,
         'refs/remotes/origin/main',
     ])
-    const read = (path: string) => command('git', ['show', `${head}:${path}`])
+    function read(path: string) {
+        return command('git', ['show', `${head}:${path}`])
+    }
     const highlights = releaseHighlights(read('CHANGELOG.md'), tag)
     const benchmark = releaseBenchmarks(
         JSON.parse(read('docs/benchmark-results.json')),

@@ -21,14 +21,15 @@ import { labelDocument, longDocument } from './batch-documents.ts'
 
 const STAGES = ['read', 'layout', 'write', 'finish', 'done']
 
-const engineOn = (backend: 'native' | 'wasm'): Promise<Engine> =>
-    createEngine({ backend })
+function engineOn(backend: 'native' | 'wasm'): Promise<Engine> {
+    return createEngine({ backend })
+}
 
 /** Collects the updates of a render and when they arrived. */
 function recorder() {
     const updates: RenderProgress[] = []
     const times: number[] = []
-    const onProgress = (progress: RenderProgress): void => {
+    function onProgress(progress: RenderProgress): void {
         updates.push(progress)
         times.push(performance.now())
     }

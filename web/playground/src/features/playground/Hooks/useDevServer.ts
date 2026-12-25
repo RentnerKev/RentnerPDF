@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listAppFiles } from '../../../lib/dev/app-files.ts'
 import { listenToDevServer } from '../../../lib/dev/events.ts'
-import type { AppFileSummary } from '../../../lib/dev/Types/dev-server.ts'
-import type { DevServerOptions, DevServerState } from '../Types/playground.ts'
+import type { AppFileSummary } from '../../../lib/dev/Types/dev-server.types.ts'
+import type {
+    DevServerOptions,
+    DevServerState,
+} from '../Types/playground.types.ts'
 
 /**
  * The development server's side of the page (`bun run playground:dev`):

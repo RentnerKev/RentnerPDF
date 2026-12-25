@@ -46,15 +46,18 @@ const texts = [
 
 const months = ['Januar', 'Februar', 'März']
 
-const two = (value: number): string => String(value).padStart(2, '0')
+function two(value: number): string {
+    return String(value).padStart(2, '0')
+}
 
 /** Deterministic filler text: `count` numbered sentences. */
-const sentences = (topic: string, count: number): string =>
-    Array.from(
+function sentences(topic: string, count: number): string {
+    return Array.from(
         { length: count },
         (_, index) =>
             `${topic} ${index + 1}: Der Beleg wurde geprüft, der Kostenstelle ${100 + index * 7} zugeordnet und mit dem Vertrag abgestimmt.`,
     ).join(' ')
+}
 
 /** The booking whose long note splits across a page break. */
 const noteIndex = 38
@@ -110,18 +113,20 @@ const appendix = [
     ['Kündigung', sentences('Frist', 30), false],
 ] as const
 
-const header = (side: 'odd' | 'even') => (
-    <View
-        className={`mb-2 flex justify-between border-b border-gray-400 pb-1 ${side === 'odd' ? 'flex-row' : 'flex-row-reverse'}`}
-    >
-        <Text className="font-bold">
-            <Marker name="section" />
-        </Text>
-        <Text>
-            Seite <PageNumber />
-        </Text>
-    </View>
-)
+function header(side: 'odd' | 'even') {
+    return (
+        <View
+            className={`mb-2 flex justify-between border-b border-gray-400 pb-1 ${side === 'odd' ? 'flex-row' : 'flex-row-reverse'}`}
+        >
+            <Text className="font-bold">
+                <Marker name="section" />
+            </Text>
+            <Text>
+                Seite <PageNumber />
+            </Text>
+        </View>
+    )
+}
 
 export function LongTables() {
     return (

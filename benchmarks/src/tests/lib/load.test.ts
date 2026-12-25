@@ -28,7 +28,7 @@ import type {
     MassPoint,
     RunRecord,
     ServerResult,
-} from '../../measure/Types/result.ts'
+} from '../../measure/Types/result.types.ts'
 import { runJobPoint } from '../../orchestrate/job-point.ts'
 import { largeRuns, massRuns, referenceRuns } from '../../orchestrate/mass.ts'
 import { failure } from '../../orchestrate/paths.ts'
@@ -133,16 +133,18 @@ describe('load jobs', () => {
     })
 })
 
-const point = (workers: number, docsPerSecond: number): MassPoint => ({
-    workers,
-    parallelism: 'workers',
-    documents: 1_000,
-    wallMs: 1,
-    docsPerSecond,
-    cpuMsPerDocument: 2,
-    maxRssBytes: 1024 ** 2,
-    readyRssBytes: 1024 ** 2,
-})
+function point(workers: number, docsPerSecond: number): MassPoint {
+    return {
+        workers,
+        parallelism: 'workers',
+        documents: 1_000,
+        wallMs: 1,
+        docsPerSecond,
+        cpuMsPerDocument: 2,
+        maxRssBytes: 1024 ** 2,
+        readyRssBytes: 1024 ** 2,
+    }
+}
 
 const passed = { passed: true, checks: [] }
 
@@ -291,7 +293,7 @@ describe('load report', () => {
     })
 })
 
-const server = (pdfsPerSecond: number, p99Ms: number): ServerResult => {
+function server(pdfsPerSecond: number, p99Ms: number): ServerResult {
     const latency = latencySummary([p99Ms])
     return {
         server: 'node:http',
@@ -446,7 +448,7 @@ describe('child failures', () => {
                 warmup: 0,
                 out: join(directory, 'out.pdf'),
             }
-            const run = async (name: string, stdout: string) => {
+            async function run(name: string, stdout: string) {
                 const script = join(directory, name)
                 await writeFile(
                     script,

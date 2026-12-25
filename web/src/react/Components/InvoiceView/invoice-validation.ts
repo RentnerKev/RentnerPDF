@@ -5,9 +5,9 @@ import type {
     XmlInvoiceUnchecked,
     XmlInvoiceValidation,
     XmlInvoiceValidationReport,
-} from '../../../invoice/Types/xml-invoice-validation.ts'
-import type { ViewerText } from '../../Types/viewer-language.ts'
-import { safeFileName } from '../../viewer-files.ts'
+} from '../../../invoice/Types/xml-invoice-validation.types.ts'
+import type { ViewerText } from '../PdfViewer/Types/viewer-language.types.ts'
+import { safeFileName } from '../PdfViewer/viewer-files.ts'
 import { syntaxName } from './invoice-codes.ts'
 import { sectionTitle } from './invoice-view-model.ts'
 import type {
@@ -17,11 +17,11 @@ import type {
     InvoiceValidationDetail,
     InvoiceValidationOutcome,
     InvoiceVerdict,
-} from './Types/invoice-validation.ts'
+} from './Types/invoice-validation.types.ts'
 import type {
     InvoiceSectionKey,
     InvoiceViewModel,
-} from './Types/invoice-view.ts'
+} from './Types/invoice-view.types.ts'
 
 /**
  * The sections of the view by the business terms (BT) and groups (BG) of
@@ -81,9 +81,12 @@ export function sectionOfTerm(term: string): InvoiceSectionKey | undefined {
 }
 
 /** Whether the view shows a section, as `InvoiceView` decides it. */
-const isShown = (view: InvoiceViewModel, section: InvoiceSectionKey) =>
-    view[section].length > 0 ||
-    (section === 'payment' && view.paymentMeans.length > 0)
+function isShown(view: InvoiceViewModel, section: InvoiceSectionKey) {
+    return (
+        view[section].length > 0 ||
+        (section === 'payment' && view.paymentMeans.length > 0)
+    )
+}
 
 /** The shown sections with the business terms of a finding, each once. */
 export function findingTargets(
@@ -104,8 +107,9 @@ export function findingTargets(
     }))
 }
 
-const counted = (count: number, name: string) =>
-    `${count.toLocaleString('en')} ${name}${count === 1 ? '' : 's'}`
+function counted(count: number, name: string) {
+    return `${count.toLocaleString('en')} ${name}${count === 1 ? '' : 's'}`
+}
 
 /** The findings by severity, errors first; a severity without any is left out. */
 export function findingGroups(
@@ -156,8 +160,9 @@ export function findingGroups(
 }
 
 /** The name of a report: after the PDF or else the XML, as JSON. */
-export const reportNameOf = (name: string): string =>
-    `${safeFileName(name.replace(/\.(?:pdf|xml)$/i, '')) || 'document'}-validation.json`
+export function reportNameOf(name: string): string {
+    return `${safeFileName(name.replace(/\.(?:pdf|xml)$/i, '')) || 'document'}-validation.json`
+}
 
 /** The verdict and the sentence that states it. */
 export function validationVerdict(

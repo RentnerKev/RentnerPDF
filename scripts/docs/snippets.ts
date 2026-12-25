@@ -65,7 +65,7 @@ const fence = /^(`{3,}|~{3,})([\w-]*)\s*$/
 const regionStart = /^\s*\/\/ #region ([\w-]+)\s*$/
 const regionEnd = /^\s*\/\/ #endregion(?: ([\w-]+))?\s*$/
 
-const markerOf = (line: string | undefined): CodeBlock['marker'] => {
+function markerOf(line: string | undefined): CodeBlock['marker'] {
     const trimmed = line?.trim() ?? ''
     const snippet = snippetMarker.exec(trimmed)
     if (snippet?.[1] !== undefined) {
@@ -114,7 +114,7 @@ function codeBlocks(markdown: string): CodeBlock[] {
     return blocks
 }
 
-const dedent = (lines: readonly string[]): string[] => {
+function dedent(lines: readonly string[]): string[] {
     const indents = lines
         .filter((line) => line.trim() !== '')
         .map((line) => line.length - line.trimStart().length)
@@ -122,7 +122,7 @@ const dedent = (lines: readonly string[]): string[] => {
     return lines.map((line) => line.slice(indent))
 }
 
-const trimBlankLines = (lines: readonly string[]): string[] => {
+function trimBlankLines(lines: readonly string[]): string[] {
     let start = 0
     let end = lines.length
     while (start < end && lines[start]?.trim() === '') start += 1

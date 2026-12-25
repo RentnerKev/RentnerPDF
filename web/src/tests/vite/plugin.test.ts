@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { rentnerPdf } from '../../vite.ts'
 import { NITRO_TRACE_DEPS } from '../../vite/plugin.ts'
-import type { NitroOptionsLike } from '../../vite/Types/plugin.ts'
+import type { NitroOptionsLike } from '../../vite/Types/plugin.types.ts'
 
 // A throwaway project with React installed and one without it.
 let withReact: string
@@ -30,7 +30,7 @@ afterAll(() => {
         rmSync(project, { recursive: true, force: true })
 })
 
-const setup = (options: NitroOptionsLike): NitroOptionsLike => {
+function setup(options: NitroOptionsLike): NitroOptionsLike {
     rentnerPdf().nitro.setup({ options })
     return options
 }
@@ -67,13 +67,13 @@ describe('Nitro module', () => {
 })
 
 /** Runs the plugin's resolveId as Vite would; returns the build error. */
-const resolve = (
+function resolve(
     command: 'build' | 'serve',
     consumer: 'client' | 'server' | undefined,
     source: string,
     ssr?: boolean,
     client?: 'error' | 'allow',
-): string | null => {
+): string | null {
     const plugin = rentnerPdf(client === undefined ? {} : { client })
     plugin.configResolved({ command })
     try {
@@ -183,11 +183,14 @@ const clientSafe: Record<string, TestModule> = {
         exports: ['document', 'page', 'text'],
         importers: [`${pdf}/index.js`],
     },
-    [`${pdf}/react/use-pdf.js`]: {
+    [`${pdf}/react/Hooks/usePdf.js`]: {
         exports: ['usePdf'],
-        importers: [`${pdf}/react.js`, `${pdf}/react/pdf-preview.js`],
+        importers: [
+            `${pdf}/react.js`,
+            `${pdf}/react/Components/PdfPreview/PdfPreview.js`,
+        ],
     },
-    [`${pdf}/react/pdf-preview.js`]: {
+    [`${pdf}/react/Components/PdfPreview/PdfPreview.js`]: {
         exports: ['PdfPreview'],
         importers: [`${pdf}/react.js`],
     },

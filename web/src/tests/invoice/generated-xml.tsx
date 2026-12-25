@@ -58,21 +58,23 @@ export const input = {
 } satisfies InvoiceInput
 
 /** A PDF with the invoice's XML of `profile`. */
-export const invoiceDocument = (invoice: Invoice, profile: InvoiceProfile) => (
-    <Document
-        title={`Invoice ${invoice.number}`}
-        lang="en"
-        creationDate="2026-12-01T09:30:00+01:00"
-        eInvoice={{ invoice, profile }}
-    >
-        <Page>
-            <Text>Invoice</Text>
-        </Page>
-    </Document>
-)
+export function invoiceDocument(invoice: Invoice, profile: InvoiceProfile) {
+    return (
+        <Document
+            title={`Invoice ${invoice.number}`}
+            lang="en"
+            creationDate="2026-12-01T09:30:00+01:00"
+            eInvoice={{ invoice, profile }}
+        >
+            <Page>
+                <Text>Invoice</Text>
+            </Page>
+        </Document>
+    )
+}
 
 /** The error of `run`, which has to throw. */
-export const thrown = (run: () => unknown): unknown => {
+export function thrown(run: () => unknown): unknown {
     try {
         run()
     } catch (error) {
@@ -82,7 +84,7 @@ export const thrown = (run: () => unknown): unknown => {
 }
 
 /** The findings that a full validation error lists in `details.findings`. */
-const findingsOf = (error: unknown): XmlInvoiceFinding[] => {
+function findingsOf(error: unknown): XmlInvoiceFinding[] {
     expect(error).toBeInstanceOf(RentnerPdfError)
     const findings = (error as RentnerPdfError).details?.findings
     expect(findings).toBeString()
@@ -90,7 +92,7 @@ const findingsOf = (error: unknown): XmlInvoiceFinding[] => {
 }
 
 /** Expects the error of the full validation for `rule`. */
-export const expectBroken = (error: unknown, rule: string): void => {
+export function expectBroken(error: unknown, rule: string): void {
     expect(error).toMatchObject({
         code: 'INVOICE_INVALID',
         details: { rule, validation: 'full' },

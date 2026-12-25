@@ -13,7 +13,7 @@ import {
     Text,
     View,
 } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 import { corpusImage } from '../images.ts'
 
 function Section({

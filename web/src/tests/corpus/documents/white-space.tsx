@@ -5,7 +5,7 @@
 // and a Markdown paragraph whose inline code keeps its spaces while a long
 // link wraps around it.
 import { Document, Link, Page, Text, View } from '../../../index.ts'
-import type { PdfElement } from '../../../jsx/Types/element.ts'
+import type { PdfElement } from '../../../jsx/Types/element.types.ts'
 
 const code = 'whitespace-pre-wrap bg-slate-100 text-[8pt] text-rose-800'
 const link = 'text-blue-700 underline'

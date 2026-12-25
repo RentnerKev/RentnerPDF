@@ -6,4 +6,4 @@ export { rentnerPdf } from './vite/plugin.ts'
 export type {
     RentnerPdfViteOptions,
     RentnerPdfVitePlugin,
-} from './vite/Types/plugin.ts'
+} from './vite/Types/plugin.types.ts'

@@ -1,15 +1,16 @@
-import type { RenderWarning } from '../engine/Types/render-result.ts'
+import type { RenderWarning } from '../engine/Types/render-result.types.ts'
 import type {
     BackendTheme,
     Theme,
     ThemeInput,
     ThemeVariables,
-} from './Types/theme.ts'
+} from './Types/theme.types.ts'
 
-const isTheme = (input: Theme | ThemeVariables): input is Theme =>
-    Array.isArray((input as Partial<Theme>).stylesheets)
+function isTheme(input: Theme | ThemeVariables): input is Theme {
+    return Array.isArray((input as Partial<Theme>).stylesheets)
+}
 
-const variableValue = (name: string, value: unknown): string => {
+function variableValue(name: string, value: unknown): string {
     if (typeof value === 'string') return value
     if (typeof value === 'number' && Number.isFinite(value)) {
         return String(value)

@@ -13,7 +13,7 @@ const timed = 40
 
 /** Offers the measurement to `drawing.ts`, which calls it from outside. */
 export function offerDrawing(draw: DrawPage): void {
-    const drawPages: DrawPages = async (scale) => {
+    async function drawPages(scale: number): Promise<number> {
         let start = 0
         for (let index = 0; index < warmUp + timed; index++) {
             if (index === warmUp) start = performance.now()

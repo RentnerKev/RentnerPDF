@@ -1,5 +1,5 @@
 import { jsx } from '../jsx-runtime.ts'
-import type { PdfElement, PdfNode } from '../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../jsx/Types/element.types.ts'
 import { host } from './host.ts'
 import { tocEntryParts } from './toc-entry.ts'
 import type {
@@ -22,7 +22,7 @@ import type {
     TocEntryProps,
     TotalPagesProps,
     ViewProps,
-} from './Types/props.ts'
+} from './Types/props.types.ts'
 
 /** The root of every document: metadata and `Page` children. */
 export const Document = /*#__PURE__*/ host<DocumentProps<PdfNode>>('Document')

@@ -10,7 +10,7 @@ import {
     test,
 } from 'bun:test'
 import { openPdf, preloadPdfViewer } from '../../viewer/core.ts'
-import type { ViewerRequest } from '../../viewer/Types/protocol.ts'
+import type { ViewerRequest } from '../../viewer/Types/protocol.types.ts'
 import { fixture } from '../fixtures.ts'
 
 const pdf = fixture('pdf/letterhead.pdf')
@@ -87,7 +87,9 @@ afterAll(async () => {
     await server.stop(true)
 })
 
-const files = () => requests.filter((request) => request.includes('.pdf'))
+function files() {
+    return requests.filter((request) => request.includes('.pdf'))
+}
 const head = 'invoice.pdf bytes=0-65535'
 
 test('a viewer takes over the worker and the first response', async () => {

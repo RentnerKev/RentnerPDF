@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import type { ReactElement, ReactNode } from 'react'
-import type { ViewerPart } from '../../../viewer-styles.ts'
+import type { ViewerPart } from '../../PdfViewer/viewer-styles.ts'
 
 /**
  * A section of the invoice under a heading that also names its table. A

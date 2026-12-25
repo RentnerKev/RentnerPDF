@@ -15,7 +15,7 @@ export const defaultFontFiles = [
 /** The reads in progress or done, by asset base URL (`undefined`: the package). */
 const loading = new Map<string | undefined, Promise<Uint8Array[]>>()
 
-const fetchFont = async (url: URL): Promise<Uint8Array> => {
+async function fetchFont(url: URL): Promise<Uint8Array> {
     const response = await fetch(url)
     if (!response.ok) throw new Error(`HTTP ${response.status} for ${url.href}`)
     return new Uint8Array(await response.arrayBuffer())
@@ -26,7 +26,7 @@ const fetchFont = async (url: URL): Promise<Uint8Array> => {
  * file tracers; `@vite-ignore` keeps bundlers from copying them into
  * client output (browsers use `assetBaseUrl` or a copy step instead).
  */
-const bundledFontUrls = (): URL[] => {
+function bundledFontUrls(): URL[] {
     const urls = {
         'NotoSans-Regular.ttf': new URL(
             /* @vite-ignore */ '../fonts/NotoSans-Regular.ttf',
@@ -49,12 +49,13 @@ const bundledFontUrls = (): URL[] => {
 }
 
 /** The fonts in the `fonts/` directory under `assetBaseUrl`, or the package's. */
-const fontUrls = (assetBaseUrl: string | undefined): URL[] =>
-    assetBaseUrl === undefined
+function fontUrls(assetBaseUrl: string | undefined): URL[] {
+    return assetBaseUrl === undefined
         ? bundledFontUrls()
         : defaultFontFiles.map((name) =>
               assetUrl(`fonts/${name}`, assetBaseUrl),
           )
+}
 
 export async function readFontFiles(
     files: readonly URL[],
@@ -66,10 +67,11 @@ export async function readFontFiles(
 }
 
 /** Where the fonts were expected, for the error message. */
-const fontSource = (assetBaseUrl: string | undefined): string =>
-    assetBaseUrl === undefined
+function fontSource(assetBaseUrl: string | undefined): string {
+    return assetBaseUrl === undefined
         ? 'bundled with @rentnerkev/pdf. Reinstall the package'
         : `from ${new URL('fonts/', assetBaseUrl).href}. Copy dist/fonts of @rentnerkev/pdf there`
+}
 
 /**
  * Reads the default fonts once per process and asset base URL (from

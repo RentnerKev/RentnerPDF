@@ -1,4 +1,4 @@
-import type { InvoiceXmlCheck } from '../invoice/Types/generated-xml.ts'
+import type { InvoiceXmlCheck } from '../invoice/Types/generated-xml.types.ts'
 import { createContext } from '../jsx/context.ts'
 
 /**

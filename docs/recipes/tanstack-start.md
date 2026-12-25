@@ -1,6 +1,6 @@
 # TanStack Start
 
-A DIN 5008 invoice as React components next to the app's own components, with the app's `cn()` and Tailwind tokens, served by a server route or a server function. The [fixture](../../.github/fixtures/tanstack-start) tests TanStack Start 1.170.1, React 19.3.1, Vite 8.4.1, Nitro 3.0.261103-rc and Tailwind CSS 4.3.5 on Linux and Windows. CI runs both Nitro presets away from the project with the matching native package and WebAssembly, and checks `vite dev`. The [example app](../../examples/tanstack-start/README.md) adds the [PDF viewer and a live preview](#pdf-viewer-and-live-preview); CI runs it in Chromium and Firefox.
+A DIN 5008 invoice as React components next to the app's own components, with the app's `cn()` and Tailwind tokens, served by a server route or a server function. The [fixture](../../tests/e2e/fixtures/tanstack-start) tests TanStack Start 1.170.1, React 19.3.1, Vite 8.4.1, Nitro 3.0.261103-rc and Tailwind CSS 4.3.5 on Linux and Windows. CI runs both Nitro presets away from the project with the matching native package and WebAssembly, and checks `vite dev`. The [example app](../../examples/tanstack-start/README.md) adds the [PDF viewer and a live preview](#pdf-viewer-and-live-preview); CI runs it in Chromium and Firefox.
 
 ## Install
 
@@ -12,7 +12,7 @@ bun add @rentnerkev/pdf clsx tailwind-merge
 
 Add the plugin to `vite.config.ts`, before the framework plugins. It is **experimental**: it follows Nitro's module API, which still changes quickly, so it is exempt from SemVer in 1.x until promoted.
 
-<!-- snippet: .github/fixtures/tanstack-start/vite.config.ts -->
+<!-- snippet: tests/e2e/fixtures/tanstack-start/vite.config.ts -->
 
 ```ts
 import { rentnerPdf } from '@rentnerkev/pdf/vite'
@@ -56,7 +56,9 @@ const twMerge = extendTailwindMerge<RentnerPdfClassGroupId>(
     rentnerPdfMergeConfig,
 )
 
-export const cn = (...inputs: ClassValue[]): string => twMerge(clsx(inputs))
+export function cn(...inputs: ClassValue[]): string {
+    return twMerge(clsx(inputs))
+}
 ```
 
 `src/styles.css` gets one line for IntelliSense and the print utilities; the app's `@theme` tokens become PDF tokens:
@@ -85,10 +87,11 @@ import { themeFromCssFile } from '@rentnerkev/pdf/node'
 let engine: Promise<Engine> | undefined
 
 // One engine per server process, created on first use.
-export const pdfEngine = (): Promise<Engine> =>
-    (engine ??= themeFromCssFile('src/styles.css').then((theme) =>
+export function pdfEngine(): Promise<Engine> {
+    return (engine ??= themeFromCssFile('src/styles.css').then((theme) =>
         createEngine({ theme }),
     ))
+}
 ```
 
 `themeFromCssFile()` reads the CSS and its `@rentnerkev/*` imports at run time, relative to the working directory: right for `vite dev` and for servers started from the project directory. When only `.output` is deployed, read the CSS at build time instead; Vite inlines it into the server bundle:
@@ -101,10 +104,11 @@ import appCss from '../styles.css?raw'
 
 let engine: Promise<Engine> | undefined
 
-export const pdfEngine = (): Promise<Engine> =>
-    (engine ??= createEngine({
+export function pdfEngine(): Promise<Engine> {
+    return (engine ??= createEngine({
         theme: themeFromCss(appCss, { source: 'src/styles.css' }),
     }))
+}
 ```
 
 `themeFromCss()` does not follow `@import`s (it lists them in `engine.themeWarnings`), so keep the tokens the PDFs use in that file.
@@ -193,7 +197,7 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
 }
 ```
 
-`Invoice`, `InvoiceItem` and `loadInvoice()` are the app's own types and data access. The fixture's [`invoice.tsx`](../../.github/fixtures/tanstack-start/src/pdf/invoice.tsx) is the complete, tested version (address field, VAT, totals, context).
+`Invoice`, `InvoiceItem` and `loadInvoice()` are the app's own types and data access. The fixture's [`invoice.tsx`](../../tests/e2e/fixtures/tanstack-start/src/pdf/invoice.tsx) is the complete, tested version (address field, VAT, totals, context).
 
 ## Server route
 
@@ -224,7 +228,7 @@ export async function invoicePdfResponse(number: string): Promise<Response> {
 
 `src/routes/api/invoices/$number.ts` answers `GET /api/invoices/RE-2026-0042`:
 
-<!-- snippet: .github/fixtures/tanstack-start/src/routes/api/invoices/$number.ts -->
+<!-- snippet: tests/e2e/fixtures/tanstack-start/src/routes/api/invoices/$number.ts -->
 
 ```ts
 import { createFileRoute } from '@tanstack/react-router'
@@ -243,7 +247,7 @@ export const Route = createFileRoute('/api/invoices/$number')({
 
 The same response from a server function the page calls (`createServerFn` handlers may return a `Response`), `src/server/invoice-functions.ts`:
 
-<!-- snippet: .github/fixtures/tanstack-start/src/server/invoice-functions.ts -->
+<!-- snippet: tests/e2e/fixtures/tanstack-start/src/server/invoice-functions.ts -->
 
 ```ts
 import { createServerFn } from '@tanstack/react-start'
@@ -275,8 +279,9 @@ const previewBody = z.object({ draft: invoiceDraft, request: z.string() })
 
 // One engine per server process, shared by all requests.
 let engine: Promise<Engine> | undefined
-const pdfEngine = (): Promise<Engine> =>
-    (engine ??= createEngine({ limits: { maxPages: 50 } }))
+function pdfEngine(): Promise<Engine> {
+    return (engine ??= createEngine({ limits: { maxPages: 50 } }))
+}
 
 /** Lays out the pages of the posted draft that the preview asks for. */
 export async function invoicePreview(httpRequest: Request): Promise<Response> {
@@ -318,20 +323,21 @@ The client asks it for the pages:
 <!-- snippet: examples/tanstack-start/src/pdf/render-on-server.ts -->
 
 ```ts
-import type { PreviewRender } from '@rentnerkev/pdf/react'
+import type { PreviewRenderOptions } from '@rentnerkev/pdf/react'
 import type { InvoiceDraft } from './invoice-draft.ts'
 
 /** The preview route lays out the pages. The browser loads no WebAssembly. */
-export const renderOnServer: PreviewRender<InvoiceDraft> = (
-    draft,
-    { request, signal },
-) =>
-    fetch('/api/invoice-preview', {
+export function renderOnServer(
+    draft: InvoiceDraft,
+    { request, signal }: PreviewRenderOptions,
+) {
+    return fetch('/api/invoice-preview', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ draft, request }),
         signal,
     })
+}
 ```
 
 A page shows them with `<PdfPreview input={draft} render={renderOnServer} toolbar />`. The server renders its `fallback`. The download in the toolbar gets the PDF from the same route, so both use `invoiceDocument()`.
@@ -346,7 +352,7 @@ The same component can render with the WebAssembly engine in a Web Worker:
 
 ```ts
 import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
-import type { PreviewRender } from '@rentnerkev/pdf/react'
+import type { PreviewRenderOptions } from '@rentnerkev/pdf/react'
 import { invoiceDocument } from './invoice-document.ts'
 import type { InvoiceDraft } from './invoice-draft.ts'
 
@@ -354,19 +360,22 @@ import type { InvoiceDraft } from './invoice-draft.ts'
 // worker; `rentnerPdfAssets()` in vite.config.ts serves the WebAssembly
 // engine and the default fonts under /rentnerpdf/.
 let engine: Promise<WorkerEngine> | undefined
-const pdfEngine = (): Promise<WorkerEngine> =>
-    (engine ??= createWorkerEngine({
+function pdfEngine(): Promise<WorkerEngine> {
+    return (engine ??= createWorkerEngine({
         worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
             type: 'module',
         }),
         assetBaseUrl: '/rentnerpdf/',
     }))
+}
 
 /** A Web Worker lays out the pages. The draft never leaves the browser. */
-export const renderInBrowser: PreviewRender<InvoiceDraft> = async (
-    draft,
-    options,
-) => (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
+export async function renderInBrowser(
+    draft: InvoiceDraft,
+    options: PreviewRenderOptions,
+) {
+    return (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
+}
 ```
 
 The worker, `pdf.worker.ts`:
@@ -409,8 +418,9 @@ function engineFiles(root: string): Map<string, string> {
     )
     const dist = join(dirname(manifest), 'dist')
     const files = new Map<string, string>()
-    const add = (folder: string, name: string) =>
+    function add(folder: string, name: string) {
         files.set(`${folder}/${name}`, join(dist, folder, name))
+    }
     // The viewer's files in wasm/pkg are part of the bundle already.
     for (const name of readdirSync(join(dist, 'wasm/pkg')))
         if (name.startsWith('rentnerpdf_wasm')) add('wasm/pkg', name)
@@ -419,9 +429,10 @@ function engineFiles(root: string): Map<string, string> {
 }
 
 /** Answers `vite dev` requests for the files; others pass on. */
-const serveFiles =
-    (files: ReadonlyMap<string, string>): Connect.NextHandleFunction =>
-    (request, response, next) => {
+function serveFiles(
+    files: ReadonlyMap<string, string>,
+): Connect.NextHandleFunction {
+    return (request, response, next) => {
         // Mounted on /rentnerpdf/, so the URL is the file's path.
         const file = files.get(request.url?.slice(1).split('?')[0] ?? '')
         if (file === undefined) return next()
@@ -429,6 +440,7 @@ const serveFiles =
         response.setHeader('content-type', type)
         readFile(file).then((bytes) => response.end(bytes), next)
     }
+}
 
 export function rentnerPdfAssets(): Plugin {
     let files = new Map<string, string>()

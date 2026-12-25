@@ -1,12 +1,12 @@
 /** @jsxImportSource react */
 import { expect, test } from 'bun:test'
 import * as React from 'react'
-import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
+import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.types.ts'
 import { InvoiceView } from '../../../../react/Components/InvoiceView/InvoiceView.tsx'
-import type { InvoicePages } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.ts'
-import { emptyAnnotations } from '../../../../react/Hooks/useViewerAnnotations.ts'
-import type { ViewerAnnotation } from '../../../../react/viewer-annotations.ts'
-import { viewerParts } from '../../../../react/viewer-styles.ts'
+import type { InvoicePages } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.types.ts'
+import { emptyAnnotations } from '../../../../react/Components/PdfViewer/Hooks/useViewerAnnotations.ts'
+import type { ViewerAnnotation } from '../../../../react/Components/PdfViewer/viewer-annotations.ts'
+import { viewerParts } from '../../../../react/Components/PdfViewer/viewer-styles.ts'
 import type { PdfTextRun, PdfViewerDocument } from '../../../../viewer/core.ts'
 import {
     fire,
@@ -48,12 +48,15 @@ function documentOf(
     return document as PdfViewerDocument
 }
 
-const byTag = (element: HostElement, tag: string) =>
-    element.findAll(({ tagName }) => tagName === tag)
+function byTag(element: HostElement, tag: string) {
+    return element.findAll(({ tagName }) => tagName === tag)
+}
 
-const summaryOf = (view: HostElement) =>
-    view.findAll((element) => element.getAttribute('role') === 'status')[0]!
-        .textContent
+function summaryOf(view: HostElement) {
+    return view.findAll(
+        (element) => element.getAttribute('role') === 'status',
+    )[0]!.textContent
+}
 
 async function withComparison(
     invoice: XmlInvoice,

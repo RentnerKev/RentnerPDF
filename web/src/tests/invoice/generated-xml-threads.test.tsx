@@ -20,7 +20,7 @@ import {
     Text,
 } from '../../index.ts'
 import * as wasmReader from '../../invoice/wasm-invoice-reader.ts'
-import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.ts'
+import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.types.ts'
 import { nativeBinding } from '../../native/loader.ts'
 import * as React from '../../react.ts'
 import { eventually } from '../engine/batch-documents.ts'
@@ -33,12 +33,13 @@ import {
     thrown,
 } from './generated-xml.tsx'
 
-const validInvoice = (number = input.number): Invoice =>
-    createInvoice({ ...input, number })
+function validInvoice(number = input.number): Invoice {
+    return createInvoice({ ...input, number })
+}
 
 /** An invoice that breaks BR-CL-14 and, further down, BR-CL-22. */
-const brokenInvoice = (changes: Partial<InvoiceInput> = {}): Invoice =>
-    createInvoice({
+function brokenInvoice(changes: Partial<InvoiceInput> = {}): Invoice {
+    return createInvoice({
         ...input,
         buyer: {
             ...input.buyer,
@@ -56,26 +57,29 @@ const brokenInvoice = (changes: Partial<InvoiceInput> = {}): Invoice =>
         ],
         ...changes,
     })
+}
 
-const reactDocument = (invoice: Invoice, profile: InvoiceProfile) =>
-    react(React.Document, {
+function reactDocument(invoice: Invoice, profile: InvoiceProfile) {
+    return react(React.Document, {
         title: `Invoice ${invoice.number}`,
         lang: 'en',
         creationDate: '2026-12-01T09:30:00+01:00',
         eInvoice: { invoice, profile },
         children: react(React.Page, {}, react(React.Text, {}, 'Invoice')),
     })
+}
 
 /** The error's parts that a caller reads, without its stacks. */
-const partsOf = (error: unknown) => {
+function partsOf(error: unknown) {
     expect(error).toBeInstanceOf(RentnerPdfError)
     const { code, message, path, details } = error as RentnerPdfError
     return { code, message, path, details }
 }
 
 /** The error of a synchronous output of the same invoice. */
-const synchronousError = (invoice: Invoice): ReturnType<typeof partsOf> =>
-    partsOf(thrown(() => invoiceToXml(invoice, { format: 'factur-x' })))
+function synchronousError(invoice: Invoice): ReturnType<typeof partsOf> {
+    return partsOf(thrown(() => invoiceToXml(invoice, { format: 'factur-x' })))
+}
 
 async function collect<T>(results: AsyncIterable<T>): Promise<T[]> {
     const collected: T[] = []
@@ -153,7 +157,7 @@ const outputs: readonly (readonly [
 ]
 
 /** The error and the stages of a render with progress. */
-const progressOf = async (invoice: Invoice) => {
+async function progressOf(invoice: Invoice) {
     const updates: RenderProgress[] = []
     const error = await settle(
         engine.render(invoiceDocument(invoice, 'EN 16931'), {
@@ -164,8 +168,11 @@ const progressOf = async (invoice: Invoice) => {
 }
 
 /** The errors of the validations handed to engine threads so far. */
-const startedChecks = (): Promise<unknown>[] =>
-    onThreads.mock.results.map(({ value }) => settle(value as Promise<string>))
+function startedChecks(): Promise<unknown>[] {
+    return onThreads.mock.results.map(({ value }) =>
+        settle(value as Promise<string>),
+    )
+}
 
 /** Keeps the only thread of an engine busy until the returned function runs. */
 async function keepBusy(on: Engine): Promise<() => Promise<unknown>> {
@@ -233,8 +240,11 @@ describe('asynchronous outputs of the native engine', () => {
     })
 
     test('outputs of one invoice at the same time check it once', async () => {
-        const all = (invoice: Invoice, profile: InvoiceProfile) =>
-            Promise.all(outputs.map(([, run]) => settle(run(invoice, profile))))
+        function all(invoice: Invoice, profile: InvoiceProfile) {
+            return Promise.all(
+                outputs.map(([, run]) => settle(run(invoice, profile))),
+            )
+        }
         const valid = validInvoice()
         expect(new Set(await all(valid, 'EN 16931'))).toEqual(
             new Set([undefined]),
@@ -478,7 +488,9 @@ describe('outputs that stay on the JavaScript thread', () => {
     })
 })
 
-const create = () => new NativeEngine([], [], { threads: 1 })
+function create() {
+    return new NativeEngine([], [], { threads: 1 })
+}
 
 describe('NativeEngine.validateXmlInvoice()', () => {
     const { validateXmlInvoice } = nativeBinding()

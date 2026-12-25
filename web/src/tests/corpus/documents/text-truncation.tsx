@@ -12,7 +12,7 @@ import {
     Text,
     View,
 } from '../../../index.ts'
-import type { PdfElement } from '../../../jsx/Types/element.ts'
+import type { PdfElement } from '../../../jsx/Types/element.types.ts'
 
 const screw = 'Stainless steel hexagon head screw with washer, M8 × 40 mm'
 const anchor = 'Heavy-duty anchor for cracked and uncracked concrete, M12'

@@ -16,7 +16,7 @@ import {
     TotalPages,
     View,
 } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 import { corpusImage } from '../images.ts'
 
 const regions = ['North', 'East', 'South', 'West'] as const
@@ -30,7 +30,9 @@ const months = Array.from({ length: 24 }, (_, index) => ({
     west: 700 + ((index * 41) % 300),
 }))
 
-const euros = (value: number): string => `${value} €`
+function euros(value: number): string {
+    return `${value} €`
+}
 
 function Section({
     title,

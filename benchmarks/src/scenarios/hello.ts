@@ -1,4 +1,4 @@
-import type { HelloScenario } from './Types/scenario.ts'
+import type { HelloScenario } from './Types/scenario.types.ts'
 
 export const helloScenario: HelloScenario = {
     id: 's1',

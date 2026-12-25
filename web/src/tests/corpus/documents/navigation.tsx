@@ -11,7 +11,7 @@ import {
     Text,
     View,
 } from '../../../index.ts'
-import type { PdfElement } from '../../../jsx/Types/element.ts'
+import type { PdfElement } from '../../../jsx/Types/element.types.ts'
 import { corpusImage } from '../images.ts'
 
 const chapters = [
@@ -20,8 +20,9 @@ const chapters = [
     { id: 'liability', title: 'Liability', paragraphs: 9 },
 ] as const
 
-const paragraph = (chapter: string, index: number): string =>
-    `${chapter}, paragraph ${index}. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.`
+function paragraph(chapter: string, index: number): string {
+    return `${chapter}, paragraph ${index}. This placeholder text stands in for the clauses of a framework agreement; its only purpose is to fill the page so that chapters start on later pages and the links have somewhere to jump to.`
+}
 
 export function Navigation(): PdfElement {
     return (

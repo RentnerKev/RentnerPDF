@@ -1,7 +1,7 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { latencySummary } from '../lib/stats.ts'
 import { cpuMsSince, maxRssBytes } from './setup.ts'
-import type { LatencySummary, ServerMeasurement } from './Types/result.ts'
+import type { LatencySummary, ServerMeasurement } from './Types/result.types.ts'
 
 /** The interval of the drift probe's timer chain, in ms. */
 const tickMs = 1
@@ -13,10 +13,10 @@ const tickMs = 1
  * implements it too, but its numbers are not verified against Node's, so
  * the drift probe is the metric that compares runtimes.
  */
-export const eventLoopMonitor = (server: ServerMeasurement['server']) => {
+export function eventLoopMonitor(server: ServerMeasurement['server']) {
     let drift: number[] = []
     let expected = performance.now() + tickMs
-    const tick = (): void => {
+    function tick(): void {
         const now = performance.now()
         drift.push(Math.max(0, now - expected))
         expected = now + tickMs
@@ -30,8 +30,8 @@ export const eventLoopMonitor = (server: ServerMeasurement['server']) => {
     histogram?.enable()
     let cpu = process.cpuUsage()
 
-    const histogramSummary = (): LatencySummary | undefined =>
-        histogram === undefined
+    function histogramSummary(): LatencySummary | undefined {
+        return histogram === undefined
             ? undefined
             : {
                   samples: histogram.count,
@@ -40,6 +40,7 @@ export const eventLoopMonitor = (server: ServerMeasurement['server']) => {
                   maxMs: histogram.max / 1e6,
                   meanMs: histogram.mean / 1e6,
               }
+    }
 
     return {
         /** Starts the measurement window. */

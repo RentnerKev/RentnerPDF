@@ -4,10 +4,10 @@ use crate::geometry::{Affine, Point, Rect};
 use crate::hash::FxHashMap;
 use crate::interpreter::color::{AlphaColor, ColorComponents, ColorSpace};
 use crate::interpreter::function::MAX_COMPONENTS;
+use crate::interpreter::geometry::x_y_advances;
 use crate::interpreter::interpret::state::ActiveTransferFunction;
 use crate::interpreter::pattern::ShadingPattern;
 use crate::interpreter::shading::{ShadingFunction, ShadingType, Triangle};
-use crate::interpreter::util::x_y_advances;
 use std::sync::Arc;
 
 /// A shading pattern that was encoded so it can be sampled.

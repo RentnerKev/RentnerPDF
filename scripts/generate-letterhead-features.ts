@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 
 const encoder = new TextEncoder()
 
-const stream = (dictionary: string, data: Uint8Array | string): Uint8Array => {
+function stream(dictionary: string, data: Uint8Array | string): Uint8Array {
     const bytes = typeof data === 'string' ? encoder.encode(data) : data
     return concat([
         encoder.encode(`<<${dictionary}/Length ${bytes.length}>>\nstream\n`),
@@ -24,7 +24,7 @@ const stream = (dictionary: string, data: Uint8Array | string): Uint8Array => {
     ])
 }
 
-const concat = (parts: Uint8Array[]): Uint8Array => {
+function concat(parts: Uint8Array[]): Uint8Array {
     const out = new Uint8Array(
         parts.reduce((sum, part) => sum + part.length, 0),
     )
@@ -37,7 +37,7 @@ const concat = (parts: Uint8Array[]): Uint8Array => {
 }
 
 /** A PDF of `objects` (object 1 is the catalog) with a cross-reference table. */
-const pdf = (objects: Uint8Array[]): Uint8Array => {
+function pdf(objects: Uint8Array[]): Uint8Array {
     const header = encoder.encode('%PDF-1.7\n')
     const parts: Uint8Array[] = [header]
     let length = header.length

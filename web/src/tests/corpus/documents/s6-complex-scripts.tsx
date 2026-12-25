@@ -4,7 +4,7 @@
 // between ideographs but never before closing punctuation. Each sample
 // carries its `lang`, which the shaper receives with the run's script.
 import { Document, Page, Text, View } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 
 function Sample({
     title,

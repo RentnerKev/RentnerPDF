@@ -4,8 +4,8 @@ import type {
     Invoice,
     InvoiceInput,
     InvoiceXmlOptions,
-} from '../../../../web/src/invoice/Types/invoice.ts'
-import type { XmlInvoiceValidation } from '../../../../web/src/invoice/Types/xml-invoice-validation.ts'
+} from '../../../../web/src/invoice/Types/invoice.types.ts'
+import type { XmlInvoiceValidation } from '../../../../web/src/invoice/Types/xml-invoice-validation.types.ts'
 import { eInvoiceInput } from '../../lib/e-invoice.ts'
 import { batchInvoice, batchScenario } from '../../lib/invoice-batch.ts'
 import { localBuild } from '../../lib/local-build.ts'
@@ -20,7 +20,7 @@ interface InvoiceApi {
 
 const build = localBuild()
 
-const loadInvoiceApi = async (): Promise<InvoiceApi> => {
+async function loadInvoiceApi(): Promise<InvoiceApi> {
     if (build === undefined) throw new Error('RentnerPDF is not built')
     process.env.RENTNERPDF_NATIVE_LIBRARY_PATH ??= build.native
     return (await import(pathToFileURL(build.entry).href)) as InvoiceApi

@@ -14,7 +14,7 @@ import {
     requiredEnv,
 } from '../lib/runtime.ts'
 import { stableVersion } from './identity.ts'
-import { isReleaseEvent, isWorkflowRunsPage } from './releaseValidation.ts'
+import { isReleaseEvent, isWorkflowRunsPage } from './release-validation.ts'
 
 // The npm release publishes only a commit that passed these workflows.
 export const requiredWorkflows: readonly RequiredWorkflow[] = [

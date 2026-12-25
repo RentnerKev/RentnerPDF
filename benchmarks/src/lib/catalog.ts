@@ -28,17 +28,20 @@ export interface CatalogImages {
     readonly icons: readonly Uint8Array[]
 }
 
-const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
-    a[0] + (b[0] - a[0]) * t,
-    a[1] + (b[1] - a[1]) * t,
-    a[2] + (b[2] - a[2]) * t,
-]
+function mix(a: Rgb, b: Rgb, t: number): Rgb {
+    return [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ]
+}
 
-const clamp = (value: number): number =>
-    Math.max(0, Math.min(255, Math.round(value)))
+function clamp(value: number): number {
+    return Math.max(0, Math.min(255, Math.round(value)))
+}
 
 /** A landscape: sky gradient, sun, two hill lines and grain. */
-const photo = (index: number): Uint8Array => {
+function photo(index: number): Uint8Array {
     const next = random(2026 + index)
     const hue = next()
     const skyTop: Rgb = [40 + 80 * hue, 90 + 60 * next(), 170 + 70 * next()]
@@ -77,7 +80,7 @@ const photo = (index: number): Uint8Array => {
 }
 
 /** A rounded badge with a soft, partly transparent edge and a stripe. */
-const icon = (index: number): Uint8Array => {
+function icon(index: number): Uint8Array {
     const next = random(4242 + index)
     const fill: Rgb = [60 + 180 * next(), 60 + 180 * next(), 60 + 180 * next()]
     const [width, height] = ICON_SIZE
@@ -95,13 +98,20 @@ const icon = (index: number): Uint8Array => {
     })
 }
 
-const name = (kind: 'photo' | 'icon', index: number): string =>
-    `${kind}-${String(index + 1).padStart(2, '0')}.${kind === 'photo' ? 'jpg' : 'png'}`
+function name(kind: 'photo' | 'icon', index: number): string {
+    return `${kind}-${String(index + 1).padStart(2, '0')}.${kind === 'photo' ? 'jpg' : 'png'}`
+}
 
-const files = (): string[] => [
-    ...Array.from({ length: PHOTO_COUNT }, (_, index) => name('photo', index)),
-    ...Array.from({ length: ICON_COUNT }, (_, index) => name('icon', index)),
-]
+function files(): string[] {
+    return [
+        ...Array.from({ length: PHOTO_COUNT }, (_, index) =>
+            name('photo', index),
+        ),
+        ...Array.from({ length: ICON_COUNT }, (_, index) =>
+            name('icon', index),
+        ),
+    ]
+}
 
 /**
  * Marks a complete set of images. A run killed while it writes them leaves
@@ -110,9 +120,7 @@ const files = (): string[] => [
 const COMPLETE = 'complete'
 
 /** Writes the S5 images to results/inputs/ unless they are there already. */
-const writeCatalogImages = async (
-    target: string = directory,
-): Promise<void> => {
+async function writeCatalogImages(target: string = directory): Promise<void> {
     const marker = join(target, COMPLETE)
     // Reading the marker rather than checking that it exists keeps the
     // check and the later rewrite from racing on the same path.
@@ -135,23 +143,24 @@ const writeCatalogImages = async (
     await writeFile(marker, '')
 }
 
-const readImages = async (
+async function readImages(
     target: string,
     kind: 'photo' | 'icon',
     count: number,
-): Promise<Uint8Array[]> =>
-    Promise.all(
+): Promise<Uint8Array[]> {
+    return Promise.all(
         Array.from(
             { length: count },
             async (_, index) =>
                 new Uint8Array(await readFile(join(target, name(kind, index)))),
         ),
     )
+}
 
 /** Reads the S5 images, generating them first if needed. */
-export const loadCatalogImages = async (
+export async function loadCatalogImages(
     target: string = directory,
-): Promise<CatalogImages> => {
+): Promise<CatalogImages> {
     await writeCatalogImages(target)
     const [photos, icons] = await Promise.all([
         readImages(target, 'photo', PHOTO_COUNT),
@@ -161,7 +170,9 @@ export const loadCatalogImages = async (
 }
 
 /** For tests: one generated photo and icon, without the file cache. */
-export const sampleImages = (): CatalogImages => ({
-    photos: [photo(0)],
-    icons: [icon(0)],
-})
+export function sampleImages(): CatalogImages {
+    return {
+        photos: [photo(0)],
+        icons: [icon(0)],
+    }
+}

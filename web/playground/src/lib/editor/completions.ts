@@ -16,14 +16,17 @@ import * as pdf from '@rentnerkev/pdf'
 
 const packageName = '@rentnerkev/pdf'
 
-const isClass = (value: unknown): boolean =>
-    typeof value === 'function' &&
-    /^class\b/.test(Function.prototype.toString.call(value))
+function isClass(value: unknown): boolean {
+    return (
+        typeof value === 'function' &&
+        /^class\b/.test(Function.prototype.toString.call(value))
+    )
+}
 
-const describeExport = (
+function describeExport(
     name: string,
     value: unknown,
-): Pick<Completion, 'type' | 'detail' | 'boost'> => {
+): Pick<Completion, 'type' | 'detail' | 'boost'> {
     if (isClass(value)) return { type: 'class', detail: 'class' }
     if (typeof value === 'function') {
         return /^[A-Z]/.test(name)
@@ -44,7 +47,7 @@ const anyImport = /^\s*import\b[^;]*?from\s*['"][^'"]+['"];?[^\S\n]*$/gm
 
 type SyntaxNode = ReturnType<typeof syntaxTree>['topNode']
 
-const childrenOf = (node: SyntaxNode): SyntaxNode[] => {
+function childrenOf(node: SyntaxNode): SyntaxNode[] {
     const children: SyntaxNode[] = []
     for (
         let child = node.firstChild;
@@ -57,7 +60,7 @@ const childrenOf = (node: SyntaxNode): SyntaxNode[] => {
 }
 
 /** The names a pattern such as `{ a, b: [c] }` defines. */
-const patternNames = (pattern: SyntaxNode): SyntaxNode[] => {
+function patternNames(pattern: SyntaxNode): SyntaxNode[] {
     const names: SyntaxNode[] = []
     pattern.cursor().iterate(({ name, node }) => {
         if (name === 'VariableDefinition') names.push(node)
@@ -190,7 +193,7 @@ export function addImport(
 
 const packageImport = /from\s*(['"])@rentnerkev\/pdf\1/
 
-const inPackageImport = (state: EditorState, pos: number): boolean => {
+function inPackageImport(state: EditorState, pos: number): boolean {
     for (
         let node = syntaxTree(state).resolveInner(pos, -1).parent;
         node !== null;

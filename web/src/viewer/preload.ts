@@ -4,8 +4,8 @@ import { subscribeAbort } from '../engine/abort.ts'
 import { resolveAssetBaseUrl } from '../engine/asset-base.ts'
 import { headSize } from './limits.ts'
 import { createWorker, prepareEngine } from './startup.ts'
-import type { ViewerWorker } from './Types/protocol.ts'
-import type { PreloadPdfViewerOptions } from './Types/viewer.ts'
+import type { ViewerWorker } from './Types/protocol.types.ts'
+import type { PreloadPdfViewerOptions } from './Types/viewer.types.ts'
 
 /** How long a worker and the start of a PDF wait for a viewer. */
 const keepMs = 30_000

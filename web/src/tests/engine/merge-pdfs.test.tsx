@@ -22,8 +22,8 @@ const engines: Engine[] = await Promise.all(
 const [engine] = engines as [Engine, Engine]
 
 /** A document with pages of the given widths and a field called `city`. */
-const source = (title: string, widths: readonly number[]) =>
-    engine.render(
+function source(title: string, widths: readonly number[]) {
+    return engine.render(
         <Document
             title={title}
             formFields={[
@@ -44,6 +44,7 @@ const source = (title: string, widths: readonly number[]) =>
             ))}
         </Document>,
     )
+}
 
 const [cover, report] = await Promise.all([
     source('Cover', [200]),
@@ -51,15 +52,16 @@ const [cover, report] = await Promise.all([
 ])
 
 /** Width and rotation of every page, in page order. */
-const pages = (pdf: Uint8Array): string[] =>
-    [
+function pages(pdf: Uint8Array): string[] {
+    return [
         ...pdfText(pdf).matchAll(
             /\/Type\/Page\/Parent[^/]*\/MediaBox\[0 0 (\d+)[^\]]*\](?:\/Rotate (\d+))?/g,
         ),
     ].map(([, width, rotation = '0']) => `${width} ${rotation}`)
+}
 
 /** The result of both backends, which must agree. */
-const merged = async (sources: readonly MergeSource[]): Promise<Uint8Array> => {
+async function merged(sources: readonly MergeSource[]): Promise<Uint8Array> {
     const [native, wasm] = await Promise.all(
         engines.map((each) => each.mergePdfs(sources)),
     )
@@ -68,11 +70,9 @@ const merged = async (sources: readonly MergeSource[]): Promise<Uint8Array> => {
 }
 
 /** The cover between two pages of the report, which comes as two arrays. */
-const around = (first: Uint8Array, second: Uint8Array): MergeSource[] => [
-    { pdf: first, pages: [0] },
-    cover,
-    { pdf: second, pages: [1] },
-]
+function around(first: Uint8Array, second: Uint8Array): MergeSource[] {
+    return [{ pdf: first, pages: [0] }, cover, { pdf: second, pages: [1] }]
+}
 
 describe('mergePdfs', () => {
     test('joins whole files and selections in their order', async () => {

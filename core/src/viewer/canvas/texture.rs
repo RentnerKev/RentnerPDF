@@ -8,19 +8,19 @@ mod tiling;
 
 use std::rc::Rc;
 
-use crate::interpreter::color::Color;
-use crate::interpreter::pattern::Pattern;
-use crate::interpreter::{Paint, SoftMask};
-use crate::viewer::Error;
-
-use super::blend::multiply_alpha;
-use super::ink::Ink;
-use super::{Canvas, Layer, PixelRect};
+pub(super) use mask::Coverage;
 use mask::Masks;
 use shading::{Gradient, Sampled};
 use tiling::Tile;
 
-pub(super) use mask::Coverage;
+use super::Canvas;
+use super::blend::multiply_alpha;
+use super::ink::Ink;
+use super::pixels::{Layer, PixelRect};
+use crate::interpreter::color::Color;
+use crate::interpreter::pattern::Pattern;
+use crate::interpreter::{Paint, SoftMask};
+use crate::viewer::Error;
 
 /// What the textures of a page have in common.
 #[derive(Default)]

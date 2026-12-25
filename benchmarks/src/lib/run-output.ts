@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { BenchmarkResults } from '../measure/Types/result.ts'
+import type { BenchmarkResults } from '../measure/Types/result.types.ts'
 import { markdownReport } from './report.ts'
 
 /**
@@ -9,12 +9,12 @@ import { markdownReport } from './report.ts'
  * the budget, variance and release-pair runs write their own files and must
  * not displace the last full run that `bench:report` renders.
  */
-export const writeRunOutput = async (
+export async function writeRunOutput(
     results: BenchmarkResults,
     file: string,
     out: string | undefined,
     dir: string,
-): Promise<string> => {
+): Promise<string> {
     const json = `${JSON.stringify(results, null, 2)}\n`
     const report = markdownReport(results)
     await writeFile(file, json)

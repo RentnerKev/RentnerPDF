@@ -1,10 +1,10 @@
 // The files that an invoice embeds, as the tab saves them. Their names, types
 // and contents come from an untrusted file, and the tab never opens them.
-import { safeFileName } from '../../viewer-files.ts'
+import { safeFileName } from '../PdfViewer/viewer-files.ts'
 import type {
     InvoiceAttachmentFile,
     InvoiceSavedFile,
-} from './Types/invoice-attachment.ts'
+} from './Types/invoice-attachment.types.ts'
 
 /**
  * The MIME types that EN 16931 allows for an attachment (BR-CL-24), as the
@@ -32,8 +32,9 @@ const deviceName =
     /^(?:con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³]|conin\$|conout\$)\s*(?:\.|$)/i
 
 /** Without the dots and spaces that hide a file or that Windows drops. */
-const trimmed = (name: string): string =>
-    name.replace(/^[\s.]+|(?<![\s.])[\s.]+$/g, '')
+function trimmed(name: string): string {
+    return name.replace(/^[\s.]+|(?<![\s.])[\s.]+$/g, '')
+}
 
 /**
  * The name and type to save an attachment with. The name is a single path

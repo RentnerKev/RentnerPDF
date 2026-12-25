@@ -182,11 +182,11 @@ jobs:
                   no-cache: true
 
             - name: Install from npm and render with the native engine
-              run: bun --no-env-file .github/scripts/ci/consumer-smoke.ts --public --manager npm --runtime node
+              run: bun --no-env-file tests/e2e/scripts/consumer-smoke.ts --public --manager npm --runtime node
 
             - name: Install from npm and render with WebAssembly
               if: runner.os == 'Linux'
-              run: bun --no-env-file .github/scripts/ci/consumer-smoke.ts --public --wasm --manager npm --runtime node
+              run: bun --no-env-file tests/e2e/scripts/consumer-smoke.ts --public --wasm --manager npm --runtime node
 
     release-signature:
         name: Attach verified npm signatures to the GitHub Release

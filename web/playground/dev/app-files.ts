@@ -7,12 +7,12 @@ import type {
     AppFileBuild,
     AppFileError,
     AppFileSummary,
-} from '../src/lib/dev/Types/dev-server.ts'
+} from '../src/lib/dev/Types/dev-server.types.ts'
 import type {
     AppFiles,
     AppFilesOptions,
     BuildMessageLike,
-} from '../../../scripts/playground/Types/playground.ts'
+} from '../../../scripts/playground/Types/playground.types.ts'
 
 // The preview of an application's own document files
 // (`bun run playground:dev -- --file <path>`). Each file is bundled for the
@@ -35,11 +35,12 @@ function appRoot(file: string): string {
     }
 }
 
-const labelOf = (root: string, file: string): string =>
-    relative(root, file).replaceAll('\\', '/')
+function labelOf(root: string, file: string): string {
+    return relative(root, file).replaceAll('\\', '/')
+}
 
 /** TypeScript for `.ts`/`.tsx`; JSX for `.tsx`, `.jsx` and plain JavaScript. */
-const transformsFor = (file: string): Transform[] => {
+function transformsFor(file: string): Transform[] {
     const extension = extname(file)
     const typescript = /^\.[cm]?tsx?$/.test(extension)
     const jsx = extension.endsWith('x') || !typescript
@@ -49,7 +50,7 @@ const transformsFor = (file: string): Transform[] => {
     ]
 }
 
-const loaderFor = (file: string): 'ts' | 'tsx' | 'js' | 'jsx' => {
+function loaderFor(file: string): 'ts' | 'tsx' | 'js' | 'jsx' {
     const extension = extname(file).replace(/^\.[cm]?/, '')
     return extension === 'ts' || extension === 'tsx' || extension === 'jsx'
         ? extension
@@ -57,7 +58,7 @@ const loaderFor = (file: string): 'ts' | 'tsx' | 'js' | 'jsx' => {
 }
 
 /** Sucrase's `loc` (lines and columns from 1) of a syntax error. */
-const locOf = (error: unknown): { line?: number; column?: number } => {
+function locOf(error: unknown): { line?: number; column?: number } {
     const loc: unknown =
         typeof error === 'object' && error !== null
             ? Reflect.get(error, 'loc')
@@ -140,11 +141,11 @@ function plugin(
 }
 
 /** A failed build's messages, located in the app's files. */
-const buildErrors = (
+function buildErrors(
     root: string,
     logs: readonly BuildMessageLike[],
-): AppFileError[] =>
-    logs.map(({ message, position }) => ({
+): AppFileError[] {
+    return logs.map(({ message, position }) => ({
         message: typeof message === 'string' ? message : String(message),
         ...(typeof position?.file === 'string' && position.file !== ''
             ? { file: labelOf(root, position.file) }
@@ -156,6 +157,7 @@ const buildErrors = (
             ? { column: position.column }
             : {}),
     }))
+}
 
 async function bundle(entry: Entry): Promise<Built> {
     const { summary, path, root } = entry
@@ -263,7 +265,7 @@ export function createAppFiles({
         }),
     )
 
-    const watchSources = (entry: Entry): void => {
+    function watchSources(entry: Entry): void {
         const dirs = new Set(
             [entry.path, ...entry.sources.values()].map((path) =>
                 dirname(path),
@@ -289,7 +291,7 @@ export function createAppFiles({
         }
     }
 
-    const rebuild = (entry: Entry): Promise<Built> => {
+    function rebuild(entry: Entry): Promise<Built> {
         entry.summary.version += 1
         const { version } = entry.summary
         const latest = bundle(entry).then((built) => {
@@ -303,7 +305,7 @@ export function createAppFiles({
         return latest
     }
 
-    const run = async (entry: Entry): Promise<void> => {
+    async function run(entry: Entry): Promise<void> {
         if (entry.building) {
             entry.pending = true
             return
@@ -326,10 +328,11 @@ export function createAppFiles({
         entry.timer = setTimeout(() => void run(entry), delayMs)
     }
 
-    const latest = (entry: Entry): Promise<Built> =>
-        entry.latest ?? rebuild(entry)
+    function latestBuild(entry: Entry): Promise<Built> {
+        return entry.latest ?? rebuild(entry)
+    }
 
-    for (const entry of entries.values()) void latest(entry)
+    for (const entry of entries.values()) void latestBuild(entry)
 
     return {
         list: (): AppFileSummary[] =>
@@ -340,12 +343,15 @@ export function createAppFiles({
             })),
         build: async (id) => {
             const entry = entries.get(id)
-            return entry === undefined ? undefined : (await latest(entry)).build
+            return entry === undefined
+                ? undefined
+                : (await latestBuild(entry)).build
         },
         artifact: async (id, version, name) => {
             const entry = entries.get(id)
             if (entry === undefined) return undefined
-            const built = await (entry.builds.get(version) ?? latest(entry))
+            const built = await (entry.builds.get(version) ??
+                latestBuild(entry))
             return built.build.version === version
                 ? built.artifacts.get(name)
                 : undefined
@@ -353,7 +359,7 @@ export function createAppFiles({
         sourcePath: async (id, file) => {
             const entry = entries.get(id)
             if (entry === undefined) return undefined
-            return (await latest(entry)).sources.get(file)
+            return (await latestBuild(entry)).sources.get(file)
         },
         close: () => {
             for (const entry of entries.values()) {

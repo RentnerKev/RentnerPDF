@@ -6,20 +6,23 @@ import type {
     AttachmentSource,
     ImageSource,
     SvgSource,
-} from '../ir/Types/input.ts'
+} from '../ir/Types/input.types.ts'
 import { utf8Encoder } from './bytes.ts'
 
 /** Whether `value` is file bytes: a `Uint8Array` (or `Buffer`) or an `ArrayBuffer`. */
-export const isImageSource = (value: unknown): value is ImageSource =>
-    value instanceof Uint8Array || value instanceof ArrayBuffer
+export function isImageSource(value: unknown): value is ImageSource {
+    return value instanceof Uint8Array || value instanceof ArrayBuffer
+}
 
 /** Whether `value` is an attachment's content: bytes or a string. */
-export const isAttachmentSource = (value: unknown): value is AttachmentSource =>
-    typeof value === 'string' || isImageSource(value)
+export function isAttachmentSource(value: unknown): value is AttachmentSource {
+    return typeof value === 'string' || isImageSource(value)
+}
 
 /** Whether `value` is SVG markup (a string) or the bytes of an SVG file. */
-export const isSvgSource = (value: unknown): value is SvgSource =>
-    typeof value === 'string' || isImageSource(value)
+export function isSvgSource(value: unknown): value is SvgSource {
+    return typeof value === 'string' || isImageSource(value)
+}
 
 /** The messages for an invalid `src`, shared by the IR encoder and the React path. */
 export const sourceMessages = {

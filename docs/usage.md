@@ -483,10 +483,11 @@ The native engine reports on the event loop while it renders on its threads. The
 import type { RenderProgress } from '@rentnerkev/pdf'
 
 // "45 %" or "Page 4 of 134" while a long report renders.
-const progressLabel = ({ stage, page, pages, fraction }: RenderProgress) =>
-    stage === 'write' && pages !== undefined
+function progressLabel({ stage, page, pages, fraction }: RenderProgress) {
+    return stage === 'write' && pages !== undefined
         ? `Page ${page} of ${pages}`
         : `${Math.round(fraction * 100)} %`
+}
 
 let shown = ''
 const report = await engine.render(letter, {
@@ -577,10 +578,11 @@ for await (const result of engine.renderMany(
 
 ```tsx
 // The PDF as a stream of chunks, for example as a response body.
-export const download = (): Response =>
-    new Response(engine.renderToStream(letter), {
+export function download(): Response {
+    return new Response(engine.renderToStream(letter), {
         headers: { 'content-type': 'application/pdf' },
     })
+}
 ```
 
 ### Fonts later, and closing
@@ -1937,16 +1939,17 @@ They are promoted to stable APIs in a minor release once the browser check in CI
 <!-- snippet: web/src/tests/docs/usage/preview/live-preview.tsx#live -->
 
 ```tsx
-import { PdfPreview, type PreviewRender } from '@rentnerkev/pdf/react'
+import { PdfPreview, type PreviewRenderOptions } from '@rentnerkev/pdf/react'
 import type { Draft } from './invoice-document.ts'
 
-const fetchPreview: PreviewRender<Draft> = (draft, { request, signal }) =>
-    fetch('/api/invoice-preview', {
+function fetchPreview(draft: Draft, { request, signal }: PreviewRenderOptions) {
+    return fetch('/api/invoice-preview', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ draft, request }),
         signal,
     })
+}
 
 // `input` is the data of the document. The pages follow every change of it.
 export function InvoiceEditorPreview({
@@ -2004,8 +2007,12 @@ To render in the browser, use the worker engine of the [next section](#pdf-files
 import { invoiceDocument } from './invoice-document.ts'
 import { pdfEngine } from './preview.tsx'
 
-export const renderInWorker: PreviewRender<Draft> = async (draft, options) =>
-    (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
+export async function renderInWorker(
+    draft: Draft,
+    options: PreviewRenderOptions,
+) {
+    return (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
+}
 ```
 
 - **Updates:** a change of `input` renders at once, without a delay. Up to three requests to a server overlap, a local engine gets one at a time, and the newest input always wins. The current pages stay visible until the next ones are drawn. After an error they stay too, and `onError` reports it; after three errors in a row, the next try waits until the input has not changed for a second.
@@ -2063,7 +2070,9 @@ The first PDF needs the code of the viewer, its worker and the WebAssembly engin
 import { preloadPdfViewer } from '@rentnerkev/pdf/viewer'
 
 export function InvoiceLink({ number }: { number: string }) {
-    const preload = () => preloadPdfViewer(`/files/${number}.pdf`)
+    function preload() {
+        preloadPdfViewer(`/files/${number}.pdf`)
+    }
     return (
         <a
             href={`/invoices/${number}`}
@@ -2561,12 +2570,13 @@ import { invoiceDocument, type Draft } from './invoice-document.ts'
 // One worker engine per page, created on first use, so server rendering
 // never creates a worker.
 let engine: Promise<WorkerEngine> | undefined
-export const pdfEngine = (): Promise<WorkerEngine> =>
-    (engine ??= createWorkerEngine({
+export function pdfEngine(): Promise<WorkerEngine> {
+    return (engine ??= createWorkerEngine({
         worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
             type: 'module',
         }),
     }))
+}
 
 // The browser's PDF viewer in an <iframe>; it renders again once the draft
 // has stayed unchanged for 200 ms and keeps the previous PDF meanwhile.
@@ -2608,7 +2618,7 @@ The worker and `createEngine({ backend: 'wasm' })` in a browser need the WebAsse
 1. Copy `dist/wasm/pkg/` and `dist/fonts/` of the installed `@rentnerkev/pdf` into the app's static files and keep both folder names, for example to `public/rentnerpdf/wasm/pkg/` and `public/rentnerpdf/fonts/` in a Vite app. Copy them in a build step, so they always match the installed version.
 2. Pass the directory to the engine: `createWorkerEngine({ worker, assetBaseUrl: '/rentnerpdf/' })` or `createEngine({ backend: 'wasm', assetBaseUrl: '/rentnerpdf/' })`. A relative URL resolves against the page; the worker engine resolves it on the page and hands the absolute URL to the worker. A query on the URL, such as the token of a signed CDN URL, is added to every file the engine loads from there.
 
-In a Vite app, a small plugin can emit both folders into the build, as the [browser check's fixture](../.github/fixtures/vite-preview/vite.config.ts) does.
+In a Vite app, a small plugin can emit both folders into the build, as the [browser check's fixture](../tests/e2e/fixtures/vite-preview/vite.config.ts) does.
 
 `wasmModule` takes the `.wasm` file from elsewhere, for example from `@rentnerkev/pdf/wasm-binary` as an asset URL (`import wasmUrl from '@rentnerkev/pdf/wasm-binary?url'` in Vite), and `fonts` with `defaultFont: false` replaces the default fonts; the glue still loads from `wasm/pkg/` under `assetBaseUrl`. The worker engine resolves a relative `wasmModule` URL against the page, like `assetBaseUrl`. Without `assetBaseUrl`, the engine looks next to its bundled code: the glue in `./pkg/` and the fonts in `../fonts/`, relative to the chunk that holds the loader, as the [playground build](../scripts/playground/build.ts) lays them out. Only the first WebAssembly engine of a page or worker loads the engine, with its `assetBaseUrl` and `wasmModule`.
 

@@ -8,7 +8,7 @@ import {
     isPackageIdentity,
     isReleaseEvent,
     isReleaseMetadata,
-} from './releaseValidation.ts'
+} from './release-validation.ts'
 import {
     containsControlCharacters,
     api,

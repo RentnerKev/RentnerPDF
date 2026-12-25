@@ -184,5 +184,6 @@ const de: typeof en = {
 /** The labels of the invoice components and of `renderXmlInvoice()`. */
 export type InvoiceLabels = typeof en
 
-export const invoiceLabels = (locale: string): InvoiceLabels =>
-    locale === 'de' || locale.startsWith('de-') ? de : en
+export function invoiceLabels(locale: string): InvoiceLabels {
+    return locale === 'de' || locale.startsWith('de-') ? de : en
+}

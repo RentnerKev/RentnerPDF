@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from 'bun:test'
-import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.ts'
+import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.types.ts'
 import {
     createDocument,
     invoiceReader,
@@ -12,16 +12,18 @@ import type {
     PdfPageBitmap,
     PdfPageKind,
     ViewerFileRequest,
-} from '../../viewer/Types/protocol.ts'
+} from '../../viewer/Types/protocol.types.ts'
 import { openPdf, type PdfPageFrame } from '../../viewer.ts'
 
 const sizes = new Float64Array([100, 200, 300, 400, 500, 600])
 const invoiceWasm = new URL('https://example.test/rentnerpdf_invoice.wasm')
-const frame = (value: number): PdfPageFrame => ({
-    width: 1,
-    height: 1,
-    rgba: new Uint8ClampedArray([value, 0, 0, 255]),
-})
+function frame(value: number): PdfPageFrame {
+    return {
+        width: 1,
+        height: 1,
+        rgba: new Uint8ClampedArray([value, 0, 0, 255]),
+    }
+}
 
 function fixture(cacheBytes = 8) {
     const render = mock(

@@ -3,8 +3,8 @@ import {
     type RenderResult,
     type RenderWarning,
 } from '@rentnerkev/pdf'
-import type { AppFileError } from '../dev/Types/dev-server.ts'
-import type { TranspileError } from '../transpile/Types/transpile.ts'
+import type { AppFileError } from '../dev/Types/dev-server.types.ts'
+import type { TranspileError } from '../transpile/Types/transpile.types.ts'
 import {
     componentStackLocation,
     sourceLocation,
@@ -15,17 +15,18 @@ import type {
     ErrorProblem,
     Problem,
     ProblemLocation,
-} from './Types/problems.ts'
+} from './Types/problems.types.ts'
 
-const withLocation = (location: ProblemLocation | undefined) =>
-    location === undefined ? {} : { location }
+function withLocation(location: ProblemLocation | undefined) {
+    return location === undefined ? {} : { location }
+}
 
 /** A transpiler or bundler error, located in its own file or in `file`. */
-const compileProblem = (
+function compileProblem(
     kind: 'syntax' | 'build',
     error: TranspileError | AppFileError,
     file: string,
-): Problem => {
+): Problem {
     const { message, line, column } = error
     const errorFile = 'file' in error ? error.file : undefined
     return {
@@ -44,18 +45,22 @@ const compileProblem = (
 }
 
 /** The transpiler's syntax errors in `file` as problems. */
-export const syntaxProblems = (
+export function syntaxProblems(
     errors: readonly TranspileError[],
     file: string,
-): Problem[] => errors.map((error) => compileProblem('syntax', error, file))
+): Problem[] {
+    return errors.map((error) => compileProblem('syntax', error, file))
+}
 
 /** An app file's build errors as problems; `file` is the app file's label. */
-export const buildProblems = (
+export function buildProblems(
     errors: readonly AppFileError[],
     file: string,
-): Problem[] => errors.map((error) => compileProblem('build', error, file))
+): Problem[] {
+    return errors.map((error) => compileProblem('build', error, file))
+}
 
-const componentStackOf = (error: Error): string | undefined => {
+function componentStackOf(error: Error): string | undefined {
     const stack: unknown = (error as { componentStack?: unknown })
         .componentStack
     return typeof stack === 'string' && stack.trim() !== '' ? stack : undefined
@@ -93,31 +98,35 @@ export function errorProblem(
     }
 }
 
-const warningProblem = (warning: RenderWarning): Problem => ({
-    kind: 'warning',
-    code: warning.code,
-    message: warning.message,
-    ...(warning.path === undefined ? {} : { path: warning.path }),
-    ...(warning.className === undefined
-        ? {}
-        : { className: warning.className }),
-    ...(warning.suggestion === undefined
-        ? {}
-        : { suggestion: warning.suggestion }),
-    ...withLocation(sourceLocation(warning.source)),
-})
+function warningProblem(warning: RenderWarning): Problem {
+    return {
+        kind: 'warning',
+        code: warning.code,
+        message: warning.message,
+        ...(warning.path === undefined ? {} : { path: warning.path }),
+        ...(warning.className === undefined
+            ? {}
+            : { className: warning.className }),
+        ...(warning.suggestion === undefined
+            ? {}
+            : { suggestion: warning.suggestion }),
+        ...withLocation(sourceLocation(warning.source)),
+    }
+}
 
 /** Render warnings, then wrap diagnostics. */
-export const resultProblems = (
+export function resultProblems(
     result: Pick<RenderResult, 'warnings' | 'diagnostics'>,
-): Problem[] => [
-    ...result.warnings.map(warningProblem),
-    ...result.diagnostics.map((diagnostic): Problem => ({
-        kind: 'diagnostic',
-        reason: diagnostic.reason,
-        message: diagnostic.message,
-        path: diagnostic.path,
-        pageIndex: diagnostic.pageIndex,
-        ...withLocation(sourceLocation(diagnostic.source)),
-    })),
-]
+): Problem[] {
+    return [
+        ...result.warnings.map(warningProblem),
+        ...result.diagnostics.map((diagnostic): Problem => ({
+            kind: 'diagnostic',
+            reason: diagnostic.reason,
+            message: diagnostic.message,
+            path: diagnostic.path,
+            pageIndex: diagnostic.pageIndex,
+            ...withLocation(sourceLocation(diagnostic.source)),
+        })),
+    ]
+}

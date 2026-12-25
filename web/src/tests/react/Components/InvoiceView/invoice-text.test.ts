@@ -3,7 +3,7 @@ import type {
     XmlInvoiceAmount,
     XmlInvoiceQuantity,
     XmlInvoiceValue,
-} from '../../../../invoice/Types/xml-invoice.ts'
+} from '../../../../invoice/Types/xml-invoice.types.ts'
 import { documentTypes } from '../../../../react/Components/InvoiceView/invoice-codes.ts'
 import {
     accountText,
@@ -18,31 +18,37 @@ import {
     quantityText,
     rateText,
 } from '../../../../react/Components/InvoiceView/invoice-text.ts'
-import type { InvoiceText } from '../../../../react/Components/InvoiceView/Types/invoice-view.ts'
-import { viewerGerman } from '../../../../react/viewer-german.ts'
-import { viewerText } from '../../../../react/viewer-text.ts'
+import type { InvoiceText } from '../../../../react/Components/InvoiceView/Types/invoice-view.types.ts'
+import { viewerGerman } from '../../../../react/Components/PdfViewer/viewer-german.ts'
+import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 
 const english = viewerText()
 const german = viewerText(viewerGerman)
 
 /** A value of the XML; `text` is its character data, `value` the trimmed one. */
-const value = (text: string, normalized = text.trim()): XmlInvoiceValue => ({
-    value: normalized,
-    text,
-    line: 1,
-    column: 1,
-    path: '/x[1]',
-})
+function value(text: string, normalized = text.trim()): XmlInvoiceValue {
+    return {
+        value: normalized,
+        text,
+        line: 1,
+        column: 1,
+        path: '/x[1]',
+    }
+}
 
-const amount = (text: string, currency?: string): XmlInvoiceAmount => ({
-    ...value(text),
-    currency: currency === undefined ? undefined : value(currency),
-})
+function amount(text: string, currency?: string): XmlInvoiceAmount {
+    return {
+        ...value(text),
+        currency: currency === undefined ? undefined : value(currency),
+    }
+}
 
-const quantity = (text: string, unit?: string): XmlInvoiceQuantity => ({
-    ...value(text),
-    unitCode: unit === undefined ? undefined : value(unit),
-})
+function quantity(text: string, unit?: string): XmlInvoiceQuantity {
+    return {
+        ...value(text),
+        unitCode: unit === undefined ? undefined : value(unit),
+    }
+}
 
 describe('amounts', () => {
     test('take their own currency or the one of the invoice', () => {
@@ -99,8 +105,8 @@ test('dates of the calendar are formatted, others kept', () => {
     expect(dateText(english, value('2026-02-30'))?.shown).toBe('2026-02-30')
     // CII format 610 is a month.
     expect(dateText(english, value('202612'))?.shown).toBe('202612')
-    const period = (start?: string, end?: string) =>
-        periodText(english, {
+    function period(start?: string, end?: string) {
+        return periodText(english, {
             line: 1,
             column: 1,
             path: '/p[1]',
@@ -113,6 +119,7 @@ test('dates of the calendar are formatted, others kept', () => {
                     ? undefined
                     : { ...value(end), format: undefined },
         })
+    }
     expect(period('2026-11-01', '2026-11-30')).toEqual({
         shown: 'Nov 1, 2026 – Nov 30, 2026',
         original: '2026-11-01 – 2026-11-30',
@@ -173,10 +180,13 @@ test('values keep their original text without surrounding space', () => {
     expect(plainText(value(''))).toBeUndefined()
 })
 
-const shown = (text: InvoiceText | undefined) => text?.shown
+function shown(text: InvoiceText | undefined) {
+    return text?.shown
+}
 
-const units = (text: string, unit: string) =>
-    shown(quantityText(german, quantity(text, unit)))
+function units(text: string, unit: string) {
+    return shown(quantityText(german, quantity(text, unit)))
+}
 
 describe('German formats', () => {
     test('write amounts, rates and quantities with a comma', () => {
@@ -223,8 +233,9 @@ describe('German formats', () => {
             ...viewerGerman,
             units: { ...viewerGerman.units, HUR: 'Std.' },
         })
-        const hours = (text: string) =>
-            shown(quantityText(own, quantity(text, 'HUR')))
+        function hours(text: string) {
+            return shown(quantityText(own, quantity(text, 'HUR')))
+        }
         expect(['1', '-1', '1.5', '8'].map(hours)).toEqual([
             '1 Std. (HUR)',
             '-1 Std. (HUR)',
@@ -250,10 +261,11 @@ describe('German formats', () => {
                 DAY: { one: 'dzień', other: 'dni' },
             },
         })
-        const names = (unit: string) =>
-            ['1', '3', '5', '1.5'].map((text) =>
+        function names(unit: string) {
+            return ['1', '3', '5', '1.5'].map((text) =>
                 shown(quantityText(polish, quantity(text, unit))),
             )
+        }
         expect(names('HUR')).toEqual([
             '1 godzina (HUR)',
             '3 godziny (HUR)',
@@ -280,9 +292,11 @@ describe('German formats', () => {
             shown: '24.12.2026',
             original: '20261224',
         })
-        const date = (text: string) => ({ ...value(text), format: undefined })
-        const period = (start?: string, end?: string) =>
-            shown(
+        function date(text: string) {
+            return { ...value(text), format: undefined }
+        }
+        function period(start?: string, end?: string) {
+            return shown(
                 periodText(german, {
                     line: 1,
                     column: 1,
@@ -291,6 +305,7 @@ describe('German formats', () => {
                     end: end === undefined ? undefined : date(end),
                 }),
             )
+        }
         expect(period('2026-11-01', '2026-11-30')).toBe(
             '01.11.2026 – 30.11.2026',
         )

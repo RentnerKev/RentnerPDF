@@ -1,7 +1,7 @@
 import { realpathSync, statSync } from 'node:fs'
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { Server } from 'bun'
-import type { AppFiles, ServeOptions } from './Types/playground.ts'
+import type { AppFiles, ServeOptions } from './Types/playground.types.ts'
 
 const hostname = '127.0.0.1'
 const localHostHeader = /^(127\.0\.0\.1|localhost)(:[0-9]+)?$/i
@@ -13,12 +13,15 @@ const sourceTypes: Readonly<Record<string, string>> = {
 
 const noStore = { 'cache-control': 'no-store' }
 
-const json = (body: unknown, status = 200): Response =>
-    Response.json(body, { status, headers: noStore })
+function json(body: unknown, status = 200): Response {
+    return Response.json(body, { status, headers: noStore })
+}
 
-const notFound = (): Response => new Response('Not found', { status: 404 })
+function notFound(): Response {
+    return new Response('Not found', { status: 404 })
+}
 
-const within = (dir: string, file: string): boolean => {
+function within(dir: string, file: string): boolean {
     const path = relative(dir, file)
     return (
         path !== '' &&
@@ -69,7 +72,7 @@ function isLocalHost(request: Request, port: number): boolean {
  * from other sites (`Sec-Fetch-Site`), which could otherwise load the app
  * files as classic scripts or open the event stream.
  */
-const fromOwnPage = (request: Request): boolean => {
+function fromOwnPage(request: Request): boolean {
     const site = request.headers.get('sec-fetch-site')
     return site === null || site === 'same-origin' || site === 'none'
 }

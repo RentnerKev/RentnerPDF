@@ -38,7 +38,9 @@ function propertyMap(
         indexBytes.byteOffset,
         indexBytes.byteLength,
     )
-    const entry = (offset: number) => index.getUint16(offset * 2, true)
+    function entry(offset: number) {
+        return index.getUint16(offset * 2, true)
+    }
 
     return (code: number): number => {
         if (code < 0x1000) return dataAt(data, entry(code >> 6) + (code & 63))

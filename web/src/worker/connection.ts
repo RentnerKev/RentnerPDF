@@ -9,25 +9,26 @@ import {
     fromWorkerError,
     isWorkerResponse,
 } from './protocol.ts'
-import type { BackendProgress } from '../engine/Types/backend.ts'
+import type { BackendProgress } from '../engine/Types/backend.types.ts'
 import type {
     PendingRequest,
     WorkerConnection,
     WorkerRequestFactory,
-} from './Types/connection.ts'
-import type { WorkerReply } from './Types/protocol.ts'
+} from './Types/connection.types.ts'
+import type { WorkerReply } from './Types/protocol.types.ts'
 import type {
     RenderWorkerEvent,
     RenderWorkerPort,
-} from './Types/worker-engine.ts'
+} from './Types/worker-engine.types.ts'
 
-const failureMessage = (event: RenderWorkerEvent): string =>
-    typeof event.message === 'string' && event.message !== ''
+function failureMessage(event: RenderWorkerEvent): string {
+    return typeof event.message === 'string' && event.message !== ''
         ? `the render worker failed: ${event.message}`
         : 'the render worker failed, or a message could not be read'
+}
 
 /** Runs `outcome` for a request that has not settled yet. */
-const settle = (request: PendingRequest, outcome: () => void): void => {
+function settle(request: PendingRequest, outcome: () => void): void {
     if (request.settled) return
     request.settled = true
     request.cleanup()
@@ -41,7 +42,7 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
     let closed: { readonly reason: unknown } | undefined
     let nextId = 1
 
-    const post = (): void => {
+    function post(): void {
         while (active === undefined) {
             if (closed !== undefined) return
             const request = waiting.shift()
@@ -63,7 +64,7 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
         }
     }
 
-    const onMessage = (event: RenderWorkerEvent): void => {
+    function onMessage(event: RenderWorkerEvent): void {
         const { data } = event
         if (!isWorkerResponse(data) || data.id !== active?.id) return
         if (data.type === 'progress') {
@@ -88,7 +89,7 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
         }
     }
 
-    const close = (reason: unknown): void => {
+    function close(reason: unknown): void {
         if (closed !== undefined) return
         closed = { reason }
         port.removeEventListener('message', onMessage)
@@ -106,7 +107,7 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
     // sends a message that cannot be read leaves its requests unanswered.
     // The engine reports the error through its requests, so the browser
     // need not report it on the page as well (Firefox does by default).
-    const onFailure = (event: RenderWorkerEvent): void => {
+    function onFailure(event: RenderWorkerEvent): void {
         event.preventDefault?.()
         close(new Error(failureMessage(event)))
     }
@@ -116,12 +117,12 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
     port.addEventListener('error', onFailure)
     port.start?.()
 
-    const request = (
+    function enqueue(
         build: WorkerRequestFactory,
         signal?: AbortSignal,
         progress?: BackendProgress,
-    ): Promise<WorkerReply> =>
-        new Promise<WorkerReply>((resolve, reject) => {
+    ): Promise<WorkerReply> {
+        return new Promise<WorkerReply>((resolve, reject) => {
             if (closed !== undefined) {
                 reject(closed.reason)
                 return
@@ -130,7 +131,7 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
                 reject(abortedError(signal.reason))
                 return
             }
-            const onAbort = (): void => {
+            function onAbort(): void {
                 const index = waiting.indexOf(pending)
                 if (index !== -1) waiting.splice(index, 1)
                 settle(pending, () => reject(abortedError(signal?.reason)))
@@ -148,6 +149,7 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
             waiting.push(pending)
             post()
         })
+    }
 
-    return { request, close }
+    return { request: enqueue, close }
 }

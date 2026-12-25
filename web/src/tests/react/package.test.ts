@@ -9,12 +9,13 @@ import packageJson from '../../../../package.json' with { type: 'json' }
 
 const source = fileURLToPath(new URL('../../', import.meta.url))
 
-const sourceFiles = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+function sourceFiles(dir: string): string[] {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
         const path = join(dir, entry.name)
         if (entry.isDirectory()) return sourceFiles(path)
         return /\.tsx?$/.test(entry.name) ? [path] : []
     })
+}
 
 describe('package', () => {
     test('exports the React entry with its types', () => {

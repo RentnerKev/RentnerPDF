@@ -4,12 +4,13 @@
 import { RentnerPdfError } from './errors.ts'
 
 /** The `ABORTED` error for an abort `reason`; an `ABORTED` reason is kept. */
-export const abortedError = (reason: unknown): RentnerPdfError =>
-    reason instanceof RentnerPdfError && reason.code === 'ABORTED'
+export function abortedError(reason: unknown): RentnerPdfError {
+    return reason instanceof RentnerPdfError && reason.code === 'ABORTED'
         ? reason
         : new RentnerPdfError('ABORTED', 'the render was aborted', undefined, {
               cause: reason,
           })
+}
 
 /** Throws the `ABORTED` error when `signal` has aborted. */
 export function throwIfAborted(signal: AbortSignal | undefined): void {
@@ -74,7 +75,7 @@ export function deadline(
 ): Deadline | undefined {
     if (signal === undefined && timeoutMs === undefined) return undefined
     const controller = new AbortController()
-    const abort = (reason: unknown): void => {
+    function abort(reason: unknown): void {
         if (!controller.signal.aborted) controller.abort(reason)
     }
     const cleanup =
@@ -85,7 +86,7 @@ export function deadline(
     // setTimeout waits no longer than maxDelayMs: Node and Bun run a longer
     // delay after 1 ms, browsers wrap it around. So longer timeouts wait in
     // steps.
-    const wait = (remainingMs: number): void => {
+    function wait(remainingMs: number): void {
         timer = setTimeout(
             () => {
                 if (remainingMs > maxDelayMs) {

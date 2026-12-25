@@ -3,14 +3,16 @@
 //! shared by every render.
 
 mod fonts;
+mod input;
+mod options;
 
 use std::borrow::Cow;
-use std::num::NonZeroUsize;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 pub use fonts::FontSet;
+pub use input::{InputFormat, RenderInput, RenderOutput};
+pub use options::{CacheOptions, EngineOptions, EngineStats, Threads};
 
 use crate::assets::{self, AssetCache};
 use crate::buffers::Buffers;
@@ -18,7 +20,6 @@ use crate::cancel::CancelToken;
 use crate::decode::decode;
 #[cfg(not(rentnerpdf_layout_viewer))]
 use crate::decode::decode_markup;
-use crate::diagnostic::{ImageDiagnostic, WrapDiagnostic};
 use crate::error::{Error, ErrorCode};
 use crate::ir::DataChannel;
 use crate::layout::{Prepared, Purpose, prepare};
@@ -27,11 +28,11 @@ use crate::output::{WriteDocInfo, write};
 use crate::parallel::Parallel;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::parallel::WorkPool;
-use crate::progress::{Progress, ProgressSink, RenderStage};
-use crate::style::{StyleSystem, ThemeOptions, style_document};
+use crate::progress::{Progress, RenderStage};
+use crate::style::{StyleSystem, style_document};
 use crate::text::{
-    DEFAULT_MAX_RUNS, FaceInfo, FontFallbackRule, FontOrigin, FontRegistry, Paragraph,
-    ParagraphStyle, RunCache, TextContext, Typesetter,
+    FaceInfo, FontOrigin, FontRegistry, Paragraph, ParagraphStyle, RunCache, TextContext,
+    Typesetter,
 };
 use crate::warning::Warning;
 #[cfg(not(target_arch = "wasm32"))]
@@ -39,298 +40,6 @@ use crate::workers::Workers;
 
 /// Gives every engine an id, so a [`FontSet`] cannot reach another engine.
 static NEXT_ENGINE: AtomicU64 = AtomicU64::new(1);
-
-/// Options for [`Engine::new`].
-#[derive(Debug, Clone, Default)]
-pub struct EngineOptions {
-    /// TrueType or OpenType font files. The first one's family is the default
-    /// family; every font serves as fallback for characters other fonts lack.
-    pub fonts: Vec<Vec<u8>>,
-    /// Fonts for families that `fonts` does not define, such as the Noto Sans
-    /// family bundled with the npm package (D-21). Their first family is the
-    /// default family when `fonts` is empty.
-    pub default_fonts: Vec<Vec<u8>>,
-    /// Registered fallback families by script and language. The explicit
-    /// `font-family` stack comes first, then matching rules (most specific
-    /// language first), then the implicit default and registration order.
-    pub font_fallback: Vec<FontFallbackRule>,
-    pub limits: Limits,
-    /// Turns the warnings `UNKNOWN_CLASS`, `INVALID_VALUE` and
-    /// `UNSUPPORTED_CLASS` into [`ErrorCode::UnsupportedClass`](crate::ErrorCode::UnsupportedClass)
-    /// errors, and in tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`
-    /// into [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument)
-    /// errors; `IGNORED_VARIANT` and `NO_EFFECT` stay warnings.
-    pub strict: bool,
-    pub cache: CacheOptions,
-    /// The app theme on top of the built-in Tailwind theme (D-22). Problems
-    /// in it never fail [`Engine::new`]; they are [`Engine::theme_warnings`].
-    pub theme: ThemeOptions,
-    /// Threads of a native engine; WebAssembly renders on the calling
-    /// thread.
-    pub threads: Threads,
-}
-
-/// How many threads a native engine uses: at most this many renders run at
-/// the same time on [`Engine::spawn`], and each render hands independent
-/// work (shaping the paragraphs of a document) to a pool of this size. The
-/// output is the same for every thread count.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Threads {
-    /// One per available core ([`std::thread::available_parallelism`]).
-    #[default]
-    Auto,
-    Count(NonZeroUsize),
-}
-
-impl Threads {
-    /// The thread count; always 1 on WebAssembly.
-    #[must_use]
-    pub fn resolve(self) -> usize {
-        if cfg!(target_arch = "wasm32") {
-            return 1;
-        }
-        match self {
-            Self::Auto => std::thread::available_parallelism().map_or(1, NonZeroUsize::get),
-            Self::Count(count) => count.get(),
-        }
-    }
-}
-
-/// Sizes of the engine-scoped caches. They never change the output: a
-/// render with a cold, a warm or a disabled cache produces the same bytes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CacheOptions {
-    /// Approximate memory for decoded images by content (D-11), so repeated
-    /// renders and repeated assets reuse them; least recently used images
-    /// go first. `0` disables the cache. Default: 64 MiB.
-    pub max_image_bytes: usize,
-    /// Shaped runs of text (up to 256 bytes each: labels, table cells,
-    /// short lines), found by font, script, language, features and text, so
-    /// a repeated text is shaped once per engine; runs not used for a while
-    /// go first. `0` disables the cache. Default: 16,384 runs (about 4 MiB
-    /// for runs of 20 characters).
-    pub max_shaped_runs: usize,
-}
-
-impl Default for CacheOptions {
-    fn default() -> Self {
-        Self {
-            max_image_bytes: assets::DEFAULT_MAX_BYTES,
-            max_shaped_runs: DEFAULT_MAX_RUNS,
-        }
-    }
-}
-
-/// What [`Engine::stats`] reports.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct EngineStats {
-    /// Runs in the shaped-run cache.
-    pub shaped_runs: usize,
-    /// Runs found in the cache since the engine was created.
-    pub shaped_run_hits: u64,
-    /// Cacheable runs that had to be shaped.
-    pub shaped_run_misses: u64,
-    /// Approximate memory of the cached images, SVGs and letterhead PDFs.
-    pub image_cache_bytes: usize,
-    /// Renders running right now, on any thread.
-    pub renders_active: usize,
-    /// Jobs of [`Engine::spawn`] waiting for a render thread.
-    pub renders_queued: usize,
-}
-
-/// What [`Engine::render`] renders: UTF-8 IR JSON or the React path's
-/// [markup](crate::markup), and the asset buffers its nodes reference by
-/// index (image nodes' `asset`). Assets travel next to the document, never
-/// inside it (D-06).
-///
-/// ```
-/// use rentnerpdf::{InputFormat, RenderInput};
-///
-/// let json = br#"{"v":1,"pages":[{}]}"#;
-/// let plain = RenderInput::from(json);
-/// let with_assets = RenderInput::new(json).with_assets(vec![vec![0x89, b'P', b'N', b'G']]);
-/// assert_eq!(plain.ir(), with_assets.ir());
-///
-/// let markup = RenderInput::markup(b"<rpdf-document><rpdf-page></rpdf-page></rpdf-document>");
-/// assert_eq!(markup.format(), InputFormat::Markup);
-/// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RenderInput<'a> {
-    ir: Cow<'a, [u8]>,
-    assets: Vec<Vec<u8>>,
-    format: InputFormat,
-    channel: Option<DataChannel>,
-    cancel: Option<CancelToken>,
-    progress: Option<ProgressSink>,
-    fonts: Option<FontSet>,
-}
-
-/// How the document of a [`RenderInput`] is written.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum InputFormat {
-    /// IR JSON (D-06).
-    #[default]
-    Json,
-    /// The markup `@rentnerkev/pdf/react` renders with React (D-09).
-    Markup,
-}
-
-impl<'a> RenderInput<'a> {
-    /// IR JSON without assets.
-    #[must_use]
-    pub fn new(ir: &'a [u8]) -> Self {
-        Self {
-            ir: Cow::Borrowed(ir),
-            assets: Vec::new(),
-            format: InputFormat::Json,
-            channel: None,
-            cancel: None,
-            progress: None,
-            fonts: None,
-        }
-    }
-
-    /// React markup without assets (see [`crate::markup`]).
-    #[must_use]
-    pub fn markup(markup: &'a [u8]) -> Self {
-        Self {
-            format: InputFormat::Markup,
-            ..Self::new(markup)
-        }
-    }
-
-    /// Takes ownership of the document buffer. Bindings use this to release
-    /// their copy as soon as the JSON or markup has been decoded.
-    #[must_use]
-    pub fn owned(bytes: Vec<u8>, format: InputFormat) -> RenderInput<'static> {
-        RenderInput {
-            ir: Cow::Owned(bytes),
-            format,
-            ..RenderInput::new(&[])
-        }
-    }
-
-    /// The asset buffers, in the order image nodes' `asset` indices refer to.
-    #[must_use]
-    pub fn with_assets(mut self, assets: Vec<Vec<u8>>) -> Self {
-        self.assets = assets;
-        self
-    }
-
-    /// Markup only: where the columnar channel's buffers are among the
-    /// assets, for the cells of data-driven tables. JSON documents carry
-    /// it in their `channel` field; rendering JSON with a channel here is
-    /// an error.
-    #[must_use]
-    pub fn with_channel(mut self, channel: DataChannel) -> Self {
-        self.channel = Some(channel);
-        self
-    }
-
-    /// Cancels the render when `token` is cancelled: it stops at its next
-    /// page or paragraph with [`ErrorCode::Aborted`].
-    #[must_use]
-    pub fn with_cancel(mut self, token: CancelToken) -> Self {
-        self.cancel = Some(token);
-        self
-    }
-
-    /// Reports the render's progress to `sink`: its stage, its pages and an
-    /// estimated fraction, see [`ProgressSink`]. The output stays the same.
-    ///
-    /// **Experimental:** exempt from SemVer in 1.x until promoted: the
-    /// stages and their shares of the fraction may change.
-    #[must_use]
-    pub fn with_progress(mut self, sink: ProgressSink) -> Self {
-        self.progress = Some(sink);
-        self
-    }
-
-    /// Renders with `fonts`, a set the same engine returned from
-    /// [`Engine::fonts`] earlier, instead of the fonts the engine has when
-    /// the render starts. Bindings that queue renders for a thread take the
-    /// set when the render is called, so a font registered meanwhile does
-    /// not change the output. A set of another engine fails the render with
-    /// [`ErrorCode::InvalidDocument`].
-    ///
-    /// **Experimental:** exempt from SemVer in 1.x until promoted, like
-    /// [`FontSet`].
-    #[must_use]
-    pub fn with_fonts(mut self, fonts: FontSet) -> Self {
-        self.fonts = Some(fonts);
-        self
-    }
-
-    /// The document bytes: IR JSON or markup, see [`RenderInput::format`].
-    #[must_use]
-    pub fn ir(&self) -> &[u8] {
-        &self.ir
-    }
-
-    #[must_use]
-    pub fn assets(&self) -> &[Vec<u8>] {
-        &self.assets
-    }
-
-    #[cfg(feature = "live-preview")]
-    pub(crate) fn take_assets(&mut self) -> Vec<Vec<u8>> {
-        std::mem::take(&mut self.assets)
-    }
-
-    /// A copy that borrows the document and has no assets.
-    #[cfg(feature = "live-preview")]
-    pub(crate) fn without_assets(&self) -> RenderInput<'_> {
-        RenderInput {
-            ir: Cow::Borrowed(&self.ir),
-            assets: Vec::new(),
-            format: self.format,
-            channel: self.channel,
-            cancel: self.cancel.clone(),
-            progress: self.progress.clone(),
-            fonts: self.fonts.clone(),
-        }
-    }
-
-    #[must_use]
-    pub fn format(&self) -> InputFormat {
-        self.format
-    }
-
-    #[must_use]
-    pub fn cancel_token(&self) -> Option<&CancelToken> {
-        self.cancel.as_ref()
-    }
-
-    #[must_use]
-    pub fn progress_sink(&self) -> Option<&ProgressSink> {
-        self.progress.as_ref()
-    }
-}
-
-/// IR JSON without assets, for example `&json` or `json.as_bytes()`.
-impl<'a, T: AsRef<[u8]> + ?Sized> From<&'a T> for RenderInput<'a> {
-    fn from(ir: &'a T) -> Self {
-        Self::new(ir.as_ref())
-    }
-}
-
-/// The result of [`Engine::render_detailed`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct RenderOutput {
-    pub pdf: Vec<u8>,
-    pub page_count: usize,
-    /// Problems the engine worked around, in document order; a problem that
-    /// repeats (the same class on many nodes) is reported once, at its first node.
-    pub warnings: Vec<Warning>,
-    /// Why content moved to another page or was forced onto one, in the
-    /// order pagination met them.
-    pub diagnostics: Vec<WrapDiagnostic>,
-    /// Raster placements, in output page and drawing order.
-    pub image_diagnostics: Vec<ImageDiagnostic>,
-}
 
 /// Renders IR documents to PDF bytes.
 ///
@@ -870,54 +579,4 @@ impl Engine {
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-mod tests {
-    use crate::parallel::SHAPING_ITEMS_PER_WORKER;
-
-    use super::{Active, Engine, EngineOptions, Error, NonZeroUsize, Parallel, Threads};
-
-    #[test]
-    fn each_dispatch_uses_the_pool_only_when_the_render_is_alone() -> Result<(), Error> {
-        let engine = Engine::new(EngineOptions {
-            threads: Threads::Count(NonZeroUsize::MIN.saturating_add(1)),
-            ..EngineOptions::default()
-        })?;
-        let parallel = Parallel::for_engine(&engine);
-        let _first = Active::new(&engine.active);
-        let caller = std::thread::current().id();
-        let jobs = std::sync::Arc::new(vec![(); 2]);
-        let expensive = || parallel.map_expensive(&jobs, |()| std::thread::current().id());
-        let map_items = |items: usize| {
-            parallel.map(
-                items,
-                || vec![std::thread::current().id(); items],
-                || |claims| claims.each(|_| std::thread::current().id()),
-            )
-        };
-        let items = 2 * SHAPING_ITEMS_PER_WORKER;
-        let map = || map_items(items);
-
-        {
-            let _second = Active::new(&engine.active);
-            assert!(!parallel.is_enabled());
-            assert!(expensive().iter().all(|&thread| thread == caller));
-            assert!(map().iter().all(|&thread| thread == caller));
-        }
-
-        assert!(parallel.is_enabled());
-        assert_eq!(expensive().len(), 2);
-        assert_eq!(map().len(), items);
-        let below_cutoff = map_items(items - 1);
-        assert!(below_cutoff.iter().all(|&thread| thread == caller));
-
-        {
-            let _second = Active::new(&engine.active);
-            assert!(!parallel.is_enabled());
-            assert!(expensive().iter().all(|&thread| thread == caller));
-            assert!(map().iter().all(|&thread| thread == caller));
-        }
-
-        assert!(parallel.is_enabled());
-        assert_eq!(expensive().len(), 2);
-        Ok(())
-    }
-}
+mod tests;

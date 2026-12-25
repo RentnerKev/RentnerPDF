@@ -7,13 +7,13 @@ import type {
     DocumentRenderHandler,
     DocumentRenderState,
     RenderStatus,
-} from '../Types/playground.ts'
+} from '../Types/playground.types.ts'
 import { useDocumentModule } from './useDocumentModule.ts'
 
-const statusOf = (
+function statusOf(
     moduleStatus: DocumentModuleState['status'],
     pdfStatus: PdfStatus,
-): RenderStatus => {
+): RenderStatus {
     switch (moduleStatus) {
         case 'idle':
         case 'loading':

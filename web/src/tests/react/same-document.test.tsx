@@ -11,19 +11,21 @@ import {
 import { document, image, page, text } from '../../ir/factories.ts'
 import { sameDocument } from '../../react/same-document.ts'
 
-const invoice = (customer: string, logo: Uint8Array) => (
-    <Document title="Invoice">
-        <Page className="p-8">
-            <Image src={logo} className="w-24" />
-            <View style={{ paddingTop: 12 }}>
-                <Text>{customer}</Text>
-            </View>
-            {[1, 2].map((line) => (
-                <Text key={line}>Line {line}</Text>
-            ))}
-        </Page>
-    </Document>
-)
+function invoice(customer: string, logo: Uint8Array) {
+    return (
+        <Document title="Invoice">
+            <Page className="p-8">
+                <Image src={logo} className="w-24" />
+                <View style={{ paddingTop: 12 }}>
+                    <Text>{customer}</Text>
+                </View>
+                {[1, 2].map((line) => (
+                    <Text key={line}>Line {line}</Text>
+                ))}
+            </Page>
+        </Document>
+    )
+}
 
 function Custom() {
     return <Text>a</Text>
@@ -33,10 +35,11 @@ function Other() {
     return <Text>a</Text>
 }
 
-const irDocument = (bytes: Uint8Array) =>
-    document({ title: 'IR' }, [
+function irDocument(bytes: Uint8Array) {
+    return document({ title: 'IR' }, [
         page({ size: 'A5' }, [text('Hello'), image({ src: bytes })]),
     ])
+}
 
 describe('sameDocument', () => {
     test('new elements with equal props are the same document', () => {
@@ -92,12 +95,14 @@ describe('sameDocument', () => {
                 <Text style={shared}>Hello</Text>
             </Page>
         )
-        const styled = (paddingTop: number) => (
-            <Page>
-                <View style={{ ...shared }} />
-                <Text style={{ paddingTop }}>Hello</Text>
-            </Page>
-        )
+        function styled(paddingTop: number) {
+            return (
+                <Page>
+                    <View style={{ ...shared }} />
+                    <Text style={{ paddingTop }}>Hello</Text>
+                </Page>
+            )
+        }
         expect(sameDocument(original, styled(12))).toBe(true)
         expect(sameDocument(original, styled(13))).toBe(false)
     })
@@ -107,7 +112,7 @@ describe('sameDocument', () => {
             children: Cycle[]
             title: string
         }
-        const cyclic = (title: string): Cycle => {
+        function cyclic(title: string): Cycle {
             const node: Cycle = { children: [], title }
             node.children.push(node)
             return node

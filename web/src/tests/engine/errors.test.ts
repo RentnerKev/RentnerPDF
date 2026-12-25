@@ -9,8 +9,9 @@ import {
 import { fromWorkerError, toWorkerError } from '../../worker/protocol.ts'
 
 /** An error shaped like the bindings' errors, with raw engine data. */
-const bindingError = (data: unknown): Error =>
-    Object.assign(new Error('engine text'), { rentnerpdf: data })
+function bindingError(data: unknown): Error {
+    return Object.assign(new Error('engine text'), { rentnerpdf: data })
+}
 
 describe('toRentnerPdfError', () => {
     test('reads code, message and path from the engine error data', () => {

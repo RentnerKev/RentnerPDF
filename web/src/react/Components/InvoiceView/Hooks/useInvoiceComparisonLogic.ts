@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useState } from 'react'
-import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
+import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.types.ts'
 import type { PdfTextRun, PdfViewerDocument } from '../../../../viewer/core.ts'
-import { emptyAnnotations } from '../../../Hooks/useViewerAnnotations.ts'
-import type { ViewerText } from '../../../Types/viewer-language.ts'
+import { emptyAnnotations } from '../../PdfViewer/Hooks/useViewerAnnotations.ts'
+import type { ViewerText } from '../../PdfViewer/Types/viewer-language.types.ts'
 import type {
     InvoiceComparison,
     InvoiceComparisonLogicResult,
@@ -10,14 +10,15 @@ import type {
     InvoiceComparisonState,
     InvoiceComparisonStatus,
     InvoiceJump,
-} from '../Types/invoice-comparison.ts'
+} from '../Types/invoice-comparison.types.ts'
 
 const reading: InvoiceComparisonState = { status: 'reading' }
 
 /** How many values have each status, such as `1 different, 9 matching`. */
 function summaryOf(text: ViewerText, { fields }: InvoiceComparison): string {
-    const count = (status: InvoiceComparisonStatus) =>
-        fields.filter((field) => field.status === status).length
+    function count(status: InvoiceComparisonStatus) {
+        return fields.filter((field) => field.status === status).length
+    }
     const different = count('different')
     const unclear = count('unclear')
     const missing = count('missing')
@@ -89,7 +90,7 @@ export function useInvoiceComparisonLogic({
     useEffect(() => {
         const controller = new AbortController()
         const { signal } = controller
-        const compare = async () => {
+        async function compare() {
             try {
                 // The matching code comes while the pages are read.
                 const [pages, { comparePageRuns }] = await Promise.all([

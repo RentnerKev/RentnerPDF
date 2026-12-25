@@ -12,16 +12,16 @@ import {
 
 const Theme = createContext('text-black')
 
-const Label = ({ children }: { children?: PdfNode }) => (
-    <Text className={useContext(Theme)}>{children}</Text>
-)
+function Label({ children }: { children?: PdfNode }) {
+    return <Text className={useContext(Theme)}>{children}</Text>
+}
 
 async function TooLate() {
     await Bun.sleep(1)
     return <Text>{useContext(Theme)}</Text>
 }
 
-const classNames = (pageChildren: PdfNode): (string | undefined)[] => {
+function classNames(pageChildren: PdfNode): (string | undefined)[] {
     const ir = renderToIrSync(
         <Document>
             <Page>{pageChildren}</Page>
@@ -51,9 +51,11 @@ describe('createContext / useContext', () => {
 
     test('keeps contexts apart', () => {
         const Size = createContext('text-sm')
-        const Both = () => (
-            <Text className={`${useContext(Theme)} ${useContext(Size)}`} />
-        )
+        function Both() {
+            return (
+                <Text className={`${useContext(Theme)} ${useContext(Size)}`} />
+            )
+        }
         expect(
             classNames(
                 <Size value="text-lg">
@@ -66,7 +68,7 @@ describe('createContext / useContext', () => {
     })
 
     test('async components read context before the first await', async () => {
-        const Loaded = async () => {
+        async function Loaded() {
             const className = useContext(Theme)
             await Bun.sleep(1)
             return <Label>{className}</Label>

@@ -1,7 +1,7 @@
 // The values that the text of the pages writes, as the comparison with the
 // invoice data reads them. German and English numbers and dates count; each
 // value must stand on its own and not be part of a longer number or word.
-import type { InvoicePageText } from './Types/invoice-comparison.ts'
+import type { InvoicePageText } from './Types/invoice-comparison.types.ts'
 
 /** A value on a page and what it can mean, one reading for an unambiguous one. */
 export interface PageToken {
@@ -26,10 +26,12 @@ const digit = /\p{N}/u
 const space = /[ \u202f]/u
 const decimal = /^[+-]?(\d+)(?:\.(\d+))?$/
 
-const isLetterOrDigit = (char: string | undefined) =>
-    char !== undefined && letterOrDigit.test(char)
-const isDigit = (char: string | undefined) =>
-    char !== undefined && digit.test(char)
+function isLetterOrDigit(char: string | undefined) {
+    return char !== undefined && letterOrDigit.test(char)
+}
+function isDigit(char: string | undefined) {
+    return char !== undefined && digit.test(char)
+}
 
 /**
  * A decimal number without sign, leading zeros and trailing zeros of its
@@ -174,11 +176,14 @@ const months: readonly (readonly [prefix: string, month: number])[] = [
 ]
 const monthNames =
     '(jan(?:uar|uary)?|jänner|jän|feb(?:ruar|ruary)?|märz|maerz|mrz|mar(?:ch)?|apr(?:il)?|mai|may|jun[ie]?|jul[iy]?|aug(?:ust)?|sept?(?:ember)?|okt(?:ober)?|oct(?:ober)?|nov(?:ember)?|dez(?:ember)?|dec(?:ember)?)(?!\\p{L})'
-const monthOf = (name: string) =>
-    months.find(([prefix]) => name.startsWith(prefix))![1]
+function monthOf(name: string) {
+    return months.find(([prefix]) => name.startsWith(prefix))![1]
+}
 
 /** A year of two digits is one of this century. */
-const yearOf = (year: string) => Number(year.length === 2 ? `20${year}` : year)
+function yearOf(year: string) {
+    return Number(year.length === 2 ? `20${year}` : year)
+}
 
 const datePatterns: readonly (readonly [
     pattern: RegExp,
@@ -293,7 +298,9 @@ export function dateTokens(
     )
 }
 
-const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+function escape(value: string) {
+    return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+}
 
 /** Ranges where a pattern matches, before the checks of their ends. */
 function* ranges(text: string, pattern: RegExp) {
@@ -371,8 +378,9 @@ export function namePlaces(
 }
 
 /** An account or VAT identifier without the spaces, points and dashes of its groups. */
-export const compactAccount = (folded: string) =>
-    folded.replace(/[\s.\-/]/gu, '')
+export function compactAccount(folded: string) {
+    return folded.replace(/[\s.\-/]/gu, '')
+}
 
 /**
  * Where an IBAN or a VAT identifier stands, written in one piece or in

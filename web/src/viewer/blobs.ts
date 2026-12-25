@@ -1,7 +1,7 @@
 // Apart from `source.ts`, because the canvas preview does not need its loader.
 import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
-import type { ViewerMergeFile } from './Types/protocol.ts'
-import type { PdfMergeSource } from './Types/viewer.ts'
+import type { ViewerMergeFile } from './Types/protocol.types.ts'
+import type { PdfMergeSource } from './Types/viewer.types.ts'
 
 /** Copies a PDF to merge, so later changes to its bytes do not reach it. */
 export function mergeFile(source: PdfMergeSource): ViewerMergeFile {

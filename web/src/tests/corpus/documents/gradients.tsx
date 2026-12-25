@@ -4,7 +4,7 @@
 // page. Those with transparent colors are a document of their own, because
 // PDF/A-1 allows only the opaque ones.
 import { Cell, Document, Page, Row, Table, Text, View } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 
 function Section({
     title,

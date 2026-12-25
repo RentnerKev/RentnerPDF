@@ -1,5 +1,8 @@
 // Reads the draw list of `core/src/preview/encode.rs`.
-import type { PdfOutlineItem, PdfPageLink } from '../viewer/Types/viewer.ts'
+import type {
+    PdfOutlineItem,
+    PdfPageLink,
+} from '../viewer/Types/viewer.types.ts'
 import type { PreviewCache } from './cache.ts'
 import { type OperationTables, readOperation } from './operations.ts'
 import { ListReader } from './reader.ts'
@@ -12,22 +15,23 @@ import type {
     PageElement,
     PreviewPage,
     Resource,
-} from './Types/draw-list.ts'
+} from './Types/draw-list.types.ts'
 
 const noTables: OperationTables = { faces: [], resources: [] }
 
 // Like the PDF, without the orientation of the file's EXIF data.
-const decodeImage = async (
+async function decodeImage(
     data: Uint8Array<ArrayBuffer>,
     scale = Infinity,
-): Promise<Resource> =>
-    ({
+): Promise<Resource> {
+    return {
         kind: 'picture',
         scale,
         bitmap: await browser.createImageBitmap(new Blob([data]), {
             imageOrientation: 'none',
         }),
-    }) as const
+    } as const
+}
 
 /** The operations of a drawing; the images inside need decoding first. */
 async function readGraphic(reader: ListReader): Promise<Op[]> {
@@ -75,8 +79,11 @@ async function readResource(
 }
 
 /** `data-line-item` is `lineItem`, like in the DOM. */
-const datasetName = (name: string): string =>
-    name.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())
+function datasetName(name: string): string {
+    return name.replaceAll(/-([a-z])/g, (_, letter: string) =>
+        letter.toUpperCase(),
+    )
+}
 
 function readOutline(reader: ListReader): readonly PdfOutlineItem[] {
     interface Node extends PdfOutlineItem {
@@ -102,7 +109,7 @@ function readOutline(reader: ListReader): readonly PdfOutlineItem[] {
     return roots
 }
 
-const box = (reader: ListReader) => {
+function box(reader: ListReader) {
     const [x, y, width, height] = reader.rect()
     return { x, y, width, height }
 }

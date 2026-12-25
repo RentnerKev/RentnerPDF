@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type {
     ToolbarSelectLogicResult,
     ToolbarSelectProps,
-} from '../Types/playground.ts'
+} from '../Types/playground.types.ts'
 
 export function useToolbarSelectLogic({
     label,

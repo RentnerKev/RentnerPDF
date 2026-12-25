@@ -4,13 +4,13 @@ import { encodeDocument } from '../engine/encode.ts'
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import { fontList } from '../engine/fonts.ts'
 import { prepareInput } from '../engine/prepare.ts'
-import type { DocumentInput } from '../ir/Types/input.ts'
-import type { ViewerInput } from './Types/protocol.ts'
+import type { DocumentInput } from '../ir/Types/input.types.ts'
+import type { ViewerInput } from './Types/protocol.types.ts'
 import type {
     OpenPdfOptions,
     PdfInvoiceFile,
     PdfSource,
-} from './Types/viewer.ts'
+} from './Types/viewer.types.ts'
 import { headSize, maxPdfBytes } from './limits.ts'
 import { firstRange, takeResponse } from './preload.ts'
 import { contentRange, PdfRanges, version } from './ranges.ts'
@@ -30,19 +30,21 @@ export interface ViewerXmlInput {
 }
 
 /** The file as XML or as a PDF, by its first bytes. */
-const typed = async (
+async function typed(
     file: Blob,
     isXml: XmlTest | undefined,
-): Promise<ViewerInput | ViewerXmlInput> =>
-    (await isXml?.(file)) ? { xml: file } : { pdf: file }
+): Promise<ViewerInput | ViewerXmlInput> {
+    return (await isXml?.(file)) ? { xml: file } : { pdf: file }
+}
 
-const invalid = (message: string, cause?: unknown) =>
-    new RentnerPdfError(
+function invalid(message: string, cause?: unknown) {
+    return new RentnerPdfError(
         'INVALID_DOCUMENT',
         message,
         undefined,
         cause !== undefined ? { cause } : undefined,
     )
+}
 
 function checkLimit(bytes: number): void {
     if (bytes > maxPdfBytes)
@@ -166,8 +168,8 @@ async function downloadPdf(
     const early = !isXml || url.pathname.toLowerCase().endsWith('.pdf')
     if (early) prepare?.('pdf')
     const useRanges = !!onRanges && url.protocol !== 'blob:'
-    const request = () =>
-        useRanges
+    function request() {
+        return useRanges
             ? fetch(url.href, { signal, ...firstRange }).catch(
                   (error: unknown) => {
                       throwIfAborted(signal)
@@ -177,9 +179,10 @@ async function downloadPdf(
                   },
               )
             : fetch(url.href, { signal })
-    const read = async (
+    }
+    async function read(
         first: Response,
-    ): Promise<ViewerInput | ViewerXmlInput> => {
+    ): Promise<ViewerInput | ViewerXmlInput> {
         let response = first
         let xml = false
         const recognize =

@@ -21,11 +21,11 @@ export function cachedFormat<T>(
  * Takes the sign, grouping, decimal separator and currency placement from
  * Intl. The whole part stays a BigInt and the fractional digits stay text.
  */
-const exactNumber = (
+function exactNumber(
     formatter: Intl.NumberFormat,
     digits: readonly string[],
     minimumFractionDigits: number,
-) => {
+) {
     return (value: string): string => {
         const [whole = '0', fraction = ''] = value.split('.')
         const integer = BigInt(whole)

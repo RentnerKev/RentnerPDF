@@ -14,9 +14,9 @@ import {
     encodeDataTable,
 } from '../engine/channel.ts'
 import { engineError } from '../engine/errors.ts'
-import type { InvoiceXmlCheck } from '../invoice/Types/generated-xml.ts'
+import type { InvoiceXmlCheck } from '../invoice/Types/generated-xml.types.ts'
 import type { TableColumn } from '../ir/ir.generated.ts'
-import type { AttachmentSource, SvgSource } from '../ir/Types/input.ts'
+import type { AttachmentSource, SvgSource } from '../ir/Types/input.types.ts'
 
 /** What crosses into the engine next to the markup. */
 interface RegisteredAssets {
