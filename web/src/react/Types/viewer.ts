@@ -438,11 +438,23 @@ interface ViewerInvoiceBaseProps extends ViewerToolProps {
     readonly nonce: string | undefined
 }
 
+export interface ViewerCoverElement {
+    focus(options: { readonly preventScroll: boolean }): void
+}
+
+/** Finds the sidebar tab while it covers the pages of a narrow viewer. */
+export type ViewerCover = RefObject<
+    (() => ViewerCoverElement | undefined) | undefined
+>
+
 /** The tab beside the pages, which compares the invoice with them. */
 export interface ViewerInvoiceTabProps extends ViewerInvoiceBaseProps {
     readonly document: PdfViewerDocument
     /** Goes to a value of the invoice on a page. */
     readonly goToPage: ViewerPageNavigation
+    readonly cover: ViewerCover
+    /** Keeps the tab as it is while the reader looks at the pages. */
+    readonly isHidden: boolean
     /** Marks the values of the invoice that the pages show. */
     readonly onMarks: ViewerAnnotations['handler']['handleMarks']
     /** Name the report of the validation as the PDF downloads. */
@@ -574,7 +586,7 @@ export interface ViewerToolbarProps {
         | 'canFullscreen'
         | 'isFullscreen'
         | 'sidebarEnabled'
-        | 'sidebarTab'
+        | 'isSidebarShown'
         | 'pageMode'
         | 'theme'
     >
@@ -614,6 +626,8 @@ export interface ViewerSidebarProps {
     readonly session: object
     readonly sizes: readonly PdfPageSize[]
     readonly tab: PdfViewerSidebarTab
+    /** Keeps the tab as it is while the reader looks at the pages. */
+    readonly isHidden: boolean
     readonly activePage: number
     readonly rotation: ViewerRotation
     readonly ratio: number
@@ -704,6 +718,8 @@ export interface PdfViewerLogicResult {
         readonly pageMode: PdfViewerPageMode
         readonly theme: PdfViewerTheme
         readonly sidebarTab: PdfViewerSidebarTab | undefined
+        /** False as well for a tab that made way for the pages it covers. */
+        readonly isSidebarShown: boolean
         readonly sidebarEnabled: boolean
         readonly canExportPages: boolean
         readonly exportPages: PageArrangement
@@ -745,5 +761,6 @@ export interface PdfViewerLogicResult {
     readonly refs: {
         readonly viewport: RefObject<HTMLDivElement | null>
         readonly viewer: RefObject<HTMLElement | null>
+        readonly cover: ViewerCover
     }
 }

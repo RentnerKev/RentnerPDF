@@ -124,6 +124,10 @@ export class HostElement extends EventTarget {
         return this.findAll((element) => element.tagName === 'OPTION')
     }
 
+    get hidden(): boolean {
+        return this.getAttribute('hidden') !== undefined
+    }
+
     get offsetWidth(): number {
         return 10 * this.textContent.length
     }
@@ -176,6 +180,24 @@ export class HostElement extends EventTarget {
                 : tag.toUpperCase() === this.tagName
         })
         return matches ? this : (this.parentNode?.closest(selector) ?? null)
+    }
+
+    /** Knows `:focus-within` and one word in the value of an attribute. */
+    matches(selector: string): boolean {
+        if (selector === ':focus-within') {
+            const { activeElement } = this.ownerDocument
+            return (
+                activeElement === this ||
+                this.findAll((element) => element === activeElement).length > 0
+            )
+        }
+        const [, name = '', word = ''] =
+            /^\[([\w-]+)~="(.*?)"\]$/.exec(selector) ?? []
+        return this.getAttribute(name)?.split(' ').includes(word) ?? false
+    }
+
+    querySelector(selector: string): HostElement | null {
+        return this.findAll((element) => element.matches(selector))[0] ?? null
     }
 
     findAll(matches: (element: HostElement) => boolean): HostElement[] {

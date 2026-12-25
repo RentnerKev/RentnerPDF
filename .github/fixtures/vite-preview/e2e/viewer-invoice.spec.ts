@@ -208,6 +208,10 @@ const section = (data: Locator, title: string) =>
             .getByRole('heading', { level: 3, name: title, exact: true }),
     })
 
+/** How much of its content an element shows only after scrolling sideways. */
+const hiddenWidth = (locator: Locator) =>
+    locator.evaluate((box) => box.scrollWidth - box.clientWidth)
+
 /** The verdict of the validation. */
 const verdict = (page: Page) =>
     section(panel(page), 'Validation').getByRole('status')
@@ -685,6 +689,138 @@ test('shows, compares and validates the invoice in German', async ({
         await data.evaluate((pane) => pane.scrollWidth <= pane.clientWidth),
     ).toBe(true)
     await expect(page.getByTestId('viewer-error')).toBeEmpty()
+})
+
+for (const { language, sidebar, tab, name, comparison, lines } of [
+    {
+        language: 'en',
+        sidebar: 'Toggle sidebar',
+        tab: 'Invoice',
+        name: 'Invoice data',
+        comparison: 'Comparison with the pages',
+        lines: 'Line items (1)',
+    },
+    {
+        language: 'de',
+        sidebar: 'Seitenleiste ein- oder ausblenden',
+        tab: 'Rechnung',
+        name: 'Rechnungsdaten',
+        comparison: 'Vergleich mit den Seiten',
+        lines: 'Positionen (1)',
+    },
+])
+    test(`fits the invoice into a narrow viewer (${language})`, async ({
+        page,
+    }) => {
+        // The viewer is 440 pixels wide, and then as wide as on a phone.
+        await page.setViewportSize({ width: 456, height: 812 })
+        await page.goto(
+            `/viewer.html?mode=sources&toolbar=invoice&language=${language}`,
+        )
+        await choose(page, pdfWith(creditNote, 'xrechnung.xml'))
+        await button(page, sidebar).click()
+        await button(page, tab).click()
+        const data = panel(page, name)
+        await expect(
+            section(data, comparison).getByRole('listitem').first(),
+        ).toBeVisible()
+        await expect(
+            data.locator('[data-pdf-part~="invoiceFinding"]').first(),
+        ).toBeVisible()
+
+        // The tab takes the width of the viewer, and its text wraps there.
+        const viewer = page.locator('[data-pdf-part="root"]')
+        const checkWidth = async () => {
+            const [outer, inner] = await Promise.all(
+                [viewer, data].map((locator) => locator.boundingBox()),
+            )
+            expect(await hiddenWidth(data)).toBe(0)
+            expect(inner!.width).toBeGreaterThan(outer!.width - 4)
+        }
+        await checkWidth()
+        await page.setViewportSize({ width: 375, height: 812 })
+        await checkWidth()
+
+        // The columns keep their words whole. Without room for them, the
+        // table scrolls on its own, also with the keyboard.
+        const linesOfHeaders = await page
+            .locator('[data-pdf-part~="invoiceTable"] th[scope="col"]')
+            .evaluateAll((cells) =>
+                cells.map((cell) => {
+                    const text = document.createRange()
+                    text.selectNodeContents(cell)
+                    return text.getClientRects().length
+                }),
+            )
+        expect(new Set(linesOfHeaders)).toEqual(new Set([1]))
+        const frame = page.getByRole('region', { name: lines, exact: true })
+        expect(await hiddenWidth(frame)).toBeGreaterThan(0)
+        await data
+            .getByRole('heading', { level: 3, name: lines, exact: true })
+            .focus()
+        await page.keyboard.press('Tab')
+        await expect(frame).toBeFocused()
+        await page.keyboard.press('ArrowRight')
+        await expect
+            .poll(() => frame.evaluate((box) => box.scrollLeft))
+            .toBeGreaterThan(0)
+        expect(await data.evaluate((pane) => pane.scrollLeft)).toBe(0)
+    })
+
+test('makes way for the pages that the invoice covers in a narrow viewer', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await open(page, comparedPdf())
+    const data = panel(page)
+    const pages = page.getByRole('region', { name: 'PDF pages' })
+    const toggle = button(page, 'Toggle sidebar')
+    const amount = button(page, 'Amount due on page 2')
+    await expect(amount).toBeVisible()
+    await expect(canvas(page, 1)).toBeHidden()
+
+    // The button of a value shows it on its page, still marked.
+    await amount.focus()
+    const scrollTop = () => data.evaluate((pane) => pane.scrollTop)
+    const place = await scrollTop()
+    await page.keyboard.press('Enter')
+    await expect(
+        page
+            .locator('[data-page-number="2"] [data-text-layer] > span')
+            .filter({ hasText: '119,00 EUR' }),
+    ).toBeInViewport()
+    await expect(
+        page.locator('[data-page-number="2"] [data-pdf-part="mark"]'),
+    ).toHaveCount(6)
+    await expect(data).toBeHidden()
+    await expect(pages).toBeFocused()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    // The invoice comes back where it was, and takes the focus along.
+    await page.keyboard.press('b')
+    await expect(data).toBeFocused()
+    await expect(amount).toBeInViewport()
+    expect(await scrollTop()).toBe(place)
+    await expect(pages).toBeHidden()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+
+    // The toolbar goes to a page as well, and so does a search.
+    await button(page, 'Previous page').click()
+    await expect(canvas(page, 1)).toBeInViewport()
+    await expect(data).toBeHidden()
+    await toggle.click()
+    await expect(data).toBeVisible()
+    await button(page, 'Search PDF').click()
+    const search = page.getByRole('searchbox', { name: 'Find in document' })
+    await search.fill('Example Buyer')
+    await expect(canvas(page, 1)).toBeInViewport()
+    await expect(search).toBeFocused()
+
+    // Beside the other tabs, the pages stay in view.
+    await toggle.click()
+    await expect(data).toBeVisible()
+    await button(page, 'Thumbnails').click()
+    await expect(canvas(page, 1)).toBeInViewport()
 })
 
 test('shows many line items and opens their details with the keyboard', async ({

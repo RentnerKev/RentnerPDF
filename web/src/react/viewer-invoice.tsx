@@ -6,6 +6,7 @@ import {
     useViewerInvoice,
     type ViewerInvoiceState,
 } from './Hooks/useViewerInvoice.ts'
+import { useViewerCover } from './Hooks/useViewerCover.ts'
 import type { ViewerInvoiceProps } from './Types/viewer.ts'
 import type { ViewerText } from './Types/viewer-language.ts'
 import { thumbnailScroll } from './viewer-thumbnail.tsx'
@@ -75,11 +76,16 @@ export const ViewerInvoice = memo(function ViewerInvoice(
     const { part, unstyled, nonce, onError, isSource = false } = props
     const { text } = part
     const { state, handler } = useViewerInvoice(props)
+    const panel = useViewerCover(
+        props.isSource ? undefined : props.cover,
+        !props.isSource && props.isHidden,
+    )
     const { invoice: reading } = state
     return (
         <>
             {!unstyled && <style nonce={nonce}>{invoiceCss}</style>}
             <div
+                ref={panel}
                 role="region"
                 aria-label={text('invoicePanel', 'Invoice data')}
                 tabIndex={0}

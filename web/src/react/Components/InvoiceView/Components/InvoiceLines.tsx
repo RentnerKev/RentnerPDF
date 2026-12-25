@@ -5,6 +5,7 @@ import type {
     InvoiceValueProps,
 } from '../Types/invoice-view.ts'
 import { InvoiceLineRow } from './InvoiceLineRow.tsx'
+import { InvoiceTable } from './InvoiceTable.tsx'
 
 /** The line items, with their details on demand. */
 export function InvoiceLines({
@@ -23,7 +24,7 @@ export function InvoiceLines({
     const { text } = part
     const amount = part('invoiceAmount')
     return (
-        <table {...part('invoiceTable')} aria-labelledby={headingId}>
+        <InvoiceTable part={part} headingId={headingId}>
             <thead>
                 <tr>
                     <th scope="col">{text('position', 'No.')}</th>
@@ -55,6 +56,6 @@ export function InvoiceLines({
                     />
                 ))}
             </tbody>
-        </table>
+        </InvoiceTable>
     )
 }

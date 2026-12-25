@@ -13,6 +13,7 @@ import type {
     PdfViewerPageMode,
     PdfViewerSidebarTab,
     PdfViewerTheme,
+    ViewerCover,
     ViewerPageNavigation,
     ViewerRotation,
     ViewerShellProps,
@@ -85,6 +86,7 @@ export function usePdfViewerLogic(
     const { text } = part
     const viewer = useRef<HTMLElement>(null)
     const viewport = useRef<HTMLDivElement>(null)
+    const cover: ViewerCover = useRef(undefined)
     const nextScroll = useRef<{ top: number; horizontalCenter: number }>(
         undefined,
     )
@@ -105,6 +107,8 @@ export function usePdfViewerLogic(
     const [sidebarState, setSidebar] = useState<{
         open: boolean
         tab: PdfViewerSidebarTab
+        /** The tab covers the pages and made way for them, without closing. */
+        isAside?: boolean
     }>(() =>
         typeof sidebar === 'string'
             ? { open: true, tab: sidebar }
@@ -138,6 +142,7 @@ export function usePdfViewerLogic(
             ? 'thumbnails'
             : sidebarState.tab
     const sidebarTab = sidebarEnabled && sidebarState.open ? openTab : undefined
+    const isSidebarShown = sidebarTab !== undefined && !sidebarState.isAside
 
     const sizes = document.status === 'ready' ? document.sizes : undefined
     const session = document.status === 'ready' ? document.session : undefined
@@ -174,6 +179,7 @@ export function usePdfViewerLogic(
     const percent = Math.round(scale * 100)
     const zoom = viewerZoomStops(scale)
 
+    const canToggleSidebar = tools.sidebar
     const goToPage = useCallback<ViewerPageNavigation>(
         (index, top, left) => {
             const current = geometry.current
@@ -214,9 +220,21 @@ export function usePdfViewerLogic(
             setPageEntry(undefined)
             setSelectedPage(index)
             syncScroll(element.scrollTop)
+            // A tab that covers the pages makes way for the one to show.
+            if (cover.current?.())
+                setSidebar(({ tab }) => ({
+                    open: true,
+                    // Without the button, only another tab leads back.
+                    tab: canToggleSidebar ? tab : 'thumbnails',
+                    isAside: canToggleSidebar,
+                }))
         },
-        [geometry, syncScroll],
+        [geometry, syncScroll, canToggleSidebar],
     )
+    const focusPages = useCallback(() => {
+        const element = viewport.current as ScrollViewport | null
+        ;(cover.current?.() ?? element)?.focus({ preventScroll: true })
+    }, [])
 
     const pdf = document.status === 'ready' ? document.document : undefined
     // An app with its own search field can hide the built-in one.
@@ -269,9 +287,8 @@ export function usePdfViewerLogic(
     const { close: resetSearch, isOpen: searchIsOpen } = search
     const closeSearch = useCallback(() => {
         resetSearch()
-        const element = viewport.current as ScrollViewport | null
-        element?.focus({ preventScroll: true })
-    }, [resetSearch])
+        focusPages()
+    }, [resetSearch, focusPages])
 
     useLayoutEffect(() => {
         if (!isSearchable && searchIsOpen) resetSearch()
@@ -363,11 +380,8 @@ export function usePdfViewerLogic(
     const zoomIn = () => zoomTo(zoom.above)
     const rotate = () => changeView(selectedScale, rotateViewerPage(rotation))
     const toggleSidebar = () => {
-        if (sidebarTab !== undefined)
-            (viewport.current as ScrollViewport | null)?.focus({
-                preventScroll: true,
-            })
-        setSidebar((current) => ({ ...current, open: !current.open }))
+        if (isSidebarShown) focusPages()
+        setSidebar(({ tab }) => ({ open: !isSidebarShown, tab }))
     }
     const previousPage = () => goToPage(activePage - 1)
     const nextPage = () => goToPage(activePage + 1)
@@ -489,6 +503,7 @@ export function usePdfViewerLogic(
             pageMode,
             theme,
             sidebarTab,
+            isSidebarShown,
             sidebarEnabled,
             canExportPages,
             exportPages: arrangement.pages,
@@ -526,6 +541,6 @@ export function usePdfViewerLogic(
             goToPage,
             handleError,
         },
-        refs: { viewport, viewer },
+        refs: { viewport, viewer, cover },
     }
 }
