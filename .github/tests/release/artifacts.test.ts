@@ -19,11 +19,13 @@ import {
     verifyReleaseArtifacts,
 } from '../../scripts/release/artifacts.ts'
 import {
+    nativeTarget,
+    validRootManifest,
+} from '../../../scripts/package-targets.ts'
+import {
     releasePackageManifest,
     nativePackageManifest,
-    nativeTarget,
     thirdPartyNoticesFile,
-    validRootManifest,
 } from '../../scripts/release/packages.ts'
 
 test('requires public exports, fonts, bindings and every bundled engine and rejects changes after testing', async () => {

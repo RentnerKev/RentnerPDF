@@ -16,74 +16,15 @@ import {
     copyEngine,
     selectNativeInputs,
 } from '../../scripts/release/assemble-packages.ts'
+import { nativeTarget } from '../../../scripts/package-targets.ts'
 import {
     checkedPackedArtifact,
-    hostTargetName,
-    nativeTarget,
     nativePackageManifest,
     packedArtifacts,
     releasePackageManifest,
-    validPackageIndex,
-    validRootManifest,
 } from '../../scripts/release/packages.ts'
 import { isNpmPackOutput } from '../../scripts/release/releaseValidation.ts'
-
-const raw = {
-    name: '@rentnerkev/pdf',
-    version: '1.2.3',
-    private: true,
-    workspaces: ['web/playground'],
-    description: 'PDF engine',
-    license: 'MIT',
-    type: 'module',
-    exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
-    files: ['dist', 'README.md', 'LICENSE'],
-    engines: { node: '>=22.14.0', bun: '>=1.4.0' },
-    scripts: { build: 'bun run build:native' },
-    devDependencies: { typescript: '7.0.2' },
-    packageManager: 'bun@1.4.5',
-    repository: {
-        type: 'git',
-        url: 'git+https://github.com/RentnerKev/RentnerPDF.git',
-    },
-    homepage: 'https://github.com/RentnerKev/RentnerPDF',
-    bugs: { url: 'https://github.com/RentnerKev/RentnerPDF/issues' },
-    publishConfig: { access: 'public', registry: 'https://registry.npmjs.org' },
-    native: {
-        binaryName: 'rentnerpdf',
-        targets: [
-            'x86_64-pc-windows-msvc',
-            'aarch64-pc-windows-msvc',
-            'x86_64-unknown-linux-gnu',
-            'x86_64-unknown-linux-musl',
-            'aarch64-unknown-linux-gnu',
-            'aarch64-unknown-linux-musl',
-        ],
-    },
-}
-
-describe('root manifest validation', () => {
-    test('accepts the RentnerPDF manifest', () => {
-        expect(validRootManifest(raw)).toBe(true)
-    })
-
-    test('rejects foreign identities, invalid versions and unknown targets', () => {
-        for (const changed of [
-            { ...raw, name: '@rentnerkev/table' },
-            { ...raw, version: '1.2' },
-            { ...raw, license: 'Apache-2.0' },
-            {
-                ...raw,
-                native: {
-                    ...raw.native,
-                    targets: ['riscv64gc-unknown-linux-gnu'],
-                },
-            },
-            { ...raw, native: { ...raw.native, targets: [] } },
-        ])
-            expect(validRootManifest(changed)).toBe(false)
-    })
-})
+import { rootManifest as raw } from '../../../scripts/tests/support/root-manifest.ts'
 
 describe('native targets', () => {
     test('requires exactly six distinct native inputs for a release and accepts a partial local build', () => {
@@ -103,15 +44,6 @@ describe('native targets', () => {
         expect(() =>
             selectNativeInputs(raw, [...files, 'unexpected.node'], true),
         ).toThrow('Unexpected')
-    })
-    test('maps hosts to native package platform names', () => {
-        expect(hostTargetName('win32', 'arm64')).toBe('win32-arm64-msvc')
-        expect(hostTargetName('linux', 'x64')).toBe('linux-x64-gnu')
-        expect(hostTargetName('linux', 'arm64', true)).toBe('linux-arm64-musl')
-        expect(() => hostTargetName('freebsd', 'x64')).toThrow(
-            'Unsupported host',
-        )
-        expect(() => nativeTarget('i686-pc-windows-msvc')).toThrow()
     })
 })
 
@@ -341,38 +273,5 @@ describe('npm pack output', () => {
                 [raw.name]: { ...artifact, files: [{ path: 'src/index.ts' }] },
             }),
         ).toThrow('private source')
-    })
-})
-
-describe('package index', () => {
-    test('accepts staged entries and rejects foreign names or unsafe files', () => {
-        const entry = {
-            name: '@rentnerkev/pdf',
-            version: '1.2.3',
-            file: 'rentnerkev-pdf-1.2.3.tgz',
-            manifest: { name: '@rentnerkev/pdf', version: '1.2.3' },
-        }
-        expect(validPackageIndex([entry])).toBe(true)
-        const platformName = '@rentnerkev/pdf-win32-x64-msvc'
-        const platform = (version: string) => ({
-            name: platformName,
-            version,
-            file: `rentnerkev-pdf-win32-x64-msvc-${version}.tgz`,
-            manifest: { name: platformName, version },
-        })
-        expect(validPackageIndex([platform(entry.version), entry])).toBe(true)
-        expect(validPackageIndex([platform(entry.version)])).toBe(false)
-        expect(validPackageIndex([entry, platform('1.2.4')])).toBe(false)
-        for (const changed of [
-            { ...entry, name: 'left-pad' },
-            { ...entry, file: '../evil.tgz' },
-            {
-                ...entry,
-                manifest: { name: '@rentnerkev/pdf', version: '9.9.9' },
-            },
-        ])
-            expect(validPackageIndex([changed])).toBe(false)
-        expect(validPackageIndex([])).toBe(false)
-        expect(validPackageIndex([entry, entry])).toBe(false)
     })
 })

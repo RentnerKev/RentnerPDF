@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { flagValue, flagValues } from '../../scripts/lib/args.ts'
+import { flagValue, flagValues } from '../../lib/args.ts'
 
 test('flagValues reads every occurrence; a trailing flag has an empty value', () => {
     const browsers = ['--browser', 'chromium', '--browser', 'firefox']

@@ -14,8 +14,8 @@ import {
     run,
     stopProcess,
     waitForServer,
-} from '../../../.github/scripts/lib/process.ts'
-import { isMain } from '../../../.github/scripts/lib/runtime.ts'
+} from '../../../scripts/lib/process.ts'
+import { isMain } from '../../../scripts/lib/runtime.ts'
 import type { BrowserSelection } from './lib/Types/playwright.types.ts'
 
 // Playground end-to-end check (#81): runs the Playwright tests of

@@ -10,18 +10,14 @@ import {
 } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { flagValues } from '../../../.github/scripts/lib/args.ts'
+import { flagValues } from '../../../scripts/lib/args.ts'
 import {
     installBrowsers,
     parseBrowserSelection,
     runPlaywright,
 } from './lib/playwright.ts'
-import {
-    freePort,
-    run,
-    runCaptured,
-} from '../../../.github/scripts/lib/process.ts'
-import { isMain } from '../../../.github/scripts/lib/runtime.ts'
+import { freePort, run, runCaptured } from '../../../scripts/lib/process.ts'
+import { isMain } from '../../../scripts/lib/runtime.ts'
 import type { BrowserSelection } from './lib/Types/playwright.types.ts'
 import { clientLeaks, nativeImport } from './framework-smoke.ts'
 import { installFixture, stagePackages } from './staged-fixture.ts'

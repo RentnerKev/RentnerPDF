@@ -4,7 +4,7 @@ import {
     nativeBindingFile,
     npmPackageName,
     releasePackageNames,
-} from '../../../.github/scripts/release/packages.ts'
+} from '../../../scripts/package-targets.ts'
 
 // What a framework's server output (Nitro's `.output/server`, Next.js'
 // `.next/standalone`) carries of `@rentnerkev/pdf` after file tracing:

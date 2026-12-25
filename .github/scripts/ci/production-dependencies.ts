@@ -3,7 +3,7 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { wasmTarget } from '../../../scripts/engine-inputs.ts'
 import { isMain, isRecord } from '../lib/runtime.ts'
-import { nativeTargets } from '../release/packages.ts'
+import { nativeTargets } from '../../../scripts/package-targets.ts'
 
 interface CargoGraph {
     name: string

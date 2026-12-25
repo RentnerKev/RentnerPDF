@@ -21,16 +21,18 @@ import { verifyEngineNotices } from './engine-notices.ts'
 import type { ReleaseArtifact } from './Types/registry.types.ts'
 import {
     binaryFileName,
-    documentationFiles,
-    legalFiles,
-    maxTarballBytes,
     nativeTarget,
-    nativePackageManifest,
-    releasePackageManifest,
-    thirdPartyNoticesFile,
     validPackageIndex,
     validRootManifest,
     wasmFiles,
+} from '../../../scripts/package-targets.ts'
+import {
+    documentationFiles,
+    legalFiles,
+    maxTarballBytes,
+    nativePackageManifest,
+    releasePackageManifest,
+    thirdPartyNoticesFile,
 } from './packages.ts'
 
 const receiptName = 'verification.json'

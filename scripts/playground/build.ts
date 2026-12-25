@@ -15,7 +15,7 @@ import {
     invoiceWasmFiles,
     viewerWasmFiles,
     wasmFiles,
-} from '../../.github/scripts/release/packages.ts'
+} from '../package-targets.ts'
 import { compileCss } from './tailwind.ts'
 import type { PlaygroundBuildOptions } from './Types/playground.ts'
 

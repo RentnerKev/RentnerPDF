@@ -6,7 +6,8 @@ import type {
 } from './Types/registry.types.ts'
 import { isRecord } from '../lib/runtime.ts'
 import { stableVersion } from './identity.ts'
-import { maxTarballBytes, releasePackageNames } from './packages.ts'
+import { releasePackageNames } from '../../../scripts/package-targets.ts'
+import { maxTarballBytes } from './packages.ts'
 import { releaseProvenanceBundle } from './provenance.ts'
 
 async function registryResponse(

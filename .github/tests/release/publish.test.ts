@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import {
     npmPackageName,
     releasePackageNames,
-} from '../../scripts/release/packages.ts'
+} from '../../../scripts/package-targets.ts'
 import { publishRelease } from '../../scripts/release/publish.ts'
 import type {
     ExpectedArtifact,

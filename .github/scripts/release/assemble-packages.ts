@@ -12,23 +12,28 @@ import {
 import nodePath, { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { wasmTarget } from '../../../scripts/engine-inputs.ts'
-import { flagValue } from '../lib/args.ts'
+import { flagValue } from '../../../scripts/lib/args.ts'
 import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import { appendEngineNotices } from './engine-notices.ts'
 import {
     binaryFileName,
+    nativeTarget,
+    validRootManifest,
+    wasmFiles,
+} from '../../../scripts/package-targets.ts'
+import {
     checkedPackedArtifact,
     documentationFiles,
     legalFiles,
-    nativeTarget,
     nativePackageManifest,
     packedArtifacts,
     releasePackageManifest,
     thirdPartyNoticesFile,
-    validRootManifest,
-    wasmFiles,
 } from './packages.ts'
-import type { PackageIndexEntry, RootManifest } from './Types/packages.types.ts'
+import type {
+    PackageIndexEntry,
+    RootManifest,
+} from '../../../scripts/Types/package-targets.types.ts'
 import type { PackageIdentity } from './Types/release.types.ts'
 import { isNpmPackOutput } from './releaseValidation.ts'
 

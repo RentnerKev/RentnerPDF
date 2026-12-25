@@ -13,10 +13,7 @@ import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import typescript from 'typescript/package.json' with { type: 'json' }
 
-import {
-    nativeBindingFile,
-    wasmFiles,
-} from '../.github/scripts/release/packages.ts'
+import { nativeBindingFile, wasmFiles } from './package-targets.ts'
 import manifest from '../package.json' with { type: 'json' }
 import { rewriteDeclarations } from './rewrite-declarations.ts'
 

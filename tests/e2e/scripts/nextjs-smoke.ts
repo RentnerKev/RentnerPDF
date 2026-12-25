@@ -13,16 +13,12 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { flagValue } from '../../../.github/scripts/lib/args.ts'
+import { flagValue } from '../../../scripts/lib/args.ts'
 import { parseBrowserSelection } from './lib/playwright.ts'
-import {
-    freePort,
-    run,
-    withServer,
-} from '../../../.github/scripts/lib/process.ts'
-import { isMain } from '../../../.github/scripts/lib/runtime.ts'
+import { freePort, run, withServer } from '../../../scripts/lib/process.ts'
+import { isMain } from '../../../scripts/lib/runtime.ts'
 import type { BrowserSelection } from './lib/Types/playwright.types.ts'
-import { hostTargetName } from '../../../.github/scripts/release/packages.ts'
+import { hostTargetName } from '../../../scripts/package-targets.ts'
 import { checkPdf, clientLeaks } from './framework-smoke.ts'
 import { checkExample, type RunnableExample } from './runnable-example.ts'
 import { installFixture, stagePackages } from './staged-fixture.ts'

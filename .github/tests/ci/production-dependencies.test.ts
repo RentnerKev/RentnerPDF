@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { checkProductionDependencies } from '../../scripts/ci/production-dependencies.ts'
-import { nativeTargets } from '../../scripts/release/packages.ts'
+import { nativeTargets } from '../../../scripts/package-targets.ts'
 
 function write(path: string, contents: string): void {
     mkdirSync(dirname(path), { recursive: true })

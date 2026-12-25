@@ -2,7 +2,10 @@ import { resolve } from 'node:path'
 import { isMain, requiredEnv } from '../lib/runtime.ts'
 import { verifyReleaseArtifacts } from './artifacts.ts'
 import { verifyNpmRelease } from './identity.ts'
-import { npmPackageName, releasePackageNames } from './packages.ts'
+import {
+    npmPackageName,
+    releasePackageNames,
+} from '../../../scripts/package-targets.ts'
 import {
     assertArtifactIdentity,
     assertChannelProgression,

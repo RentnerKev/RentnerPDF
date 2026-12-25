@@ -8,9 +8,9 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative } from 'node:path'
-import { run } from '../../../.github/scripts/lib/process.ts'
-import { isRecord, parseJson } from '../../../.github/scripts/lib/runtime.ts'
-import { validPackageIndex } from '../../../.github/scripts/release/packages.ts'
+import { run } from '../../../scripts/lib/process.ts'
+import { isRecord, parseJson } from '../../../scripts/lib/runtime.ts'
+import { validPackageIndex } from '../../../scripts/package-targets.ts'
 import { npmRelay, startLocalRegistry } from './local-registry.ts'
 
 // The staged npm packages of a consumer check (D-23): a local registry

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { spawn } from 'node:child_process'
-import { freePort, waitForServer } from '../../scripts/lib/process.ts'
+import { freePort, waitForServer } from '../../lib/process.ts'
 
 test('waitForServer stops at once when a signal ends the server', async () => {
     const child = spawn(

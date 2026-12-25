@@ -22,8 +22,9 @@ on:
             - .github/workflows/playground.yml
             - tests/e2e/fixtures/playground/**
             - tests/e2e/scripts/playground-e2e.ts
-            - .github/scripts/lib/**
-            - .github/scripts/release/packages.ts
+            - tests/e2e/scripts/lib/**
+            - scripts/lib/**
+            - scripts/package-targets.ts
     push:
         branches: [main]
         paths:
@@ -39,8 +40,9 @@ on:
             - .github/workflows/playground.yml
             - tests/e2e/fixtures/playground/**
             - tests/e2e/scripts/playground-e2e.ts
-            - .github/scripts/lib/**
-            - .github/scripts/release/packages.ts
+            - tests/e2e/scripts/lib/**
+            - scripts/lib/**
+            - scripts/package-targets.ts
     workflow_dispatch:
 
 concurrency:

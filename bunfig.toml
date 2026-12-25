@@ -115,7 +115,12 @@ perf = "warn"
 [[lint.overrides]]
 # bun:test types `expect().rejects` matchers and React types the synchronous
 # act() overload as void; both return a thenable that the tests must await.
-files = ["web/src/tests/**", ".github/tests/**", "tests/e2e/tests/**"]
+files = [
+    "web/src/tests/**",
+    ".github/tests/**",
+    "tests/e2e/tests/**",
+    "scripts/tests/**",
+]
 rules = { "@typescript-eslint/await-thenable" = "off" }
 
 [[lint.overrides]]
