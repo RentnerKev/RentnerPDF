@@ -281,7 +281,7 @@ for (const { entry, symbol, budget, excluded } of selections) {
                         )
                         // Comes with the first use of its tab.
                         builder.onResolve(
-                            { filter: /\/viewer-invoice\.js$/ },
+                            { filter: /\/ViewerInvoice\.js$/ },
                             ({ path, kind }) =>
                                 kind === 'dynamic-import'
                                     ? { path, external: true }
@@ -497,30 +497,36 @@ async function splitBuild(entry: string) {
 }
 
 test('loads the canvas preview and the tools of PdfPreview on demand', async () => {
-    const { chunkOf, loadedWith, total } = await splitBuild('pdf-preview')
+    const { chunkOf, loadedWith, total } = await splitBuild(
+        'Components/PdfPreview/PdfPreview',
+    )
 
-    const entry = loadedWith(chunkOf('pdf-preview'))
+    const entry = loadedWith(chunkOf('Components/PdfPreview/PdfPreview'))
     expect(total(entry)).toBeGreaterThan(1024)
     // 1.3.1: `usePdf()` keeps the render progress.
     expect(total(entry)).toBeLessThanOrEqual(5 * 1024 + 768)
-    const preview = loadedWith(chunkOf('live-preview'))
+    const preview = loadedWith(
+        chunkOf('Components/PdfPreview/Components/LivePreview'),
+    )
     expect(total(preview)).toBeGreaterThan(32 * 1024)
     expect(total(preview)).toBeLessThanOrEqual(livePreviewBudget)
-    for (const tool of [
-        'viewer-toolbar',
-        'viewer-search-bar',
-        'viewer-sidebar',
-    ])
-        expect(preview.has(chunkOf(tool))).toBe(false)
+    for (const tool of ['ViewerToolbar', 'ViewerSearchBar', 'ViewerSidebar'])
+        expect(
+            preview.has(chunkOf(`Components/PdfViewer/Components/${tool}`)),
+        ).toBe(false)
 })
 
 test('loads the invoice tab of PdfViewer on demand', async () => {
-    const { chunkOf, loadedWith, total } = await splitBuild('pdf-viewer')
-    const viewer = loadedWith(chunkOf('pdf-viewer'))
-    const tab = [...loadedWith(chunkOf('viewer-invoice'))].filter(
-        (chunk) => !viewer.has(chunk),
+    const { chunkOf, loadedWith, total } = await splitBuild(
+        'Components/PdfViewer/PdfViewer',
     )
-    expect(viewer.has(chunkOf('viewer-invoice'))).toBe(false)
+    const viewer = loadedWith(chunkOf('Components/PdfViewer/PdfViewer'))
+    const tab = [
+        ...loadedWith(chunkOf('Components/PdfViewer/Components/ViewerInvoice')),
+    ].filter((chunk) => !viewer.has(chunk))
+    expect(
+        viewer.has(chunkOf('Components/PdfViewer/Components/ViewerInvoice')),
+    ).toBe(false)
     expect(tab).toContain(chunkOf('Components/InvoiceView/InvoiceView'))
     // 1.3.2: the tab reads the invoice XML and shows the whole invoice with
     // its own styles. It also shows an XML source, with its own messages.
@@ -587,10 +593,13 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
 })
 
 test('loads the PDF view of an XML source with its first PDF', async () => {
-    const { chunkOf, loadedWith, total, modulesOf } =
-        await splitBuild('pdf-viewer')
-    const viewer = loadedWith(chunkOf('pdf-viewer'))
-    const tab = loadedWith(chunkOf('viewer-invoice'))
+    const { chunkOf, loadedWith, total, modulesOf } = await splitBuild(
+        'Components/PdfViewer/PdfViewer',
+    )
+    const viewer = loadedWith(chunkOf('Components/PdfViewer/PdfViewer'))
+    const tab = loadedWith(
+        chunkOf('Components/PdfViewer/Components/ViewerInvoice'),
+    )
     const layout = chunkOf('xml-invoice-layout', 'viewer')
     const view = [...loadedWith(layout)].filter((chunk) => !tab.has(chunk))
     expect(tab.has(layout)).toBe(false)

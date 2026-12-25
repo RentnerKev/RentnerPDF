@@ -346,9 +346,9 @@ test('toolbar, search and sidebar load on demand', async ({ page }) => {
         if (request.url().endsWith('.js')) scripts.push(request.url())
     })
     await open(page)
-    expect(scripts.some((url) => url.includes('viewer-toolbar'))).toBe(false)
+    expect(scripts.some((url) => url.includes('ViewerToolbar'))).toBe(false)
     await open(page, 'tools&items=150')
-    expect(scripts.some((url) => url.includes('viewer-toolbar'))).toBe(true)
+    expect(scripts.some((url) => url.includes('ViewerToolbar'))).toBe(true)
     await page.getByRole('button', { name: 'Search PDF' }).click()
     // The field arrives after the click and takes the keyboard.
     await expect(page.getByRole('searchbox')).toBeFocused()
@@ -363,7 +363,7 @@ test('a tool that cannot load leaves the page alone and can come later', async (
     page,
 }) => {
     let isMissing = true
-    await page.route('**/viewer-search-bar*.js', (route) =>
+    await page.route('**/ViewerSearchBar*.js', (route) =>
         isMissing ? route.abort() : route.continue(),
     )
     await open(page, 'tools')

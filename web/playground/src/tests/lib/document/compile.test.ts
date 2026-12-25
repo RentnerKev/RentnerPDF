@@ -2,9 +2,7 @@
 // transpiler can fail, e.g. offline or after a redeploy.
 import { afterAll, expect, mock, test } from 'bun:test'
 import { createRequire } from 'node:module'
-import { compileSource } from '../../../lib/document/compile.ts'
 import { packageExports } from '../../../lib/editor/completions.ts'
-import { transpileDocument } from '../../../lib/transpile/transpile.ts'
 
 // Sucrase's ES module build: Bun resolves 'sucrase' to the CommonJS one, so
 // mocking 'sucrase' leaves this one alone.
@@ -12,14 +10,29 @@ const sucrase = createRequire(import.meta.url)(
     'sucrase/dist/esm/index.js',
 ) as typeof import('sucrase')
 
+/**
+ * Another test file may have loaded the transpiler before. The imports in
+ * the tests below then load it again.
+ */
+function unloadTranspiler(): void {
+    const { cache } = createRequire(import.meta.url)
+    for (const path of Object.keys(cache))
+        if (/[\\/](?:sucrase[\\/].*|(?:compile|transpile)\.ts)$/.test(path))
+            delete cache[path]
+}
+
 afterAll(async () => {
     await mock.module('sucrase', () => sucrase)
 })
 
 test('a failed load of the transpiler is a problem and is retried', async () => {
+    unloadTranspiler()
     await mock.module('sucrase', () => {
         throw new TypeError('Failed to fetch dynamically imported module')
     })
+    const { compileSource } = await import('../../../lib/document/compile.ts')
+    const { transpileDocument } =
+        await import('../../../lib/transpile/transpile.ts')
     const compiled = await compileSource(
         'export default 1',
         'document.tsx',
@@ -43,6 +56,8 @@ test('a failed load of the transpiler is a problem and is retried', async () => 
 })
 
 test('the package exports what a key after a props spread imports', async () => {
+    const { transpileDocument } =
+        await import('../../../lib/transpile/transpile.ts')
     const result = await transpileDocument(
         'export default <Text {...props} key="a">x</Text>',
         'document.tsx',

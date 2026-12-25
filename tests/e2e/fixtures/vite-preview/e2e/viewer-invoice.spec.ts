@@ -172,7 +172,7 @@ const invoiceReader = /\/rentnerpdf_invoice-[\w-]+\.wasm$/
  */
 const viewerWorker = /\/rentnerpdf_viewer-[\w-]+\.js$/
 /** The code of the invoice tab, which the viewer loads when it opens. */
-const tabCode = /\/(?:viewer-invoice|read-xml-invoice)-[\w-]+\.js$/
+const tabCode = /\/(?:ViewerInvoice|read-xml-invoice)-[\w-]+\.js$/
 /** The code of the comparison with the pages, which the tab loads on first use. */
 const comparisonCode = /\/invoice-comparison-[\w-]+\.js$/
 /**

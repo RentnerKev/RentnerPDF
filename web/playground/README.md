@@ -53,7 +53,7 @@ The server listens on `127.0.0.1` only, checks the `Host` header, answers its `/
 | Editor           | `src/lib/editor/` (own chunk)                                              | CodeMirror, completion of package exports, problem markers                                                                                 |
 | Transpiler       | `src/lib/transpile/` (own chunk)                                           | Sucrase in the browser: TSX to a module with the same lines                                                                                |
 | Render worker    | `src/render-worker.ts` → `dist/lib/render-worker.js`                       | `serveRenderWorker()`: the WASM engine from `lib/pkg/` and the fonts from `fonts/`                                                         |
-| Examples         | `examples/`                                                                | Invoice, report, data table, factories; type-checked and rendered by `web/src/tests/playground`                                            |
+| Examples         | `examples/`                                                                | Invoice, report, data table, factories; type-checked and rendered by `src/tests/examples.test.tsx`                                         |
 | Library entries  | `dist/lib/index.js`, `jsx-runtime.js`, `jsx-dev-runtime.js` from `web/src` | `@rentnerkev/pdf` for the editor's module, through the import map                                                                          |
 | Server and build | `scripts/playground.ts`, `scripts/playground/`                             | Bun's bundler (one build, shared chunks); with `--dev`: reload events (`/api/events`, server-sent events) and app files (`/api/app-files`) |
 
