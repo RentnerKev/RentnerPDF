@@ -8,6 +8,7 @@ import type {
 import type { ViewerText } from '../PdfViewer/Types/viewer-language.types.ts'
 import { field, fields } from './invoice-fields.ts'
 import {
+    type amountText,
     countryText,
     describedText,
     identifierText,
@@ -16,7 +17,6 @@ import {
     plainText,
     quantityText,
     rateText,
-    type amountText,
 } from './invoice-text.ts'
 import type {
     InvoiceAllowanceChargeRow,

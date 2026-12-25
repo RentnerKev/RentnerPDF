@@ -13,6 +13,7 @@ import type {
     PdfViewerPageMode,
     PdfViewerTheme,
     ScrollViewport,
+    ViewerCommand,
     ViewerCover,
     ViewerPageNavigation,
     ViewerRotation,
@@ -24,7 +25,6 @@ import {
     viewerCommand,
     viewerToolbarOptions,
     xmlToolbarOptions,
-    type ViewerCommand,
 } from '../viewer-commands.ts'
 import { downloadName } from '../viewer-files.ts'
 import {

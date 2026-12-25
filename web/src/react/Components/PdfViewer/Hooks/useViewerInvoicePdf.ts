@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ViewerLayoutWriter } from '../../../../viewer/Types/document.types.ts'
+import type { ViewerInvoiceState } from '../Types/viewer.types.ts'
 import { downloadBlob, downloadName } from '../viewer-files.ts'
-import type { ViewerInvoiceState } from './useViewerInvoice.ts'
 
 /**
  * Saves the invoice of an XML source as the PDF of `renderXmlInvoice()`:

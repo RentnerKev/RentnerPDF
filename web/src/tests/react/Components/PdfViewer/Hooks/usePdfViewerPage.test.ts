@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import {
-    paintCanvasFrame,
-    type BrowserCanvas,
-} from '../../../../../react/Components/PdfViewer/Hooks/usePdfViewerPage.ts'
+import { paintCanvasFrame } from '../../../../../react/Components/PdfViewer/Hooks/usePdfViewerPage.ts'
+import type { BrowserCanvas } from '../../../../../react/Components/PdfViewer/Types/viewer.types.ts'
 import { renderPageView } from '../../../../../viewer/internal-document.ts'
 import type {
     InternalRenderOptions,

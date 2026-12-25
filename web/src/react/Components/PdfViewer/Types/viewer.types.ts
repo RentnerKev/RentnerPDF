@@ -14,6 +14,7 @@ import type {
     PdfFormField,
     PdfFormValues,
     PdfHighlight,
+    PdfInvoiceFile,
     PdfPageContent,
     PdfPageSize,
     PdfSource,
@@ -21,16 +22,17 @@ import type {
     PdfViewerProgress,
 } from '../../../../viewer/core.ts'
 import type { PageRotation } from '../../../../engine/Types/page-export.types.ts'
+import type { XmlInvoiceReading } from '../../../../invoice/Types/xml-invoice.types.ts'
 import type {
     ViewerInvoiceDocument,
     ViewerXmlFile,
 } from '../../../../viewer/Types/document.types.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
-import type { ViewerAnnotations } from '../Hooks/useViewerAnnotations.ts'
-import type { ViewerForms } from '../Hooks/useViewerForms.ts'
-import type { ViewerSearch } from '../Hooks/useViewerSearch.ts'
-import type { ViewerAnnotation } from '../viewer-annotations.ts'
-import type { PdfSearchMatch } from '../viewer-search.ts'
+import type {
+    ViewerAnnotation,
+    ViewerAnnotations,
+} from './viewer-annotations.types.ts'
+import type { PdfSearchMatch, ViewerSearch } from './viewer-search.types.ts'
 import type {
     PdfViewerLanguage,
     ViewerMessage,
@@ -777,3 +779,49 @@ export interface PdfViewerLogicResult {
         readonly cover: ViewerCover
     }
 }
+
+export interface ViewerPartProps {
+    readonly 'data-pdf-part': string
+    readonly className: string | undefined
+}
+
+export interface ViewerForms {
+    readonly values: PdfFormValues
+    readonly change: (field: PdfFormField, value: string) => void
+}
+
+/** What the reader of the PDF learns about its invoice data. */
+export type ViewerInvoiceState = { readonly file?: PdfInvoiceFile } & (
+    XmlInvoiceReading | { readonly status: 'loading' | 'absent' | 'failed' }
+)
+
+export interface BrowserCanvas {
+    width: number
+    height: number
+    getContext(
+        type: '2d',
+        options: { readonly alpha: boolean },
+    ): {
+        putImageData(image: object, x: number, y: number): void
+        drawImage(image: object, x: number, y: number): void
+    } | null
+}
+
+export type ViewerCommand =
+    | 'previousPage'
+    | 'nextPage'
+    | 'firstPage'
+    | 'lastPage'
+    | 'zoomIn'
+    | 'zoomOut'
+    | 'rotate'
+    | 'download'
+    | 'print'
+    | 'fullscreen'
+    | 'sidebar'
+    | 'search'
+    | 'nextMatch'
+    | 'previousMatch'
+    | 'closeSearch'
+    | 'highlight'
+    | 'comment'

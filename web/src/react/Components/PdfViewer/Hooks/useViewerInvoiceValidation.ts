@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { ViewerInvoiceDocument } from '../../../../viewer/Types/document.types.ts'
 import { validateDocumentInvoice } from '../../../../viewer/read-invoice.ts'
+import type { ViewerInvoiceDocument } from '../../../../viewer/Types/document.types.ts'
 import type {
     InvoiceValidationOutcome,
     InvoiceValidationState,
 } from '../../InvoiceView/Types/invoice-validation.types.ts'
-import type { ViewerInvoiceState } from './useViewerInvoice.ts'
+import type { ViewerInvoiceState } from '../Types/viewer.types.ts'
 
 const validating: InvoiceValidationState = { status: 'validating' }
 

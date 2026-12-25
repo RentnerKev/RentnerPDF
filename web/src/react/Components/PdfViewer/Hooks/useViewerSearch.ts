@@ -1,11 +1,4 @@
-import {
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-    type RefObject,
-} from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PdfViewerDocument } from '../../../../viewer/core.ts'
 import { useLatest } from '../../../Hooks/useLatest.ts'
 import type {
@@ -13,11 +6,11 @@ import type {
     ViewerPageNavigation,
 } from '../Types/viewer.types.ts'
 import type { ViewerText } from '../Types/viewer-language.types.ts'
-import {
-    findMatches,
-    searchTerm,
-    type PdfSearchMatch,
-} from '../viewer-search.ts'
+import { findMatches, searchTerm } from '../viewer-search.ts'
+import type {
+    PdfSearchMatch,
+    ViewerSearch,
+} from '../Types/viewer-search.types.ts'
 
 const maxMatches = 10_000
 const searchDelay = 140
@@ -28,23 +21,6 @@ export const emptyMatchesByPage: ReadonlyMap<
     number,
     readonly PdfSearchMatch[]
 > = new Map()
-
-export interface ViewerSearch {
-    readonly input: RefObject<HTMLInputElement | null>
-    readonly isOpen: boolean
-    readonly query: string
-    readonly matches: readonly PdfSearchMatch[]
-    readonly matchesByPage: ReadonlyMap<number, readonly PdfSearchMatch[]>
-    readonly active: PdfSearchMatch | undefined
-    readonly status: string
-    readonly setQuery: (query: string) => void
-    readonly open: () => void
-    readonly close: () => void
-    /** Goes to the field after `open`, also when the field arrives later. */
-    readonly focus: () => void
-    readonly next: () => void
-    readonly previous: () => void
-}
 
 interface Results {
     readonly request: object

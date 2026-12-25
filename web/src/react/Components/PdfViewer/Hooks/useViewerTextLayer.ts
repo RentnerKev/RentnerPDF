@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { PdfTextRun } from '../../../../viewer/core.ts'
-import type { PdfSearchMatch } from '../viewer-search.ts'
+import type { PdfSearchMatch } from '../Types/viewer-search.types.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
 
 // The package also typechecks without the DOM library.

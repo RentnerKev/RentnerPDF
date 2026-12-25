@@ -7,8 +7,8 @@ import {
     readWithin,
 } from '../../../../../invoice/wasm-invoice-reader.ts'
 import type { InvoiceValidationState } from '../../../../../react/Components/InvoiceView/Types/invoice-validation.types.ts'
-import type { ViewerInvoiceState } from '../../../../../react/Components/PdfViewer/Hooks/useViewerInvoice.ts'
 import { useViewerInvoiceValidation } from '../../../../../react/Components/PdfViewer/Hooks/useViewerInvoiceValidation.ts'
+import type { ViewerInvoiceState } from '../../../../../react/Components/PdfViewer/Types/viewer.types.ts'
 import { invoiceReader } from '../../../../../viewer/internal-document.ts'
 import type {
     ViewerInvoiceDocument,

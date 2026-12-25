@@ -8,19 +8,10 @@ import {
     renderPageView,
 } from '../../../../viewer/internal-document.ts'
 import type { InternalViewerDocument } from '../../../../viewer/Types/document.types.ts'
-import type { PdfViewerPageProps } from '../Types/viewer.types.ts'
-
-export interface BrowserCanvas {
-    width: number
-    height: number
-    getContext(
-        type: '2d',
-        options: { readonly alpha: boolean },
-    ): {
-        putImageData(image: object, x: number, y: number): void
-        drawImage(image: object, x: number, y: number): void
-    } | null
-}
+import type {
+    BrowserCanvas,
+    PdfViewerPageProps,
+} from '../Types/viewer.types.ts'
 
 const browser = globalThis as unknown as {
     readonly ImageData: new (

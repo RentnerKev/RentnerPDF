@@ -1,23 +1,20 @@
 import type {
-    PdfAnnotation,
     PdfHighlight,
     PdfTextBox,
     PdfTextRun,
 } from '../../../viewer/core.ts'
+import type {
+    TextMark,
+    ViewerAnnotation,
+} from './Types/viewer-annotations.types.ts'
+import type { PdfSearchMatch } from './Types/viewer-search.types.ts'
 import type { ViewerAnnotationTools } from './Types/viewer.types.ts'
 import { isRightToLeft, runSeparator } from './viewer-search.ts'
-import type { PdfSearchMatch } from './viewer-search.ts'
 
 /** The color of the marks in the exported file. */
 export const markColor = 'rgb(255 222 77)'
 /** Width and height of a comment in the exported file, in points. */
 export const commentSize = 20
-
-/** What an app or the reader added, with a name that stays the same. */
-export interface ViewerAnnotation {
-    readonly id: number
-    readonly annotation: PdfAnnotation
-}
 
 /** An area on the screen. */
 export interface ScreenRect {
@@ -40,9 +37,6 @@ export interface SelectedPage {
     readonly pageIndex: number
     readonly runs: readonly SelectedRun[]
 }
-
-/** The boxes of some text and the text itself. */
-export type TextMark = Pick<PdfHighlight, 'boxes' | 'text'>
 
 function direction(angle = 0) {
     const radians = (angle * Math.PI) / 180

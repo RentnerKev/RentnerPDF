@@ -5,9 +5,9 @@ import type {
 } from './Types/viewer.types.ts'
 import {
     pageInset,
+    type viewerDestination,
     viewerPageProgress,
     viewerScrollHeight,
-    type viewerDestination,
 } from './viewer-layout.ts'
 
 /**

@@ -43,11 +43,11 @@
 //   6. not found.
 import type { XmlInvoice } from '../../../invoice/Types/xml-invoice.types.ts'
 import type { PdfHighlight, PdfTextRun } from '../../../viewer/core.ts'
+import type { ViewerAnnotation } from '../PdfViewer/Types/viewer-annotations.types.ts'
 import type {
     ViewerMessage,
     ViewerText,
 } from '../PdfViewer/Types/viewer-language.types.ts'
-import type { ViewerAnnotation } from '../PdfViewer/viewer-annotations.ts'
 import {
     canonical,
     comparedValues,

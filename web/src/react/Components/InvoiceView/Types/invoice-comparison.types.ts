@@ -5,7 +5,7 @@ import type {
     ViewerMessage,
     ViewerText,
 } from '../../PdfViewer/Types/viewer-language.types.ts'
-import type { ViewerAnnotation } from '../../PdfViewer/viewer-annotations.ts'
+import type { ViewerAnnotation } from '../../PdfViewer/Types/viewer-annotations.types.ts'
 import type { InvoiceText, InvoiceValueProps } from './invoice-view.types.ts'
 
 /**

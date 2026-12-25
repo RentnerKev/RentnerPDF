@@ -6,9 +6,8 @@ import type {
     PdfViewerDocument,
 } from '../../../../viewer/core.ts'
 import { useLatest } from '../../../Hooks/useLatest.ts'
-import type { ViewerExportParts } from '../Types/viewer.types.ts'
-import type { ViewerAnnotation } from '../viewer-annotations.ts'
-import type { ViewerForms } from './useViewerForms.ts'
+import type { ViewerExportParts, ViewerForms } from '../Types/viewer.types.ts'
+import type { ViewerAnnotation } from '../Types/viewer-annotations.types.ts'
 import { downloadBlob, downloadName, printPdf } from '../viewer-files.ts'
 
 export function useViewerFiles(

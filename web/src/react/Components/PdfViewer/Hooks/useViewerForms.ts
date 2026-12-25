@@ -5,11 +5,7 @@ import type {
     PdfViewerDocument,
 } from '../../../../viewer/core.ts'
 import { useLatest } from '../../../Hooks/useLatest.ts'
-
-export interface ViewerForms {
-    readonly values: PdfFormValues
-    readonly change: (field: PdfFormField, value: string) => void
-}
+import type { ViewerForms } from '../Types/viewer.types.ts'
 
 const empty: PdfFormValues = Object.freeze({})
 

@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { memo, type CSSProperties, type ReactElement } from 'react'
+import { type CSSProperties, memo, type ReactElement } from 'react'
 import type {
     PdfOutlineItem,
     PdfPageSize,

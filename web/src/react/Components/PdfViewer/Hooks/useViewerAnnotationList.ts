@@ -1,5 +1,5 @@
-import { useCallback, useLayoutEffect, useRef, type MouseEvent } from 'react'
-import type { ViewerAnnotations } from './useViewerAnnotations.ts'
+import { type MouseEvent, useCallback, useLayoutEffect, useRef } from 'react'
+import type { ViewerAnnotations } from '../Types/viewer-annotations.types.ts'
 
 // The package also typechecks without the DOM library.
 interface Focusable {

@@ -8,8 +8,10 @@ import {
     useAnnotationItem,
     useViewerAnnotationList,
 } from '../Hooks/useViewerAnnotationList.ts'
-import type { ViewerAnnotations } from '../Hooks/useViewerAnnotations.ts'
-import type { ViewerAnnotation } from '../viewer-annotations.ts'
+import type {
+    ViewerAnnotation,
+    ViewerAnnotations,
+} from '../Types/viewer-annotations.types.ts'
 import { targetValue } from '../viewer-commands.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
 import { thumbnailScroll } from './ViewerThumbnail.tsx'

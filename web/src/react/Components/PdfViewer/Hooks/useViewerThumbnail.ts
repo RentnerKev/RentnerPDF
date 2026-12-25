@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { PdfViewerDocument } from '../../../../viewer/core.ts'
-import { paintCanvasFrame, type BrowserCanvas } from './usePdfViewerPage.ts'
+import type { BrowserCanvas } from '../Types/viewer.types.ts'
+import { paintCanvasFrame } from './usePdfViewerPage.ts'
 
 export function useViewerThumbnail(
     document: PdfViewerDocument,

@@ -1,31 +1,13 @@
 import type {
     PdfViewerProps,
     PdfViewerToolbarOptions,
+    ViewerCommand,
 } from './Types/viewer.types.ts'
 
 // The package also typechecks without the DOM library.
 export function targetValue(event: { currentTarget: unknown }) {
     return (event.currentTarget as { readonly value: string }).value
 }
-
-export type ViewerCommand =
-    | 'previousPage'
-    | 'nextPage'
-    | 'firstPage'
-    | 'lastPage'
-    | 'zoomIn'
-    | 'zoomOut'
-    | 'rotate'
-    | 'download'
-    | 'print'
-    | 'fullscreen'
-    | 'sidebar'
-    | 'search'
-    | 'nextMatch'
-    | 'previousMatch'
-    | 'closeSearch'
-    | 'highlight'
-    | 'comment'
 
 export function isComposing(event: { readonly nativeEvent: unknown }): boolean {
     return (

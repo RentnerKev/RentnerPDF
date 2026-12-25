@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { compareInvoice } from '../../../../react/Components/InvoiceView/invoice-comparison.ts'
 import { comparedValues } from '../../../../react/Components/InvoiceView/invoice-compared-values.ts'
+import { compareInvoice } from '../../../../react/Components/InvoiceView/invoice-comparison.ts'
 import { invoicePageText } from '../../../../react/Components/InvoiceView/invoice-page-text.ts'
 import type {
     InvoiceComparedField,

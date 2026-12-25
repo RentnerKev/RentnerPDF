@@ -1,6 +1,6 @@
-import { useEffect, type KeyboardEvent } from 'react'
+import { type KeyboardEvent, useEffect } from 'react'
+import type { ViewerSearch } from '../Types/viewer-search.types.ts'
 import { isComposing } from '../viewer-commands.ts'
-import type { ViewerSearch } from './useViewerSearch.ts'
 
 export function useViewerSearchBar({ focus, next, previous }: ViewerSearch) {
     useEffect(() => focus(), [focus])

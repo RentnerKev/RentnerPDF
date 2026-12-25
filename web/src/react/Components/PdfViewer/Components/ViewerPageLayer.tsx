@@ -1,17 +1,20 @@
 /** @jsxImportSource react */
 import {
-    memo,
     type CSSProperties,
+    memo,
     type ReactElement,
     type ReactNode,
 } from 'react'
 import type { PdfTextRun } from '../../../../viewer/core.ts'
 import { useViewerPageContent } from '../Hooks/useViewerPageContent.ts'
 import { useViewerTextLayer } from '../Hooks/useViewerTextLayer.ts'
-import type { PdfViewerPageProps } from '../Types/viewer.types.ts'
+import type {
+    PdfViewerPageProps,
+    ViewerPartProps,
+} from '../Types/viewer.types.ts'
 import { ViewerFields } from './ViewerFields.tsx'
-import type { PdfSearchMatch } from '../viewer-search.ts'
-import type { ViewerPart, ViewerPartProps } from '../viewer-styles.ts'
+import type { PdfSearchMatch } from '../Types/viewer-search.types.ts'
+import type { ViewerPart } from '../viewer-styles.ts'
 import { withTooltip } from '../viewer-tooltip.tsx'
 
 interface LayerProps extends Omit<PdfViewerPageProps, 'page'> {
