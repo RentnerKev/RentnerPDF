@@ -36,6 +36,14 @@ const box = (
 )
 // #endregion style
 
+// #region opacity
+const archived = (
+    <View className="border border-gray-300 bg-white p-4 opacity-50">
+        <Text>The box, its border and its text fade together.</Text>
+    </View>
+)
+// #endregion opacity
+
 // #region variants
 const rows = ['Consulting', 'Travel', 'Hosting'].map((name) => (
     <Text key={name} className="px-2 py-1 odd:bg-gray-50 last:border-b">
@@ -171,6 +179,7 @@ const result = await engine.renderDetailed(
             <Text className="font-display text-brand">Brand colors</Text>
             <Badge overdue />
             {box}
+            {archived}
             {rows}
             {contact}
             {releaseNote}

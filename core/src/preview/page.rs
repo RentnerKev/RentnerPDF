@@ -201,7 +201,11 @@ impl<'e, 'a> PageWriter<'e, 'a> {
                 out.u8(0);
                 out.path(vector_path(path).as_ref());
             }
-            DisplayItem::PopClip => out.u8(op::POP),
+            DisplayItem::PushOpacity(opacity) => {
+                out.u8(op::PUSH_OPACITY);
+                out.f32(*opacity);
+            }
+            DisplayItem::PopClip | DisplayItem::PopOpacity => out.u8(op::POP),
         }
         Ok(())
     }

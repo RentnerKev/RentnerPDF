@@ -1,0 +1,410 @@
+opacity: 3 pages, PDF 1.7
+info
+  /Title "Opacity"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -6
+        /Dest [page 1 /XYZ 28.346 548.934 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 28.346 524.934 0]
+            /Title "Boxes"
+          -
+            /Dest [page 1 /XYZ 28.346 397.434 0]
+            /Title "Text"
+          -
+            /Dest [page 1 /XYZ 28.346 332.934 0]
+            /Title "Images and drawings"
+          -
+            /Dest [page 1 /XYZ 28.346 277.434 0]
+            /Title "Table rows and cells"
+          -
+            /Dest [page 1 /XYZ 28.346 173.184 0]
+            /Title "Positioned boxes"
+          -
+            /Dest [page 3 /XYZ 28.346 566.934 0]
+            /Title "A page at 50 % with its background and footer"
+        /Title "Opacity"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Opacity"
+          -
+            /Type /StructElem
+            /S /H2
+            /K [1]
+            /Pg page 1
+            /T "Boxes"
+          -
+            /Type /StructElem
+            /S /P
+            /K [2]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [3]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              -
+                /Type /MCR
+                /MCID 0
+                /Pg page 1
+                /Stm @1 stream
+                  /Type /XObject
+                  /Subtype /Form
+                  /BBox [102.878 92.846 163.346 128.846]
+                  /Group
+                    /Type /Group
+                    /S /Transparency
+                    /CS /DeviceRGB
+                    /I true
+                  /Resources
+                    /Font
+                      - @2
+                        /Type /Font
+                        /Subtype /Type0
+                        /BaseFont /SUBSET+NotoSans-Regular
+                        /DescendantFonts
+                          -
+                            /Type /Font
+                            /Subtype /CIDFontType2
+                            /BaseFont /SUBSET+NotoSans-Regular
+                            /CIDSystemInfo
+                              /Ordering "Identity"
+                              /Registry "Adobe"
+                              /Supplement 0
+                            /CIDToGIDMap /Identity
+                            /DW 0
+                            /FontDescriptor
+                              /Type /FontDescriptor
+                              /Ascent 1069
+                              /CIDSet stream
+                                data 7 bytes, FNV-1a 76542e4f2e7c0295
+                              /CapHeight 714
+                              /Descent -293
+                              /Flags 131076
+                              /FontBBox [0 -240 854 765]
+                              /FontFile2 stream
+                                data 5864 bytes, FNV-1a d5662b278a48f918
+                              /FontName /SUBSET+NotoSans-Regular
+                              /ItalicAngle 0
+                              /StemV 95.4
+                            /W [138 items, FNV-1a f73098718f66e4df]
+                        /Encoding /Identity-H
+                        /ToUnicode stream
+                          /Type /CMap
+                          /WMode 0
+                          cmap
+                    /ProcSet [/PDF /Text /ImageC /ImageB]
+                  /StructParents 0
+                  content
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              -
+                /Type /MCR
+                /MCID 1
+                /Pg page 1
+                /Stm @1
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              -
+                /Type /MCR
+                /MCID 0
+                /Pg page 1
+                /Stm @3 stream
+                  /Type /XObject
+                  /Subtype /Form
+                  /BBox [171.878 92.846 232.346 128.846]
+                  /Group
+                    /Type /Group
+                    /S /Transparency
+                    /CS /DeviceRGB
+                    /I true
+                  /Resources
+                    /Font
+                      - @2
+                    /ProcSet [/PDF /Text /ImageC /ImageB]
+                  /StructParents 1
+                  content
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              -
+                /Type /MCR
+                /MCID 1
+                /Pg page 1
+                /Stm @3
+          … 35 more items, FNV-1a 112273810c87fbfc
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              -
+                /Type /MCR
+                /MCID 0
+                /Pg page 3
+                /Stm @27
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              -
+                /Type /MCR
+                /MCID 1
+                /Pg page 3
+                /Stm @27
+        /Lang "en"
+    /ParentTree 25 entries
+    /ParentTreeNextKey 25
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /ExtGState
+      -
+        /Type /ExtGState
+        /CA 0
+        /ca 0
+      -
+        /Type /ExtGState
+        /CA 0.15
+        /ca 0.15
+      -
+        /Type /ExtGState
+        /CA 0.3
+        /ca 0.3
+      -
+        /Type /ExtGState
+        /CA 0.35
+        /ca 0.35
+      -
+        /Type /ExtGState
+        /CA 0.4
+        /ca 0.4
+      - @12
+      - @28
+        /Type /ExtGState
+        /CA 0.6
+        /ca 0.6
+      -
+        /Type /ExtGState
+        /CA 0.75
+        /ca 0.75
+      -
+        /Type /ExtGState
+        /CA 0.8
+        /ca 0.8
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f1f653e29a57c
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 761]
+              /FontFile2 stream
+                data 3576 bytes, FNV-1a 6d84b8d1370f3f09
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [75 items, FNV-1a e8a1abde078d24cc]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @7
+      - @1
+      - @16
+      - @3
+      - stream
+        /Type /XObject
+        /Subtype /Form
+        /BBox [172.346 146.846 223.09 182.846]
+        /Group
+          /Type /Group
+          /S /Transparency
+          /CS /DeviceRGB
+          /I true
+        /Resources
+          /ExtGState
+            - @28
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - stream
+              /Type /XObject
+              /Subtype /Form
+              /BBox [178.346 152.846 217.09 176.846]
+              /Group
+                /Type /Group
+                /S /Transparency
+                /CS /DeviceRGB
+                /I true
+              /Resources
+                /ExtGState
+                  - @28
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+                /XObject
+                  - @8
+              content
+        content
+      - @10
+      - @22
+      - @9
+      - @4
+      - @29 stream
+        /Type /XObject
+        /Subtype /Form
+        /BBox [26.378 28.346 391.184 40.562]
+        /Group
+          /Type /Group
+          /S /Transparency
+          /CS /DeviceRGB
+          /I true
+        /Resources
+          /Font
+            - @2
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        content
+      - @18
+      - @19
+      - @21
+      - @24
+      - @14
+      - @5
+      - @20
+      - @6
+      - @23
+      - @11
+      - @15
+  /StructParents 21
+  text
+    "Header at 60 %"
+    "Opacity"
+    "Boxes"
+    "opacity-100"
+    "Over"
+    "opacity-75"
+    "Over"
+    "opacity-50"
+    "Over"
+    "opacity-[0.15]"
+    "Over"
+    "opacity-0"
+    "Over"
+    "opacity-50"
+    "Over"
+    "opacity-50"
+    "OverNested"
+    "Style"
+    "Text"
+    "A faded paragraph with an underlined run on its background."
+    "Dark text with a faded run that is long enough for a line break and holds another one inside and"
+    "dark text again."
+    "Images and drawings"
+    "Quarterly revenue"
+    "Table rows and cells"
+    "EntryState"
+    "ConsultingOpen"
+    "TravelArchived"
+    "HostingOpen"
+    "SupportArchived"
+    "Positioned boxes"
+    "In the box"
+    "Outside of it"
+    "Line 1 of a faded box over a page break"
+    "Line 2 of a faded box over a page break"
+    "Line 3 of a faded box over a page break"
+    "Line 4 of a faded box over a page break"
+    "Line 5 of a faded box over a page break"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /ExtGState
+      - @12
+      - @28
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @29
+      - @25
+  text
+    "Header at 60 %"
+    "Line 6 of a faded box over a page break"
+    "Line 7 of a faded box over a page break"
+    "Line 8 of a faded box over a page break"
+    "Line 9 of a faded box over a page break"
+    "Line 10 of a faded box over a page break"
+    "Line 11 of a faded box over a page break"
+    "Line 12 of a faded box over a page break"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /ExtGState
+      - @12
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @26
+  text
+    "Footer"
+    "A page at 50 % with its background and footer"
+    "mt-2"
+    "Over"

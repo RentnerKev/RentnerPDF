@@ -69,8 +69,9 @@ const viewerBudget = 133 * 1024 + 768
 // +1,202 B, 95,315 bytes. The document that both share keeps its worker:
 // +228 B, 95,543 bytes.
 // 1.4.0: the shared shell keeps a tab that makes way for the pages: +245 B,
-// 95,788 bytes.
-const livePreviewBudget = 93 * 1024 + 768
+// 95,788 bytes. Opacity layers only have the rows of their content (#421):
+// +902 B, 96,690 bytes.
+const livePreviewBudget = 94 * 1024 + 512
 
 const selections = [
     {

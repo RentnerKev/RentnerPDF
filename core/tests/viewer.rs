@@ -14,6 +14,8 @@ mod colors;
 mod font_text;
 #[path = "viewer/meshes.rs"]
 mod meshes;
+#[path = "viewer/opacity.rs"]
+mod opacity;
 #[path = "viewer/operators.rs"]
 mod operators;
 #[path = "viewer/paint.rs"]

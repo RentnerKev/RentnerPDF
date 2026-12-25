@@ -14,6 +14,7 @@ import { FlexGrid } from './documents/flex-grid.tsx'
 import { Graphics } from './documents/graphics.tsx'
 import { InlineText } from './documents/inline-text.tsx'
 import { Navigation } from './documents/navigation.tsx'
+import { Opacity } from './documents/opacity.tsx'
 import { PageSizes } from './documents/page-sizes.tsx'
 import { PageTemplates } from './documents/page-templates.tsx'
 import { Pagination } from './documents/pagination.tsx'
@@ -51,6 +52,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'box-shapes',
         covers: 'aspect ratios of boxes, images, flex and grid items, outlines in every style with offsets, rounded corners, clips and page breaks',
         element: <BoxShapes />,
+    },
+    {
+        name: 'opacity',
+        covers: 'opacity of whole boxes: overlapping content, outlines, clips, nested boxes, text and inline runs, images, an SVG, table rows and cells, positioned boxes, a box over a page break, a header and a whole page',
+        element: <Opacity />,
     },
     {
         name: 'facing-pages',

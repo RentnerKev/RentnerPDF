@@ -128,6 +128,9 @@ pub(super) struct BoxStyle {
     pub padding: Rect<Dimension>,
     pub border: Rect<Dimension>,
     pub overflow: Overflow,
+    /// The opacity of the box with everything in it, from 0 to 1; that of a
+    /// page is in its template.
+    pub opacity: f32,
     pub gap: Size<Dimension>,
     pub flex_direction: FlexDirection,
     pub flex_wrap: FlexWrap,
@@ -317,6 +320,11 @@ pub(super) fn convert(input: &StyleInput<'_>) -> BoxStyle {
             lengths(&style.border_width)
         },
         overflow: style.overflow.unwrap_or(Overflow::Visible),
+        opacity: if root {
+            1.0
+        } else {
+            style.opacity.unwrap_or(1.0)
+        },
         gap: Size {
             width: style.column_gap.map_or(Dimension::ZERO, length),
             height: style.row_gap.map_or(Dimension::ZERO, length),

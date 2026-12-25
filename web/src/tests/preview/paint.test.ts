@@ -326,6 +326,42 @@ describe('painting a page', () => {
         expect(layer.drawn).toEqual(['fill'])
     })
 
+    test('a layer only has the rows of its content', () => {
+        const { calls } = paint([
+            { op: 'layer', opacity: 0.5, blend: 'source-over' },
+            fill('#0f0', 0, 20, 5, 10),
+            { op: 'layer', opacity: 0.4, blend: 'source-over' },
+            fill('#00f', 0, 25, 5, 2),
+            { op: 'pop' },
+            { op: 'pop' },
+            fill('#00f', 0, 0, 5, 5),
+        ])
+        const [outer, after] = calls
+        const layer = outer?.args[0] as FakeCanvas
+        // Four pixels per point, and one more row on each side.
+        expect([layer.width, layer.height]).toEqual([400, 42])
+        expect(outer?.args.slice(1)).toEqual([0, 79])
+        expect(layer.calls).toMatchObject([
+            { name: 'fill', transform: [4, 0, 0, 4, 0, -79] },
+            { name: 'drawImage', settings: { globalAlpha: 0.4 } },
+        ])
+        const inner = layer.calls[1]?.args[0] as FakeCanvas
+        expect([inner.width, inner.height]).toEqual([400, 10])
+        expect(layer.calls[1]?.args.slice(1)).toEqual([0, 20])
+        expect(inner.calls[0]?.transform).toEqual([4, 0, 0, 4, 0, -99])
+        expect(after?.transform).toEqual([4, 0, 0, 4, 0, -0])
+    })
+
+    test('an empty layer draws nothing visible', () => {
+        const { calls } = paint([
+            { op: 'layer', opacity: 0.5, blend: 'source-over' },
+            { op: 'pop' },
+        ])
+        const layer = calls[0]?.args[0] as FakeCanvas
+        expect(layer.height).toBe(1)
+        expect(layer.calls).toEqual([])
+    })
+
     test('a mask keeps the content where the mask draws', () => {
         const { calls } = paint([
             { op: 'mask', ops: [fill('#fff', 0, 0, 2, 2)] },

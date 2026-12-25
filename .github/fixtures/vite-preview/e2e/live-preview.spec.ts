@@ -35,7 +35,14 @@ const chosen = async (page: Page): Promise<Record<string, unknown>> =>
     ) as Record<string, unknown>
 
 test.describe('the pages of the exported PDF', () => {
-    for (const name of ['shapes', 'images', 'emoji', 'letterhead', 'fields'])
+    for (const name of [
+        'shapes',
+        'images',
+        'opacity',
+        'emoji',
+        'letterhead',
+        'fields',
+    ])
         test(`${name} look the same`, async ({ page }) => {
             await page.goto(`/live.html?compare=${name}`)
             const canvases = ['Preview', 'PDF'].map((title) =>

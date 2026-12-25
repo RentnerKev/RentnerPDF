@@ -229,6 +229,10 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
                     let _ = writeln!(out, "  clip {}", outline(path));
                 }
                 DisplayItem::PopClip => out.push_str("  end clip\n"),
+                DisplayItem::PushOpacity(opacity) => {
+                    let _ = writeln!(out, "  opacity {opacity:.3}");
+                }
+                DisplayItem::PopOpacity => out.push_str("  end opacity\n"),
                 DisplayItem::PdfPage(embedded) => {
                     let _ = writeln!(
                         out,

@@ -93,16 +93,16 @@ function bandOf(op: Op): Band | undefined {
 }
 
 /**
- * Follows the open scopes. Content of a transform, layer or mask has no extent
- * of its own on the page.
+ * Follows the open scopes. Content of a transform or mask has no extent of its
+ * own on the page. A layer blends its content where it is.
  */
 class Scopes {
     readonly #moves: boolean[] = []
 
     add(op: Op): void {
         if (op.op === 'pop') this.#moves.pop()
-        else if (op.op === 'clip') this.#moves.push(false)
-        else if (op.op === 'transform' || op.op === 'layer' || op.op === 'mask')
+        else if (op.op === 'clip' || op.op === 'layer') this.#moves.push(false)
+        else if (op.op === 'transform' || op.op === 'mask')
             this.#moves.push(true)
     }
 
@@ -113,7 +113,7 @@ class Scopes {
 
 /**
  * `undefined` when both pages look the same, and `'all'` when the change is in
- * a scope that moves or groups its content.
+ * a scope that moves its content.
  */
 export function findDamage(
     before: readonly Op[] | undefined,
@@ -180,4 +180,41 @@ export function opsInBand(ops: readonly Op[], { top, bottom }: Band): Op[] {
         const band = scopes.movesContent ? undefined : bandOf(op)
         return band === undefined || (band.bottom >= top && band.top <= bottom)
     })
+}
+
+const EVERYTHING: Band = { top: -Infinity, bottom: Infinity }
+const NOTHING: Band = { top: Infinity, bottom: -Infinity }
+
+/** The rows that each layer draws in, by the index of its operation. */
+export function layerBands(ops: readonly Op[]): ReadonlyMap<number, Band> {
+    const bands = new Map<number, Band>()
+    const open: { op: Op['op']; index: number; band: Band }[] = []
+    const add = (band: Band): void => {
+        const scope = open.at(-1)
+        if (scope !== undefined)
+            scope.band = {
+                top: Math.min(scope.band.top, band.top),
+                bottom: Math.max(scope.band.bottom, band.bottom),
+            }
+    }
+    for (const [index, op] of ops.entries()) {
+        if (op.op === 'pop') {
+            const scope = open.pop()
+            if (scope === undefined) continue
+            if (scope.op === 'layer') bands.set(scope.index, scope.band)
+            add(scope.band)
+            continue
+        }
+        const band = bandOf(op)
+        if (band !== undefined) add(band)
+        else {
+            const isKnown = op.op === 'clip' || op.op === 'layer'
+            open.push({
+                op: op.op,
+                index,
+                band: isKnown ? NOTHING : EVERYTHING,
+            })
+        }
+    }
+    return bands
 }

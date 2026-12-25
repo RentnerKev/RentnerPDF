@@ -47,96 +47,53 @@ fn status(system: &StyleSystem, class: &str) -> Status {
     }
 }
 
-/// Whether a functional utility renders.
-#[derive(Debug, Clone, Copy)]
-enum Rendering {
-    Yes,
-    Planned,
-}
-
-impl Rendering {
-    fn label(self) -> String {
-        match self {
-            Self::Yes => "rendered".to_owned(),
-            Self::Planned => "parsed, rendering planned".to_owned(),
-        }
-    }
-}
-
-/// The accepted values of a functional utility, and whether it renders.
-fn describe(emit: Emit) -> (&'static str, Rendering) {
-    use Rendering::{Planned, Yes};
+/// The accepted values of a functional utility. All of them render.
+fn describe(emit: Emit) -> &'static str {
     match emit {
-        Emit::Padding(_) | Emit::Gap | Emit::GapX | Emit::GapY => (
-            "spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths",
-            Yes,
-        ),
-        Emit::Margin(_) => (
-            "spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths",
-            Yes,
-        ),
-        Emit::Inset(_) => (
-            "spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths",
-            Yes,
-        ),
-        Emit::Width | Emit::Height | Emit::Size | Emit::Basis => (
-            "spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths",
-            Yes,
-        ),
-        Emit::MinWidth | Emit::MinHeight => (
-            "spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths",
-            Yes,
-        ),
-        Emit::MaxWidth | Emit::MaxHeight => ("like `w-*` without `auto`, plus `none`", Yes),
-        Emit::Aspect => (
-            "`--aspect-*`, fractions (`aspect-3/2`), arbitrary ratios (`aspect-[4/3]`)",
-            Yes,
-        ),
-        Emit::Background => (
-            "theme colors, `transparent`, `current`, arbitrary colors, `/opacity`",
-            Yes,
-        ),
-        Emit::Text => (
-            "`--text-*` sizes (with `/line-height`) or colors (with `/opacity`), arbitrary values",
-            Yes,
-        ),
-        Emit::Border(_) => (
-            "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
-            Yes,
-        ),
-        Emit::Outline => (
-            "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
-            Yes,
-        ),
-        Emit::OutlineOffset => ("integer px, arbitrary lengths", Yes),
-        Emit::DecorationColor => ("colors with `/opacity`", Yes),
-        Emit::Font => (
-            "`--font-weight-*`, `--font-*` families, arbitrary weight or family",
-            Yes,
-        ),
-        Emit::FontStretch => (
-            "keywords (`condensed`, …), 50%–200%, arbitrary; faces and the `wdth` axis",
-            Yes,
-        ),
-        Emit::Leading => ("`--leading-*`, `none`, spacing scale, arbitrary", Yes),
-        Emit::Tracking => ("`--tracking-*`, arbitrary lengths", Yes),
-        Emit::Indent => (
-            "spacing scale, `px`, `--spacing-*` keys, arbitrary lengths and percentages",
-            Yes,
-        ),
-        Emit::Rounded(_) => ("bare, `--radius-*`, `none`, `full`, arbitrary", Yes),
-        Emit::GridCols | Emit::GridRows => (
-            "count, `none`, arbitrary track lists (`[30mm_1fr_auto]`)",
-            Yes,
-        ),
-        Emit::ColSpan | Emit::RowSpan => ("positive integer, `full`", Yes),
-        Emit::ColStart | Emit::ColEnd | Emit::RowStart | Emit::RowEnd => ("integer, `auto`", Yes),
-        Emit::Flex => ("non-negative number (`flex-1`), fraction (`flex-1/2`)", Yes),
-        Emit::Grow | Emit::Shrink => ("bare (1) or non-negative number", Yes),
-        Emit::Order => ("integer", Yes),
-        Emit::Opacity => ("0–100, arbitrary fraction or percent", Planned),
-        Emit::Widows | Emit::Orphans => ("positive integer (RentnerPDF print utility)", Yes),
-        Emit::LineClamp => ("positive integer, `none`", Yes),
+        Emit::Padding(_) | Emit::Gap | Emit::GapX | Emit::GapY => {
+            "spacing scale (multiples of `--spacing`), `px`, `--spacing-*` keys, arbitrary lengths"
+        }
+        Emit::Margin(_) => "spacing scale, `px`, `auto`, `--spacing-*` keys, arbitrary lengths",
+        Emit::Inset(_) => "spacing scale, fractions, `full`, `px`, `auto`, arbitrary lengths",
+        Emit::Width | Emit::Height | Emit::Size | Emit::Basis => {
+            "spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths"
+        }
+        Emit::MinWidth | Emit::MinHeight => {
+            "spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths"
+        }
+        Emit::MaxWidth | Emit::MaxHeight => "like `w-*` without `auto`, plus `none`",
+        Emit::Aspect => "`--aspect-*`, fractions (`aspect-3/2`), arbitrary ratios (`aspect-[4/3]`)",
+        Emit::Background => "theme colors, `transparent`, `current`, arbitrary colors, `/opacity`",
+        Emit::Text => {
+            "`--text-*` sizes (with `/line-height`) or colors (with `/opacity`), arbitrary values"
+        }
+        Emit::Border(_) => {
+            "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`"
+        }
+        Emit::Outline => "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
+        Emit::OutlineOffset => "integer px, arbitrary lengths",
+        Emit::DecorationColor => "colors with `/opacity`",
+        Emit::Font => "`--font-weight-*`, `--font-*` families, arbitrary weight or family",
+        Emit::FontStretch => {
+            "keywords (`condensed`, …), 50%–200%, arbitrary; faces and the `wdth` axis"
+        }
+        Emit::Leading => "`--leading-*`, `none`, spacing scale, arbitrary",
+        Emit::Tracking => "`--tracking-*`, arbitrary lengths",
+        Emit::Indent => {
+            "spacing scale, `px`, `--spacing-*` keys, arbitrary lengths and percentages"
+        }
+        Emit::Rounded(_) => "bare, `--radius-*`, `none`, `full`, arbitrary",
+        Emit::GridCols | Emit::GridRows => {
+            "count, `none`, arbitrary track lists (`[30mm_1fr_auto]`)"
+        }
+        Emit::ColSpan | Emit::RowSpan => "positive integer, `full`",
+        Emit::ColStart | Emit::ColEnd | Emit::RowStart | Emit::RowEnd => "integer, `auto`",
+        Emit::Flex => "non-negative number (`flex-1`), fraction (`flex-1/2`)",
+        Emit::Grow | Emit::Shrink => "bare (1) or non-negative number",
+        Emit::Order => "integer",
+        Emit::Opacity => "0–100, arbitrary fraction or percent",
+        Emit::Widows | Emit::Orphans => "positive integer (RentnerPDF print utility)",
+        Emit::LineClamp => "positive integer, `none`",
     }
 }
 
@@ -285,14 +242,12 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
     out.push_str("## Functional utilities\n\n");
     out.push_str("| Utility | Negative | Values | Status |\n| --- | --- | --- | --- |\n");
     for entry in FUNCTIONAL {
-        let (values, rendering) = describe(entry.emit);
         let _ = writeln!(
             out,
-            "| `{}-*` | {} | {} | {} |",
+            "| `{}-*` | {} | {} | rendered |",
             entry.root,
             if entry.negative { "yes" } else { "" },
-            values,
-            rendering.label()
+            describe(entry.emit)
         );
     }
     let (rendered, parsed): (Vec<&str>, Vec<&str>) = STATIC
@@ -474,7 +429,7 @@ fn matrix() -> String {
          RentnerPDF parses `className` with Tailwind CSS v4 semantics in Rust (D-08): units like the browser (`px` = 0.75 pt, `rem` = root font size), print units everywhere (`w-[42mm]`), arbitrary values and properties, `/opacity` and other modifiers, important (`p-4!`), negative values and \"last class wins\" per property, as with `tailwind-merge`. Theme tokens come from Tailwind's default theme, `@rentnerkev/pdf/tailwind.css` and the app theme (`themeFromCss()`, D-22).\n\n\
          Status of a class:\n\n\
          - **Rendered:** layout and paint apply it.\n\
-         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (opacity, `break-spaces`, text overflow, inline-level boxes, baseline alignment, column breaks; see Notes).\n\
+         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (`break-spaces`, text overflow, inline-level boxes, baseline alignment, column breaks; see Notes).\n\
          - **Unsupported, with advice:** a `UNSUPPORTED_CLASS` warning names an alternative; `strict` makes it an error.\n\
          - **No effect on paper:** a `NO_EFFECT` warning; never an error.\n\n",
     );

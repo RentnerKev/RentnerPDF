@@ -346,6 +346,11 @@ impl BoxNode {
         self.style.display == Display::None
     }
 
+    /// Whether the box is painted as a group with an opacity below 1.
+    pub(super) fn has_opacity(&self) -> bool {
+        self.style.opacity < 1.0
+    }
+
     pub(super) fn text_index(&self) -> Option<u32> {
         match self.kind {
             BoxKind::Text(index) => Some(index),
@@ -378,6 +383,8 @@ pub(super) struct PageTemplate {
     pub(super) content_top: f32,
     pub(super) content_bottom: f32,
     pub(super) background: Option<Fill>,
+    /// The opacity of each page with everything on it.
+    pub(super) opacity: f32,
     /// How far content, headers and footers move right on even pages of the
     /// document when the template mirrors its margins (`mirrorMargins`):
     /// the right padding minus the left one; 0 otherwise.
@@ -883,6 +890,11 @@ impl Builder<'_> {
             content_top,
             content_bottom,
             background: style.background.map(fill),
+            opacity: self
+                .pools
+                .computed(style.node.computed)
+                .opacity
+                .unwrap_or(1.0),
             mirror_shift: if page.mirror_margins.unwrap_or(false) {
                 style.padding.right - style.padding.left
             } else {
@@ -1081,7 +1093,7 @@ impl Builder<'_> {
                         paragraph,
                         &output.styles,
                         parent.paint,
-                        style.background,
+                        style,
                     ));
                     let path = format!("{}[{index}].text", parent.path);
                     self.inline_parts(

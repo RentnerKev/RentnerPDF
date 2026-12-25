@@ -67,6 +67,8 @@ fn kinds(items: &[DisplayItem]) -> Vec<&'static str> {
             DisplayItem::Stroke(_) => "stroke",
             DisplayItem::PushClip(_) => "clip",
             DisplayItem::PopClip => "end clip",
+            DisplayItem::PushOpacity(_) => "opacity",
+            DisplayItem::PopOpacity => "end opacity",
             _ => "other",
         })
         .collect()

@@ -120,6 +120,7 @@ pub(crate) struct TextStyle {
 pub(crate) struct StyledInline {
     pub(crate) text: TextStyleId,
     pub(crate) background: Option<Rgba>,
+    pub(crate) opacity: f32,
 }
 
 /// The text decoration lines a text draws and their colors: its own and
@@ -891,12 +892,14 @@ impl Styler<'_> {
                 .background_color
                 .map(|color| color.resolve(inherited.color))
                 .filter(|color| color.a > 0.0);
+            let opacity = computed.opacity.unwrap_or(1.0);
             if inherited.hyphens == SpecifiedHyphens::Auto {
                 self.check_hyphenation(inherited.lang.as_deref(), path)?;
             }
             output.push(StyledInline {
                 text: self.styles.text(&inherited)?,
                 background,
+                opacity,
             });
             self.inline_styles(&span.text, path, &inherited, output)?;
         }

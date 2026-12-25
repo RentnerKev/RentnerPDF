@@ -124,7 +124,7 @@ const graphics = (
 | `circle()`, `ellipse()`, `polygon()`, `path(svgPath)`            | `<Svg>` markup                                                                                                                    |
 | `linearGradient()`, `radialGradient()`, patterns                 | Gradients inside `<Svg>` markup; `bg-linear-*` classes are planned after 1.0                                                      |
 | `rotate()`, `scale()`, `translate()`, `save()`/`restore()`       | Transforms inside `<Svg>` markup; `rotate-*` and `scale-*` classes are not supported                                              |
-| `opacity()`, `fillOpacity()`                                     | Color alpha (`bg-black/10`, `text-gray-900/80`); `opacity-*` is parsed, rendering is planned                                      |
+| `opacity()`, `fillOpacity()`                                     | `opacity-*` for a whole box, color alpha (`bg-black/10`, `text-gray-900/80`) for one color                                        |
 | `image(src, x, y, { width, height, fit, cover, align, valign })` | `<Image src={bytes}>` with `w-*`, `h-*`, `object-contain`, `object-cover`, `object-*` positions; the same buffer is embedded once |
 
 ## Links, outline, attachments and standards

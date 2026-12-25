@@ -18,6 +18,7 @@ mod indent;
 mod invariants;
 mod long_tables;
 mod nesting;
+mod opacity;
 mod outline;
 mod paint;
 mod properties;

@@ -654,18 +654,26 @@ fn pdf_ua_1_needs_pdf_1_7() {
 
 #[test]
 fn pdf_a_1_refuses_transparency() {
-    let json = format!(
-        r#"{{"v":1,{}"standards":["pdf-a-1b"],"pages":[{{"children":[{{"t":"view","className":"h-10 w-10 bg-red-500/50"}}]}}]}}"#,
-        meta("")
-    );
-    let error = error(render(&json, Vec::new()));
-    assert_eq!(error.code(), ErrorCode::StandardViolation, "{error}");
-    assert!(error.message().contains("PDF/A-1"), "{error}");
-    let opaque = format!(
-        r#"{{"v":1,{}"standards":["pdf-a-1b"],"pages":[{{"children":[{{"t":"view","className":"h-10 w-10 bg-red-500"}}]}}]}}"#,
-        meta("")
-    );
-    render(&opaque, Vec::new()).expect("opaque content");
+    let with = |standard: &str, class: &str| {
+        let json = format!(
+            r#"{{"v":1,{}"standards":["{standard}"],"pages":[{{"children":[{{"t":"view","className":"h-10 w-10 {class}"}}]}}]}}"#,
+            meta("")
+        );
+        render(&json, Vec::new())
+    };
+    for class in [
+        "bg-red-500/50",
+        "bg-red-500 opacity-50",
+        "bg-red-500 opacity-0",
+    ] {
+        let error = error(with("pdf-a-1b", class));
+        assert_eq!(error.code(), ErrorCode::StandardViolation, "{error}");
+        assert!(error.message().contains("PDF/A-1"), "{error}");
+        with("pdf-a-2b", class).expect(class);
+    }
+    for class in ["bg-red-500", "bg-red-500 opacity-100"] {
+        with("pdf-a-1b", class).expect(class);
+    }
 }
 
 #[test]

@@ -11,7 +11,7 @@ use crate::display::{Fill, LinkTarget};
 use crate::error::{Error, ErrorCode};
 use crate::ir::InlineRun;
 use crate::navigation::{self, ElementData, link_target};
-use crate::style::{Rgba, TextStyle, TextTransform};
+use crate::style::{StyledInline, TextStyle, TextTransform};
 use crate::text::{
     FontRegistry, Run, RunBoundary, ShapedText, StyledTextRun, TextWrapMode, Typesetter,
 };
@@ -100,6 +100,12 @@ pub(super) struct InlinePaint {
     /// first.
     pub(super) backgrounds: Arc<[InlineBackground]>,
     pub(super) decorations: Option<Box<[DecorationLine]>>,
+    /// The span's opacity with everything in it; 1 for the paragraph's own
+    /// style, whose box has the opacity.
+    pub(super) opacity: f32,
+    /// The innermost of this span and the spans around it with an opacity
+    /// below 1, as an index into [`InlineContent::styles`]; 0 without one.
+    pub(super) group: usize,
 }
 
 /// A span's background and the band it fills on each line: the span's line
@@ -122,9 +128,19 @@ impl InlinePaint {
         paragraph: Arc<PreparedParagraph>,
         styles: &[Self],
         parent_index: usize,
-        background: Option<Rgba>,
+        &StyledInline {
+            background,
+            opacity,
+            ..
+        }: &StyledInline,
     ) -> Self {
         let parent = &styles[parent_index];
+        let group = if opacity < 1.0 {
+            // This span's style comes next.
+            styles.len()
+        } else {
+            parent.group
+        };
         let backgrounds = background.map_or_else(
             || Arc::clone(&parent.backgrounds),
             |color| {
@@ -158,6 +174,8 @@ impl InlinePaint {
             fill: fill(style.color),
             backgrounds,
             decorations,
+            opacity,
+            group,
         }
     }
 }
@@ -190,6 +208,8 @@ impl InlineContent {
                 fill: root.fill,
                 decorations: root.decorations.clone(),
                 backgrounds: Arc::from([]),
+                opacity: 1.0,
+                group: 0,
             }],
             parts: Vec::new(),
             ellipsis: None,
@@ -202,6 +222,19 @@ impl InlineContent {
             return self.ellipsis;
         }
         self.parts.get(index as usize).copied()
+    }
+
+    /// The group directly inside group `outer` that holds `style`, a style
+    /// of that group; `None` if it belongs to `outer` itself.
+    pub(super) fn inner_group(&self, style: usize, outer: usize) -> Option<usize> {
+        let mut inner = None;
+        let mut group = self.styles[style].group;
+        while group != outer {
+            inner = Some(group);
+            // Only the paragraph's own style, in group 0, has no parent.
+            group = self.styles[self.styles[group].parent?].group;
+        }
+        inner
     }
 
     /// Adds the ellipsis after all parts. It has the paragraph's own style

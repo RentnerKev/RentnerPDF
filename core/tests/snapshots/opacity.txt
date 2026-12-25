@@ -1,0 +1,251 @@
+opacity: 3 pages
+
+page 1: 419.53 x 595.28
+  opacity 0.600
+  rect 28.35 28.35 362.84x12.00 #d1d5dc
+  text 31.35 37.45 w=57.08 noto sans 400 normal 8.00pt #000000 "Header at 60 %"
+  end opacity
+  text 28.35 57.92 w=40.34 noto sans 700 normal 10.50pt #000000 "Opacity"
+  text 28.35 80.59 w=26.34 noto sans 700 normal 9.00pt #005f5a "Boxes"
+  rect 28.35 86.85 362.84x48.00 #ecfcca
+  rect 34.35 92.85 60.00x36.00 #ffa2a2
+  rect 34.35 92.85 60.00x1.50 #c10007
+  rect 34.35 127.35 60.00x1.50 #c10007
+  rect 34.35 92.85 1.50x36.00 #c10007
+  rect 92.85 92.85 1.50x36.00 #c10007
+  text 38.85 106.45 w=43.42 noto sans 400 normal 8.00pt #000000 "opacity-100"
+  rect 53.85 106.35 36.00x18.00 #155dfc
+  text 53.85 115.45 w=18.13 noto sans 400 normal 8.00pt #ffffff "Over"
+  opacity 0.750
+  rect 103.35 92.85 60.00x36.00 #ffa2a2
+  rect 103.35 92.85 60.00x1.50 #c10007
+  rect 103.35 127.35 60.00x1.50 #c10007
+  rect 103.35 92.85 1.50x36.00 #c10007
+  rect 161.85 92.85 1.50x36.00 #c10007
+  text 107.85 106.45 w=38.85 noto sans 400 normal 8.00pt #000000 "opacity-75"
+  rect 122.85 106.35 36.00x18.00 #155dfc
+  text 122.85 115.45 w=18.13 noto sans 400 normal 8.00pt #ffffff "Over"
+  end opacity
+  opacity 0.500
+  rect 172.35 92.85 60.00x36.00 #ffa2a2
+  rect 172.35 92.85 60.00x1.50 #c10007
+  rect 172.35 127.35 60.00x1.50 #c10007
+  rect 172.35 92.85 1.50x36.00 #c10007
+  rect 230.85 92.85 1.50x36.00 #c10007
+  text 176.85 106.45 w=38.85 noto sans 400 normal 8.00pt #000000 "opacity-50"
+  rect 191.85 106.35 36.00x18.00 #155dfc
+  text 191.85 115.45 w=18.13 noto sans 400 normal 8.00pt #ffffff "Over"
+  end opacity
+  opacity 0.150
+  rect 241.35 92.85 60.00x36.00 #ffa2a2
+  rect 241.35 92.85 60.00x1.50 #c10007
+  rect 241.35 127.35 60.00x1.50 #c10007
+  rect 241.35 92.85 1.50x36.00 #c10007
+  rect 299.85 92.85 1.50x36.00 #c10007
+  text 245.85 106.45 w=50.83 noto sans 400 normal 8.00pt #000000 "opacity-[0.15]"
+  rect 260.85 106.35 36.00x18.00 #155dfc
+  text 260.85 115.45 w=18.13 noto sans 400 normal 8.00pt #ffffff "Over"
+  end opacity
+  opacity 0.000
+  rect 310.35 92.85 60.00x36.00 #ffa2a2
+  rect 310.35 92.85 60.00x1.50 #c10007
+  rect 310.35 127.35 60.00x1.50 #c10007
+  rect 310.35 92.85 1.50x36.00 #c10007
+  rect 368.85 92.85 1.50x36.00 #c10007
+  text 314.85 106.45 w=34.27 noto sans 400 normal 8.00pt #000000 "opacity-0"
+  rect 329.85 106.35 36.00x18.00 #155dfc
+  text 329.85 115.45 w=18.13 noto sans 400 normal 8.00pt #ffffff "Over"
+  end opacity
+  rect 28.35 140.85 362.84x48.00 #ecfcca
+  opacity 0.500
+  path 34.35 146.85 60.00x36.00 10seg nonzero #ffa2a2
+  path 34.35 146.85 60.00x36.00 20seg evenodd #c10007
+  clip 35.85 148.35 57.00x33.00 10seg
+  text 38.85 160.45 w=38.85 noto sans 400 normal 8.00pt #000000 "opacity-50"
+  rect 53.85 160.35 36.00x18.00 #155dfc
+  text 53.85 169.45 w=18.13 noto sans 400 normal 8.00pt #ffffff "Over"
+  end clip
+  end opacity
+  opacity 0.500
+  rect 103.35 146.85 60.00x36.00 #ffa2a2
+  rect 103.35 146.85 60.00x1.50 #c10007
+  rect 103.35 181.35 60.00x1.50 #c10007
+  rect 103.35 146.85 1.50x36.00 #c10007
+  rect 161.85 146.85 1.50x36.00 #c10007
+  text 107.85 160.45 w=38.85 noto sans 400 normal 8.00pt #000000 "opacity-50"
+  rect 100.35 143.85 66.00x1.50 #000000
+  rect 100.35 184.35 66.00x1.50 #000000
+  rect 100.35 143.85 1.50x42.00 #000000
+  rect 164.85 143.85 1.50x42.00 #000000
+  rect 122.85 160.35 36.00x18.00 #155dfc
+  text 122.85 169.45 w=18.13 noto sans 400 normal 8.00pt #ffffff "Over"
+  end opacity
+  opacity 0.600
+  rect 172.35 146.85 50.74x36.00 #ffa2a2
+  opacity 0.600
+  rect 178.35 152.85 38.74x24.00 #155dfc
+  opacity 0.600
+  text 184.35 167.95 w=26.74 noto sans 400 normal 8.00pt #ffffff "Nested"
+  end opacity
+  end opacity
+  end opacity
+  opacity 0.350
+  rect 232.09 146.85 29.94x36.00 #000000
+  text 238.09 161.95 w=17.94 noto sans 400 normal 8.00pt #ffffff "Style"
+  end opacity
+  text 28.35 208.09 w=18.86 noto sans 700 normal 9.00pt #005f5a "Text"
+  opacity 0.500
+  rect 130.52 214.35 56.40x12.00 #ffdf20
+  text 28.35 223.45 w=102.18 noto sans 400 normal 8.00pt #000000 "A faded paragraph with an "
+  text 130.52 223.45 w=56.40 noto sans 400 normal 8.00pt #000000 "underlined run"
+  text 186.92 223.45 w=72.18 noto sans 400 normal 8.00pt #000000 " on its background."
+  rect 130.52 224.25 56.40x0.40 #000000
+  end opacity
+  rect 28.35 229.35 362.84x24.00 #dff2fe
+  text 28.35 238.45 w=61.26 noto sans 400 normal 8.00pt #000000 "Dark text with a "
+  opacity 0.400
+  rect 89.60 229.35 211.98x12.00 #ffa2a2
+  rect 301.58 229.35 46.30x12.00 #ffa2a2
+  rect 347.87 229.35 24.42x12.00 #ffa2a2
+  text 89.60 238.45 w=211.98 noto sans 400 normal 8.00pt #000000 "faded run that is long enough for a line break and holds "
+  opacity 0.500
+  rect 301.58 229.35 46.30x12.00 #155dfc
+  text 301.58 238.45 w=46.30 noto sans 400 normal 8.00pt #ffffff "another one"
+  rect 301.58 235.87 46.30x0.40 #000000
+  end opacity
+  text 347.87 238.45 w=24.42 noto sans 400 normal 8.00pt #000000 " inside"
+  rect 89.60 235.87 211.98x0.40 #000000
+  rect 347.87 235.87 24.42x0.40 #000000
+  end opacity
+  text 372.29 238.45 w=16.43 noto sans 400 normal 8.00pt #000000 " and"
+  text 28.35 250.45 w=58.55 noto sans 400 normal 8.00pt #000000 "dark text again."
+  text 28.35 272.59 w=96.23 noto sans 700 normal 9.00pt #005f5a "Images and drawings"
+  opacity 0.400
+  rect 28.35 278.85 48.00x0.75 #000000
+  rect 28.35 308.10 48.00x0.75 #000000
+  rect 28.35 278.85 0.75x30.00 #000000
+  rect 75.60 278.85 0.75x30.00 #000000
+  image 29.10 279.60 46.50x28.50 asset=0
+  end opacity
+  opacity 0.600
+  clip 85.35 278.85 30.00x30.00 10seg
+  image 85.35 278.85 30.00x30.00 asset=1
+  end clip
+  end opacity
+  opacity 0.500
+  image 124.35 278.85 60.00x30.00 asset=2
+  end opacity
+  text 28.35 328.09 w=88.97 noto sans 700 normal 9.00pt #005f5a "Table rows and cells"
+  opacity 0.800
+  rect 28.35 334.35 362.84x15.75 #005f5a
+  rect 28.35 349.35 291.97x0.75 #99a1af
+  text 31.35 344.95 w=19.66 noto sans 400 normal 8.00pt #ffffff "Entry"
+  rect 320.32 349.35 70.87x0.75 #99a1af
+  text 369.02 344.95 w=19.17 noto sans 400 normal 8.00pt #ffffff "State"
+  end opacity
+  rect 28.35 350.10 362.84x15.75 #fef3c6
+  rect 28.35 365.10 291.97x0.75 #99a1af
+  text 31.35 360.70 w=40.50 noto sans 400 normal 8.00pt #000000 "Consulting"
+  rect 320.32 365.10 70.87x0.75 #99a1af
+  text 367.56 360.70 w=20.62 noto sans 400 normal 8.00pt #000000 "Open"
+  opacity 0.400
+  rect 28.35 365.85 362.84x15.75 #fef3c6
+  rect 28.35 380.85 291.97x0.75 #99a1af
+  text 31.35 376.45 w=22.32 noto sans 400 normal 8.00pt #000000 "Travel"
+  rect 320.32 380.85 70.87x0.75 #99a1af
+  text 355.58 376.45 w=32.60 noto sans 400 normal 8.00pt #000000 "Archived"
+  end opacity
+  rect 28.35 381.60 362.84x15.75 #fef3c6
+  rect 28.35 396.60 291.97x0.75 #99a1af
+  text 31.35 392.20 w=29.42 noto sans 400 normal 8.00pt #000000 "Hosting"
+  opacity 0.300
+  rect 320.32 396.60 70.87x0.75 #99a1af
+  text 367.56 392.20 w=20.62 noto sans 400 normal 8.00pt #000000 "Open"
+  end opacity
+  opacity 0.400
+  rect 28.35 397.35 362.84x15.75 #fef3c6
+  rect 28.35 412.35 291.97x0.75 #99a1af
+  text 31.35 407.95 w=30.21 noto sans 400 normal 8.00pt #000000 "Support"
+  rect 320.32 412.35 70.87x0.75 #99a1af
+  text 355.58 407.95 w=32.60 noto sans 400 normal 8.00pt #000000 "Archived"
+  end opacity
+  text 28.35 432.34 w=75.94 noto sans 700 normal 9.00pt #005f5a "Positioned boxes"
+  rect 28.35 438.60 362.84x30.00 #ecfcca
+  opacity 0.500
+  rect 28.35 438.60 72.00x24.00 #ffa2a2
+  text 28.35 447.70 w=37.99 noto sans 400 normal 8.00pt #000000 "In the box"
+  end opacity
+  opacity 0.500
+  rect 76.35 447.60 52.11x12.00 #155dfc
+  text 79.35 456.70 w=46.11 noto sans 400 normal 8.00pt #ffffff "Outside of it"
+  end opacity
+  opacity 0.500
+  rect 28.35 477.60 362.84x89.34 #fee685
+  rect 34.35 483.60 350.84x12.00 #ffffff
+  text 34.35 492.70 w=147.74 noto sans 400 normal 8.00pt #000000 "Line 1 of a faded box over a page break"
+  rect 34.35 498.60 350.84x12.00 #ffffff
+  text 34.35 507.70 w=147.74 noto sans 400 normal 8.00pt #000000 "Line 2 of a faded box over a page break"
+  rect 34.35 513.60 350.84x12.00 #ffffff
+  text 34.35 522.70 w=147.74 noto sans 400 normal 8.00pt #000000 "Line 3 of a faded box over a page break"
+  rect 34.35 528.60 350.84x12.00 #ffffff
+  text 34.35 537.70 w=147.74 noto sans 400 normal 8.00pt #000000 "Line 4 of a faded box over a page break"
+  rect 34.35 543.60 350.84x12.00 #ffffff
+  text 34.35 552.70 w=147.74 noto sans 400 normal 8.00pt #000000 "Line 5 of a faded box over a page break"
+  rect 26.85 476.10 365.84x1.50 #bb4d00
+  rect 26.85 476.10 1.50x90.84 #bb4d00
+  rect 391.18 476.10 1.50x90.84 #bb4d00
+  end opacity
+
+page 2: 419.53 x 595.28
+  opacity 0.600
+  rect 28.35 28.35 362.84x12.00 #d1d5dc
+  text 31.35 37.45 w=57.08 noto sans 400 normal 8.00pt #000000 "Header at 60 %"
+  end opacity
+  opacity 0.500
+  rect 28.35 46.35 362.84x111.00 #fee685
+  rect 34.35 46.35 350.84x12.00 #ffffff
+  text 34.35 55.45 w=147.74 noto sans 400 normal 8.00pt #000000 "Line 6 of a faded box over a page break"
+  rect 34.35 61.35 350.84x12.00 #ffffff
+  text 34.35 70.45 w=147.74 noto sans 400 normal 8.00pt #000000 "Line 7 of a faded box over a page break"
+  rect 34.35 76.35 350.84x12.00 #ffffff
+  text 34.35 85.45 w=147.74 noto sans 400 normal 8.00pt #000000 "Line 8 of a faded box over a page break"
+  rect 34.35 91.35 350.84x12.00 #ffffff
+  text 34.35 100.45 w=147.74 noto sans 400 normal 8.00pt #000000 "Line 9 of a faded box over a page break"
+  rect 34.35 106.35 350.84x12.00 #ffffff
+  text 34.35 115.45 w=152.31 noto sans 400 normal 8.00pt #000000 "Line 10 of a faded box over a page break"
+  rect 34.35 121.35 350.84x12.00 #ffffff
+  text 34.35 130.45 w=152.31 noto sans 400 normal 8.00pt #000000 "Line 11 of a faded box over a page break"
+  rect 34.35 136.35 350.84x12.00 #ffffff
+  text 34.35 145.45 w=152.31 noto sans 400 normal 8.00pt #000000 "Line 12 of a faded box over a page break"
+  rect 26.85 157.35 365.84x1.50 #bb4d00
+  rect 26.85 46.35 1.50x112.50 #bb4d00
+  rect 391.18 46.35 1.50x112.50 #bb4d00
+  end opacity
+
+page 3: 419.53 x 595.28
+  opacity 0.500
+  rect 0.00 0.00 419.53x595.28 #b8e6fe
+  rect 28.35 554.93 362.84x12.00 #1e2939
+  text 28.35 564.04 w=24.54 noto sans 400 normal 8.00pt #ffffff "Footer"
+  rect 28.35 28.35 362.84x12.00 #000000
+  text 28.35 37.45 w=173.54 noto sans 400 normal 8.00pt #ffffff "A page at 50 % with its background and footer"
+  opacity 0.500
+  rect 28.35 46.35 60.00x36.00 #ffa2a2
+  rect 28.35 46.35 60.00x1.50 #c10007
+  rect 28.35 80.85 60.00x1.50 #c10007
+  rect 28.35 46.35 1.50x36.00 #c10007
+  rect 86.85 46.35 1.50x36.00 #c10007
+  text 32.85 59.95 w=17.52 noto sans 400 normal 8.00pt #000000 "mt-2"
+  rect 47.85 59.85 36.00x18.00 #155dfc
+  text 47.85 68.95 w=18.13 noto sans 400 normal 8.00pt #ffffff "Over"
+  end opacity
+  end opacity
+
+outline
+  "Opacity" page 1 28.35 46.35
+    "Boxes" page 1 28.35 70.35
+    "Text" page 1 28.35 197.85
+    "Images and drawings" page 1 28.35 262.35
+    "Table rows and cells" page 1 28.35 317.85
+    "Positioned boxes" page 1 28.35 422.10
+    "A page at 50 % with its background and footer" page 3 28.35 28.35

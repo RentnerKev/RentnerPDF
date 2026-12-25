@@ -1,6 +1,6 @@
 // Replays a decoded page on a canvas. Every decision about what to draw was
 // made by the engine; this file only maps operations to Canvas 2D calls.
-import { opsInBand, resourceArea, uncutBand } from './damage.ts'
+import { layerBands, opsInBand, resourceArea, uncutBand } from './damage.ts'
 import { createGradient } from './gradients.ts'
 import { LruCache } from './lru.ts'
 import { identity, invert, multiply } from './matrix.ts'
@@ -28,6 +28,9 @@ type Scope =
           readonly blend: string
           readonly mask: readonly Op[] | undefined
           readonly matrix: Matrix
+          readonly size: Size
+          /** The first row of the parent that the layer covers. */
+          readonly top: number
       }
 
 /** Scaled images and drawings to keep, in bytes. */
@@ -152,7 +155,7 @@ interface Size {
 
 class Replay {
     readonly #painter: PagePainter
-    readonly #size: Size
+    #size: Size
     #context: Context
     #matrix: Matrix
 
@@ -170,11 +173,17 @@ class Replay {
 
     run(ops: readonly Op[]): void {
         const scopes: Scope[] = []
-        for (const op of ops) this.#draw(op, scopes)
+        const bands = layerBands(ops)
+        for (const [index, op] of ops.entries()) {
+            if (op.op === 'layer') {
+                const rows = this.#rows(bands.get(index))
+                scopes.push(this.#open(op.opacity, op.blend, undefined, rows))
+            } else this.#draw(op, scopes)
+        }
         while (scopes.length > 0) this.#pop(scopes.pop())
     }
 
-    #draw(op: Op, scopes: Scope[]): void {
+    #draw(op: Exclude<Op, { op: 'layer' }>, scopes: Scope[]): void {
         const context = this.#context
         switch (op.op) {
             case 'rect':
@@ -212,9 +221,6 @@ class Replay {
                 scopes.push({ kind: 'transform', matrix: this.#matrix })
                 this.#matrix = multiply(this.#matrix, op.matrix)
                 break
-            case 'layer':
-                scopes.push(this.#open(op.opacity, op.blend, undefined))
-                break
             case 'mask':
                 scopes.push(this.#open(1, 'source-over', op.ops))
                 break
@@ -227,17 +233,38 @@ class Replay {
         opacity: number,
         blend: string,
         mask: readonly Op[] | undefined,
+        [top, bottom]: readonly [top: number, bottom: number] = [
+            0,
+            this.#size.height,
+        ],
     ): Scope {
-        const parent = this.#context
-        this.#context = this.#layer()
-        return {
+        const scope: Scope = {
             kind: 'layer',
-            parent,
+            parent: this.#context,
             opacity,
             blend,
             mask,
             matrix: this.#matrix,
+            size: this.#size,
+            top,
         }
+        this.#matrix = multiply([1, 0, 0, 1, 0, -top], this.#matrix)
+        this.#size = { width: this.#size.width, height: bottom - top }
+        this.#context = this.#layer()
+        return scope
+    }
+
+    /** The rows of a layer whose content covers `band`, at least one. */
+    #rows(band: Band | undefined): [top: number, bottom: number] {
+        const { height } = this.#size
+        const [, b, c, d, , f] = this.#matrix
+        if (band === undefined || b !== 0 || c !== 0 || d <= 0)
+            return [0, height]
+        // Like the rows of a page, so that no shape is cut.
+        const top = Math.floor(d * band.top + f) - 1
+        const bottom = Math.ceil(d * band.bottom + f) + 1
+        const first = Math.min(Math.max(0, top), height - 1)
+        return [first, Math.min(Math.max(first + 1, bottom), height)]
     }
 
     #layer(): Context {
@@ -267,15 +294,22 @@ class Replay {
             layer.drawImage(mask.canvas, 0, 0)
         }
         this.#context = scope.parent
-        this.#composite(layer, scope.opacity, scope.blend)
+        this.#matrix = scope.matrix
+        this.#size = scope.size
+        this.#composite(layer, scope.opacity, scope.blend, scope.top)
     }
 
-    #composite(layer: Context, opacity: number, blend: string): void {
+    #composite(
+        layer: Context,
+        opacity: number,
+        blend: string,
+        top: number,
+    ): void {
         const context = this.#context
         context.setTransform(...identity)
         context.globalAlpha = opacity
         context.globalCompositeOperation = blend
-        context.drawImage(layer.canvas, 0, 0)
+        context.drawImage(layer.canvas, 0, top)
         context.globalAlpha = 1
         context.globalCompositeOperation = 'source-over'
     }
@@ -355,7 +389,7 @@ class Replay {
         layer.fillStyle = createGradient(layer, gradient)
         // eslint-disable-next-line unicorn/no-array-fill-with-reference-type -- a canvas
         layer.fill(everything)
-        this.#composite(layer, gradient.opacity, 'source-over')
+        this.#composite(layer, gradient.opacity, 'source-over', 0)
     }
 
     /**

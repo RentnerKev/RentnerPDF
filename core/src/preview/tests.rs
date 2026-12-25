@@ -81,6 +81,28 @@ fn truncated_text_shows_its_ellipsis() {
 }
 
 #[test]
+fn a_faded_box_is_one_layer_around_its_content() {
+    let engine = engine(&[NOTO]);
+    let json = document(&[
+        r#"{"t":"view","className":"bg-red-500 opacity-50","children":[{"t":"text","text":"in"}]},{"t":"text","text":"out"}"#,
+    ]);
+    let list = list(&engine, &json, &PreviewRequest::default());
+    let content = list.pages[0].content.as_ref().expect("a page");
+    let shown: String = content
+        .ops
+        .iter()
+        .map(|op| match op {
+            Op::Push => "(",
+            Op::Pop => ")",
+            Op::Rect => "#",
+            Op::Glyphs { text, .. } => text,
+            _ => "?",
+        })
+        .collect();
+    assert_eq!(shown, "(#in)out");
+}
+
+#[test]
 fn the_list_is_deterministic_and_holds_only_the_requested_pages() {
     let engine = engine(&[NOTO]);
     let json = document(&[

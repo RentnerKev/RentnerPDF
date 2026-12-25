@@ -143,6 +143,11 @@ page 1
   /Resources
     /ColorSpace
       - @2 [/ICCBased @1]
+    /ExtGState
+      -
+        /Type /ExtGState
+        /CA 0.5
+        /ca 0.5
     /Font
       -
         /Type /Font
@@ -216,20 +221,33 @@ page 1
     /XObject
       - stream
         /Type /XObject
-        /Subtype /Image
-        /BitsPerComponent 8
-        /ColorSpace @2
-        /Height 20
-        /SMask stream
-          /Type /XObject
-          /Subtype /Image
-          /BitsPerComponent 8
-          /ColorSpace /DeviceGray
-          /Height 20
-          /Width 20
-          data 400 bytes, FNV-1a 0eeb856886b19115
-        /Width 20
-        data 1200 bytes, FNV-1a 6242c199c574ab30
+        /Subtype /Form
+        /BBox [0 36 15 51]
+        /Group
+          /Type /Group
+          /S /Transparency
+          /CS @2
+          /I true
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - stream
+              /Type /XObject
+              /Subtype /Image
+              /BitsPerComponent 8
+              /ColorSpace @2
+              /Height 20
+              /SMask stream
+                /Type /XObject
+                /Subtype /Image
+                /BitsPerComponent 8
+                /ColorSpace /DeviceGray
+                /Height 20
+                /Width 20
+                data 400 bytes, FNV-1a 0eeb856886b19115
+              /Width 20
+              data 1200 bytes, FNV-1a 6242c199c574ab30
+        content
       - stream
         /Type /XObject
         /Subtype /Image

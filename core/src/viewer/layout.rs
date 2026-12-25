@@ -1,6 +1,7 @@
 //! Paint the engine's display pages with the viewer's raster operations.
 
 mod content;
+mod groups;
 mod svg;
 
 use std::borrow::Cow;
@@ -295,6 +296,7 @@ struct Painter<'a> {
 
 impl Painter<'_> {
     fn page(&mut self, page: &DisplayPage, transform: Affine) -> Result<(), Error> {
+        let mut group_areas = self.group_areas(page, transform)?.into_iter();
         for item in &page.items {
             self.canvas.charge(1)?;
             match item {
@@ -339,6 +341,11 @@ impl Painter<'_> {
                 DisplayItem::PdfPage(_) => return Err(Error::UnsupportedContent),
                 DisplayItem::PushClip(path) => self.clip(path, FillRule::NonZero, transform)?,
                 DisplayItem::PopClip => self.canvas.remove_clip()?,
+                DisplayItem::PushOpacity(opacity) => {
+                    let area = group_areas.next().ok_or(Error::InvalidLayout)?;
+                    self.canvas.open_opacity_group_in(*opacity, area)?;
+                }
+                DisplayItem::PopOpacity => self.canvas.close_group()?,
             }
         }
         Ok(())
@@ -429,12 +436,8 @@ impl Painter<'_> {
         })
     }
 
-    fn glyph_run(&mut self, run: GlyphRunRef<'_>, mut transform: Affine) -> Result<(), Error> {
-        if run.synthesis.style() {
-            // Same baseline-preserving synthetic oblique as PDF output.
-            const SHEAR: f64 = 0.249_328;
-            transform *= Affine::new([1.0, 0.0, -SHEAR, 1.0, SHEAR * f64::from(run.baseline), 0.0]);
-        }
+    fn glyph_run(&mut self, run: GlyphRunRef<'_>, transform: Affine) -> Result<(), Error> {
+        let transform = groups::run_transform(&run, transform);
         let mut fill = rgba(run.fill);
         if fill[3] == 0 {
             return Ok(());
@@ -452,7 +455,7 @@ impl Painter<'_> {
             self.canvas.stroke_raw(
                 &path,
                 transform,
-                run.size / 32.0,
+                groups::bold_width(&run),
                 Cap::Butt,
                 Join::Round,
                 10.0,
