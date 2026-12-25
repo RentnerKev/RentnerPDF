@@ -212,7 +212,7 @@ fn paint(out: &mut Sink, path: &BezPath, fill: Option<&VectorFill>, stroke: Opti
     }
 }
 
-fn write_gradient(out: &mut Sink, gradient: &Gradient, opacity: f32) {
+pub(super) fn write_gradient(out: &mut Sink, gradient: &Gradient, opacity: f32) {
     out.f32(opacity.clamp(0.0, 1.0));
     out.f32s(&gradient.transform.0);
     out.u8(match gradient.spread {
@@ -220,7 +220,6 @@ fn write_gradient(out: &mut Sink, gradient: &Gradient, opacity: f32) {
         Spread::Reflect => 1,
         Spread::Repeat => 2,
     });
-    // Two circles for both kinds: a linear gradient has no radii.
     match gradient.kind {
         GradientKind::Linear { x1, y1, x2, y2 } => {
             out.u8(0);
@@ -236,6 +235,11 @@ fn write_gradient(out: &mut Sink, gradient: &Gradient, opacity: f32) {
         } => {
             out.u8(1);
             out.f32s(&[fx, fy, fr, cx, cy, r]);
+        }
+        GradientKind::Conic => {
+            out.u8(2);
+            // The center and the angles of the first and the last stop.
+            out.f32s(&[0.0, 0.0, 0.0, 360.0]);
         }
     }
     out.count(gradient.stops.len());

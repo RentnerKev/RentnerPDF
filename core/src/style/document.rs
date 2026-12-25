@@ -118,6 +118,7 @@ pub(crate) struct TextStyle {
 /// A span's resolved style, in the preorder of the text node's inline spans.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct StyledInline {
+    pub(crate) computed: ComputedId,
     pub(crate) text: TextStyleId,
     pub(crate) background: Option<Rgba>,
     pub(crate) opacity: f32,
@@ -897,6 +898,7 @@ impl Styler<'_> {
                 self.check_hyphenation(inherited.lang.as_deref(), path)?;
             }
             output.push(StyledInline {
+                computed: style,
                 text: self.styles.text(&inherited)?,
                 background,
                 opacity,

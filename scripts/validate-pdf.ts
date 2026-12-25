@@ -82,6 +82,7 @@ const pdfA1Refusals: Readonly<Record<string, string>> = {
     opacity: transparency,
     themes: transparency,
     's6-fonts': transparency,
+    'transparent-gradients': transparency,
     letterhead: transparency,
 }
 const refusals: Readonly<Record<string, Readonly<Record<string, string>>>> = {

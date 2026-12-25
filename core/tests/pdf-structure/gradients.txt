@@ -1,0 +1,1734 @@
+gradients: 3 pages, PDF 1.7
+info
+  /Title "Gradients"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -7
+        /Dest [page 1 /XYZ 28.346 566.934 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 28.346 545.934 0]
+            /Title "Linear"
+          -
+            /Dest [page 1 /XYZ 28.346 493.434 0]
+            /Title "Radial"
+          -
+            /Dest [page 1 /XYZ 28.346 440.934 0]
+            /Title "Conic"
+          -
+            /Dest [page 1 /XYZ 28.346 388.434 0]
+            /Title "Color spaces"
+          -
+            /Dest [page 1 /XYZ 28.346 347.934 0]
+            /Title "Borders and corners"
+          -
+            /Dest [page 1 /XYZ 28.346 295.434 0]
+            /Title "Table and text"
+          -
+            /Dest [page 3 /XYZ 28.346 566.934 0]
+            /Title "A page with a gradient on the whole sheet"
+        /Title "Gradients"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Gradients"
+          -
+            /Type /StructElem
+            /S /H2
+            /K [1]
+            /Pg page 1
+            /T "Linear"
+          -
+            /Type /StructElem
+            /S /H2
+            /K [2]
+            /Pg page 1
+            /T "Radial"
+          -
+            /Type /StructElem
+            /S /H2
+            /K [3]
+            /Pg page 1
+            /T "Conic"
+          -
+            /Type /StructElem
+            /S /H2
+            /K [4]
+            /Pg page 1
+            /T "Color spaces"
+          -
+            /Type /StructElem
+            /S /P
+            /K [5]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [6]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [7]
+            /Pg page 1
+          … 19 more items, FNV-1a 6af55e0c24ac2be9
+          -
+            /Type /StructElem
+            /S /P
+            /K [0]
+            /Pg page 2
+          -
+            /Type /StructElem
+            /S /H2
+            /K [0]
+            /Pg page 3
+            /T "A page with a gradient on the whole sheet"
+        /Lang "en"
+    /ParentTree 3 entries
+    /ParentTreeNextKey 3
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 3 bytes, FNV-1a f998371be47bb32d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [5 -240 657 761]
+              /FontFile2 stream
+                data 3188 bytes, FNV-1a a36cff5cb338cfcc
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [66 items, FNV-1a 56b0533ac49a2f7b]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 70854caad9441a1e
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 854 765]
+              /FontFile2 stream
+                data 5208 bytes, FNV-1a e687c0cbe042199c
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [102 items, FNV-1a 14ff1689c717f9dd]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /Pattern
+      -
+        /Type /Pattern
+        /Matrix [-2.215 0 0 2.215 165.353 256.434]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.5 0.5]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.733 0.957 0.318]
+                /C1 [0.733 0.957 0.318]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.733 0.957 0.318]
+                /C1 [0.969 0.996 0.906]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.969 0.996 0.906]
+                /C1 [0.969 0.996 0.906]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [0 -231.087 -231.087 0 209.765 238.434]
+        /PatternType 2
+        /Shading @2
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.25 0.5]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.796 0.984 0.945]
+                /C1 [0.902 0.973 0.863]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.902 0.973 0.863]
+                /C1 [0.996 0.953 0.776]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.996 0.953 0.776]
+                /C1 [1 0.631 0.678]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [0 -24 -24 0 209.765 526.434]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [25 items, FNV-1a 4c1728cc120a0606]
+            /Domain [0 1]
+            /Encode [52 items, FNV-1a 1934022e76e75017]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0 0.831 0.573]
+                /C1 [0 0.839 0.584]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0 0.839 0.584]
+                /C1 [0 0.843 0.592]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0 0.843 0.592]
+                /C1 [0 0.843 0.592]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0 0.843 0.592]
+                /C1 [0.008 0.843 0.596]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.008 0.843 0.596]
+                /C1 [0.067 0.843 0.6]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.067 0.843 0.6]
+                /C1 [0.102 0.847 0.6]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.102 0.847 0.6]
+                /C1 [0.129 0.847 0.604]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.129 0.847 0.604]
+                /C1 [0.173 0.851 0.612]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              … 16 more items, FNV-1a a67adfe9b6d2dcb2
+              -
+                /C0 [1 0.459 0]
+                /C1 [1 0.455 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0.455 0]
+                /C1 [1 0.412 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [0 -45.686 -45.686 0 163.66 409.434]
+        /PatternType 2
+        /Shading stream
+          /BitsPerComponent 16
+          /BitsPerCoordinate 16
+          /BitsPerFlag 8
+          /ColorSpace /DeviceRGB
+          /Decode [-1 1 -1 1 0 1 0 1 0 1]
+          /ShadingType 6
+          data 1314 bytes, FNV-1a 052188fd44476563
+      -
+        /Type /Pattern
+        /Matrix [0 45.686 45.686 0 348.079 409.434]
+        /PatternType 2
+        /Shading stream
+          /BitsPerComponent 16
+          /BitsPerCoordinate 16
+          /BitsPerFlag 8
+          /ColorSpace /DeviceRGB
+          /Decode [-1 1 -1 1 0 1 0 1 0 1]
+          /ShadingType 6
+          data 4599 bytes, FNV-1a 572e2c49054b5dea
+      -
+        /Type /Pattern
+        /Matrix [0 45.686 45.686 0 71.451 409.434]
+        /PatternType 2
+        /Shading stream
+          /BitsPerComponent 16
+          /BitsPerCoordinate 16
+          /BitsPerFlag 8
+          /ColorSpace /DeviceRGB
+          /Decode [-1 1 -1 1 0 1 0 1 0 1]
+          /ShadingType 6
+          data 1168 bytes, FNV-1a d371211f87ad5a98
+      -
+        /Type /Pattern
+        /Matrix [10 0 0 -10 391.184 446.934]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 0 0 0 1]
+          /Extend [true true]
+          /Function
+            /Bounds [0.25 0.5 0.75 0.813 0.875 0.906 0.938 0.953 0.969 0.977 0.98 0.984]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.996 0.902 0.522]
+                /C1 [0.957 0.714 0.404]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.957 0.714 0.404]
+                /C1 [0.906 0.529 0.29]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.906 0.529 0.29]
+                /C1 [0.839 0.325 0.173]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.839 0.325 0.173]
+                /C1 [0.82 0.267 0.141]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.82 0.267 0.141]
+                /C1 [0.8 0.204 0.11]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.8 0.204 0.11]
+                /C1 [0.788 0.165 0.094]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.788 0.165 0.094]
+                /C1 [0.78 0.118 0.075]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.78 0.118 0.075]
+                /C1 [0.773 0.086 0.063]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              … 3 more items, FNV-1a b896b34576a8796b
+              -
+                /C0 [0.765 0 0.043]
+                /C1 [0.761 0 0.039]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.761 0 0.039]
+                /C1 [0.757 0 0.027]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 3
+      -
+        /Type /Pattern
+        /Matrix [114.446 0 0 -114.446 31.346 316.434]
+        /PatternType 2
+        /Shading @3
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.016 0.031 0.063 0.125 0.25 0.375 0.5 0.625 0.75 0.813 0.875 0.938 0.969]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.455 0.831 1]
+                /C1 [0.475 0.824 0.996]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.475 0.824 0.996]
+                /C1 [0.494 0.816 0.988]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.494 0.816 0.988]
+                /C1 [0.529 0.804 0.965]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.529 0.804 0.965]
+                /C1 [0.592 0.773 0.925]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.592 0.773 0.925]
+                /C1 [0.69 0.714 0.843]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.69 0.714 0.843]
+                /C1 [0.769 0.651 0.761]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.769 0.651 0.761]
+                /C1 [0.831 0.58 0.678]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.831 0.58 0.678]
+                /C1 [0.886 0.506 0.596]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              … 4 more items, FNV-1a fe019ef47dbe2efc
+              -
+                /C0 [0.988 0.235 0.384]
+                /C1 [0.996 0.188 0.361]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.996 0.188 0.361]
+                /C1 [1 0.125 0.337]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [13.366 -53.672 -53.672 -13.366 206.082 343.269]
+        /PatternType 2
+        /Shading @3
+      -
+        /Type /Pattern
+        /Matrix [15 0 0 -15 255.87 461.934]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 0 0 0 1]
+          /Extend [true true]
+          /Function
+            /Bounds [0.4 0.55 0.7 0.775 0.85 0.888 0.925 0.944 0.953 0.963]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.984 0.392 0.714]
+                /C1 [0.984 0.392 0.714]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.984 0.392 0.714]
+                /C1 [0.902 0.322 0.722]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.902 0.322 0.722]
+                /C1 [0.816 0.243 0.722]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.816 0.243 0.722]
+                /C1 [0.776 0.2 0.722]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.776 0.2 0.722]
+                /C1 [0.737 0.145 0.722]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.737 0.145 0.722]
+                /C1 [0.718 0.11 0.722]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.718 0.11 0.722]
+                /C1 [0.698 0.067 0.722]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.698 0.067 0.722]
+                /C1 [0.686 0.031 0.718]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.686 0.031 0.718]
+                /C1 [0.682 0.012 0.718]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.682 0.012 0.718]
+                /C1 [0.678 0 0.718]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.678 0 0.718]
+                /C1 [0.659 0 0.718]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 3
+      -
+        /Type /Pattern
+        /Matrix [178.419 0 0 -178.419 28.346 271.434]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.5]
+            /Domain [0 1]
+            /Encode [0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0 0.373 0.353]
+                /C1 [0 0.51 0.647]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0 0.51 0.647]
+                /C1 [0 0.651 0.957]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [22.209 50.168 50.168 -22.209 124.893 489.349]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [20 items, FNV-1a c0572a0c50668723]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [1 0.875 0.125]
+                /C1 [1 0.804 0.153]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0.804 0.153]
+                /C1 [1 0.729 0.173]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0.729 0.173]
+                /C1 [1 0.58 0.2]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0.58 0.2]
+                /C1 [1 0.412 0.212]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0.412 0.212]
+                /C1 [0.996 0.31 0.212]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.996 0.31 0.212]
+                /C1 [0.988 0.247 0.212]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.988 0.247 0.212]
+                /C1 [0.984 0.173 0.212]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.984 0.173 0.212]
+                /C1 [0.949 0.196 0.282]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              … 11 more items, FNV-1a efb0b425f481a580
+              -
+                /C0 [0.518 0.004 0.851]
+                /C1 [0.514 0 0.855]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.514 0 0.855]
+                /C1 [0.51 0 0.859]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [239.68 0 0 -239.68 219.957 272.934]
+        /PatternType 2
+        /Shading @4
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.5 0.75 0.875 0.938 0.969]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [1 0.941 0.522]
+                /C1 [1 0.745 0.329]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0.745 0.329]
+                /C1 [1 0.643 0.216]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0.643 0.216]
+                /C1 [1 0.592 0.145]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0.592 0.145]
+                /C1 [1 0.565 0.094]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0.565 0.094]
+                /C1 [1 0.549 0.063]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0.549 0.063]
+                /C1 [1 0.537 0.016]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [239.68 0 0 -239.68 65.413 260.934]
+        /PatternType 2
+        /Shading @4
+      -
+        /Type /Pattern
+        /Matrix [30.858 30.858 30.858 -30.858 341.871 499.005]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.025 0.025 0.975 0.975]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [1 0 0]
+                /C1 [1 0 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0 0]
+                /C1 [1 1 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 1 0]
+                /C1 [1 1 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 1 0]
+                /C1 [0 0 1]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0 0 1]
+                /C1 [0 0 1]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [53.374 53.374 53.374 -53.374 238.628 406.434]
+        /PatternType 2
+        /Shading stream
+          /BitsPerComponent 16
+          /BitsPerCoordinate 16
+          /BitsPerFlag 8
+          /ColorSpace /DeviceRGB
+          /Decode [-1 1 -1 1 0 1 0 1 0 1]
+          /ShadingType 6
+          data 876 bytes, FNV-1a a9845c2a11920b9d
+      -
+        /Type /Pattern
+        /Matrix [60.959 0 0 -21.213 71.451 461.934]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 0 0 0 1]
+          /Extend [true true]
+          /Function
+            /Bounds [0.25 0.5 0.75]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [1 1 1]
+                /C1 [0.78 0.8 0.827]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.78 0.8 0.827]
+                /C1 [0.573 0.608 0.659]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.573 0.608 0.659]
+                /C1 [0.376 0.424 0.498]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.376 0.424 0.498]
+                /C1 [0.192 0.255 0.345]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 3
+      -
+        /Type /Pattern
+        /Matrix [67.154 31.315 31.315 -67.154 249.955 498.776]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.031 0.063 0.125 0.25 0.375 0.5 0.75]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.596 0.063 0.98]
+                /C1 [0.608 0.098 0.973]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.608 0.098 0.973]
+                /C1 [0.616 0.129 0.969]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.616 0.129 0.969]
+                /C1 [0.639 0.169 0.953]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.639 0.169 0.953]
+                /C1 [0.682 0.227 0.922]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.682 0.227 0.922]
+                /C1 [0.729 0.271 0.89]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.729 0.271 0.89]
+                /C1 [0.78 0.306 0.859]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.78 0.306 0.859]
+                /C1 [0.878 0.357 0.788]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.878 0.357 0.788]
+                /C1 [0.984 0.392 0.714]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [67.767 0 0 -67.767 102.114 362.934]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.125 0.188 0.219 0.25 0.5]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.906 0 0.043]
+                /C1 [0.804 0 0.161]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.804 0 0.161]
+                /C1 [0.753 0 0.22]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.753 0 0.22]
+                /C1 [0.725 0.004 0.247]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.725 0.004 0.247]
+                /C1 [0.702 0.02 0.278]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.702 0.02 0.278]
+                /C1 [0.494 0.133 0.514]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.494 0.133 0.514]
+                /C1 [0.082 0.365 0.988]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [67.767 0 0 -67.767 175.881 362.934]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.25 0.375 0.391 0.398 0.406 0.438 0.5 0.625 0.75 0.781 0.813 0.844 0.852 0.859 0.875 0.938]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.906 0 0.043]
+                /C1 [0.949 0 0.624]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.949 0 0.624]
+                /C1 [0.969 0 0.922]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.969 0 0.922]
+                /C1 [0.973 0 0.957]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.973 0 0.957]
+                /C1 [0.969 0 0.973]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.969 0 0.973]
+                /C1 [0.953 0 0.976]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.953 0 0.976]
+                /C1 [0.886 0 0.98]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.886 0 0.98]
+                /C1 [0.757 0 0.988]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.757 0 0.988]
+                /C1 [0.49 0 1]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              … 7 more items, FNV-1a 97487af816ec5441
+              -
+                /C0 [0.035 0.075 1]
+                /C1 [0.059 0.224 0.992]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.059 0.224 0.992]
+                /C1 [0.082 0.365 0.988]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [67.767 0 0 -67.767 249.649 362.934]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [18 items, FNV-1a f6b9ecd09c9d481f]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.906 0 0.043]
+                /C1 [0.906 0 0.082]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.906 0 0.082]
+                /C1 [0.906 0 0.11]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.906 0 0.11]
+                /C1 [0.906 0 0.153]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.906 0 0.153]
+                /C1 [0.902 0 0.216]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.902 0 0.216]
+                /C1 [0.89 0 0.318]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.89 0 0.318]
+                /C1 [0.851 0 0.482]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.851 0 0.482]
+                /C1 [0.792 0 0.627]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.792 0 0.627]
+                /C1 [0.757 0.075 0.694]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              … 9 more items, FNV-1a ab8eba24f00b9ade
+              -
+                /C0 [0.149 0.357 0.988]
+                /C1 [0.122 0.361 0.988]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.122 0.361 0.988]
+                /C1 [0.082 0.365 0.988]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [67.767 0 0 -67.767 28.346 362.934]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [18 items, FNV-1a c685f38c789763eb]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.906 0 0.043]
+                /C1 [0.898 0 0.094]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.898 0 0.094]
+                /C1 [0.894 0 0.114]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.894 0 0.114]
+                /C1 [0.89 0 0.122]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.89 0 0.122]
+                /C1 [0.886 0.012 0.133]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.886 0.012 0.133]
+                /C1 [0.878 0.071 0.161]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.878 0.071 0.161]
+                /C1 [0.871 0.106 0.184]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.871 0.106 0.184]
+                /C1 [0.851 0.153 0.227]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.851 0.153 0.227]
+                /C1 [0.831 0.188 0.267]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              … 9 more items, FNV-1a 5ac442d065dc89ab
+              -
+                /C0 [0.157 0.369 0.961]
+                /C1 [0.125 0.369 0.973]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.125 0.369 0.973]
+                /C1 [0.082 0.365 0.988]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [67.767 0 0 -67.767 28.346 514.434]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.25 0.281 0.313 0.375 0.5 0.625 0.75 0.875]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0 0.651 0.957]
+                /C1 [0 0.545 0.933]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0 0.545 0.933]
+                /C1 [0.043 0.533 0.929]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.043 0.533 0.929]
+                /C1 [0.078 0.522 0.925]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.078 0.522 0.925]
+                /C1 [0.122 0.494 0.918]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.122 0.494 0.918]
+                /C1 [0.173 0.439 0.906]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.173 0.439 0.906]
+                /C1 [0.208 0.384 0.89]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.208 0.384 0.89]
+                /C1 [0.231 0.322 0.875]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.231 0.322 0.875]
+                /C1 [0.251 0.259 0.859]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.251 0.259 0.859]
+                /C1 [0.263 0.176 0.843]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [67.767 0 0 -67.767 323.416 362.934]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [45 items, FNV-1a 03f4bc071a8e7efb]
+            /Domain [0 1]
+            /Encode [92 items, FNV-1a 1cb15ec6e8bf26b7]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.906 0 0.043]
+                /C1 [0.906 0 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.906 0 0]
+                /C1 [0.906 0 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.906 0 0]
+                /C1 [0.906 0 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.906 0 0]
+                /C1 [0.902 0 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.902 0 0]
+                /C1 [0.898 0 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.898 0 0]
+                /C1 [0.898 0 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.898 0 0]
+                /C1 [0.898 0.012 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.898 0.012 0]
+                /C1 [0.89 0.067 0]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              … 36 more items, FNV-1a 45a78884bd5c1063
+              -
+                /C0 [0 0.373 0.984]
+                /C1 [0.027 0.369 0.984]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.027 0.369 0.984]
+                /C1 [0.082 0.365 0.988]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [68.579 0 0 -23.865 142.108 469.434]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 0 0 0 1]
+          /Extend [true true]
+          /Function
+            /Bounds [0.25 0.5 0.75 0.875]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [1 1 1]
+                /C1 [0.745 0.745 0.749]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.745 0.745 0.749]
+                /C1 [0.506 0.506 0.514]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.506 0.506 0.514]
+                /C1 [0.286 0.286 0.298]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.286 0.286 0.298]
+                /C1 [0.188 0.188 0.2]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.188 0.188 0.2]
+                /C1 [0.094 0.094 0.106]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 3
+      -
+        /Type /Pattern
+        /Matrix [80.925 0 0 -21.213 333.961 316.434]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 0 0 0 1]
+          /Extend [true true]
+          /Function
+            /Bounds [0.5 0.75 0.813 0.875 0.906 0.922 0.938 0.953 0.969]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.847 0.976 0.6]
+                /C1 [0.471 0.718 0.529]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.471 0.718 0.529]
+                /C1 [0.271 0.592 0.482]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.271 0.592 0.482]
+                /C1 [0.216 0.561 0.471]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.216 0.561 0.471]
+                /C1 [0.149 0.529 0.459]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.149 0.529 0.459]
+                /C1 [0.106 0.514 0.455]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.106 0.514 0.455]
+                /C1 [0.078 0.506 0.451]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.078 0.506 0.451]
+                /C1 [0.043 0.498 0.447]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.043 0.498 0.447]
+                /C1 [0 0.49 0.443]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0 0.49 0.443]
+                /C1 [0 0.486 0.443]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0 0.486 0.443]
+                /C1 [0 0.471 0.435]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 3
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 0
+  text
+    "Gradients"
+    "Linear"
+    "Radial"
+    "Conic"
+    "Color spaces"
+    "oklabsrgbhsloklchlonger"
+    "Borders and corners"
+    "Table and text"
+    "EntryShare"
+    "Consulting60 %"
+    "A marked passage that continues with its"
+    "gradient on the next line of the text."
+    "Line 1 of a box over a page break"
+    "Line 2 of a box over a page break"
+    "Line 3 of a box over a page break"
+    "Line 4 of a box over a page break"
+    "Line 5 of a box over a page break"
+    "Line 6 of a box over a page break"
+    "Line 7 of a box over a page break"
+    "Line 8 of a box over a page break"
+    "Line 9 of a box over a page break"
+    "Line 10 of a box over a page break"
+    "Line 11 of a box over a page break"
+    "Line 12 of a box over a page break"
+    "Line 13 of a box over a page break"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+    /Pattern
+      -
+        /Type /Pattern
+        /Matrix [0 -231.087 -231.087 0 209.765 777.021]
+        /PatternType 2
+        /Shading @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 1
+  text
+    "Line 14 of a box over a page break"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+    /Pattern
+      -
+        /Type /Pattern
+        /Matrix [560.611 -395.097 -395.097 -560.611 -70.541 495.188]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /C0 [0.875 0.949 0.996]
+            /C1 [0.639 0.702 1]
+            /Domain [0 1]
+            /FunctionType 2
+            /N 1
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 2
+  text
+    "A page with a gradient on the whole sheet"

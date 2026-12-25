@@ -103,6 +103,27 @@ fn a_faded_box_is_one_layer_around_its_content() {
 }
 
 #[test]
+fn gradients_fill_the_outline_of_their_box() {
+    let engine = engine(&[NOTO]);
+    let json = document(&[
+        r#"{"t":"view","className":"h-10 rounded bg-linear-to-r from-red-500 to-blue-500"},{"t":"view","className":"h-10 bg-white bg-conic from-red-500 to-transparent"}"#,
+    ]);
+    let list = list(&engine, &json, &PreviewRequest::default());
+    let content = list.pages[0].content.as_ref().expect("a page");
+    let shown: Vec<&str> = content
+        .ops
+        .iter()
+        .map(|op| match op {
+            Op::Gradient(0) => "linear",
+            Op::Gradient(2) => "conic",
+            Op::Rect => "rect",
+            _ => "other",
+        })
+        .collect();
+    assert_eq!(shown, ["linear", "rect", "conic"]);
+}
+
+#[test]
 fn the_list_is_deterministic_and_holds_only_the_requested_pages() {
     let engine = engine(&[NOTO]);
     let json = document(&[

@@ -10,6 +10,7 @@ use super::decl::{
     LineHeight, NumericVariant, ObjectFit, ObjectPosition, Overflow, Position, Side, Size,
     TextAlign, TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
 };
+use super::gradient::GradientStyle;
 use super::units::Length;
 use crate::ir::{FontSynthesis, OverflowWrap, WordBreak};
 use crate::text::{
@@ -106,6 +107,8 @@ pub(crate) struct ComputedStyle {
     pub(crate) outline_style: Option<BorderStyle>,
     pub(crate) outline_offset: Option<Length>,
     pub(crate) background_color: Option<Color>,
+    /// Boxed, since few boxes have one.
+    pub(crate) gradient: Option<Box<GradientStyle>>,
     pub(crate) opacity: Option<f32>,
     pub(crate) flex_direction: Option<FlexDirection>,
     pub(crate) flex_wrap: Option<FlexWrap>,
@@ -189,6 +192,22 @@ impl ComputedStyle {
             Decl::OutlineStyle(value) => self.outline_style = Some(*value),
             Decl::OutlineOffset(value) => self.outline_offset = Some(*value),
             Decl::BackgroundColor(value) => self.background_color = Some(*value),
+            Decl::BackgroundImage(value) => {
+                self.gradient
+                    .get_or_insert_default()
+                    .image
+                    .clone_from(value);
+            }
+            Decl::GradientColor(stop, value) => {
+                self.gradient.get_or_insert_default().stop_mut(*stop).color =
+                    value.as_deref().copied();
+            }
+            Decl::GradientPosition(stop, value) => {
+                self.gradient
+                    .get_or_insert_default()
+                    .stop_mut(*stop)
+                    .position = Some(*value);
+            }
             Decl::Opacity(value) => self.opacity = Some(*value),
             Decl::FlexDirection(value) => self.flex_direction = Some(*value),
             Decl::FlexWrap(value) => self.flex_wrap = Some(*value),

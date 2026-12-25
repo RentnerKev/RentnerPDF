@@ -11,7 +11,7 @@ use crate::display::{Fill, LinkTarget};
 use crate::error::{Error, ErrorCode};
 use crate::ir::InlineRun;
 use crate::navigation::{self, ElementData, link_target};
-use crate::style::{StyledInline, TextStyle, TextTransform};
+use crate::style::{Gradient, StyledInline, TextStyle, TextTransform};
 use crate::text::{
     FontRegistry, Run, RunBoundary, ShapedText, StyledTextRun, TextWrapMode, Typesetter,
 };
@@ -111,9 +111,11 @@ pub(super) struct InlinePaint {
 /// A span's background and the band it fills on each line: the span's line
 /// height around its primary font's ascent and descent, in points. Nested
 /// spans in other sizes paint it with the same band.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct InlineBackground {
-    pub(super) fill: Fill,
+    pub(super) fill: Option<Fill>,
+    /// Painted over `fill`, once along all lines of the span.
+    pub(super) gradient: Option<Arc<Gradient>>,
     /// The span's style, an index into [`InlineContent::styles`].
     pub(super) owner: usize,
     pub(super) line_height: f32,
@@ -133,6 +135,7 @@ impl InlinePaint {
             opacity,
             ..
         }: &StyledInline,
+        gradient: Option<Arc<Gradient>>,
     ) -> Self {
         let parent = &styles[parent_index];
         let group = if opacity < 1.0 {
@@ -141,26 +144,26 @@ impl InlinePaint {
         } else {
             parent.group
         };
-        let backgrounds = background.map_or_else(
-            || Arc::clone(&parent.backgrounds),
-            |color| {
-                let size = paragraph.style.font_size;
-                let face = paragraph
-                    .chain
-                    .primary()
-                    .and_then(|primary| fonts.face(primary.id));
-                let (ascent, descent) = face.map_or((0.8, 0.2), |face| (face.ascent, face.descent));
-                let own = InlineBackground {
-                    fill: fill(color),
-                    // This span's style comes next.
-                    owner: styles.len(),
-                    line_height: paragraph.style.line_height.resolve(size),
-                    ascent: ascent * size,
-                    descent: descent * size,
-                };
-                parent.backgrounds.iter().copied().chain([own]).collect()
-            },
-        );
+        let backgrounds = if background.is_none() && gradient.is_none() {
+            Arc::clone(&parent.backgrounds)
+        } else {
+            let size = paragraph.style.font_size;
+            let face = paragraph
+                .chain
+                .primary()
+                .and_then(|primary| fonts.face(primary.id));
+            let (ascent, descent) = face.map_or((0.8, 0.2), |face| (face.ascent, face.descent));
+            let own = InlineBackground {
+                fill: background.map(fill),
+                gradient,
+                // This span's style comes next.
+                owner: styles.len(),
+                line_height: paragraph.style.line_height.resolve(size),
+                ascent: ascent * size,
+                descent: descent * size,
+            };
+            parent.backgrounds.iter().cloned().chain([own]).collect()
+        };
         let decorations = decoration_lines(
             &style.decorations,
             &paragraph.style,

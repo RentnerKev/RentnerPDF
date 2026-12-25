@@ -44,6 +44,14 @@ const archived = (
 )
 // #endregion opacity
 
+// #region gradients
+const banner = (
+    <View className="rounded-lg bg-linear-to-r from-teal-700 to-sky-500 p-4">
+        <Text className="font-bold text-white">Annual report</Text>
+    </View>
+)
+// #endregion gradients
+
 // #region variants
 const rows = ['Consulting', 'Travel', 'Hosting'].map((name) => (
     <Text key={name} className="px-2 py-1 odd:bg-gray-50 last:border-b">
@@ -180,6 +188,7 @@ const result = await engine.renderDetailed(
             <Badge overdue />
             {box}
             {archived}
+            {banner}
             {rows}
             {contact}
             {releaseNote}

@@ -2,7 +2,8 @@
 //! decoration lines. A span with an opacity below 1 is painted as a group on
 //! every line, at its place in the source order.
 
-use super::Painter;
+use super::shapes::{Bounds, Radii};
+use super::{Painter, gradient};
 use crate::display::{ArtifactKind, DisplayItem, Mark};
 use crate::error::Error;
 use crate::layout::inline::{InlineContent, InlinePart};
@@ -15,6 +16,8 @@ pub(super) struct InlineLine<'a> {
     pub(super) id: BoxId,
     pub(super) inline: &'a InlineContent,
     pub(super) paragraph: &'a ShapedParagraph,
+    /// All lines of the paragraph.
+    pub(super) lines: &'a [Line],
     pub(super) line: &'a Line,
     /// The left edge of the paragraph's content.
     pub(super) x: f32,
@@ -33,6 +36,54 @@ impl InlineLine<'_> {
     /// The left edge of `fragment` on the page.
     pub(super) fn left(&self, fragment: &LineFragment) -> f32 {
         self.x + self.line.x + fragment.x
+    }
+
+    /// The inline part that `fragment` belongs to.
+    pub(super) fn part(&self, fragment: &LineFragment) -> Option<InlinePart> {
+        let run = self.paragraph.runs.get(fragment.run)?;
+        self.inline.part(run.inline()?)
+    }
+
+    /// The left edge and the width of span `owner` if all of its lines were
+    /// next to each other and `fragment`, a part of it, at its place.
+    fn span_extent(&self, fragment: &LineFragment, owner: usize) -> (f32, f32) {
+        let is_inside = |fragment: &&LineFragment| {
+            self.part(fragment).is_some_and(|part| {
+                self.inline.styles[part.style]
+                    .backgrounds
+                    .iter()
+                    .any(|background| background.owner == owner)
+            })
+        };
+        let width = |line: &Line| -> f32 {
+            line.fragments
+                .iter()
+                .filter(is_inside)
+                .map(|fragment| fragment.width)
+                .sum()
+        };
+        let mut left = self.left(fragment);
+        let mut whole = 0.0;
+        let mut is_before = true;
+        for line in self.lines {
+            let width = width(line);
+            whole += width;
+            is_before &= !std::ptr::eq(line, self.line);
+            // Lines before this one are on its left, or on its right in
+            // text that runs from right to left.
+            if !std::ptr::eq(line, self.line) && is_before != self.line.rtl {
+                left -= width;
+            }
+        }
+        left -= self
+            .line
+            .fragments
+            .iter()
+            .take_while(|other| !std::ptr::eq(*other, fragment))
+            .filter(is_inside)
+            .map(|fragment| fragment.width)
+            .sum::<f32>();
+        (left, whole)
     }
 }
 
@@ -75,13 +126,22 @@ impl Painter<'_, '_> {
                 )
             };
             let leading = (height - ascent - descent) * 0.5;
-            self.rect(
-                line.left(fragment),
-                line.baseline - ascent - leading,
-                fragment.width,
+            let bounds = Bounds {
+                x: line.left(fragment),
+                y: line.baseline - ascent - leading,
+                width: fragment.width,
                 height,
-                background.fill,
-            );
+            };
+            let gradient = background.gradient.as_deref();
+            let is_covered = gradient.is_some_and(crate::style::Gradient::is_opaque);
+            if let Some(fill) = background.fill.filter(|_| !is_covered) {
+                self.rect(bounds.x, bounds.y, bounds.width, bounds.height, fill);
+            }
+            if let Some(gradient) = gradient {
+                let (x, width) = line.span_extent(fragment, background.owner);
+                let area = Bounds { x, width, ..bounds };
+                gradient::background(&mut self.items, bounds, &Radii::default(), gradient, area);
+            }
         }
     }
 

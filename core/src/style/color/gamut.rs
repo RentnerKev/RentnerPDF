@@ -16,6 +16,11 @@ fn clip(rgb: [f64; 3]) -> [f64; 3] {
     rgb.map(|channel| channel.clamp(0.0, 1.0))
 }
 
+/// Whether sRGB can show an OKLab color as it is.
+pub(crate) fn is_srgb(lab: [f64; 3]) -> bool {
+    in_gamut(oklab_to_srgb(lab))
+}
+
 /// Converts an OKLab color to gamma-encoded sRGB within `0..=1` with the CSS
 /// Color 4 §13.2 "binary search gamut mapping with local MINDE": reduce OKLCH
 /// chroma at constant lightness and hue until the clipped color is within a

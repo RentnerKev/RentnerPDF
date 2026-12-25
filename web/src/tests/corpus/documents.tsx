@@ -11,6 +11,7 @@ import { DataTable } from './documents/data-table.tsx'
 import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FacingPages } from './documents/facing-pages.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
+import { Gradients, TransparentGradients } from './documents/gradients.tsx'
 import { Graphics } from './documents/graphics.tsx'
 import { InlineText } from './documents/inline-text.tsx'
 import { Navigation } from './documents/navigation.tsx'
@@ -57,6 +58,16 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'opacity',
         covers: 'opacity of whole boxes: overlapping content, outlines, clips, nested boxes, text and inline runs, images, an SVG, table rows and cells, positioned boxes, a box over a page break, a header and a whole page',
         element: <Opacity />,
+    },
+    {
+        name: 'gradients',
+        covers: 'gradients behind boxes: linear, radial and conic ones with directions, shapes, stop positions and color spaces, borders, rounded corners, table cells, inline text, a box over a page break and a page',
+        element: <Gradients />,
+    },
+    {
+        name: 'transparent-gradients',
+        covers: 'gradients with transparent stops over background colors and next to a translucent border, in a faded box and in inline text',
+        element: <TransparentGradients />,
     },
     {
         name: 'facing-pages',

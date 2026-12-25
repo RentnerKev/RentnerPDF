@@ -665,13 +665,21 @@ fn pdf_a_1_refuses_transparency() {
         "bg-red-500/50",
         "bg-red-500 opacity-50",
         "bg-red-500 opacity-0",
+        "bg-linear-to-r from-red-500 to-transparent",
+        "bg-conic from-red-500 to-red-500/50",
     ] {
         let error = error(with("pdf-a-1b", class));
         assert_eq!(error.code(), ErrorCode::StandardViolation, "{error}");
         assert!(error.message().contains("PDF/A-1"), "{error}");
         with("pdf-a-2b", class).expect(class);
     }
-    for class in ["bg-red-500", "bg-red-500 opacity-100"] {
+    for class in [
+        "bg-red-500",
+        "bg-red-500 opacity-100",
+        "bg-linear-to-r from-red-500 to-blue-500",
+        "bg-radial from-red-500 to-blue-500",
+        "bg-conic from-red-500 to-blue-500",
+    ] {
         with("pdf-a-1b", class).expect(class);
     }
 }

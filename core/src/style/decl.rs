@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use super::color::Color;
+use super::gradient::{GradientImage, GradientStop, StopColor};
 use super::units::Length;
 use crate::ir::{self, FontSynthesis, OverflowWrap, WordBreak};
 use crate::text::{FontVariation, TextWrapMode, WhiteSpaceCollapse};
@@ -436,6 +437,11 @@ pub(crate) enum Decl {
     OutlineStyle(BorderStyle),
     OutlineOffset(Length),
     BackgroundColor(Color),
+    /// `background-image`: a gradient, or `None` for `none`.
+    BackgroundImage(Option<Arc<GradientImage>>),
+    /// The color of `from-*`, `via-*` or `to-*`; `None` for `via-none`.
+    GradientColor(GradientStop, Option<Box<StopColor>>),
+    GradientPosition(GradientStop, Length),
     Opacity(f32),
     FlexDirection(FlexDirection),
     FlexWrap(FlexWrap),

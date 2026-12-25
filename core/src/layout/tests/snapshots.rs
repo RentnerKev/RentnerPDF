@@ -16,7 +16,10 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use crate::display::{DisplayItem, DisplayList, Fill, FillRule, LinkTarget, Segment, VectorPath};
+use crate::display::{
+    DisplayItem, DisplayList, Fill, FillRule, Gradient, GradientKind, LinkTarget, Segment,
+    VectorPath,
+};
 use crate::engine::FontSet;
 use crate::layout::layout;
 use crate::limits::Limits;
@@ -126,6 +129,30 @@ fn color(fill: Fill) -> String {
     text
 }
 
+fn gradient(gradient: &Gradient) -> String {
+    let kind = match gradient.kind {
+        GradientKind::Linear { .. } => "linear",
+        GradientKind::Radial { .. } => "radial",
+        GradientKind::Conic => "conic",
+    };
+    let matrix = gradient.transform.0.map(|value| format!("{value:.2}"));
+    let stops: Vec<String> = gradient
+        .stops
+        .iter()
+        .map(|stop| {
+            let [r, g, b] = stop.color;
+            let fill = Fill {
+                r,
+                g,
+                b,
+                opacity: stop.opacity,
+            };
+            format!("{} {:.3}", color(fill), stop.offset)
+        })
+        .collect();
+    format!("{kind} [{}] {}", matrix.join(" "), stops.join(", "))
+}
+
 /// One line per display item, link area, anchor and outline entry; lengths
 /// in points with two decimals.
 fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
@@ -207,6 +234,14 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
                         "  path {} {rule} {}",
                         outline(&item.path),
                         color(item.fill)
+                    );
+                }
+                DisplayItem::Gradient(item) => {
+                    let _ = writeln!(
+                        out,
+                        "  gradient {} {}",
+                        outline(&item.path),
+                        gradient(&item.gradient)
                     );
                 }
                 DisplayItem::Stroke(item) => {

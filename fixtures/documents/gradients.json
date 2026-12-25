@@ -1,0 +1,419 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Gradients",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[10mm] text-[8pt]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Gradients",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Linear",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-linear-to-r from-sky-500 to-indigo-700"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-linear-to-tr from-yellow-300 via-red-500 to-purple-700"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-gradient-to-b from-emerald-400 from-10% via-white via-40% to-orange-500 to-90%"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-linear-65 from-purple-600 to-pink-400"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-linear-[45deg,#f00_20%,#ff0_20%,#ff0_80%,#00f_80%]"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Radial",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-radial from-white to-slate-700"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-radial-[at_25%_25%] from-white to-zinc-900 to-75%"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-radial-[circle_closest-side] from-pink-400 from-40% to-fuchsia-700"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-radial-[10pt_at_bottom_right] from-amber-200 to-red-700"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Conic",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-conic from-blue-600 to-lime-300"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-conic-180 from-indigo-600 via-indigo-50 to-indigo-600"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 bg-conic-[from_45deg_at_30%_60%,#f00_25%,#0a0_25%,#0a0_50%,#00f_50%]"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 rounded-full bg-conic/longer from-red-600 to-red-600"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Color spaces",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-6 flex-1 bg-linear-to-r/oklab from-red-600 to-blue-600 p-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "oklab",
+                                            "className": "text-white"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-6 flex-1 bg-linear-to-r/srgb from-red-600 to-blue-600 p-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "srgb",
+                                            "className": "text-white"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-6 flex-1 bg-linear-to-r/hsl from-red-600 to-blue-600 p-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "hsl",
+                                            "className": "text-white"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-6 flex-1 bg-linear-to-r/oklch from-red-600 to-blue-600 p-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "oklch",
+                                            "className": "text-white"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-6 flex-1 bg-linear-to-r/longer from-red-600 to-blue-600 p-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "longer",
+                                            "className": "text-white"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Borders and corners",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 border-4 border-dashed border-teal-800 bg-linear-to-r from-sky-300 to-rose-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 rounded-tl-2xl rounded-br-2xl border border-black bg-linear-to-br from-sky-300 to-rose-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-10 flex-1 rounded-full bg-amber-200 bg-radial from-lime-200 to-teal-700"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Table and text",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex-1",
+                                    "children": [
+                                        {
+                                            "t": "table",
+                                            "columns": [
+                                                {
+                                                    "width": "1fr"
+                                                },
+                                                {
+                                                    "width": "25mm",
+                                                    "align": "right"
+                                                }
+                                            ],
+                                            "cellClassName": "px-1 py-0.5",
+                                            "children": [
+                                                {
+                                                    "t": "row",
+                                                    "header": true,
+                                                    "className": "bg-linear-to-r from-teal-800 to-sky-500 text-white",
+                                                    "children": [
+                                                        {
+                                                            "t": "cell",
+                                                            "children": [
+                                                                {
+                                                                    "t": "text",
+                                                                    "text": "Entry"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "t": "cell",
+                                                            "children": [
+                                                                {
+                                                                    "t": "text",
+                                                                    "text": "Share"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "t": "row",
+                                                    "children": [
+                                                        {
+                                                            "t": "cell",
+                                                            "children": [
+                                                                {
+                                                                    "t": "text",
+                                                                    "text": "Consulting"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "t": "cell",
+                                                            "className": "bg-linear-to-l from-lime-300 from-60% to-lime-50 to-60%",
+                                                            "children": [
+                                                                {
+                                                                    "t": "text",
+                                                                    "text": "60 %"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "text",
+                                    "text": [
+                                        "A ",
+                                        {
+                                            "t": "span",
+                                            "text": "marked passage that continues with its gradient on the next line",
+                                            "className": "bg-linear-to-r from-yellow-200 to-orange-400"
+                                        },
+                                        " of the text."
+                                    ],
+                                    "className": "flex-1"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 rounded-xl border-2 border-teal-800 bg-linear-to-b from-teal-100 via-amber-100 to-rose-300 p-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Line 1 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 2 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 3 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 4 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 5 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 6 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 7 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 8 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 9 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 10 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 11 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 12 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 13 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 14 of a box over a page break",
+                            "className": "mb-1"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": "A5",
+            "className": "bg-linear-to-br from-sky-100 to-indigo-300 p-[10mm] text-[8pt]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "A page with a gradient on the whole sheet",
+                    "role": "h2"
+                }
+            ]
+        }
+    ],
+    "tagged": true
+}

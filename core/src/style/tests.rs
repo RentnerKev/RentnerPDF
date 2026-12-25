@@ -13,6 +13,7 @@ mod cascade;
 mod colors;
 mod coverage;
 mod fonts;
+mod gradients;
 mod indent;
 mod inline;
 mod merge_fixture;

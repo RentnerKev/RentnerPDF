@@ -17,9 +17,9 @@ Every class Tailwind CSS IntelliSense suggests for Tailwind CSS 4.3.5 with `@ren
 
 | Status                    | Classes |
 | ------------------------- | ------- |
-| Rendered                  | 8921    |
+| Rendered                  | 9920    |
 | Parsed, rendering planned | 13      |
-| Unsupported, with advice  | 11777   |
+| Unsupported, with advice  | 10778   |
 | No effect on paper        | 2810    |
 
 ### By family
@@ -40,7 +40,7 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `backdrop`     |          |        | 74          |           |
 | `backface`     |          |        | 2           |           |
 | `basis`        | 77       |        |             |           |
-| `bg`           | 292      |        | 104         |           |
+| `bg`           | 351      |        | 45          |           |
 | `block`        | 68       |        | 5           |           |
 | `blur`         |          |        | 8           |           |
 | `border`       | 3273     |        | 121         |           |
@@ -77,7 +77,7 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `flow`         |          |        | 1           |           |
 | `font`         | 31       |        |             |           |
 | `forced`       |          |        |             | 2         |
-| `from`         |          |        | 314         |           |
+| `from`         | 313      |        | 1           |           |
 | `gap`          | 108      |        |             |           |
 | `grayscale`    |          |        | 6           |           |
 | `grid`         | 27       |        | 7           |           |
@@ -182,7 +182,7 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `table`        |          |        | 11          |           |
 | `tabular`      | 1        |        |             |           |
 | `text`         | 317      |        | 301         |           |
-| `to`           |          |        | 314         |           |
+| `to`           | 313      |        | 1           |           |
 | `top`          | 127      |        |             |           |
 | `touch`        |          |        |             | 10        |
 | `tracking`     | 12       |        |             |           |
@@ -192,7 +192,7 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `truncate`     | 1        |        |             |           |
 | `underline`    | 1        |        | 11          |           |
 | `uppercase`    | 1        |        |             |           |
-| `via`          |          |        | 315         |           |
+| `via`          | 314      |        | 1           |           |
 | `visible`      |          |        |             | 1         |
 | `w`            | 80       |        | 7           |           |
 | `whitespace`   | 5        | 1      |             |           |
@@ -270,6 +270,13 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `aspect-*`         |          | `--aspect-*`, fractions (`aspect-3/2`), arbitrary ratios (`aspect-[4/3]`)                         | rendered |
 | `basis-*`          |          | spacing scale, fractions, `full`, `auto`, `min`, `max`, `fit`, `--container-*`, arbitrary lengths | rendered |
 | `bg-*`             |          | theme colors, `transparent`, `current`, arbitrary colors, `/opacity`                              | rendered |
+| `bg-linear-*`      | yes      | `to-t`, `to-tr`, …, whole degrees, arbitrary directions, stops; `/oklch`, `/srgb`, `/longer`, …   | rendered |
+| `bg-conic-*`       | yes      | bare, whole degrees, arbitrary angles, positions and stops; `/oklch`, `/srgb`, `/longer`, …       | rendered |
+| `bg-radial-*`      |          | bare, arbitrary shapes, positions and stops; `/oklch`, `/srgb`, `/longer`, …                      | rendered |
+| `bg-gradient-*`    |          | `to-t`, `to-tr`, … like `bg-linear-to-*`                                                          | rendered |
+| `from-*`           |          | theme colors, arbitrary colors, `/opacity`; positions as whole percentages or arbitrary lengths   | rendered |
+| `via-*`            |          | theme colors, arbitrary colors, `/opacity`; positions as whole percentages or arbitrary lengths   | rendered |
+| `to-*`             |          | theme colors, arbitrary colors, `/opacity`; positions as whole percentages or arbitrary lengths   | rendered |
 | `text-*`           |          | `--text-*` sizes (with `/line-height`) or colors (with `/opacity`), arbitrary values              | rendered |
 | `border-*`         |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered |
 | `border-x-*`       |          | bare (1px), integer px widths, arbitrary widths, colors with `/opacity`                           | rendered |
@@ -324,7 +331,7 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 
 ## Static utilities
 
-Rendered (149): `block`, `flex`, `grid`, `hidden`, `static`, `relative`, `absolute`, `aspect-auto`, `aspect-square`, `flex-row`, `flex-row-reverse`, `flex-col`, `flex-col-reverse`, `flex-wrap`, `flex-wrap-reverse`, `flex-nowrap`, `flex-auto`, `flex-initial`, `flex-none`, `items-start`, `items-end`, `items-center`, `items-baseline`, `items-stretch`, `self-auto`, `self-start`, `self-end`, `self-center`, `self-baseline`, `self-stretch`, `justify-normal`, `justify-start`, `justify-end`, `justify-center`, `justify-between`, `justify-around`, `justify-evenly`, `justify-stretch`, `content-normal`, `content-start`, `content-end`, `content-center`, `content-between`, `content-around`, `content-evenly`, `content-stretch`, `col-auto`, `row-auto`, `order-first`, `order-last`, `order-none`, `text-left`, `text-center`, `text-right`, `text-justify`, `text-start`, `text-end`, `italic`, `not-italic`, `underline`, `overline`, `line-through`, `no-underline`, `uppercase`, `lowercase`, `capitalize`, `normal-case`, `text-wrap`, `text-nowrap`, `text-balance`, `text-pretty`, `whitespace-normal`, `whitespace-nowrap`, `whitespace-pre`, `whitespace-pre-line`, `whitespace-pre-wrap`, `wrap-normal`, `wrap-break-word`, `wrap-anywhere`, `break-words`, `break-normal`, `break-all`, `break-keep`, `truncate`, `text-ellipsis`, `text-clip`, `hyphens-none`, `hyphens-manual`, `hyphens-auto`, `normal-nums`, `tabular-nums`, `proportional-nums`, `lining-nums`, `oldstyle-nums`, `ordinal`, `slashed-zero`, `diagonal-fractions`, `stacked-fractions`, `overflow-visible`, `overflow-hidden`, `overflow-clip`, `border-solid`, `border-dashed`, `border-dotted`, `border-double`, `border-hidden`, `border-none`, `outline-solid`, `outline-dashed`, `outline-dotted`, `outline-double`, `outline-none`, `outline-hidden`, `break-before-auto`, `break-before-avoid`, `break-before-all`, `break-before-avoid-page`, `break-before-page`, `break-before-left`, `break-before-right`, `break-after-auto`, `break-after-avoid`, `break-after-all`, `break-after-avoid-page`, `break-after-page`, `break-after-left`, `break-after-right`, `break-inside-auto`, `break-inside-avoid`, `break-inside-avoid-page`, `object-contain`, `object-cover`, `object-fill`, `object-none`, `object-scale-down`, `object-center`, `object-top`, `object-bottom`, `object-left`, `object-right`, `object-top-left`, `object-top-right`, `object-bottom-left`, `object-bottom-right`, `align-top`, `align-middle`, `align-bottom`, `keep-with-next`, `repeat-header`
+Rendered (150): `block`, `flex`, `grid`, `hidden`, `static`, `relative`, `absolute`, `aspect-auto`, `aspect-square`, `flex-row`, `flex-row-reverse`, `flex-col`, `flex-col-reverse`, `flex-wrap`, `flex-wrap-reverse`, `flex-nowrap`, `flex-auto`, `flex-initial`, `flex-none`, `items-start`, `items-end`, `items-center`, `items-baseline`, `items-stretch`, `self-auto`, `self-start`, `self-end`, `self-center`, `self-baseline`, `self-stretch`, `justify-normal`, `justify-start`, `justify-end`, `justify-center`, `justify-between`, `justify-around`, `justify-evenly`, `justify-stretch`, `content-normal`, `content-start`, `content-end`, `content-center`, `content-between`, `content-around`, `content-evenly`, `content-stretch`, `col-auto`, `row-auto`, `order-first`, `order-last`, `order-none`, `text-left`, `text-center`, `text-right`, `text-justify`, `text-start`, `text-end`, `italic`, `not-italic`, `underline`, `overline`, `line-through`, `no-underline`, `uppercase`, `lowercase`, `capitalize`, `normal-case`, `text-wrap`, `text-nowrap`, `text-balance`, `text-pretty`, `whitespace-normal`, `whitespace-nowrap`, `whitespace-pre`, `whitespace-pre-line`, `whitespace-pre-wrap`, `wrap-normal`, `wrap-break-word`, `wrap-anywhere`, `break-words`, `break-normal`, `break-all`, `break-keep`, `truncate`, `text-ellipsis`, `text-clip`, `hyphens-none`, `hyphens-manual`, `hyphens-auto`, `normal-nums`, `tabular-nums`, `proportional-nums`, `lining-nums`, `oldstyle-nums`, `ordinal`, `slashed-zero`, `diagonal-fractions`, `stacked-fractions`, `bg-none`, `overflow-visible`, `overflow-hidden`, `overflow-clip`, `border-solid`, `border-dashed`, `border-dotted`, `border-double`, `border-hidden`, `border-none`, `outline-solid`, `outline-dashed`, `outline-dotted`, `outline-double`, `outline-none`, `outline-hidden`, `break-before-auto`, `break-before-avoid`, `break-before-all`, `break-before-avoid-page`, `break-before-page`, `break-before-left`, `break-before-right`, `break-after-auto`, `break-after-avoid`, `break-after-all`, `break-after-avoid-page`, `break-after-page`, `break-after-left`, `break-after-right`, `break-inside-auto`, `break-inside-avoid`, `break-inside-avoid-page`, `object-contain`, `object-cover`, `object-fill`, `object-none`, `object-scale-down`, `object-center`, `object-top`, `object-bottom`, `object-left`, `object-right`, `object-top-left`, `object-top-right`, `object-bottom-left`, `object-bottom-right`, `align-top`, `align-middle`, `align-bottom`, `keep-with-next`, `repeat-header`
 
 Parsed, rendering planned (13): `inline`, `inline-block`, `inline-flex`, `inline-grid`, `whitespace-break-spaces`, `break-before-column`, `break-after-column`, `break-inside-avoid-column`, `align-baseline`, `align-text-top`, `align-text-bottom`, `align-sub`, `align-super`
 
@@ -345,13 +352,6 @@ These Tailwind utilities produce a warning with the advice below and are ignored
 | `inset-ring`           | `UNSUPPORTED_CLASS` | use border-\* (rings are box shadows)                                                                                       |
 | `blur`                 | `UNSUPPORTED_CLASS` | filters are not supported                                                                                                   |
 | `backdrop-`            | `UNSUPPORTED_CLASS` | filters are not supported                                                                                                   |
-| `bg-linear-`           | `UNSUPPORTED_CLASS` | gradients are planned after 1.0                                                                                             |
-| `bg-radial`            | `UNSUPPORTED_CLASS` | gradients are planned after 1.0                                                                                             |
-| `bg-conic`             | `UNSUPPORTED_CLASS` | gradients are planned after 1.0                                                                                             |
-| `bg-gradient-`         | `UNSUPPORTED_CLASS` | gradients are planned after 1.0                                                                                             |
-| `from-`                | `UNSUPPORTED_CLASS` | gradients are planned after 1.0                                                                                             |
-| `via-`                 | `UNSUPPORTED_CLASS` | gradients are planned after 1.0                                                                                             |
-| `to-`                  | `UNSUPPORTED_CLASS` | gradients are planned after 1.0                                                                                             |
 | `rotate-`              | `UNSUPPORTED_CLASS` | transforms are not supported yet                                                                                            |
 | `scale-`               | `UNSUPPORTED_CLASS` | transforms are not supported yet                                                                                            |
 | `translate-`           | `UNSUPPORTED_CLASS` | transforms are not supported yet; use relative + top/left                                                                   |
@@ -440,7 +440,6 @@ These Tailwind utilities produce a warning with the advice below and are ignored
 | `bg-fixed`             | `UNSUPPORTED_CLASS` | background images are not supported                                                                                         |
 | `bg-local`             | `UNSUPPORTED_CLASS` | background images are not supported                                                                                         |
 | `bg-scroll`            | `UNSUPPORTED_CLASS` | background images are not supported                                                                                         |
-| `bg-none`              | `UNSUPPORTED_CLASS` | background images are not supported                                                                                         |
 | `bg-size-`             | `UNSUPPORTED_CLASS` | background images are not supported                                                                                         |
 | `bg-position-`         | `UNSUPPORTED_CLASS` | background images are not supported                                                                                         |
 | `overflow-auto`        | `NO_EFFECT`         | has no effect on paper                                                                                                      |

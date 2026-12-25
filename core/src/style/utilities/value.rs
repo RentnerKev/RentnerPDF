@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use super::gradient::{gradient, gradient_alias, gradient_stop};
 use super::table::Emit;
 use crate::style::candidate::{Modifier, ValueSpec};
 use crate::style::color::{Color, ColorError, Rgba, parse_color};
@@ -32,9 +33,9 @@ pub(crate) enum UtilityError {
     Unsupported(String),
 }
 
-type Resolved = Result<Vec<Decl>, UtilityError>;
+pub(super) type Resolved = Result<Vec<Decl>, UtilityError>;
 
-fn invalid<T>(message: impl Into<String>) -> Result<T, UtilityError> {
+pub(super) fn invalid<T>(message: impl Into<String>) -> Result<T, UtilityError> {
     Err(UtilityError::InvalidValue(message.into()))
 }
 
@@ -49,7 +50,7 @@ pub(crate) struct Request<'r, 'a> {
 
 impl Request<'_, '_> {
     /// Text of an arbitrary value or variable with `var()` references resolved.
-    fn raw(&self) -> Result<Option<Cow<'_, str>>, UtilityError> {
+    pub(super) fn raw(&self) -> Result<Option<Cow<'_, str>>, UtilityError> {
         let text = match self.value {
             ValueSpec::Arbitrary { value, .. } => value.as_ref(),
             ValueSpec::Variable { name, .. } => return variable(self.theme, name).map(Some),
@@ -61,7 +62,7 @@ impl Request<'_, '_> {
         }
     }
 
-    fn hint(&self) -> Option<&str> {
+    pub(super) fn hint(&self) -> Option<&str> {
         match self.value {
             ValueSpec::Arbitrary { hint, .. } | ValueSpec::Variable { hint, .. } => *hint,
             ValueSpec::None | ValueSpec::Named(_) => None,
@@ -83,7 +84,7 @@ impl Request<'_, '_> {
 
 /// The value of a variable shorthand `(--x)` or `(--x,fallback)`, which
 /// Tailwind v4 reads as `var(--x,fallback)`.
-fn variable(theme: &Theme, name: &str) -> Result<Cow<'static, str>, UtilityError> {
+pub(super) fn variable(theme: &Theme, name: &str) -> Result<Cow<'static, str>, UtilityError> {
     let call = format!("var({name})");
     if let Some(value) = theme.substitute(&call) {
         return Ok(Cow::Owned(value.into_owned()));
@@ -96,12 +97,16 @@ fn variable(theme: &Theme, name: &str) -> Result<Cow<'static, str>, UtilityError
 }
 
 /// Utilities that read a `/modifier`: opacity for colors, line height for
-/// `text-*`, fractions for sizes. Others reject one, like Tailwind.
+/// `text-*`, the color space for gradients, fractions for sizes. Others reject one, like Tailwind.
 fn accepts_modifier(request: &Request<'_, '_>) -> bool {
     match request.emit {
-        Emit::Background | Emit::Text | Emit::Border(_) | Emit::Outline | Emit::DecorationColor => {
-            true
-        }
+        Emit::Background
+        | Emit::Gradient(_)
+        | Emit::GradientStop(_)
+        | Emit::Text
+        | Emit::Border(_)
+        | Emit::Outline
+        | Emit::DecorationColor => true,
         Emit::Width
         | Emit::Height
         | Emit::Size
@@ -160,9 +165,12 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
             Some(value) => Ok(vec![Decl::BackgroundColor(value)]),
             None if matches!(request.value, ValueSpec::Named(_)) => invalid("not a theme color"),
             None => Err(UtilityError::Unsupported(
-                "background images and gradients are not supported".into(),
+                "background images are not supported; use bg-linear-*, bg-radial-* or bg-conic-* for gradients".into(),
             )),
         },
+        Emit::Gradient(kind) => gradient(request, kind),
+        Emit::GradientAlias => gradient_alias(request),
+        Emit::GradientStop(stop) => gradient_stop(request, stop),
         Emit::DecorationColor => match (color(request)?, request.value) {
             (Some(value), _) => Ok(vec![Decl::TextDecorationColor(value)]),
             (None, ValueSpec::Named(name)) if !name.starts_with(|c: char| c.is_ascii_digit()) => {
@@ -266,7 +274,7 @@ fn auto_or(
 
 /// An arbitrary value or variable as a length: arbitrary lengths, `calc()`,
 /// unitless zero.
-fn arbitrary_length(request: &Request<'_, '_>) -> Result<Length, UtilityError> {
+pub(super) fn arbitrary_length(request: &Request<'_, '_>) -> Result<Length, UtilityError> {
     let raw = request.raw()?.unwrap_or_default();
     parse_length(&raw, request.theme.units())
         .map_or_else(|| invalid(format!("`{raw}` is not a length")), Ok)
@@ -316,7 +324,7 @@ fn spacing_multiplier(name: &str) -> Option<f32> {
 /// Whether a bare value is a number as Tailwind v4 takes it: spelled the
 /// way `String(Number(value))` prints it, so `1.5` but not `+1.5`, `1e2`,
 /// `.5`, `01` or `1.50`. Arbitrary values keep CSS syntax.
-fn is_bare_number(text: &str) -> bool {
+pub(super) fn is_bare_number(text: &str) -> bool {
     let (integer, fraction) = match text.split_once('.') {
         Some((integer, fraction)) => (integer, Some(fraction)),
         None => (text, None),
@@ -452,7 +460,7 @@ fn aspect_ratio(request: &Request<'_, '_>) -> Result<AspectRatio, UtilityError> 
 }
 
 /// Color value, or `Ok(None)` when the value is not a color (for multi-type roots).
-fn color(request: &Request<'_, '_>) -> Result<Option<Color>, UtilityError> {
+pub(super) fn color(request: &Request<'_, '_>) -> Result<Option<Color>, UtilityError> {
     let base = match request.value {
         ValueSpec::Named("current") => Color::Current { alpha: 1.0 },
         ValueSpec::Named("transparent") => Color::Rgba(Rgba::TRANSPARENT),

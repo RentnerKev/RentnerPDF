@@ -12,6 +12,8 @@ use rentnerpdf::viewer::{Document, Error, FieldType, Frame, LayoutDocument, Link
 mod colors;
 #[path = "viewer/font_text.rs"]
 mod font_text;
+#[path = "viewer/gradients.rs"]
+mod gradients;
 #[path = "viewer/meshes.rs"]
 mod meshes;
 #[path = "viewer/opacity.rs"]

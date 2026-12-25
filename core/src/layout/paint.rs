@@ -29,6 +29,7 @@
 //! decorative subtrees, running totals and repeated table rows (an atomic
 //! box painted again) are artifacts.
 
+mod gradient;
 mod inline;
 mod shapes;
 
@@ -36,6 +37,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
+use gradient::Slices;
 use inline::{InlineLine, InlinePiece};
 pub(crate) use shapes::BorderLine;
 use shapes::{Borders, Bounds, Radii};
@@ -182,6 +184,7 @@ pub(super) fn paint_subtree(
         seen: &mut seen,
         scopes: Vec::new(),
         outlines: Vec::new(),
+        slices: None,
     };
     painter.subtree(id, x, y);
     painter.draw_outlines(0);
@@ -262,6 +265,7 @@ pub(super) fn paint(
     // Atomic boxes painted so far: painted again, they are repeated rows.
     let mut seen = HashSet::new();
     let mut figures = HashMap::new();
+    let mut slices = Slices::new(pagination);
     let mut items = Vec::new();
     let mut glyphs = PageGlyphs::default();
     for (index, page) in pagination.pages.iter().enumerate() {
@@ -299,6 +303,7 @@ pub(super) fn paint(
             seen: &mut seen,
             scopes: Vec::new(),
             outlines: Vec::new(),
+            slices: Some(&mut slices),
         };
         let faded = template.opacity < 1.0;
         if faded {
@@ -306,9 +311,29 @@ pub(super) fn paint(
                 .items
                 .push(DisplayItem::PushOpacity(template.opacity));
         }
-        if let Some(background) = template.background {
+        let is_covered = template
+            .gradient
+            .as_ref()
+            .is_some_and(|gradient| gradient.is_opaque());
+        if let Some(background) = template.background.filter(|_| !is_covered) {
             painter.mark(Mark::Artifact(ArtifactKind::Background));
             painter.rect(0.0, 0.0, template.width, template.height, background);
+        }
+        if let Some(gradient) = &template.gradient {
+            painter.mark(Mark::Artifact(ArtifactKind::Background));
+            let sheet = Bounds {
+                x: 0.0,
+                y: 0.0,
+                width: template.width,
+                height: template.height,
+            };
+            gradient::background(
+                &mut painter.items,
+                sheet,
+                &Radii::default(),
+                gradient,
+                sheet,
+            );
         }
         if let Some(letterhead) = page
             .look
@@ -448,6 +473,8 @@ struct Painter<'t, 'f> {
     scopes: Vec<Scope>,
     /// Outlines still to be drawn, in the order of their boxes.
     outlines: Vec<PendingOutline>,
+    /// `None` for headers and footers, whose boxes are never split.
+    slices: Option<&'t mut Slices<'f>>,
 }
 
 /// An open overflow clip or opacity group.
@@ -1019,8 +1046,33 @@ impl Painter<'_, '_> {
                 lines: Borders::outline(outline, bounds, radii, (first, last)),
             });
         }
-        if let Some(background) = decoration.background {
+        let gradient = decoration.gradient.as_deref();
+        let is_covered = gradient.is_some_and(crate::style::Gradient::is_opaque);
+        if let Some(background) = decoration.background.filter(|_| !is_covered) {
             shapes::background(&mut self.items, bounds, &radii, background);
+        }
+        if let Some(gradient) = gradient {
+            // The whole box, of which this fragment shows a slice.
+            let (offset, whole) = self
+                .slices
+                .as_deref_mut()
+                .filter(|_| !(first && last))
+                .and_then(|slices| slices.slice(self.tree, id, self.page))
+                .unwrap_or((0.0, height));
+            let border_box = Bounds {
+                y: y - offset,
+                height: whole,
+                ..bounds
+            };
+            let padding_box =
+                border_box.inset([border.top, border.right, border.bottom, border.left]);
+            gradient::background(
+                &mut self.items,
+                bounds,
+                &radii,
+                gradient,
+                padding_box.unwrap_or(border_box),
+            );
         }
         let [top, right, bottom, left] = decoration.borders;
         Borders {
@@ -1066,7 +1118,7 @@ impl Painter<'_, '_> {
             }
             let runs = match leaf.inline.as_deref() {
                 Some(inline) => {
-                    self.inline_line(id, inline, paragraph, line, (content_x, line_top))
+                    self.inline_line(id, inline, paragraph, (lines, line), (content_x, line_top))
                 }
                 None => {
                     if let Some(content) = content {
@@ -1109,20 +1161,21 @@ impl Painter<'_, '_> {
         }
     }
 
-    /// A line of inline text whose content starts at `content_x` and whose
-    /// top is at `top`.
+    /// A line of inline text, one of `lines`, whose content starts at
+    /// `content_x` and whose top is at `top`.
     fn inline_line(
         &mut self,
         id: BoxId,
         inline: &InlineContent,
         paragraph: &ShapedParagraph,
-        line: &Line,
+        (lines, line): (&[Line], &Line),
         (content_x, top): (f32, f32),
     ) -> Result<(), Error> {
         let at = InlineLine {
             id,
             inline,
             paragraph,
+            lines,
             line,
             x: content_x,
             baseline: top + line.baseline,
@@ -1131,10 +1184,7 @@ impl Painter<'_, '_> {
         let mut pieces = Vec::with_capacity(line.fragments.len());
         for fragment in &line.fragments {
             let run = paragraph.runs.get(fragment.run);
-            let part = run
-                .and_then(crate::text::Run::inline)
-                .and_then(|index| inline.part(index));
-            let (Some(run), Some(part)) = (run, part) else {
+            let (Some(run), Some(part)) = (run, at.part(fragment)) else {
                 return Err(Error::new(
                     ErrorCode::Internal,
                     "missing inline paint style",

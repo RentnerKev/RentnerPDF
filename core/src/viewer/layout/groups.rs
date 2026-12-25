@@ -63,6 +63,8 @@ impl Painter<'_> {
                 ))),
                 DisplayItem::Path(item) => crate::output::vector_path(&item.path)
                     .map(|path| transform.transform_rect_bbox(path.bounding_box())),
+                DisplayItem::Gradient(item) => crate::output::vector_path(&item.path)
+                    .map(|path| transform.transform_rect_bbox(path.bounding_box())),
                 DisplayItem::Stroke(item) => crate::output::vector_path(&item.path).map(|path| {
                     // Miters reach at most this far with their limit of 4.
                     let reach = f64::from(item.width) * 2.0;
