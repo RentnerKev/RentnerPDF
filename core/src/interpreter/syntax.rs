@@ -3,11 +3,11 @@
 //! They read through RentnerPDF's own document index, page tree and general-purpose
 //! filters, the same ones the letterhead import uses.
 
+pub(crate) mod bytes;
 mod data;
 pub(crate) mod filter;
 pub(crate) mod pdf;
 pub(crate) mod trivia;
-pub(crate) mod util;
 
 pub mod content;
 pub mod object;

@@ -6,11 +6,11 @@
 use crate::fonts::ps::{self, CffFont, CffOutlines, Type1Font};
 use crate::fonts::sfnt::{self, FontRef, Hinting, PlatformId, Post, STANDARD_GLYPH_NAMES, Tag};
 use crate::geometry::BezPath;
+use crate::interpreter::cache::hash128;
 use crate::interpreter::pdf_font::BfString;
 use crate::interpreter::pdf_font::FontData;
 use crate::interpreter::pdf_font::GlyphId;
 use crate::interpreter::pdf_font::UNITS_PER_EM;
-use crate::interpreter::util::hash128;
 use std::fmt::{Debug, Formatter};
 use std::hash::{Hash, Hasher};
 use std::ops::Range;

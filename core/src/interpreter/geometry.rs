@@ -1,8 +1,6 @@
-//! A number of utility methods.
+//! Extensions for numbers, points, rectangles, paths and transforms.
 
 use crate::geometry::{BezPath, PathEl, Rect};
-use crate::hash::SipHasher13;
-use std::hash::Hash;
 use std::ops::Sub;
 
 const SCALAR_NEARLY_ZERO: f32 = 1.0 / (1 << 8) as f32;
@@ -82,13 +80,6 @@ impl PointExt for crate::geometry::Point {
     fn y(&self) -> f32 {
         self.y as f32
     }
-}
-
-/// Calculate a 128-bit siphash of a value.
-pub(crate) fn hash128<T: Hash + ?Sized>(value: &T) -> u128 {
-    let mut state = SipHasher13::new();
-    value.hash(&mut state);
-    state.finish128()
 }
 
 pub(crate) trait BezPathExt {

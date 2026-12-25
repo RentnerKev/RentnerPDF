@@ -1,8 +1,10 @@
+//! What the interpreter hands to a device: clips, paints, strokes and images.
+
 use crate::geometry::{Affine, BezPath, Cap, Join};
 use crate::interpreter::CacheKey;
+use crate::interpreter::cache::hash128;
 use crate::interpreter::color::Color;
 use crate::interpreter::pattern::Pattern;
-use crate::interpreter::util::hash128;
 use crate::interpreter::x_object::ImageXObject;
 use crate::interpreter::x_object::soft_mask::SoftMask;
 

@@ -3,18 +3,17 @@
 
 use crate::geometry::{BezPath, Vec2};
 use crate::hash::FxHashMap;
+use crate::interpreter::cache::{CacheKey, hash128};
 use crate::interpreter::pdf_font::cid::Type0Font;
 use crate::interpreter::pdf_font::generated::{
     mac_expert, mac_os_roman, mac_roman, standard, tex_glyph_names, win_ansi, zapf_dings,
 };
 use crate::interpreter::pdf_font::true_type::TrueTypeFont;
 use crate::interpreter::pdf_font::type1::Type1Font;
-use crate::interpreter::pdf_font::util::CacheKey;
 use crate::interpreter::syntax::object::Name;
 use crate::interpreter::syntax::object::dict::keys::SUBTYPE;
 use crate::interpreter::syntax::object::dict::keys::*;
 use crate::interpreter::syntax::object::{Dict, Stream};
-use crate::interpreter::util::hash128;
 use cmap::CMap;
 use outline::OutlineFont;
 use program::FontProgram;
@@ -34,7 +33,6 @@ mod standard_font;
 mod true_type;
 mod type1;
 mod type3;
-mod util;
 
 #[cfg(feature = "viewer")]
 pub(crate) use cmap::CMap as FormCMap;

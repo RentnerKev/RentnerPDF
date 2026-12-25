@@ -1,12 +1,12 @@
 //! Strings.
 
+use crate::interpreter::syntax::bytes::ByteBuf;
 use crate::interpreter::syntax::filter::ascii_hex;
 use crate::interpreter::syntax::object::Object;
 use crate::interpreter::syntax::object::macros::object;
 use crate::interpreter::syntax::reader::Reader;
 use crate::interpreter::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::interpreter::syntax::trivia::is_white_space_character;
-use crate::interpreter::syntax::util::ByteBuf;
 use core::borrow::Borrow;
 use core::hash::{Hash, Hasher};
 use core::ops::Deref;

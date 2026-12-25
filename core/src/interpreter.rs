@@ -38,29 +38,29 @@ mod device;
 mod function;
 mod interpret;
 mod ocg;
+mod paint;
 mod pdf_font;
-mod types;
 mod x_object;
 
 pub mod color;
 pub mod encode;
 pub mod font;
+pub mod geometry;
 pub mod gradient;
 pub mod pattern;
 pub mod shading;
 pub mod syntax;
-pub mod util;
 
 #[cfg(feature = "viewer")]
 pub(crate) use cache::Cache;
 pub use cache::CacheKey;
 pub use context::*;
 pub use device::*;
+pub use geometry::TransformExt;
 pub use interpret::*;
+pub use paint::*;
 #[cfg(feature = "viewer")]
 pub(crate) use pdf_font::SharedProgramCache;
 #[cfg(feature = "viewer")]
 pub(crate) use pdf_font::{FormCMap, helvetica_win_ansi_width, is_font_program};
-pub use types::*;
-pub use util::TransformExt;
 pub use x_object::soft_mask::*;

@@ -1,8 +1,8 @@
 // The CMap tokenizer (`pdf_font::cmap`) decodes PostScript hex strings with
 // `decode_hex_digit` as well.
 
+use crate::interpreter::syntax::bytes::ByteBuf;
 use crate::interpreter::syntax::trivia::is_white_space_character;
-use crate::interpreter::syntax::util::ByteBuf;
 #[cfg(test)]
 pub(crate) fn decode(data: &[u8]) -> Option<Vec<u8>> {
     decode_into(data)

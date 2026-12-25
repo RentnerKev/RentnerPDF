@@ -6,12 +6,12 @@ use crate::interpreter::convert::{convert_line_cap, convert_line_join};
 use crate::interpreter::font::{Font, UNITS_PER_EM};
 use crate::interpreter::function::{Function, TransferFunction};
 use crate::interpreter::interpret::text::TextRenderingMode;
+use crate::interpreter::paint::BlendMode;
 use crate::interpreter::pattern::Pattern;
 use crate::interpreter::syntax::content::ops::{LineCap, LineJoin};
 use crate::interpreter::syntax::object::dict::keys::{FONT, SMASK, TR, TR2};
 use crate::interpreter::syntax::object::{Array, Dict, Name, Number, Object};
 use crate::interpreter::syntax::page::Resources;
-use crate::interpreter::types::BlendMode;
 use crate::interpreter::x_object::soft_mask::SoftMask;
 use std::ops::Deref;
 

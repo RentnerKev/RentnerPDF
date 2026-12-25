@@ -1,13 +1,13 @@
 //! Interacting with the different kinds of PDF fonts.
 
 use crate::geometry::{Affine, Rect};
+use crate::interpreter::cache::hash128;
 use crate::interpreter::context::Context;
 use crate::interpreter::context::InterpreterCache;
 use crate::interpreter::device::Device;
 use crate::interpreter::interpret::state::State;
 use crate::interpreter::syntax::page::Resources;
 use crate::interpreter::syntax::xref::XRef;
-use crate::interpreter::util::hash128;
 use crate::interpreter::{CacheKey, InterpreterSettings, Paint};
 use std::ops::Deref;
 

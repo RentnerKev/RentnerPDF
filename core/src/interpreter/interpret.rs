@@ -5,6 +5,7 @@ use crate::interpreter::color::ColorSpace;
 use crate::interpreter::context::Context;
 use crate::interpreter::convert::{convert_line_cap, convert_line_join};
 use crate::interpreter::device::Device;
+use crate::interpreter::geometry::RectExt;
 use crate::interpreter::interpret::path::{
     close_path, end_path, fill_path, fill_path_impl, fill_stroke_path, stroke_path,
 };
@@ -17,7 +18,6 @@ use crate::interpreter::syntax::content::ops::TypedInstruction;
 use crate::interpreter::syntax::object::dict::keys::{ANNOTS, AP, AS, F, N, OC, RECT};
 use crate::interpreter::syntax::object::{Array, Dict, Name, Object, Rect, Stream, dict_or_stream};
 use crate::interpreter::syntax::page::{Page, Resources};
-use crate::interpreter::util::RectExt;
 use crate::interpreter::x_object::{FormXObject, ImageXObject, XObject};
 use std::sync::Arc;
 

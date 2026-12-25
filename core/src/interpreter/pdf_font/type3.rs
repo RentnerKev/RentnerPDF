@@ -1,16 +1,15 @@
 use crate::geometry::Affine;
 use crate::hash::FxHashMap;
+use crate::interpreter::cache::{CacheKey, hash128};
 use crate::interpreter::pdf_font::GlyphId;
 use crate::interpreter::pdf_font::cmap::{BfString, CMap};
 use crate::interpreter::pdf_font::true_type::{Width, read_encoding, read_widths};
-use crate::interpreter::pdf_font::util::CacheKey;
 use crate::interpreter::pdf_font::{
     CMapResolverFn, Encoding, UNITS_PER_EM, glyph_name_to_unicode, read_to_unicode,
 };
 use crate::interpreter::syntax::object::Dict;
 use crate::interpreter::syntax::object::Stream;
 use crate::interpreter::syntax::object::dict::keys::{CHAR_PROCS, FONT_MATRIX, RESOURCES};
-use crate::interpreter::util::hash128;
 use std::rc::Rc;
 
 /// A glyph of a Type 3 font, defined by a content stream of the font.

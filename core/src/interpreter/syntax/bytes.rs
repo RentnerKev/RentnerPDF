@@ -1,3 +1,5 @@
+//! Byte buffers and searches in bytes.
+
 pub(crate) trait ByteBuf: Default {
     fn with_capacity(capacity: usize) -> Self;
     fn push(&mut self, byte: u8);

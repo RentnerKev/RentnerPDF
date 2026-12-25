@@ -33,6 +33,7 @@ assert!(matches!(iter.next(), Some(TypedInstruction::FillPathNonZero(_))));
 #[allow(missing_docs)]
 pub mod ops;
 
+use crate::interpreter::syntax::bytes::find_needle;
 use crate::interpreter::syntax::content::ops::TypedInstruction;
 use crate::interpreter::syntax::object;
 use crate::interpreter::syntax::object::dict::InlineImageDict;
@@ -41,7 +42,6 @@ use crate::interpreter::syntax::object::{Array, Number, Object, Stream};
 use crate::interpreter::syntax::reader::Reader;
 use crate::interpreter::syntax::reader::{Readable, ReaderContext, ReaderExt, Skippable};
 use crate::interpreter::syntax::trivia::{is_regular_character, is_white_space_character};
-use crate::interpreter::syntax::util::find_needle;
 use core::fmt::{Debug, Display, Formatter};
 use core::ops::Deref;
 
