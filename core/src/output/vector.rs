@@ -16,16 +16,17 @@ use crate::pdf::NormalizedF32;
 use crate::pdf::Surface;
 use crate::pdf::rgb;
 use crate::pdf::{
-    Fill as PdfFill, FillRule as PdfFillRule, LineCap as PdfLineCap, LineJoin as PdfLineJoin,
-    LinearGradient, Paint as PdfPaint, RadialGradient, SpreadMethod, Stop as PdfStop,
-    Stroke as PdfStroke, StrokeDash,
+    ConicGradient, Fill as PdfFill, FillRule as PdfFillRule, LineCap as PdfLineCap,
+    LineJoin as PdfLineJoin, LinearGradient, Paint as PdfPaint, RadialGradient, SpreadMethod,
+    Stop as PdfStop, Stroke as PdfStroke, StrokeDash,
 };
 use crate::pdf::{Mask, MaskType};
 
 use crate::assets::SvgImage;
 use crate::display::{
-    Affine, Drawing, FillRule, GradientKind, LineCap, LineJoin, Paint, PathItem, Segment, Spread,
-    TextItem, VectorClip, VectorFill, VectorOp, VectorPath, VectorStroke,
+    Affine, Drawing, FillRule, Gradient, GradientKind, GradientPath, LineCap, LineJoin, Paint,
+    PathItem, Segment, Spread, TextItem, VectorClip, VectorFill, VectorOp, VectorPath,
+    VectorStroke,
 };
 use crate::error::{Error, ErrorCode};
 use crate::svg::MAX_CLIP_DEPTH;
@@ -314,10 +315,25 @@ pub(super) fn fill_rule(rule: FillRule) -> PdfFillRule {
 }
 
 fn paint(paint: &Paint) -> PdfPaint {
-    let gradient = match paint {
-        Paint::Color(rgb) => return color(*rgb).into(),
-        Paint::Gradient(gradient) => gradient,
-    };
+    match paint {
+        Paint::Color(rgb) => color(*rgb).into(),
+        Paint::Gradient(gradient) => gradient_paint(gradient),
+    }
+}
+
+/// The gradient behind a box.
+pub(super) fn draw_gradient(surface: &mut Surface<'_>, item: &GradientPath) {
+    if let Some(path) = build(&item.path) {
+        surface.set_fill(Some(PdfFill {
+            paint: gradient_paint(&item.gradient),
+            opacity: NormalizedF32::ONE,
+            rule: PdfFillRule::NonZero,
+        }));
+        surface.draw_path(&path);
+    }
+}
+
+fn gradient_paint(gradient: &Gradient) -> PdfPaint {
     let spread_method = match gradient.spread {
         Spread::Pad => SpreadMethod::Pad,
         Spread::Reflect => SpreadMethod::Reflect,
@@ -365,6 +381,7 @@ fn paint(paint: &Paint) -> PdfPaint {
             anti_alias: false,
         }
         .into(),
+        GradientKind::Conic => ConicGradient { transform, stops }.into(),
     }
 }
 

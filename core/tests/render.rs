@@ -126,3 +126,32 @@ fn engine_can_be_shared_across_threads() {
         assert_eq!(handle.join().expect("thread"), expected);
     }
 }
+
+#[test]
+fn boxes_of_one_style_share_the_colors_of_their_gradient() {
+    let count = |classes: &[&str], object: &str| {
+        let boxes: Vec<String> = classes
+            .iter()
+            .map(|class| format!(r#"{{"t":"view","className":"{class}"}}"#))
+            .collect();
+        let json = format!(
+            r#"{{"v":1,"pages":[{{"children":[{}]}}]}}"#,
+            boxes.join(",")
+        );
+        let pdf = engine().render(json.as_bytes()).expect("render");
+        assert!(!contains(&pdf, "/FunctionType 4"), "no PostScript");
+        String::from_utf8_lossy(&pdf).matches(object).count()
+    };
+    let colors = "from-red-500 to-blue-500";
+    for (class, shading) in [
+        ("bg-linear-to-br", "/ShadingType 2"),
+        ("bg-radial", "/ShadingType 3"),
+        ("bg-conic", "/ShadingType 6"),
+    ] {
+        let sizes = ["h-10 w-20", "h-20 w-10", "h-10 w-20 rounded"]
+            .map(|size| format!("{size} {class} {colors}"));
+        assert_eq!(count(&sizes.each_ref().map(String::as_str), shading), 1);
+        let other = format!("h-10 {class} from-red-500 to-green-500");
+        assert_eq!(count(&[&sizes[0], &other], shading), 2, "{class}");
+    }
+}

@@ -115,7 +115,7 @@ impl Painter<'_, '_> {
             }
             let runs = match leaf.inline.as_deref() {
                 Some(inline) => {
-                    self.inline_line(id, inline, paragraph, line, (content_x, line_top))
+                    self.inline_line(id, inline, paragraph, (lines, line), (content_x, line_top))
                 }
                 None => {
                     if let Some(content) = content {
@@ -158,20 +158,21 @@ impl Painter<'_, '_> {
         }
     }
 
-    /// A line of inline text whose content starts at `content_x` and whose
-    /// top is at `top`.
+    /// A line of inline text, one of `lines`, whose content starts at
+    /// `content_x` and whose top is at `top`.
     fn inline_line(
         &mut self,
         id: BoxId,
         inline: &InlineContent,
         paragraph: &ShapedParagraph,
-        line: &Line,
+        (lines, line): (&[Line], &Line),
         (content_x, top): (f32, f32),
     ) -> Result<(), Error> {
         let at = InlineLine {
             id,
             inline,
             paragraph,
+            lines,
             line,
             x: content_x,
             baseline: top + line.baseline,
@@ -180,10 +181,7 @@ impl Painter<'_, '_> {
         let mut pieces = Vec::with_capacity(line.fragments.len());
         for fragment in &line.fragments {
             let run = paragraph.runs.get(fragment.run);
-            let part = run
-                .and_then(crate::text::Run::inline)
-                .and_then(|index| inline.part(index));
-            let (Some(run), Some(part)) = (run, part) else {
+            let (Some(run), Some(part)) = (run, at.part(fragment)) else {
                 return Err(Error::new(
                     ErrorCode::Internal,
                     "missing inline paint style",

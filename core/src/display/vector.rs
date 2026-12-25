@@ -99,6 +99,8 @@ pub(crate) enum GradientKind {
         fy: f32,
         fr: f32,
     },
+    /// Once around the origin, clockwise from the x axis.
+    Conic,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

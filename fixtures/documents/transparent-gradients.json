@@ -1,0 +1,64 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Transparent gradients",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": {
+                "width": 298,
+                "height": 128
+            },
+            "className": "p-[8mm] text-[8pt]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Transparent gradients",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2 flex flex-row gap-2",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "h-10 flex-1 border-4 border-black/40 bg-linear-to-r from-sky-300 to-rose-500"
+                        },
+                        {
+                            "t": "view",
+                            "className": "h-10 flex-1 bg-amber-200 bg-linear-to-r from-blue-700 to-transparent"
+                        },
+                        {
+                            "t": "view",
+                            "className": "h-10 flex-1 bg-lime-100 bg-radial from-red-600/80 to-red-600/0"
+                        },
+                        {
+                            "t": "view",
+                            "className": "h-10 flex-1 bg-conic from-blue-700/20 to-blue-700"
+                        },
+                        {
+                            "t": "view",
+                            "className": "h-10 flex-1 rounded-xl bg-linear-to-r from-black to-white opacity-50"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": [
+                        "A ",
+                        {
+                            "t": "span",
+                            "text": "fading mark",
+                            "className": "bg-linear-to-r from-orange-500 to-orange-500/0"
+                        },
+                        " in a line"
+                    ],
+                    "className": "mt-3 text-base"
+                }
+            ]
+        }
+    ],
+    "tagged": true
+}

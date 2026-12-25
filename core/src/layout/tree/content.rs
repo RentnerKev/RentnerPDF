@@ -165,13 +165,16 @@ impl Builder<'_> {
                     let lang = span.lang.as_deref().or(parent.lang);
                     let paragraph = self.prepared_paragraph(style.text, lang);
                     let paint = output.styles.len();
+                    let text = self.pools.text(style.text);
+                    let font_size = paragraph.style.font_size;
                     output.styles.push(InlinePaint::span(
                         self.fonts,
-                        self.pools.text(style.text),
+                        text,
                         paragraph,
                         &output.styles,
                         parent.paint,
                         style,
+                        self.gradient(style.computed, text.color, font_size),
                     ));
                     let path = format!("{}[{index}].text", parent.path);
                     self.inline_parts(

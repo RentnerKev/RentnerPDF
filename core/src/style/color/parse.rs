@@ -4,7 +4,7 @@ use super::convert::{
     hsl_to_srgb, linear_to_srgb, oklab_to_linear_srgb, oklab_to_oklch, oklch_to_oklab,
     srgb_to_linear, srgb_to_oklab,
 };
-use super::gamut::oklab_to_srgb_mapped;
+use super::gamut::{is_srgb, oklab_to_srgb_mapped};
 use super::{Color, ColorKeyword, Rgba, parse_hex, parse_keyword};
 use crate::style::units::split_number;
 use crate::style::values::{
@@ -105,6 +105,17 @@ impl Parsed {
 /// [`ColorError::Unsupported`] for valid but unsupported CSS (`lab()`, `color()`, `url()`).
 pub(crate) fn parse_color(text: &str) -> Result<Color, ColorError> {
     parse_at_depth(text, 0).map(|(parsed, _)| parsed.to_color())
+}
+
+/// The OKLab coordinates of a color outside of sRGB, which gradients mix
+/// before they are fitted into sRGB, as browsers do.
+pub(crate) fn wide_oklab(text: &str) -> Option<[f64; 3]> {
+    let lab = match parse_at_depth(text, 0).ok()?.0 {
+        Parsed::Oklab { lab, .. } => lab,
+        Parsed::Oklch { lch, .. } => oklch_to_oklab(lch),
+        Parsed::Srgb { .. } | Parsed::Current { .. } => return None,
+    };
+    (!is_srgb(lab)).then_some(lab)
 }
 
 fn invalid(text: &str) -> ColorError {

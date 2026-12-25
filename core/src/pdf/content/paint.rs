@@ -126,6 +126,7 @@ impl ContentBuilder {
             InnerPaint::LinearGradient(gradient) => gradient.gradient_properties(bounds),
             InnerPaint::RadialGradient(gradient) => gradient.gradient_properties(),
             InnerPaint::SweepGradient(gradient) => gradient.gradient_properties(bounds),
+            InnerPaint::ConicGradient(gradient) => gradient.gradient_properties(bounds),
             InnerPaint::Pattern(pattern) => {
                 let transform = Matrix::from_affine(pattern.transform)
                     .post_concat(self.cur_transform_with_root());

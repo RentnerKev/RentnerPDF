@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 use super::coverage::{CLASSES, Support, entries, family, support};
 use crate::style::StyleSystem;
+use crate::style::gradient::GradientFunction;
 use crate::style::utilities::{Emit, FUNCTIONAL, STATIC, UNSUPPORTED};
 use crate::style::variant;
 
@@ -64,6 +65,19 @@ fn describe(emit: Emit) -> &'static str {
         Emit::MaxWidth | Emit::MaxHeight => "like `w-*` without `auto`, plus `none`",
         Emit::Aspect => "`--aspect-*`, fractions (`aspect-3/2`), arbitrary ratios (`aspect-[4/3]`)",
         Emit::Background => "theme colors, `transparent`, `current`, arbitrary colors, `/opacity`",
+        Emit::Gradient(GradientFunction::Linear) => {
+            "`to-t`, `to-tr`, …, whole degrees, arbitrary directions, stops; `/oklch`, `/srgb`, `/longer`, …"
+        }
+        Emit::Gradient(GradientFunction::Radial) => {
+            "bare, arbitrary shapes, positions and stops; `/oklch`, `/srgb`, `/longer`, …"
+        }
+        Emit::Gradient(GradientFunction::Conic) => {
+            "bare, whole degrees, arbitrary angles, positions and stops; `/oklch`, `/srgb`, `/longer`, …"
+        }
+        Emit::GradientAlias => "`to-t`, `to-tr`, … like `bg-linear-to-*`",
+        Emit::GradientStop(_) => {
+            "theme colors, arbitrary colors, `/opacity`; positions as whole percentages or arbitrary lengths"
+        }
         Emit::Text => {
             "`--text-*` sizes (with `/line-height`) or colors (with `/opacity`), arbitrary values"
         }

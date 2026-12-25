@@ -81,6 +81,33 @@ pub(crate) fn hsl_to_srgb(hue: f64, saturation: f64, lightness: f64) -> [f64; 3]
     [channel(0.0), channel(8.0), channel(4.0)]
 }
 
+/// sRGB to HSL (hue in degrees, saturation and lightness in `0..=1`);
+/// gray colors get hue 0.
+pub(crate) fn srgb_to_hsl([r, g, b]: [f64; 3]) -> [f64; 3] {
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let lightness = (min + max) / 2.0;
+    let range = max - min;
+    if range <= 0.0 {
+        return [0.0, 0.0, lightness];
+    }
+    let hue = if max == r {
+        (g - b) / range
+    } else if max == g {
+        (b - r) / range + 2.0
+    } else {
+        (r - g) / range + 4.0
+    };
+    let saturation = (max - lightness) / lightness.min(1.0 - lightness);
+    // Colors outside of sRGB can get a negative one (CSS Color 4 §7.2).
+    let turn = if saturation < 0.0 { 3.0 } else { 0.0 };
+    [
+        ((hue + turn) * 60.0).rem_euclid(360.0),
+        saturation.abs(),
+        lightness,
+    ]
+}
+
 /// Euclidean distance in OKLab (`deltaEOK`).
 pub(crate) fn delta_e_ok(first: [f64; 3], second: [f64; 3]) -> f64 {
     let [l1, a1, b1] = first;

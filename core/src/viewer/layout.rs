@@ -1,6 +1,7 @@
 //! Paint the engine's display pages with the viewer's raster operations.
 
 mod content;
+mod gradient;
 mod groups;
 mod svg;
 
@@ -244,7 +245,9 @@ fn engine_error(error: crate::Error) -> Error {
 }
 
 fn item_bytes(page: &DisplayPage) -> usize {
-    use crate::display::{FilledPath, ImageItem, LinkArea, PdfPageItem, Segment, StrokedPath};
+    use crate::display::{
+        FilledPath, GradientPath, ImageItem, LinkArea, PdfPageItem, Segment, Stop, StrokedPath,
+    };
 
     let path_bytes = |path: &VectorPath| {
         path.segments
@@ -253,6 +256,10 @@ fn item_bytes(page: &DisplayPage) -> usize {
     };
     let items = page.items.iter().map(|item| match item {
         DisplayItem::Path(item) => size_of::<FilledPath>().saturating_add(path_bytes(&item.path)),
+        // Shared gradients count for every box, too.
+        DisplayItem::Gradient(item) => size_of::<GradientPath>()
+            .saturating_add(path_bytes(&item.path))
+            .saturating_add(item.gradient.stops.len().saturating_mul(size_of::<Stop>())),
         DisplayItem::Stroke(item) => size_of::<StrokedPath>()
             .saturating_add(path_bytes(&item.path))
             .saturating_add(item.dash.as_ref().map_or(0, |(dashes, _)| {
@@ -317,6 +324,7 @@ impl Painter<'_> {
                         )?;
                     }
                 }
+                DisplayItem::Gradient(item) => self.gradient(item, transform)?,
                 DisplayItem::Stroke(item) => {
                     if let Some(path) = crate::output::vector_path(&item.path) {
                         let (dashes, dash_offset) = match &item.dash {

@@ -7,6 +7,7 @@ use crate::style::decl::{
     ObjectPosition, Overflow, Position, Side, Size, TextAlign, TextDecorationLine, TextOverflow,
     TextTransform, TextWrapStyle, VerticalAlign,
 };
+use crate::style::gradient::{GradientFunction, GradientStop};
 use crate::text::{TextWrapMode, WhiteSpaceCollapse};
 
 /// How a functional utility turns its value into declarations.
@@ -28,6 +29,12 @@ pub(crate) enum Emit {
     Aspect,
     Basis,
     Background,
+    /// `bg-linear-*`, `bg-radial-*` and `bg-conic-*`.
+    Gradient(GradientFunction),
+    /// `bg-gradient-to-*`, the name of `bg-linear-to-*` in Tailwind CSS v3.
+    GradientAlias,
+    /// Color or position of a gradient stop.
+    GradientStop(GradientStop),
     /// Font size (+ paired line height) or text color.
     Text,
     /// Border width or color.
@@ -151,6 +158,13 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("aspect", Emit::Aspect),
     functional("basis", Emit::Basis),
     functional("bg", Emit::Background),
+    signed("bg-linear", Emit::Gradient(GradientFunction::Linear)),
+    signed("bg-conic", Emit::Gradient(GradientFunction::Conic)),
+    functional("bg-radial", Emit::Gradient(GradientFunction::Radial)),
+    functional("bg-gradient", Emit::GradientAlias),
+    functional("from", Emit::GradientStop(GradientStop::From)),
+    functional("via", Emit::GradientStop(GradientStop::Via)),
+    functional("to", Emit::GradientStop(GradientStop::To)),
     functional("text", Emit::Text),
     functional("border", Emit::Border(Side::ALL)),
     functional("border-x", Emit::Border(Side::X)),
@@ -549,6 +563,7 @@ pub(crate) const STATIC: &[Static] = &[
         "stacked-fractions",
         &[Decl::NumericVariant(NumericVariant::StackedFractions)],
     ),
+    utility("bg-none", &[Decl::BackgroundImage(None)]),
     utility("overflow-visible", &[Decl::Overflow(Overflow::Visible)]),
     utility("overflow-hidden", &[Decl::Overflow(Overflow::Hidden)]),
     utility("overflow-clip", &[Decl::Overflow(Overflow::Clip)]),
@@ -740,13 +755,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     unsupported("inset-ring", "use border-* (rings are box shadows)"),
     unsupported("blur", "filters are not supported"),
     unsupported("backdrop-", "filters are not supported"),
-    unsupported("bg-linear-", "gradients are planned after 1.0"),
-    unsupported("bg-radial", "gradients are planned after 1.0"),
-    unsupported("bg-conic", "gradients are planned after 1.0"),
-    unsupported("bg-gradient-", "gradients are planned after 1.0"),
-    unsupported("from-", "gradients are planned after 1.0"),
-    unsupported("via-", "gradients are planned after 1.0"),
-    unsupported("to-", "gradients are planned after 1.0"),
     unsupported("rotate-", "transforms are not supported yet"),
     unsupported("scale-", "transforms are not supported yet"),
     unsupported(
@@ -917,7 +925,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     unsupported("bg-fixed", "background images are not supported"),
     unsupported("bg-local", "background images are not supported"),
     unsupported("bg-scroll", "background images are not supported"),
-    unsupported("bg-none", "background images are not supported"),
     unsupported("bg-size-", "background images are not supported"),
     unsupported("bg-position-", "background images are not supported"),
     no_effect("overflow-auto"),

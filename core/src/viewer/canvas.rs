@@ -22,7 +22,7 @@ use clip::Clip;
 use fill::solid;
 pub(super) use glyphs::GlyphMasks;
 use group::{Group, GroupKind};
-use ink::Ink;
+pub(super) use ink::Ink;
 use pixels::{Layer, PixelRect, try_vec};
 
 use crate::geometry::{Affine, BezPath, Rect};
@@ -261,6 +261,12 @@ impl<'a> Canvas<'a> {
 
     pub(super) fn charge(&mut self, work: usize) -> Result<(), Error> {
         self.budget.charge(work)
+    }
+
+    /// Charges `work` for every visible pixel of `area`.
+    pub(super) fn charge_pixels(&mut self, area: Rect, work: usize) -> Result<(), Error> {
+        let bounds = PixelRect::from_rect(area, self.size).intersect(self.active_clip_pixels());
+        self.budget.charge(bounds.pixels().saturating_mul(work))
     }
 
     fn glyph_run<'pdf>(

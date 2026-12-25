@@ -15,7 +15,9 @@ use crate::layout::structure::BoxTag;
 use crate::layout::table::TableBox;
 use crate::layout::template::{Numbering, Variants};
 use crate::navigation::Navigation;
-use crate::style::{BreakBetween, BreakInside, ComputedStyle, LengthOrAuto, NodeStyle, Position};
+use crate::style::{
+    BreakBetween, BreakInside, ComputedStyle, Gradient, LengthOrAuto, NodeStyle, Position,
+};
 
 type MarkerAssignment = (usize, Arc<str>);
 
@@ -360,6 +362,8 @@ pub(in crate::layout) struct PageTemplate {
     pub(in crate::layout) content_top: f32,
     pub(in crate::layout) content_bottom: f32,
     pub(in crate::layout) background: Option<Fill>,
+    /// Painted over the background color, once per page.
+    pub(in crate::layout) gradient: Option<Arc<Gradient>>,
     /// The opacity of each page with everything on it.
     pub(in crate::layout) opacity: f32,
     /// How far content, headers and footers move right on even pages of the

@@ -112,6 +112,25 @@ pub struct SweepGradient {
 
 impl Eq for SweepGradient {}
 
+/// A gradient once around the origin: the colours change with the angle, which starts on the
+/// x axis and increases towards the y axis.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConicGradient {
+    /// A transform applied to the gradient space.
+    pub transform: Affine,
+    /// The colour stops. A gradient without stops paints nothing.
+    pub stops: Vec<Stop>,
+}
+
+impl Eq for ConicGradient {}
+
+impl Hash for ConicGradient {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        hash_affine(&self.transform, state);
+        self.stops.hash(state);
+    }
+}
+
 impl Hash for SweepGradient {
     fn hash<H: Hasher>(&self, state: &mut H) {
         for value in [self.cx, self.cy, self.start_angle, self.end_angle] {
@@ -154,6 +173,7 @@ pub(crate) enum InnerPaint {
     LinearGradient(LinearGradient),
     RadialGradient(RadialGradient),
     SweepGradient(SweepGradient),
+    ConicGradient(ConicGradient),
     Pattern(Arc<Pattern>),
 }
 
@@ -175,6 +195,7 @@ impl Paint {
             InnerPaint::LinearGradient(gradient) => gradient.stops.is_empty(),
             InnerPaint::RadialGradient(gradient) => gradient.stops.is_empty(),
             InnerPaint::SweepGradient(gradient) => gradient.stops.is_empty(),
+            InnerPaint::ConicGradient(gradient) => gradient.stops.is_empty(),
             InnerPaint::Color(_) | InnerPaint::Pattern(_) => false,
         }
     }
@@ -185,6 +206,7 @@ impl Paint {
             InnerPaint::LinearGradient(gradient) => any(&gradient.stops),
             InnerPaint::RadialGradient(gradient) => any(&gradient.stops),
             InnerPaint::SweepGradient(gradient) => any(&gradient.stops),
+            InnerPaint::ConicGradient(gradient) => any(&gradient.stops),
             InnerPaint::Color(_) | InnerPaint::Pattern(_) => false,
         }
     }
@@ -223,6 +245,12 @@ impl From<RadialGradient> for Paint {
 impl From<SweepGradient> for Paint {
     fn from(value: SweepGradient) -> Self {
         Self(InnerPaint::SweepGradient(value))
+    }
+}
+
+impl From<ConicGradient> for Paint {
+    fn from(value: ConicGradient) -> Self {
+        Self(InnerPaint::ConicGradient(value))
     }
 }
 

@@ -79,8 +79,8 @@ pub use page::{NumberingStyle, Page, PageLabel, PageSettings};
 #[cfg(feature = "live-preview")]
 pub(crate) use paint::InnerPaint;
 pub use paint::{
-    Fill, FillRule, LineCap, LineJoin, LinearGradient, Paint, Pattern, RadialGradient,
-    SpreadMethod, Stop, Stroke, StrokeDash,
+    ConicGradient, Fill, FillRule, LineCap, LineJoin, LinearGradient, Paint, Pattern,
+    RadialGradient, SpreadMethod, Stop, Stroke, StrokeDash,
 };
 pub use serialize::SerializeSettings;
 pub use stream::Stream;
