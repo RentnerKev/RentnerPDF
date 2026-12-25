@@ -46,8 +46,9 @@ export const PdfViewerPage = memo(function PdfViewerPage(
     props: PdfViewerPageProps,
 ): ReactElement {
     const { state, refs } = usePdfViewerPage(props)
+    const { page, ...layer } = props
     const { text } = props.part
-    const { index, top, width, height, scale } = props.page
+    const { index, top, width, height, scale } = page
     const number = index + 1
     const swapped = props.rotation % 180 !== 0
     const sheetWidth = swapped ? height : width
@@ -61,7 +62,7 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                 top,
                 width,
                 height,
-                left: `calc(50% + ${props.page.centerOffset - width / 2}px)`,
+                left: `calc(50% + ${page.centerOffset - width / 2}px)`,
             }}
         >
             {/* The opaque canvas covers this message in the frame of its first paint. */}
@@ -116,25 +117,7 @@ export const PdfViewerPage = memo(function PdfViewerPage(
                     }}
                 />
                 {state.painted && (
-                    <ViewerPageLayer
-                        part={props.part}
-                        document={props.document}
-                        session={props.session}
-                        Overlay={props.Overlay}
-                        rotation={props.rotation}
-                        index={index}
-                        scale={scale}
-                        matches={props.matches}
-                        activeMatch={props.activeMatch}
-                        formValues={props.formValues}
-                        onFormChange={props.onFormChange}
-                        annotationTools={props.annotationTools}
-                        annotations={props.annotations}
-                        isPlacing={props.isPlacing}
-                        annotationHandler={props.annotationHandler}
-                        goToPage={props.goToPage}
-                        onError={props.onError}
-                    />
+                    <ViewerPageLayer {...layer} index={index} scale={scale} />
                 )}
             </div>
         </div>

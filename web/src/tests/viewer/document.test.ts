@@ -1,13 +1,13 @@
 import { describe, expect, mock, test } from 'bun:test'
 import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.types.ts'
+import { createDocument } from '../../viewer/document.ts'
 import {
-    createDocument,
     invoiceReader,
     prepareWriter,
     renderPageView,
     retireDocument,
-    type InternalViewerDocument,
-} from '../../viewer/document.ts'
+} from '../../viewer/internal-document.ts'
+import type { InternalViewerDocument } from '../../viewer/Types/document.types.ts'
 import type {
     PdfPageBitmap,
     PdfPageKind,

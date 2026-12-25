@@ -8,9 +8,11 @@ import { openPdf, PdfPasswordError } from '../../viewer/core.ts'
 import {
     invoiceReader,
     xmlInvoiceDocument,
-    type InternalViewerDocument,
-    type ViewerXmlFile,
-} from '../../viewer/document.ts'
+} from '../../viewer/internal-document.ts'
+import type {
+    InternalViewerDocument,
+    ViewerXmlFile,
+} from '../../viewer/Types/document.types.ts'
 import {
     readDocumentInvoice,
     validateDocumentInvoice,
@@ -295,7 +297,10 @@ describe('the engine a worker compiled', () => {
         })
         try {
             // A client of its own, which has not asked the page yet.
-            delete require.cache[require.resolve('../../viewer/startup.ts')]
+            for (const module of ['startup', 'client-worker'])
+                delete require.cache[
+                    require.resolve(`../../viewer/${module}.ts`)
+                ]
             const fresh = `../../viewer/client.ts?${crypto.randomUUID()}`
             const client = (await import(
                 fresh

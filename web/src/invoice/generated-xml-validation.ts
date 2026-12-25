@@ -5,10 +5,11 @@
 import { subscribeAbort } from '../engine/abort.ts'
 import { lastAssetBase } from '../engine/engine-asset-base.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
-import { invoiceProfileCache, type PendingFindings } from './profile-cache.ts'
+import { invoiceProfileCache } from './profile-cache.ts'
 import type {
     GeneratedInvoiceXml,
     InvoiceXmlCheck,
+    PendingFindings,
 } from './Types/generated-xml.types.ts'
 import type { InvoiceValidationLoadOptions } from './Types/invoice.types.ts'
 import type {

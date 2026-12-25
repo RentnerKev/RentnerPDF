@@ -1,9 +1,10 @@
-import { type NativeBinding, nativeBinding } from '../native/loader.ts'
-import {
-    loadWasmBinding,
-    type WasmBinding,
-    type WasmModuleSource,
-} from '../wasm/loader.ts'
+import { nativeBinding } from '../native/loader.ts'
+import type { NativeBinding } from '../native/Types/loader.types.ts'
+import { loadWasmBinding } from '../wasm/loader.ts'
+import type {
+    WasmBinding,
+    WasmModuleSource,
+} from '../wasm/Types/binding.types.ts'
 import { createNativeBackend } from './backends/native.ts'
 import { createWasmBackend } from './backends/wasm.ts'
 import { errorMessage } from './errors.ts'

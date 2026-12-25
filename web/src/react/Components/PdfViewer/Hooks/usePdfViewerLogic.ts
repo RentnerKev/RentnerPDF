@@ -7,12 +7,13 @@ import {
     type ChangeEvent,
     type KeyboardEvent,
 } from 'react'
-import { xmlInvoiceDocument } from '../../../../viewer/document.ts'
+import { xmlInvoiceDocument } from '../../../../viewer/internal-document.ts'
 import type {
     PdfViewerLogicResult,
     PdfViewerPageMode,
-    PdfViewerSidebarTab,
     PdfViewerTheme,
+    ScrollViewport,
+    ViewerCommand,
     ViewerCover,
     ViewerPageNavigation,
     ViewerRotation,
@@ -24,19 +25,16 @@ import {
     viewerCommand,
     viewerToolbarOptions,
     xmlToolbarOptions,
-    type ViewerCommand,
 } from '../viewer-commands.ts'
 import { downloadName } from '../viewer-files.ts'
 import {
     fitViewerScale,
     layoutViewerPages,
-    pageInset,
     rotateViewerPage,
     viewerDestination,
-    viewerPageProgress,
-    viewerScrollHeight,
     viewerZoomStops,
 } from '../viewer-layout.ts'
+import { scrollInto, scrollToPlace } from '../viewer-scroll.ts'
 import { viewerParts } from '../viewer-styles.ts'
 import { usePdfViewerAppearance } from './usePdfViewerAppearance.ts'
 import { useViewerAnnotations } from './useViewerAnnotations.ts'
@@ -51,7 +49,8 @@ import {
     emptyMatchesByPage,
     useViewerSearch,
 } from './useViewerSearch.ts'
-import { useViewerViewport, type ScrollViewport } from './useViewerViewport.ts'
+import { useViewerSidebarTab } from './useViewerSidebarTab.ts'
+import { useViewerViewport } from './useViewerViewport.ts'
 
 export function usePdfViewerLogic(
     props: ViewerShellProps,
@@ -104,16 +103,10 @@ export function usePdfViewerLogic(
         setPrevInitialTheme(initialTheme)
         setTheme(initialTheme)
     }
-    const [sidebarState, setSidebar] = useState<{
-        open: boolean
-        tab: PdfViewerSidebarTab
-        /** The tab covers the pages and made way for them, without closing. */
-        isAside?: boolean
-    }>(() =>
-        typeof sidebar === 'string'
-            ? { open: true, tab: sidebar }
-            : { open: false, tab: 'thumbnails' },
-    )
+    const opened = document.status === 'ready' ? document : undefined
+    const pdf = opened?.document
+    const sizes = opened?.sizes
+    const session = opened?.session
     const xmlFile = document.status === 'xml' ? document.file : undefined
     const isXml = xmlFile !== undefined
     const tools = useMemo(() => {
@@ -131,27 +124,30 @@ export function usePdfViewerLogic(
         tools.annotations &&
         props.tools.annotations !== undefined &&
         sidebarEnabled &&
-        !(document.status === 'ready' && document.document.isEncrypted)
+        !pdf?.isEncrypted
     const canReadInvoice =
         props.tools.Invoice !== undefined &&
         (tools.invoice || sidebar === 'invoice')
-    const openTab =
-        (sidebarState.tab === 'export' && !canExportPages) ||
-        (sidebarState.tab === 'comments' && !canAnnotate) ||
-        (sidebarState.tab === 'invoice' && !canReadInvoice)
-            ? 'thumbnails'
-            : sidebarState.tab
-    const sidebarTab = sidebarEnabled && sidebarState.open ? openTab : undefined
-    const isSidebarShown = sidebarTab !== undefined && !sidebarState.isAside
+    const {
+        state: { tab: sidebarTab, isShown: isSidebarShown },
+        handler: { showTab, makeWay, toggle: toggleTab },
+    } = useViewerSidebarTab(
+        sidebar,
+        {
+            export: !canExportPages,
+            comments: !canAnnotate,
+            invoice: !canReadInvoice,
+        },
+        tools.sidebar,
+        cover,
+    )
 
-    const sizes = document.status === 'ready' ? document.sizes : undefined
-    const session = document.status === 'ready' ? document.session : undefined
     const [prevSession, setPrevSession] = useState(session)
     if (prevSession !== session) {
         setPrevSession(session)
-        if (pageEntry !== undefined) setPageEntry(undefined)
-        if (selectedPage !== undefined) setSelectedPage(undefined)
-        if (rotation !== 0) setRotation(0)
+        setPageEntry(undefined)
+        setSelectedPage(undefined)
+        setRotation(0)
     }
 
     const {
@@ -179,64 +175,35 @@ export function usePdfViewerLogic(
     const percent = Math.round(scale * 100)
     const zoom = viewerZoomStops(scale)
 
-    const canToggleSidebar = tools.sidebar
     const goToPage = useCallback<ViewerPageNavigation>(
         (index, top, left) => {
             const current = geometry.current
             const page = current.layout.pages[index]
             const element = viewport.current as ScrollViewport | null
             if (element === null || page === undefined) return
-            const point = viewerDestination(
+            scrollToPlace(
+                element,
                 page,
-                current.scale,
-                current.rotation,
-                top,
-                left,
+                viewerDestination(
+                    page,
+                    current.scale,
+                    current.rotation,
+                    top,
+                    left,
+                ),
             )
-            const offset = Math.min(
-                point.top ?? 0,
-                Math.max(0, page.height - 1),
-            )
-            const nextTop = page.top - pageInset + offset
-            element.scrollTop = nextTop
-
-            const center = element.scrollWidth / 2 + page.centerOffset
-            const pageLeft = center - page.width / 2
-            const targetLeft =
-                point.left === undefined ? center : pageLeft + point.left
-            const visibleLeft = element.scrollLeft
-            const visibleRight = visibleLeft + element.clientWidth
-            const visibleWidth =
-                Math.min(visibleRight, pageLeft + page.width) -
-                Math.max(visibleLeft, pageLeft)
-            const horizontalJump =
-                point.left === undefined
-                    ? visibleWidth <
-                      Math.min(page.width, element.clientWidth) / 2
-                    : targetLeft < visibleLeft + pageInset ||
-                      targetLeft > visibleRight - pageInset
-            if (horizontalJump)
-                element.scrollLeft = targetLeft - element.clientWidth / 2
             setPageEntry(undefined)
             setSelectedPage(index)
             syncScroll(element.scrollTop)
-            // A tab that covers the pages makes way for the one to show.
-            if (cover.current?.())
-                setSidebar(({ tab }) => ({
-                    open: true,
-                    // Without the button, only another tab leads back.
-                    tab: canToggleSidebar ? tab : 'thumbnails',
-                    isAside: canToggleSidebar,
-                }))
+            makeWay()
         },
-        [geometry, syncScroll, canToggleSidebar],
+        [geometry, syncScroll, makeWay],
     )
     const focusPages = useCallback(() => {
         const element = viewport.current as ScrollViewport | null
         ;(cover.current?.() ?? element)?.focus({ preventScroll: true })
     }, [])
 
-    const pdf = document.status === 'ready' ? document.document : undefined
     // An app with its own search field can hide the built-in one.
     const isSearchable = tools.search || searchQuery !== undefined
     const search = useViewerSearch(
@@ -248,10 +215,6 @@ export function usePdfViewerLogic(
         text,
     )
     const forms = useViewerForms(pdf, session, onFormChange)
-    const handleSidebarTab = useCallback(
-        (tab: PdfViewerSidebarTab) => setSidebar({ open: true, tab }),
-        [],
-    )
     const added = useViewerAnnotations({
         tools: props.tools.annotations,
         pdf,
@@ -261,7 +224,7 @@ export function usePdfViewerLogic(
         activePage,
         activeMatch: isSearchable ? search.active : undefined,
         goToPage,
-        openList: () => handleSidebarTab('comments'),
+        openList: () => showTab('comments'),
         onError: handleError,
         onAnnotationsChange,
     })
@@ -335,28 +298,15 @@ export function usePdfViewerLogic(
         if (nextPage === undefined) return
         const arrangementChanged =
             rotation !== nextRotation || pageMode !== nextPageMode
-        const section =
-            rotation === nextRotation
-                ? viewerPageProgress(page, element.scrollTop)
-                : 0
-        const top = Math.min(
-            nextPage.top - pageInset + section * nextPage.height,
-            Math.max(
-                0,
-                viewerScrollHeight(target, element.clientHeight) -
-                    element.clientHeight,
-            ),
+        nextScroll.current = scrollInto(
+            target,
+            element,
+            page,
+            nextPage,
+            rotation !== nextRotation,
+            arrangementChanged,
         )
-        nextScroll.current = {
-            top,
-            horizontalCenter: arrangementChanged
-                ? 0.5 +
-                  nextPage.centerOffset /
-                      Math.max(target.width, element.clientWidth)
-                : (element.scrollLeft + element.clientWidth / 2) /
-                  Math.max(1, element.scrollWidth),
-        }
-        syncScroll(top)
+        syncScroll(nextScroll.current.top)
         setOwnScale(nextSelectedScale)
         setRotation(nextRotation)
         setPageMode(nextPageMode)
@@ -387,7 +337,7 @@ export function usePdfViewerLogic(
     }
     function toggleSidebar() {
         if (isSidebarShown) focusPages()
-        setSidebar(({ tab }) => ({ open: !isSidebarShown, tab }))
+        toggleTab()
     }
     function previousPage() {
         goToPage(activePage - 1)
@@ -482,14 +432,14 @@ export function usePdfViewerLogic(
         () => ({
             ...search,
             close: closeSearch,
-            isOpen: isSearchable && searchIsOpen,
-            matches: isSearchable ? search.matches : emptyMatches,
-            matchesByPage: isSearchable
-                ? search.matchesByPage
-                : emptyMatchesByPage,
-            active: isSearchable ? search.active : undefined,
+            ...(!isSearchable && {
+                isOpen: false,
+                matches: emptyMatches,
+                matchesByPage: emptyMatchesByPage,
+                active: undefined,
+            }),
         }),
-        [search, closeSearch, isSearchable, searchIsOpen],
+        [search, closeSearch, isSearchable],
     )
 
     return {
@@ -545,7 +495,7 @@ export function usePdfViewerLogic(
             handlePrint: files.print,
             handleFullscreen: fullscreen.toggle,
             handleToggleSidebar: toggleSidebar,
-            handleSidebarTab,
+            handleSidebarTab: showTab,
             handlePageMode,
             handleTheme,
             handleKeyboard,

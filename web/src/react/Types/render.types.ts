@@ -38,3 +38,9 @@ export interface RenderToPdfOptions {
 /** Options of `renderToPreview`. */
 export interface RenderToPreviewOptions
     extends RenderToPdfOptions, Pick<PreviewOptions, 'request'> {}
+
+/** What a prerender produced: the markup and whether React postponed parts. */
+export interface Prerendered {
+    readonly markup: Uint8Array
+    readonly postponed: boolean
+}

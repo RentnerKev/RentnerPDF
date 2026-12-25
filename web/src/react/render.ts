@@ -11,7 +11,8 @@ import {
     toRentnerPdfError,
     RentnerPdfError,
 } from '../engine/errors.ts'
-import { type EngineInternals, internalsOf } from '../engine/markup.ts'
+import { internalsOf } from '../engine/markup.ts'
+import type { EngineInternals } from '../engine/Types/markup.types.ts'
 import { getDefaultEngine } from '../engine/render.ts'
 import { localPreview } from '../engine/preview.ts'
 import { progressReporter, withProgressEnd } from '../engine/progress.ts'
@@ -27,8 +28,9 @@ import type {
     RenderResult,
 } from '../engine/Types/render-result.types.ts'
 import { RegistryContext, RenderRegistry } from './registry.ts'
-import { type Prerendered, prerenderMarkup } from './static.ts'
+import { prerenderMarkup } from './static.ts'
 import type {
+    Prerendered,
     RenderToPdfOptions,
     RenderToPreviewOptions,
 } from './Types/render.types.ts'

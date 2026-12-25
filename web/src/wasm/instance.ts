@@ -1,33 +1,13 @@
 import type { BackendProgress } from '../engine/Types/backend.types.ts'
+import type {
+    InitInput,
+    InitOutput,
+    WasmBufferSource,
+    WasmBytes,
+} from './Types/binding.types.ts'
 import { byteViewLength } from './values.ts'
 import { EngineFailure, WireReader, type WireWriter } from './wire.ts'
 
-/**
- * Supplies one fixed byte view at a time, in the order requested by the
- * engine, and receives a render's progress while it runs.
- */
-export interface WasmBufferSource {
-    read(index: number): Uint8Array
-    readonly progress?: BackendProgress | undefined
-}
-
-export interface InitOutput {
-    readonly memory: {
-        readonly buffer: ArrayBuffer
-        grow(pages: number): number
-    }
-    readonly rpdf_abi_version: () => number
-    readonly rpdf_ir_version: () => number
-    readonly rpdf_default_max_font_bytes: () => number
-    readonly rpdf_request: (length: number) => number
-    readonly rpdf_call: (operation: number, engine: number) => number
-    readonly rpdf_result_ptr: (part: number) => number
-    readonly rpdf_result_len: (part: number) => number
-    readonly rpdf_release: () => void
-    readonly rpdf_engine_drop: (handle: number) => void
-}
-
-type WasmBytes = ArrayBuffer | ArrayBufferView
 type WasmImports = {
     rentnerpdf: {
         length: (index: number) => number
@@ -63,8 +43,6 @@ const memoryBuffer = Object.getOwnPropertyDescriptor(
     wasm.Memory.prototype,
     'buffer',
 )?.get as (this: InitOutput['memory']) => ArrayBuffer
-
-export type InitInput = string | URL | Request | Response | WasmBytes | object
 
 interface CallFrame {
     readonly buffers: WasmBufferSource | undefined

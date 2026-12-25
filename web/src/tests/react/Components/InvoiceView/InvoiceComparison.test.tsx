@@ -5,7 +5,7 @@ import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.types.ts'
 import { InvoiceView } from '../../../../react/Components/InvoiceView/InvoiceView.tsx'
 import type { InvoicePages } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.types.ts'
 import { emptyAnnotations } from '../../../../react/Components/PdfViewer/Hooks/useViewerAnnotations.ts'
-import type { ViewerAnnotation } from '../../../../react/Components/PdfViewer/viewer-annotations.ts'
+import type { ViewerAnnotation } from '../../../../react/Components/PdfViewer/Types/viewer-annotations.types.ts'
 import { viewerParts } from '../../../../react/Components/PdfViewer/viewer-styles.ts'
 import type { PdfTextRun, PdfViewerDocument } from '../../../../viewer/core.ts'
 import {

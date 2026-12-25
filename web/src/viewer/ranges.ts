@@ -1,7 +1,8 @@
 import { raceAbort, throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import { blockSize, headSize, lookAheadBytes, wholePdfBytes } from './limits.ts'
-import { lookAhead, type LookAhead } from './look-ahead.ts'
+import { lookAhead } from './look-ahead.ts'
+import type { LookAhead } from './Types/look-ahead.types.ts'
 
 const utf8Decoder = /* @__PURE__ */ new TextDecoder()
 // One character per byte, so offsets in the text are offsets in the file.

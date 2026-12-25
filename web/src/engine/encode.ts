@@ -33,9 +33,10 @@ import {
     sourceMessages,
 } from './assets.ts'
 import { utf8Encoder } from './bytes.ts'
-import { ColumnarChannel, type DataColumn, encodeDataTable } from './channel.ts'
+import { ColumnarChannel, encodeDataTable } from './channel.ts'
 import { engineError } from './errors.ts'
 import type { EncodedDocument } from './Types/backend.types.ts'
+import type { DataColumn } from './Types/channel.types.ts'
 
 const regionSlots = ['header', 'footer'] as const
 

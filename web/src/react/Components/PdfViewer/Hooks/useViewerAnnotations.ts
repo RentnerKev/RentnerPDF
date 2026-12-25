@@ -1,66 +1,24 @@
-import {
-    useCallback,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
-    type RefObject,
-} from 'react'
+import { type RefObject, useCallback, useMemo, useRef, useState } from 'react'
 import type {
     PdfAnnotation,
     PdfViewerDocument,
 } from '../../../../viewer/core.ts'
-import {
-    prepareWriter,
-    type InternalViewerDocument,
-} from '../../../../viewer/document.ts'
+import { prepareWriter } from '../../../../viewer/internal-document.ts'
+import type { InternalViewerDocument } from '../../../../viewer/Types/document.types.ts'
+import { useLatest } from '../../../Hooks/useLatest.ts'
 import type {
     ViewerAnnotationTools,
     ViewerPageNavigation,
 } from '../Types/viewer.types.ts'
 import type { ViewerMessage } from '../Types/viewer-language.types.ts'
-import {
-    placeComment,
-    sortAnnotations,
-    type ViewerAnnotation,
-} from '../viewer-annotations.ts'
-import type { PdfSearchMatch } from '../viewer-search.ts'
+import { placeComment, sortAnnotations } from '../viewer-annotations.ts'
+import type { PdfSearchMatch } from '../Types/viewer-search.types.ts'
+import type {
+    ViewerAnnotation,
+    ViewerAnnotations,
+} from '../Types/viewer-annotations.types.ts'
 
 export const emptyAnnotations: readonly ViewerAnnotation[] = Object.freeze([])
-
-/** The highlights and comments of the reader, until the document changes. */
-export interface ViewerAnnotations {
-    readonly state: {
-        /** In the order of the pages. */
-        readonly items: readonly ViewerAnnotation[]
-        readonly byPage: ReadonlyMap<number, readonly ViewerAnnotation[]>
-        /** Whether a click on a page places a comment. */
-        readonly isPlacing: boolean
-        /** The comment whose text gets the focus. A new object asks again. */
-        readonly focused: { readonly id: number } | undefined
-        /** Says what happened, for people who cannot see the pages. */
-        readonly message: ViewerMessage | undefined
-    }
-    readonly handler: {
-        /** Marks the selected text, or the current match of the search. */
-        readonly handleHighlight: () => void
-        /** Adds a comment at the selected text or at the top of the page. */
-        readonly handleComment: () => void
-        /** Waits for a click on a page, unless text is selected. */
-        readonly handlePlacing: () => void
-        readonly handleCancel: () => void
-        readonly handlePlace: (pageIndex: number, x: number, y: number) => void
-        readonly handleShow: (id: number) => void
-        readonly handleText: (id: number, text: string) => void
-        readonly handleMove: (id: number, x: number, y: number) => void
-        readonly handleRemove: (id: number) => void
-        /**
-         * Shows the marks of a tool, such as the values of an invoice, on
-         * the pages. They are neither in the list nor in the file.
-         */
-        readonly handleMarks: (marks: readonly ViewerAnnotation[]) => void
-    }
-}
 
 interface AnnotationOptions {
     readonly tools: ViewerAnnotationTools | undefined
@@ -102,24 +60,24 @@ export function useViewerAnnotations(
         setMarks(emptyAnnotations)
     }
     const items = current.session === session ? current.items : emptyAnnotations
-    const latest = useRef({ ...options, items })
-    useLayoutEffect(() => {
-        latest.current = { ...options, items }
-    })
+    const latest = useLatest({ ...options, items })
     const nextId = useRef(0)
     const announce = useCallback(
         (next: ViewerMessage) => setMessage(() => next),
         [],
     )
 
-    const change = useCallback((next: readonly ViewerAnnotation[]) => {
-        const { session: owner, onAnnotationsChange } = latest.current
-        latest.current.items = next
-        setCurrent({ session: owner, items: next })
-        onAnnotationsChange?.(
-            Object.freeze(next.map(({ annotation }) => annotation)),
-        )
-    }, [])
+    const change = useCallback(
+        (next: readonly ViewerAnnotation[]) => {
+            const { session: owner, onAnnotationsChange } = latest.current
+            latest.current.items = next
+            setCurrent({ session: owner, items: next })
+            onAnnotationsChange?.(
+                Object.freeze(next.map(({ annotation }) => annotation)),
+            )
+        },
+        [latest],
+    )
 
     const add = useCallback(
         (annotations: readonly PdfAnnotation[]) => {
@@ -132,7 +90,7 @@ export function useViewerAnnotations(
             change(sortAnnotations([...latest.current.items, ...added]))
             return added
         },
-        [change],
+        [change, latest],
     )
 
     const addComment = useCallback(
@@ -151,28 +109,31 @@ export function useViewerAnnotations(
             setFocused({ id: added!.id })
             openList()
         },
-        [add, announce],
+        [add, announce, latest],
     )
 
-    const readMarks = useCallback(async (usesMatch: boolean) => {
-        const {
-            session: owner,
-            pdf,
-            tools,
-            viewer,
-            rotation,
-            activeMatch,
-        } = latest.current
-        if (!pdf || !tools) return []
-        const marks = await tools.readMarks({
-            pdf,
-            viewer: viewer.current,
-            rotation,
-            match: usesMatch ? activeMatch : undefined,
-        })
-        // Another document can open in the meantime.
-        return latest.current.session === owner ? marks : []
-    }, [])
+    const readMarks = useCallback(
+        async (usesMatch: boolean) => {
+            const {
+                session: owner,
+                pdf,
+                tools,
+                viewer,
+                rotation,
+                activeMatch,
+            } = latest.current
+            if (!pdf || !tools) return []
+            const marks = await tools.readMarks({
+                pdf,
+                viewer: viewer.current,
+                rotation,
+                match: usesMatch ? activeMatch : undefined,
+            })
+            // Another document can open in the meantime.
+            return latest.current.session === owner ? marks : []
+        },
+        [latest],
+    )
 
     const highlight = useCallback(async () => {
         try {
@@ -199,7 +160,7 @@ export function useViewerAnnotations(
         } catch (error) {
             latest.current.onError(error)
         }
-    }, [add, announce, readMarks])
+    }, [add, announce, latest, readMarks])
 
     const comment = useCallback(
         async (canPlace: boolean) => {
@@ -232,7 +193,7 @@ export function useViewerAnnotations(
                 latest.current.onError(error)
             }
         },
-        [addComment, announce, readMarks],
+        [addComment, announce, latest, readMarks],
     )
 
     const handler = useMemo(() => {
@@ -299,7 +260,7 @@ export function useViewerAnnotations(
             },
             handleMarks: setMarks,
         }
-    }, [addComment, announce, change, comment, highlight])
+    }, [addComment, announce, change, comment, highlight, latest])
 
     const byPage = useMemo(() => {
         const pages = new Map<number, ViewerAnnotation[]>()

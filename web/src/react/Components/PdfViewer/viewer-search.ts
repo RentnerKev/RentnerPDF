@@ -1,14 +1,5 @@
 import type { PdfTextRun } from '../../../viewer/core.ts'
-
-export interface PdfSearchMatch {
-    readonly page: number
-    readonly firstRun: number
-    readonly lastRun: number
-    readonly start: number
-    readonly end: number
-    readonly x: number
-    readonly y: number
-}
+import type { PdfSearchMatch } from './Types/viewer-search.types.ts'
 
 interface FoldedPage {
     readonly len: number

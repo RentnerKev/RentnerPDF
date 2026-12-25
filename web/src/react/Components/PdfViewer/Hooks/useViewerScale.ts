@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLatest } from '../../../Hooks/useLatest.ts'
 import type { PdfViewerProps } from '../Types/viewer.types.ts'
 import { normalizeViewerScale, viewerFitLimit } from '../viewer-layout.ts'
 
@@ -16,11 +17,7 @@ export function useViewerScale({
     const [fitLimit] = useState(() => viewerFitLimit(initialScale))
     const selectedScale =
         scale === undefined ? ownScale : normalizeViewerScale(scale)
-    const report = useRef(onScaleChange)
-
-    useEffect(() => {
-        report.current = onScaleChange
-    }, [onScaleChange])
+    const report = useLatest(onScaleChange)
 
     useEffect(() => {
         // The app learns which zoom it gets for a value out of bounds.
@@ -30,7 +27,7 @@ export function useViewerScale({
             scale !== selectedScale
         )
             report.current?.(selectedScale)
-    }, [scale, selectedScale])
+    }, [scale, selectedScale, report])
 
     return { state: { selectedScale, fitLimit }, setter: { setOwnScale } }
 }

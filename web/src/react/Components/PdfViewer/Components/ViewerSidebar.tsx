@@ -1,10 +1,11 @@
 /** @jsxImportSource react */
-import { memo, useState, type CSSProperties, type ReactElement } from 'react'
+import { type CSSProperties, memo, type ReactElement } from 'react'
 import type {
     PdfOutlineItem,
     PdfPageSize,
     PdfViewerDocument,
 } from '../../../../viewer/core.ts'
+import { useOutlineEntry } from '../Hooks/useOutlineEntry.ts'
 import { useViewerSidebar } from '../Hooks/useViewerSidebar.ts'
 import type {
     PdfViewerSidebarTab,
@@ -90,7 +91,8 @@ function OutlineEntry({
     readonly part: ViewerPart
     readonly onPage: ViewerPageNavigation
 }): ReactElement {
-    const [expanded, setExpanded] = useState(false)
+    const { state, handler } = useOutlineEntry()
+    const { isExpanded } = state
     const { page, title } = item
     return (
         <li {...part('outlineItem')}>
@@ -99,7 +101,7 @@ function OutlineEntry({
                     <button
                         type="button"
                         aria-label={
-                            expanded
+                            isExpanded
                                 ? part.text(
                                       'collapseOutline',
                                       `Collapse ${title}`,
@@ -111,11 +113,11 @@ function OutlineEntry({
                                       title,
                                   )
                         }
-                        aria-expanded={expanded}
+                        aria-expanded={isExpanded}
                         {...part('button', 'outlineDisclosure')}
-                        onClick={() => setExpanded(!expanded)}
+                        onClick={handler.handleToggle}
                     >
-                        <ViewerIcon name={expanded ? 'down' : 'right'} />
+                        <ViewerIcon name={isExpanded ? 'down' : 'right'} />
                     </button>
                 )}
                 {page === undefined ? (
@@ -130,7 +132,7 @@ function OutlineEntry({
                     </button>
                 )}
             </div>
-            {expanded && (
+            {isExpanded && (
                 <OutlineList
                     items={item.children}
                     part={part}

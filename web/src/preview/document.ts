@@ -1,6 +1,6 @@
 // One revision of a live preview as a document of the viewer.
-import { paintPageView } from '../viewer/document.ts'
-import type { InternalViewerDocument } from '../viewer/document.ts'
+import { paintPageView } from '../viewer/internal-document.ts'
+import type { InternalViewerDocument } from '../viewer/Types/document.types.ts'
 import type {
     PdfFileOptions,
     PdfOutlineItem,
@@ -11,26 +11,23 @@ import type {
     PdfTextRun,
     RenderPageOptions,
 } from '../viewer/Types/viewer.types.ts'
-import type { PreviewCache } from './cache.ts'
 import { createSurface } from './surface.ts'
 import type { Canvas } from './Types/canvas.types.ts'
 import type { PreviewPage } from './Types/draw-list.types.ts'
+import type { PageSource } from './Types/session.types.ts'
 
-/** What a document asks its session for. */
-export interface PageSource {
-    readonly cache: PreviewCache
-    load(
-        document: LiveDocument,
-        index: number,
-        options: PdfPageOptions,
-    ): Promise<PreviewPage>
-    paint(
-        document: LiveDocument,
-        surface: Canvas,
-        index: number,
-        options: RenderPageOptions,
-    ): Promise<boolean>
-    export(document: LiveDocument, options: PdfFileOptions): Promise<Blob>
+/** Whether two revisions have the same pages, apart from their content. */
+export function sameSizes(
+    a: readonly PdfPageSize[],
+    b: readonly PdfPageSize[],
+): boolean {
+    return (
+        a.length === b.length &&
+        a.every(
+            ({ width, height }, index) =>
+                width === b[index]?.width && height === b[index]?.height,
+        )
+    )
 }
 
 const contents = new WeakMap<PreviewPage, PdfPageContent>()

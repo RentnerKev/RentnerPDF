@@ -2,13 +2,9 @@ import type {
     PdfViewerClassNames,
     PdfViewerPart,
     PdfViewerProps,
+    ViewerPartProps,
 } from './Types/viewer.types.ts'
 import { viewerText } from './viewer-text.ts'
-
-export interface ViewerPartProps {
-    readonly 'data-pdf-part': string
-    readonly className: string | undefined
-}
 
 /** Keep slot attributes stable for plain CSS as well as utility classes. */
 export function viewerParts(

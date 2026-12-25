@@ -5,9 +5,9 @@ import type {
     PdfSource,
     PdfViewerDocument,
 } from '../../../../viewer/core.ts'
-import type { ViewerExportParts } from '../Types/viewer.types.ts'
-import type { ViewerAnnotation } from '../viewer-annotations.ts'
-import type { ViewerForms } from './useViewerForms.ts'
+import { useLatest } from '../../../Hooks/useLatest.ts'
+import type { ViewerExportParts, ViewerForms } from '../Types/viewer.types.ts'
+import type { ViewerAnnotation } from '../Types/viewer-annotations.types.ts'
 import { downloadBlob, downloadName, printPdf } from '../viewer-files.ts'
 
 export function useViewerFiles(
@@ -24,7 +24,7 @@ export function useViewerFiles(
     const [busy, setBusy] = useState(false)
     const request = useRef<AbortController | undefined>(undefined)
     const printLifecycle = useRef<AbortController | undefined>(undefined)
-    const latest = useRef({
+    const latest = useLatest({
         pdf,
         source,
         onError,
@@ -35,29 +35,6 @@ export function useViewerFiles(
         printTitle,
         busy,
     })
-    useLayoutEffect(() => {
-        latest.current = {
-            pdf,
-            source,
-            onError,
-            fileName,
-            forms,
-            formFonts,
-            annotations,
-            printTitle,
-            busy,
-        }
-    }, [
-        pdf,
-        source,
-        onError,
-        fileName,
-        forms,
-        formFonts,
-        annotations,
-        printTitle,
-        busy,
-    ])
 
     useLayoutEffect(() => {
         setBusy(false)
@@ -126,7 +103,7 @@ export function useViewerFiles(
                 if (!signal.aborted) setBusy(false)
             }
         },
-        [],
+        [latest],
     )
 
     const download = useCallback(() => {

@@ -1,8 +1,6 @@
 import host from '#rentnerpdf-native'
 import { linuxUsesMusl } from './linux-libc.ts'
-
-/** Exports of the native Node-API module, typed by the generated declarations. */
-export type NativeBinding = typeof import('./binding.generated.js')
+import type { NativeBinding } from './Types/loader.types.ts'
 
 /** Options for {@link loadNativeBinding}; defaults come from the running process. */
 interface NativeLoadOptions {

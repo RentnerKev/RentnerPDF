@@ -3,11 +3,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parentPort, Worker, workerData } from 'node:worker_threads'
 import { linuxUsesMusl } from '../../native/linux-libc.ts'
-import {
-    nativeBinding,
-    nativeTargetName,
-    type NativeBinding,
-} from '../../native/loader.ts'
+import { nativeBinding, nativeTargetName } from '../../native/loader.ts'
+import type { NativeBinding } from '../../native/Types/loader.types.ts'
 
 const mode = workerData ?? process.argv[2]
 const font = readFileSync(

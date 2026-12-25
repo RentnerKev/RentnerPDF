@@ -1,12 +1,8 @@
 // Writes what `core/src/preview/request.rs` reads: the pages a preview shows
 // and the content it has already.
 import type { PreviewCache } from './cache.ts'
-import type {
-    Face,
-    PreviewOutline,
-    PreviewPage,
-    Resource,
-} from './Types/draw-list.types.ts'
+import type { Face, PreviewPage, Resource } from './Types/draw-list.types.ts'
+import type { KnownContent, PageRange } from './Types/request.types.ts'
 
 /** The version of the draw list; `PREVIEW_VERSION` of the engine. */
 export const PREVIEW_VERSION = 1
@@ -20,19 +16,6 @@ const MAX_PAGES = 64
 const MAX_RESOURCES = 128
 /** Glyph IDs to list at most: well below the 256 KB the engine accepts. */
 const MAX_GLYPHS = 32_000
-
-export interface PageRange {
-    readonly first: number
-    readonly count: number
-}
-
-/** The content a request lists. It stays available until the answer arrives. */
-export interface KnownContent {
-    readonly outline: PreviewOutline
-    readonly pages: ReadonlyMap<string, PreviewPage>
-    readonly resources: ReadonlyMap<string, Resource>
-    readonly faces: ReadonlyMap<string, Face>
-}
 
 class Writer {
     readonly #bytes: number[] = []
@@ -83,6 +66,12 @@ function header(flags: number): Writer {
     writer.u8(PREVIEW_VERSION >> 8)
     writer.u8(flags)
     return writer
+}
+
+/** The pages of `indices` and their neighbors, which a scroll shows next. */
+export function pagesAround(indices: readonly number[]): PageRange {
+    const first = Math.max(0, Math.min(...indices) - 1)
+    return { first, count: Math.max(...indices) + 2 - first }
 }
 
 /** Asks for the finished PDF. */

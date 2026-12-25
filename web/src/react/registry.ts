@@ -5,15 +5,14 @@
 // components through context.
 import { createContext } from 'react'
 import { Assets } from '../engine/assets.ts'
-import {
-    type ChannelCells,
-    type ChannelRange,
-    ColumnarChannel,
-    type DataChannel,
-    type DataColumn,
-    encodeDataTable,
-} from '../engine/channel.ts'
+import { ColumnarChannel, encodeDataTable } from '../engine/channel.ts'
 import { engineError } from '../engine/errors.ts'
+import type {
+    ChannelCells,
+    ChannelRange,
+    DataChannel,
+    DataColumn,
+} from '../engine/Types/channel.types.ts'
 import type { InvoiceXmlCheck } from '../invoice/Types/generated-xml.types.ts'
 import type { TableColumn } from '../ir/ir.generated.ts'
 import type { AttachmentSource, SvgSource } from '../ir/Types/input.types.ts'

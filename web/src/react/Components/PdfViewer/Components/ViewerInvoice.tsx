@@ -2,12 +2,12 @@
 import { memo, type ReactElement } from 'react'
 import { invoiceCss } from '../../InvoiceView/invoice-styles.ts'
 import { InvoiceView } from '../../InvoiceView/InvoiceView.tsx'
-import {
-    useViewerInvoice,
-    type ViewerInvoiceState,
-} from '../Hooks/useViewerInvoice.ts'
+import { useViewerInvoice } from '../Hooks/useViewerInvoice.ts'
 import { useViewerCover } from '../Hooks/useViewerCover.ts'
-import type { ViewerInvoiceProps } from '../Types/viewer.types.ts'
+import type {
+    ViewerInvoiceProps,
+    ViewerInvoiceState,
+} from '../Types/viewer.types.ts'
 import type { ViewerText } from '../Types/viewer-language.types.ts'
 import { thumbnailScroll } from './ViewerThumbnail.tsx'
 

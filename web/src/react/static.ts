@@ -7,12 +7,7 @@ import type { ReactNode } from 'react'
 import * as ReactDomStatic from 'react-dom/static'
 import type { PrerenderOptions } from 'react-dom/static'
 import { concatBytes, utf8Encoder } from '../engine/bytes.ts'
-
-/** What a prerender produced: the markup and whether React postponed parts. */
-export interface Prerendered {
-    readonly markup: Uint8Array
-    readonly postponed: boolean
-}
+import type { Prerendered } from './Types/render.types.ts'
 
 interface PrerenderResult<Prelude> {
     readonly prelude: Prelude

@@ -1,6 +1,6 @@
 import type { XmlInvoiceThreadValidator } from '../../invoice/Types/xml-invoice-reader.types.ts'
 import type { BackendTheme } from '../../theme/Types/theme.types.ts'
-import type { DataChannel } from '../channel.ts'
+import type { DataChannel } from './channel.types.ts'
 import type { FontFallbackRule } from './engine.types.ts'
 import type { Limits } from './limits.types.ts'
 import type { EngineStats } from './render-options.types.ts'

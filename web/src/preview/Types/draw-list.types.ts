@@ -224,3 +224,9 @@ export interface DrawList {
     readonly outline: PreviewOutline
     readonly pages: ReadonlyMap<number, PreviewPage>
 }
+
+/** The page's own numbering of what its operations refer to. */
+export interface OperationTables {
+    readonly faces: readonly Face[]
+    readonly resources: readonly Resource[]
+}

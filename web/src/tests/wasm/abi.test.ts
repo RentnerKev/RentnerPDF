@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { compile } from '../../wasm/instance.ts'
-import { loadWasmBinding, type WasmBinding } from '../../wasm/loader.ts'
+import { loadWasmBinding } from '../../wasm/loader.ts'
+import type { WasmBinding } from '../../wasm/Types/binding.types.ts'
 import { notoSans, pdfText } from '../fixtures.ts'
 
 const glue = new URL('../../wasm/pkg/rentnerpdf_wasm.js', import.meta.url)

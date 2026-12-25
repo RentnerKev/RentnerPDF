@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
-import { useLayoutEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useLivePreview } from '../Hooks/useLivePreview.ts'
+import { usePdfFrame } from '../Hooks/usePdfFrame.ts'
 import { usePdfViewerAppearance } from '../../PdfViewer/Hooks/usePdfViewerAppearance.ts'
 import { onDemand } from '../../../on-demand.ts'
 import { ElementContext, PageElements } from './PageElements.tsx'
@@ -39,12 +40,7 @@ function PdfFrame({
     PdfLivePreviewProps<unknown>,
     'title' | 'className' | 'style' | 'fallback'
 > & { readonly pdf: Blob }): ReactNode {
-    const [url, setUrl] = useState<string>()
-    useLayoutEffect(() => {
-        const next = URL.createObjectURL(pdf)
-        setUrl(next)
-        return () => URL.revokeObjectURL(next)
-    }, [pdf])
+    const { url } = usePdfFrame(pdf).state
     // A fresh frame per file keeps the history of the page empty.
     return url === undefined ? (
         fallback

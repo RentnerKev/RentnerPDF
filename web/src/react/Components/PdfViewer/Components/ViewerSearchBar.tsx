@@ -1,7 +1,8 @@
 /** @jsxImportSource react */
-import { memo, useEffect, type ReactElement } from 'react'
+import { memo, type ReactElement } from 'react'
+import { useViewerSearchBar } from '../Hooks/useViewerSearchBar.ts'
 import type { ViewerSearchBarProps } from '../Types/viewer.types.ts'
-import { isComposing, targetValue } from '../viewer-commands.ts'
+import { targetValue } from '../viewer-commands.ts'
 import { ViewerIcon } from './ViewerIcon.tsx'
 import { viewerButtons } from '../viewer-tooltip.tsx'
 
@@ -14,8 +15,7 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
     const { text } = part
     const empty = !search.matches.length
     const label = text('searchInput', 'Find in document')
-    const { focus } = search
-    useEffect(() => focus(), [focus])
+    const { handler } = useViewerSearchBar(search)
     return (
         <div
             role="search"
@@ -32,14 +32,7 @@ export const ViewerSearchBar = memo(function ViewerSearchBar({
                 {...part('input', 'searchInput')}
                 value={search.query}
                 onChange={(event) => search.setQuery(targetValue(event))}
-                onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !isComposing(event)) {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        if (event.shiftKey) search.previous()
-                        else search.next()
-                    }
-                }}
+                onKeyDown={handler.handleKey}
             />
             <span role="status" {...part('searchStatus')}>
                 {search.status}

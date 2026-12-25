@@ -4,38 +4,23 @@ import type {
     BackendImageDiagnostic,
     BackendInvoiceFile,
 } from '../engine/Types/backend.types.ts'
-import {
-    compile,
-    type InitInput,
-    type InitOutput,
-    type WasmBufferSource,
-    WasmInstance,
-} from './instance.ts'
+import { compile, WasmInstance } from './instance.ts'
+export type {
+    InitInput,
+    InitOutput,
+    WasmBufferSource,
+} from './Types/binding.types.ts'
 import { canReadReportInPlace } from './values.ts'
 import { EngineFailure, WireReader, WireWriter } from './wire.ts'
+import type {
+    WasmRenderReport,
+    InitInput,
+    InitOutput,
+    WasmBufferSource,
+} from './Types/binding.types.ts'
 
-export type { InitInput, InitOutput, WasmBufferSource } from './instance.ts'
 export { createWasmValues } from './values.ts'
 export { EngineFailure } from './wire.ts'
-
-/** Collects detailed rendering values and theme warnings in TypeScript. */
-export interface WasmRenderReport {
-    pages(count: number): void
-    warning(
-        code: string,
-        message: string,
-        path: string | undefined,
-        className: string | undefined,
-        suggestion: string | undefined,
-    ): void
-    diagnostic(
-        pageIndex: number,
-        path: string,
-        reason: string,
-        message: string,
-    ): void
-    image?(value: BackendImageDiagnostic): void
-}
 
 const Operation = {
     Version: 1,

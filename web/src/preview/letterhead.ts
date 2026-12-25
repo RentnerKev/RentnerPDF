@@ -1,12 +1,17 @@
 // Letterheads from an engine without a rasterizer: it sends the PDF page, and
 // the engine of the PDF viewer draws it.
-import { renderPageView } from '../viewer/document.ts'
-import type { InternalViewerDocument } from '../viewer/document.ts'
+import { renderPageView } from '../viewer/internal-document.ts'
+import type { InternalViewerDocument } from '../viewer/Types/document.types.ts'
+import { detailOf } from './paint.ts'
 import { browser } from './surface.ts'
 import type { PdfPicture, PreviewPage } from './Types/draw-list.types.ts'
+import type { PageView } from './Types/session.types.ts'
 
 /** A little less than the PDF viewer draws at most. */
 const MAX_PIXELS = 16e6
+/** Pixels per point of letterheads, so that small zoom steps reuse them. */
+const RASTER_SCALES = [1, 1.5, 2, 3, 4]
+const DEFAULT_RASTER_SCALE = 2
 
 async function draw(
     resource: PdfPicture,
@@ -53,6 +58,18 @@ export async function drawLetterheads(
                 pending.add(resource)
     await Promise.all(
         [...pending].map((resource) => draw(resource, scale, assetBaseUrl)),
+    )
+}
+
+/** The pixels per point that letterheads need on the visible canvases. */
+export function rasterScale(views: ReadonlySet<PageView>): number {
+    if (views.size === 0) return DEFAULT_RASTER_SCALE
+    const scale = Math.max(
+        ...[...views].map((view) => view.scale * detailOf(view.scale)),
+    )
+    return (
+        RASTER_SCALES.find((step) => step >= scale) ??
+        Math.max(...RASTER_SCALES)
     )
 }
 
