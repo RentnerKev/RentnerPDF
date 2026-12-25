@@ -16,8 +16,8 @@ import {
 } from '../../../../react/Components/InvoiceView/invoice-validation.ts'
 import { invoiceViewModel } from '../../../../react/Components/InvoiceView/invoice-view-model.ts'
 import type { InvoiceSectionKey } from '../../../../react/Components/InvoiceView/Types/invoice-view.ts'
-import { viewerGerman } from '../../../../react/viewer-german.ts'
-import { viewerText } from '../../../../react/viewer-text.ts'
+import { viewerGerman } from '../../../../react/Components/PdfViewer/viewer-german.ts'
+import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 import {
     extendedXml,
     invalidXml,

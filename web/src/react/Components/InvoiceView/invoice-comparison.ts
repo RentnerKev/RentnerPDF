@@ -46,8 +46,11 @@ import type {
     XmlInvoiceValue,
 } from '../../../invoice/Types/xml-invoice.ts'
 import type { PdfHighlight, PdfTextRun } from '../../../viewer/core.ts'
-import type { ViewerMessage, ViewerText } from '../../Types/viewer-language.ts'
-import type { ViewerAnnotation } from '../../viewer-annotations.ts'
+import type {
+    ViewerMessage,
+    ViewerText,
+} from '../PdfViewer/Types/viewer-language.ts'
+import type { ViewerAnnotation } from '../PdfViewer/viewer-annotations.ts'
 import { invoiceLabels } from './invoice-labels.ts'
 import {
     foldInvoiceText,

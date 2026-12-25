@@ -2,8 +2,8 @@
 // the runs of the page content joined in reading order, folded for
 // matching, with the way back to the runs for the marks on the pages.
 import type { PdfTextRun } from '../../../viewer/core.ts'
-import { markMatch, type TextMark } from '../../viewer-annotations.ts'
-import { runSeparator } from '../../viewer-search.ts'
+import { markMatch, type TextMark } from '../PdfViewer/viewer-annotations.ts'
+import { runSeparator } from '../PdfViewer/viewer-search.ts'
 import type {
     InvoicePagePlace,
     InvoicePageText,

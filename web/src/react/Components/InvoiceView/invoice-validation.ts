@@ -6,8 +6,8 @@ import type {
     XmlInvoiceValidation,
     XmlInvoiceValidationReport,
 } from '../../../invoice/Types/xml-invoice-validation.ts'
-import type { ViewerText } from '../../Types/viewer-language.ts'
-import { safeFileName } from '../../viewer-files.ts'
+import type { ViewerText } from '../PdfViewer/Types/viewer-language.ts'
+import { safeFileName } from '../PdfViewer/viewer-files.ts'
 import { syntaxName } from './invoice-codes.ts'
 import { sectionTitle } from './invoice-view-model.ts'
 import type {

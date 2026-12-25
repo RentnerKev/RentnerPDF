@@ -7,7 +7,7 @@ import type {
     InvoiceText,
     InvoiceViewModel,
 } from '../../../../react/Components/InvoiceView/Types/invoice-view.ts'
-import { viewerText } from '../../../../react/viewer-text.ts'
+import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 import { fixture } from '../../../fixtures.ts'
 
 const english = viewerText()

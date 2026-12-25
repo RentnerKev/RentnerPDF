@@ -19,8 +19,8 @@ import {
     rateText,
 } from '../../../../react/Components/InvoiceView/invoice-text.ts'
 import type { InvoiceText } from '../../../../react/Components/InvoiceView/Types/invoice-view.ts'
-import { viewerGerman } from '../../../../react/viewer-german.ts'
-import { viewerText } from '../../../../react/viewer-text.ts'
+import { viewerGerman } from '../../../../react/Components/PdfViewer/viewer-german.ts'
+import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 
 const english = viewerText()
 const german = viewerText(viewerGerman)

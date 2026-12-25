@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react'
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
-import type { ViewerText } from '../../../Types/viewer-language.ts'
+import type { ViewerText } from '../../PdfViewer/Types/viewer-language.ts'
 import { invoiceViewModel } from '../invoice-view-model.ts'
 import type {
     InvoiceSectionKey,

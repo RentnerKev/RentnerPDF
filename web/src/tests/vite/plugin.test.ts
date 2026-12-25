@@ -183,11 +183,14 @@ const clientSafe: Record<string, TestModule> = {
         exports: ['document', 'page', 'text'],
         importers: [`${pdf}/index.js`],
     },
-    [`${pdf}/react/use-pdf.js`]: {
+    [`${pdf}/react/Hooks/usePdf.js`]: {
         exports: ['usePdf'],
-        importers: [`${pdf}/react.js`, `${pdf}/react/pdf-preview.js`],
+        importers: [
+            `${pdf}/react.js`,
+            `${pdf}/react/Components/PdfPreview/PdfPreview.js`,
+        ],
     },
-    [`${pdf}/react/pdf-preview.js`]: {
+    [`${pdf}/react/Components/PdfPreview/PdfPreview.js`]: {
         exports: ['PdfPreview'],
         importers: [`${pdf}/react.js`],
     },

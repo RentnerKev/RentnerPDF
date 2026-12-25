@@ -17,7 +17,7 @@ import type {
     PdfViewerCodeNames,
     PdfViewerUnitName,
     ViewerText,
-} from '../../Types/viewer-language.ts'
+} from '../PdfViewer/Types/viewer-language.ts'
 import { codeName, displayName, unitForm, unitNames } from './invoice-codes.ts'
 import type { InvoiceText } from './Types/invoice-view.ts'
 

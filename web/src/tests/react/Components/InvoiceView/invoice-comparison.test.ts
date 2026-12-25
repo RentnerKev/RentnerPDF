@@ -9,8 +9,8 @@ import type {
     InvoiceComparison,
     InvoicePageText,
 } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.ts'
-import { viewerGerman } from '../../../../react/viewer-german.ts'
-import { viewerText } from '../../../../react/viewer-text.ts'
+import { viewerGerman } from '../../../../react/Components/PdfViewer/viewer-german.ts'
+import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 import {
     facturXml,
     germanPage,

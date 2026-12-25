@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo } from 'react'
 import { createXmlInvoiceReport } from '../../../../invoice/xml-invoice-report.ts'
-import { downloadBlob } from '../../../viewer-files.ts'
+import { downloadBlob } from '../../PdfViewer/viewer-files.ts'
 import {
     findingGroups,
     reportNameOf,

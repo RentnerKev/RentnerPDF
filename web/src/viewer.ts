@@ -1,8 +1,11 @@
 'use client'
 
-export { PdfViewer as default, PdfViewer } from './react/pdf-viewer.tsx'
-export { PdfViewerProvider } from './react/pdf-viewer-provider.tsx'
-export { viewerGerman } from './react/viewer-german.ts'
+export {
+    PdfViewer as default,
+    PdfViewer,
+} from './react/Components/PdfViewer/PdfViewer.tsx'
+export { PdfViewerProvider } from './react/Components/PdfViewer/PdfViewerProvider.tsx'
+export { viewerGerman } from './react/Components/PdfViewer/viewer-german.ts'
 export type {
     PdfViewerProps,
     PdfViewerProviderProps,
@@ -15,13 +18,13 @@ export type {
     PdfViewerToolbarOptions,
     PdfViewerToolbarSelectProps,
     PdfViewerTooltipProps,
-} from './react/Types/viewer.ts'
+} from './react/Components/PdfViewer/Types/viewer.ts'
 export type {
     PdfViewerCodeNames,
     PdfViewerLanguage,
     PdfViewerTexts,
     PdfViewerUnitName,
-} from './react/Types/viewer-language.ts'
+} from './react/Components/PdfViewer/Types/viewer-language.ts'
 export { openPdf, PdfPasswordError, preloadPdfViewer } from './viewer/core.ts'
 export type {
     OpenPdfOptions,

@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import type { ReactElement } from 'react'
-import type { ViewerPart } from '../../../viewer-styles.ts'
+import type { ViewerPart } from '../../PdfViewer/viewer-styles.ts'
 import type {
     InvoiceFindingGroup,
     InvoiceValidationLogicResult,

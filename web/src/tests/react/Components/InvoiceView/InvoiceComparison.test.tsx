@@ -4,9 +4,9 @@ import * as React from 'react'
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
 import { InvoiceView } from '../../../../react/Components/InvoiceView/InvoiceView.tsx'
 import type { InvoicePages } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.ts'
-import { emptyAnnotations } from '../../../../react/Hooks/useViewerAnnotations.ts'
-import type { ViewerAnnotation } from '../../../../react/viewer-annotations.ts'
-import { viewerParts } from '../../../../react/viewer-styles.ts'
+import { emptyAnnotations } from '../../../../react/Components/PdfViewer/Hooks/useViewerAnnotations.ts'
+import type { ViewerAnnotation } from '../../../../react/Components/PdfViewer/viewer-annotations.ts'
+import { viewerParts } from '../../../../react/Components/PdfViewer/viewer-styles.ts'
 import type { PdfTextRun, PdfViewerDocument } from '../../../../viewer/core.ts'
 import {
     fire,

@@ -1,6 +1,6 @@
 // The files that an invoice embeds, as the tab saves them. Their names, types
 // and contents come from an untrusted file, and the tab never opens them.
-import { safeFileName } from '../../viewer-files.ts'
+import { safeFileName } from '../PdfViewer/viewer-files.ts'
 import type {
     InvoiceAttachmentFile,
     InvoiceSavedFile,

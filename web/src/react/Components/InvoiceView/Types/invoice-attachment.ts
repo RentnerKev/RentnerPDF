@@ -1,4 +1,4 @@
-import type { ViewerPart } from '../../../viewer-styles.ts'
+import type { ViewerPart } from '../../PdfViewer/viewer-styles.ts'
 
 /**
  * A file that a supporting document (BG-24) embeds. Everything here is what

@@ -3,7 +3,7 @@ import type {
     XmlInvoiceValidation,
 } from '../../../../invoice/Types/xml-invoice-validation.ts'
 import type { PdfInvoiceFile } from '../../../../viewer/core.ts'
-import type { ViewerPart } from '../../../viewer-styles.ts'
+import type { ViewerPart } from '../../PdfViewer/viewer-styles.ts'
 import type { InvoiceSectionKey, InvoiceViewModel } from './invoice-view.ts'
 
 /**

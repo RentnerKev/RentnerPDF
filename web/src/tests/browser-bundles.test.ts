@@ -90,7 +90,11 @@ const selections = [
         entry: 'viewer',
         symbol: 'PdfViewerProvider',
         budget: 2 * 1024,
-        excluded: [...engineModules, 'viewer/', 'react/pdf-viewer.js'],
+        excluded: [
+            ...engineModules,
+            'viewer/',
+            'react/Components/PdfViewer/PdfViewer.js',
+        ],
     },
     {
         entry: 'viewer',
@@ -98,7 +102,11 @@ const selections = [
         // 1.3.3: 15,006 bytes, of which 3.6 KB name the codes of invoices and
         // the fields they share with the PDF of an invoice.
         budget: 15 * 1024,
-        excluded: [...engineModules, 'viewer/', 'react/pdf-viewer.js'],
+        excluded: [
+            ...engineModules,
+            'viewer/',
+            'react/Components/PdfViewer/PdfViewer.js',
+        ],
     },
     ...['viewer', 'viewer/core'].map((entry) => ({
         entry,

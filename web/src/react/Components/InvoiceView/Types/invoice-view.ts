@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from 'react'
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
-import type { ViewerPart } from '../../../viewer-styles.ts'
+import type { ViewerPart } from '../../PdfViewer/viewer-styles.ts'
 import type { InvoiceAttachmentFile } from './invoice-attachment.ts'
 import type { InvoicePages } from './invoice-comparison.ts'
 import type { InvoiceValidationState } from './invoice-validation.ts'

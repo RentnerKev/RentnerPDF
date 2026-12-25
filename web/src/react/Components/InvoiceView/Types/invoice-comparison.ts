@@ -1,11 +1,11 @@
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
 import type { PdfTextRun } from '../../../../viewer/core.ts'
-import type { ViewerInvoiceTabProps } from '../../../Types/viewer.ts'
+import type { ViewerInvoiceTabProps } from '../../PdfViewer/Types/viewer.ts'
 import type {
     ViewerMessage,
     ViewerText,
-} from '../../../Types/viewer-language.ts'
-import type { ViewerAnnotation } from '../../../viewer-annotations.ts'
+} from '../../PdfViewer/Types/viewer-language.ts'
+import type { ViewerAnnotation } from '../../PdfViewer/viewer-annotations.ts'
 import type { InvoiceText, InvoiceValueProps } from './invoice-view.ts'
 
 /**

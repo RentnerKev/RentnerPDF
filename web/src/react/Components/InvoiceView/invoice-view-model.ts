@@ -11,7 +11,7 @@ import type {
     XmlInvoiceSupportingDocument,
     XmlInvoiceTax,
 } from '../../../invoice/Types/xml-invoice.ts'
-import type { ViewerText } from '../../Types/viewer-language.ts'
+import type { ViewerText } from '../PdfViewer/Types/viewer-language.ts'
 import {
     documentTypes,
     paymentMeans,

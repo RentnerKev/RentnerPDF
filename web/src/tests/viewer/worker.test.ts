@@ -12,7 +12,10 @@ import {
     type PdfAnnotation,
     type PdfFileOptions,
 } from '@rentnerkev/pdf/viewer/core'
-import { findMatches, searchTerm } from '../../react/viewer-search.ts'
+import {
+    findMatches,
+    searchTerm,
+} from '../../react/Components/PdfViewer/viewer-search.ts'
 import type {
     ViewerRequest,
     ViewerResponse,

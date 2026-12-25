@@ -45,15 +45,15 @@ export {
     renderToPdfDetailed,
     renderToPreview,
 } from './react/render.ts'
-export { PdfPreview } from './react/pdf-preview.ts'
-export { PdfViewer } from './react/pdf-viewer.tsx'
-export { PdfViewerProvider } from './react/pdf-viewer-provider.tsx'
-export { viewerGerman } from './react/viewer-german.ts'
-export { usePdf } from './react/use-pdf.ts'
+export { PdfPreview } from './react/Components/PdfPreview/PdfPreview.ts'
+export { PdfViewer } from './react/Components/PdfViewer/PdfViewer.tsx'
+export { PdfViewerProvider } from './react/Components/PdfViewer/PdfViewerProvider.tsx'
+export { viewerGerman } from './react/Components/PdfViewer/viewer-german.ts'
+export { usePdf } from './react/Hooks/usePdf.ts'
 export type {
     PdfLivePreviewProps,
     PdfPreviewElement,
-} from './react/Types/live-preview.ts'
+} from './react/Components/PdfPreview/Types/live-preview.ts'
 export type {
     PreviewAnswer,
     PreviewRender,
@@ -80,13 +80,13 @@ export type {
     PdfViewerToolbarOptions,
     PdfViewerToolbarSelectProps,
     PdfViewerTooltipProps,
-} from './react/Types/viewer.ts'
+} from './react/Components/PdfViewer/Types/viewer.ts'
 export type {
     PdfViewerCodeNames,
     PdfViewerLanguage,
     PdfViewerTexts,
     PdfViewerUnitName,
-} from './react/Types/viewer-language.ts'
+} from './react/Components/PdfViewer/Types/viewer-language.ts'
 export type {
     RenderToPdfOptions,
     RenderToPreviewOptions,
