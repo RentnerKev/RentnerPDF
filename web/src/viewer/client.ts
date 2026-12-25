@@ -6,7 +6,7 @@ import {
 } from '../engine/abort.ts'
 import { assetUrl, resolveAssetBaseUrl } from '../engine/asset-base.ts'
 import { toRentnerPdfError } from '../engine/errors.ts'
-import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.ts'
+import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.types.ts'
 import { fromWorkerError } from '../worker/protocol.ts'
 import { createDocument, type ViewerXmlFile } from './document.ts'
 import { takeWorker } from './preload.ts'
@@ -31,7 +31,7 @@ import type {
     ViewerRequest,
     ViewerResponse,
     ViewerWorker,
-} from './Types/protocol.ts'
+} from './Types/protocol.types.ts'
 import type {
     OpenPdfOptions,
     PdfInvoiceFile,
@@ -40,7 +40,7 @@ import type {
     PdfPageFrame,
     PdfSource,
     PdfViewerDocument,
-} from './Types/viewer.ts'
+} from './Types/viewer.types.ts'
 import { isXmlSource } from './xml-source.ts'
 
 /**

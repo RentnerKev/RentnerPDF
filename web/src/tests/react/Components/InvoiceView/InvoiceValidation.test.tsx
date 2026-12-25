@@ -5,12 +5,12 @@ import { readXmlInvoice } from '../../../../invoice/read-xml-invoice.ts'
 import type {
     XmlInvoiceFinding,
     XmlInvoiceValidation,
-} from '../../../../invoice/Types/xml-invoice-validation.ts'
+} from '../../../../invoice/Types/xml-invoice-validation.types.ts'
 import { validateXmlInvoice } from '../../../../invoice/validate-xml-invoice.ts'
 import { createXmlInvoiceReport } from '../../../../invoice/xml-invoice-report.ts'
 import { InvoiceView } from '../../../../react/Components/InvoiceView/InvoiceView.tsx'
-import type { InvoiceValidationState } from '../../../../react/Components/InvoiceView/Types/invoice-validation.ts'
-import type { PdfViewerLanguage } from '../../../../react/Components/PdfViewer/Types/viewer-language.ts'
+import type { InvoiceValidationState } from '../../../../react/Components/InvoiceView/Types/invoice-validation.types.ts'
+import type { PdfViewerLanguage } from '../../../../react/Components/PdfViewer/Types/viewer-language.types.ts'
 import { viewerGerman } from '../../../../react/Components/PdfViewer/viewer-german.ts'
 import { viewerParts } from '../../../../react/Components/PdfViewer/viewer-styles.ts'
 import {

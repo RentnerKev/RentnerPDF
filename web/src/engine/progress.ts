@@ -4,8 +4,11 @@
 // backend with `throttleProgress`. A reporter turns the numbers into
 // `RenderProgress` objects for one render, keeps a throwing callback away
 // from the engine and reports `done` itself where an older engine did not.
-import type { BackendProgress } from './Types/backend.ts'
-import type { RenderProgress, RenderStage } from './Types/render-options.ts'
+import type { BackendProgress } from './Types/backend.types.ts'
+import type {
+    RenderProgress,
+    RenderStage,
+} from './Types/render-options.types.ts'
 
 const STAGES: readonly RenderStage[] = [
     'read',

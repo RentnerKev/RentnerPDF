@@ -3,8 +3,8 @@ import {
     type RenderResult,
     type RenderWarning,
 } from '@rentnerkev/pdf'
-import type { AppFileError } from '../dev/Types/dev-server.ts'
-import type { TranspileError } from '../transpile/Types/transpile.ts'
+import type { AppFileError } from '../dev/Types/dev-server.types.ts'
+import type { TranspileError } from '../transpile/Types/transpile.types.ts'
 import {
     componentStackLocation,
     sourceLocation,
@@ -15,7 +15,7 @@ import type {
     ErrorProblem,
     Problem,
     ProblemLocation,
-} from './Types/problems.ts'
+} from './Types/problems.types.ts'
 
 const withLocation = (location: ProblemLocation | undefined) =>
     location === undefined ? {} : { location }

@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PreviewSession } from '../../../../preview/session.ts'
-import type { PreviewSnapshot } from '../../../../preview/Types/session.ts'
+import type { PreviewSnapshot } from '../../../../preview/Types/session.types.ts'
 import { sameDocument } from '../../../same-document.ts'
 import type {
     PdfLivePreviewProps,
     PdfPreviewElement,
-} from '../Types/live-preview.ts'
-import type { ViewerDocumentState } from '../../PdfViewer/Types/viewer.ts'
+} from '../Types/live-preview.types.ts'
+import type { ViewerDocumentState } from '../../PdfViewer/Types/viewer.types.ts'
 import { useViewerErrors } from '../../../Hooks/useViewerErrors.ts'
 
 /** Renders `input` again whenever its content changes. */

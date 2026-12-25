@@ -8,7 +8,7 @@ import {
     RotateCcw,
 } from 'lucide-react'
 import { memo } from 'react'
-import type { ToolbarProps } from '../Types/playground.ts'
+import type { ToolbarProps } from '../Types/playground.types.ts'
 import { ActionTooltip } from './ActionTooltip.tsx'
 import { ToolbarSelect } from './ToolbarSelect.tsx'
 

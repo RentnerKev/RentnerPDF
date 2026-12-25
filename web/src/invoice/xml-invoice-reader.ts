@@ -4,7 +4,7 @@
 import type {
     XmlInvoiceEngine,
     XmlInvoiceReader,
-} from './Types/xml-invoice-reader.ts'
+} from './Types/xml-invoice-reader.types.ts'
 import {
     hasTrapped,
     invoiceWasmEngine,

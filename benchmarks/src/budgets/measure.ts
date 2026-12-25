@@ -3,10 +3,10 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runChild, stderrTail } from '../lib/child-process.ts'
 import { isBenchmarkResults } from '../lib/results.ts'
-import type { BenchmarkResults } from '../measure/Types/result.ts'
+import type { BenchmarkResults } from '../measure/Types/result.types.ts'
 import { harnessRoot, resultsDir } from '../orchestrate/paths.ts'
 import { binarySize, harnessRuns, isMeasured, metricValue } from './metrics.ts'
-import type { Budget, BudgetPlatform } from './Types/budget.ts'
+import type { Budget, BudgetPlatform } from './Types/budget.types.ts'
 
 const runScript = fileURLToPath(new URL('../run.ts', import.meta.url))
 export const budgetResultsDir = join(resultsDir, 'budgets')

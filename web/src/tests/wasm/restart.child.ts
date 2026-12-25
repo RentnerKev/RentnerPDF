@@ -5,7 +5,7 @@ import type {
     Backend,
     BackendOptions,
     EncodedDocument,
-} from '../../engine/Types/backend.ts'
+} from '../../engine/Types/backend.types.ts'
 import { loadWasmBinding } from '../../wasm/loader.ts'
 import { fixture, notoSans } from '../fixtures.ts'
 

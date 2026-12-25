@@ -3,7 +3,7 @@ import { readXmlInvoice } from '../../../../invoice/read-xml-invoice.ts'
 import type {
     XmlInvoiceFinding,
     XmlInvoiceValidationReport,
-} from '../../../../invoice/Types/xml-invoice-validation.ts'
+} from '../../../../invoice/Types/xml-invoice-validation.types.ts'
 import { validateXmlInvoice } from '../../../../invoice/validate-xml-invoice.ts'
 import {
     findingGroups,
@@ -15,7 +15,7 @@ import {
     validationVerdict,
 } from '../../../../react/Components/InvoiceView/invoice-validation.ts'
 import { invoiceViewModel } from '../../../../react/Components/InvoiceView/invoice-view-model.ts'
-import type { InvoiceSectionKey } from '../../../../react/Components/InvoiceView/Types/invoice-view.ts'
+import type { InvoiceSectionKey } from '../../../../react/Components/InvoiceView/Types/invoice-view.types.ts'
 import { viewerGerman } from '../../../../react/Components/PdfViewer/viewer-german.ts'
 import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 import {

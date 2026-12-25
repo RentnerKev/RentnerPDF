@@ -2,7 +2,7 @@ import type {
     BenchmarkResults,
     LibraryInfo,
     RunRecord,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import { isScenarioId, scenarioIds } from '../scenarios/index.ts'
 import manifest from '../../package.json' with { type: 'json' }
 import { focusAreas, focusValue, referenceIds } from './publish-focus.ts'

@@ -9,16 +9,16 @@ import { invoiceProfileCache, type PendingFindings } from './profile-cache.ts'
 import type {
     GeneratedInvoiceXml,
     InvoiceXmlCheck,
-} from './Types/generated-xml.ts'
-import type { InvoiceValidationLoadOptions } from './Types/invoice.ts'
+} from './Types/generated-xml.types.ts'
+import type { InvoiceValidationLoadOptions } from './Types/invoice.types.ts'
 import type {
     XmlInvoiceEngine,
     XmlInvoiceReadLimits,
-} from './Types/xml-invoice-reader.ts'
+} from './Types/xml-invoice-reader.types.ts'
 import type {
     XmlInvoiceFinding,
     XmlInvoiceValidation,
-} from './Types/xml-invoice-validation.ts'
+} from './Types/xml-invoice-validation.types.ts'
 import { readWithin } from './wasm-invoice-reader.ts'
 import { wasmUrlOf, withUndefined } from './xml-invoice-engine.ts'
 import {

@@ -4,7 +4,7 @@ import {
     ledgerRows,
     ledgerSample,
 } from '../lib/ledger.ts'
-import type { TableScenario } from './Types/scenario.ts'
+import type { TableScenario } from './Types/scenario.types.ts'
 
 const headers = ledgerLayout.columns.map((column) => column.header)
 

@@ -1,4 +1,7 @@
-import type { LatencySummary, TimeSummary } from '../measure/Types/result.ts'
+import type {
+    LatencySummary,
+    TimeSummary,
+} from '../measure/Types/result.types.ts'
 
 /** Linear-interpolated percentile of an ascending array. */
 export const percentile = (sorted: readonly number[], p: number): number => {

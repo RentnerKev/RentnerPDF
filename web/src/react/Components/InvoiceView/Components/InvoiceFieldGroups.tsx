@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import type {
     InvoiceFieldGroup,
     InvoiceValueProps,
-} from '../Types/invoice-view.ts'
+} from '../Types/invoice-view.types.ts'
 import { InvoiceFieldList } from './InvoiceFieldList.tsx'
 
 /** Parties or payment means, each under a heading of its own. */

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { LiveDocument } from '../../../../preview/document.ts'
 import { elementAt, elementLabel } from '../../../../preview/elements.ts'
-import type { PageElement } from '../../../../preview/Types/draw-list.ts'
-import type { PdfPreviewElement } from '../Types/live-preview.ts'
-import type { ViewerPageOverlayProps } from '../../PdfViewer/Types/viewer.ts'
+import type { PageElement } from '../../../../preview/Types/draw-list.types.ts'
+import type { PdfPreviewElement } from '../Types/live-preview.types.ts'
+import type { ViewerPageOverlayProps } from '../../PdfViewer/Types/viewer.types.ts'
 
 interface PagePointer {
     readonly type: string

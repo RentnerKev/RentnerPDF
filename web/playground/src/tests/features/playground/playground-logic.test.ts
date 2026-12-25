@@ -2,8 +2,8 @@
 // showing the problems of an app file's build.
 import { expect, test } from 'bun:test'
 import * as React from 'react'
-import type { PlaygroundLogicResult as Logic } from '../../../features/playground/Types/playground.ts'
-import type { AppFileBuild } from '../../../lib/dev/Types/dev-server.ts'
+import type { PlaygroundLogicResult as Logic } from '../../../features/playground/Types/playground.types.ts'
+import type { AppFileBuild } from '../../../lib/dev/Types/dev-server.types.ts'
 import { withReactRoot } from '../../../../../src/tests/react/client-root.ts'
 
 // The hook's module uses DOM types that the tests' TypeScript project

@@ -5,7 +5,7 @@
 // and logical padding, and right-to-left flex rows and tables. The Rust round trip test extracts the text of every
 // `s6-*` document and compares it with the logical input.
 import { Cell, Document, Page, Row, Table, Text, View } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 
 function Section({
     title,

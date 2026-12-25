@@ -1,4 +1,7 @@
-import type { TranspileError, TranspileResult } from './Types/transpile.ts'
+import type {
+    TranspileError,
+    TranspileResult,
+} from './Types/transpile.types.ts'
 
 // The editor's document becomes an ES module in the browser, so the
 // playground needs no server and can be hosted as static files. Sucrase

@@ -1,7 +1,11 @@
 import { table } from '../lib/format.ts'
 import { acceptanceLabel, acceptanceLine } from './acceptance.ts'
 import { budgetsPassed, formatValue } from './evaluate.ts'
-import type { BudgetOutcome, BudgetStatus, BudgetTier } from './Types/budget.ts'
+import type {
+    BudgetOutcome,
+    BudgetStatus,
+    BudgetTier,
+} from './Types/budget.types.ts'
 
 const statusLabel: Record<BudgetStatus, string> = {
     pass: 'pass',

@@ -1,6 +1,9 @@
 /** @jsxImportSource react */
 import type { ReactElement } from 'react'
-import type { InvoiceTaxRow, InvoiceValueProps } from '../Types/invoice-view.ts'
+import type {
+    InvoiceTaxRow,
+    InvoiceValueProps,
+} from '../Types/invoice-view.types.ts'
 import { InvoiceTable } from './InvoiceTable.tsx'
 import { InvoiceValue } from './InvoiceValue.tsx'
 

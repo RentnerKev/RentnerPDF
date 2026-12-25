@@ -1,8 +1,8 @@
-import type { XmlInvoiceJsonReader } from './Types/xml-invoice-reader.ts'
+import type { XmlInvoiceJsonReader } from './Types/xml-invoice-reader.types.ts'
 import type {
     XmlInvoiceReading,
     XmlInvoiceReadOptions,
-} from './Types/xml-invoice.ts'
+} from './Types/xml-invoice.types.ts'
 import { readWithin } from './wasm-invoice-reader.ts'
 import { runXmlInvoice, wasmUrlOf } from './xml-invoice-engine.ts'
 import { xmlInvoiceReader } from './xml-invoice-reader.ts'

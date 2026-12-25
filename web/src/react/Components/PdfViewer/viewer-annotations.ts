@@ -4,7 +4,7 @@ import type {
     PdfTextBox,
     PdfTextRun,
 } from '../../../viewer/core.ts'
-import type { ViewerAnnotationTools } from './Types/viewer.ts'
+import type { ViewerAnnotationTools } from './Types/viewer.types.ts'
 import { isRightToLeft, runSeparator } from './viewer-search.ts'
 import type { PdfSearchMatch } from './viewer-search.ts'
 

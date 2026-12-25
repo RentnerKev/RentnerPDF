@@ -1,5 +1,5 @@
-import type { Context, ProviderProps, Scope } from './Types/context.ts'
-import type { PdfNode } from './Types/element.ts'
+import type { Context, ProviderProps, Scope } from './Types/context.types.ts'
+import type { PdfNode } from './Types/element.types.ts'
 
 const CONTEXT = Symbol.for('rentnerpdf.context')
 

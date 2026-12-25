@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import type { ViewerCover, ViewerCoverElement } from '../Types/viewer.ts'
+import type { ViewerCover, ViewerCoverElement } from '../Types/viewer.types.ts'
 
 interface TabElement extends ViewerCoverElement {
     readonly hidden: boolean

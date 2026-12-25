@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from 'bun:test'
-import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.ts'
+import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.types.ts'
 import {
     createDocument,
     invoiceReader,
@@ -12,7 +12,7 @@ import type {
     PdfPageBitmap,
     PdfPageKind,
     ViewerFileRequest,
-} from '../../viewer/Types/protocol.ts'
+} from '../../viewer/Types/protocol.types.ts'
 import { openPdf, type PdfPageFrame } from '../../viewer.ts'
 
 const sizes = new Float64Array([100, 200, 300, 400, 500, 600])

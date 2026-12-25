@@ -18,13 +18,13 @@ export type {
     PdfViewerToolbarOptions,
     PdfViewerToolbarSelectProps,
     PdfViewerTooltipProps,
-} from './react/Components/PdfViewer/Types/viewer.ts'
+} from './react/Components/PdfViewer/Types/viewer.types.ts'
 export type {
     PdfViewerCodeNames,
     PdfViewerLanguage,
     PdfViewerTexts,
     PdfViewerUnitName,
-} from './react/Components/PdfViewer/Types/viewer-language.ts'
+} from './react/Components/PdfViewer/Types/viewer-language.types.ts'
 export { openPdf, PdfPasswordError, preloadPdfViewer } from './viewer/core.ts'
 export type {
     OpenPdfOptions,

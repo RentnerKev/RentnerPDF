@@ -4,7 +4,7 @@ import {
     PdfViewerContext,
     usePdfViewerAppearance,
 } from './Hooks/usePdfViewerAppearance.ts'
-import type { PdfViewerProviderProps } from './Types/viewer.ts'
+import type { PdfViewerProviderProps } from './Types/viewer.types.ts'
 
 /** Share appearance defaults across viewers without sharing document state. */
 export function PdfViewerProvider(props: PdfViewerProviderProps): ReactElement {

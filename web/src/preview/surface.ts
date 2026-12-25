@@ -1,4 +1,4 @@
-import type { Bitmap, Canvas, Context, Path } from './Types/canvas.ts'
+import type { Bitmap, Canvas, Context, Path } from './Types/canvas.types.ts'
 
 /** The browser APIs the preview uses besides the canvas context. */
 export const browser = globalThis as unknown as {

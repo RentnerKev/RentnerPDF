@@ -7,7 +7,7 @@ import type {
     InvoiceProfile,
     InvoiceTax,
     InvoiceValidationOptions,
-} from './Types/invoice.ts'
+} from './Types/invoice.types.ts'
 
 export function invoiceError(
     rule: string,

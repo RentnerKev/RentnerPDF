@@ -1,8 +1,8 @@
 import { pathToFileURL } from 'node:url'
 import { extractAttachments, type getDocumentProxy } from 'unpdf'
-import type { XmlInvoiceValidation } from '../../../web/src/invoice/Types/xml-invoice-validation.ts'
-import type { GateCheck } from '../measure/Types/result.ts'
-import type { InvoiceScenario } from '../scenarios/Types/scenario.ts'
+import type { XmlInvoiceValidation } from '../../../web/src/invoice/Types/xml-invoice-validation.types.ts'
+import type { GateCheck } from '../measure/Types/result.types.ts'
+import type { InvoiceScenario } from '../scenarios/Types/scenario.types.ts'
 import { localBuild, missingBuildMessage } from './local-build.ts'
 import { isRecord } from './record.ts'
 

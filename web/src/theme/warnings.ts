@@ -1,5 +1,5 @@
-import type { RenderWarning } from '../engine/Types/render-result.ts'
-import type { ThemeWarningList } from './Types/theme.ts'
+import type { RenderWarning } from '../engine/Types/render-result.types.ts'
+import type { ThemeWarningList } from './Types/theme.types.ts'
 
 /**
  * Warnings one theme collects at most; the rest are summed up in a last

@@ -3,7 +3,7 @@ import type {
     DocumentOrigin,
     LabeledLocation,
     ProblemLocation,
-} from './Types/problems.ts'
+} from './Types/problems.types.ts'
 
 /** An element's JSX source (development runtime) as a problem location. */
 export const sourceLocation = (

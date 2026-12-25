@@ -13,7 +13,7 @@ import type {
     ViewerLayout,
     ViewerPagePlacement,
     ViewerRotation,
-} from '../Types/viewer.ts'
+} from '../Types/viewer.types.ts'
 import {
     activeViewerPage,
     fitViewerScale,

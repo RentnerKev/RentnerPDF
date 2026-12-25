@@ -1,8 +1,8 @@
 // Canvas gradients end with their last color. Reflected and repeated ones are
 // drawn as one long gradient that holds several periods.
 import { cssColor } from './reader.ts'
-import type { CanvasGradient, Context } from './Types/canvas.ts'
-import type { Gradient, GradientStop, Rgba } from './Types/draw-list.ts'
+import type { CanvasGradient, Context } from './Types/canvas.types.ts'
+import type { Gradient, GradientStop, Rgba } from './Types/draw-list.types.ts'
 
 /** How often a linear gradient continues to each side. */
 const PERIODS = 16

@@ -27,14 +27,14 @@ import type {
     ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
-} from './Types/protocol.ts'
+} from './Types/protocol.types.ts'
 import type {
     PdfInvoiceFile,
     PdfPageContent,
     PdfPageFrame,
     PdfOutlineItem,
     PdfFormValues,
-} from './Types/viewer.ts'
+} from './Types/viewer.types.ts'
 
 interface ModuleExports {
     readonly memory: { readonly buffer: ArrayBuffer }

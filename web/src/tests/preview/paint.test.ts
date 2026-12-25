@@ -13,7 +13,7 @@ import type {
     Op,
     Picture,
     StrokeStyle,
-} from '../../preview/Types/draw-list.ts'
+} from '../../preview/Types/draw-list.types.ts'
 import {
     canvas,
     FakeCanvas,

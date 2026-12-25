@@ -6,7 +6,7 @@ import {
     type KeyboardEvent,
     type MouseEvent,
 } from 'react'
-import type { PdfViewerToolbarSelectProps } from '../Types/viewer.ts'
+import type { PdfViewerToolbarSelectProps } from '../Types/viewer.types.ts'
 import { isComposing } from '../viewer-commands.ts'
 
 // The package also typechecks without the DOM library.

@@ -5,7 +5,7 @@ import type {
     InvoiceAttachmentFile,
     InvoiceAttachmentLogicResult,
     InvoiceAttachmentProps,
-} from '../Types/invoice-attachment.ts'
+} from '../Types/invoice-attachment.types.ts'
 
 export function useInvoiceAttachmentLogic({
     part: { text },

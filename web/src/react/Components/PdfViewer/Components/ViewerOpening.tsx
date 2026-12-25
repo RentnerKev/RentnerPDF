@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { memo, useId, useRef, type ReactElement } from 'react'
-import type { ViewerDocumentState } from '../Types/viewer.ts'
+import type { ViewerDocumentState } from '../Types/viewer.types.ts'
 import { isComposing } from '../viewer-commands.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
 

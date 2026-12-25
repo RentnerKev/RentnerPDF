@@ -2,7 +2,10 @@ import { readFile, realpath } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { isInside } from './paths.ts'
-import type { PackageImport, ResolvedImport } from './Types/css-imports.ts'
+import type {
+    PackageImport,
+    ResolvedImport,
+} from './Types/css-imports.types.ts'
 
 /** `@rentnerkev/<name>/<path>`; the name as npm allows it. */
 const PACKAGE_SPECIFIER = /^@rentnerkev\/([a-z0-9][a-z0-9._-]*)\/(.+)$/i

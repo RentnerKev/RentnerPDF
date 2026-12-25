@@ -1,7 +1,7 @@
 import type { PdfPreviewElement } from '@rentnerkev/pdf/react'
 import { useRef, useState } from 'react'
 import type { InvoiceDraft } from '../../../pdf/invoice-draft.ts'
-import type { InvoiceEditorLogicResult } from '../Types/invoice-editor.ts'
+import type { InvoiceEditorLogicResult } from '../Types/invoice-editor.types.ts'
 
 const sampleDraft: InvoiceDraft = {
     number: '2026-001',

@@ -9,7 +9,7 @@ import type {
     BenchmarkResults,
     RunRecord,
     WarmResult,
-} from '../../measure/Types/result.ts'
+} from '../../measure/Types/result.types.ts'
 import { installSize } from '../../lib/install-size.ts'
 import { harnessRoot } from '../../orchestrate/paths.ts'
 

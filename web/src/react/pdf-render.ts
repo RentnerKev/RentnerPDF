@@ -2,14 +2,14 @@
 // on its own: wait until the document has stayed unchanged for
 // `debounceMs`, render it with a signal, and drop the result when a newer
 // document (or unmounting) cancelled it in the meantime.
-import type { RenderProgress } from '../engine/Types/render-options.ts'
-import type { RenderResult } from '../engine/Types/render-result.ts'
+import type { RenderProgress } from '../engine/Types/render-options.types.ts'
+import type { RenderResult } from '../engine/Types/render-result.types.ts'
 import type {
     PdfRenderSchedule,
     PdfRenderState,
     PdfRenderer,
     PdfRendererSource,
-} from './Types/preview.ts'
+} from './Types/preview.types.ts'
 
 /** The state before the first document. */
 export const initialPdfState: PdfRenderState = Object.freeze({

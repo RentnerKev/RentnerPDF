@@ -11,7 +11,7 @@ import { InvoiceTaxBreakdown } from './Components/InvoiceTaxBreakdown.tsx'
 import { InvoiceTotals } from './Components/InvoiceTotals.tsx'
 import { useInvoiceViewLogic } from './Hooks/useInvoiceViewLogic.ts'
 import { sectionTitle } from './invoice-view-model.ts'
-import type { InvoiceViewProps } from './Types/invoice-view.ts'
+import type { InvoiceViewProps } from './Types/invoice-view.types.ts'
 
 // Its findings and their styles come with the first result.
 const InvoiceValidation = onDemand(

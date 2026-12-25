@@ -25,12 +25,12 @@ import {
     parseBaseBudgetFile,
 } from '../../budgets/metrics.ts'
 import { budgetSummary } from '../../budgets/summary.ts'
-import type { Budget, BudgetFile } from '../../budgets/Types/budget.ts'
+import type { Budget, BudgetFile } from '../../budgets/Types/budget.types.ts'
 import type {
     BenchmarkResults,
     RunRecord,
     WarmResult,
-} from '../../measure/Types/result.ts'
+} from '../../measure/Types/result.types.ts'
 
 const rss: Budget = {
     id: 's2-peak-rss',

@@ -11,7 +11,7 @@ import type {
     BenchmarkResults,
     LibraryInfo,
     RunRecord,
-} from './measure/Types/result.ts'
+} from './measure/Types/result.types.ts'
 import { measureRecord } from './orchestrate/index.ts'
 import { harnessRoot, outDir, resultsDir } from './orchestrate/paths.ts'
 import { isDocumentScenarioId, scenarios } from './scenarios/index.ts'

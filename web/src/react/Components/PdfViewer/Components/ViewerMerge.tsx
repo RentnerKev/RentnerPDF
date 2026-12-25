@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import type { ComponentProps, ReactElement } from 'react'
 import { useViewerMerge } from '../Hooks/useViewerMerge.ts'
-import type { ViewerMergeProps } from '../Types/viewer.ts'
+import type { ViewerMergeProps } from '../Types/viewer.types.ts'
 import { fileLabel } from '../viewer-arrangement.ts'
 import { ViewerIcon } from './ViewerIcon.tsx'
 import { withTooltip } from '../viewer-tooltip.tsx'

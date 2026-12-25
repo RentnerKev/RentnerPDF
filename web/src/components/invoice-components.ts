@@ -8,7 +8,7 @@ import {
     paymentLines,
     totalsTable,
 } from '../invoice/presentation.ts'
-import type { InvoiceTotals as ComputedInvoiceTotals } from '../invoice/Types/invoice.ts'
+import type { InvoiceTotals as ComputedInvoiceTotals } from '../invoice/Types/invoice.types.ts'
 import type {
     InvoiceAmountProps,
     InvoiceComponentProps,
@@ -18,10 +18,10 @@ import type {
     InvoicePresentation,
     InvoiceTableProps,
     InvoiceTotalRow,
-} from '../invoice/Types/presentation.ts'
+} from '../invoice/Types/presentation.types.ts'
 import { jsx } from '../jsx-runtime.ts'
 import { isRendering, useContext } from '../jsx/context.ts'
-import type { PdfElement } from '../jsx/Types/element.ts'
+import type { PdfElement } from '../jsx/Types/element.types.ts'
 import { Table, Text, View } from './components.ts'
 import { InvoiceContext } from './invoice-context.ts'
 

@@ -21,14 +21,17 @@ import type {
     BackendDebugPath,
     BackendProgress,
     EncodedMarkup,
-} from '../engine/Types/backend.ts'
-import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
+} from '../engine/Types/backend.types.ts'
+import type {
+    PdfBytes,
+    RenderResult,
+} from '../engine/Types/render-result.types.ts'
 import { RegistryContext, RenderRegistry } from './registry.ts'
 import { type Prerendered, prerenderMarkup } from './static.ts'
 import type {
     RenderToPdfOptions,
     RenderToPreviewOptions,
-} from './Types/render.ts'
+} from './Types/render.types.ts'
 
 /** A React render: the markup, its assets and the registry that collected them. */
 interface RenderedMarkup extends EncodedMarkup {

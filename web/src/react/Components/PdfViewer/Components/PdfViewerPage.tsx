@@ -4,7 +4,7 @@ import { usePdfViewerPage } from '../Hooks/usePdfViewerPage.ts'
 import { samePlacement } from '../Hooks/useViewerViewport.ts'
 import { viewerSheetTransform } from '../viewer-layout.ts'
 import { ViewerPageLayer } from './ViewerPageLayer.tsx'
-import type { PdfViewerPageProps } from '../Types/viewer.ts'
+import type { PdfViewerPageProps } from '../Types/viewer.types.ts'
 
 // No transform moves the page by part of a pixel: the browser places the
 // canvas on whole device pixels and shows it without resampling.

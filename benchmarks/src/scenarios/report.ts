@@ -3,7 +3,7 @@ import {
     reportStrings,
     textReport,
 } from '../lib/text-report.ts'
-import type { ReportScenario } from './Types/scenario.ts'
+import type { ReportScenario } from './Types/scenario.types.ts'
 
 // 25 chapters of about three and a half pages; each starts on a new page, so
 // every library ends at 100 pages even if its line breaks differ slightly.

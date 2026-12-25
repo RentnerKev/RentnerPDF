@@ -20,7 +20,7 @@ import {
     Text,
 } from '../../index.ts'
 import * as wasmReader from '../../invoice/wasm-invoice-reader.ts'
-import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.ts'
+import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.types.ts'
 import { nativeBinding } from '../../native/loader.ts'
 import * as React from '../../react.ts'
 import { eventually } from '../engine/batch-documents.ts'

@@ -3,7 +3,7 @@ import { memo, useMemo, type ReactElement } from 'react'
 import type {
     PdfViewerToolbarSelectProps,
     ViewerToolbarProps,
-} from '../Types/viewer.ts'
+} from '../Types/viewer.types.ts'
 import { ViewerIcon } from './ViewerIcon.tsx'
 import { ViewerSelect } from './ViewerSelect.tsx'
 import { viewerButtons } from '../viewer-tooltip.tsx'

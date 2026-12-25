@@ -1,9 +1,9 @@
-import type { DocumentAttributes } from '../components/Types/props.ts'
+import type { DocumentAttributes } from '../components/Types/props.types.ts'
 import { validatedInvoiceToCii } from './cii.ts'
 import { checkGeneratedXml } from './generated-xml-validation.ts'
-import type { InvoiceXmlCheck } from './Types/generated-xml.ts'
-import type { Invoice, InvoiceProfile } from './Types/invoice.ts'
-import type { PreparedInvoiceDocument } from './Types/presentation.ts'
+import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'
+import type { Invoice, InvoiceProfile } from './Types/invoice.types.ts'
+import type { PreparedInvoiceDocument } from './Types/presentation.types.ts'
 import { invoiceError, isInvoiceProfile } from './validation.ts'
 
 const facturXName = 'factur-x.xml'

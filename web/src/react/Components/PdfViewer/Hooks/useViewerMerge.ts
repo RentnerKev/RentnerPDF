@@ -3,7 +3,7 @@ import type {
     PickedFile,
     ViewerFile,
     ViewerMergeProps,
-} from '../Types/viewer.ts'
+} from '../Types/viewer.types.ts'
 import {
     addFiles,
     fileLabel,

@@ -7,7 +7,11 @@ import {
     release,
     totalmem,
 } from 'node:os'
-import type { CiRun, Environment, Runtime } from '../measure/Types/result.ts'
+import type {
+    CiRun,
+    Environment,
+    Runtime,
+} from '../measure/Types/result.types.ts'
 
 const output = (command: string, args: readonly string[]): string | null => {
     const result = spawnSync(command, args, { encoding: 'utf8' })

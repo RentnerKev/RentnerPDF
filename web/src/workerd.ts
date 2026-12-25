@@ -10,21 +10,21 @@ import type {
     Engine,
     EngineOptions,
     RenderInput,
-} from './engine/Types/engine.ts'
+} from './engine/Types/engine.types.ts'
 import type {
     GetInvoiceFileOptions,
     InvoiceFile,
-} from './engine/Types/invoice-file.ts'
+} from './engine/Types/invoice-file.types.ts'
 import type {
     ExportPagesOptions,
     MergePdfsOptions,
     MergeSource,
-} from './engine/Types/page-export.ts'
-import type { RenderOptions } from './engine/Types/render-options.ts'
-import type { PdfBytes } from './engine/Types/render-result.ts'
-import type { PdfSource } from './ir/Types/input.ts'
+} from './engine/Types/page-export.types.ts'
+import type { RenderOptions } from './engine/Types/render-options.types.ts'
+import type { PdfBytes } from './engine/Types/render-result.types.ts'
+import type { PdfSource } from './ir/Types/input.types.ts'
 import { renderXmlInvoice as renderXmlInvoiceOnRoot } from './invoice/render-xml-invoice.ts'
-import type { XmlInvoiceRenderOptions } from './invoice/Types/render-xml-invoice.ts'
+import type { XmlInvoiceRenderOptions } from './invoice/Types/render-xml-invoice.types.ts'
 import { useBundledInvoiceWasm } from './invoice/xml-invoice-reader.ts'
 import invoiceModule from './wasm/pkg/rentnerpdf_invoice.wasm?module'
 import * as glue from './wasm/pkg/rentnerpdf_wasm.js'

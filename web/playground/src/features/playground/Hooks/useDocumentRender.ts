@@ -7,7 +7,7 @@ import type {
     DocumentRenderHandler,
     DocumentRenderState,
     RenderStatus,
-} from '../Types/playground.ts'
+} from '../Types/playground.types.ts'
 import { useDocumentModule } from './useDocumentModule.ts'
 
 const statusOf = (

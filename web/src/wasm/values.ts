@@ -7,9 +7,9 @@ import type {
     BackendRenderResult,
     BackendWarning,
     BackendWrapDiagnostic,
-} from '../engine/Types/backend.ts'
-import type { EngineErrorData } from '../engine/Types/errors.ts'
-import type { EngineStats } from '../engine/Types/render-options.ts'
+} from '../engine/Types/backend.types.ts'
+import type { EngineErrorData } from '../engine/Types/errors.types.ts'
+import type { EngineStats } from '../engine/Types/render-options.types.ts'
 import type {
     EngineOptions,
     WasmBufferSource,

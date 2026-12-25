@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { memo, type ReactElement } from 'react'
 import { useInvoiceAttachmentLogic } from '../Hooks/useInvoiceAttachmentLogic.ts'
-import type { InvoiceAttachmentProps } from '../Types/invoice-attachment.ts'
+import type { InvoiceAttachmentProps } from '../Types/invoice-attachment.types.ts'
 
 /**
  * Saves a file that the invoice embeds, under the name on its button. The

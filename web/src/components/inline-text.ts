@@ -1,8 +1,8 @@
 import { RentnerPdfError } from '../engine/errors.ts'
 import type { TextPart } from '../ir/ir.generated.ts'
-import type { SourceLocation } from '../jsx/Types/element.ts'
+import type { SourceLocation } from '../jsx/Types/element.types.ts'
 import { datasetOf } from './dataset.ts'
-import type { LinkAttributes, TextAttributes } from './Types/props.ts'
+import type { LinkAttributes, TextAttributes } from './Types/props.types.ts'
 
 /** Resolves the aliases to the destination used by both block and inline links. */
 export function linkDestination({ href, src }: LinkAttributes): string {

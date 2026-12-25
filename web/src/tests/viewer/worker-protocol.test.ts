@@ -8,8 +8,8 @@ import type {
     ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
-} from '../../viewer/Types/protocol.ts'
-import type { PdfPageFrame } from '../../viewer/Types/viewer.ts'
+} from '../../viewer/Types/protocol.types.ts'
+import type { PdfPageFrame } from '../../viewer/Types/viewer.types.ts'
 import { fixture, notoSans } from '../fixtures.ts'
 import { imageFile, jbig2Dots, maskFile, shownImages } from './image-file.ts'
 

@@ -4,7 +4,7 @@
 // components or JSX, only bytes.
 import { createWasmBackend } from '../engine/backends/wasm.ts'
 import { loadDefaultFonts } from '../engine/default-fonts.ts'
-import type { Backend, BackendProgress } from '../engine/Types/backend.ts'
+import type { Backend, BackendProgress } from '../engine/Types/backend.types.ts'
 import { loadWasmBinding } from '../wasm/loader.ts'
 import {
     WORKER_PROTOCOL,
@@ -18,11 +18,11 @@ import type {
     WorkerReply,
     WorkerRequest,
     WorkerResponse,
-} from './Types/protocol.ts'
+} from './Types/protocol.types.ts'
 import type {
     RenderWorkerEvent,
     RenderWorkerPort,
-} from './Types/worker-engine.ts'
+} from './Types/worker-engine.types.ts'
 
 /** Creates the worker's engine; tests replace it. */
 type OpenBackend = (init: WorkerEngineInit) => Promise<Backend>

@@ -1,7 +1,7 @@
 import { realpathSync, statSync } from 'node:fs'
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { Server } from 'bun'
-import type { AppFiles, ServeOptions } from './Types/playground.ts'
+import type { AppFiles, ServeOptions } from './Types/playground.types.ts'
 
 const hostname = '127.0.0.1'
 const localHostHeader = /^(127\.0\.0\.1|localhost)(:[0-9]+)?$/i

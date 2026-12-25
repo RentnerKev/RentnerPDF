@@ -1,6 +1,6 @@
 import type { Diagnostic } from '@codemirror/lint'
 import type { Text } from '@codemirror/state'
-import type { EditorDiagnostic, EditorReveal } from './Types/editor.ts'
+import type { EditorDiagnostic, EditorReveal } from './Types/editor.types.ts'
 
 /**
  * The document range of a location: from its column to the end of the

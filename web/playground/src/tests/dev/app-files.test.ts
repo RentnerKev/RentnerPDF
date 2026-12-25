@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createAppFiles } from '../../../dev/app-files.ts'
-import type { AppFiles } from '../../../../../scripts/playground/Types/playground.ts'
+import type { AppFiles } from '../../../../../scripts/playground/Types/playground.types.ts'
 
 let app: string
 

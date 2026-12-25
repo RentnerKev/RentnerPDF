@@ -3,7 +3,7 @@ import type {
     KeyedProblemView,
     Problem,
     ProblemView,
-} from './Types/problems.ts'
+} from './Types/problems.types.ts'
 
 const defined = (lines: readonly (string | undefined)[]): string[] =>
     lines.filter((line): line is string => line !== undefined)

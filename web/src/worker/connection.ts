@@ -9,17 +9,17 @@ import {
     fromWorkerError,
     isWorkerResponse,
 } from './protocol.ts'
-import type { BackendProgress } from '../engine/Types/backend.ts'
+import type { BackendProgress } from '../engine/Types/backend.types.ts'
 import type {
     PendingRequest,
     WorkerConnection,
     WorkerRequestFactory,
-} from './Types/connection.ts'
-import type { WorkerReply } from './Types/protocol.ts'
+} from './Types/connection.types.ts'
+import type { WorkerReply } from './Types/protocol.types.ts'
 import type {
     RenderWorkerEvent,
     RenderWorkerPort,
-} from './Types/worker-engine.ts'
+} from './Types/worker-engine.types.ts'
 
 const failureMessage = (event: RenderWorkerEvent): string =>
     typeof event.message === 'string' && event.message !== ''

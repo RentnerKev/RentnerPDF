@@ -30,7 +30,7 @@ import { Typography } from './documents/typography.tsx'
 import { TextIndent } from './documents/text-indent.tsx'
 import { TextTruncation } from './documents/text-truncation.tsx'
 import { WhiteSpace } from './documents/white-space.tsx'
-import type { CorpusDocument } from './Types/corpus.ts'
+import type { CorpusDocument } from './Types/corpus.types.ts'
 
 export const corpusDocuments: readonly CorpusDocument[] = [
     {

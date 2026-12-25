@@ -1,7 +1,7 @@
 import { hostName } from '../components/host.ts'
 import { InvoiceCheckContext } from '../components/invoice-check-context.ts'
 import { InvoiceContext } from '../components/invoice-context.ts'
-import type { DocumentProps } from '../components/Types/props.ts'
+import type { DocumentProps } from '../components/Types/props.types.ts'
 import { prepareInvoiceDocument } from '../invoice/document.ts'
 import { useContext } from './context.ts'
 import { sourceOf } from './source.ts'
@@ -11,7 +11,7 @@ import type {
     PdfElement,
     PdfNode,
     SourceLocation,
-} from './Types/element.ts'
+} from './Types/element.types.ts'
 
 const ELEMENT = Symbol.for('rentnerpdf.element')
 

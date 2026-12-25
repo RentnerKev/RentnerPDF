@@ -2,14 +2,14 @@ import type {
     Environment,
     MassPoint,
     RunRecord,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import {
     isDocumentScenarioId,
     scenarioIds,
     scenarios,
 } from '../scenarios/index.ts'
 import { loadScenarios } from '../scenarios/load.ts'
-import type { ScenarioId } from '../scenarios/Types/scenario.ts'
+import type { ScenarioId } from '../scenarios/Types/scenario.types.ts'
 import {
     eInvoiceBatches,
     extraCpu,

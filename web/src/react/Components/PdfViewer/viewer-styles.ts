@@ -2,7 +2,7 @@ import type {
     PdfViewerClassNames,
     PdfViewerPart,
     PdfViewerProps,
-} from './Types/viewer.ts'
+} from './Types/viewer.types.ts'
 import { viewerText } from './viewer-text.ts'
 
 export interface ViewerPartProps {

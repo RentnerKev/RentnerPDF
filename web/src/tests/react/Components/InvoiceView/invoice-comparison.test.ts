@@ -8,7 +8,7 @@ import type {
     InvoiceComparedField,
     InvoiceComparison,
     InvoicePageText,
-} from '../../../../react/Components/InvoiceView/Types/invoice-comparison.ts'
+} from '../../../../react/Components/InvoiceView/Types/invoice-comparison.types.ts'
 import { viewerGerman } from '../../../../react/Components/PdfViewer/viewer-german.ts'
 import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 import {

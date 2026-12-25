@@ -1,7 +1,7 @@
 // The values that the text of the pages writes, as the comparison with the
 // invoice data reads them. German and English numbers and dates count; each
 // value must stand on its own and not be part of a longer number or word.
-import type { InvoicePageText } from './Types/invoice-comparison.ts'
+import type { InvoicePageText } from './Types/invoice-comparison.types.ts'
 
 /** A value on a page and what it can mean, one reading for an unambiguous one. */
 export interface PageToken {

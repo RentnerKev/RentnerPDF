@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup, renderToString } from 'react-dom/server'
-import type { ViewerDocumentState } from '../../../../react/Components/PdfViewer/Types/viewer.ts'
+import type { ViewerDocumentState } from '../../../../react/Components/PdfViewer/Types/viewer.types.ts'
 import { annotationTools } from '../../../../react/Components/PdfViewer/viewer-annotation-tools.ts'
 import { ViewerExport } from '../../../../react/Components/PdfViewer/Components/ViewerExport.tsx'
 import { ViewerInvoice } from '../../../../react/Components/PdfViewer/Components/ViewerInvoice.tsx'

@@ -1,6 +1,6 @@
 // Reads the values of a draw list: the counterpart of
 // `core/src/preview/sink.rs`.
-import type { FillRule, Path } from './Types/canvas.ts'
+import type { FillRule, Path } from './Types/canvas.types.ts'
 import type {
     Band,
     Gradient,
@@ -10,7 +10,7 @@ import type {
     RectTuple,
     Rgba,
     StrokeStyle,
-} from './Types/draw-list.ts'
+} from './Types/draw-list.types.ts'
 import { browser } from './surface.ts'
 
 /** Points that follow each verb: move, line, quadratic, cubic, close. */

@@ -1,6 +1,6 @@
 // Finds the part of a page that a revision changed, so that typing repaints a
 // few lines instead of the whole page.
-import type { Band, Op, RectTuple, Resource } from './Types/draw-list.ts'
+import type { Band, Op, RectTuple, Resource } from './Types/draw-list.types.ts'
 
 const sameList = <T>(
     a: ArrayLike<T> | undefined,

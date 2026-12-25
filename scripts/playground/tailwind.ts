@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
-import type { Stylesheet, TailwindCompile } from './Types/playground.ts'
+import type { Stylesheet, TailwindCompile } from './Types/playground.types.ts'
 
 const read = async (path: string): Promise<Stylesheet> => ({
     path,

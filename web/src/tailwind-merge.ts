@@ -7,4 +7,4 @@ export type {
     ClassValidator,
     RentnerPdfClassGroupId,
     RentnerPdfMergeConfig,
-} from './tailwind/Types/merge-config.ts'
+} from './tailwind/Types/merge-config.types.ts'

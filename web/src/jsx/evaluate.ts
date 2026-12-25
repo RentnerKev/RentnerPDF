@@ -8,7 +8,7 @@ import { hostName } from '../components/host.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { InvoiceCheckContext } from '../components/invoice-check-context.ts'
 import { REACT_COMPONENT } from '../components/react-component.ts'
-import type { HostName } from '../components/Types/host.ts'
+import type { HostName } from '../components/Types/host.types.ts'
 import type {
     AnchorAttributes,
     DataTableAttributes,
@@ -23,10 +23,10 @@ import type {
     TableCellInput,
     TextAttributes,
     UntypedTableColumn,
-} from '../components/Types/props.ts'
+} from '../components/Types/props.types.ts'
 import { raceAbort, throwIfAborted } from '../engine/abort.ts'
 import { defineComponentStack, RentnerPdfError } from '../engine/errors.ts'
-import type { RenderOptions } from '../engine/Types/render-options.ts'
+import type { RenderOptions } from '../engine/Types/render-options.types.ts'
 import {
     anchor,
     cell,
@@ -48,22 +48,22 @@ import {
     totalPages,
     view,
 } from '../ir/factories.ts'
-import type { InvoiceXmlCheck } from '../invoice/Types/generated-xml.ts'
+import type { InvoiceXmlCheck } from '../invoice/Types/generated-xml.types.ts'
 import type { Placeholder, TextPart } from '../ir/ir.generated.ts'
 import { pageVariantNames } from '../ir/page-variants.ts'
-import type { DocumentInput, NodeInput } from '../ir/Types/input.ts'
+import type { DocumentInput, NodeInput } from '../ir/Types/input.types.ts'
 import { isContext, runInScope } from './context.ts'
 import { Fragment, isElement } from './element.ts'
 import { formatSource, hasSource, sourceOf } from './source.ts'
-import type { Scope } from './Types/context.ts'
-import type { PdfElement, SourceLocation } from './Types/element.ts'
+import type { Scope } from './Types/context.types.ts'
+import type { PdfElement, SourceLocation } from './Types/element.types.ts'
 import type {
     CustomCellItems,
     Evaluated,
     Evaluation,
     Item,
     RegionItems,
-} from './Types/evaluate.ts'
+} from './Types/evaluate.types.ts'
 
 type Items = Item[] | Promise<Item[]>
 

@@ -5,7 +5,7 @@ import { isConcurrencyJob, parseJob } from '../lib/jobs.ts'
 import { latencySummary } from '../lib/stats.ts'
 import { invoiceScenario } from '../scenarios/invoice.ts'
 import { maxRssBytes, printResult, runMain, setupRenderer } from './setup.ts'
-import type { ConcurrencyPoint } from './Types/result.ts'
+import type { ConcurrencyPoint } from './Types/result.types.ts'
 
 const main = async (): Promise<void> => {
     const job = parseJob(process.argv.slice(2), isConcurrencyJob)

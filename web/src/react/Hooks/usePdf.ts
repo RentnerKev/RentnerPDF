@@ -2,7 +2,7 @@
 // `createWorkerEngine()` from `@rentnerkev/pdf`, so documents render in a
 // Web Worker and typing never blocks the page.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { RenderInput } from '../../engine/Types/engine.ts'
+import type { RenderInput } from '../../engine/Types/engine.types.ts'
 import {
     debounceDelay,
     initialPdfState,
@@ -16,7 +16,7 @@ import type {
     PdfStatus,
     UsePdfOptions,
     UsePdfResult,
-} from '../Types/preview.ts'
+} from '../Types/preview.types.ts'
 
 /** The status while `document` waits for its render, or has none. */
 const statusFor = (document: RenderInput | null | undefined): PdfStatus =>

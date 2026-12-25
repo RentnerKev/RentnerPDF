@@ -8,18 +8,18 @@ import { formatBytes, formatDuration } from '../../../lib/document/format.ts'
 import type {
     KeyedProblemView,
     LabeledLocation,
-} from '../../../lib/document/Types/problems.ts'
+} from '../../../lib/document/Types/problems.types.ts'
 import type {
     EditorDiagnostic,
     EditorReveal,
-} from '../../../lib/editor/Types/editor.ts'
+} from '../../../lib/editor/Types/editor.types.ts'
 import type {
     DocumentRenderState,
     DocumentSelection,
     PanelProblem,
     PlaygroundExample,
     PlaygroundLogicResult,
-} from '../Types/playground.ts'
+} from '../Types/playground.types.ts'
 import { useDevServer } from './useDevServer.ts'
 import { useDocumentRender } from './useDocumentRender.ts'
 

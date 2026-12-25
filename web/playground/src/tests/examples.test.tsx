@@ -11,7 +11,7 @@ import {
     type RenderInput,
 } from '../../../src/index.ts'
 import { jsx } from '../../../src/jsx-runtime.ts'
-import type { Component } from '../../../src/jsx/Types/element.ts'
+import type { Component } from '../../../src/jsx/Types/element.types.ts'
 
 const directory = new URL('../../examples/', import.meta.url)
 const examples = readdirSync(directory).filter((file) => /\.tsx?$/.test(file))

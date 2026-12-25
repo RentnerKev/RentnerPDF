@@ -11,7 +11,7 @@ import type {
     DesignSystem,
     LoadDesignSystem,
     LoadedStylesheet,
-} from './Types/design-system.ts'
+} from './Types/design-system.types.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const require = createRequire(import.meta.url)

@@ -2,7 +2,7 @@
 // orphans, headings kept with the next block, boxes that must not split,
 // forced page breaks, and flex rows and grids that continue on the next page.
 import { Document, Page, Text, View } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 
 const words = [
     'Abschnitt',

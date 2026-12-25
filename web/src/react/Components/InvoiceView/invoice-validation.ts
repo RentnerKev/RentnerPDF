@@ -5,8 +5,8 @@ import type {
     XmlInvoiceUnchecked,
     XmlInvoiceValidation,
     XmlInvoiceValidationReport,
-} from '../../../invoice/Types/xml-invoice-validation.ts'
-import type { ViewerText } from '../PdfViewer/Types/viewer-language.ts'
+} from '../../../invoice/Types/xml-invoice-validation.types.ts'
+import type { ViewerText } from '../PdfViewer/Types/viewer-language.types.ts'
 import { safeFileName } from '../PdfViewer/viewer-files.ts'
 import { syntaxName } from './invoice-codes.ts'
 import { sectionTitle } from './invoice-view-model.ts'
@@ -17,11 +17,11 @@ import type {
     InvoiceValidationDetail,
     InvoiceValidationOutcome,
     InvoiceVerdict,
-} from './Types/invoice-validation.ts'
+} from './Types/invoice-validation.types.ts'
 import type {
     InvoiceSectionKey,
     InvoiceViewModel,
-} from './Types/invoice-view.ts'
+} from './Types/invoice-view.types.ts'
 
 /**
  * The sections of the view by the business terms (BT) and groups (BG) of

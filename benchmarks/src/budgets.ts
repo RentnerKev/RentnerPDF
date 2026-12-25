@@ -18,13 +18,13 @@ import {
     readBudgetFile,
 } from './budgets/metrics.ts'
 import { budgetSummary } from './budgets/summary.ts'
-import type { Acceptance } from './budgets/Types/acceptance.ts'
+import type { Acceptance } from './budgets/Types/acceptance.types.ts'
 import type {
     BudgetFile,
     BudgetPlatform,
     BudgetTier,
     Measurements,
-} from './budgets/Types/budget.ts'
+} from './budgets/Types/budget.types.ts'
 import { flag } from './lib/child-args.ts'
 import { environment, runtimeVersions } from './lib/environment.ts'
 import { isRecord } from './lib/record.ts'

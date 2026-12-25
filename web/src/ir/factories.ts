@@ -33,7 +33,7 @@ import type {
     TocEntryProps,
     TotalPagesProps,
     ViewAttributes,
-} from '../components/Types/props.ts'
+} from '../components/Types/props.types.ts'
 import type {
     Bookmark,
     MarkerSet,
@@ -59,7 +59,7 @@ import type {
     TableColumnInput,
     TableNodeInput,
     ViewNodeInput,
-} from './Types/input.ts'
+} from './Types/input.types.ts'
 import { IR_VERSION } from './version.ts'
 
 /** A `Date` as ISO 8601 in UTC; an invalid date fails in the engine. */

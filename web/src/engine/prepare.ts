@@ -5,16 +5,19 @@
 // `createEngine`.
 import { isElement } from '../jsx/element.ts'
 import { evaluate, evaluateSync } from '../jsx/evaluate.ts'
-import type { Scope } from '../jsx/Types/context.ts'
-import type { Evaluated } from '../jsx/Types/evaluate.ts'
+import type { Scope } from '../jsx/Types/context.types.ts'
+import type { Evaluated } from '../jsx/Types/evaluate.types.ts'
 import { normalizeTheme } from '../theme/normalize.ts'
 import { resolveAssetBaseUrl } from './asset-base.ts'
 import { fontList } from './fonts.ts'
 import { engineNumbers } from './options.ts'
 import { toWarning } from './render-result.ts'
-import type { BackendWarning, PreparedEngineOptions } from './Types/backend.ts'
-import type { EngineOptions, RenderInput } from './Types/engine.ts'
-import type { RenderWarning } from './Types/render-result.ts'
+import type {
+    BackendWarning,
+    PreparedEngineOptions,
+} from './Types/backend.types.ts'
+import type { EngineOptions, RenderInput } from './Types/engine.types.ts'
+import type { RenderWarning } from './Types/render-result.types.ts'
 
 /**
  * Validates `options` (fonts, threads, cache sizes, limits, theme, asset

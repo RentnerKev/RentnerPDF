@@ -5,7 +5,7 @@ import { cachedFormat } from '../../../invoice/format.ts'
 import type {
     PdfViewerUnitName,
     ViewerText,
-} from '../PdfViewer/Types/viewer-language.ts'
+} from '../PdfViewer/Types/viewer-language.types.ts'
 
 /** Invoice type codes (UNTDID 1001) of EN 16931, XRechnung and Factur-X. */
 export const documentTypes: Readonly<Record<string, string>> = {

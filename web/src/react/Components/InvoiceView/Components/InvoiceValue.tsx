@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import type { ReactElement } from 'react'
-import type { InvoiceText } from '../Types/invoice-view.ts'
+import type { InvoiceText } from '../Types/invoice-view.types.ts'
 
 /**
  * A value formatted, with the text of the XML as its tooltip, or as the XML

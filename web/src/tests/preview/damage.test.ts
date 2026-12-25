@@ -13,7 +13,7 @@ import type {
     Graphic,
     Op,
     StrokeStyle,
-} from '../../preview/Types/draw-list.ts'
+} from '../../preview/Types/draw-list.types.ts'
 
 const face: Face = {
     key: 'face',

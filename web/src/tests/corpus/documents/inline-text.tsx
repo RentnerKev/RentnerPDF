@@ -5,7 +5,7 @@
 // number inside a run, a justified paragraph, a Hebrew phrase inside a link
 // and the tagged Strong, Em, Code and Link elements of every paragraph.
 import { Document, Link, Page, PageNumber, Text, View } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 
 const code = 'bg-slate-100 text-[8pt] text-rose-800'
 const link = 'text-blue-700 underline'

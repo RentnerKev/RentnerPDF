@@ -1,4 +1,4 @@
-import type { ViewerAnnotationTools } from './Types/viewer.ts'
+import type { ViewerAnnotationTools } from './Types/viewer.types.ts'
 import {
     ViewerComments,
     ViewerMarks,

@@ -12,14 +12,14 @@ import type {
     XmlInvoicePeriod,
     XmlInvoiceQuantity,
     XmlInvoiceValue,
-} from '../../../invoice/Types/xml-invoice.ts'
+} from '../../../invoice/Types/xml-invoice.types.ts'
 import type {
     PdfViewerCodeNames,
     PdfViewerUnitName,
     ViewerText,
-} from '../PdfViewer/Types/viewer-language.ts'
+} from '../PdfViewer/Types/viewer-language.types.ts'
 import { codeName, displayName, unitForm, unitNames } from './invoice-codes.ts'
-import type { InvoiceText } from './Types/invoice-view.ts'
+import type { InvoiceText } from './Types/invoice-view.types.ts'
 
 const decimalPattern = /^[+-]?\d+(?:\.\d+)?$/
 const datePattern = /^\d{4}-\d{2}-\d{2}$/

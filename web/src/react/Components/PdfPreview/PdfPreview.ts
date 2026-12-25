@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react'
 import { onDemand } from '../../on-demand.ts'
-import type { PdfLivePreviewProps } from './Types/live-preview.ts'
-import type { PdfPreviewProps } from '../../Types/preview.ts'
+import type { PdfLivePreviewProps } from './Types/live-preview.types.ts'
+import type { PdfPreviewProps } from '../../Types/preview.types.ts'
 import { usePdf } from '../../Hooks/usePdf.ts'
 
 // The canvas preview comes on demand, so a page with the browser's viewer

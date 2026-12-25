@@ -1,7 +1,7 @@
 // What an application's `render` returns: a draw list or a PDF.
 import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { decodeText } from './reader.ts'
-import type { PreviewAnswer } from './Types/session.ts'
+import type { PreviewAnswer } from './Types/session.types.ts'
 
 export async function readAnswer(
     answer: PreviewAnswer,

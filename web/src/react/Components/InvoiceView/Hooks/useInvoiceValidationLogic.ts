@@ -11,7 +11,7 @@ import {
 import type {
     InvoiceValidationLogicResult,
     InvoiceValidationProps,
-} from '../Types/invoice-validation.ts'
+} from '../Types/invoice-validation.types.ts'
 
 const none: readonly never[] = []
 

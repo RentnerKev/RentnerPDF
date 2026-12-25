@@ -4,16 +4,19 @@
 // of `invoiceLabels()`. A value of the XML has a line of its own or a labelled
 // one, as the components show the invoices of `createInvoice()`.
 import type { InvoiceLabels } from './labels.ts'
-import type { InvoiceTotals } from './Types/invoice.ts'
-import type { InvoiceRows, InvoiceTotalRow } from './Types/presentation.ts'
+import type { InvoiceTotals } from './Types/invoice.types.ts'
+import type {
+    InvoiceRows,
+    InvoiceTotalRow,
+} from './Types/presentation.types.ts'
 import type {
     XmlInvoice,
     XmlInvoiceAmount,
     XmlInvoiceParty,
     XmlInvoicePaymentMeans,
     XmlInvoiceTaxSubtotal,
-} from './Types/xml-invoice.ts'
-import type { XmlInvoiceText } from './Types/xml-invoice-view.ts'
+} from './Types/xml-invoice.types.ts'
+import type { XmlInvoiceText } from './Types/xml-invoice-view.types.ts'
 import { addressLines } from './xml-invoice-details.ts'
 import { joined, present } from './xml-invoice-text.ts'
 

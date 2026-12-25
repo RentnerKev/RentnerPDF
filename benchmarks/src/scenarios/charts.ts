@@ -1,4 +1,4 @@
-import type { Chart, ChartsScenario } from './Types/scenario.ts'
+import type { Chart, ChartsScenario } from './Types/scenario.types.ts'
 
 export const chartLayout = {
     width: 218,

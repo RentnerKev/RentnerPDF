@@ -5,7 +5,7 @@ import type {
     DocumentModuleState,
     DocumentRenderHandler,
     DocumentRequest,
-} from '../Types/playground.ts'
+} from '../Types/playground.types.ts'
 
 const idle: DocumentModuleState = { status: 'idle', problems: [] }
 

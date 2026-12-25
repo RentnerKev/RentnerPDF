@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { $ } from 'bun'
 import manifest from '../../../package.json' with { type: 'json' }
 import { tailwindCssPath } from '../design-system.ts'
-import type { ScenarioProject } from './Types/intellisense.ts'
+import type { ScenarioProject } from './Types/intellisense.types.ts'
 
 /** The language server inside the Tailwind CSS IntelliSense extension. */
 export const LANGUAGE_SERVER_VERSION = '0.16.0'

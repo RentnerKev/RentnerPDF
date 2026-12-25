@@ -11,7 +11,7 @@ import type {
     DocumentScenarioId,
     Scenario,
     ScenarioId,
-} from './Types/scenario.ts'
+} from './Types/scenario.types.ts'
 
 /** The document scenarios; the load scenarios live in `load.ts`. */
 export const scenarios: Record<DocumentScenarioId, Scenario> = {

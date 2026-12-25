@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test'
 import { readXmlInvoice } from '../../../../invoice/read-xml-invoice.ts'
-import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
+import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.types.ts'
 import { invoiceViewModel } from '../../../../react/Components/InvoiceView/invoice-view-model.ts'
 import type {
     InvoiceField,
     InvoiceText,
     InvoiceViewModel,
-} from '../../../../react/Components/InvoiceView/Types/invoice-view.ts'
+} from '../../../../react/Components/InvoiceView/Types/invoice-view.types.ts'
 import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 import { fixture } from '../../../fixtures.ts'
 

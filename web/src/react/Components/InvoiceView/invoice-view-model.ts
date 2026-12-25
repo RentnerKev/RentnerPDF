@@ -10,8 +10,8 @@ import type {
     XmlInvoicePrice,
     XmlInvoiceSupportingDocument,
     XmlInvoiceTax,
-} from '../../../invoice/Types/xml-invoice.ts'
-import type { ViewerText } from '../PdfViewer/Types/viewer-language.ts'
+} from '../../../invoice/Types/xml-invoice.types.ts'
+import type { ViewerText } from '../PdfViewer/Types/viewer-language.types.ts'
 import {
     documentTypes,
     paymentMeans,
@@ -41,7 +41,7 @@ import type {
     InvoiceSectionKey,
     InvoiceText,
     InvoiceViewModel,
-} from './Types/invoice-view.ts'
+} from './Types/invoice-view.types.ts'
 
 type Money = (
     amount: Parameters<typeof amountText>[1],

@@ -6,7 +6,7 @@ import {
     compareReleases,
 } from '../../../benchmarks/src/lib/release-comparison.ts'
 import { isBenchmarkResults } from '../../../benchmarks/src/lib/results.ts'
-import type { BenchmarkResults } from '../../../benchmarks/src/measure/Types/result.ts'
+import type { BenchmarkResults } from '../../../benchmarks/src/measure/Types/result.types.ts'
 import benchmarkManifest from '../../../benchmarks/package.json' with { type: 'json' }
 import { command } from '../../scripts/lib/runtime.ts'
 import {

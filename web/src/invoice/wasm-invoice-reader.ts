@@ -8,7 +8,7 @@ import type {
     XmlInvoiceEngine,
     XmlInvoiceReader,
     XmlInvoiceReadLimits,
-} from './Types/xml-invoice-reader.ts'
+} from './Types/xml-invoice-reader.types.ts'
 
 const abiVersion = 2
 

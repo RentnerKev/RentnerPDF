@@ -6,7 +6,7 @@ import { LruCache } from './lru.ts'
 import { identity, invert, multiply } from './matrix.ts'
 import { outlinePath } from './reader.ts'
 import { browser, createSurface } from './surface.ts'
-import type { Context, FillRule, Path } from './Types/canvas.ts'
+import type { Context, FillRule, Path } from './Types/canvas.types.ts'
 import type {
     Band,
     GlyphRun,
@@ -16,7 +16,7 @@ import type {
     RectTuple,
     Resource,
     StrokeStyle,
-} from './Types/draw-list.ts'
+} from './Types/draw-list.types.ts'
 
 type Scope =
     | { readonly kind: 'clip' }

@@ -28,7 +28,7 @@ import type {
     MassPoint,
     RunRecord,
     ServerResult,
-} from '../../measure/Types/result.ts'
+} from '../../measure/Types/result.types.ts'
 import { runJobPoint } from '../../orchestrate/job-point.ts'
 import { largeRuns, massRuns, referenceRuns } from '../../orchestrate/mass.ts'
 import { failure } from '../../orchestrate/paths.ts'

@@ -12,8 +12,8 @@ import {
 } from '@react-pdf/renderer'
 import { createElement as h, type ReactElement } from 'react'
 import { reportPageLabel } from '../lib/text-report.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
-import type { ReportData } from '../scenarios/Types/report.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
+import type { ReportData } from '../scenarios/Types/report.types.ts'
 import { ledgerCells, ledgerLayout } from '../lib/ledger.ts'
 import { chartLayout } from '../scenarios/charts.ts'
 import type {
@@ -22,8 +22,8 @@ import type {
     ImagesScenario,
     Scenario,
     TableScenario,
-} from '../scenarios/Types/scenario.ts'
-import type { Adapter } from './Types/adapter.ts'
+} from '../scenarios/Types/scenario.types.ts'
+import type { Adapter } from './Types/adapter.types.ts'
 
 type PdfDocument = Parameters<typeof renderToBuffer>[0]
 

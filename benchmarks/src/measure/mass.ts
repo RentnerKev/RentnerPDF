@@ -15,8 +15,12 @@ import {
     runMain,
     setupRenderer,
 } from './setup.ts'
-import type { MassJob, MassWorkerData, MassWorkerMessage } from './Types/job.ts'
-import type { MassPoint, Parallelism } from './Types/result.ts'
+import type {
+    MassJob,
+    MassWorkerData,
+    MassWorkerMessage,
+} from './Types/job.types.ts'
+import type { MassPoint, Parallelism } from './Types/result.types.ts'
 
 interface BatchOutcome {
     readonly wallMs: number

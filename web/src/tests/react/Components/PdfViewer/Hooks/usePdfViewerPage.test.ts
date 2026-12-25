@@ -11,8 +11,8 @@ import {
 import type {
     PdfPageBitmap,
     PdfPageKind,
-} from '../../../../../viewer/Types/protocol.ts'
-import type { PdfPageFrame } from '../../../../../viewer/Types/viewer.ts'
+} from '../../../../../viewer/Types/protocol.types.ts'
+import type { PdfPageFrame } from '../../../../../viewer/Types/viewer.types.ts'
 import { fakeDocument } from '../viewer-screen.tsx'
 
 class PageImage {

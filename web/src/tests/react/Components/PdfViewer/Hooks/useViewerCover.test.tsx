@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { expect, test } from 'bun:test'
-import type { ViewerShellProps } from '../../../../../react/Components/PdfViewer/Types/viewer.ts'
+import type { ViewerShellProps } from '../../../../../react/Components/PdfViewer/Types/viewer.types.ts'
 import { ViewerInvoice } from '../../../../../react/Components/PdfViewer/Components/ViewerInvoice.tsx'
 import type { HostElement } from '../../../client-root.ts'
 import {

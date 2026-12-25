@@ -7,7 +7,7 @@ import { runSeparator } from '../PdfViewer/viewer-search.ts'
 import type {
     InvoicePagePlace,
     InvoicePageText,
-} from './Types/invoice-comparison.ts'
+} from './Types/invoice-comparison.types.ts'
 
 /** Parts of a line further apart than this many text heights are cells. */
 const cellGap = 1.5

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import type {
     PageArrangement,
     PickedFile,
-} from '../../../../react/Components/PdfViewer/Types/viewer.ts'
+} from '../../../../react/Components/PdfViewer/Types/viewer.types.ts'
 import {
     addFiles,
     arrangePages,

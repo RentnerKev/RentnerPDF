@@ -9,7 +9,7 @@ import type {
     RunRecord,
     ServerMeasurement,
     WarmResult,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 
 const isNumber = (value: unknown): value is number => typeof value === 'number'
 

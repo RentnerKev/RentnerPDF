@@ -2,13 +2,13 @@ import PdfKitDocument from 'pdfkit'
 import { buffer } from 'node:stream/consumers'
 import { reportPageLabel } from '../lib/text-report.ts'
 import { chartLayout } from '../scenarios/charts.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
 import type {
     ChartsScenario,
     ImagesScenario,
     Scenario,
-} from '../scenarios/Types/scenario.ts'
-import type { Adapter } from './Types/adapter.ts'
+} from '../scenarios/Types/scenario.types.ts'
+import type { Adapter } from './Types/adapter.types.ts'
 
 const drawInvoice = (
     doc: PDFKit.PDFDocument,

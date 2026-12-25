@@ -11,7 +11,7 @@ import {
     tailwindVariantList,
     variantListPath,
 } from '../../../../scripts/tailwind/design-system.ts'
-import type { DesignSystem } from '../../../../scripts/tailwind/Types/design-system.ts'
+import type { DesignSystem } from '../../../../scripts/tailwind/Types/design-system.types.ts'
 
 // `@rentnerkev/pdf/tailwind.css` inside Tailwind's own design system, as
 // Tailwind CSS IntelliSense and Tailwind builds see it.

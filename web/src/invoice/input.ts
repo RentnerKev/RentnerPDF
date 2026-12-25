@@ -5,7 +5,7 @@ import type {
     InvoiceElectronicAddress,
     InvoicePartyInput,
     InvoicePaymentInput,
-} from './Types/invoice.ts'
+} from './Types/invoice.types.ts'
 import { invoiceError } from './validation.ts'
 
 const xmlCharacters =

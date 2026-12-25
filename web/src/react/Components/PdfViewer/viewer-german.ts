@@ -4,7 +4,7 @@ import { germanInvoiceTerms } from '../../../invoice/german-terms.ts'
 import type {
     PdfViewerLanguage,
     PdfViewerTexts,
-} from './Types/viewer-language.ts'
+} from './Types/viewer-language.types.ts'
 
 const countPages = (count: number) =>
     count === 1 ? '1 Seite' : `${count} Seiten`

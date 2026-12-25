@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { rentnerPdf } from '../../vite.ts'
 import { NITRO_TRACE_DEPS } from '../../vite/plugin.ts'
-import type { NitroOptionsLike } from '../../vite/Types/plugin.ts'
+import type { NitroOptionsLike } from '../../vite/Types/plugin.types.ts'
 
 // A throwaway project with React installed and one without it.
 let withReact: string

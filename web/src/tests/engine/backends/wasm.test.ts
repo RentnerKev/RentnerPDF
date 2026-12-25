@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createWasmBackend } from '../../../engine/backends/wasm.ts'
 import { engineError } from '../../../engine/errors.ts'
-import type { BackendOptions } from '../../../engine/Types/backend.ts'
+import type { BackendOptions } from '../../../engine/Types/backend.types.ts'
 import type { WasmBinding } from '../../../wasm/loader.ts'
 
 const trap = (name = 'RuntimeError'): Error =>

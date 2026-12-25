@@ -3,7 +3,7 @@
 // asset in the encoded document, and the generator can name its file in
 // `fixtures/documents/<name>.assets.json`.
 import { fixture } from '../fixtures.ts'
-import type { CorpusImagePath } from './Types/corpus.ts'
+import type { CorpusImagePath } from './Types/corpus.types.ts'
 
 const buffers = new Map<CorpusImagePath, Uint8Array>()
 

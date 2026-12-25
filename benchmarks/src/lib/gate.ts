@@ -1,8 +1,8 @@
 import { type SpawnSyncReturns, spawnSync } from 'node:child_process'
 import { extractText, getDocumentProxy, getResolvedPDFJS } from 'unpdf'
-import type { LibraryId } from '../adapters/Types/adapter.ts'
-import type { GateCheck, GateResult } from '../measure/Types/result.ts'
-import type { Scenario } from '../scenarios/Types/scenario.ts'
+import type { LibraryId } from '../adapters/Types/adapter.types.ts'
+import type { GateCheck, GateResult } from '../measure/Types/result.types.ts'
+import type { Scenario } from '../scenarios/Types/scenario.types.ts'
 
 const standard14 =
     /\/BaseFont\s*\/(?:[A-Z]{6}\+)?(?:Helvetica|Times|Courier|Symbol|ZapfDingbats)\b/g

@@ -14,7 +14,7 @@ import {
 import { readXmlInvoice } from '../../../../invoice/read-xml-invoice.ts'
 import { compareInvoice } from '../../../../react/Components/InvoiceView/invoice-comparison.ts'
 import { invoicePageText } from '../../../../react/Components/InvoiceView/invoice-page-text.ts'
-import type { InvoiceComparison } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.ts'
+import type { InvoiceComparison } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.types.ts'
 import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 import { openPdf } from '../../../../viewer/core.ts'
 import { fixture } from '../../../fixtures.ts'

@@ -1,4 +1,4 @@
-import type { RunRecord } from '../measure/Types/result.ts'
+import type { RunRecord } from '../measure/Types/result.types.ts'
 
 // Results read back from JSON hold `null` where a number was NaN.
 export const known = (value: number | null | undefined): value is number =>

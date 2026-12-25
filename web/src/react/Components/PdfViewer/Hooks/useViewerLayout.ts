@@ -4,7 +4,7 @@ import {
     retireDocument,
     type InternalViewerDocument,
 } from '../../../../viewer/document.ts'
-import type { ViewerDocumentState } from '../Types/viewer.ts'
+import type { ViewerDocumentState } from '../Types/viewer.types.ts'
 import { opening, pageSizes } from './useViewerFile.ts'
 
 export type ViewerLayoutSource = Extract<

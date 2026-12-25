@@ -7,7 +7,7 @@ import {
     libraryIds,
     unsupportedReason,
 } from '../../adapters/index.ts'
-import type { LibraryId } from '../../adapters/Types/adapter.ts'
+import type { LibraryId } from '../../adapters/Types/adapter.types.ts'
 import { loadAssets } from '../../lib/assets.ts'
 import { runGate } from '../../lib/gate.ts'
 import { batchScenario } from '../../lib/invoice-batch.ts'
@@ -15,7 +15,7 @@ import { isMassPoint } from '../../lib/results.ts'
 import { runJobPoint } from '../../orchestrate/job-point.ts'
 import { childScripts } from '../../orchestrate/paths.ts'
 import { documentScenarioIds, scenarios } from '../../scenarios/index.ts'
-import type { DocumentScenarioId } from '../../scenarios/Types/scenario.ts'
+import type { DocumentScenarioId } from '../../scenarios/Types/scenario.types.ts'
 
 /** Why a case cannot run here; reported as a skip, never as a pass. */
 const skipReason = (

@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo } from 'react'
-import type { PdfViewerAppearance } from '../Types/viewer.ts'
+import type { PdfViewerAppearance } from '../Types/viewer.types.ts'
 
 export const PdfViewerContext =
     /*#__PURE__*/ createContext<PdfViewerAppearance>({})

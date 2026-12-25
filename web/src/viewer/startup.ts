@@ -2,7 +2,7 @@
 // for PDFs. The documents and `preloadPdfViewer()` share this state, so a
 // route can start both before the code of the viewer has arrived.
 import { assetUrl } from '../engine/asset-base.ts'
-import type { ViewerWorker } from './Types/protocol.ts'
+import type { ViewerWorker } from './Types/protocol.types.ts'
 
 declare const Worker: new (
     url: URL,

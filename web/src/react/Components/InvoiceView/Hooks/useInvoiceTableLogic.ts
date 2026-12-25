@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { InvoiceTableLogicResult } from '../Types/invoice-view.ts'
+import type { InvoiceTableLogicResult } from '../Types/invoice-view.types.ts'
 
 interface TableFrame {
     readonly scrollWidth: number

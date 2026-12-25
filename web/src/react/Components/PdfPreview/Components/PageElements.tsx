@@ -7,8 +7,8 @@ import {
 } from 'react'
 import type { PdfPageBox } from '../../../../viewer/core.ts'
 import { usePageElements } from '../Hooks/usePageElements.ts'
-import type { PdfPreviewElement } from '../Types/live-preview.ts'
-import type { ViewerPageOverlayProps } from '../../PdfViewer/Types/viewer.ts'
+import type { PdfPreviewElement } from '../Types/live-preview.types.ts'
+import type { ViewerPageOverlayProps } from '../../PdfViewer/Types/viewer.types.ts'
 
 /** Receives the chosen element; without it, elements are not interactive. */
 export const ElementContext = /* @__PURE__ */ createContext<

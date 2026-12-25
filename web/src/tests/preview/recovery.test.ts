@@ -3,7 +3,10 @@ import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test'
 import { createEngine, document, page, text, type Engine } from '../../index.ts'
 import { PreviewCache } from '../../preview/cache.ts'
 import { PreviewSession } from '../../preview/session.ts'
-import type { Picture, PreviewPage } from '../../preview/Types/draw-list.ts'
+import type {
+    Picture,
+    PreviewPage,
+} from '../../preview/Types/draw-list.types.ts'
 import { fixture } from '../fixtures.ts'
 import { canvas, installFakeCanvas } from './fake-canvas.ts'
 import { pages, paint, remoteRender, start } from './live-session.ts'

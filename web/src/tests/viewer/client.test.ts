@@ -19,8 +19,8 @@ import type {
     ViewerLayoutInput,
     ViewerRequest,
     ViewerResponse,
-} from '../../viewer/Types/protocol.ts'
-import type { PdfViewerDocument } from '../../viewer/Types/viewer.ts'
+} from '../../viewer/Types/protocol.types.ts'
+import type { PdfViewerDocument } from '../../viewer/Types/viewer.types.ts'
 import { xmlInvoiceLayout } from '../../viewer/xml-invoice-layout.ts'
 import { fixture } from '../fixtures.ts'
 

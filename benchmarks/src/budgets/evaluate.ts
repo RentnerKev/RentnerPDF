@@ -1,6 +1,6 @@
 import { formatBytes, formatMs } from '../lib/format.ts'
 import { percentile } from '../lib/stats.ts'
-import type { Acceptance } from './Types/acceptance.ts'
+import type { Acceptance } from './Types/acceptance.types.ts'
 import type {
     Budget,
     BudgetFile,
@@ -8,7 +8,7 @@ import type {
     BudgetPlatform,
     BudgetTier,
     PlatformLimit,
-} from './Types/budget.ts'
+} from './Types/budget.types.ts'
 
 /** A budget's tier; budgets without one run in the full run only. */
 const tierOf = (budget: Pick<Budget, 'tier'>): BudgetTier =>

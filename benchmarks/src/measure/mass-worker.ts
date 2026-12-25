@@ -4,7 +4,7 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import { batchScenario, looksLikePdf } from '../lib/invoice-batch.ts'
 import { setupRenderer } from './setup.ts'
-import type { MassWorkerData, MassWorkerMessage } from './Types/job.ts'
+import type { MassWorkerData, MassWorkerMessage } from './Types/job.types.ts'
 
 const port = parentPort
 if (port === null) throw new Error('mass-worker.ts runs as a worker thread')

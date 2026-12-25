@@ -3,8 +3,8 @@ import {
     reportStrings,
     textReport,
 } from '../lib/text-report.ts'
-import type { ReportData } from './Types/report.ts'
-import type { ReportScenario } from './Types/scenario.ts'
+import type { ReportData } from './Types/report.types.ts'
+import type { ReportScenario } from './Types/scenario.types.ts'
 
 // S11: the S3 report at 50 times its length. 1,250 chapters of about three
 // and a half pages, each starting on a new page, end at 5,000 pages in every

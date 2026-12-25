@@ -3,7 +3,7 @@
 import { renderPageView } from '../viewer/document.ts'
 import type { InternalViewerDocument } from '../viewer/document.ts'
 import { browser } from './surface.ts'
-import type { PdfPicture, PreviewPage } from './Types/draw-list.ts'
+import type { PdfPicture, PreviewPage } from './Types/draw-list.types.ts'
 
 /** A little less than the PDF viewer draws at most. */
 const MAX_PIXELS = 16e6

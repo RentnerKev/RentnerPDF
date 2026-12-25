@@ -4,7 +4,7 @@
 // every `object-fit` mode and keyword positions, PNG alpha over a colored
 // box, the first frame of a GIF and a WebP.
 import { Document, Image, Page, Svg, Text, View } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 import { corpusImage } from '../images.ts'
 
 const fits = [

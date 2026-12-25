@@ -1,7 +1,7 @@
 import { NodeCompiler } from '@myriaddreamin/typst-ts-node-compiler'
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { extractText, getDocumentProxy, getResolvedPDFJS } from 'unpdf'
-import type { Renderer } from '../../adapters/Types/adapter.ts'
+import type { Renderer } from '../../adapters/Types/adapter.types.ts'
 import { typstAdapter } from '../../adapters/typst.ts'
 import { loadArabicFont, loadAssets } from '../../lib/assets.ts'
 import { runGate } from '../../lib/gate.ts'

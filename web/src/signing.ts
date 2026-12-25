@@ -1,12 +1,12 @@
 import { Certificate } from 'pkijs'
 import { fieldName, loadUnsigned, checkRevision } from './signing/revision.ts'
 import { verifyTimestamp } from './signing/timestamp.ts'
-import type { PdfSigningOptions } from './signing/Types/signing.ts'
+import type { PdfSigningOptions } from './signing/Types/signing.types.ts'
 export type {
     PdfDigestSigner,
     PdfTimestampAuthority,
     PdfSigningOptions,
-} from './signing/Types/signing.ts'
+} from './signing/Types/signing.types.ts'
 
 /**
  * Append one invisible PAdES B-B or B-T approval signature to fresh, unencrypted

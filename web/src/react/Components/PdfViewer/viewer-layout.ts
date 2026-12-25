@@ -6,7 +6,7 @@ import type {
     ViewerPageLayout,
     ViewerPagePlacement,
     ViewerRotation,
-} from './Types/viewer.ts'
+} from './Types/viewer.types.ts'
 
 export const pageInset = 20
 const pageGap = pageInset

@@ -5,8 +5,8 @@ import {
     missingWasmBuildMessage,
 } from '../lib/local-build.ts'
 import { scenarioIds } from '../scenarios/index.ts'
-import type { ScenarioId } from '../scenarios/Types/scenario.ts'
-import type { Library, LibraryId } from './Types/adapter.ts'
+import type { ScenarioId } from '../scenarios/Types/scenario.types.ts'
+import type { Library, LibraryId } from './Types/adapter.types.ts'
 
 /**
  * S14 compares RentnerPDF's authoring paths on S2, S4 and S12; the React

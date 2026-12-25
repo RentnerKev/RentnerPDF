@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import type { Assets, FontFile } from '../adapters/Types/adapter.ts'
-import type { ScenarioId } from '../scenarios/Types/scenario.ts'
+import type { Assets, FontFile } from '../adapters/Types/adapter.types.ts'
+import type { ScenarioId } from '../scenarios/Types/scenario.types.ts'
 import { encodeRgbPng } from './png.ts'
 
 // Roboto (Apache-2.0) ships as TTF files inside pdfmake; every library reads these same files.

@@ -3,12 +3,12 @@ import {
     readXmlInvoiceFrom,
     readXmlInvoiceWith,
 } from '../invoice/read-xml-invoice.ts'
-import type { XmlInvoiceReading } from '../invoice/Types/xml-invoice.ts'
+import type { XmlInvoiceReading } from '../invoice/Types/xml-invoice.types.ts'
 import type {
     XmlInvoiceEngine,
     XmlInvoiceJsonReader,
-} from '../invoice/Types/xml-invoice-reader.ts'
-import type { XmlInvoiceValidation } from '../invoice/Types/xml-invoice-validation.ts'
+} from '../invoice/Types/xml-invoice-reader.types.ts'
+import type { XmlInvoiceValidation } from '../invoice/Types/xml-invoice-validation.types.ts'
 import {
     invoiceWasmEngine,
     readWithin,

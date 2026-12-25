@@ -1,4 +1,7 @@
-import type { PdfViewerLanguage, ViewerText } from './Types/viewer-language.ts'
+import type {
+    PdfViewerLanguage,
+    ViewerText,
+} from './Types/viewer-language.types.ts'
 
 /**
  * The texts of a viewer in its language. Every call brings the English text

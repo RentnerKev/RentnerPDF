@@ -25,15 +25,19 @@ import type {
     Backend,
     BackendProgress,
     EncodedDocument,
-} from './Types/backend.ts'
-import type { Engine, EngineOptions, RenderInput } from './Types/engine.ts'
-import type { SourceLocator } from './Types/errors.ts'
+} from './Types/backend.types.ts'
+import type {
+    Engine,
+    EngineOptions,
+    RenderInput,
+} from './Types/engine.types.ts'
+import type { SourceLocator } from './Types/errors.types.ts'
 import type {
     BatchOptions,
     PreviewOptions,
     RenderOptions,
     RenderProgress,
-} from './Types/render-options.ts'
+} from './Types/render-options.types.ts'
 
 const rethrow = (error: unknown, locate?: SourceLocator): never => {
     throw toRentnerPdfError(error, locate)

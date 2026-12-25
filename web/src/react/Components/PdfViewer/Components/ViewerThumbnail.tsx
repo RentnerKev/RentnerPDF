@@ -2,7 +2,7 @@
 import type { CSSProperties, ReactElement } from 'react'
 import type { PdfPageSize, PdfViewerDocument } from '../../../../viewer/core.ts'
 import { useViewerThumbnail } from '../Hooks/useViewerThumbnail.ts'
-import type { ViewerRotation } from '../Types/viewer.ts'
+import type { ViewerRotation } from '../Types/viewer.types.ts'
 import { thumbnailRowHeight } from '../viewer-layout.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
 

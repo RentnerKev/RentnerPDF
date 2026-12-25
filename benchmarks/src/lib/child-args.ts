@@ -1,7 +1,7 @@
 import { isLibraryId } from '../adapters/index.ts'
-import type { LibraryId } from '../adapters/Types/adapter.ts'
+import type { LibraryId } from '../adapters/Types/adapter.types.ts'
 import { isDocumentScenarioId } from '../scenarios/index.ts'
-import type { DocumentScenarioId } from '../scenarios/Types/scenario.ts'
+import type { DocumentScenarioId } from '../scenarios/Types/scenario.types.ts'
 
 type ChildMode = 'warm' | 'once'
 

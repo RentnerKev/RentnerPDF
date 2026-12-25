@@ -1,14 +1,17 @@
 import type {
     PageRotation,
     PageSelection,
-} from '../../../engine/Types/page-export.ts'
+} from '../../../engine/Types/page-export.types.ts'
 import type {
     PageArrangement,
     PickedFile,
     ViewerExportParts,
     ViewerFile,
-} from './Types/viewer.ts'
-import type { ViewerMessage, ViewerText } from './Types/viewer-language.ts'
+} from './Types/viewer.types.ts'
+import type {
+    ViewerMessage,
+    ViewerText,
+} from './Types/viewer-language.types.ts'
 import { rotateViewerPage } from './viewer-layout.ts'
 
 /** The pages in their original order, with none selected. */

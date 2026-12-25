@@ -17,7 +17,7 @@ import {
     wasmFiles,
 } from '../package-targets.ts'
 import { compileCss } from './tailwind.ts'
-import type { PlaygroundBuildOptions } from './Types/playground.ts'
+import type { PlaygroundBuildOptions } from './Types/playground.types.ts'
 
 // Builds the playground into one static directory:
 //

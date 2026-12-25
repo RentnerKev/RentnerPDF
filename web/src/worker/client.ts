@@ -25,22 +25,25 @@ import {
 import { localPreview } from '../engine/preview.ts'
 import { progressReporter, withProgressEnd } from '../engine/progress.ts'
 import { toRenderResult } from '../engine/render-result.ts'
-import type { RenderInput } from '../engine/Types/engine.ts'
-import type { InvoiceFile } from '../engine/Types/invoice-file.ts'
-import type { SourceLocator } from '../engine/Types/errors.ts'
-import type { RenderOptions } from '../engine/Types/render-options.ts'
-import type { PdfBytes, RenderResult } from '../engine/Types/render-result.ts'
+import type { RenderInput } from '../engine/Types/engine.types.ts'
+import type { InvoiceFile } from '../engine/Types/invoice-file.types.ts'
+import type { SourceLocator } from '../engine/Types/errors.types.ts'
+import type { RenderOptions } from '../engine/Types/render-options.types.ts'
+import type {
+    PdfBytes,
+    RenderResult,
+} from '../engine/Types/render-result.types.ts'
 import { connectWorker } from './connection.ts'
 import type {
     WorkerConnection,
     WorkerRequestFactory,
-} from './Types/connection.ts'
-import type { WorkerReply } from './Types/protocol.ts'
+} from './Types/connection.types.ts'
+import type { WorkerReply } from './Types/protocol.types.ts'
 import type {
     RenderWorkerPort,
     WorkerEngine,
     WorkerEngineOptions,
-} from './Types/worker-engine.ts'
+} from './Types/worker-engine.types.ts'
 
 const unexpected = (reply: WorkerReply): TypeError =>
     new TypeError(`unexpected answer from the render worker: ${reply.type}`)

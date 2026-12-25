@@ -8,7 +8,7 @@ import {
     renderPageView,
     type InternalViewerDocument,
 } from '../../../../viewer/document.ts'
-import type { PdfViewerPageProps } from '../Types/viewer.ts'
+import type { PdfViewerPageProps } from '../Types/viewer.types.ts'
 
 export interface BrowserCanvas {
     width: number

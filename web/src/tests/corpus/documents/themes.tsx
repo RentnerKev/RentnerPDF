@@ -5,7 +5,7 @@
 // `.rentner-pdf` scope and `@media print` instead of the app's dark `:root`
 // values, and Tailwind's and RentnerPDF's built-in tokens.
 import { Document, Page, Text, View } from '../../../index.ts'
-import type { PdfElement } from '../../../jsx/Types/element.ts'
+import type { PdfElement } from '../../../jsx/Types/element.types.ts'
 
 const items = [
     ['Konzeption', '1', '1.200,00 €'],

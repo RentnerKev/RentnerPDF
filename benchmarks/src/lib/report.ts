@@ -2,14 +2,14 @@ import type {
     BenchmarkResults,
     LibraryInfo,
     RunRecord,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import {
     isDocumentScenarioId,
     scenarioIds,
     scenarios,
 } from '../scenarios/index.ts'
 import { loadScenarios } from '../scenarios/load.ts'
-import type { Scenario } from '../scenarios/Types/scenario.ts'
+import type { Scenario } from '../scenarios/Types/scenario.types.ts'
 import { formatBytes, formatMs, gateLabel, table } from './format.ts'
 import { backendSection } from './report-backends.ts'
 import { loadSection, referenceBatchComparison } from './report-load.ts'

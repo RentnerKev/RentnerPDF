@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { LibraryId } from '../adapters/Types/adapter.ts'
+import type { LibraryId } from '../adapters/Types/adapter.types.ts'
 import { childArgv } from '../lib/child-args.ts'
 import { runChild } from '../lib/child-process.ts'
 import { runGate } from '../lib/gate.ts'
@@ -11,9 +11,9 @@ import type {
     RunRecord,
     Runtime,
     TimeSummary,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import { scenarios } from '../scenarios/index.ts'
-import type { DocumentScenarioId } from '../scenarios/Types/scenario.ts'
+import type { DocumentScenarioId } from '../scenarios/Types/scenario.types.ts'
 import {
     childScripts,
     childTimeoutMs,

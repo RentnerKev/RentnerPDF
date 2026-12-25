@@ -1,4 +1,4 @@
-import type { MassPoint } from '../measure/Types/result.ts'
+import type { MassPoint } from '../measure/Types/result.types.ts'
 import { formatMs, formatRatio, known } from './format.ts'
 
 // The S8 e-invoice batches next to the plain batches of the same run, for

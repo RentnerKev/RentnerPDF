@@ -3,7 +3,7 @@ import type {
     PairRound,
     RunRecord,
     Runtime,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import { isRecord } from './record.ts'
 import { percentile } from './stats.ts'
 

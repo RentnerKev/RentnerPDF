@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PdfViewerProps } from '../Types/viewer.ts'
+import type { PdfViewerProps } from '../Types/viewer.types.ts'
 import { normalizeViewerScale, viewerFitLimit } from '../viewer-layout.ts'
 
 /** The chosen zoom: the app's `scale`, or the viewer's own without one. */

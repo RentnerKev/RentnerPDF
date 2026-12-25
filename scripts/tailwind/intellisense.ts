@@ -23,7 +23,7 @@ import { runScenario } from './intellisense/run.ts'
 import type {
     ScenarioProject,
     ScenarioReport,
-} from './intellisense/Types/intellisense.ts'
+} from './intellisense/Types/intellisense.types.ts'
 
 const fixture = fileURLToPath(
     new URL('../../tests/e2e/fixtures/tanstack-start/', import.meta.url),

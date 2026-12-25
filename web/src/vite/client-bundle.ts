@@ -9,7 +9,7 @@ import type {
     ModuleInfoLike,
     OutputBundleLike,
     RenderedModuleLike,
-} from './Types/plugin.ts'
+} from './Types/plugin.types.ts'
 
 /**
  * The package modules that load the engine: the backend selection behind

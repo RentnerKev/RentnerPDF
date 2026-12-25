@@ -5,7 +5,7 @@
 // context nor async components).
 import { createElement, Fragment as ReactFragment, type ReactNode } from 'react'
 import { hostName } from '../../components/host.ts'
-import type { HostName } from '../../components/Types/host.ts'
+import type { HostName } from '../../components/Types/host.types.ts'
 import { TocEntry, type TocEntryProps } from '../../index.ts'
 import { pageVariantNames } from '../../ir/page-variants.ts'
 import { Fragment, isElement } from '../../jsx/element.ts'

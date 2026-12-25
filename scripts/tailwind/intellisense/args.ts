@@ -1,7 +1,7 @@
 import type {
     IntellisenseMode,
     IntellisenseOptions,
-} from './Types/intellisense.ts'
+} from './Types/intellisense.types.ts'
 
 const modes: ReadonlySet<string> = new Set(['bun', 'tanstack', 'all'])
 

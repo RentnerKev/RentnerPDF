@@ -1,6 +1,9 @@
 // Finds what a click on a page means and names it for screen readers.
-import type { PdfPageBox, PdfPageContent } from '../viewer/Types/viewer.ts'
-import type { PageElement } from './Types/draw-list.ts'
+import type {
+    PdfPageBox,
+    PdfPageContent,
+} from '../viewer/Types/viewer.types.ts'
+import type { PageElement } from './Types/draw-list.types.ts'
 
 const MAX_LABEL = 80
 

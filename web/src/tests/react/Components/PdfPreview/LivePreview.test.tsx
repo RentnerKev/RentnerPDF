@@ -10,7 +10,7 @@ import {
     type DocumentInput,
     type Engine,
 } from '../../../../index.ts'
-import type { PreviewRender } from '../../../../preview/Types/session.ts'
+import type { PreviewRender } from '../../../../preview/Types/session.types.ts'
 import {
     PdfPreview,
     type PdfLivePreviewProps,

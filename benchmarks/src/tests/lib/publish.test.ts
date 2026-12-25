@@ -30,8 +30,8 @@ import type {
     BenchmarkResults,
     PairRound,
     RunRecord,
-} from '../../measure/Types/result.ts'
-import type { ScenarioId } from '../../scenarios/Types/scenario.ts'
+} from '../../measure/Types/result.types.ts'
+import type { ScenarioId } from '../../scenarios/Types/scenario.types.ts'
 
 const repository = 'https://github.com/RentnerKev/RentnerPDF'
 const options = {

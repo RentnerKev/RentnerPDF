@@ -1,7 +1,7 @@
 import { type FSWatcher, watch } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { WatchOptions } from './Types/playground.ts'
+import type { WatchOptions } from './Types/playground.types.ts'
 
 // `bun run playground:dev` rebuilds the playground when its sources change:
 // the app and examples (web/playground), the package it bundles (web/src)

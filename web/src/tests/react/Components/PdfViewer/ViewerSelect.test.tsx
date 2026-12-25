@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { expect, test } from 'bun:test'
 import * as React from 'react'
-import type { PdfViewerToolbarSelectProps } from '../../../../react/Components/PdfViewer/Types/viewer.ts'
+import type { PdfViewerToolbarSelectProps } from '../../../../react/Components/PdfViewer/Types/viewer.types.ts'
 import { ViewerSelect } from '../../../../react/Components/PdfViewer/Components/ViewerSelect.tsx'
 import { viewerParts } from '../../../../react/Components/PdfViewer/viewer-styles.ts'
 import {

@@ -5,7 +5,7 @@ import type {
     ConcurrencyJob,
     MassJob,
     ServerJob,
-} from '../measure/Types/job.ts'
+} from '../measure/Types/job.types.ts'
 
 // Load children receive their job as one JSON argument (`--job <json>`)
 // and print `RESULT <json>` (or `READY <port>` for the S13 server).

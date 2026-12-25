@@ -3,7 +3,7 @@ import type {
     Theme,
     ThemeFromCssOptions,
     ThemeStylesheet,
-} from './Types/theme.ts'
+} from './Types/theme.types.ts'
 import { themeWarningList } from './warnings.ts'
 
 /**

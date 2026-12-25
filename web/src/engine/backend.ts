@@ -7,7 +7,11 @@ import {
 import { createNativeBackend } from './backends/native.ts'
 import { createWasmBackend } from './backends/wasm.ts'
 import { errorMessage } from './errors.ts'
-import type { Backend, BackendChoice, BackendOptions } from './Types/backend.ts'
+import type {
+    Backend,
+    BackendChoice,
+    BackendOptions,
+} from './Types/backend.types.ts'
 
 /** How the bindings are loaded; tests replace them. */
 export interface BackendLoaders {

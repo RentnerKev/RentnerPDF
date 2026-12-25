@@ -1,8 +1,8 @@
 // Validation of the `createEngine` options the bindings take as numbers:
 // threads, cache sizes and resource limits (D-11, D-14). Invalid values
 // throw before an engine is created.
-import type { EngineOptions } from './Types/engine.ts'
-import type { Limits } from './Types/limits.ts'
+import type { EngineOptions } from './Types/engine.types.ts'
+import type { Limits } from './Types/limits.types.ts'
 
 const MAX_CACHE_SIZE = 2 ** 32 - 1
 

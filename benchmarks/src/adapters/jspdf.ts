@@ -1,8 +1,8 @@
 import { jsPDF } from 'jspdf'
 import { reportPageLabel } from '../lib/text-report.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
-import type { ImagesScenario } from '../scenarios/Types/scenario.ts'
-import type { Adapter, Assets } from './Types/adapter.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
+import type { ImagesScenario } from '../scenarios/Types/scenario.types.ts'
+import type { Adapter, Assets } from './Types/adapter.types.ts'
 
 const muted = '#6b7280'
 const top = { baseline: 'top' } as const

@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createWasmBackend } from '../../engine/backends/wasm.ts'
 import { encodeDocument } from '../../engine/encode.ts'
-import type { BackendOptions } from '../../engine/Types/backend.ts'
+import type { BackendOptions } from '../../engine/Types/backend.types.ts'
 import { image, text } from '../../index.ts'
 import { loadWasmBinding } from '../../wasm/loader.ts'
 import { fixture, notoSans } from '../fixtures.ts'

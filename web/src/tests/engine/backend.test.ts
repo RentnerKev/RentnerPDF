@@ -1,7 +1,7 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { type BackendLoaders, loadBackend } from '../../engine/backend.ts'
 import { encodeDocument } from '../../engine/encode.ts'
-import type { BackendChoice } from '../../engine/Types/backend.ts'
+import type { BackendChoice } from '../../engine/Types/backend.types.ts'
 import { createEngine } from '../../index.ts'
 import { nativeBinding } from '../../native/loader.ts'
 import { loadWasmBinding } from '../../wasm/loader.ts'

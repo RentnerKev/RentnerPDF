@@ -3,11 +3,11 @@ import { sha256Hex } from './sha256.ts'
 import type {
     XmlInvoiceReport,
     XmlInvoiceReportOptions,
-} from './Types/xml-invoice-report.ts'
+} from './Types/xml-invoice-report.types.ts'
 import type {
     XmlInvoiceRuleSet,
     XmlInvoiceValidation,
-} from './Types/xml-invoice-validation.ts'
+} from './Types/xml-invoice-validation.types.ts'
 
 /**
  * What a validation is and is not. The viewer shows the same sentences

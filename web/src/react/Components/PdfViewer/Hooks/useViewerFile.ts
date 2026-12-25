@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { expectPdf, openViewerSource } from '../../../../viewer/client.ts'
 import type { PdfPageSize, PdfViewerDocument } from '../../../../viewer/core.ts'
-import type { PdfViewerProps, ViewerDocumentState } from '../Types/viewer.ts'
+import type {
+    PdfViewerProps,
+    ViewerDocumentState,
+} from '../Types/viewer.types.ts'
 
 export type ViewerFileSource = Exclude<
     PdfViewerProps['source'],

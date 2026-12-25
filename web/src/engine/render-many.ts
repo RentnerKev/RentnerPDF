@@ -2,13 +2,13 @@
 // results in input order.
 import { throwIfAborted } from './abort.ts'
 import type { EngineLifecycle } from './lifecycle.ts'
-import type { RenderInput } from './Types/engine.ts'
+import type { RenderInput } from './Types/engine.types.ts'
 import type {
     BatchOptions,
     BatchResult,
     RenderProgress,
-} from './Types/render-options.ts'
-import type { RenderResult } from './Types/render-result.ts'
+} from './Types/render-options.types.ts'
+import type { RenderResult } from './Types/render-result.types.ts'
 
 type BatchRender = (
     input: RenderInput,

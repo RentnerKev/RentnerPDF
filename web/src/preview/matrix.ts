@@ -1,5 +1,5 @@
-import type { MatrixInit } from './Types/canvas.ts'
-import type { Matrix } from './Types/draw-list.ts'
+import type { MatrixInit } from './Types/canvas.types.ts'
+import type { Matrix } from './Types/draw-list.types.ts'
 
 export const identity: Matrix = [1, 0, 0, 1, 0, 0]
 

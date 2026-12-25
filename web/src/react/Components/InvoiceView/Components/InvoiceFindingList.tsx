@@ -4,7 +4,7 @@ import type { ViewerPart } from '../../PdfViewer/viewer-styles.ts'
 import type {
     InvoiceFindingGroup,
     InvoiceValidationLogicResult,
-} from '../Types/invoice-validation.ts'
+} from '../Types/invoice-validation.types.ts'
 
 /**
  * The findings of one severity under a summary that opens and closes them.

@@ -1,7 +1,7 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { latencySummary } from '../lib/stats.ts'
 import { cpuMsSince, maxRssBytes } from './setup.ts'
-import type { LatencySummary, ServerMeasurement } from './Types/result.ts'
+import type { LatencySummary, ServerMeasurement } from './Types/result.types.ts'
 
 /** The interval of the drift probe's timer chain, in ms. */
 const tickMs = 1

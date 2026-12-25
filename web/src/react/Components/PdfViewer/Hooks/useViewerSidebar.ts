@@ -3,7 +3,7 @@ import type {
     PdfOutlineItem,
     PdfViewerDocument,
 } from '../../../../viewer/core.ts'
-import type { PdfViewerSidebarTab } from '../Types/viewer.ts'
+import type { PdfViewerSidebarTab } from '../Types/viewer.types.ts'
 import { useThumbnailList } from './useThumbnailList.ts'
 
 export function useViewerSidebar(

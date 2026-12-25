@@ -1,4 +1,4 @@
-import type { PdfAnnotation } from './Types/viewer.ts'
+import type { PdfAnnotation } from './Types/viewer.types.ts'
 
 const words = (...values: number[]) => new Uint32Array(values)
 

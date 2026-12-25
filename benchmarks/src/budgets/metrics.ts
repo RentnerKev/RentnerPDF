@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { isLibraryId } from '../adapters/index.ts'
-import type { LibraryId } from '../adapters/Types/adapter.ts'
+import type { LibraryId } from '../adapters/Types/adapter.types.ts'
 import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
 import { isRecord } from '../lib/record.ts'
 import { referenceMassPoint } from '../lib/results.ts'
@@ -9,9 +9,9 @@ import type {
     BenchmarkResults,
     RunRecord,
     Runtime,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import { isScenarioId } from '../scenarios/index.ts'
-import type { ScenarioId } from '../scenarios/Types/scenario.ts'
+import type { ScenarioId } from '../scenarios/Types/scenario.types.ts'
 import type {
     BinaryMetric,
     Budget,
@@ -21,7 +21,7 @@ import type {
     PlatformLimit,
     RecordField,
     RecordMetric,
-} from './Types/budget.ts'
+} from './Types/budget.types.ts'
 import { needsFirstLimit } from './evaluate.ts'
 
 const isNumber = (value: unknown): value is number =>

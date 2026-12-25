@@ -4,7 +4,7 @@ import { safeFileName } from '../PdfViewer/viewer-files.ts'
 import type {
     InvoiceAttachmentFile,
     InvoiceSavedFile,
-} from './Types/invoice-attachment.ts'
+} from './Types/invoice-attachment.types.ts'
 
 /**
  * The MIME types that EN 16931 allows for an attachment (BR-CL-24), as the

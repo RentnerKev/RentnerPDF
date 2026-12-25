@@ -2,15 +2,18 @@
 // renders through the signal, and the kept PDF on failure.
 import { describe, expect, test } from 'bun:test'
 import { RentnerPdfError } from '../../engine/errors.ts'
-import type { RenderOptions } from '../../engine/Types/render-options.ts'
-import type { RenderResult } from '../../engine/Types/render-result.ts'
+import type { RenderOptions } from '../../engine/Types/render-options.types.ts'
+import type { RenderResult } from '../../engine/Types/render-result.types.ts'
 import { document, page, text } from '../../ir/factories.ts'
 import {
     debounceDelay,
     initialPdfState,
     schedulePdfRender,
 } from '../../react/pdf-render.ts'
-import type { PdfRenderer, UsePdfState } from '../../react/Types/preview.ts'
+import type {
+    PdfRenderer,
+    UsePdfState,
+} from '../../react/Types/preview.types.ts'
 
 const doc = (label: string) => document({}, [page({}, [text(label)])])
 

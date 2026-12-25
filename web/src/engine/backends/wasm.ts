@@ -14,7 +14,7 @@ import type {
     BackendOptions,
     BackendProgress,
     EncodedDocument,
-} from '../Types/backend.ts'
+} from '../Types/backend.types.ts'
 
 /** A same-IR override from before the typed value boundary. */
 interface LegacyBinding {

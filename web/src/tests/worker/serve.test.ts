@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { engineError } from '../../engine/errors.ts'
 import { WORKER_PROTOCOL } from '../../worker/protocol.ts'
 import { serveWorker } from '../../worker/serve.ts'
-import type { WorkerEngineInit } from '../../worker/Types/protocol.ts'
+import type { WorkerEngineInit } from '../../worker/Types/protocol.types.ts'
 import { emptyLog, fakeBackend } from './fakes.ts'
 
 const channels: MessageChannel[] = []

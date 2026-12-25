@@ -4,7 +4,7 @@ import { viewerCss } from '../viewer-styles.ts'
 import { usePdfViewerLogic } from '../Hooks/usePdfViewerLogic.ts'
 import { emptyAnnotations } from '../Hooks/useViewerAnnotations.ts'
 import { emptyMatches } from '../Hooks/useViewerSearch.ts'
-import type { ViewerShellProps } from '../Types/viewer.ts'
+import type { ViewerShellProps } from '../Types/viewer.types.ts'
 import { PdfViewerPage } from './PdfViewerPage.tsx'
 import { ViewerOpening } from './ViewerOpening.tsx'
 

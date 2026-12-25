@@ -19,7 +19,7 @@ import {
 import type {
     ViewerRequest,
     ViewerResponse,
-} from '../../viewer/Types/protocol.ts'
+} from '../../viewer/Types/protocol.types.ts'
 import { corpusFonts } from '../corpus/theme.ts'
 import { fixture } from '../fixtures.ts'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'

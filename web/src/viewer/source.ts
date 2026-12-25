@@ -4,13 +4,13 @@ import { encodeDocument } from '../engine/encode.ts'
 import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import { fontList } from '../engine/fonts.ts'
 import { prepareInput } from '../engine/prepare.ts'
-import type { DocumentInput } from '../ir/Types/input.ts'
-import type { ViewerInput } from './Types/protocol.ts'
+import type { DocumentInput } from '../ir/Types/input.types.ts'
+import type { ViewerInput } from './Types/protocol.types.ts'
 import type {
     OpenPdfOptions,
     PdfInvoiceFile,
     PdfSource,
-} from './Types/viewer.ts'
+} from './Types/viewer.types.ts'
 import { headSize, maxPdfBytes } from './limits.ts'
 import { firstRange, takeResponse } from './preload.ts'
 import { contentRange, PdfRanges, version } from './ranges.ts'

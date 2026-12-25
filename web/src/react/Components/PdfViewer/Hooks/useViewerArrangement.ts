@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import type { PageArrangement } from '../Types/viewer.ts'
+import type { PageArrangement } from '../Types/viewer.types.ts'
 import { arrangePages } from '../viewer-arrangement.ts'
 
 /** The pages to export. They outlast the sidebar, but not their document. */

@@ -2,7 +2,7 @@
 // reader module that traps on demand stands in for the bundled one, so the
 // readers of the other test files stay as they are.
 import { readXmlInvoice } from '../../invoice/read-xml-invoice.ts'
-import type { XmlInvoiceEngine } from '../../invoice/Types/xml-invoice-reader.ts'
+import type { XmlInvoiceEngine } from '../../invoice/Types/xml-invoice-reader.types.ts'
 import { invoiceWasmEngine } from '../../invoice/wasm-invoice-reader.ts'
 import {
     readyXmlInvoiceEngine,

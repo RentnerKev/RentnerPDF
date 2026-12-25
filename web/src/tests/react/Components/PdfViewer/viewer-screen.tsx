@@ -10,7 +10,7 @@ import type {
     ViewerDocumentState,
     ViewerShellProps,
     ViewerTools,
-} from '../../../../react/Components/PdfViewer/Types/viewer.ts'
+} from '../../../../react/Components/PdfViewer/Types/viewer.types.ts'
 import { ViewerSearchBar } from '../../../../react/Components/PdfViewer/Components/ViewerSearchBar.tsx'
 import { ViewerShell } from '../../../../react/Components/PdfViewer/Components/ViewerShell.tsx'
 import { ViewerSidebar } from '../../../../react/Components/PdfViewer/Components/ViewerSidebar.tsx'

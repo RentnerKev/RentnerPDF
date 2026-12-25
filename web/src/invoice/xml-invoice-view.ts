@@ -2,10 +2,10 @@
 // builds the same view on the page and writes it in its worker.
 import { throwIfAborted } from '../engine/abort.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
-import type { PdfElement } from '../jsx/Types/element.ts'
+import type { PdfElement } from '../jsx/Types/element.types.ts'
 import { sha256Hex } from './sha256.ts'
-import type { XmlInvoiceRenderOptions } from './Types/render-xml-invoice.ts'
-import type { XmlInvoiceReading } from './Types/xml-invoice.ts'
+import type { XmlInvoiceRenderOptions } from './Types/render-xml-invoice.types.ts'
+import type { XmlInvoiceReading } from './Types/xml-invoice.types.ts'
 import { xmlInvoiceDocument } from './xml-invoice-document.ts'
 
 type Refused = Exclude<XmlInvoiceReading, { readonly status: 'ready' }>

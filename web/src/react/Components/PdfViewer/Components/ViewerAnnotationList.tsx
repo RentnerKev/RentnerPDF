@@ -10,7 +10,7 @@ import {
 import type {
     ViewerAnnotationListProps,
     ViewerPageNavigation,
-} from '../Types/viewer.ts'
+} from '../Types/viewer.types.ts'
 import type { ViewerAnnotations } from '../Hooks/useViewerAnnotations.ts'
 import type { ViewerAnnotation } from '../viewer-annotations.ts'
 import { targetValue } from '../viewer-commands.ts'

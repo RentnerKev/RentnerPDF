@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { memo, useEffect, type ReactElement } from 'react'
-import type { ViewerSearchBarProps } from '../Types/viewer.ts'
+import type { ViewerSearchBarProps } from '../Types/viewer.types.ts'
 import { isComposing, targetValue } from '../viewer-commands.ts'
 import { ViewerIcon } from './ViewerIcon.tsx'
 import { viewerButtons } from '../viewer-tooltip.tsx'

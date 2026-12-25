@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import type { Context } from '../../preview/Types/canvas.ts'
+import type { Context } from '../../preview/Types/canvas.types.ts'
 import { FakeCanvas } from '../preview/fake-canvas.ts'
 
 class HostDocument extends EventTarget {

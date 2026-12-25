@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { PdfViewerProps, ViewerPageNavigation } from '../Types/viewer.ts'
+import type {
+    PdfViewerProps,
+    ViewerPageNavigation,
+} from '../Types/viewer.types.ts'
 import { normalizeViewerPage } from '../viewer-layout.ts'
 
 /** How long an app may take to answer a report with the same page. */

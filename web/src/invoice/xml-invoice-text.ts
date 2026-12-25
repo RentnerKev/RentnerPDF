@@ -16,8 +16,8 @@ import type {
     XmlInvoiceQuantity,
     XmlInvoiceTax,
     XmlInvoiceValue,
-} from './Types/xml-invoice.ts'
-import type { XmlInvoiceText } from './Types/xml-invoice-view.ts'
+} from './Types/xml-invoice.types.ts'
+import type { XmlInvoiceText } from './Types/xml-invoice-view.types.ts'
 
 const decimalPattern = /^[+-]?\d+(?:\.\d+)?$/
 const datePattern = /^\d{4}-\d{2}-\d{2}$/

@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react'
-import type { CodeEditor } from '../../../../../lib/editor/Types/editor.ts'
-import type { CodeEditorLogicResult, EditorProps } from '../Types/editor.ts'
+import type { CodeEditor } from '../../../../../lib/editor/Types/editor.types.ts'
+import type {
+    CodeEditorLogicResult,
+    EditorProps,
+} from '../Types/editor.types.ts'
 
 /**
  * Mounts CodeMirror into `refs.container` once and keeps it in step with

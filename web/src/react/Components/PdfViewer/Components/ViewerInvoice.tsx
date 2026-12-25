@@ -7,8 +7,8 @@ import {
     type ViewerInvoiceState,
 } from '../Hooks/useViewerInvoice.ts'
 import { useViewerCover } from '../Hooks/useViewerCover.ts'
-import type { ViewerInvoiceProps } from '../Types/viewer.ts'
-import type { ViewerText } from '../Types/viewer-language.ts'
+import type { ViewerInvoiceProps } from '../Types/viewer.types.ts'
+import type { ViewerText } from '../Types/viewer-language.types.ts'
 import { thumbnailScroll } from './ViewerThumbnail.tsx'
 
 /**

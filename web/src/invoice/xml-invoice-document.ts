@@ -20,15 +20,15 @@ import {
 } from '../components/invoice-components.ts'
 import { InvoiceContext } from '../components/invoice-context.ts'
 import { jsx } from '../jsx-runtime.ts'
-import type { PdfElement } from '../jsx/Types/element.ts'
+import type { PdfElement } from '../jsx/Types/element.types.ts'
 import { invoiceLabels, type InvoiceLabels } from './labels.ts'
-import type { InvoiceRowsPresentation } from './Types/presentation.ts'
-import type { XmlInvoice } from './Types/xml-invoice.ts'
+import type { InvoiceRowsPresentation } from './Types/presentation.types.ts'
+import type { XmlInvoice } from './Types/xml-invoice.types.ts'
 import type {
     XmlInvoiceField,
     XmlInvoiceFieldGroup,
     XmlInvoiceSource,
-} from './Types/xml-invoice-view.ts'
+} from './Types/xml-invoice-view.types.ts'
 import { xmlInvoiceDetails } from './xml-invoice-details.ts'
 import { xmlInvoiceRows } from './xml-invoice-rows.ts'
 import { codeName, joined, xmlInvoiceText } from './xml-invoice-text.ts'

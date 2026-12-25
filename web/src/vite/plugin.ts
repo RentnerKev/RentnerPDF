@@ -12,7 +12,7 @@ import type {
     RentnerPdfViteOptions,
     RentnerPdfVitePlugin,
     ResolveContextLike,
-} from './Types/plugin.ts'
+} from './Types/plugin.types.ts'
 
 /** Entry points that read files; never part of a client bundle. */
 const serverEntries = new Set(['@rentnerkev/pdf/node', '@rentnerkev/pdf/ai'])

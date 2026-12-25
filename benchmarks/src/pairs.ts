@@ -12,7 +12,7 @@ import {
     withRounds,
 } from './lib/pair-rounds.ts'
 import { readBenchmarkResults } from './lib/results.ts'
-import type { PairRound, Runtime } from './measure/Types/result.ts'
+import type { PairRound, Runtime } from './measure/Types/result.types.ts'
 import { harnessRoot, resultsDir } from './orchestrate/paths.ts'
 
 const usage = `Usage: bun run pairs --baseline <directory> --results <directory> --scenario <s8|s13> [--rounds 8]

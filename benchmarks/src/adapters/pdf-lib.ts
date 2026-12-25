@@ -8,12 +8,12 @@ import {
 } from 'pdf-lib'
 import { reportPageLabel } from '../lib/text-report.ts'
 import { chartLayout } from '../scenarios/charts.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
 import type {
     ChartsScenario,
     ImagesScenario,
-} from '../scenarios/Types/scenario.ts'
-import type { Adapter, Assets } from './Types/adapter.ts'
+} from '../scenarios/Types/scenario.types.ts'
+import type { Adapter, Assets } from './Types/adapter.types.ts'
 
 const color = (hex: string) => {
     const value = Number.parseInt(hex.slice(1), 16)

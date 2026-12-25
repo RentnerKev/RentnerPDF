@@ -3,7 +3,7 @@ import {
     acceptanceLabel,
     acceptanceLine,
 } from '../../../benchmarks/src/budgets/acceptance.ts'
-import type { Acceptance } from '../../../benchmarks/src/budgets/Types/acceptance.ts'
+import type { Acceptance } from '../../../benchmarks/src/budgets/Types/acceptance.types.ts'
 import { eventData, isMain, isRecord } from '../lib/runtime.ts'
 
 // A maintainer can accept a regression by labeling the pull request and

@@ -3,7 +3,10 @@
 import { describe, expect, mock, test } from 'bun:test'
 import { createWasmBackend } from '../../engine/backends/wasm.ts'
 import { encodeDocument } from '../../engine/encode.ts'
-import type { Backend, BackendOptions } from '../../engine/Types/backend.ts'
+import type {
+    Backend,
+    BackendOptions,
+} from '../../engine/Types/backend.types.ts'
 import { createEngine, document, page, text } from '../../index.ts'
 import { knownContent, pagesRequest } from '../../preview/request.ts'
 import { PreviewCache } from '../../preview/cache.ts'

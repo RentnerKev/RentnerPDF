@@ -9,13 +9,13 @@ import type {
     XmlInvoiceAllowanceCharge,
     XmlInvoiceLine,
     XmlInvoiceParty,
-} from './Types/xml-invoice.ts'
+} from './Types/xml-invoice.types.ts'
 import type {
     XmlInvoiceDetails,
     XmlInvoiceField,
     XmlInvoiceFieldGroup,
     XmlInvoiceText,
-} from './Types/xml-invoice-view.ts'
+} from './Types/xml-invoice-view.types.ts'
 import { joined, present } from './xml-invoice-text.ts'
 
 /** A field with the values that exist, or undefined without any. */

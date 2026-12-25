@@ -12,7 +12,7 @@ import type {
     PairRound,
     RunRecord,
     ServerResult,
-} from '../../measure/Types/result.ts'
+} from '../../measure/Types/result.types.ts'
 
 const batch = (documents: number, docsPerSecond: number): MassPoint => ({
     workers: 4,

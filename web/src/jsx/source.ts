@@ -1,4 +1,4 @@
-import type { PdfElement, SourceLocation } from './Types/element.ts'
+import type { PdfElement, SourceLocation } from './Types/element.types.ts'
 
 // Call sites captured by the development runtime when the JSX transform
 // passes no source location (Bun's transpiler). Capturing is cheap; the

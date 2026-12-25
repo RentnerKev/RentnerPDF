@@ -1,8 +1,8 @@
 import type {
     DevEventName,
     DevEvents,
-} from '../../web/playground/src/lib/dev/Types/dev-server.ts'
-import type { DevEventStream } from './Types/playground.ts'
+} from '../../web/playground/src/lib/dev/Types/dev-server.types.ts'
+import type { DevEventStream } from './Types/playground.types.ts'
 
 const encoder = new TextEncoder()
 

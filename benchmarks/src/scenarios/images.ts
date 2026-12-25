@@ -4,7 +4,7 @@ import {
     loadCatalogImages,
     PHOTO_COUNT,
 } from '../lib/catalog.ts'
-import type { CatalogCell, ImagesScenario } from './Types/scenario.ts'
+import type { CatalogCell, ImagesScenario } from './Types/scenario.types.ts'
 
 // S5: an image catalog of 50 JPEG photos and 20 PNGs with alpha, each drawn
 // at 150 × 112.5 pt with a caption, three per row and twelve per A4 page:

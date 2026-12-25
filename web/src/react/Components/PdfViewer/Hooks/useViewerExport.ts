@@ -4,8 +4,11 @@ import {
     type KeyboardEvent,
     type MouseEvent,
 } from 'react'
-import type { PageArrangement, ViewerExportProps } from '../Types/viewer.ts'
-import type { ViewerMessage } from '../Types/viewer-language.ts'
+import type {
+    PageArrangement,
+    ViewerExportProps,
+} from '../Types/viewer.types.ts'
+import type { ViewerMessage } from '../Types/viewer-language.types.ts'
 import {
     describeExportError,
     exportParts,

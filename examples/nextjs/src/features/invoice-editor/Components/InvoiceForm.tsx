@@ -1,4 +1,4 @@
-import type { InvoiceEditorLogicResult } from '../Types/invoice-editor'
+import type { InvoiceEditorLogicResult } from '../Types/invoice-editor.types'
 import { Field } from './Field'
 
 export function InvoiceForm({

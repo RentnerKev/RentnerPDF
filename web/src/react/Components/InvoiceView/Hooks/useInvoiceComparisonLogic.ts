@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useState } from 'react'
-import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
+import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.types.ts'
 import type { PdfTextRun, PdfViewerDocument } from '../../../../viewer/core.ts'
 import { emptyAnnotations } from '../../PdfViewer/Hooks/useViewerAnnotations.ts'
-import type { ViewerText } from '../../PdfViewer/Types/viewer-language.ts'
+import type { ViewerText } from '../../PdfViewer/Types/viewer-language.types.ts'
 import type {
     InvoiceComparison,
     InvoiceComparisonLogicResult,
@@ -10,7 +10,7 @@ import type {
     InvoiceComparisonState,
     InvoiceComparisonStatus,
     InvoiceJump,
-} from '../Types/invoice-comparison.ts'
+} from '../Types/invoice-comparison.types.ts'
 
 const reading: InvoiceComparisonState = { status: 'reading' }
 

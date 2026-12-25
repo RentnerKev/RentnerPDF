@@ -3,7 +3,7 @@ import { isLimitName } from '../engine/options.ts'
 import type {
     BackendImageDiagnostic,
     BackendInvoiceFile,
-} from '../engine/Types/backend.ts'
+} from '../engine/Types/backend.types.ts'
 import {
     compile,
     type InitInput,

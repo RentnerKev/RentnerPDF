@@ -17,7 +17,7 @@ import type {
     ViewerPageNavigation,
     ViewerRotation,
     ViewerShellProps,
-} from '../Types/viewer.ts'
+} from '../Types/viewer.types.ts'
 import {
     isComposing,
     targetValue,

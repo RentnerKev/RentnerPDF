@@ -44,12 +44,12 @@
 import type {
     XmlInvoice,
     XmlInvoiceValue,
-} from '../../../invoice/Types/xml-invoice.ts'
+} from '../../../invoice/Types/xml-invoice.types.ts'
 import type { PdfHighlight, PdfTextRun } from '../../../viewer/core.ts'
 import type {
     ViewerMessage,
     ViewerText,
-} from '../PdfViewer/Types/viewer-language.ts'
+} from '../PdfViewer/Types/viewer-language.types.ts'
 import type { ViewerAnnotation } from '../PdfViewer/viewer-annotations.ts'
 import { invoiceLabels } from './invoice-labels.ts'
 import {
@@ -92,7 +92,7 @@ import type {
     InvoicePagePlace,
     InvoicePageText,
     InvoiceValueKind,
-} from './Types/invoice-comparison.ts'
+} from './Types/invoice-comparison.types.ts'
 
 /** A label found on a page. */
 interface LabelHit {

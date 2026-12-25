@@ -11,4 +11,4 @@ export type {
     RenderWorkerPort,
     WorkerEngine,
     WorkerEngineOptions,
-} from './worker/Types/worker-engine.ts'
+} from './worker/Types/worker-engine.types.ts'

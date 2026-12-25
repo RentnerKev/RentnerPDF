@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { memo } from 'react'
 import { useBrowserPdf } from '../Hooks/useBrowserPdf.ts'
-import type { PreviewProps } from '../Types/playground.ts'
+import type { PreviewProps } from '../Types/playground.types.ts'
 import { ActionTooltip } from './ActionTooltip.tsx'
 import { ToolbarSelect } from './ToolbarSelect.tsx'
 

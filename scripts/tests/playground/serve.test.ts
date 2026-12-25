@@ -11,7 +11,7 @@ import { servePlayground } from '../../playground/serve.ts'
 import type {
     AppFiles,
     DevEventStream,
-} from '../../playground/Types/playground.ts'
+} from '../../playground/Types/playground.types.ts'
 
 let directory: string
 let staticServer: ReturnType<typeof servePlayground>

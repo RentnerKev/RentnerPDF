@@ -1,4 +1,4 @@
-import type { BackendProgress } from '../engine/Types/backend.ts'
+import type { BackendProgress } from '../engine/Types/backend.types.ts'
 import { byteViewLength } from './values.ts'
 import { EngineFailure, WireReader, type WireWriter } from './wire.ts'
 

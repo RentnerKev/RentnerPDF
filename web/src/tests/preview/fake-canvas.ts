@@ -1,6 +1,10 @@
 // The browser's canvas API as far as the preview uses it. It draws nothing:
 // it records which fills, strokes and images reached a canvas.
-import type { Canvas, Context, MatrixInit } from '../../preview/Types/canvas.ts'
+import type {
+    Canvas,
+    Context,
+    MatrixInit,
+} from '../../preview/Types/canvas.types.ts'
 
 export class FakePath {
     readonly calls: string[] = []

@@ -5,11 +5,11 @@ import { assetUrl, resolveAssetBaseUrl } from '../engine/asset-base.ts'
 import type {
     XmlInvoiceJsonReader,
     XmlInvoiceReadLimits,
-} from './Types/xml-invoice-reader.ts'
+} from './Types/xml-invoice-reader.types.ts'
 import type {
     XmlInvoiceLimits,
     XmlInvoiceReadOptions,
-} from './Types/xml-invoice.ts'
+} from './Types/xml-invoice.types.ts'
 
 const defaultLimits: XmlInvoiceReadLimits = {
     maxInputBytes: 32 * 1024 * 1024,

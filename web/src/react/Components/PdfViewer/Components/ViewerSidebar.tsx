@@ -11,7 +11,7 @@ import type {
     ViewerPageNavigation,
     ViewerRotation,
     ViewerSidebarProps,
-} from '../Types/viewer.ts'
+} from '../Types/viewer.types.ts'
 import { ViewerIcon } from './ViewerIcon.tsx'
 import { thumbnailRowHeight } from '../viewer-layout.ts'
 import type { ViewerPart } from '../viewer-styles.ts'

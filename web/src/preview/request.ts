@@ -6,7 +6,7 @@ import type {
     PreviewOutline,
     PreviewPage,
     Resource,
-} from './Types/draw-list.ts'
+} from './Types/draw-list.types.ts'
 
 /** The version of the draw list; `PREVIEW_VERSION` of the engine. */
 export const PREVIEW_VERSION = 1

@@ -10,7 +10,7 @@ import {
 } from 'react'
 import type { PdfTextRun } from '../../../../viewer/core.ts'
 import { useViewerPageContent } from '../Hooks/useViewerPageContent.ts'
-import type { PdfViewerPageProps } from '../Types/viewer.ts'
+import type { PdfViewerPageProps } from '../Types/viewer.types.ts'
 import { ViewerFields } from './ViewerFields.tsx'
 import { safeViewerLink } from '../viewer-links.ts'
 import type { PdfSearchMatch } from '../viewer-search.ts'

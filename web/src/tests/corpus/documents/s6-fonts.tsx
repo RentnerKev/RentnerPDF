@@ -4,7 +4,7 @@
 // clusters, and one variable font file (Open Sans) at several weights and
 // widths, with an explicit font-variation-settings.
 import { Document, Page, Text, View } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 
 function Section({
     title,

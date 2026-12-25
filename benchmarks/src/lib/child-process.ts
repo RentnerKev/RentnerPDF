@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { totalmem } from 'node:os'
-import type { Runtime } from '../measure/Types/result.ts'
+import type { Runtime } from '../measure/Types/result.types.ts'
 
 export interface ChildOutcome {
     readonly code: number | null

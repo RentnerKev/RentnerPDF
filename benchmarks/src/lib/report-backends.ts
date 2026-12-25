@@ -1,4 +1,4 @@
-import type { RunRecord } from '../measure/Types/result.ts'
+import type { RunRecord } from '../measure/Types/result.types.ts'
 import { scenarioIds } from '../scenarios/index.ts'
 import { plainBatches } from './e-invoice-batches.ts'
 import {

@@ -13,12 +13,12 @@ import type {
     HoverResult,
     Position,
     PublishDiagnosticsParams,
-} from '../lsp/Types/lsp.ts'
+} from '../lsp/Types/lsp.types.ts'
 import type {
     CompletionReport,
     ScenarioProject,
     ScenarioReport,
-} from './Types/intellisense.ts'
+} from './Types/intellisense.types.ts'
 
 /**
  * Editor settings: the extension defaults plus `cn`/`clsx`/`twMerge` as

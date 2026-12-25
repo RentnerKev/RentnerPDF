@@ -1,5 +1,5 @@
-import type { PdfElement } from '../jsx/Types/element.ts'
-import type { HostName } from './Types/host.ts'
+import type { PdfElement } from '../jsx/Types/element.types.ts'
+import type { HostName } from './Types/host.types.ts'
 
 const HOST_NAME = Symbol()
 type HostTag = readonly [HostName, object]

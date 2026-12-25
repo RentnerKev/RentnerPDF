@@ -1,13 +1,13 @@
 import { formatSource } from '../jsx/source.ts'
-import type { SourceLocation } from '../jsx/Types/element.ts'
+import type { SourceLocation } from '../jsx/Types/element.types.ts'
 import { isWarningCode } from './render-result.ts'
 import type {
     EngineErrorData,
     RentnerPdfErrorCode,
     RentnerPdfErrorOptions,
     SourceLocator,
-} from './Types/errors.ts'
-import type { RentnerPdfWarningCode } from './Types/render-result.ts'
+} from './Types/errors.types.ts'
+import type { RentnerPdfWarningCode } from './Types/render-result.types.ts'
 
 const codes: ReadonlySet<string> = /* @__PURE__ */ new Set<RentnerPdfErrorCode>(
     [

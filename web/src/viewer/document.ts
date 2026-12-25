@@ -2,7 +2,7 @@ import { abortedError, throwIfAborted } from '../engine/abort.ts'
 import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import { fontBytes } from '../engine/fonts.ts'
-import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.ts'
+import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.types.ts'
 import { encodeAnnotations } from './annotations.ts'
 import { mergeFile } from './blobs.ts'
 import type {
@@ -10,7 +10,7 @@ import type {
     PdfPageKind,
     ViewerFileRequest,
     ViewerLayoutInput,
-} from './Types/protocol.ts'
+} from './Types/protocol.types.ts'
 import type {
     PdfInvoiceFile,
     PdfOutlineItem,
@@ -19,7 +19,7 @@ import type {
     PdfPageOptions,
     PdfViewerDocument,
     RenderPageOptions,
-} from './Types/viewer.ts'
+} from './Types/viewer.types.ts'
 
 export const renderPageView = Symbol('rentnerpdf.renderPageView')
 

@@ -4,7 +4,7 @@ import type {
     LoadScenarioId,
     MassScenario,
     ServerScenario,
-} from './Types/load.ts'
+} from './Types/load.types.ts'
 
 /** Fixed worker count and batch size for like-for-like timing and memory. */
 export const referenceMassRun = { workers: 4, documents: 1_000 } as const

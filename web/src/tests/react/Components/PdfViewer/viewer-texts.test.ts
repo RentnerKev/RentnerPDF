@@ -15,7 +15,7 @@ import { sourceTexts, viewerSourceTexts } from './viewer-source-texts.ts'
 async function readComments(): Promise<ReadonlyMap<string, string>> {
     const types = await Bun.file(
         new URL(
-            '../../../../react/Components/PdfViewer/Types/viewer-language.ts',
+            '../../../../react/Components/PdfViewer/Types/viewer-language.types.ts',
             import.meta.url,
         ),
     ).text()

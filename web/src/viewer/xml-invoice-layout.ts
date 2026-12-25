@@ -1,11 +1,11 @@
 // Loads with the first PDF of an XML source: the page lays out the view and
 // the viewer's worker writes it, so the PDF engine never loads on the page.
 import { throwIfAborted } from '../engine/abort.ts'
-import type { XmlInvoiceRenderOptions } from '../invoice/Types/render-xml-invoice.ts'
-import type { XmlInvoiceReading } from '../invoice/Types/xml-invoice.ts'
+import type { XmlInvoiceRenderOptions } from '../invoice/Types/render-xml-invoice.types.ts'
+import type { XmlInvoiceReading } from '../invoice/Types/xml-invoice.types.ts'
 import { xmlInvoiceView } from '../invoice/xml-invoice-view.ts'
-import type { ViewerLayoutInput } from './Types/protocol.ts'
-import type { PdfInvoiceFile } from './Types/viewer.ts'
+import type { ViewerLayoutInput } from './Types/protocol.types.ts'
+import type { PdfInvoiceFile } from './Types/viewer.types.ts'
 import { snapshot } from './source.ts'
 
 /**

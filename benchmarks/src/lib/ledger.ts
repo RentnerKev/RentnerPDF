@@ -3,7 +3,7 @@
 // every library (an explicit row height), and a page holds the header and
 // exactly 50 rows with room to spare, so all libraries end at the same page
 // count even where their text metrics differ slightly.
-import type { LedgerRow } from '../scenarios/Types/scenario.ts'
+import type { LedgerRow } from '../scenarios/Types/scenario.types.ts'
 import { random } from './random.ts'
 
 const texts = [

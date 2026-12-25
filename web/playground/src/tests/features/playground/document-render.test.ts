@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import * as React from 'react'
 import { useDocumentRender } from '../../../features/playground/Hooks/useDocumentRender.ts'
-import type { BackendRenderResult } from '../../../../../src/engine/Types/backend.ts'
+import type { BackendRenderResult } from '../../../../../src/engine/Types/backend.types.ts'
 import { withReactRoot } from '../../../../../src/tests/react/client-root.ts'
 import { pdfOf, servedWorker } from '../../../../../src/tests/worker/fakes.ts'
 

@@ -9,7 +9,7 @@ import { datasetOf } from '../components/dataset.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { markReactComponent } from '../components/react-component.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
-import type { HostName } from '../components/Types/host.ts'
+import type { HostName } from '../components/Types/host.types.ts'
 import type {
     AnchorProps,
     CellProps,
@@ -34,7 +34,7 @@ import type {
     TotalPagesProps,
     UntypedTableColumn,
     ViewProps,
-} from '../components/Types/props.ts'
+} from '../components/Types/props.types.ts'
 import {
     isAttachmentSource,
     isImageSource,
@@ -62,7 +62,7 @@ import {
     view,
 } from '../ir/factories.ts'
 import type { Attachment } from '../ir/ir.generated.ts'
-import type { LetterheadInput } from '../ir/Types/input.ts'
+import type { LetterheadInput } from '../ir/Types/input.types.ts'
 import { attributeValue, markupProps } from './attributes.ts'
 import { CellColumnContext } from './cell-column.ts'
 import { InvoiceContext } from './invoice-context.ts'

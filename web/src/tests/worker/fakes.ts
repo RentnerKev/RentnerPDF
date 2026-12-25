@@ -7,13 +7,13 @@ import type {
     BackendProgress,
     BackendRenderResult,
     EncodedDocument,
-} from '../../engine/Types/backend.ts'
+} from '../../engine/Types/backend.types.ts'
 import { serveWorker } from '../../worker/serve.ts'
-import type { WorkerEngineInit } from '../../worker/Types/protocol.ts'
+import type { WorkerEngineInit } from '../../worker/Types/protocol.types.ts'
 import type {
     RenderWorkerEvent,
     RenderWorkerPort,
-} from '../../worker/Types/worker-engine.ts'
+} from '../../worker/Types/worker-engine.types.ts'
 
 export const pdfOf = (text: string): Uint8Array<ArrayBuffer> =>
     new TextEncoder().encode(`%PDF-${text}`)

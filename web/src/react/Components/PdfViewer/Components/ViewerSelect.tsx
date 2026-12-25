@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import type { CSSProperties, ReactElement } from 'react'
 import { useViewerSelect } from '../Hooks/useViewerSelect.ts'
-import type { ViewerSelectProps } from '../Types/viewer.ts'
+import type { ViewerSelectProps } from '../Types/viewer.types.ts'
 import { withTooltip } from '../viewer-tooltip.tsx'
 
 const menu = {

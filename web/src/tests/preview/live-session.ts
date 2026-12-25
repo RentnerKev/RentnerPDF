@@ -5,7 +5,7 @@ import { PreviewSession } from '../../preview/session.ts'
 import type {
     PreviewRender,
     PreviewSnapshot,
-} from '../../preview/Types/session.ts'
+} from '../../preview/Types/session.types.ts'
 import type { canvas } from './fake-canvas.ts'
 
 /** One line per page. */

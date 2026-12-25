@@ -5,8 +5,8 @@ import type {
     TableCell,
 } from 'pdfmake/interfaces'
 import { reportPageLabel } from '../lib/text-report.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
-import type { ReportData } from '../scenarios/Types/report.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
+import type { ReportData } from '../scenarios/Types/report.types.ts'
 import { ledgerCells, ledgerLayout } from '../lib/ledger.ts'
 import { chartLayout, chartSvg } from '../scenarios/charts.ts'
 import type {
@@ -15,8 +15,8 @@ import type {
     ImagesScenario,
     Scenario,
     TableScenario,
-} from '../scenarios/Types/scenario.ts'
-import type { Adapter } from './Types/adapter.ts'
+} from '../scenarios/Types/scenario.types.ts'
+import type { Adapter } from './Types/adapter.types.ts'
 
 // pdfmake's server build is CommonJS and exports an instance, so it is loaded
 // with require(); a namespace import would not expose its methods in Node.

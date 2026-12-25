@@ -1,9 +1,9 @@
 /** @jsxImportSource react */
 import { expect, test } from 'bun:test'
 import * as React from 'react'
-import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
+import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.types.ts'
 import { InvoiceView } from '../../../../react/Components/InvoiceView/InvoiceView.tsx'
-import type { InvoicePages } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.ts'
+import type { InvoicePages } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.types.ts'
 import { emptyAnnotations } from '../../../../react/Components/PdfViewer/Hooks/useViewerAnnotations.ts'
 import type { ViewerAnnotation } from '../../../../react/Components/PdfViewer/viewer-annotations.ts'
 import { viewerParts } from '../../../../react/Components/PdfViewer/viewer-styles.ts'

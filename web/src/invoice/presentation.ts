@@ -1,11 +1,11 @@
-import type { DataTableAttributes } from '../components/Types/props.ts'
+import type { DataTableAttributes } from '../components/Types/props.types.ts'
 import {
     formatInvoiceDate,
     invoiceNumberFormats,
     invoiceRateFormat,
 } from './format.ts'
 import { invoiceLabels } from './labels.ts'
-import type { InvoiceAddress } from './Types/invoice.ts'
+import type { InvoiceAddress } from './Types/invoice.types.ts'
 import type {
     InvoiceAmountProps,
     InvoiceTableProps,
@@ -15,7 +15,7 @@ import type {
     InvoicePartyProps,
     InvoicePresentation,
     InvoiceTotalRow,
-} from './Types/presentation.ts'
+} from './Types/presentation.types.ts'
 
 const label = (name: string, value: string | undefined): string | undefined =>
     value === undefined ? undefined : `${name}: ${value}`

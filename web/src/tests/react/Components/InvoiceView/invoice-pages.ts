@@ -1,9 +1,9 @@
 // Pages of text and invoice data for the tests of the comparison with the
 // pages. The data is the synthetic Factur-X invoice of the ZUGFeRD recipe.
 import { readXmlInvoice } from '../../../../invoice/read-xml-invoice.ts'
-import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
+import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.types.ts'
 import { invoicePageText } from '../../../../react/Components/InvoiceView/invoice-page-text.ts'
-import type { InvoicePageText } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.ts'
+import type { InvoicePageText } from '../../../../react/Components/InvoiceView/Types/invoice-comparison.types.ts'
 import type { PdfTextRun } from '../../../../viewer/core.ts'
 import { fixture } from '../../../fixtures.ts'
 

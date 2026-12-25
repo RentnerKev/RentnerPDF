@@ -3,8 +3,8 @@ import { resolveObjectURL } from 'node:buffer'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Document } from '../../../components/components.ts'
-import type { RenderInput } from '../../../engine/Types/engine.ts'
-import type { RenderResult } from '../../../engine/Types/render-result.ts'
+import type { RenderInput } from '../../../engine/Types/engine.types.ts'
+import type { RenderResult } from '../../../engine/Types/render-result.types.ts'
 import { document } from '../../../ir/factories.ts'
 import { createElement as pdfElement } from '../../../jsx/element.ts'
 import { PdfPreview } from '../../../react/Components/PdfPreview/PdfPreview.ts'
@@ -12,7 +12,7 @@ import type {
     PdfRenderer,
     PdfRendererSource,
     UsePdfState,
-} from '../../../react/Types/preview.ts'
+} from '../../../react/Types/preview.types.ts'
 import { usePdf } from '../../../react/Hooks/usePdf.ts'
 import { withReactRoot } from '../client-root.ts'
 

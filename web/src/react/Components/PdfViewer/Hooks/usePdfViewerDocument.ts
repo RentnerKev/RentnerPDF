@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { sameDocument } from '../../../same-document.ts'
-import type { PdfViewerProps, ViewerDocumentState } from '../Types/viewer.ts'
+import type {
+    PdfViewerProps,
+    ViewerDocumentState,
+} from '../Types/viewer.types.ts'
 import { useViewerFile } from './useViewerFile.ts'
 import { useViewerLayout } from './useViewerLayout.ts'
 

@@ -10,7 +10,7 @@ import {
     test,
 } from 'bun:test'
 import { openPdf, preloadPdfViewer } from '../../viewer/core.ts'
-import type { ViewerRequest } from '../../viewer/Types/protocol.ts'
+import type { ViewerRequest } from '../../viewer/Types/protocol.types.ts'
 import { fixture } from '../fixtures.ts'
 
 const pdf = fixture('pdf/letterhead.pdf')

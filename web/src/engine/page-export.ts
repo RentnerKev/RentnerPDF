@@ -1,8 +1,8 @@
 // The input of a page export or merge as it crosses into an engine: the bytes
 // of the sources and three numbers for every entry of a selection.
-import type { PdfSource } from '../ir/Types/input.ts'
+import type { PdfSource } from '../ir/Types/input.types.ts'
 import { engineError } from './errors.ts'
-import type { MergeSource, PageSelection } from './Types/page-export.ts'
+import type { MergeSource, PageSelection } from './Types/page-export.types.ts'
 
 /** The bytes of the PDF to export from. */
 export function pdfSourceBytes(source: PdfSource): Uint8Array {

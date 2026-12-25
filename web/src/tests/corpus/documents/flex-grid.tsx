@@ -3,7 +3,7 @@
 // fractional and auto tracks, spans and gaps, and images (JPEG, PNG with
 // alpha, GIF, WebP) with object-fit.
 import { Document, Image, Page, Text, View } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 import { corpusImage } from '../images.ts'
 
 const justify = [

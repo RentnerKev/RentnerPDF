@@ -3,7 +3,7 @@ import type {
     PairRound,
     RunRecord,
     ServerResult,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import { formatBytes, formatMs, formatRate, table } from './format.ts'
 import { median } from './pair-rounds.ts'
 import type { Pair, ReleaseComparison } from './release-comparison.ts'

@@ -1,4 +1,4 @@
-import type { CssImport, ImportKind } from './Types/css-imports.ts'
+import type { CssImport, ImportKind } from './Types/css-imports.types.ts'
 
 /** The code units matched by ECMAScript's whitespace character class. */
 const isSpace = (code: number): boolean =>

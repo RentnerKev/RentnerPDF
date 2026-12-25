@@ -4,11 +4,11 @@
 import { writeFile } from 'node:fs/promises'
 import { do_not_optimize, measure } from 'mitata'
 import { libraries } from '../adapters/index.ts'
-import type { Renderer } from '../adapters/Types/adapter.ts'
+import type { Renderer } from '../adapters/Types/adapter.types.ts'
 import { parseChildArgs } from '../lib/child-args.ts'
 import { summarize } from '../lib/stats.ts'
 import { scenarios } from '../scenarios/index.ts'
-import type { Scenario } from '../scenarios/Types/scenario.ts'
+import type { Scenario } from '../scenarios/Types/scenario.types.ts'
 import {
     forceGc,
     maxRssBytes,
@@ -17,7 +17,7 @@ import {
     samplingOptions,
     setupRenderer,
 } from './setup.ts'
-import type { MemoryPeaks, WarmResult } from './Types/result.ts'
+import type { MemoryPeaks, WarmResult } from './Types/result.types.ts'
 
 const trackMemory = (renderer: Renderer) => {
     let heapUsedBytes = 0

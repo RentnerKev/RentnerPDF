@@ -1,4 +1,7 @@
-import type { PdfViewerProps, PdfViewerToolbarOptions } from './Types/viewer.ts'
+import type {
+    PdfViewerProps,
+    PdfViewerToolbarOptions,
+} from './Types/viewer.types.ts'
 
 // The package also typechecks without the DOM library.
 export const targetValue = (event: { currentTarget: unknown }) =>

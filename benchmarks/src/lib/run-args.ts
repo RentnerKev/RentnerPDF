@@ -1,8 +1,8 @@
 import { isLibraryId, libraryIds } from '../adapters/index.ts'
-import type { LibraryId } from '../adapters/Types/adapter.ts'
-import type { Runtime } from '../measure/Types/result.ts'
+import type { LibraryId } from '../adapters/Types/adapter.types.ts'
+import type { Runtime } from '../measure/Types/result.types.ts'
 import { isScenarioId, scenarioIds } from '../scenarios/index.ts'
-import type { ScenarioId } from '../scenarios/Types/scenario.ts'
+import type { ScenarioId } from '../scenarios/Types/scenario.types.ts'
 
 export interface RunArgs {
     readonly scenarios: readonly ScenarioId[]

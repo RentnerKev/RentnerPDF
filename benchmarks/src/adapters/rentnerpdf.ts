@@ -12,21 +12,21 @@ import type {
     TextProps,
     TotalPagesProps,
     ViewProps,
-} from '../../../web/src/components/Types/props.ts'
+} from '../../../web/src/components/Types/props.types.ts'
 import type {
     BatchOptions,
     BatchRendered,
-} from '../../../web/src/engine/Types/render-options.ts'
+} from '../../../web/src/engine/Types/render-options.types.ts'
 import type {
     Invoice,
     InvoiceInput,
-} from '../../../web/src/invoice/Types/invoice.ts'
-import type { EInvoiceOptions } from '../../../web/src/invoice/Types/presentation.ts'
+} from '../../../web/src/invoice/Types/invoice.types.ts'
+import type { EInvoiceOptions } from '../../../web/src/invoice/Types/presentation.types.ts'
 import type {
     Component,
     PdfElement,
     PdfNode,
-} from '../../../web/src/jsx/Types/element.ts'
+} from '../../../web/src/jsx/Types/element.types.ts'
 import { eInvoiceInput } from '../lib/e-invoice.ts'
 import {
     localBuild,
@@ -34,8 +34,8 @@ import {
     missingWasmBuildMessage,
 } from '../lib/local-build.ts'
 import { chartLayout, chartSvg } from '../scenarios/charts.ts'
-import type { InvoiceView } from '../scenarios/Types/invoice-view.ts'
-import type { ReportData } from '../scenarios/Types/report.ts'
+import type { InvoiceView } from '../scenarios/Types/invoice-view.types.ts'
+import type { ReportData } from '../scenarios/Types/report.types.ts'
 import type {
     CatalogCell,
     ChartsScenario,
@@ -45,14 +45,14 @@ import type {
     Scenario,
     TableScenario,
     TypographyScenario,
-} from '../scenarios/Types/scenario.ts'
+} from '../scenarios/Types/scenario.types.ts'
 import {
     type Build,
     invoiceDocument,
     ledgerDocument,
     type Logo,
 } from './rentnerpdf-documents.ts'
-import type { Adapter } from './Types/adapter.ts'
+import type { Adapter } from './Types/adapter.types.ts'
 
 /** The engine backends the harness compares in S10. */
 export type Backend = 'native' | 'wasm'

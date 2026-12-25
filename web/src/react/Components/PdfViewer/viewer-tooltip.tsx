@@ -1,6 +1,9 @@
 /** @jsxImportSource react */
 import { cloneElement, type ReactElement } from 'react'
-import type { PdfViewerPart, PdfViewerToolbarIcons } from './Types/viewer.ts'
+import type {
+    PdfViewerPart,
+    PdfViewerToolbarIcons,
+} from './Types/viewer.types.ts'
 import type { ViewerPart } from './viewer-styles.ts'
 
 interface TriggerProps {

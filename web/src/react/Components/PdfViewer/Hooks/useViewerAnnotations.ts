@@ -17,8 +17,8 @@ import {
 import type {
     ViewerAnnotationTools,
     ViewerPageNavigation,
-} from '../Types/viewer.ts'
-import type { ViewerMessage } from '../Types/viewer-language.ts'
+} from '../Types/viewer.types.ts'
+import type { ViewerMessage } from '../Types/viewer-language.types.ts'
 import {
     placeComment,
     sortAnnotations,

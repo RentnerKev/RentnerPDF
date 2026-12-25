@@ -1,4 +1,7 @@
-import type { ReportChapter, ReportData } from '../scenarios/Types/report.ts'
+import type {
+    ReportChapter,
+    ReportData,
+} from '../scenarios/Types/report.types.ts'
 import { random } from './random.ts'
 
 // Deterministic placeholder text for S3: the same seed always yields the same

@@ -2,7 +2,7 @@
 // italics, colors, letter spacing, case transforms, line heights, alignment,
 // forced line breaks, German text with umlauts and ligatures, and `lang`.
 import { Document, Page, Text, View } from '../../../index.ts'
-import type { PdfElement, PdfNode } from '../../../jsx/Types/element.ts'
+import type { PdfElement, PdfNode } from '../../../jsx/Types/element.types.ts'
 
 const sizes = [
     'text-xs',

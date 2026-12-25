@@ -2,20 +2,20 @@ import { readFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { libraries } from '../adapters/index.ts'
-import type { LibraryId } from '../adapters/Types/adapter.ts'
+import type { LibraryId } from '../adapters/Types/adapter.types.ts'
 import { combineGates, runGate } from '../lib/gate.ts'
 import { batchScenario } from '../lib/invoice-batch.ts'
 import { isMassPoint } from '../lib/results.ts'
 import type { RunArgs } from '../lib/run-args.ts'
-import type { MassJob } from '../measure/Types/job.ts'
+import type { MassJob } from '../measure/Types/job.types.ts'
 import type {
     GateResult,
     MassPoint,
     RunRecord,
     Runtime,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import { massScenario, referenceMassRun } from '../scenarios/load.ts'
-import type { MassPlan } from '../scenarios/Types/load.ts'
+import type { MassPlan } from '../scenarios/Types/load.types.ts'
 import { runJobPoint } from './job-point.ts'
 import { childScripts, outDir } from './paths.ts'
 

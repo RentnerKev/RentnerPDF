@@ -10,7 +10,7 @@ import {
     rentnerPdfMergeConfig,
 } from '../../web/src/tailwind-merge.ts'
 import { mergeCases } from './merge-cases.ts'
-import type { MergeFixture } from './Types/merge-fixture.ts'
+import type { MergeFixture } from './Types/merge-fixture.types.ts'
 
 /**
  * An app's own merge config: RentnerPDF's class groups plus its custom

@@ -1,6 +1,6 @@
 import { invoiceView, sampleItems } from '../lib/invoice.ts'
 import { reportPageLabel } from '../lib/text-report.ts'
-import type { InvoiceData, InvoiceScenario } from './Types/scenario.ts'
+import type { InvoiceData, InvoiceScenario } from './Types/scenario.types.ts'
 
 // Placeholder parties only; no real personal or company data.
 export const sampleInvoice: InvoiceData = {

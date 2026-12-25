@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
-import type { Scenario } from '../scenarios/Types/scenario.ts'
+import type { Scenario } from '../scenarios/Types/scenario.types.ts'
 import {
     type Build,
     type HostName,
@@ -14,7 +14,7 @@ import {
     ledgerDocument,
     type Logo,
 } from './rentnerpdf-documents.ts'
-import type { Adapter } from './Types/adapter.ts'
+import type { Adapter } from './Types/adapter.types.ts'
 
 /** A React element; the adapter only passes them on. */
 type ReactElement = object

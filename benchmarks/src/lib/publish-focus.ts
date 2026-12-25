@@ -4,7 +4,7 @@ import publishedV121 from '../../references/v1.2.1-readme.json' with { type: 'js
 import publishedV130 from '../../references/v1.3.0-readme.json' with { type: 'json' }
 import publishedV131 from '../../references/v1.3.1-readme.json' with { type: 'json' }
 import publishedV132 from '../../references/v1.3.2-readme.json' with { type: 'json' }
-import type { RunRecord, LibraryInfo } from '../measure/Types/result.ts'
+import type { RunRecord, LibraryInfo } from '../measure/Types/result.types.ts'
 import { formatBytes, formatMs, formatRate, known } from './format.ts'
 import type { ReleaseComparison } from './release-comparison.ts'
 

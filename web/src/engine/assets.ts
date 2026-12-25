@@ -6,7 +6,7 @@ import type {
     AttachmentSource,
     ImageSource,
     SvgSource,
-} from '../ir/Types/input.ts'
+} from '../ir/Types/input.types.ts'
 import { utf8Encoder } from './bytes.ts'
 
 /** Whether `value` is file bytes: a `Uint8Array` (or `Buffer`) or an `ArrayBuffer`. */

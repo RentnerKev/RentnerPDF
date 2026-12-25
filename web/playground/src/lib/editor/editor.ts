@@ -40,7 +40,7 @@ import {
 import { classHighlighter } from '@lezer/highlight'
 import { packageCompletions } from './completions.ts'
 import { locationRange, toDiagnostics } from './diagnostics.ts'
-import type { CodeEditor, CodeEditorOptions } from './Types/editor.ts'
+import type { CodeEditor, CodeEditorOptions } from './Types/editor.types.ts'
 
 // The playground's code editor: CodeMirror with TypeScript and JSX
 // highlighting, folding, bracket handling, search, completion of the

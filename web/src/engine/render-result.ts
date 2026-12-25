@@ -4,8 +4,8 @@ import type {
     BackendRenderResult,
     BackendWarning,
     BackendWrapDiagnostic,
-} from './Types/backend.ts'
-import type { SourceLocator } from './Types/errors.ts'
+} from './Types/backend.types.ts'
+import type { SourceLocator } from './Types/errors.types.ts'
 import type {
     ImageDiagnostic,
     ImageEmbedding,
@@ -14,7 +14,7 @@ import type {
     RentnerPdfWarningCode,
     WrapDiagnostic,
     WrapReason,
-} from './Types/render-result.ts'
+} from './Types/render-result.types.ts'
 
 const warningCodes: ReadonlySet<string> =
     /* @__PURE__ */ new Set<RentnerPdfWarningCode>([

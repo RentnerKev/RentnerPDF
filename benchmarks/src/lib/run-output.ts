@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { BenchmarkResults } from '../measure/Types/result.ts'
+import type { BenchmarkResults } from '../measure/Types/result.types.ts'
 import { markdownReport } from './report.ts'
 
 /**

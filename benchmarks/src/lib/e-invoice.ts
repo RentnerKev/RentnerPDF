@@ -1,5 +1,5 @@
-import type { InvoiceInput } from '../../../web/src/invoice/Types/invoice.ts'
-import type { InvoiceData } from '../scenarios/Types/scenario.ts'
+import type { InvoiceInput } from '../../../web/src/invoice/Types/invoice.types.ts'
+import type { InvoiceData } from '../scenarios/Types/scenario.types.ts'
 
 // The S8 e-invoice batches: the library-neutral `InvoiceData` of a batch
 // invoice as the input of RentnerPDF's `createInvoice()`, for a Factur-X

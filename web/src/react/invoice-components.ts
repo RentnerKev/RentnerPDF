@@ -19,7 +19,7 @@ import type {
     InvoicePresentation,
     InvoiceTableProps,
     InvoiceTotalRow,
-} from '../invoice/Types/presentation.ts'
+} from '../invoice/Types/presentation.types.ts'
 import { Table, Text, View } from './components.ts'
 import { InvoiceContext } from './invoice-context.ts'
 

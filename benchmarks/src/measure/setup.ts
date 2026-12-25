@@ -1,7 +1,7 @@
 import { libraries } from '../adapters/index.ts'
-import type { LibraryId, Renderer } from '../adapters/Types/adapter.ts'
+import type { LibraryId, Renderer } from '../adapters/Types/adapter.types.ts'
 import { loadAssets } from '../lib/assets.ts'
-import type { ScenarioId } from '../scenarios/Types/scenario.ts'
+import type { ScenarioId } from '../scenarios/Types/scenario.types.ts'
 
 export const forceGc = (): (() => void) | undefined => {
     if (typeof Bun !== 'undefined') return () => Bun.gc(true)

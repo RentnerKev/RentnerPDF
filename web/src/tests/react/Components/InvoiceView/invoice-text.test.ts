@@ -3,7 +3,7 @@ import type {
     XmlInvoiceAmount,
     XmlInvoiceQuantity,
     XmlInvoiceValue,
-} from '../../../../invoice/Types/xml-invoice.ts'
+} from '../../../../invoice/Types/xml-invoice.types.ts'
 import { documentTypes } from '../../../../react/Components/InvoiceView/invoice-codes.ts'
 import {
     accountText,
@@ -18,7 +18,7 @@ import {
     quantityText,
     rateText,
 } from '../../../../react/Components/InvoiceView/invoice-text.ts'
-import type { InvoiceText } from '../../../../react/Components/InvoiceView/Types/invoice-view.ts'
+import type { InvoiceText } from '../../../../react/Components/InvoiceView/Types/invoice-view.types.ts'
 import { viewerGerman } from '../../../../react/Components/PdfViewer/viewer-german.ts'
 import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 

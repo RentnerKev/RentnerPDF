@@ -8,10 +8,10 @@ import type {
     Key,
     PdfElement,
     SourceLocation,
-} from './jsx/Types/element.ts'
+} from './jsx/Types/element.types.ts'
 
 export { Fragment } from './jsx/element.ts'
-export type { JSX } from './jsx/Types/jsx.ts'
+export type { JSX } from './jsx/Types/jsx.types.ts'
 
 // Transforms pass `{ fileName, lineNumber, columnNumber }`; Bun passes
 // nothing, and an empty file name would only produce useless locations.

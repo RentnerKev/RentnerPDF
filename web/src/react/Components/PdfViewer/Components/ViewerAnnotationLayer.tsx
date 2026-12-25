@@ -6,7 +6,10 @@ import {
     type ReactElement,
 } from 'react'
 import type { PdfComment } from '../../../../viewer/core.ts'
-import type { ViewerCommentsProps, ViewerMarksProps } from '../Types/viewer.ts'
+import type {
+    ViewerCommentsProps,
+    ViewerMarksProps,
+} from '../Types/viewer.types.ts'
 import { commentSize, markColor } from '../viewer-annotations.ts'
 
 // One layer blends all marks with the page, so that their overlaps do not

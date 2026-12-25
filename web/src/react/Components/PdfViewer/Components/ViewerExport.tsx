@@ -6,7 +6,7 @@ import type {
     ViewerExportProps,
     ViewerPageNavigation,
     ViewerRotation,
-} from '../Types/viewer.ts'
+} from '../Types/viewer.types.ts'
 import { pageRotation } from '../viewer-arrangement.ts'
 import { ViewerIcon } from './ViewerIcon.tsx'
 import { thumbnailRowHeight } from '../viewer-layout.ts'

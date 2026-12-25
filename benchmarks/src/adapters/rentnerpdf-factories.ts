@@ -10,16 +10,16 @@ import type {
     NodeInput,
     PageInput,
     RowNodeInput,
-} from '../../../web/src/ir/Types/input.ts'
+} from '../../../web/src/ir/Types/input.types.ts'
 import { localBuild, missingBuildMessage } from '../lib/local-build.ts'
-import type { Scenario } from '../scenarios/Types/scenario.ts'
+import type { Scenario } from '../scenarios/Types/scenario.types.ts'
 import {
     type Build,
     type Children,
     invoiceDocument,
     ledgerDocument,
 } from './rentnerpdf-documents.ts'
-import type { Adapter } from './Types/adapter.ts'
+import type { Adapter } from './Types/adapter.types.ts'
 
 type Row = { t: 'row' } & RowNodeInput
 type Cell = { t: 'cell' } & CellNodeInput

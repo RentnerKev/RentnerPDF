@@ -6,7 +6,7 @@ import type {
     PreviewOutline,
     PreviewPage,
     Resource,
-} from './Types/draw-list.ts'
+} from './Types/draw-list.types.ts'
 
 /** Encoded bytes of the pages to keep; decoded ones take several times more. */
 const PAGE_BYTES = 8 * 1024 * 1024

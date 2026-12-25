@@ -9,13 +9,13 @@ import {
     uncheckedEngineErrorData,
     withEngineErrorData,
 } from '../engine/errors.ts'
-import type { RenderWorkerPort } from './Types/worker-engine.ts'
+import type { RenderWorkerPort } from './Types/worker-engine.types.ts'
 import type {
     WorkerError,
     WorkerProtocol,
     WorkerRequest,
     WorkerResponse,
-} from './Types/protocol.ts'
+} from './Types/protocol.types.ts'
 
 export const WORKER_PROTOCOL: WorkerProtocol = 'rentnerpdf-worker/1'
 

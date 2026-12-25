@@ -3,14 +3,14 @@ import type {
     MassPoint,
     Parallelism,
     RunRecord,
-} from '../measure/Types/result.ts'
+} from '../measure/Types/result.types.ts'
 import {
     concurrencyScenario,
     massScenario,
     referenceMassRun,
     serverScenario,
 } from '../scenarios/load.ts'
-import type { LoadScenario } from '../scenarios/Types/load.ts'
+import type { LoadScenario } from '../scenarios/Types/load.types.ts'
 import {
     eInvoiceBatches,
     extraCpu,

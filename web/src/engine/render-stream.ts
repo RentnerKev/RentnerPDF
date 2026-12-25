@@ -4,7 +4,7 @@
 // in chunks without copying them. Writing pages into the stream while they
 // are rendered is planned after 1.0.
 import { abortedError, subscribeAbort } from './abort.ts'
-import type { PdfBytes } from './Types/render-result.ts'
+import type { PdfBytes } from './Types/render-result.types.ts'
 
 /** Bytes per chunk: small enough for HTTP responses to start early. */
 const CHUNK_BYTES = 64 * 1024

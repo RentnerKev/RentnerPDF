@@ -5,7 +5,7 @@
 import type {
     InvoiceLabel,
     InvoiceLabelTarget,
-} from './Types/invoice-comparison.ts'
+} from './Types/invoice-comparison.types.ts'
 
 const label = (
     source: string,

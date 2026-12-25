@@ -3,7 +3,7 @@
 // tests/e2e/fixtures/vite-preview compare the pixels.
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { createEngine, type Engine } from '../../index.ts'
-import type { PdfElement } from '../../jsx/Types/element.ts'
+import type { PdfElement } from '../../jsx/Types/element.types.ts'
 import { PreviewSession } from '../../preview/session.ts'
 import type { LiveDocument } from '../../preview/document.ts'
 import { openPdf, type PdfPageContent } from '../../viewer/core.ts'

@@ -2,7 +2,7 @@ import { invoiceScenarioOf, sampleInvoice } from '../scenarios/invoice.ts'
 import type {
     InvoiceData,
     InvoiceScenario,
-} from '../scenarios/Types/scenario.ts'
+} from '../scenarios/Types/scenario.types.ts'
 import { sampleItems } from './invoice.ts'
 
 const padded = (value: number, length: number): string =>

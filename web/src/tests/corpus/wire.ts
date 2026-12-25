@@ -6,9 +6,9 @@
 import type { DataChannel } from '../../engine/channel.ts'
 import { encodeDocument } from '../../engine/encode.ts'
 import { renderToIr } from '../../jsx/evaluate.ts'
-import type { PdfElement } from '../../jsx/Types/element.ts'
+import type { PdfElement } from '../../jsx/Types/element.types.ts'
 import { corpusImagePath } from './images.ts'
-import type { CorpusChannelPath, CorpusWire } from './Types/corpus.ts'
+import type { CorpusChannelPath, CorpusWire } from './Types/corpus.types.ts'
 
 export async function corpusWire(
     name: string,

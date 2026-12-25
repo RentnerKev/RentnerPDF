@@ -6,7 +6,7 @@
 // `{ at, len }`. Rust validates everything again; the checks here give
 // errors with the row and key instead of a channel offset.
 import type { Document, TableColumn } from '../ir/ir.generated.ts'
-import type { TableColumnInput } from '../ir/Types/input.ts'
+import type { TableColumnInput } from '../ir/Types/input.types.ts'
 import { concatBytes, utf8Encoder } from './bytes.ts'
 import { engineError } from './errors.ts'
 

@@ -4,7 +4,7 @@ import { validateDocumentInvoice } from '../../../../viewer/read-invoice.ts'
 import type {
     InvoiceValidationOutcome,
     InvoiceValidationState,
-} from '../../InvoiceView/Types/invoice-validation.ts'
+} from '../../InvoiceView/Types/invoice-validation.types.ts'
 import type { ViewerInvoiceState } from './useViewerInvoice.ts'
 
 const validating: InvoiceValidationState = { status: 'validating' }

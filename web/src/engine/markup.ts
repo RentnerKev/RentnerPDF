@@ -2,10 +2,10 @@
 // documents to `rpdf-*` markup that the engine parses instead of IR JSON.
 // It is not part of the public `Engine` interface; the React path finds the
 // backend and the lifecycle by engine object.
-import type { XmlInvoiceThreadValidator } from '../invoice/Types/xml-invoice-reader.ts'
+import type { XmlInvoiceThreadValidator } from '../invoice/Types/xml-invoice-reader.types.ts'
 import type { EngineLifecycle } from './lifecycle.ts'
-import type { Backend } from './Types/backend.ts'
-import type { Engine } from './Types/engine.ts'
+import type { Backend } from './Types/backend.types.ts'
+import type { Engine } from './Types/engine.types.ts'
 
 /** What the React path renders with: the engine's backend and lifecycle. */
 export interface EngineInternals {

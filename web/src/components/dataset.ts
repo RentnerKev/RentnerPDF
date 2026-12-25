@@ -1,4 +1,4 @@
-import type { DatasetAttributes } from './Types/props.ts'
+import type { DatasetAttributes } from './Types/props.types.ts'
 
 /** `line-id` as `lineId`, like the DOM names the attribute `data-line-id`. */
 const camelCase = (name: string): string =>

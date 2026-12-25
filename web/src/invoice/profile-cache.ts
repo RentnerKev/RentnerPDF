@@ -1,9 +1,13 @@
 import type {
     GeneratedInvoiceXml,
     InvoiceXmlCheck,
-} from './Types/generated-xml.ts'
-import type { Invoice, InvoiceIssue, InvoiceProfile } from './Types/invoice.ts'
-import type { XmlInvoiceFinding } from './Types/xml-invoice-validation.ts'
+} from './Types/generated-xml.types.ts'
+import type {
+    Invoice,
+    InvoiceIssue,
+    InvoiceProfile,
+} from './Types/invoice.types.ts'
+import type { XmlInvoiceFinding } from './Types/xml-invoice-validation.types.ts'
 
 /** The findings once a validation has run; undefined if none could load. */
 export type PendingFindings = Promise<readonly XmlInvoiceFinding[] | undefined>

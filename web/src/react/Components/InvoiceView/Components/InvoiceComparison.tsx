@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { memo, type ReactElement } from 'react'
 import { useInvoiceComparisonLogic } from '../Hooks/useInvoiceComparisonLogic.ts'
-import type { InvoiceComparisonProps } from '../Types/invoice-comparison.ts'
+import type { InvoiceComparisonProps } from '../Types/invoice-comparison.types.ts'
 import { InvoiceSection } from './InvoiceSection.tsx'
 import { InvoiceValue } from './InvoiceValue.tsx'
 

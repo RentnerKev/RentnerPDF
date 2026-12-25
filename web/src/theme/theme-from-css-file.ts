@@ -8,13 +8,13 @@ import type {
     CssImport,
     ImportKind,
     ResolvedImport,
-} from './Types/css-imports.ts'
+} from './Types/css-imports.types.ts'
 import type {
     Theme,
     ThemeFromCssFileOptions,
     ThemeStylesheet,
     ThemeWarningList,
-} from './Types/theme.ts'
+} from './Types/theme.types.ts'
 import { themeWarningList } from './warnings.ts'
 
 /** Files one theme reads, the entry included (07 – Security). */

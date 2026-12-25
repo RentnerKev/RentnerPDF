@@ -8,8 +8,11 @@ import {
     type RefObject,
 } from 'react'
 import type { PdfViewerDocument } from '../../../../viewer/core.ts'
-import type { PdfViewerProps, ViewerPageNavigation } from '../Types/viewer.ts'
-import type { ViewerText } from '../Types/viewer-language.ts'
+import type {
+    PdfViewerProps,
+    ViewerPageNavigation,
+} from '../Types/viewer.types.ts'
+import type { ViewerText } from '../Types/viewer-language.types.ts'
 import {
     findMatches,
     searchTerm,

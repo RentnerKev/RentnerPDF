@@ -19,7 +19,7 @@ import type {
 import type {
     ViewerDocumentState,
     ViewerShellProps,
-} from '../../../../react/Components/PdfViewer/Types/viewer.ts'
+} from '../../../../react/Components/PdfViewer/Types/viewer.types.ts'
 import { annotationTools } from '../../../../react/Components/PdfViewer/viewer-annotation-tools.ts'
 import { ViewerInvoice } from '../../../../react/Components/PdfViewer/Components/ViewerInvoice.tsx'
 import { viewerGerman } from '../../../../react/Components/PdfViewer/viewer-german.ts'

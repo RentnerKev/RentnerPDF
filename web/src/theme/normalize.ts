@@ -1,10 +1,10 @@
-import type { RenderWarning } from '../engine/Types/render-result.ts'
+import type { RenderWarning } from '../engine/Types/render-result.types.ts'
 import type {
     BackendTheme,
     Theme,
     ThemeInput,
     ThemeVariables,
-} from './Types/theme.ts'
+} from './Types/theme.types.ts'
 
 const isTheme = (input: Theme | ThemeVariables): input is Theme =>
     Array.isArray((input as Partial<Theme>).stylesheets)

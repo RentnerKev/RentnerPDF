@@ -4,7 +4,7 @@ import type {
 } from '../../native/binding.generated.js'
 import { assertIrVersion } from '../../ir/version.ts'
 import type { NativeBinding } from '../../native/loader.ts'
-import type { BackendTheme } from '../../theme/Types/theme.ts'
+import type { BackendTheme } from '../../theme/Types/theme.types.ts'
 import { subscribeAbort } from '../abort.ts'
 import type {
     Backend,
@@ -12,7 +12,7 @@ import type {
     BackendProgress,
     EncodedDocument,
     EncodedMarkup,
-} from '../Types/backend.ts'
+} from '../Types/backend.types.ts'
 
 const nativeTheme = ({
     stylesheets,

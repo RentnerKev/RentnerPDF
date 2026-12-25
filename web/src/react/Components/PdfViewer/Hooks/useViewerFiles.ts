@@ -5,7 +5,7 @@ import type {
     PdfSource,
     PdfViewerDocument,
 } from '../../../../viewer/core.ts'
-import type { ViewerExportParts } from '../Types/viewer.ts'
+import type { ViewerExportParts } from '../Types/viewer.types.ts'
 import type { ViewerAnnotation } from '../viewer-annotations.ts'
 import type { ViewerForms } from './useViewerForms.ts'
 import { downloadBlob, downloadName, printPdf } from '../viewer-files.ts'

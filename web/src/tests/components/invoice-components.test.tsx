@@ -19,7 +19,7 @@ import {
 import { encodeDocument } from '../../engine/encode.ts'
 import { partyLines } from '../../invoice/presentation.ts'
 import type { Document as WireDocument } from '../../ir/ir.generated.ts'
-import type { PdfNode } from '../../jsx/Types/element.ts'
+import type { PdfNode } from '../../jsx/Types/element.types.ts'
 import * as React from '../../react.ts'
 import { renderToMarkup } from '../../react/render.ts'
 import { sameDocument } from '../../react/same-document.ts'

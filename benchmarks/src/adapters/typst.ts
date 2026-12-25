@@ -11,8 +11,8 @@ import { chartLayout, chartSvg } from '../scenarios/charts.ts'
 import type {
     ChartsScenario,
     ImagesScenario,
-} from '../scenarios/Types/scenario.ts'
-import type { Adapter } from './Types/adapter.ts'
+} from '../scenarios/Types/scenario.types.ts'
+import type { Adapter } from './Types/adapter.types.ts'
 
 // Fixture values reach Typst as data, and binary inputs are shadowed in
 // memory under the workspace so the compiler never needs asset I/O.

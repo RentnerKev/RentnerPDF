@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeRunOutput } from '../../lib/run-output.ts'
-import type { BenchmarkResults } from '../../measure/Types/result.ts'
+import type { BenchmarkResults } from '../../measure/Types/result.types.ts'
 
 const results: BenchmarkResults = {
     environment: {

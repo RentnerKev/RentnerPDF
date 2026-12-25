@@ -1,8 +1,8 @@
 import { runChild } from '../lib/child-process.ts'
 import { jobArgv } from '../lib/jobs.ts'
 import { childResult } from '../lib/results.ts'
-import type { ConcurrencyJob, MassJob } from '../measure/Types/job.ts'
-import type { Runtime } from '../measure/Types/result.ts'
+import type { ConcurrencyJob, MassJob } from '../measure/Types/job.types.ts'
+import type { Runtime } from '../measure/Types/result.types.ts'
 import { childTimeoutMs, failure, harnessRoot } from './paths.ts'
 
 /**
