@@ -22,3 +22,7 @@ export function mergeFile(source: PdfMergeSource): ViewerMergeFile {
         pages,
     }
 }
+
+export async function readBlob(blob: Blob): Promise<Uint8Array> {
+    return new Uint8Array(await blob.arrayBuffer())
+}

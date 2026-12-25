@@ -36,7 +36,9 @@ const slots = [
 
 describe('standard font substitutes', () => {
     test('the worker requests them in the slot order of the viewer', () => {
-        const worker = text(new URL('../../viewer/worker.ts', import.meta.url))
+        const worker = text(
+            new URL('../../viewer/worker-assets.ts', import.meta.url),
+        )
         const requested = [
             ...worker.matchAll(/'\.\.\/\.\.\/fonts\/(\w+\.pfb)'/g),
         ].map(([, name]) => name!)
