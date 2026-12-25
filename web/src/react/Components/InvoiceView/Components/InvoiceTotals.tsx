@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import type { ReactElement } from 'react'
 import type { InvoiceField, InvoiceValueProps } from '../Types/invoice-view.ts'
+import { InvoiceTable } from './InvoiceTable.tsx'
 import { InvoiceValue } from './InvoiceValue.tsx'
 
 /** The document totals, each amount beside its name. */
@@ -15,10 +16,7 @@ export function InvoiceTotals({
 }): ReactElement {
     const amount = part('invoiceAmount')
     return (
-        <table
-            {...part('invoiceTable', 'invoiceTotals')}
-            aria-labelledby={headingId}
-        >
+        <InvoiceTable part={part} headingId={headingId} isTotals>
             <tbody>
                 {totals.map(({ label, values }, index) => (
                     <tr key={index}>
@@ -32,6 +30,6 @@ export function InvoiceTotals({
                     </tr>
                 ))}
             </tbody>
-        </table>
+        </InvoiceTable>
     )
 }

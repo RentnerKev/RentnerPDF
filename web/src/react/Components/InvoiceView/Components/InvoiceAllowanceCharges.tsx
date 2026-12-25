@@ -4,6 +4,7 @@ import type {
     InvoiceAllowanceChargeRow,
     InvoiceValueProps,
 } from '../Types/invoice-view.ts'
+import { InvoiceTable } from './InvoiceTable.tsx'
 import { InvoiceValue } from './InvoiceValue.tsx'
 
 /** Allowances and charges of the whole document. */
@@ -19,7 +20,7 @@ export function InvoiceAllowanceCharges({
     const { text } = part
     const amount = part('invoiceAmount')
     return (
-        <table {...part('invoiceTable')} aria-labelledby={headingId}>
+        <InvoiceTable part={part} headingId={headingId}>
             <thead>
                 <tr>
                     <th scope="col">{text('chargeKind', 'Type')}</th>
@@ -60,6 +61,6 @@ export function InvoiceAllowanceCharges({
                     </tr>
                 ))}
             </tbody>
-        </table>
+        </InvoiceTable>
     )
 }

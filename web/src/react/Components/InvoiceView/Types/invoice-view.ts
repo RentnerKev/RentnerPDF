@@ -1,3 +1,4 @@
+import type { ReactNode, RefObject } from 'react'
 import type { XmlInvoice } from '../../../../invoice/Types/xml-invoice.ts'
 import type { ViewerPart } from '../../../viewer-styles.ts'
 import type { InvoiceAttachmentFile } from './invoice-attachment.ts'
@@ -129,4 +130,22 @@ export interface InvoiceViewLogicResult {
 export interface InvoiceValueProps {
     readonly part: ViewerPart
     readonly original: boolean
+}
+
+export interface InvoiceTableProps {
+    readonly part: ViewerPart
+    /** The heading that names the table. */
+    readonly headingId: string
+    readonly isTotals?: boolean
+    readonly children: ReactNode
+}
+
+export interface InvoiceTableLogicResult {
+    readonly state: {
+        /** The table is wider than its frame. */
+        readonly isScrollable: boolean
+    }
+    readonly refs: {
+        readonly frame: RefObject<HTMLDivElement | null>
+    }
 }

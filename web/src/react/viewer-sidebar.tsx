@@ -173,6 +173,7 @@ export const ViewerSidebar = memo(function ViewerSidebar(
         session,
         sizes,
         tab,
+        isHidden,
         activePage,
         rotation,
         ratio,
@@ -200,7 +201,8 @@ export const ViewerSidebar = memo(function ViewerSidebar(
         <aside
             aria-label={text('sidebar', 'PDF sidebar')}
             {...part('sidebar')}
-            style={sidebar}
+            hidden={isHidden}
+            style={isHidden ? { display: 'none' } : sidebar}
         >
             <div
                 role="group"

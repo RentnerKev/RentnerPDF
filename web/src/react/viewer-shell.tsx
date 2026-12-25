@@ -88,6 +88,7 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                         <Sidebar
                             part={part}
                             tab={state.sidebarTab}
+                            isHidden={!state.isSidebarShown}
                             document={document.document}
                             session={document.session}
                             sizes={document.sizes}
@@ -130,6 +131,8 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                     part={part}
                                     document={document.document}
                                     goToPage={handler.goToPage}
+                                    cover={refs.cover}
+                                    isHidden={!state.isSidebarShown}
                                     onMarks={annotations.handler.handleMarks}
                                     source={props.source}
                                     fileName={props.fileName}

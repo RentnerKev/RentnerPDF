@@ -59,7 +59,7 @@ export const ViewerToolbar = memo(function ViewerToolbar({
                 handler.handleToggleSidebar,
                 'Sidebar',
                 false,
-                state.sidebarTab !== undefined,
+                state.isSidebarShown,
             ),
         toolbar.search &&
             button(

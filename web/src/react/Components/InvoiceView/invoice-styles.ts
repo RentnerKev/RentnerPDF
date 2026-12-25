@@ -1,16 +1,21 @@
 import { rules } from '../../viewer-styles.ts'
 
+/** What the sidebar has while it shows the tab. */
+const invoiceTab = '>[data-pdf-part~="invoicePanel"]'
+
 // The styles of the invoice tab come with its code, so that viewers without
 // the tab do not load them. As the viewer's own, they sit in the base layer
-// and apply to styled viewers only. The sidebar widens while it shows the tab;
-// an XML source shows the invoice in a column in place of the pages.
+// and apply to styled viewers only. The sidebar widens while it shows the tab
+// and covers the pages of a viewer without room for both; an XML source shows
+// the invoice in a column in place of the pages.
 export const invoiceCss = `@layer base{${rules(
     `:where(¶){` +
-        `§sidebar¨:has(>[data-pdf-part~="invoicePanel"]){width:min(60%,440px)}` +
+        `§body¨:has(>aside${invoiceTab}){position:relative;container:pdf-invoice/inline-size}` +
+        `§sidebar¨:has(${invoiceTab}){width:min(60%,440px)}` +
         `§invoiceSource¨{¬¦surface)}` +
         `§invoiceSource¨ [data-pdf-part~="invoiceData"]{±;width:min(100%,760px);margin-inline:auto;font-size:14px}` +
         `§invoiceSource¨ [data-pdf-part~="invoiceFooter"]{display:flex;justify-content:center}` +
-        `§invoiceData¨{display:grid;°6px 10px 12px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}` +
+        `§invoiceData¨{display:grid;grid-template-columns:minmax(0,1fr);°6px 10px 12px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}` +
         `§originalValuesButton¨{justify-self:start}` +
         `§originalValuesButton¨[aria-pressed="true"]{¬¦selected);color:¦accent)}` +
         `§invoiceHeading¨{margin:12px 0 4px;font-size:14px;font-weight:600}` +
@@ -36,5 +41,11 @@ export const invoiceCss = `@layer base{${rules(
         `& [data-status="different"]>[data-pdf-part~="invoiceComparisonStatus"]{color:#b42318;color:light-dark(#b42318,#fca5a5)}` +
         `& [data-status="match"]>[data-pdf-part~="invoiceComparisonStatus"]{color:inherit;font-weight:500}` +
         `§invoiceJumpButton¨{min-height:24px;°0 6px;font-size:12px}` +
+        `@container pdf-invoice (max-width:560px){` +
+        `§sidebar¨:has(${invoiceTab}){position:absolute;inset:0;width:auto;border:0}` +
+        // Hidden pages keep their size and place, but take no focus.
+        `§sidebar¨:not([hidden])~[data-pdf-part~="viewport"]{visibility:hidden}` +
+        // Whole words: a table that has no room for them scrolls.
+        `§invoiceTable¨{overflow-wrap:break-word}}` +
         `}`,
 )}}`

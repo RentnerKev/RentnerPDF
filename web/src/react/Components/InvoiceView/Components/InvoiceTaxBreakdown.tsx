@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import type { ReactElement } from 'react'
 import type { InvoiceTaxRow, InvoiceValueProps } from '../Types/invoice-view.ts'
+import { InvoiceTable } from './InvoiceTable.tsx'
 import { InvoiceValue } from './InvoiceValue.tsx'
 
 /** The VAT breakdown by category and rate. */
@@ -16,7 +17,7 @@ export function InvoiceTaxBreakdown({
     const { text } = part
     const amount = part('invoiceAmount')
     return (
-        <table {...part('invoiceTable')} aria-labelledby={headingId}>
+        <InvoiceTable part={part} headingId={headingId}>
             <thead>
                 <tr>
                     <th scope="col">{text('taxCategory', 'Category')}</th>
@@ -67,6 +68,6 @@ export function InvoiceTaxBreakdown({
                     </tr>
                 ))}
             </tbody>
-        </table>
+        </InvoiceTable>
     )
 }

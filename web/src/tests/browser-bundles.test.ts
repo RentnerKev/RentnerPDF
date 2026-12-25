@@ -51,8 +51,11 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // Work that ends soon keeps its worker when it is cancelled or in the way of a
 // visible page: +331 B for openPdf, 51,525 bytes, and +339 B for
 // PdfViewer, 136,521 bytes.
+// 1.4.0: the invoice tab covers the pages of a narrow viewer and makes way for
+// the page to show. The viewer keeps the tab meanwhile; what finds out about
+// it comes with the tab: +279 B, 136,800 bytes.
 const viewerCoreBudget = 50 * 1024 + 512
-const viewerBudget = 133 * 1024 + 512
+const viewerBudget = 133 * 1024 + 768
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -65,7 +68,9 @@ const viewerBudget = 133 * 1024 + 512
 // to save: +226 B, 94,113 bytes. The shared styles have those of the selects:
 // +1,202 B, 95,315 bytes. The document that both share keeps its worker:
 // +228 B, 95,543 bytes.
-const livePreviewBudget = 93 * 1024 + 512
+// 1.4.0: the shared shell keeps a tab that makes way for the pages: +245 B,
+// 95,788 bytes.
+const livePreviewBudget = 93 * 1024 + 768
 
 const selections = [
     {
@@ -522,7 +527,10 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     // 30,338 bytes. The 180 labels and sentences of the tab have keys for
     // another language, which also brings names of codes and the plural forms
     // of units (#426): +3,709 B, 34,047 bytes.
-    expect(total(tab)).toBeLessThanOrEqual(33 * 1024 + 256)
+    // 1.4.0: the tab covers the pages of a narrow viewer, where it keeps the
+    // focus on what is visible, and a table that does not fit scrolls in a
+    // frame of its own, also with the keyboard: +1,706 B, 35,753 bytes.
+    expect(total(tab)).toBeLessThanOrEqual(35 * 1024)
     // What cleans its name, decodes and saves it comes with the first
     // embedded file: 1,955 bytes. The keys of its three texts (#426): +143 B,
     // 2,098 bytes.
