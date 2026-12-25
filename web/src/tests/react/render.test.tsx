@@ -411,7 +411,7 @@ describe('failures', () => {
     test('engine errors at an IR path get the owner stack of that element', async () => {
         // Bun's stack format leaves React's owner stacks of nested owners
         // empty, so this case uses elements without an owner component; the
-        // Node.js smoke test (.github/scripts/ci/react-smoke.ts) checks a
+        // Node.js smoke test (tests/e2e/scripts/react-smoke.ts) checks a
         // component owner.
         const error = await caught(
             renderToPdf(

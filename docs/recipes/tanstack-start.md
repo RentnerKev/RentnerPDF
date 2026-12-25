@@ -1,6 +1,6 @@
 # TanStack Start
 
-A DIN 5008 invoice as React components next to the app's own components, with the app's `cn()` and Tailwind tokens, served by a server route or a server function. The [fixture](../../.github/fixtures/tanstack-start) tests TanStack Start 1.170.1, React 19.3.1, Vite 8.4.1, Nitro 3.0.261103-rc and Tailwind CSS 4.3.5 on Linux and Windows. CI runs both Nitro presets away from the project with the matching native package and WebAssembly, and checks `vite dev`. The [example app](../../examples/tanstack-start/README.md) adds the [PDF viewer and a live preview](#pdf-viewer-and-live-preview); CI runs it in Chromium and Firefox.
+A DIN 5008 invoice as React components next to the app's own components, with the app's `cn()` and Tailwind tokens, served by a server route or a server function. The [fixture](../../tests/e2e/fixtures/tanstack-start) tests TanStack Start 1.170.1, React 19.3.1, Vite 8.4.1, Nitro 3.0.261103-rc and Tailwind CSS 4.3.5 on Linux and Windows. CI runs both Nitro presets away from the project with the matching native package and WebAssembly, and checks `vite dev`. The [example app](../../examples/tanstack-start/README.md) adds the [PDF viewer and a live preview](#pdf-viewer-and-live-preview); CI runs it in Chromium and Firefox.
 
 ## Install
 
@@ -12,7 +12,7 @@ bun add @rentnerkev/pdf clsx tailwind-merge
 
 Add the plugin to `vite.config.ts`, before the framework plugins. It is **experimental**: it follows Nitro's module API, which still changes quickly, so it is exempt from SemVer in 1.x until promoted.
 
-<!-- snippet: .github/fixtures/tanstack-start/vite.config.ts -->
+<!-- snippet: tests/e2e/fixtures/tanstack-start/vite.config.ts -->
 
 ```ts
 import { rentnerPdf } from '@rentnerkev/pdf/vite'
@@ -193,7 +193,7 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
 }
 ```
 
-`Invoice`, `InvoiceItem` and `loadInvoice()` are the app's own types and data access. The fixture's [`invoice.tsx`](../../.github/fixtures/tanstack-start/src/pdf/invoice.tsx) is the complete, tested version (address field, VAT, totals, context).
+`Invoice`, `InvoiceItem` and `loadInvoice()` are the app's own types and data access. The fixture's [`invoice.tsx`](../../tests/e2e/fixtures/tanstack-start/src/pdf/invoice.tsx) is the complete, tested version (address field, VAT, totals, context).
 
 ## Server route
 
@@ -224,7 +224,7 @@ export async function invoicePdfResponse(number: string): Promise<Response> {
 
 `src/routes/api/invoices/$number.ts` answers `GET /api/invoices/RE-2026-0042`:
 
-<!-- snippet: .github/fixtures/tanstack-start/src/routes/api/invoices/$number.ts -->
+<!-- snippet: tests/e2e/fixtures/tanstack-start/src/routes/api/invoices/$number.ts -->
 
 ```ts
 import { createFileRoute } from '@tanstack/react-router'
@@ -243,7 +243,7 @@ export const Route = createFileRoute('/api/invoices/$number')({
 
 The same response from a server function the page calls (`createServerFn` handlers may return a `Response`), `src/server/invoice-functions.ts`:
 
-<!-- snippet: .github/fixtures/tanstack-start/src/server/invoice-functions.ts -->
+<!-- snippet: tests/e2e/fixtures/tanstack-start/src/server/invoice-functions.ts -->
 
 ```ts
 import { createServerFn } from '@tanstack/react-start'

@@ -8,13 +8,18 @@ import {
     installBrowsers,
     parseBrowserSelection,
     runPlaywright,
-} from '../lib/playwright.ts'
-import { freePort, run, stopProcess, waitForServer } from '../lib/process.ts'
-import { isMain } from '../lib/runtime.ts'
-import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
+} from './lib/playwright.ts'
+import {
+    freePort,
+    run,
+    stopProcess,
+    waitForServer,
+} from '../../../.github/scripts/lib/process.ts'
+import { isMain } from '../../../.github/scripts/lib/runtime.ts'
+import type { BrowserSelection } from './lib/Types/playwright.types.ts'
 
 // Playground end-to-end check (#81): runs the Playwright tests of
-// .github/fixtures/playground in Chromium and Firefox against
+// tests/e2e/fixtures/playground in Chromium and Firefox against
 // - the static build (`bun run playground:build`) behind a plain file
 //   server below a subpath, as a static host would serve it: the editor's
 //   source is transpiled in the browser, and problems name its lines,
@@ -25,7 +30,7 @@ import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
 type PlaygroundE2eOptions = BrowserSelection
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
-const fixture = join(root, '.github/fixtures/playground')
+const fixture = join(root, 'tests/e2e/fixtures/playground')
 
 /** The subpath of the static build, as on a project page. */
 export const basePath = '/RentnerPDF/'

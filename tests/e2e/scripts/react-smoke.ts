@@ -3,7 +3,7 @@
 // use() inside Suspense, a data table, a failing component and a timeout.
 // The React matrix in ci.yml runs it for every React version it installs.
 //
-//   bun run build && node .github/scripts/ci/react-smoke.ts
+//   bun run build && node tests/e2e/scripts/react-smoke.ts
 import * as React from 'react'
 import {
     createContext,

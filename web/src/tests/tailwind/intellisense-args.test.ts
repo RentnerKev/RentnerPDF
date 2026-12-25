@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { parseIntellisenseArgs } from '../../../../scripts/tailwind/intellisense/args.ts'
 
-const fixture = '/repo/.github/fixtures/tanstack-start/'
+const fixture = '/repo/tests/e2e/fixtures/tanstack-start/'
 
 describe('intellisense:check arguments', () => {
     test('defaults to all scenarios and the fixture', () => {

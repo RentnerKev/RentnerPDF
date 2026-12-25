@@ -1,6 +1,6 @@
 # Next.js
 
-CI uses Next.js 16.5.0 (Turbopack) and React 19.3.1 in the [Next.js fixture](../../.github/fixtures/nextjs). It runs the standalone server away from the project and renders an App Router route and a Pages Router API route on the native and WebAssembly engines. The [example app](../../examples/nextjs/README.md) with the PDF viewer and the live preview runs in Chromium and Firefox with the same packages. `next dev` was checked locally on Windows with Next.js 16.5.0.
+CI uses Next.js 16.5.0 (Turbopack) and React 19.3.1 in the [Next.js fixture](../../tests/e2e/fixtures/nextjs). It runs the standalone server away from the project and renders an App Router route and a Pages Router API route on the native and WebAssembly engines. The [example app](../../examples/nextjs/README.md) with the PDF viewer and the live preview runs in Chromium and Firefox with the same packages. `next dev` was checked locally on Windows with Next.js 16.5.0.
 
 ## Install and configuration
 

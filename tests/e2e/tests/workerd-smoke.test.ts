@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url'
 import {
     checkWorkerUpload,
     parseWorkerdOptions,
-} from '../../scripts/ci/workerd-smoke.ts'
+} from '../scripts/workerd-smoke.ts'
 
 const fixture = fileURLToPath(
-    new URL('../../fixtures/cloudflare-workers/', import.meta.url),
+    new URL('../fixtures/cloudflare-workers/', import.meta.url),
 )
 
 const hash = 'a'.repeat(40)

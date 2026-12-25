@@ -8,14 +8,14 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative } from 'node:path'
-import { run } from '../lib/process.ts'
-import { isRecord, parseJson } from '../lib/runtime.ts'
-import { validPackageIndex } from '../release/packages.ts'
+import { run } from '../../../.github/scripts/lib/process.ts'
+import { isRecord, parseJson } from '../../../.github/scripts/lib/runtime.ts'
+import { validPackageIndex } from '../../../.github/scripts/release/packages.ts'
 import { npmRelay, startLocalRegistry } from './local-registry.ts'
 
 // The staged npm packages of a consumer check (D-23): a local registry
 // that serves them, a private Bun install cache, and temporary copies of
-// the committed fixtures in `.github/fixtures` that install their lockfile
+// the committed fixtures in `tests/e2e/fixtures` that install their lockfile
 // frozen and add the staged `@rentnerkev/pdf` from that registry.
 
 /** A file's text, or `undefined` when it does not exist (one read, no check first). */

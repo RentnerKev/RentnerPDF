@@ -7,7 +7,7 @@ import {
     basePath,
     parsePlaygroundOptions,
     serveStatic,
-} from '../../scripts/ci/playground-e2e.ts'
+} from '../scripts/playground-e2e.ts'
 
 let work: string
 let server: Server<undefined>

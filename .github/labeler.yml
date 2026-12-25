@@ -33,3 +33,4 @@ ci:
                 - '.github/scripts/**'
                 - '.github/tests/**'
                 - '.github/workflows/**'
+                - 'tests/e2e/**'

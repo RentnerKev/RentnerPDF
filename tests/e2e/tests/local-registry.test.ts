@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import {
     startLocalRegistry,
     type LocalRegistry,
-} from '../../scripts/ci/local-registry.ts'
+} from '../scripts/local-registry.ts'
 
 interface VersionDocument {
     main: string

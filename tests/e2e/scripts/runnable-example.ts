@@ -1,8 +1,8 @@
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { installBrowsers, runPlaywright } from '../lib/playwright.ts'
-import { freePort, withServer } from '../lib/process.ts'
-import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
+import { installBrowsers, runPlaywright } from './lib/playwright.ts'
+import { freePort, withServer } from '../../../.github/scripts/lib/process.ts'
+import type { BrowserSelection } from './lib/Types/playwright.types.ts'
 import { installFixture, type StagedPackages } from './staged-fixture.ts'
 
 // The runnable examples in `examples/` (#321): a consumer check installs one

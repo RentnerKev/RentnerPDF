@@ -11,15 +11,19 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { linuxUsesMusl } from '../../../web/src/native/linux-libc.ts'
-import { flagValues } from '../lib/args.ts'
-import { isMain, isRecord, parseJson } from '../lib/runtime.ts'
+import { flagValues } from '../../../.github/scripts/lib/args.ts'
+import {
+    isMain,
+    isRecord,
+    parseJson,
+} from '../../../.github/scripts/lib/runtime.ts'
 import {
     hostTargetName,
     nativeTargetByName,
     npmPackageName,
     validPackageIndex,
-} from '../release/packages.ts'
-import type { PackageIndexEntry } from '../release/Types/packages.types.ts'
+} from '../../../.github/scripts/release/packages.ts'
+import type { PackageIndexEntry } from '../../../.github/scripts/release/Types/packages.types.ts'
 import { startLocalRegistry } from './local-registry.ts'
 
 // Installs the packages into fresh consumer projects and runs a smoke import

@@ -7,7 +7,7 @@ import {
     guardCases,
     guardHtml,
     parseBrowserOptions,
-} from '../../scripts/ci/browser-smoke.ts'
+} from '../scripts/browser-smoke.ts'
 
 test('parses options with both browsers by default', () => {
     expect(parseBrowserOptions([])).toEqual({

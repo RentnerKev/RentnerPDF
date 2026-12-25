@@ -6,7 +6,7 @@ import {
     readOptional,
     routeScope,
     scopedBunfig,
-} from '../../scripts/ci/staged-fixture.ts'
+} from '../scripts/staged-fixture.ts'
 
 test('routes the scope to the local registry next to existing settings', () => {
     expect(scopedBunfig('', 'http://127.0.0.1:4873')).toBe(

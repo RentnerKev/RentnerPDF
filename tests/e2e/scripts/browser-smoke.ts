@@ -10,21 +10,25 @@ import {
 } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { flagValues } from '../lib/args.ts'
+import { flagValues } from '../../../.github/scripts/lib/args.ts'
 import {
     installBrowsers,
     parseBrowserSelection,
     runPlaywright,
-} from '../lib/playwright.ts'
-import { freePort, run, runCaptured } from '../lib/process.ts'
-import { isMain } from '../lib/runtime.ts'
-import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
+} from './lib/playwright.ts'
+import {
+    freePort,
+    run,
+    runCaptured,
+} from '../../../.github/scripts/lib/process.ts'
+import { isMain } from '../../../.github/scripts/lib/runtime.ts'
+import type { BrowserSelection } from './lib/Types/playwright.types.ts'
 import { clientLeaks, nativeImport } from './framework-smoke.ts'
 import { installFixture, stagePackages } from './staged-fixture.ts'
 import { outputFiles } from './traced-package.ts'
 
 // Browser consumer check (#80): installs the staged package from the local
-// registry into the Vite preview fixture (.github/fixtures/vite-preview)
+// registry into the Vite preview fixture (tests/e2e/fixtures/vite-preview)
 // and checks that
 // - the Vite plugin rejects client pages that keep server-only code
 //   (`renderToPdf()` from the React entry, `createEngine()` from the root,
@@ -41,7 +45,7 @@ interface BrowserSmokeOptions extends BrowserSelection {
 }
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
-const fixture = join(root, '.github/fixtures/vite-preview')
+const fixture = join(root, 'tests/e2e/fixtures/vite-preview')
 /** The color font the live preview page loads. */
 const emojiFont = 'NotoColorEmoji-COLRv1-Subset.ttf'
 

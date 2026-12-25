@@ -4,7 +4,7 @@ import {
     registryConfig,
     runtimeCommand,
     smokeSource,
-} from '../../scripts/ci/consumer-smoke.ts'
+} from '../scripts/consumer-smoke.ts'
 
 test('the installed package resolves its own optional native dependency', () => {
     const native = smokeSource('native')

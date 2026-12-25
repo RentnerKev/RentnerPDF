@@ -62,19 +62,19 @@ jobs:
               run: bun audit --audit-level=high
             - name: Audit framework fixture dependencies
               if: ${{ !inputs.release }}
-              working-directory: .github/fixtures/tanstack-start
+              working-directory: tests/e2e/fixtures/tanstack-start
               run: bun audit --audit-level=high
             - name: Audit browser fixture dependencies
               if: ${{ !inputs.release }}
-              working-directory: .github/fixtures/vite-preview
+              working-directory: tests/e2e/fixtures/vite-preview
               run: bun audit --audit-level=high
             - name: Audit playground fixture dependencies
               if: ${{ !inputs.release }}
-              working-directory: .github/fixtures/playground
+              working-directory: tests/e2e/fixtures/playground
               run: bun audit --audit-level=high
             - name: Audit Next.js fixture dependencies
               if: ${{ !inputs.release }}
-              working-directory: .github/fixtures/nextjs
+              working-directory: tests/e2e/fixtures/nextjs
               run: bun audit --audit-level=high
             - name: Audit Next.js example dependencies
               if: ${{ !inputs.release }}
@@ -86,7 +86,7 @@ jobs:
               run: bun audit --audit-level=high
             - name: Audit Cloudflare Workers fixture dependencies
               if: ${{ !inputs.release }}
-              working-directory: .github/fixtures/cloudflare-workers
+              working-directory: tests/e2e/fixtures/cloudflare-workers
               run: bun audit --audit-level=high
 
     cargo:

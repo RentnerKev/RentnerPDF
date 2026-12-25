@@ -13,12 +13,16 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { flagValue } from '../lib/args.ts'
-import { parseBrowserSelection } from '../lib/playwright.ts'
-import { freePort, run, withServer } from '../lib/process.ts'
-import { isMain } from '../lib/runtime.ts'
-import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
-import { hostTargetName } from '../release/packages.ts'
+import { flagValue } from '../../../.github/scripts/lib/args.ts'
+import { parseBrowserSelection } from './lib/playwright.ts'
+import {
+    freePort,
+    run,
+    withServer,
+} from '../../../.github/scripts/lib/process.ts'
+import { isMain } from '../../../.github/scripts/lib/runtime.ts'
+import type { BrowserSelection } from './lib/Types/playwright.types.ts'
+import { hostTargetName } from '../../../.github/scripts/release/packages.ts'
 import { checkPdf, clientLeaks } from './framework-smoke.ts'
 import { checkExample, type RunnableExample } from './runnable-example.ts'
 import { installFixture, stagePackages } from './staged-fixture.ts'
@@ -43,7 +47,7 @@ interface NextjsSmokeOptions extends BrowserSelection {
 }
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
-const fixture = join(root, '.github/fixtures/nextjs')
+const fixture = join(root, 'tests/e2e/fixtures/nextjs')
 /** What `next build` and `next dev` write into a project. */
 const generated = ['.next', 'next-env.d.ts']
 

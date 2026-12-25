@@ -11,12 +11,17 @@ import {
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { flagValues } from '../lib/args.ts'
-import { parseBrowserSelection } from '../lib/playwright.ts'
-import { freePort, run, runCaptured, withServer } from '../lib/process.ts'
-import { isMain, isRecord } from '../lib/runtime.ts'
-import type { BrowserSelection } from '../lib/Types/playwright.types.ts'
-import { hostTargetName } from '../release/packages.ts'
+import { flagValues } from '../../../.github/scripts/lib/args.ts'
+import { parseBrowserSelection } from './lib/playwright.ts'
+import {
+    freePort,
+    run,
+    runCaptured,
+    withServer,
+} from '../../../.github/scripts/lib/process.ts'
+import { isMain, isRecord } from '../../../.github/scripts/lib/runtime.ts'
+import type { BrowserSelection } from './lib/Types/playwright.types.ts'
+import { hostTargetName } from '../../../.github/scripts/release/packages.ts'
 import { checkExample, type RunnableExample } from './runnable-example.ts'
 import {
     installFixture,
@@ -61,7 +66,7 @@ interface FrameworkSmokeOptions extends BrowserSelection {
 }
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
-const fixture = join(root, '.github/fixtures/tanstack-start')
+const fixture = join(root, 'tests/e2e/fixtures/tanstack-start')
 /** What `vite build` and `vite dev` write into a TanStack Start project. */
 const generated = [
     '.output',

@@ -3,7 +3,7 @@
 // on the first synchronous output, with the native addon or the module's
 // file, and in a realm that reads no files, like a browser, only once
 // `loadInvoiceValidation()` has resolved. Cloudflare Workers are checked by
-// `.github/scripts/ci/workerd-smoke.ts`.
+// `tests/e2e/scripts/workerd-smoke.ts`.
 import { describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'

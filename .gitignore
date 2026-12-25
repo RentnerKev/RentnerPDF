@@ -30,12 +30,12 @@ packages/
 benchmarks/results/
 
 # Build output of the framework fixtures when run in place (CI copies them)
-.github/fixtures/*/.output/
-.github/fixtures/*/.nitro/
-.github/fixtures/*/.tanstack/
-.github/fixtures/*/src/routeTree.gen.ts
-.github/fixtures/*/test-results/
-.github/fixtures/*/playwright-report/
+tests/e2e/fixtures/*/.output/
+tests/e2e/fixtures/*/.nitro/
+tests/e2e/fixtures/*/.tanstack/
+tests/e2e/fixtures/*/src/routeTree.gen.ts
+tests/e2e/fixtures/*/test-results/
+tests/e2e/fixtures/*/playwright-report/
 tools/text-oracle/target/
 
 # Files Next.js and TanStack Start write when an example runs in place

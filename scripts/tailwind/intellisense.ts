@@ -26,7 +26,7 @@ import type {
 } from './intellisense/Types/intellisense.ts'
 
 const fixture = fileURLToPath(
-    new URL('../../.github/fixtures/tanstack-start/', import.meta.url),
+    new URL('../../tests/e2e/fixtures/tanstack-start/', import.meta.url),
 )
 const {
     mode: which,

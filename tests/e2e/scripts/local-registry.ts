@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
-import { releasePackageNames } from '../release/packages.ts'
-import type { PackageIndexEntry } from '../release/Types/packages.types.ts'
+import { releasePackageNames } from '../../../.github/scripts/release/packages.ts'
+import type { PackageIndexEntry } from '../../../.github/scripts/release/Types/packages.types.ts'
 
 // Minimal read-only npm registry for consumer tests. It serves the staged
 // RentnerPDF packages from packages/index.json, so npm, pnpm, Yarn and Bun can

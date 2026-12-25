@@ -6,11 +6,9 @@ import {
     copiedLinkTarget,
     parseNextjsOptions,
     routes,
-} from '../../scripts/ci/nextjs-smoke.ts'
+} from '../scripts/nextjs-smoke.ts'
 
-const fixture = fileURLToPath(
-    new URL('../../fixtures/nextjs/', import.meta.url),
-)
+const fixture = fileURLToPath(new URL('../fixtures/nextjs/', import.meta.url))
 
 test('parses the package index and the browser selection', () => {
     expect(parseNextjsOptions([])).toEqual({

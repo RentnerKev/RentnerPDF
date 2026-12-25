@@ -1,6 +1,6 @@
 // Every page of the corpus in the live preview against the exported PDF: the
 // same pages, sizes, characters, text areas and links. The browser checks in
-// .github/fixtures/vite-preview compare the pixels.
+// tests/e2e/fixtures/vite-preview compare the pixels.
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { createEngine, type Engine } from '../../index.ts'
 import type { PdfElement } from '../../jsx/Types/element.ts'

@@ -18,7 +18,7 @@ on:
             - bun.lock
             - tsconfig.json
             - .github/workflows/platforms.yml
-            - .github/fixtures/**
+            - tests/e2e/**
             - examples/**
             - .github/scripts/ci/**
             - .github/scripts/lib/**
@@ -33,7 +33,7 @@ on:
             - bun.lock
             - tsconfig.json
             - .github/workflows/platforms.yml
-            - .github/fixtures/**
+            - tests/e2e/**
             - examples/**
             - .github/scripts/ci/**
             - .github/scripts/lib/**
@@ -383,7 +383,7 @@ jobs:
                   for manager in $MANAGERS; do args+=(--manager "$manager"); done
                   for runtime in $RUNTIMES; do args+=(--runtime "$runtime"); done
                   if [ -n "$DOCKER_IMAGE" ]; then args+=(--docker-image "$DOCKER_IMAGE"); fi
-                  bun .github/scripts/ci/consumer-smoke.ts "${args[@]}"
+                  bun tests/e2e/scripts/consumer-smoke.ts "${args[@]}"
 
             - name: Install the package and run the WebAssembly engine
               if: matrix.wasm
@@ -395,7 +395,7 @@ jobs:
                   args=(--index packages/index.json --wasm)
                   for manager in $MANAGERS; do args+=(--manager "$manager"); done
                   for runtime in $RUNTIMES; do args+=(--runtime "$runtime"); done
-                  bun .github/scripts/ci/consumer-smoke.ts "${args[@]}"
+                  bun tests/e2e/scripts/consumer-smoke.ts "${args[@]}"
 
             - name: Check optional dependency omission and foreign targets
               if: matrix.wasm
@@ -404,12 +404,12 @@ jobs:
                   TARGET: ${{ matrix.target }}
               run: |
                   args=(--expect-target "$TARGET" --manager npm --manager bun --runtime node --runtime bun)
-                  bun .github/scripts/ci/consumer-smoke.ts "${args[@]}" --omit-optional
-                  bun .github/scripts/ci/consumer-smoke.ts "${args[@]}" --foreign
+                  bun tests/e2e/scripts/consumer-smoke.ts "${args[@]}" --omit-optional
+                  bun tests/e2e/scripts/consumer-smoke.ts "${args[@]}" --foreign
 
             - name: Bundle an isolated pnpm consumer with esbuild
               if: matrix.wasm
-              run: bun .github/scripts/ci/consumer-smoke.ts --manager pnpm --runtime node --esbuild
+              run: bun tests/e2e/scripts/consumer-smoke.ts --manager pnpm --runtime node --esbuild
 
             - name: Install and render with musl Bun in Alpine
               if: matrix.docker != ''
@@ -417,11 +417,11 @@ jobs:
               env:
                   TARGET: ${{ matrix.target }}
                   BUN_ALPINE: oven/bun:1.5.0-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645
-              run: bun .github/scripts/ci/consumer-smoke.ts --expect-target "$TARGET" --manager bun --runtime bun --docker-image "$BUN_ALPINE"
+              run: bun tests/e2e/scripts/consumer-smoke.ts --expect-target "$TARGET" --manager bun --runtime bun --docker-image "$BUN_ALPINE"
 
     framework:
         # D-23: the staged packages in the TanStack Start fixture
-        # (.github/fixtures/tanstack-start) with the Vite plugin, built with
+        # (tests/e2e/fixtures/tanstack-start) with the Vite plugin, built with
         # Nitro's node-server and bun presets, each tracing the installed
         # host addon and tested away from the project, plus Vite dev server.
         # On Linux, the TanStack Start example (examples/tanstack-start) then
@@ -466,11 +466,11 @@ jobs:
 
             - name: Build and run the TanStack Start fixture
               if: runner.os != 'Linux'
-              run: bun .github/scripts/ci/framework-smoke.ts --index packages/index.json --preset node-server --preset bun --dev
+              run: bun tests/e2e/scripts/framework-smoke.ts --index packages/index.json --preset node-server --preset bun --dev
 
             - name: Build and run the TanStack Start fixture and the example
               if: runner.os == 'Linux'
-              run: bun .github/scripts/ci/framework-smoke.ts --index packages/index.json --preset node-server --preset bun --dev --example --install-browsers --with-deps --artifacts framework-results
+              run: bun tests/e2e/scripts/framework-smoke.ts --index packages/index.json --preset node-server --preset bun --dev --example --install-browsers --with-deps --artifacts framework-results
 
             - name: Upload Playwright traces of failed tests
               if: failure() && runner.os == 'Linux'
@@ -483,7 +483,7 @@ jobs:
 
     browser:
         # The staged packages in the Vite preview fixture
-        # (.github/fixtures/vite-preview): the Vite plugin rejects server-only
+        # (tests/e2e/fixtures/vite-preview): the Vite plugin rejects server-only
         # code on client pages and passes usePdf(), <PdfPreview> and
         # createWorkerEngine(); the production build runs in Chromium and
         # Firefox with Playwright (the worker engine, cancellation, lifecycle
@@ -519,7 +519,7 @@ jobs:
                   path: packages
 
             - name: Build the Vite preview fixture and run it in Chromium and Firefox
-              run: bun .github/scripts/ci/browser-smoke.ts --index packages/index.json --install-browsers --with-deps --artifacts browser-results
+              run: bun tests/e2e/scripts/browser-smoke.ts --index packages/index.json --install-browsers --with-deps --artifacts browser-results
 
             - name: Upload Playwright traces of failed tests
               if: failure()
@@ -532,7 +532,7 @@ jobs:
 
     nextjs:
         # #83: the staged packages in the Next.js fixture
-        # (.github/fixtures/nextjs), built with `output: 'standalone'`: the
+        # (tests/e2e/fixtures/nextjs), built with `output: 'standalone'`: the
         # App Router route with the own JSX runtime and the Pages Router API
         # route with React hooks render on the native and the WebAssembly
         # engine from the standalone server, run away from the project with
@@ -569,7 +569,7 @@ jobs:
                   path: packages
 
             - name: Build and run the Next.js fixture and the example
-              run: bun .github/scripts/ci/nextjs-smoke.ts --index packages/index.json --install-browsers --with-deps --artifacts nextjs-results
+              run: bun tests/e2e/scripts/nextjs-smoke.ts --index packages/index.json --install-browsers --with-deps --artifacts nextjs-results
 
             - name: Upload Playwright traces of failed tests
               if: failure()
@@ -582,7 +582,7 @@ jobs:
 
     workerd:
         # #82: the staged packages in the Cloudflare Workers fixture
-        # (.github/fixtures/cloudflare-workers): Wrangler resolves the
+        # (tests/e2e/fixtures/cloudflare-workers): Wrangler resolves the
         # `workerd` entry, bundles the WebAssembly engine and the fonts the
         # Worker imports, reports the compressed size against the plan limits
         # and runs the Worker in local workerd, where the invoice renders.
@@ -617,4 +617,4 @@ jobs:
                   path: packages
 
             - name: Bundle and run the Cloudflare Workers fixture
-              run: bun .github/scripts/ci/workerd-smoke.ts --index packages/index.json
+              run: bun tests/e2e/scripts/workerd-smoke.ts --index packages/index.json

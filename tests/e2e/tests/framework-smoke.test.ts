@@ -7,11 +7,8 @@ import {
     parseFrameworkOptions,
     presetRuntime,
     removeInstalledPackages,
-} from '../../scripts/ci/framework-smoke.ts'
-import {
-    isPackageName,
-    npmMetadataUrl,
-} from '../../scripts/ci/local-registry.ts'
+} from '../scripts/framework-smoke.ts'
+import { isPackageName, npmMetadataUrl } from '../scripts/local-registry.ts'
 
 test('parses options with defaults for the fixture', () => {
     expect(parseFrameworkOptions([])).toEqual({

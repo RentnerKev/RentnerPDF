@@ -12,7 +12,7 @@ import {
     checkTracedPackage,
     megabytes,
     outputFiles,
-} from '../../scripts/ci/traced-package.ts'
+} from '../scripts/traced-package.ts'
 
 const host = 'linux-x64-gnu'
 const nativePackage = `@rentnerkev/pdf-${host}`

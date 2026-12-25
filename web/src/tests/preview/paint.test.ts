@@ -1,5 +1,5 @@
 // How the live preview replays drawing operations on a canvas. The browser
-// checks in .github/fixtures/vite-preview compare the resulting pixels.
+// checks in tests/e2e/fixtures/vite-preview compare the resulting pixels.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createGradient } from '../../preview/gradients.ts'
 import { invert, multiply } from '../../preview/matrix.ts'

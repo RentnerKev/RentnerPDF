@@ -2,9 +2,13 @@ import { readFileSync, rmSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { flagValue } from '../lib/args.ts'
-import { freePort, run, withServer } from '../lib/process.ts'
-import { isMain } from '../lib/runtime.ts'
+import { flagValue } from '../../../.github/scripts/lib/args.ts'
+import {
+    freePort,
+    run,
+    withServer,
+} from '../../../.github/scripts/lib/process.ts'
+import { isMain } from '../../../.github/scripts/lib/runtime.ts'
 import { checkPdf } from './framework-smoke.ts'
 import { installFixture, stagePackages } from './staged-fixture.ts'
 import { megabytes, outputFiles, type OutputFile } from './traced-package.ts'
@@ -30,7 +34,7 @@ interface WorkerdSmokeOptions {
 }
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
-const fixture = join(root, '.github/fixtures/cloudflare-workers')
+const fixture = join(root, 'tests/e2e/fixtures/cloudflare-workers')
 
 export function parseWorkerdOptions(
     args: readonly string[],

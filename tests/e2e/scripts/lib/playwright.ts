@@ -1,7 +1,7 @@
 import { cpSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { flagValues } from './args.ts'
-import { run } from './process.ts'
+import { flagValues } from '../../../../.github/scripts/lib/args.ts'
+import { run } from '../../../../.github/scripts/lib/process.ts'
 import type {
     BrowserName,
     BrowserSelection,

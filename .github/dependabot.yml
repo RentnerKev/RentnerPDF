@@ -43,7 +43,7 @@ updates:
           prefix: deps
 
     - package-ecosystem: bun
-      directory: /.github/fixtures/tanstack-start
+      directory: /tests/e2e/fixtures/tanstack-start
       schedule:
           interval: daily
           time: '03:00'
@@ -63,7 +63,7 @@ updates:
           prefix: deps
 
     - package-ecosystem: bun
-      directory: /.github/fixtures/vite-preview
+      directory: /tests/e2e/fixtures/vite-preview
       schedule:
           interval: daily
           time: '03:00'
@@ -83,7 +83,7 @@ updates:
           prefix: deps
 
     - package-ecosystem: bun
-      directory: /.github/fixtures/playground
+      directory: /tests/e2e/fixtures/playground
       schedule:
           interval: daily
           time: '03:00'
@@ -103,7 +103,7 @@ updates:
           prefix: deps
 
     - package-ecosystem: bun
-      directory: /.github/fixtures/nextjs
+      directory: /tests/e2e/fixtures/nextjs
       schedule:
           interval: daily
           time: '03:00'
@@ -163,7 +163,7 @@ updates:
           prefix: deps
 
     - package-ecosystem: bun
-      directory: /.github/fixtures/cloudflare-workers
+      directory: /tests/e2e/fixtures/cloudflare-workers
       schedule:
           interval: daily
           time: '03:00'

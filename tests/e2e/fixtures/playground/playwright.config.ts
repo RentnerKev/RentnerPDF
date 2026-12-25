@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // The playground in Chromium and Firefox, started by
-// .github/scripts/ci/playground-e2e.ts:
+// tests/e2e/scripts/playground-e2e.ts:
 // - STATIC_URL: the static build behind a plain file server below a
 //   subpath, as a static host would serve it (no playground server),
 // - DEV_URL: `bun run playground:dev` previewing the app in APP_DIR.

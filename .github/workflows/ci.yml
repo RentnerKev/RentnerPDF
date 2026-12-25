@@ -404,9 +404,9 @@ jobs:
               run: bun test --tsconfig-override tsconfig.type-tests.json web/src/tests/react
 
             - name: Smoke-test the built package on Node.js (development build)
-              run: node .github/scripts/ci/react-smoke.ts
+              run: node tests/e2e/scripts/react-smoke.ts
 
             - name: Smoke-test the built package on Node.js (production build)
               env:
                   NODE_ENV: production
-              run: node .github/scripts/ci/react-smoke.ts
+              run: node tests/e2e/scripts/react-smoke.ts
