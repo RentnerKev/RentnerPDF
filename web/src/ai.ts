@@ -42,8 +42,9 @@ export interface PackageExample {
 const packageRoot = new URL('../', import.meta.url)
 
 /** The declaration file of a relative module specifier. */
-const declarationPath = (specifier: string): string =>
-    specifier.replace(/\.(?:tsx?|jsx?)$/, '.d.ts')
+function declarationPath(specifier: string): string {
+    return specifier.replace(/\.(?:tsx?|jsx?)$/, '.d.ts')
+}
 
 /** Read installed-package metadata without importing its UI entry point. */
 export function getPackageInfo(): PackageInfo {

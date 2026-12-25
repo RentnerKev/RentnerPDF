@@ -6,15 +6,18 @@ import type {
     PdfViewerTexts,
 } from './Types/viewer-language.types.ts'
 
-const countPages = (count: number) =>
-    count === 1 ? '1 Seite' : `${count} Seiten`
+function countPages(count: number) {
+    return count === 1 ? '1 Seite' : `${count} Seiten`
+}
 
-const countWarnings = (count: number) =>
-    count === 1 ? '1 Warnung' : `${count.toLocaleString('de')} Warnungen`
+function countWarnings(count: number) {
+    return count === 1 ? '1 Warnung' : `${count.toLocaleString('de')} Warnungen`
+}
 
 /** The numbers of pages as in a sentence: "1, 2 und 4". */
-const listed = (pages: readonly number[]) =>
-    pages.join(', ').replace(/, (\d+)$/, ' und $1')
+function listed(pages: readonly number[]) {
+    return pages.join(', ').replace(/, (\d+)$/, ' und $1')
+}
 
 /**
  * The viewer in German, for its `language`. Replace single texts in a copy,

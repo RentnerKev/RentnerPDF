@@ -13,13 +13,15 @@ import { corpusWire } from './wire.ts'
 // test (web/src/tests/wasm/parity.test.tsx) renders them with both backends.
 const directory = new URL('../../../../fixtures/documents/', import.meta.url)
 
-const committedJson = (file: string): unknown =>
-    JSON.parse(readFileSync(new URL(file, directory), 'utf8'))
+function committedJson(file: string): unknown {
+    return JSON.parse(readFileSync(new URL(file, directory), 'utf8'))
+}
 
-const committedAssets = (name: string): unknown =>
-    existsSync(new URL(`${name}.assets.json`, directory))
+function committedAssets(name: string): unknown {
+    return existsSync(new URL(`${name}.assets.json`, directory))
         ? committedJson(`${name}.assets.json`)
         : []
+}
 
 describe('corpus documents', () => {
     test('fixtures/documents holds exactly the corpus', () => {

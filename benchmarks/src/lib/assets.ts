@@ -12,24 +12,27 @@ const robotoDir = join(
     'Roboto',
 )
 
-const fontFile = async (name: string): Promise<FontFile> => {
+async function fontFile(name: string): Promise<FontFile> {
     const path = join(robotoDir, name)
     return { path, bytes: new Uint8Array(await readFile(path)) }
 }
 
-const fixtureFont = (name: string): Promise<Uint8Array> =>
-    readFile(new URL(`../../../fixtures/fonts/${name}`, import.meta.url))
+function fixtureFont(name: string): Promise<Uint8Array> {
+    return readFile(new URL(`../../../fixtures/fonts/${name}`, import.meta.url))
+}
 
-export const loadArabicFont = (): Promise<Uint8Array> =>
-    fixtureFont('NotoNaskhArabic-Regular.ttf')
+export function loadArabicFont(): Promise<Uint8Array> {
+    return fixtureFont('NotoNaskhArabic-Regular.ttf')
+}
 
-const logoPng = (): Uint8Array =>
-    encodeRgbPng(240, 72, (x, y) => {
+function logoPng(): Uint8Array {
+    return encodeRgbPng(240, 72, (x, y) => {
         if (x >= 24 && x < 72 && y >= 18 && y < 54) return [255, 255, 255]
         return y > 60 ? [13, 148, 136] : [15, 118, 110]
     })
+}
 
-export const loadAssets = async (scenario?: ScenarioId): Promise<Assets> => {
+export async function loadAssets(scenario?: ScenarioId): Promise<Assets> {
     const [regular, bold, typographyFonts] = await Promise.all([
         fontFile('Roboto-Regular.ttf'),
         fontFile('Roboto-Medium.ttf'),

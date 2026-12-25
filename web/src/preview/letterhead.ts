@@ -56,14 +56,16 @@ export async function drawLetterheads(
     )
 }
 
-const letterheadsOf = (page: PreviewPage) =>
-    [...page.resources.values()].filter(
+function letterheadsOf(page: PreviewPage) {
+    return [...page.resources.values()].filter(
         (resource) => resource.kind !== 'graphic',
     )
+}
 
 /** The pixels per point of the coarsest letterhead of a page. */
-export const letterheadScale = (page: PreviewPage): number =>
-    Math.min(...letterheadsOf(page).map(({ scale }) => scale))
+export function letterheadScale(page: PreviewPage): number {
+    return Math.min(...letterheadsOf(page).map(({ scale }) => scale))
+}
 
 /** The letterheads of a page do not get sharper than now below `scale`. */
 export function settleLetterheads(page: PreviewPage, scale: number): void {

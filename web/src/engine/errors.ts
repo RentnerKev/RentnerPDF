@@ -29,16 +29,19 @@ const codes: ReadonlySet<string> = /* @__PURE__ */ new Set<RentnerPdfErrorCode>(
     ],
 )
 
-const isCode = (value: string): value is RentnerPdfErrorCode => codes.has(value)
+function isCode(value: string): value is RentnerPdfErrorCode {
+    return codes.has(value)
+}
 
 /** The message of a thrown value: an `Error`'s message, else the value as text. */
-export const errorMessage = (error: unknown): string =>
-    error instanceof Error ? error.message : String(error)
+export function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error)
+}
 
-const location = (
+function location(
     path: string | undefined,
     source: SourceLocation | undefined,
-): string | undefined => {
+): string | undefined {
     if (source === undefined) return path
     const file = formatSource(source)
     return path === undefined ? file : `${path}, ${file}`
@@ -101,14 +104,17 @@ const DATA = 'rentnerpdf'
  * The engine error data of `error` as it is, for transports that pass it on;
  * {@link readEngineError} checks it.
  */
-export const uncheckedEngineErrorData = (error: object): unknown =>
-    Reflect.get(error, DATA)
+export function uncheckedEngineErrorData(error: object): unknown {
+    return Reflect.get(error, DATA)
+}
 
 /** `error` carrying the engine error `data`, like the bindings' errors. */
-export const withEngineErrorData = <E extends Error>(
+export function withEngineErrorData<E extends Error>(
     error: E,
     data: EngineErrorData,
-): E => Object.assign(error, { [DATA]: data })
+): E {
+    return Object.assign(error, { [DATA]: data })
+}
 
 /**
  * An engine error raised by the TypeScript layer, shaped like the bindings'
@@ -128,9 +134,9 @@ export function engineError(
     )
 }
 
-const readDetails = (
+function readDetails(
     value: unknown,
-): Readonly<Record<string, string>> | undefined => {
+): Readonly<Record<string, string>> | undefined {
     if (typeof value !== 'object' || value === null) return undefined
     const details: Record<string, string> = {}
     for (const [name, detail] of Object.entries(value)) {

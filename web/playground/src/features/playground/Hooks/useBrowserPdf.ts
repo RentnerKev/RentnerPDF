@@ -18,21 +18,24 @@ export function useBrowserPdf(pdf?: Uint8Array, values?: PdfFormValues) {
         const controller = new AbortController()
         const { signal } = controller
         let url: string | undefined
-        const prepare = async () => {
-            const doc = await openPdf(pdf, { signal })
+        async function prepare(
+            source: Uint8Array,
+            formValues: Readonly<Record<string, string>>,
+        ) {
+            const doc = await openPdf(source, { signal })
             try {
                 const blob = await doc.getPdfBlob({
-                    formValues: values,
+                    formValues,
                     signal,
                 })
                 if (signal.aborted) return
                 url = URL.createObjectURL(blob)
-                setSnapshot({ pdf, values, url })
+                setSnapshot({ pdf: source, values: formValues, url })
             } finally {
                 doc.close()
             }
         }
-        void prepare().catch(() => {
+        void prepare(pdf, values).catch(() => {
             if (!signal.aborted)
                 setSnapshot({
                     pdf,

@@ -19,7 +19,7 @@ import {
 } from './setup.ts'
 import type { MemoryPeaks, WarmResult } from './Types/result.types.ts'
 
-const trackMemory = (renderer: Renderer) => {
+function trackMemory(renderer: Renderer) {
     let heapUsedBytes = 0
     let externalBytes = 0
     let arrayBuffersBytes = 0
@@ -49,16 +49,16 @@ const trackMemory = (renderer: Renderer) => {
  * before it. Timers fire while a render awaits the engine or yields between
  * React's work chunks; synchronous stretches show up at their end.
  */
-const probeHeap = async (
+async function probeHeap(
     renderer: Renderer,
     scenario: Scenario,
-): Promise<number | undefined> => {
+): Promise<number | undefined> {
     const gc = forceGc()
     if (gc === undefined) return undefined
     gc()
     const baseline = process.memoryUsage().heapUsed
     let peak = baseline
-    const sample = (): void => {
+    function sample(): void {
         peak = Math.max(peak, process.memoryUsage().heapUsed)
     }
     const timer = setInterval(sample, 1)
@@ -71,14 +71,14 @@ const probeHeap = async (
     return peak - baseline
 }
 
-const warmRun = async (
+async function warmRun(
     renderer: Renderer,
     scenario: Scenario,
     setupMs: number,
     quick: boolean,
     out: string | undefined,
     heapProbe: boolean,
-): Promise<WarmResult> => {
+): Promise<WarmResult> {
     const memory = trackMemory(renderer)
     const firstStart = performance.now()
     const first = await renderer.render(scenario)
@@ -88,10 +88,11 @@ const warmRun = async (
     const renderHeapBytes = heapProbe
         ? await probeHeap(renderer, scenario)
         : undefined
-    const peaks = (): MemoryPeaks =>
-        renderHeapBytes === undefined
+    function peaks(): MemoryPeaks {
+        return renderHeapBytes === undefined
             ? memory.peaks()
             : { ...memory.peaks(), renderHeapBytes }
+    }
 
     const gc = forceGc()
     const sampling = scenario.sampling
@@ -141,7 +142,7 @@ const warmRun = async (
     }
 }
 
-const main = async (): Promise<void> => {
+async function main(): Promise<void> {
     const args = parseChildArgs(process.argv.slice(2))
     const scenario = scenarios[args.scenario]
     await scenario.prepare?.()

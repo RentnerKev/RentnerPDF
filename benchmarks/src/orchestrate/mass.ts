@@ -26,50 +26,55 @@ interface MassRun {
 }
 
 /** Only the long batch, with one worker per logical core. */
-export const largeRuns = (plan: MassPlan, cores: number): MassRun[] =>
-    plan.largeBatch === undefined
+export function largeRuns(plan: MassPlan, cores: number): MassRun[] {
+    return plan.largeBatch === undefined
         ? []
         : [{ workers: cores, documents: plan.largeBatch }]
+}
 
 /**
  * The S8 batches: the scaling curve, then the long batch with one worker
  * per logical core (fairness rule 4), then for libraries that embed
  * e-invoices (`eInvoice`) the e-invoice batches.
  */
-export const massRuns = (
+export function massRuns(
     plan: MassPlan,
     cores: number,
     eInvoice = false,
-): MassRun[] => [
-    ...plan.workers.map((workers) => ({
-        workers,
-        documents: plan.scalingBatch,
-    })),
-    ...largeRuns(plan, cores),
-    ...(eInvoice
-        ? plan.eInvoiceWorkers.map((workers) => ({
-              workers,
-              documents: plan.scalingBatch,
-              eInvoice,
-          }))
-        : []),
-]
+): MassRun[] {
+    return [
+        ...plan.workers.map((workers) => ({
+            workers,
+            documents: plan.scalingBatch,
+        })),
+        ...largeRuns(plan, cores),
+        ...(eInvoice
+            ? plan.eInvoiceWorkers.map((workers) => ({
+                  workers,
+                  documents: plan.scalingBatch,
+                  eInvoice,
+              }))
+            : []),
+    ]
+}
 
 /** The batch of the fixed size, then the same with e-invoices. */
-export const referenceRuns = (eInvoice = false): MassRun[] => [
-    referenceMassRun,
-    ...(eInvoice ? [{ ...referenceMassRun, eInvoice }] : []),
-]
+export function referenceRuns(eInvoice = false): MassRun[] {
+    return [
+        referenceMassRun,
+        ...(eInvoice ? [{ ...referenceMassRun, eInvoice }] : []),
+    ]
+}
 
 /**
  * S8: every batch in a fresh process; its first and last PDF pass the gate,
  * an e-invoice's with its embedded XML.
  */
-export const measureMass = async (
+export async function measureMass(
     library: LibraryId,
     runtime: Runtime,
     args: RunArgs,
-): Promise<RunRecord> => {
+): Promise<RunRecord> {
     const base = { library, scenario: massScenario.id, runtime }
     const plan = args.quick ? massScenario.quick : massScenario.full
     const points: MassPoint[] = []

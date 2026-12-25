@@ -23,7 +23,7 @@ export function useViewerPageContent(
     useEffect(() => {
         const controller = new AbortController()
         const { signal } = controller
-        const extract = async () => {
+        async function extract() {
             try {
                 const content = await document.getPageContent(index, { signal })
                 if (!signal.aborted) setResult({ session, index, content })
@@ -34,7 +34,7 @@ export function useViewerPageContent(
         // Text, links and form fields are not part of the page pixels. Start
         // their extraction after the next frame so the painted canvas
         // reaches the screen before the worker and the text layer add work.
-        const start = () => {
+        function start() {
             if (!signal.aborted) void extract()
         }
         if (browser.requestAnimationFrame)

@@ -13,15 +13,16 @@ let root: Identity, leaf: Identity, tsa: Identity
 let signer: Awaited<ReturnType<typeof externalSigner>>
 let source: Uint8Array, archival: Uint8Array, accessible: Uint8Array
 const timestampEku = '1.3.6.1.5.5.7.3.8'
-const stamp = (
+function stamp(
     anchors: Uint8Array[],
     time: (value: Uint8Array) => Promise<Uint8Array>,
-) =>
-    signGeneratedPdf(source, {
+) {
+    return signGeneratedPdf(source, {
         level: 'B-T',
         signer,
         tsa: { trustedCertificates: anchors, timestamp: time },
     })
+}
 
 beforeAll(async () => {
     root = await identity(1)

@@ -6,13 +6,15 @@ import {
     searchTerm,
 } from '../../../../react/Components/PdfViewer/viewer-search.ts'
 
-const run = (text: string, x = 0, y = 20) => ({
-    text,
-    x,
-    y,
-    width: 10 * text.length,
-    height: 10,
-})
+function run(text: string, x = 0, y = 20) {
+    return {
+        text,
+        x,
+        y,
+        width: 10 * text.length,
+        height: 10,
+    }
+}
 
 test('finds literal text across font changes, line breaks and separately positioned words', () => {
     const runs = [

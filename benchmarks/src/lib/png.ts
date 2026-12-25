@@ -8,7 +8,7 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
     return value >>> 0
 })
 
-export const crc32 = (bytes: Uint8Array): number => {
+export function crc32(bytes: Uint8Array): number {
     let crc = 0xffffffff
     for (const byte of bytes) {
         crc = (crcTable[(crc ^ byte) & 0xff] ?? 0) ^ (crc >>> 8)
@@ -16,7 +16,7 @@ export const crc32 = (bytes: Uint8Array): number => {
     return (crc ^ 0xffffffff) >>> 0
 }
 
-const chunk = (type: string, data: Uint8Array): Uint8Array => {
+function chunk(type: string, data: Uint8Array): Uint8Array {
     const body = new Uint8Array(4 + data.length)
     body.set(new TextEncoder().encode(type), 0)
     body.set(data, 4)
@@ -32,25 +32,29 @@ export type Rgb = readonly [number, number, number]
 type Rgba = readonly [number, number, number, number]
 
 /** Encodes an opaque 8-bit RGB PNG; used to generate the benchmark logo without binary fixtures. */
-export const encodeRgbPng = (
+export function encodeRgbPng(
     width: number,
     height: number,
     pixel: (x: number, y: number) => Rgb,
-): Uint8Array => encodePng(width, height, 3, pixel)
+): Uint8Array {
+    return encodePng(width, height, 3, pixel)
+}
 
 /** Encodes an 8-bit RGBA PNG (alpha channel), for the S5 images. */
-export const encodeRgbaPng = (
+export function encodeRgbaPng(
     width: number,
     height: number,
     pixel: (x: number, y: number) => Rgba,
-): Uint8Array => encodePng(width, height, 4, pixel)
+): Uint8Array {
+    return encodePng(width, height, 4, pixel)
+}
 
-const encodePng = (
+function encodePng(
     width: number,
     height: number,
     channels: 3 | 4,
     pixel: (x: number, y: number) => readonly number[],
-): Uint8Array => {
+): Uint8Array {
     const stride = width * channels + 1
     const raw = new Uint8Array(stride * height)
     for (let y = 0; y < height; y += 1) {

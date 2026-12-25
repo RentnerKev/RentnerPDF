@@ -14,14 +14,14 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
     const { text } = part
 
     // A button at the end of the list keeps the focus, so it is not disabled.
-    const button = (
+    function button(
         action: 'moveFileUpButton' | 'moveFileDownButton' | 'removeFileButton',
         label: string,
         icon: ComponentProps<typeof ViewerIcon>['name'],
         onClick: () => void,
         isOff = false,
-    ) =>
-        withTooltip(
+    ) {
+        return withTooltip(
             part,
             <button
                 type="button"
@@ -33,6 +33,7 @@ export function ViewerMerge(props: ViewerMergeProps): ReactElement {
                 {icons?.[action] ?? <ViewerIcon name={icon} />}
             </button>,
         )
+    }
     return (
         <>
             {files.length > 0 && (

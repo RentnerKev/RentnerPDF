@@ -7,8 +7,9 @@ const previewBody = z.object({ draft: invoiceDraft, request: z.string() })
 
 // One engine per server process, shared by all requests.
 let engine: Promise<Engine> | undefined
-const pdfEngine = (): Promise<Engine> =>
-    (engine ??= createEngine({ limits: { maxPages: 50 } }))
+function pdfEngine(): Promise<Engine> {
+    return (engine ??= createEngine({ limits: { maxPages: 50 } }))
+}
 
 // In your app, check the session and limit the rate of requests here.
 export async function POST(httpRequest: Request): Promise<Response> {

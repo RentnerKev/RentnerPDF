@@ -1,11 +1,14 @@
 import { type Component, isElement, type RenderInput } from '@rentnerkev/pdf'
 import { jsx } from '@rentnerkev/pdf/jsx-runtime'
 
-const isRenderInput = (value: unknown): value is RenderInput =>
-    isElement(value) ||
-    (typeof value === 'object' &&
-        value !== null &&
-        Array.isArray((value as { pages?: unknown }).pages))
+function isRenderInput(value: unknown): value is RenderInput {
+    return (
+        isElement(value) ||
+        (typeof value === 'object' &&
+            value !== null &&
+            Array.isArray((value as { pages?: unknown }).pages))
+    )
+}
 
 /**
  * Imports a document module and returns its default export as render

@@ -50,7 +50,7 @@ interface Measurement {
     readonly values: string[]
 }
 
-const columns = (id: ScenarioId): string[] => {
+function columns(id: ScenarioId): string[] {
     switch (id) {
         case 's8':
             return [
@@ -92,26 +92,31 @@ const columns = (id: ScenarioId): string[] => {
 }
 
 /** Invoices, parallel renders and mode of an S8 batch. */
-const batchWorkload = (point: MassPoint): string[] => [
-    point.documents.toLocaleString('en-US'),
-    String(point.workers),
-    point.parallelism === 'async'
-        ? 'Async'
-        : point.parallelism === 'workers'
-          ? 'Workers'
-          : 'renderMany',
-]
+function batchWorkload(point: MassPoint): string[] {
+    return [
+        point.documents.toLocaleString('en-US'),
+        String(point.workers),
+        point.parallelism === 'async'
+            ? 'Async'
+            : point.parallelism === 'workers'
+              ? 'Workers'
+              : 'renderMany',
+    ]
+}
 
-const bySize = (a: MassPoint, b: MassPoint): number =>
-    a.documents - b.documents || a.workers - b.workers
+function bySize(a: MassPoint, b: MassPoint): number {
+    return a.documents - b.documents || a.workers - b.workers
+}
 
 /** Runtime and engine of a release record. */
-const releaseLabels = ({ runtime, library }: RunRecord): string[] => [
-    runtime === 'node' ? 'Node.js' : 'Bun',
-    library === 'rentnerpdf' ? 'Native' : 'WASM',
-]
+function releaseLabels({ runtime, library }: RunRecord): string[] {
+    return [
+        runtime === 'node' ? 'Node.js' : 'Bun',
+        library === 'rentnerpdf' ? 'Native' : 'WASM',
+    ]
+}
 
-const measurements = (record: RunRecord): Measurement[] => {
+function measurements(record: RunRecord): Measurement[] {
     if (
         record.scenario === 's8' &&
         record.mass?.length &&
@@ -196,10 +201,7 @@ const measurements = (record: RunRecord): Measurement[] => {
     )
 }
 
-const comparisonRows = ({
-    baseline,
-    candidate,
-}: Pair<RunRecord>): string[][] => {
+function comparisonRows({ baseline, candidate }: Pair<RunRecord>): string[][] {
     const context = `${baseline.scenario}/${baseline.runtime}/${baseline.library}`
     if (baseline.cold?.samples !== candidate.cold?.samples) {
         throw new Error(`Cold sample counts differ for ${context}`)
@@ -223,7 +225,7 @@ const comparisonRows = ({
 }
 
 /** The figures of an e-invoice batch and its comparison with the plain one. */
-const eInvoiceValues = (point: MassPoint, record: RunRecord): string[] => {
+function eInvoiceValues(point: MassPoint, record: RunRecord): string[] {
     const plain = plainCounterpart(point, record.mass ?? [])
     return [
         formatRate(point.docsPerSecond),
@@ -235,7 +237,7 @@ const eInvoiceValues = (point: MassPoint, record: RunRecord): string[] => {
 }
 
 /** The e-invoice batches of both releases, paired like the plain ones. */
-const eInvoiceRows = ({ baseline, candidate }: Pair<RunRecord>): string[][] => {
+function eInvoiceRows({ baseline, candidate }: Pair<RunRecord>): string[][] {
     const before = eInvoiceBatches(baseline.mass ?? [])
     const after = eInvoiceBatches(candidate.mass ?? [])
     if (before.length + after.length === 0) return []
@@ -259,7 +261,7 @@ const eInvoiceRows = ({ baseline, candidate }: Pair<RunRecord>): string[][] => {
 }
 
 /** The S8 e-invoice table of the release report, if both releases ran it. */
-const eInvoiceTable = (pairs: readonly Pair<RunRecord>[]): string[] => {
+function eInvoiceTable(pairs: readonly Pair<RunRecord>[]): string[] {
     const rows = pairs.flatMap(eInvoiceRows)
     if (rows.length === 0) return []
     return [
@@ -286,10 +288,10 @@ const eInvoiceTable = (pairs: readonly Pair<RunRecord>[]): string[] => {
     ]
 }
 
-export const releaseLinks = (
+export function releaseLinks(
     comparison: ReleaseComparison,
     repository: string,
-): string => {
+): string {
     const commits = [comparison.baseline, comparison.candidate].map(
         ({ version, commit }) =>
             `[v${version} (\`${commit.slice(0, 7)}\`)](${repository}/commit/${commit})`,
@@ -303,18 +305,20 @@ export const releaseLinks = (
     ].join(' · ')
 }
 
-const environmentDetails = (env: Environment): string[] => [
-    env.ci?.image ?? env.os,
-    env.arch,
-    `${env.cpu} (${env.availableCores ?? env.cores} available cores)`,
-    formatBytes(env.memoryBytes),
-    `Node.js ${env.runtimes.node}, Bun ${env.runtimes.bun}`,
-]
+function environmentDetails(env: Environment): string[] {
+    return [
+        env.ci?.image ?? env.os,
+        env.arch,
+        `${env.cpu} (${env.availableCores ?? env.cores} available cores)`,
+        formatBytes(env.memoryBytes),
+        `Node.js ${env.runtimes.node}, Bun ${env.runtimes.bun}`,
+    ]
+}
 
-export const publishedReport = (
+export function publishedReport(
     comparison: ReleaseComparison,
     options: { repository: string; rawData: string; readme?: string },
-): string => {
+): string {
     const { baseline, candidate, records, groups, mode } = comparison
     const sources = releaseLinks(comparison, options.repository)
     const projection = s13ReadmeProjection(comparison, options.repository)

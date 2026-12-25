@@ -7,8 +7,9 @@ const previewBody = z.object({ draft: invoiceDraft, request: z.string() })
 
 // One engine per server process, shared by all requests.
 let engine: Promise<Engine> | undefined
-const pdfEngine = (): Promise<Engine> =>
-    (engine ??= createEngine({ limits: { maxPages: 50 } }))
+function pdfEngine(): Promise<Engine> {
+    return (engine ??= createEngine({ limits: { maxPages: 50 } }))
+}
 
 /** Lays out the pages of the posted draft that the preview asks for. */
 export async function invoicePreview(httpRequest: Request): Promise<Response> {

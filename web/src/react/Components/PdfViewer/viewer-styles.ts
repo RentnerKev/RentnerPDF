@@ -60,8 +60,9 @@ const paletteTokens = [
     'shadow',
 ] as const
 
-const palette = (scheme: string, values: readonly string[]) =>
-    `color-scheme:${scheme};${paletteTokens.map((token, i) => `--pdf-viewer-${token}:${values[i]}`).join(';')};`
+function palette(scheme: string, values: readonly string[]) {
+    return `color-scheme:${scheme};${paletteTokens.map((token, i) => `--pdf-viewer-${token}:${values[i]}`).join(';')};`
+}
 
 const lightPalette = palette('light', [
     '#e8edf4',
@@ -103,7 +104,7 @@ const tokens: readonly (readonly [string, string])[] = [
 ]
 
 /** Expands the shorthand tokens of the viewer's stylesheets. */
-export const rules = (body: string) => {
+export function rules(body: string) {
     let css = body
     for (const [key, value] of tokens) css = css.replaceAll(key, value)
     return css

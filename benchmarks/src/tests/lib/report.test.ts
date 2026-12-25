@@ -157,46 +157,50 @@ describe('scenario notes', () => {
     })
 })
 
-const warm = (medianMs: number, renderHeapBytes?: number): WarmResult => ({
-    setupMs: 1,
-    firstRenderMs: medianMs * 2,
-    warm: {
-        samples: 3,
-        medianMs,
-        p95Ms: medianMs,
-        meanMs: medianMs,
-        minMs: medianMs,
-        maxMs: medianMs,
-        ci95Ms: 0,
-    },
-    throughput: { documents: 3, docsPerSecond: 1000 / medianMs },
-    memory: {
-        maxRssBytes: 1024 ** 2,
-        heapUsedBytes: 2 * 1024 ** 2,
-        externalBytes: 0,
-        arrayBuffersBytes: 0,
-        ...(renderHeapBytes === undefined ? {} : { renderHeapBytes }),
-    },
-    outputBytes: 1024,
-    gcBetweenSamples: true,
-})
-const record = (
+function warm(medianMs: number, renderHeapBytes?: number): WarmResult {
+    return {
+        setupMs: 1,
+        firstRenderMs: medianMs * 2,
+        warm: {
+            samples: 3,
+            medianMs,
+            p95Ms: medianMs,
+            meanMs: medianMs,
+            minMs: medianMs,
+            maxMs: medianMs,
+            ci95Ms: 0,
+        },
+        throughput: { documents: 3, docsPerSecond: 1000 / medianMs },
+        memory: {
+            maxRssBytes: 1024 ** 2,
+            heapUsedBytes: 2 * 1024 ** 2,
+            externalBytes: 0,
+            arrayBuffersBytes: 0,
+            ...(renderHeapBytes === undefined ? {} : { renderHeapBytes }),
+        },
+        outputBytes: 1024,
+        gcBetweenSamples: true,
+    }
+}
+function timedRecord(
     library: RunRecord['library'],
     medianMs: number,
-): RunRecord => ({
-    library,
-    scenario: 's2',
-    runtime: 'node',
-    warm: warm(medianMs, 512 * 1024),
-    gate: { passed: true, checks: [] },
-})
+): RunRecord {
+    return {
+        library,
+        scenario: 's2',
+        runtime: 'node',
+        warm: warm(medianMs, 512 * 1024),
+        gate: { passed: true, checks: [] },
+    }
+}
 
 describe('S14 authoring paths', () => {
     test('compare each path with the factories', () => {
         const section = authoringSection([
-            record('rentnerpdf-factories', 4),
-            record('rentnerpdf', 5),
-            record('rentnerpdf-react', 6),
+            timedRecord('rentnerpdf-factories', 4),
+            timedRecord('rentnerpdf', 5),
+            timedRecord('rentnerpdf-react', 6),
         ])
         expect(section).toContain('## S14 – Authoring paths')
         expect(section).toContain(
@@ -211,6 +215,6 @@ describe('S14 authoring paths', () => {
     })
 
     test('stay out of reports without the other paths', () => {
-        expect(authoringSection([record('rentnerpdf', 5)])).toBe('')
+        expect(authoringSection([timedRecord('rentnerpdf', 5)])).toBe('')
     })
 })

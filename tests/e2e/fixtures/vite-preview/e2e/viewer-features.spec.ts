@@ -176,7 +176,7 @@ test('fits a page with fractional points pixel for pixel and without a scroll ba
     )
     await expect(canvas(page, 1)).toBeInViewport()
     const zoom = page.getByLabel('Zoom level')
-    const fitsAt = async (width: number) => {
+    async function fitsAt(width: number) {
         const before = (await zoom.textContent()) ?? ''
         const pane = await resizePdfViewport(page, width)
         // The viewer measures the pane in the animation frame after its
@@ -463,10 +463,11 @@ test('reports password states, cancels a prompt and accepts an application passw
     const result = await page.evaluate(async (data) => {
         const pdf = new Uint8Array(data)
         // eslint-disable-next-line unicorn/consistent-function-scoping -- This closure runs in the browser via Playwright.
-        const code = (error: unknown) =>
-            error instanceof Error && 'code' in error
+        function code(error: unknown) {
+            return error instanceof Error && 'code' in error
                 ? String(error.code)
                 : 'unexpected'
+        }
         const controller = new AbortController()
         const lock = window.openViewerCore(pdf).catch(code)
         const wrong = window
@@ -623,8 +624,8 @@ test('draws text in a standard font that the PDF does not embed', async ({
     const first = canvas(page, 1)
     await expect(first).toBeInViewport()
     // Black text pixels, apart from the blue line.
-    const blackPixels = () =>
-        first.evaluate((element) => {
+    function blackPixels() {
+        return first.evaluate((element) => {
             const { width, height } = element as HTMLCanvasElement
             const { data } = (element as HTMLCanvasElement)
                 .getContext('2d')!
@@ -635,6 +636,7 @@ test('draws text in a standard font that the PDF does not embed', async ({
                     count++
             return count
         })
+    }
     await expect.poll(blackPixels).toBeGreaterThan(1000)
 })
 

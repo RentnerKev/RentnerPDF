@@ -13,13 +13,13 @@ import type {
     Runtime,
 } from '../measure/Types/result.types.ts'
 
-const output = (command: string, args: readonly string[]): string | null => {
+function output(command: string, args: readonly string[]): string | null {
     const result = spawnSync(command, args, { encoding: 'utf8' })
     return result.status === 0 ? result.stdout.trim() : null
 }
 
 /** Version of each runtime that is on the PATH; absent runtimes are skipped. */
-export const runtimeVersions = (): Partial<Record<Runtime, string>> => {
+export function runtimeVersions(): Partial<Record<Runtime, string>> {
     const bun = output('bun', ['--version'])
     const node = output('node', ['--version'])
     return {
@@ -29,9 +29,9 @@ export const runtimeVersions = (): Partial<Record<Runtime, string>> => {
 }
 
 /** The GitHub Actions run, when the harness runs in one. */
-const ciRun = (
+function ciRun(
     env: Record<string, string | undefined> = process.env,
-): CiRun | undefined => {
+): CiRun | undefined {
     const server = env.GITHUB_SERVER_URL
     const repository = env.GITHUB_REPOSITORY
     const runId = env.GITHUB_RUN_ID
@@ -55,10 +55,10 @@ const ciRun = (
     }
 }
 
-export const environment = (
+export function environment(
     runtimes: Partial<Record<Runtime, string>>,
     quick: boolean,
-): Environment => {
+): Environment {
     const ci = ciRun()
     return {
         date: new Date().toISOString(),

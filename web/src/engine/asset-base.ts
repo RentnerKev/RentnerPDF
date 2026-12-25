@@ -4,9 +4,10 @@
 // their own modules.
 
 /** The page's or the worker's location, typed without the DOM library. */
-const currentLocation = (): string | undefined =>
-    (globalThis as { readonly location?: { readonly href?: string } }).location
-        ?.href
+function currentLocation(): string | undefined {
+    return (globalThis as { readonly location?: { readonly href?: string } })
+        .location?.href
+}
 
 /**
  * Resolves `assetBaseUrl` to an absolute directory URL that ends with a

@@ -21,25 +21,29 @@ interface LoadFigures {
 
 type Figure = keyof LoadFigures
 
-const batchFigures = (batch: MassPoint): LoadFigures => ({
-    rate: batch.docsPerSecond,
-    cpuMsPerPdf: batch.cpuMsPerDocument,
-    cores: (batch.cpuMsPerDocument * batch.documents) / batch.wallMs,
-    maxRssBytes: batch.maxRssBytes,
-})
+function batchFigures(batch: MassPoint): LoadFigures {
+    return {
+        rate: batch.docsPerSecond,
+        cpuMsPerPdf: batch.cpuMsPerDocument,
+        cores: (batch.cpuMsPerDocument * batch.documents) / batch.wallMs,
+        maxRssBytes: batch.maxRssBytes,
+    }
+}
 
-const serverFigures = (server: ServerResult): LoadFigures => ({
-    rate: server.pdfsPerSecond,
-    cpuMsPerPdf: server.cpuMs / server.pdfs,
-    cores: server.cpuMs / server.durationMs,
-    maxRssBytes: server.maxRssBytes,
-    driftP99Ms: server.drift.p99Ms,
-})
+function serverFigures(server: ServerResult): LoadFigures {
+    return {
+        rate: server.pdfsPerSecond,
+        cpuMsPerPdf: server.cpuMs / server.pdfs,
+        cores: server.cpuMs / server.durationMs,
+        maxRssBytes: server.maxRssBytes,
+        driftP99Ms: server.drift.p99Ms,
+    }
+}
 
-const roundFigures = (
+function roundFigures(
     { mass, server }: PairRound,
     scenario: RunRecord['scenario'],
-): LoadFigures | undefined => {
+): LoadFigures | undefined {
     if (scenario === 's8' && isMassPoint(mass)) return batchFigures(mass)
     if (scenario === 's13' && isServerMeasurement(server))
         return serverFigures(server)
@@ -50,10 +54,10 @@ const roundFigures = (
  * The rounds of both releases, matched by their position; empty for results
  * that measured each release once.
  */
-export const pairedRounds = ({
+export function pairedRounds({
     baseline,
     candidate,
-}: Pair<RunRecord>): Pair<LoadFigures>[] => {
+}: Pair<RunRecord>): Pair<LoadFigures>[] {
     const before = baseline.rounds ?? []
     const after = candidate.rounds ?? []
     const context = `${baseline.scenario}/${baseline.runtime}/${baseline.library}`
@@ -78,19 +82,21 @@ export const pairedRounds = ({
 }
 
 /** The candidate's figure over the baseline's in every round. */
-const ratios = (rounds: readonly Pair<LoadFigures>[], figure: Figure) =>
-    rounds.map(
+function ratios(rounds: readonly Pair<LoadFigures>[], figure: Figure) {
+    return rounds.map(
         ({ baseline, candidate }) =>
             (candidate[figure] ?? Number.NaN) /
             (baseline[figure] ?? Number.NaN),
     )
+}
 
 /**
  * The median change; undefined when a round has none, for example because
  * the baseline's timer had no drift.
  */
-const medianChange = (changes: readonly number[]): number | undefined =>
-    changes.every(Number.isFinite) ? median(changes) : undefined
+function medianChange(changes: readonly number[]): number | undefined {
+    return changes.every(Number.isFinite) ? median(changes) : undefined
+}
 
 /**
  * The candidate's record with the focus figures that its rounds support:
@@ -98,11 +104,11 @@ const medianChange = (changes: readonly number[]): number | undefined =>
  * the machine gains or loses over the rounds cancels out in it. A figure
  * without such a change keeps the candidate's own median.
  */
-export const pairedCandidate = (pair: Pair<RunRecord>): RunRecord => {
+export function pairedCandidate(pair: Pair<RunRecord>): RunRecord {
     const rounds = pairedRounds(pair)
     if (rounds.length === 0) return pair.candidate
     const { baseline, candidate } = pair
-    const projected = (figure: Figure, before: number, after: number) => {
+    function projected(figure: Figure, before: number, after: number) {
         const change = medianChange(ratios(rounds, figure))
         return change === undefined ? after : before * change
     }
@@ -129,10 +135,13 @@ export const pairedCandidate = (pair: Pair<RunRecord>): RunRecord => {
         }
     }
     const batch = baseline.rounds?.[0]?.mass
-    const same = (point: MassPoint) =>
-        point.documents === batch?.documents &&
-        point.workers === batch.workers &&
-        point.eInvoice !== true
+    function same(point: MassPoint) {
+        return (
+            point.documents === batch?.documents &&
+            point.workers === batch.workers &&
+            point.eInvoice !== true
+        )
+    }
     const before = baseline.mass?.find(same)
     const after = candidate.mass?.find(same)
     if (!before || !after)
@@ -158,14 +167,15 @@ export const pairedCandidate = (pair: Pair<RunRecord>): RunRecord => {
     }
 }
 
-const percent = (ratio: number): string => {
+function percent(ratio: number): string {
     const change = ((ratio - 1) * 100).toFixed(1)
     // A rounded zero has no sign.
     return `${Number(change) > 0 ? '+' : ''}${Number(change) === 0 ? '0.0' : change}%`
 }
 
-const runtimeName = ({ runtime }: RunRecord): string =>
-    runtime === 'node' ? 'Node.js' : 'Bun'
+function runtimeName({ runtime }: RunRecord): string {
+    return runtime === 'node' ? 'Node.js' : 'Bun'
+}
 
 const figureRows: Readonly<
     Record<
@@ -188,10 +198,10 @@ const figureRows: Readonly<
 }
 
 /** The rounds of the native engine, as their medians and paired changes. */
-export const pairedRoundsSection = (
+export function pairedRoundsSection(
     scenario: 's8' | 's13',
     pairs: readonly Pair<RunRecord>[],
-): string[] => {
+): string[] {
     const measured = pairs
         .map((pair) => ({ pair, rounds: pairedRounds(pair) }))
         .filter(({ rounds }) => rounds.length > 0)
@@ -208,14 +218,15 @@ export const pairedRoundsSection = (
             ['Runtime', 'Figure', 'Median', 'Change', 'Spread'],
             measured.flatMap(({ pair, rounds }) =>
                 figureRows[scenario].map(([name, figure, format]) => {
-                    const side = (id: 'baseline' | 'candidate') =>
-                        format(
+                    function side(id: 'baseline' | 'candidate') {
+                        return format(
                             median(
                                 rounds.map(
                                     (round) => round[id][figure] ?? Number.NaN,
                                 ),
                             ),
                         )
+                    }
                     const changes = ratios(rounds, figure)
                     const change = medianChange(changes)
                     const spread = `${percent(Math.min(...changes))} to ${percent(Math.max(...changes))}`
@@ -237,12 +248,13 @@ export const pairedRoundsSection = (
 const tolerance = 0.05
 
 /** The long batch; the others take under a second, too short to compare. */
-const longBatch = ({ mass }: RunRecord): MassPoint | undefined =>
-    mass?.find(
+function longBatch({ mass }: RunRecord): MassPoint | undefined {
+    return mass?.find(
         ({ documents, eInvoice }) => documents === 10_000 && eInvoice !== true,
     )
+}
 
-const compared = (pair: Pair<RunRecord>): Pair<LoadFigures>[] => {
+function compared(pair: Pair<RunRecord>): Pair<LoadFigures>[] {
     const rounds = pairedRounds(pair)
     if (rounds.length > 0) return rounds
     const { baseline, candidate } = pair
@@ -265,10 +277,10 @@ const compared = (pair: Pair<RunRecord>): Pair<LoadFigures>[] => {
  * PDFs cost the same CPU time. Then the machine can be the reason for a
  * change in speed, for example because another process used a core.
  */
-export const coreWarnings = (
+export function coreWarnings(
     pairs: readonly Pair<RunRecord>[],
     { baseline, candidate }: Pick<ReleaseComparison, 'baseline' | 'candidate'>,
-): string[] => {
+): string[] {
     const warnings = pairs.flatMap((pair) => {
         const rounds = compared(pair)
         if (rounds.length === 0) return []
@@ -281,8 +293,9 @@ export const coreWarnings = (
             Math.abs(cpu - 1) > tolerance
         )
             return []
-        const used = (id: 'baseline' | 'candidate') =>
-            formatRate(median(rounds.map((round) => round[id].cores)))
+        function used(id: 'baseline' | 'candidate') {
+            return formatRate(median(rounds.map((round) => round[id].cores)))
+        }
         const engine =
             pair.baseline.library === 'rentnerpdf' ? 'Native' : 'WASM'
         return [

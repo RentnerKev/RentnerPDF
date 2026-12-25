@@ -8,29 +8,36 @@ import { WORKER_PROTOCOL } from '../../worker/protocol.ts'
 import type { WorkerRequestFactory } from '../../worker/Types/connection.types.ts'
 import { recordingPort } from './fakes.ts'
 
-const render: WorkerRequestFactory = () => [
-    {
-        type: 'render',
-        detailed: false,
-        document: { ir: new Uint8Array(), assets: [] },
-    },
-    [],
-]
+function render(): ReturnType<WorkerRequestFactory> {
+    return [
+        {
+            type: 'render',
+            detailed: false,
+            document: { ir: new Uint8Array(), assets: [] },
+        },
+        [],
+    ]
+}
 
-const answer = (id: number, text: string) => ({
-    protocol: WORKER_PROTOCOL,
-    type: 'rendered',
-    id,
-    pdf: new TextEncoder().encode(text),
-})
+function answer(id: number, text: string) {
+    return {
+        protocol: WORKER_PROTOCOL,
+        type: 'rendered',
+        id,
+        pdf: new TextEncoder().encode(text),
+    }
+}
 
-const settle = async (promise: Promise<unknown>): Promise<unknown> =>
-    promise.then(
+async function settle(promise: Promise<unknown>): Promise<unknown> {
+    return promise.then(
         (value) => ({ value }),
         (error: unknown) => ({ error }),
     )
+}
 
-const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve))
+function tick(): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve))
+}
 
 describe('worker connection', () => {
     test('posts one request at a time, in call order', async () => {

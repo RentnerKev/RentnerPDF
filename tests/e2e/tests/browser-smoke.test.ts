@@ -61,10 +61,10 @@ const viewerModules = [
 ]
 
 /** A build output with the given scripts and engine files. */
-const build = (
+function build(
     scripts: Record<string, string>,
     engineFiles = true,
-): { dist: string; remove: () => void } => {
+): { dist: string; remove: () => void } {
     const dist = mkdtempSync(join(tmpdir(), 'rentnerpdf-dist-'))
     mkdirSync(join(dist, 'assets'))
     for (const [name, text] of Object.entries(scripts))

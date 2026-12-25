@@ -68,8 +68,8 @@ clientTest(
             return null
         }
         await withReactRoot(async (root) => {
-            const show = (input: RenderInput | null | undefined) =>
-                act(() =>
+            function show(input: RenderInput | null | undefined) {
+                return act(() =>
                     root.render(
                         createElement(
                             StrictMode,
@@ -78,6 +78,7 @@ clientTest(
                         ),
                     ),
                 )
+            }
             const idle: UsePdfState = {
                 status: 'idle',
                 warnings: [],
@@ -152,8 +153,9 @@ clientTest(
         }
         try {
             await withReactRoot(async (root) => {
-                const show = (input: RenderInput | null) =>
+                function show(input: RenderInput | null) {
                     root.render(createElement(Probe, { input }))
+                }
                 await act(() => show(document({ title: 'Pending' })))
                 await act(() => Bun.sleep(5))
                 await act(async () => {
@@ -232,8 +234,8 @@ activityTest(
             return null
         }
         await withReactRoot(async (root) => {
-            const show = (mode: 'visible' | 'hidden') =>
-                act(() =>
+            function show(mode: 'visible' | 'hidden') {
+                return act(() =>
                     root.render(
                         createElement(
                             StrictMode,
@@ -245,6 +247,7 @@ activityTest(
                         ),
                     ),
                 )
+            }
             await show('visible')
             await act(() => Bun.sleep(5))
             await act(async () => {
@@ -298,10 +301,11 @@ clientTest(
             return null
         }
         await withReactRoot(async (root) => {
-            const show = (title: string, renderer: PdfRenderer) =>
-                act(() =>
+            function show(title: string, renderer: PdfRenderer) {
+                return act(() =>
                     root.render(createElement(Probe, { title, renderer })),
                 )
+            }
             await show('Initial', first)
             await act(() => Bun.sleep(5))
             expect(factories).toEqual([first])
@@ -362,8 +366,9 @@ clientTest(
     },
 )
 
-const DatedDocument = ({ date }: { date: Date }) =>
-    pdfElement(Document, { title: String(date.getTime()) })
+function DatedDocument({ date }: { date: Date }) {
+    return pdfElement(Document, { title: String(date.getTime()) })
+}
 
 clientTest(
     'usePdf keeps fresh dates with equal timestamps from restarting the render',
@@ -395,7 +400,7 @@ clientTest(
     },
 )
 
-const unusedEngine = () => {
+function unusedEngine(): never {
     throw new Error('A missing document must never need an engine')
 }
 
@@ -427,8 +432,8 @@ clientTest(
         }
         let finalUrl = ''
         await withReactRoot(async (root, container) => {
-            const show = (input: RenderInput | null) =>
-                act(() =>
+            function show(input: RenderInput | null) {
+                return act(() =>
                     root.render(
                         createElement(PdfPreview, {
                             document: input,
@@ -439,6 +444,7 @@ clientTest(
                         }),
                     ),
                 )
+            }
 
             await show(null)
             expect(container.children[0]?.textContent).toBe('No PDF')

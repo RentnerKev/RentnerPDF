@@ -1,4 +1,7 @@
-import type { PdfPreviewElement, PreviewRender } from '@rentnerkev/pdf/react'
+import type {
+    PdfPreviewElement,
+    PreviewRenderOptions,
+} from '@rentnerkev/pdf/react'
 import { useState, type ChangeEvent } from 'react'
 import { pdfEngine } from '../../pdf/engine.ts'
 import { liveInvoice, type LiveDraft } from '../documents.ts'
@@ -6,16 +9,21 @@ import { liveInvoice, type LiveDraft } from '../documents.ts'
 export const query = new URLSearchParams(location.search)
 
 /** Renders in the worker of this page. */
-const renderLocally: PreviewRender<LiveDraft> = async (draft, options) =>
-    (await pdfEngine()).renderPreview(liveInvoice(draft), options)
+async function renderLocally(draft: LiveDraft, options: PreviewRenderOptions) {
+    return (await pdfEngine()).renderPreview(liveInvoice(draft), options)
+}
 
 /** Renders on the server, which the Playwright process plays. */
-const renderRemotely: PreviewRender<LiveDraft> = (draft, { request, signal }) =>
-    fetch('/live-preview', {
+function renderRemotely(
+    draft: LiveDraft,
+    { request, signal }: PreviewRenderOptions,
+) {
+    return fetch('/live-preview', {
         method: 'POST',
         body: JSON.stringify({ draft, request }),
         signal,
     })
+}
 
 export const renderDraft =
     query.get('route') === 'server' ? renderRemotely : renderLocally

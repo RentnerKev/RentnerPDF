@@ -16,20 +16,22 @@ interface Reply {
     readonly body: Uint8Array<ArrayBuffer> | string
 }
 
-const text = (status: number, body: string): Reply => ({
-    status,
-    type: 'text/plain; charset=utf-8',
-    body,
-})
+function text(status: number, body: string): Reply {
+    return {
+        status,
+        type: 'text/plain; charset=utf-8',
+        body,
+    }
+}
 
-const main = async (): Promise<void> => {
+async function main(): Promise<void> {
     const job = parseJob(process.argv.slice(2), isServerJob)
     const { renderer } = await setupRenderer(job.library)
     await renderer.render(invoiceScenario)
     const server = typeof Bun === 'undefined' ? 'node:http' : 'Bun.serve'
     const monitor = eventLoopMonitor(server)
 
-    const handle = async (path: string): Promise<Reply> => {
+    async function handle(path: string): Promise<Reply> {
         switch (path) {
             case '/health':
                 return text(200, 'ok')
@@ -54,7 +56,7 @@ const main = async (): Promise<void> => {
                 return text(404, 'not found')
         }
     }
-    const safely = async (path: string): Promise<Reply> => {
+    async function safely(path: string): Promise<Reply> {
         try {
             return await handle(path)
         } catch (error) {
@@ -79,7 +81,7 @@ const main = async (): Promise<void> => {
         return
     }
     const listener = createServer((request, response) => {
-        const respond = async (): Promise<void> => {
+        async function respond(): Promise<void> {
             const reply = await safely(request.url ?? '/')
             response.writeHead(reply.status, { 'content-type': reply.type })
             response.end(reply.body)

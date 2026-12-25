@@ -45,8 +45,9 @@ export function useImageModule(compiled: object): void {
     decoder = exports
 }
 
-const view = ({ buffer }: Memory, start: number, length: number) =>
-    new Uint8Array(buffer, start >>> 0, length >>> 0)
+function view({ buffer }: Memory, start: number, length: number) {
+    return new Uint8Array(buffer, start >>> 0, length >>> 0)
+}
 
 /**
  * The import of the reader: decodes an image from its memory into the place

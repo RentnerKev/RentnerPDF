@@ -28,12 +28,12 @@ import type {
 type OpenBackend = (init: WorkerEngineInit) => Promise<Backend>
 
 /** The WebAssembly engine with the bundled fonts, loaded in this realm. */
-const openWasmBackend: OpenBackend = async ({
+async function openWasmBackend({
     settings,
     defaultFont,
     wasmModule,
     assetBaseUrl,
-}) => {
+}: WorkerEngineInit): Promise<Backend> {
     const [binding, defaultFonts] = await Promise.all([
         loadWasmBinding(wasmModule, assetBaseUrl),
         defaultFont ? loadDefaultFonts(assetBaseUrl) : [],
@@ -81,11 +81,11 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
     let backend: Promise<Backend> | undefined
     let queue = Promise.resolve()
 
-    const send = (response: WorkerResponse, transfer: ArrayBuffer[]): void => {
+    function send(response: WorkerResponse, transfer: ArrayBuffer[]): void {
         port.postMessage(response, transfer)
     }
 
-    const answer = async (request: WorkerRequest): Promise<void> => {
+    async function answer(request: WorkerRequest): Promise<void> {
         const { id } = request
         try {
             if (request.type === 'init') {

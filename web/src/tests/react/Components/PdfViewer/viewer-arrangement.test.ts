@@ -20,10 +20,12 @@ import {
 } from '../../../../react/Components/PdfViewer/viewer-arrangement.ts'
 import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 
-const select = (
+function select(
     pages: PageArrangement,
     ...selected: number[]
-): PageArrangement => ({ ...pages, selected: new Set(selected) })
+): PageArrangement {
+    return { ...pages, selected: new Set(selected) }
+}
 
 test('an untouched arrangement exports every page as it is', () => {
     expect(exportedPages(arrangePages(3))).toEqual([0, 1, 2])
@@ -88,10 +90,12 @@ test('selecting all pages again clears the selection', () => {
     expect(toggleAllPages(all).selected.size).toBe(0)
 })
 
-const pdf = (name: string): PickedFile => new File(['%PDF-'], name)
+function pdf(name: string): PickedFile {
+    return new File(['%PDF-'], name)
+}
 
 /** The names before and after the open document. */
-const around = (pages: PageArrangement) => {
+function around(pages: PageArrangement) {
     const { before, after } = exportParts(pages)
     return [before, after].map((files) =>
         files.map((file) => (file as PickedFile).name),
@@ -121,8 +125,9 @@ test('added PDFs follow the document until they are moved', () => {
 
 test('a failed merge names its PDF', () => {
     const pages = moveFile(addFiles(arrangePages(1), [pdf('scan.pdf')]), 1, -1)
-    const describe = (code: string, path?: string, arranged = pages) =>
-        describeExportError({ code, path }, arranged)(viewerText())
+    function describe(code: string, path?: string, arranged = pages) {
+        return describeExportError({ code, path }, arranged)(viewerText())
+    }
     expect(describe('UNSUPPORTED_PDF', 'sources[0]')).toBe(
         'scan.pdf is damaged or encrypted and cannot be merged.',
     )

@@ -41,16 +41,17 @@ import { toReact } from '../react/own-to-react.ts'
 import { Invoice as ReactInvoice } from '../react/scenarios/invoice.react.tsx'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
-const engines = async (
+async function engines(
     options: Parameters<typeof createEngine>[0] = {},
-): Promise<[Engine, Engine]> =>
-    Promise.all([
+): Promise<[Engine, Engine]> {
+    return Promise.all([
         createEngine({ ...options, backend: 'native' }),
         createEngine({ ...options, backend: 'wasm' }),
     ])
+}
 
 /** The messages of both backends for a document over small byte limits. */
-const limitFailures = async (document: DocumentInput): Promise<string[]> => {
+async function limitFailures(document: DocumentInput): Promise<string[]> {
     const both = await engines({
         limits: { maxInputBytes: 200, maxAssetBytes: 16 },
     })
@@ -116,18 +117,20 @@ const archivedInvoice = (
 )
 
 // A letter on stationery, with or without a standard.
-const letter = (standard?: 'pdf-a-3b' | 'pdf-ua-1') => (
-    <Document
-        title="Letter"
-        lang="de-DE"
-        creationDate="2026-12-01T09:30:00+01:00"
-        standard={standard}
-    >
-        <Page letterhead={{ src: fixture('pdf/letterhead.pdf') }}>
-            <Text>Sehr geehrte Damen und Herren</Text>
-        </Page>
-    </Document>
-)
+function letter(standard?: 'pdf-a-3b' | 'pdf-ua-1') {
+    return (
+        <Document
+            title="Letter"
+            lang="de-DE"
+            creationDate="2026-12-01T09:30:00+01:00"
+            standard={standard}
+        >
+            <Page letterhead={{ src: fixture('pdf/letterhead.pdf') }}>
+                <Text>Sehr geehrte Damen und Herren</Text>
+            </Page>
+        </Document>
+    )
+}
 
 const documents: [string, () => DocumentInput | typeof invoice][] = [
     ['hello fixture', () => fixtureDocument('hello')],
@@ -181,23 +184,27 @@ const typographyFixtures = [
     },
 ]
 
-const staticFallback = (className?: string) => (
-    <Document>
-        <Page>
-            <Text className={className}>שלום</Text>
-        </Page>
-    </Document>
-)
+function staticFallback(className?: string) {
+    return (
+        <Document>
+            <Page>
+                <Text className={className}>שלום</Text>
+            </Page>
+        </Document>
+    )
+}
 
-const verticalSvg = (writingMode: string) => (
-    <Document>
-        <Page>
-            <Svg
-                src={`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><text x="8" y="20" writing-mode="${writingMode}">Vertical</text></svg>`}
-            />
-        </Page>
-    </Document>
-)
+function verticalSvg(writingMode: string) {
+    return (
+        <Document>
+            <Page>
+                <Svg
+                    src={`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><text x="8" y="20" writing-mode="${writingMode}">Vertical</text></svg>`}
+                />
+            </Page>
+        </Document>
+    )
+}
 
 describe('WebAssembly backend', () => {
     test('interactive form fields render identically through factories, JSX and React', async () => {
@@ -540,8 +547,8 @@ describe('WebAssembly backend', () => {
         expect(renderToIrSync(element)).toEqual(input)
 
         const [label, number] = entry.children
-        const withNumbers = (entryNumber: string, referenceText: string) =>
-            makeDocument({}, [
+        function withNumbers(entryNumber: string, referenceText: string) {
+            return makeDocument({}, [
                 page(pageProps, [
                     {
                         ...entry,
@@ -552,6 +559,7 @@ describe('WebAssembly backend', () => {
                     heading,
                 ]),
             ])
+        }
         const firstPass = native.renderSync(withNumbers('?', 'See ?'))
         expect(pageCount(firstPass)).toBe(1)
         const expected = native.renderSync(withNumbers('13', 'See XIII'))
@@ -595,8 +603,8 @@ describe('WebAssembly backend', () => {
         })
         const { backend } = internalsOf(wasm)
         const invalidSize = ' size="{&quot;width&quot;:2,&quot;height&quot;:2}"'
-        const render = (views: number, pageAttributes = '') =>
-            backend.renderMarkup({
+        function render(views: number, pageAttributes = '') {
+            return backend.renderMarkup({
                 markup: new TextEncoder().encode(
                     `<rpdf-document><rpdf-page${pageAttributes}>` +
                         '<rpdf-view>'.repeat(views) +
@@ -605,6 +613,7 @@ describe('WebAssembly backend', () => {
                 ),
                 assets: [],
             })
+        }
 
         expect(pdfText(await render(254))).toStartWith('%PDF-')
         // An invalid page size also covers dropping the parsed tree on error.
@@ -686,8 +695,8 @@ describe('WebAssembly backend', () => {
 
     test('names nested decoding errors by field path like the native backend', async () => {
         const both = await engines()
-        const failures = async (document: unknown) =>
-            Promise.all(
+        async function failures(document: unknown) {
+            return Promise.all(
                 both.map((engine) =>
                     // Invalid on purpose: fields the IR does not have.
                     engine
@@ -695,6 +704,7 @@ describe('WebAssembly backend', () => {
                         .catch((caught: unknown) => caught),
                 ),
             )
+        }
         const cases = [
             {
                 document: {

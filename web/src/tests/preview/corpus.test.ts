@@ -50,8 +50,8 @@ function preview(element: PdfElement) {
 }
 
 /** The characters without spaces, in an order both sides share. */
-const characters = (text: PdfPageContent['text']): string =>
-    (
+function characters(text: PdfPageContent['text']): string {
+    return (
         text
             .map((run) => run.text)
             .join('')
@@ -59,15 +59,17 @@ const characters = (text: PdfPageContent['text']): string =>
     )
         .toSorted()
         .join('')
+}
 
 /** The sides of the text; the height of a run is the font's in one of them. */
-const sides = (text: PdfPageContent['text']) =>
-    [
+function sides(text: PdfPageContent['text']) {
+    return [
         [Math.min(...text.map((run) => run.x)), 1],
         [Math.max(...text.map((run) => run.x + run.width)), 1],
         [Math.min(...text.map((run) => run.y)), 8],
         [Math.max(...text.map((run) => run.y + run.height)), 8],
     ] as const
+}
 
 for (const { name, element } of corpusDocuments)
     test(`${name} has the content of its PDF`, async () => {

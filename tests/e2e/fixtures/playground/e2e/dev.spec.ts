@@ -17,12 +17,14 @@ import {
 // it without a reload, and problems name the app's files and lines.
 
 const appDir = process.env.APP_DIR
-const totalFile = (): string => join(appDir ?? '', 'src/components/Total.tsx')
+function totalFile(): string {
+    return join(appDir ?? '', 'src/components/Total.tsx')
+}
 const totalLabel = 'src/components/Total.tsx'
 
 /** `Total.tsx` with `body` as the component's body. */
-const totalOf = (body: readonly string[]) =>
-    sourceOf([
+function totalOf(body: readonly string[]) {
+    return sourceOf([
         "import { Text } from '@rentnerkev/pdf'",
         '',
         'export function Total({ amount }: { readonly amount: number }) {',
@@ -30,6 +32,7 @@ const totalOf = (body: readonly string[]) =>
         '}',
         '',
     ])
+}
 
 let original = ''
 

@@ -18,61 +18,67 @@ async function invoiceOf(xml: string | Uint8Array): Promise<XmlInvoice> {
     return reading.invoice
 }
 
-const shown = (text: InvoiceText | undefined) => text?.shown
-const listed = (fields: readonly InvoiceField[]) =>
-    fields.map(
+function shown(text: InvoiceText | undefined) {
+    return text?.shown
+}
+function listed(fields: readonly InvoiceField[]) {
+    return fields.map(
         ({ label, values }) =>
             `${label}: ${values.map(({ shown: value }) => value).join(' | ')}`,
     )
+}
 
 /** What a reader sees in each section. */
-const seen = (view: InvoiceViewModel) => ({
-    document: listed(view.document),
-    parties: view.parties.map(({ title, fields }) => [
-        title,
-        ...listed(fields),
-    ]),
-    delivery: listed(view.delivery),
-    references: listed(view.references),
-    lines: view.lines.map((line) => ({
-        cells: [
-            line.id,
-            line.name,
-            line.quantity,
-            line.price,
-            line.vat,
-            line.netAmount,
-        ].map(shown),
-        details: listed(line.details),
-    })),
-    allowanceCharges: view.allowanceCharges.map((row) => [
-        row.kind,
-        ...[row.reason, row.basis, row.vat, row.amount].map(shown),
-    ]),
-    taxBreakdown: view.taxBreakdown.map((row) =>
-        [
-            row.category,
-            row.exemption,
-            row.rate,
-            row.taxableAmount,
-            row.taxAmount,
-        ].map(shown),
-    ),
-    totals: listed(view.totals),
-    payment: listed(view.payment),
-    paymentMeans: view.paymentMeans.map(({ title, fields }) => [
-        title,
-        ...listed(fields),
-    ]),
-    notes: listed(view.notes),
-})
+function seen(view: InvoiceViewModel) {
+    return {
+        document: listed(view.document),
+        parties: view.parties.map(({ title, fields }) => [
+            title,
+            ...listed(fields),
+        ]),
+        delivery: listed(view.delivery),
+        references: listed(view.references),
+        lines: view.lines.map((line) => ({
+            cells: [
+                line.id,
+                line.name,
+                line.quantity,
+                line.price,
+                line.vat,
+                line.netAmount,
+            ].map(shown),
+            details: listed(line.details),
+        })),
+        allowanceCharges: view.allowanceCharges.map((row) => [
+            row.kind,
+            ...[row.reason, row.basis, row.vat, row.amount].map(shown),
+        ]),
+        taxBreakdown: view.taxBreakdown.map((row) =>
+            [
+                row.category,
+                row.exemption,
+                row.rate,
+                row.taxableAmount,
+                row.taxAmount,
+            ].map(shown),
+        ),
+        totals: listed(view.totals),
+        payment: listed(view.payment),
+        paymentMeans: view.paymentMeans.map(({ title, fields }) => [
+            title,
+            ...listed(fields),
+        ]),
+        notes: listed(view.notes),
+    }
+}
 
 /** The labels of a list with the original text of their values. */
-const originals = (fields: readonly InvoiceField[]) =>
-    fields.map(({ label, values }) => [
+function originals(fields: readonly InvoiceField[]) {
+    return fields.map(({ label, values }) => [
         label,
         values.map(({ original }) => original),
     ])
+}
 
 const germany = 'Germany (DE)'
 
@@ -311,11 +317,12 @@ test('keeps the original text of every value', async () => {
 })
 
 /** The references with a file to save, and how many lines they show. */
-const files = async (xml: string) =>
-    invoiceViewModel(await invoiceOf(xml), english).references.flatMap(
+async function files(xml: string) {
+    return invoiceViewModel(await invoiceOf(xml), english).references.flatMap(
         ({ label, values, attachment }) =>
             attachment ? [{ label, lines: values.length, attachment }] : [],
     )
+}
 
 test('takes the embedded files with the references', async () => {
     for (const syntax of ['cii', 'ubl']) {

@@ -30,11 +30,12 @@ export function useBundledInvoiceWasm(module: unknown): void {
  * to server file tracers; `@vite-ignore` keeps bundlers from copying it into
  * client output (browsers use `assetBaseUrl`, the viewer its own copy).
  */
-const packagedWasmUrl = (): URL =>
-    new URL(
+function packagedWasmUrl(): URL {
+    return new URL(
         /* @vite-ignore */ '../wasm/pkg/rentnerpdf_invoice.wasm',
         import.meta.url,
     )
+}
 
 /** The native loader, next to this module in the package. */
 const nativeLoader = '../native/loader.js'
@@ -158,5 +159,6 @@ function packagedWasmSync(): XmlInvoiceEngine | undefined {
 }
 
 /** The reader of `xmlInvoiceEngine(url)`. */
-export const xmlInvoiceReader = async (url?: URL): Promise<XmlInvoiceReader> =>
-    (await xmlInvoiceEngine(url)).read
+export async function xmlInvoiceReader(url?: URL): Promise<XmlInvoiceReader> {
+    return (await xmlInvoiceEngine(url)).read
+}

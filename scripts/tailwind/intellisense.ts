@@ -43,7 +43,7 @@ const reports: ScenarioReport[] = []
 try {
     await createPdfPackage(tempRoot)
     const serverBin = await installLanguageServer(tempRoot)
-    const scenario = async (create: () => Promise<ScenarioProject>) => {
+    async function scenario(create: () => Promise<ScenarioProject>) {
         const started = performance.now()
         const project = await create()
         reports.push(

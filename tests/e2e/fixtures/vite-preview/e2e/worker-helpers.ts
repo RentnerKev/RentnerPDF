@@ -3,17 +3,18 @@ import { expect, type Page, test } from '@playwright/test'
 import type { Checks } from '../src/checks/main.ts'
 
 /** Runs a check of checks.html in the page and returns its data. */
-export const runCheck = <Name extends keyof Checks>(
+export function runCheck<Name extends keyof Checks>(
     page: Page,
     name: Name,
-): Promise<Awaited<ReturnType<Checks[Name]>>> =>
-    page.evaluate(
+): Promise<Awaited<ReturnType<Checks[Name]>>> {
+    return page.evaluate(
         (check) =>
             window.rentnerPdfChecks[check]() as Promise<
                 Awaited<ReturnType<Checks[Name]>>
             >,
         name,
     )
+}
 
 /**
  * Opens checks.html before each test of the file and fails a test whose

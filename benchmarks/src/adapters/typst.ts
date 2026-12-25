@@ -188,7 +188,7 @@ const statement = `${ledger}
 type Gallery = ImagesScenario | ChartsScenario
 
 /** Prepare stable per-document assets on the first render in each process. */
-const galleryFixture = (compiler: NodeCompiler, scenario: Gallery) => {
+function galleryFixture(compiler: NodeCompiler, scenario: Gallery) {
     if (scenario.kind === 'images') {
         const { photos, icons } = scenario.images()
         const { widthPt, heightPt, columnGapPt, rowGapPt } = scenario.cell
@@ -259,7 +259,7 @@ export const typstAdapter: Adapter = {
             Buffer.from(logo.png),
         )
         let lastGallery: { scenario: Gallery; fixture: string } | undefined
-        const render = (source: string, fixture: string): Uint8Array => {
+        function render(source: string, fixture: string): Uint8Array {
             // Age the compiler's cache between documents so a long batch of
             // distinct invoices cannot accumulate every previous layout.
             compiler.evictCache(10)

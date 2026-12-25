@@ -72,11 +72,7 @@ export const ViewerComments = memo(function ViewerComments({
     handler,
 }: ViewerCommentsProps): ReactElement {
     const size = commentSize * scale
-    const handleKey = (
-        event: KeyboardEvent,
-        id: number,
-        { x, y }: PdfComment,
-    ) => {
+    function handleKey(event: KeyboardEvent, id: number, { x, y }: PdfComment) {
         if (event.ctrlKey || event.metaKey || event.altKey) return
         const step = steps[event.key]
         if (step) {

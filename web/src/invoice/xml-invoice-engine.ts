@@ -19,7 +19,7 @@ const defaultLimits: XmlInvoiceReadLimits = {
 }
 
 function limitsOf(limits: XmlInvoiceLimits = {}): XmlInvoiceReadLimits {
-    const limit = (name: keyof XmlInvoiceLimits): number => {
+    function limit(name: keyof XmlInvoiceLimits): number {
         const value = limits[name] ?? defaultLimits[name]
         if (typeof value !== 'number' || !(value >= 0))
             throw new TypeError(`limits.${name} must be a number of at least 0`)

@@ -42,11 +42,11 @@ interface ReactJsxRuntime {
     readonly jsxs: (type: unknown, props: object) => ReactElement
 }
 
-const load = async (): Promise<{
+async function load(): Promise<{
     pdf: RentnerPdf
     react: RentnerPdfReact
     runtime: ReactJsxRuntime
-}> => {
+}> {
     const build = localBuild()
     if (!build?.react) throw new Error(missingBuildMessage)
     process.env.RENTNERPDF_NATIVE_LIBRARY_PATH ??= build.native
@@ -67,15 +67,15 @@ const load = async (): Promise<{
 }
 
 /** `h` for React: what compiled JSX calls. */
-const reactBuild =
-    (
-        react: RentnerPdfReact,
-        { jsx, jsxs }: ReactJsxRuntime,
-    ): Build<ReactElement> =>
-    (name, props) =>
+function reactBuild(
+    react: RentnerPdfReact,
+    { jsx, jsxs }: ReactJsxRuntime,
+): Build<ReactElement> {
+    return (name, props) =>
         Array.isArray(props.children)
             ? jsxs(react[name], props)
             : jsx(react[name], props)
+}
 
 export const rentnerPdfReactAdapter: Adapter = {
     setup: async (assets) => {
@@ -86,17 +86,21 @@ export const rentnerPdfReactAdapter: Adapter = {
         })
         const h = reactBuild(react, runtime)
         // Components, so the trees are built inside React's render.
-        const Invoice = ({
+        function Invoice({
             view,
         }: {
             view: Parameters<typeof invoiceDocument>[1]
-        }) => invoiceDocument(h, view, assets.logo satisfies Logo)
-        const Ledger = ({
+        }) {
+            return invoiceDocument(h, view, assets.logo satisfies Logo)
+        }
+        function Ledger({
             scenario,
         }: {
             scenario: Parameters<typeof ledgerDocument>[1]
-        }) => ledgerDocument(h, scenario)
-        const element = (scenario: Scenario): ReactElement => {
+        }) {
+            return ledgerDocument(h, scenario)
+        }
+        function element(scenario: Scenario): ReactElement {
             switch (scenario.kind) {
                 case 'invoice':
                     return runtime.jsx(Invoice, { view: scenario.view })

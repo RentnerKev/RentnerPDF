@@ -87,7 +87,9 @@ afterAll(async () => {
     await server.stop(true)
 })
 
-const files = () => requests.filter((request) => request.includes('.pdf'))
+function files() {
+    return requests.filter((request) => request.includes('.pdf'))
+}
 const head = 'invoice.pdf bytes=0-65535'
 
 test('a viewer takes over the worker and the first response', async () => {

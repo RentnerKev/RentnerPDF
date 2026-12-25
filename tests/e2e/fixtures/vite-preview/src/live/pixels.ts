@@ -12,7 +12,7 @@ export interface PixelDifference {
     readonly worst: number
 }
 
-const pixels = (canvas: HTMLCanvasElement): ImageData => {
+function pixels(canvas: HTMLCanvasElement): ImageData {
     // A copy on white: the page itself can be transparent.
     const copy = new OffscreenCanvas(canvas.width, canvas.height)
     const context = copy.getContext('2d', { willReadFrequently: true })

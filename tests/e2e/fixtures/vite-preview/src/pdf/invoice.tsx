@@ -48,8 +48,9 @@ const columns = [
     },
 ] satisfies TableColumn<Item>[]
 
-const wait = (ms: number): Promise<void> =>
-    new Promise((resolve) => setTimeout(resolve, ms))
+function wait(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms))
+}
 
 /** Loads the customer's name like a component that fetches its data. */
 async function Customer({ name, loadMs }: { name: string; loadMs: number }) {

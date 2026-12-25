@@ -33,8 +33,9 @@ const languages = {
 } as const
 
 type Language = keyof typeof languages
-const isLanguage = (value: string): value is Language =>
-    Object.hasOwn(languages, value)
+function isLanguage(value: string): value is Language {
+    return Object.hasOwn(languages, value)
+}
 
 const unknown = positionals.find((value) => !isLanguage(value))
 if (unknown !== undefined) {

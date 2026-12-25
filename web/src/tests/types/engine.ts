@@ -48,10 +48,11 @@ export const unlimited = { limits: 'unlimited' } satisfies EngineOptions
 export const typo: Limits = { maxPagez: 1 }
 
 // A stream is a response body, as PDF bytes are.
-export const response = (): Response =>
-    new Response(
+export function response(): Response {
+    return new Response(
         engine.renderToStream(document, { signal: AbortSignal.timeout(1) }),
     )
+}
 
 export async function batches(): Promise<void> {
     for await (const item of engine.renderMany([document])) {
@@ -70,7 +71,7 @@ export async function batches(): Promise<void> {
     }
 }
 
-export const stats = (): number => {
+export function stats(): number {
     const { shapedRunHits, rendersQueued } =
         engine.stats() satisfies EngineStats
     return shapedRunHits + rendersQueued
@@ -110,9 +111,11 @@ export const propTypes: true[] = [
 
 // Engines report their version; strict mode errors the warning they came from.
 export const versions: string[] = [engine.version]
-export const strictWarning = (
+export function strictWarning(
     error: RentnerPdfError,
-): RentnerPdfWarningCode | undefined => error.warning
+): RentnerPdfWarningCode | undefined {
+    return error.warning
+}
 export type RemovedEngineVersion = typeof engineVersion
 
 // Pages by index, with a rotation and as a range, on every engine.

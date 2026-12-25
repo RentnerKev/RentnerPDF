@@ -8,32 +8,40 @@ import {
 } from '../../../../react/Components/PdfViewer/viewer-annotations.ts'
 import type { PdfTextRun } from '../../../../viewer/core.ts'
 
-const run = (
+function run(
     text: string,
     x: number,
     y: number,
     width: number,
     angle?: number,
-): PdfTextRun => ({ text, x, y, width, height: 10, ...(angle && { angle }) })
+): PdfTextRun {
+    return { text, x, y, width, height: 10, ...(angle && { angle }) }
+}
 
-const rect = (
+function rect(
     left: number,
     top: number,
     right: number,
     bottom: number,
-): ScreenRect => ({ left, top, right, bottom })
+): ScreenRect {
+    return { left, top, right, bottom }
+}
 
-const whole = (index: number, text: string, area: ScreenRect) => ({
-    index,
-    text,
-    part: area,
-    whole: area,
-})
+function whole(index: number, text: string, area: ScreenRect) {
+    return {
+        index,
+        text,
+        part: area,
+        whole: area,
+    }
+}
 
-const comment = (id: number, pageIndex: number, y: number) => ({
-    id,
-    annotation: { type: 'comment' as const, pageIndex, x: 0, y, text: '' },
-})
+function comment(id: number, pageIndex: number, y: number) {
+    return {
+        id,
+        annotation: { type: 'comment' as const, pageIndex, x: 0, y, text: '' },
+    }
+}
 
 test('a selection gives one box per line, from its first to its last letter', () => {
     const runs = [

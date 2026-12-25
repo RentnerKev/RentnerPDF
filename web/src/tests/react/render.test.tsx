@@ -48,8 +48,8 @@ beforeAll(async () => {
 })
 
 /** The PDF of one page of plain texts, built with the factories. */
-const textsPdf = (...texts: string[]): Promise<Uint8Array> =>
-    engine.render(
+function textsPdf(...texts: string[]): Promise<Uint8Array> {
+    return engine.render(
         document({}, [
             page(
                 {},
@@ -57,20 +57,24 @@ const textsPdf = (...texts: string[]): Promise<Uint8Array> =>
             ),
         ]),
     )
+}
 
-const OnePage = ({ children }: { children: ReactNode }) => (
-    <Document>
-        <Page>{children}</Page>
-    </Document>
-)
+function OnePage({ children }: { children: ReactNode }) {
+    return (
+        <Document>
+            <Page>{children}</Page>
+        </Document>
+    )
+}
 
-const caught = <T,>(promise: Promise<T>): Promise<unknown> =>
-    promise.then(
+function caught<T>(promise: Promise<T>): Promise<unknown> {
+    return promise.then(
         () => {
             throw new Error('expected a rejection')
         },
         (error: unknown) => error,
     )
+}
 
 describe('renderToPdf', () => {
     test('renders the same PDF as the factories', async () => {
@@ -122,10 +126,12 @@ describe('renderToPdf', () => {
 describe('hooks and context', () => {
     test('useContext and use(Context) see nested providers', async () => {
         const Accent = createContext('text-black')
-        const Heading = ({ children }: { children: string }) => (
-            <Text className={useContext(Accent)}>{children}</Text>
-        )
-        const Note = () => <Text className={use(Accent)}>note</Text>
+        function Heading({ children }: { children: string }) {
+            return <Text className={useContext(Accent)}>{children}</Text>
+        }
+        function Note() {
+            return <Text className={use(Accent)}>note</Text>
+        }
         const pdf = await renderToPdf(
             <Accent value="text-red-600">
                 <OnePage>
@@ -152,7 +158,7 @@ describe('hooks and context', () => {
 
     test('state is the initial state, refs and memos work, effects never run', async () => {
         const effects: string[] = []
-        const Counter = () => {
+        function Counter() {
             const [count] = useState(3)
             const ref = useRef('ref')
             const doubled = useMemo(() => count * 2, [count])
@@ -176,7 +182,7 @@ describe('hooks and context', () => {
 
     test('useId gives unique ids that work as anchors', async () => {
         const ids: string[] = []
-        const Section = () => {
+        function Section() {
             const id = useId()
             ids.push(id)
             return <View id={id} />
@@ -193,8 +199,9 @@ describe('hooks and context', () => {
     })
 })
 
-const later = <T,>(value: T): Promise<T> =>
-    new Promise((resolve) => setTimeout(() => resolve(value), 5))
+function later<T>(value: T): Promise<T> {
+    return new Promise((resolve) => setTimeout(() => resolve(value), 5))
+}
 
 function Customer({ name }: { name: Promise<string> }) {
     return <Text>{use(name)}</Text>

@@ -37,8 +37,8 @@ const words = [
 ]
 
 /** Deterministic filler text: `count` sentences built from `words`. */
-const sentences = (seed: number, count: number): string =>
-    Array.from({ length: count }, (_, sentence) => {
+function sentences(seed: number, count: number): string {
+    return Array.from({ length: count }, (_, sentence) => {
         const length = 8 + ((seed + sentence * 3) % 5)
         const body = Array.from(
             { length },
@@ -47,6 +47,7 @@ const sentences = (seed: number, count: number): string =>
         ).join(' ')
         return `${body}.`
     }).join(' ')
+}
 
 function Chapter({
     title,

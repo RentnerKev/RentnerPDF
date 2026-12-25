@@ -31,7 +31,9 @@ const texts = [
     'Postage',
 ]
 
-const two = (value: number): string => String(value).padStart(2, '0')
+function two(value: number): string {
+    return String(value).padStart(2, '0')
+}
 
 const bookings: readonly Booking[] = Array.from(
     { length: 500 },

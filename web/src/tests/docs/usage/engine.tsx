@@ -80,10 +80,11 @@ const inTime = await engine.render(letter, {
 import type { RenderProgress } from '@rentnerkev/pdf'
 
 // "45 %" or "Page 4 of 134" while a long report renders.
-const progressLabel = ({ stage, page, pages, fraction }: RenderProgress) =>
-    stage === 'write' && pages !== undefined
+function progressLabel({ stage, page, pages, fraction }: RenderProgress) {
+    return stage === 'write' && pages !== undefined
         ? `Page ${page} of ${pages}`
         : `${Math.round(fraction * 100)} %`
+}
 
 let shown = ''
 const report = await engine.render(letter, {
@@ -118,10 +119,11 @@ for await (const result of engine.renderMany(
 
 // #region stream
 // The PDF as a stream of chunks, for example as a response body.
-export const download = (): Response =>
-    new Response(engine.renderToStream(letter), {
+export function download(): Response {
+    return new Response(engine.renderToStream(letter), {
         headers: { 'content-type': 'application/pdf' },
     })
+}
 // #endregion stream
 
 // #region lifecycle

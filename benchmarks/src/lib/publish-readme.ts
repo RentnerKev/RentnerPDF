@@ -15,10 +15,10 @@ import { releaseLinks } from './publish.ts'
 import { publishedViewer } from './publish-viewer.ts'
 import type { ReleaseComparison } from './release-comparison.ts'
 
-export const performanceSection = (
+export function performanceSection(
     comparison: ReleaseComparison,
     options: { repository: string; report: string },
-): string => {
+): string {
     const published =
         comparison.mode === 'published'
             ? publishedReadmeReferences(options.repository)

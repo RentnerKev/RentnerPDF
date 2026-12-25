@@ -43,7 +43,8 @@ const input = {
 }
 
 /** The prelude of a child script: the package, the invoice and checks. */
-const prelude = (setup: string): string => `
+function prelude(setup: string): string {
+    return `
 import assert from 'node:assert/strict'
 ${setup}
 const pdf = await import(${JSON.stringify(entry.href)})
@@ -59,13 +60,19 @@ const document = pdf.createElement(
     pdf.createElement(pdf.Page, {}, pdf.createElement(pdf.Text, {}, 'Invoice')),
 )
 `
+}
 
 /** Runs `script` as an ES module in Node.js. */
-const runNode = (script: string) =>
-    spawnSync('node', ['--input-type=module', '--eval', script, invoiceWasm], {
-        encoding: 'utf8',
-        timeout: 30_000,
-    })
+function runNode(script: string) {
+    return spawnSync(
+        'node',
+        ['--input-type=module', '--eval', script, invoiceWasm],
+        {
+            encoding: 'utf8',
+            timeout: 30_000,
+        },
+    )
+}
 
 describe('the full validation of generated XML in Node.js', () => {
     test('validates the first synchronous output at once', () => {

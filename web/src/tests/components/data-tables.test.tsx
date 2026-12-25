@@ -52,8 +52,11 @@ const totals = {
 }
 
 /** The class of a negative amount's custom cell. */
-const negative = (booking: Booking): string | undefined =>
-    booking.cents !== null && booking.cents < 0 ? 'text-red-700' : undefined
+function negative(booking: Booking): string | undefined {
+    return booking.cents !== null && booking.cents < 0
+        ? 'text-red-700'
+        : undefined
+}
 
 function Ledger({ rows }: { rows: readonly Booking[] }) {
     return (

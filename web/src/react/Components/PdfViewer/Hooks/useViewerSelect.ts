@@ -51,6 +51,43 @@ interface MenuElement {
 /** The space between the menu, its button and the edge of the window. */
 const gap = 4
 
+/** Keeps the menu at its button; returns how to stop that. */
+function followButton(
+    button: TriggerElement,
+    popup: MenuElement,
+    view: PageWindow,
+    close: () => void,
+): () => void {
+    let frame = 0
+    // No event tells that the toolbar moved, as it does when the page
+    // count arrives, so the menu follows its button in every frame.
+    function place() {
+        frame = view.requestAnimationFrame(place)
+        const box = button.getBoundingClientRect()
+        popup.style.minWidth = `${box.width}px`
+        const { width, height } = popup.getBoundingClientRect()
+        const right = view.innerWidth - width - gap
+        const below = box.bottom + gap
+        const above = box.top - gap - height
+        const top = below + height > view.innerHeight ? above : below
+        popup.style.left = `${Math.max(gap, Math.min(box.left, right))}px`
+        popup.style.top = `${Math.max(gap, top)}px`
+    }
+    place()
+
+    // Scrolling can take the button out of sight.
+    function handleMove({ type, target }: PageEvent) {
+        if (type === 'resize' || target?.contains?.(button)) close()
+    }
+    view.addEventListener('scroll', handleMove, true)
+    view.addEventListener('resize', handleMove, true)
+    return () => {
+        view.cancelAnimationFrame(frame)
+        view.removeEventListener('scroll', handleMove, true)
+        view.removeEventListener('resize', handleMove, true)
+    }
+}
+
 /** The focus stays on the button, which names the active option. */
 export function useViewerSelect({
     options,
@@ -73,46 +110,22 @@ export function useViewerSelect({
         popup.showPopover?.()
         const view = button.ownerDocument.defaultView
         if (!view) return
-        let frame = 0
-        // No event tells that the toolbar moved, as it does when the page
-        // count arrives, so the menu follows its button in every frame.
-        const place = () => {
-            frame = view.requestAnimationFrame(place)
-            const box = button.getBoundingClientRect()
-            popup.style.minWidth = `${box.width}px`
-            const { width, height } = popup.getBoundingClientRect()
-            const right = view.innerWidth - width - gap
-            const below = box.bottom + gap
-            const above = box.top - gap - height
-            const top = below + height > view.innerHeight ? above : below
-            popup.style.left = `${Math.max(gap, Math.min(box.left, right))}px`
-            popup.style.top = `${Math.max(gap, top)}px`
-        }
-        place()
-
-        // Scrolling can take the button out of sight.
-        const handleMove = ({ type, target }: PageEvent) => {
-            if (type === 'resize' || target?.contains?.(button))
-                setActive(undefined)
-        }
-        view.addEventListener('scroll', handleMove, true)
-        view.addEventListener('resize', handleMove, true)
-        return () => {
-            view.cancelAnimationFrame(frame)
-            view.removeEventListener('scroll', handleMove, true)
-            view.removeEventListener('resize', handleMove, true)
-        }
+        return followButton(button, popup, view, () => setActive(undefined))
     }, [isOpen])
 
-    const close = () => setActive(undefined)
-    const open = () => setActive(Math.max(0, selected))
-    const choose = (index: number) => {
+    function close() {
+        setActive(undefined)
+    }
+    function open() {
+        setActive(Math.max(0, selected))
+    }
+    function choose(index: number) {
         close()
         const option = options[index]
         if (option && index !== selected) onValueChange(option.value)
     }
 
-    const handleTrigger = (event: MouseEvent) => {
+    function handleTrigger(event: MouseEvent) {
         // Safari leaves the focus where it was.
         ;(trigger.current as unknown as TriggerElement | null)?.focus()
         if (!isOpen) open()
@@ -121,7 +134,7 @@ export function useViewerSelect({
         else close()
     }
 
-    const handleKey = (event: KeyboardEvent) => {
+    function handleKey(event: KeyboardEvent) {
         const { key } = event
         if (event.ctrlKey || event.metaKey || isComposing(event)) return
         const last = options.length - 1

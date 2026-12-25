@@ -50,14 +50,14 @@ test('a download goes through a link that does not stay', async () => {
 })
 
 /** Starts a print and waits for the file in its frame. */
-const startPrint = async (
+async function startPrint(
     run: (
         frame: PrintFrame,
         controller: AbortController,
         errors: readonly unknown[],
     ) => void | Promise<void>,
-) =>
-    withPageDocument(async ({ frames }) => {
+) {
+    return withPageDocument(async ({ frames }) => {
         const controller = new AbortController()
         const errors: unknown[] = []
         printPdf(
@@ -69,6 +69,7 @@ const startPrint = async (
         await frames[0]!.file
         await run(frames[0]!, controller, errors)
     })
+}
 
 describe('a print', () => {
     test('removes its frame when the viewer goes away', async () => {

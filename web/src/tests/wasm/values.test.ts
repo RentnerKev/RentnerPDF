@@ -8,23 +8,25 @@ import { image, text } from '../../index.ts'
 import { loadWasmBinding } from '../../wasm/loader.ts'
 import { fixture, notoSans } from '../fixtures.ts'
 
-const options = (limits?: BackendOptions['limits']): BackendOptions => ({
-    fonts: [notoSans],
-    defaultFonts: [],
-    strict: false,
-    imageCacheBytes: undefined,
-    limits,
-})
+function options(limits?: BackendOptions['limits']): BackendOptions {
+    return {
+        fonts: [notoSans],
+        defaultFonts: [],
+        strict: false,
+        imageCacheBytes: undefined,
+        limits,
+    }
+}
 
 /** A copy of bytes in a view with an unrelated prefix and suffix. */
-const padded = (bytes: Uint8Array): Uint8Array => {
+function padded(bytes: Uint8Array): Uint8Array {
     const storage = new Uint8Array(bytes.byteLength + 7)
     storage.set(bytes, 3)
     return storage.subarray(3, 3 + bytes.byteLength)
 }
 
 /** A real Uint8Array view whose ordinary size properties are shadowed. */
-const shadowed = (bytes: Uint8Array): Uint8Array => {
+function shadowed(bytes: Uint8Array): Uint8Array {
     const view = padded(bytes)
     Object.defineProperties(view, {
         length: { value: 0 },
@@ -33,14 +35,16 @@ const shadowed = (bytes: Uint8Array): Uint8Array => {
     return view
 }
 
-const caught = async (run: () => Promise<unknown>): Promise<unknown> =>
-    run().catch((error: unknown) => error)
+async function caught(run: () => Promise<unknown>): Promise<unknown> {
+    return run().catch((error: unknown) => error)
+}
 
 /** A valid root also used by the React markup component tests. */
-const markupBytes = (): Uint8Array =>
-    new TextEncoder().encode(
+function markupBytes(): Uint8Array {
+    return new TextEncoder().encode(
         '<rpdf-document><rpdf-page><rpdf-text>Body</rpdf-text></rpdf-page></rpdf-document>',
     )
+}
 
 describe('WebAssembly value boundaries', () => {
     test('renders offset document and ordered asset views like plain buffers', async () => {

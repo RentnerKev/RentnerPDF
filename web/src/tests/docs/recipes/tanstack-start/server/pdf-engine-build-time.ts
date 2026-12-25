@@ -7,8 +7,9 @@ import appCss from '../styles.css?raw'
 
 let engine: Promise<Engine> | undefined
 
-export const pdfEngine = (): Promise<Engine> =>
-    (engine ??= createEngine({
+export function pdfEngine(): Promise<Engine> {
+    return (engine ??= createEngine({
         theme: themeFromCss(appCss, { source: 'src/styles.css' }),
     }))
+}
 // #endregion engine

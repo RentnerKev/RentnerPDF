@@ -39,8 +39,9 @@ const browser = globalThis as unknown as {
 }
 
 /** A name that every system can save a file under. */
-export const safeFileName = (name: string): string =>
-    name.replace(/[\\/:*?"<>|\p{Cc}]/gu, '_').trim()
+export function safeFileName(name: string): string {
+    return name.replace(/[\\/:*?"<>|\p{Cc}]/gu, '_').trim()
+}
 
 /** The name to save a source under, with the extension of its kind. */
 export function downloadName(
@@ -48,8 +49,9 @@ export function downloadName(
     fileName?: string,
     extension: '.pdf' | '.xml' = '.pdf',
 ): string {
-    const hasExtension = (file: string) =>
-        file.toLowerCase().endsWith(extension)
+    function hasExtension(file: string) {
+        return file.toLowerCase().endsWith(extension)
+    }
     let name = fileName?.trim()
     if (
         !name &&

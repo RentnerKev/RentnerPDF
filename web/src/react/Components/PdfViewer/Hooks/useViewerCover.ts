@@ -12,9 +12,12 @@ interface TabElement extends ViewerCoverElement {
 const browser = globalThis as unknown as {
     getComputedStyle?(element: TabElement): { readonly visibility: string }
 }
-const isInvisible = (element: TabElement) =>
-    browser.getComputedStyle?.(element).visibility === 'hidden'
-const hasFocus = (element: TabElement) => element.matches(':focus-within')
+function isInvisible(element: TabElement) {
+    return browser.getComputedStyle?.(element).visibility === 'hidden'
+}
+function hasFocus(element: TabElement) {
+    return element.matches(':focus-within')
+}
 
 /**
  * A sidebar tab whose styles hide the pages of a narrow viewer. It tells the
@@ -44,9 +47,13 @@ export function useViewerCover(
         const pages = sidebar.parentElement.querySelector(
             '[data-pdf-part~="viewport"]',
         )
+        const covering = element
         // An app can hide the viewer as a whole.
-        const findCover = () =>
-            isInvisible(pages) && !isInvisible(element) ? element : undefined
+        function findCover() {
+            return isInvisible(pages) && !isInvisible(covering)
+                ? covering
+                : undefined
+        }
         cover.current = findCover
         if (hasFocus(pages)) findCover()?.focus({ preventScroll: true })
         return () => {

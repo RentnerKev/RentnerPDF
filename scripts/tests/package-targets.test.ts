@@ -52,12 +52,14 @@ describe('package index', () => {
         }
         expect(validPackageIndex([entry])).toBe(true)
         const platformName = '@rentnerkev/pdf-win32-x64-msvc'
-        const platform = (version: string) => ({
-            name: platformName,
-            version,
-            file: `rentnerkev-pdf-win32-x64-msvc-${version}.tgz`,
-            manifest: { name: platformName, version },
-        })
+        function platform(version: string) {
+            return {
+                name: platformName,
+                version,
+                file: `rentnerkev-pdf-win32-x64-msvc-${version}.tgz`,
+                manifest: { name: platformName, version },
+            }
+        }
         expect(validPackageIndex([platform(entry.version), entry])).toBe(true)
         expect(validPackageIndex([platform(entry.version)])).toBe(false)
         expect(validPackageIndex([entry, platform('1.2.4')])).toBe(false)

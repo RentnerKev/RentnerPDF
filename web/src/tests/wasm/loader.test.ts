@@ -19,10 +19,11 @@ afterEach(() => {
 })
 
 let copies = 0
-const freshLoader = async () =>
-    (await import(
+async function freshLoader() {
+    return (await import(
         `../../wasm/loader.ts?copy=${++copies}`
     )) as typeof import('../../wasm/loader.ts')
+}
 
 /** Glue that keeps what it was asked to instantiate. */
 function writeGlue(name: string): string {
@@ -33,8 +34,9 @@ function writeGlue(name: string): string {
     )
     return file
 }
-const sourceOf = (binding: WasmBinding) =>
-    (binding as unknown as { readonly source: unknown }).source
+function sourceOf(binding: WasmBinding) {
+    return (binding as unknown as { readonly source: unknown }).source
+}
 
 test('a module given as a file URL is read from disk', async () => {
     process.env.RENTNERPDF_WASM_PATH = writeGlue('glue.mjs')

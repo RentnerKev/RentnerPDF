@@ -358,7 +358,9 @@ function prepareNotes(directory: string): void {
         base,
         'refs/remotes/origin/main',
     ])
-    const read = (path: string) => command('git', ['show', `${head}:${path}`])
+    function read(path: string) {
+        return command('git', ['show', `${head}:${path}`])
+    }
     const highlights = releaseHighlights(read('CHANGELOG.md'), tag)
     const benchmark = releaseBenchmarks(
         JSON.parse(read('docs/benchmark-results.json')),

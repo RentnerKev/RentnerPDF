@@ -20,7 +20,7 @@ interface InvoiceApi {
 
 const build = localBuild()
 
-const loadInvoiceApi = async (): Promise<InvoiceApi> => {
+async function loadInvoiceApi(): Promise<InvoiceApi> {
     if (build === undefined) throw new Error('RentnerPDF is not built')
     process.env.RENTNERPDF_NATIVE_LIBRARY_PATH ??= build.native
     return (await import(pathToFileURL(build.entry).href)) as InvoiceApi

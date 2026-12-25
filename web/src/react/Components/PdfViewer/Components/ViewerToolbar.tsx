@@ -42,12 +42,13 @@ export const ViewerToolbar = memo(function ViewerToolbar({
             ? { ...icons, fullscreenButton: icons?.exitFullscreenButton }
             : icons,
     )
-    const select = (props: PdfViewerToolbarSelectProps) =>
-        Select ? (
+    function select(props: PdfViewerToolbarSelectProps) {
+        return Select ? (
             <Select {...props} />
         ) : (
             <ViewerSelect part={part} select={props} />
         )
+    }
     const toolButtons = [
         toolbar.sidebar &&
             state.sidebarEnabled &&

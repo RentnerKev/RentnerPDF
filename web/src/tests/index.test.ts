@@ -6,16 +6,17 @@ import * as tailwindMerge from '../tailwind-merge.ts'
 import * as worker from '../worker.ts'
 
 /** The bindings of `alias` that `root` exports under the same names. */
-const sameBindings = (
+function sameBindings(
     root: Record<string, unknown>,
     alias: Record<string, unknown>,
-): Record<string, boolean> =>
-    Object.fromEntries(
+): Record<string, boolean> {
+    return Object.fromEntries(
         Object.entries(alias).map(([name, value]) => [
             name,
             root[name] === value,
         ]),
     )
+}
 
 describe('root entry', () => {
     test('exports the bindings of /worker and /tailwind-merge', () => {
@@ -33,13 +34,13 @@ describe('root entry', () => {
         const packageRoot = new URL('../../../', import.meta.url)
         if (!existsSync(new URL('dist/', packageRoot)))
             throw new Error('Run bun run build:ts first')
-        const load = async (
+        async function load(
             entryPath: string,
-        ): Promise<Record<string, unknown>> =>
-            (await import(new URL(entryPath, packageRoot).href)) as Record<
-                string,
-                unknown
-            >
+        ): Promise<Record<string, unknown>> {
+            return (await import(
+                new URL(entryPath, packageRoot).href
+            )) as Record<string, unknown>
+        }
         const [root, distWorker, distTailwindMerge] = await Promise.all([
             load(packageJson.exports['.'].import),
             load(packageJson.exports['./worker'].import),

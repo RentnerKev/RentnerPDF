@@ -54,17 +54,18 @@ export const ViewerFields = memo(function ViewerFields({
                     'aria-required': field.required,
                     autoComplete: 'off',
                 }
-                const change = (
+                function change(
                     e: ChangeEvent<
                         | HTMLInputElement
                         | HTMLTextAreaElement
                         | HTMLSelectElement
                     >,
-                ) =>
+                ) {
                     onChange(
                         field,
                         (e.currentTarget as unknown as { value: string }).value,
                     )
+                }
                 if (field.type === 'checkbox' || field.type === 'radio') {
                     const radio = field.type === 'radio'
                     const checked = value === (field.exportValue ?? 'Yes')

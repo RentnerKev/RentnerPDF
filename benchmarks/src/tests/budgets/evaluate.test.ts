@@ -282,46 +282,50 @@ describe('evaluateBudgets', () => {
     })
 })
 
-const warm = (medianMs: number, maxRssBytes: number): WarmResult => ({
-    setupMs: 1,
-    firstRenderMs: 1,
-    warm: {
-        samples: 3,
-        medianMs,
-        p95Ms: medianMs,
-        meanMs: medianMs,
-        minMs: medianMs,
-        maxMs: medianMs,
-        ci95Ms: 0,
-    },
-    throughput: { documents: 1, docsPerSecond: 1 },
-    memory: {
-        maxRssBytes,
-        heapUsedBytes: 1,
-        externalBytes: 1,
-        arrayBuffersBytes: 1,
-    },
-    outputBytes: 1,
-    gcBetweenSamples: true,
-})
+function warm(medianMs: number, maxRssBytes: number): WarmResult {
+    return {
+        setupMs: 1,
+        firstRenderMs: 1,
+        warm: {
+            samples: 3,
+            medianMs,
+            p95Ms: medianMs,
+            meanMs: medianMs,
+            minMs: medianMs,
+            maxMs: medianMs,
+            ci95Ms: 0,
+        },
+        throughput: { documents: 1, docsPerSecond: 1 },
+        memory: {
+            maxRssBytes,
+            heapUsedBytes: 1,
+            externalBytes: 1,
+            arrayBuffersBytes: 1,
+        },
+        outputBytes: 1,
+        gcBetweenSamples: true,
+    }
+}
 
 const passed = { passed: true, checks: [] }
 
-const results = (records: RunRecord[]): BenchmarkResults => ({
-    environment: {
-        date: '2026-12-01T00:00:00.000Z',
-        commit: null,
-        os: 'test',
-        arch: 'x64',
-        cpu: 'test',
-        cores: 4,
-        memoryBytes: 1,
-        runtimes: { node: '24.0.0' },
-        quick: false,
-    },
-    libraries: [],
-    records,
-})
+function results(records: RunRecord[]): BenchmarkResults {
+    return {
+        environment: {
+            date: '2026-12-01T00:00:00.000Z',
+            commit: null,
+            os: 'test',
+            arch: 'x64',
+            cpu: 'test',
+            cores: 4,
+            memoryBytes: 1,
+            runtimes: { node: '24.0.0' },
+            quick: false,
+        },
+        libraries: [],
+        records,
+    }
+}
 
 describe('budget metrics', () => {
     test('read record values and ratios from gated records only', () => {
@@ -567,7 +571,9 @@ describe('base budget file', () => {
     test('fails the budget command for a removed budget of a removed scenario', async () => {
         const directory = await mkdtemp(join(tmpdir(), 'rentnerpdf-budgets-'))
         try {
-            const path = (name: string) => join(directory, name)
+            function path(name: string) {
+                return join(directory, name)
+            }
             await Promise.all([
                 writeFile(
                     path('budgets.json'),

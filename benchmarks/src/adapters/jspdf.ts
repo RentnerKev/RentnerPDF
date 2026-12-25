@@ -10,11 +10,11 @@ const topRight = { ...top, align: 'right' } as const
 
 // Match the other invoice adapters' A4 margins, table and footer. jsPDF's
 // text and drawing primitives position the fixed one-page layout directly.
-const drawInvoice = (
+function drawInvoice(
     doc: jsPDF,
     view: InvoiceView,
     logo: Assets['logo'],
-): void => {
+): void {
     const left = 57
     const right = doc.internal.pageSize.getWidth() - left
     const width = right - left
@@ -84,7 +84,7 @@ const drawInvoice = (
     doc.text(reportPageLabel(1, 1), right, footerTop, topRight)
 }
 
-const drawCatalog = (doc: jsPDF, scenario: ImagesScenario): void => {
+function drawCatalog(doc: jsPDF, scenario: ImagesScenario): void {
     const images = scenario.images()
     const { widthPt, heightPt, columnGapPt, rowGapPt } = scenario.cell
     doc.setFontSize(9)

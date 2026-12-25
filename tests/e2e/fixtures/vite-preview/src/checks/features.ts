@@ -22,20 +22,23 @@ const twoPages: Draft = {
     loadMs: 0,
 }
 
-const base64 = (bytes: Uint8Array): string => {
+function base64(bytes: Uint8Array): string {
     let binary = ''
     for (let start = 0; start < bytes.length; start += 0x8000)
         binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
     return btoa(binary)
 }
 
-const sameBytes = (left: Uint8Array, right: Uint8Array): boolean =>
-    left.length === right.length &&
-    left.every((byte, index) => byte === right[index])
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+    return (
+        left.length === right.length &&
+        left.every((byte, index) => byte === right[index])
+    )
+}
 
 /** The error of a call that must fail. */
-const failure = (promise: Promise<unknown>): Promise<Failure | 'resolved'> =>
-    promise.then(
+function failure(promise: Promise<unknown>): Promise<Failure | 'resolved'> {
+    return promise.then(
         () => 'resolved' as const,
         (error: unknown) => ({
             name: error instanceof Error ? error.name : typeof error,
@@ -44,6 +47,7 @@ const failure = (promise: Promise<unknown>): Promise<Failure | 'resolved'> =>
                 : {}),
         }),
     )
+}
 
 /** The page sizes the viewer engine reads, rotation applied. */
 async function pageSizes(pdf: Uint8Array): Promise<PdfPageSize[]> {

@@ -38,10 +38,10 @@ const rgba = new Uint8ClampedArray(8)
 /** A document whose worker has bitmaps, and the kinds of pages it drew. */
 function documentWithBitmaps() {
     const kinds: (PdfPageKind | undefined)[] = []
-    const draw = async (
+    async function draw(
         _index: number,
         { kind }: InternalRenderOptions = {},
-    ): Promise<PdfPageFrame | PdfPageBitmap> => {
+    ): Promise<PdfPageFrame | PdfPageBitmap> {
         kinds.push(kind)
         return kind === 'bitmap'
             ? { width: 2, height: 1, bitmap }
@@ -57,8 +57,10 @@ function documentWithBitmaps() {
 /** A canvas that lists what it shows, each with its size at that time. */
 function pageCanvas() {
     const shown: unknown[] = []
-    const show = (way: string) => (image: object, x: number, y: number) => {
-        shown.push([way, image, x, y, canvas.width, canvas.height])
+    function show(way: string) {
+        return (image: object, x: number, y: number) => {
+            shown.push([way, image, x, y, canvas.width, canvas.height])
+        }
     }
     const canvas: BrowserCanvas = {
         width: 0,

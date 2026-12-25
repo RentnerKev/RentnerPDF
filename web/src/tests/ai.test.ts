@@ -37,8 +37,9 @@ async function fixture() {
     temporary.push(root)
     mkdirSync(join(root, 'dist'))
     mkdirSync(join(root, 'docs'))
-    const write = (path: string, content: string) =>
+    function write(path: string, content: string) {
         writeFileSync(join(root, path), content)
+    }
     write(
         'dist/ai.ts',
         readFileSync(new URL('../ai.ts', import.meta.url), 'utf8'),
@@ -271,7 +272,7 @@ describe('AI entry', () => {
 
 describe('AI entry in the compiled package', () => {
     const entry = new URL('../../../dist/ai.js', import.meta.url)
-    const load = async (): Promise<Ai> => {
+    async function load(): Promise<Ai> {
         if (!existsSync(fileURLToPath(entry)))
             throw new Error(
                 'Run bun run build before the tests (dist/ai.js is missing)',

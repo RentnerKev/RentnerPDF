@@ -92,7 +92,9 @@ export class FakeCanvas {
     }
 }
 
-export const canvas = (): FakeCanvas & Canvas => new FakeCanvas()
+export function canvas(): FakeCanvas & Canvas {
+    return new FakeCanvas()
+}
 
 /** Every bitmap decoded so far. */
 export const bitmaps: { width: number; height: number; size: number }[] = []

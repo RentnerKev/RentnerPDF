@@ -32,65 +32,81 @@ const style: StrokeStyle = {
 }
 
 /** A line of text between two rows. */
-const text = (
+function text(
     top: number,
     changes: Partial<GlyphRun> & { readonly text?: string } = {},
-): GlyphRun => ({
-    op: 'glyphs',
-    face,
-    size: 10,
-    baseline: top + 8,
-    bold: 0,
-    color: '#000',
-    knockout: false,
-    text: 'Text',
-    ids: [1, 2],
-    xs: [0, 6],
-    ys: undefined,
-    end: 12,
-    top,
-    bottom: top + 10,
-    ...changes,
-})
-const rect = (top: number, height: number, color = '#fff'): Op => ({
-    op: 'rect',
-    rect: [0, top, 100, height],
-    color,
-})
+): GlyphRun {
+    return {
+        op: 'glyphs',
+        face,
+        size: 10,
+        baseline: top + 8,
+        bold: 0,
+        color: '#000',
+        knockout: false,
+        text: 'Text',
+        ids: [1, 2],
+        xs: [0, 6],
+        ys: undefined,
+        end: 12,
+        top,
+        bottom: top + 10,
+        ...changes,
+    }
+}
+function rect(top: number, height: number, color = '#fff'): Op {
+    return {
+        op: 'rect',
+        rect: [0, top, 100, height],
+        color,
+    }
+}
 /** A path operation; its source bytes stand for its whole description. */
-const shape = (top: number, bottom: number, source: number, isBox = false) => ({
-    path: undefined as never,
-    isBox,
-    source: new Uint8Array([source]),
-    top,
-    bottom,
-})
-const fill = (...args: Parameters<typeof shape>): Op => ({
-    op: 'fill',
-    rule: 'nonzero',
-    paint: '#000',
-    ...shape(...args),
-})
-const stroke = (...args: Parameters<typeof shape>): Op => ({
-    op: 'stroke',
-    style,
-    paint: '#000',
-    ...shape(...args),
-})
-const clip = (...args: Parameters<typeof shape>): Op => ({
-    op: 'clip',
-    rule: 'nonzero',
-    ...shape(...args),
-})
-const layer = (opacity: number): Op => ({
-    op: 'layer',
-    opacity,
-    blend: 'normal',
-})
-const transform = (x: number): Op => ({
-    op: 'transform',
-    matrix: [1, 0, 0, 1, x, 0],
-})
+function shape(top: number, bottom: number, source: number, isBox = false) {
+    return {
+        path: undefined as never,
+        isBox,
+        source: new Uint8Array([source]),
+        top,
+        bottom,
+    }
+}
+function fill(...args: Parameters<typeof shape>): Op {
+    return {
+        op: 'fill',
+        rule: 'nonzero',
+        paint: '#000',
+        ...shape(...args),
+    }
+}
+function stroke(...args: Parameters<typeof shape>): Op {
+    return {
+        op: 'stroke',
+        style,
+        paint: '#000',
+        ...shape(...args),
+    }
+}
+function clip(...args: Parameters<typeof shape>): Op {
+    return {
+        op: 'clip',
+        rule: 'nonzero',
+        ...shape(...args),
+    }
+}
+function layer(opacity: number): Op {
+    return {
+        op: 'layer',
+        opacity,
+        blend: 'normal',
+    }
+}
+function transform(x: number): Op {
+    return {
+        op: 'transform',
+        matrix: [1, 0, 0, 1, x, 0],
+    }
+}
 const pop: Op = { op: 'pop' }
 const graphic: Graphic = {
     kind: 'graphic',
@@ -100,29 +116,41 @@ const graphic: Graphic = {
     area: [0, -5, 10, 20],
     ops: [],
 }
-const picture = (top: number, resource = graphic): Op => ({
-    op: 'resource',
-    resource,
-    rect: [0, top, 20, 20],
-})
+function picture(top: number, resource = graphic): Op {
+    return {
+        op: 'resource',
+        resource,
+        rect: [0, top, 20, 20],
+    }
+}
 
-const everyOperation = (): Op[] => [
-    rect(0, 10),
-    clip(0, 100, 1),
-    text(20, { ids: [1, 2], ys: [0, 1] }),
-    fill(0, 5, 2),
-    stroke(5, 9, 3),
-    pop,
-    transform(4),
-    layer(0.5),
-    picture(40),
-    pop,
-    pop,
-]
-const between = (op: Op): Op[] => [rect(0, 500), op, text(400)]
-const layered = (op: Op): Op[] => [layer(0.5), rect(0, 90), op, pop]
-const clipped = (op: Op): Op[] => [clip(0, 100, 1), op, pop]
-const afterLayer = (op: Op): Op[] => [layer(0.5), text(0), pop, op]
+function everyOperation(): Op[] {
+    return [
+        rect(0, 10),
+        clip(0, 100, 1),
+        text(20, { ids: [1, 2], ys: [0, 1] }),
+        fill(0, 5, 2),
+        stroke(5, 9, 3),
+        pop,
+        transform(4),
+        layer(0.5),
+        picture(40),
+        pop,
+        pop,
+    ]
+}
+function between(op: Op): Op[] {
+    return [rect(0, 500), op, text(400)]
+}
+function layered(op: Op): Op[] {
+    return [layer(0.5), rect(0, 90), op, pop]
+}
+function clipped(op: Op): Op[] {
+    return [clip(0, 100, 1), op, pop]
+}
+function afterLayer(op: Op): Op[] {
+    return [layer(0.5), text(0), pop, op]
+}
 
 describe('findDamage', () => {
     test('a new page is all damage and the same content is none', () => {

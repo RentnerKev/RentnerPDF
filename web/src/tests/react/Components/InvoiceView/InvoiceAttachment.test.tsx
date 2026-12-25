@@ -19,21 +19,25 @@ import { withPageDocument } from '../../page-document.ts'
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
 
 /** The credit note, with other content of its attachment `timesheet.pdf`. */
-const creditNote = (syntax: 'cii' | 'ubl', content = 'JVBERi0xLjcK') =>
-    new TextDecoder()
+function creditNote(syntax: 'cii' | 'ubl', content = 'JVBERi0xLjcK') {
+    return new TextDecoder()
         .decode(fixture(`e-invoices/all-fields-credit-note.${syntax}.xml`))
         .replace('JVBERi0xLjcK', content)
+}
 
-const byPart = (element: HostElement, part: string) =>
-    element.findAll((child) =>
+function byPart(element: HostElement, part: string) {
+    return element.findAll((child) =>
         (child.getAttribute('data-pdf-part') ?? '').split(' ').includes(part),
     )
-const downloadButtons = (view: HostElement) =>
-    byPart(view, 'downloadInvoiceAttachmentButton')
-const alerts = (view: HostElement) =>
-    view
+}
+function downloadButtons(view: HostElement) {
+    return byPart(view, 'downloadInvoiceAttachmentButton')
+}
+function alerts(view: HostElement) {
+    return view
         .findAll((element) => element.getAttribute('role') === 'alert')
         .map(({ textContent }) => textContent)
+}
 
 /** Shows an invoice; `show` replaces it in place. */
 async function withInvoice(
@@ -48,9 +52,11 @@ async function withInvoice(
     language?: PdfViewerLanguage,
 ): Promise<void> {
     const errors: unknown[] = []
-    const onError = (error: unknown) => void errors.push(error)
+    function onError(error: unknown) {
+        errors.push(error)
+    }
     await withReactRoot(async (root, container) => {
-        const show = async (next: string) => {
+        async function show(next: string) {
             const reading = await readXmlInvoice(next)
             if (reading.status !== 'ready')
                 throw new Error(JSON.stringify(reading))

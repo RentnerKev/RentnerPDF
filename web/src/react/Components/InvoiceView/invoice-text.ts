@@ -27,17 +27,20 @@ const ibanPattern = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/
 
 type Present<T> = T & { readonly value: string }
 
-const isPresent = <T extends XmlInvoiceValue>(
+function isPresent<T extends XmlInvoiceValue>(
     value: T | undefined,
-): value is Present<T> => !!value?.value
+): value is Present<T> {
+    return !!value?.value
+}
 
 /** A value as it is, or undefined for an absent or empty one. */
-export const plainText = (
+export function plainText(
     value: XmlInvoiceValue | undefined,
-): InvoiceText | undefined =>
-    isPresent(value)
+): InvoiceText | undefined {
+    return isPresent(value)
         ? { shown: value.value, original: value.text.trim() }
         : undefined
+}
 
 /** The values that exist, joined. */
 export function joinedText(
@@ -54,17 +57,18 @@ export function joinedText(
 }
 
 /** Groups thousands and keeps every digit, or undefined for no decimal. */
-const decimalText = (locale: string, value: string): string | undefined =>
-    decimalPattern.test(value)
+function decimalText(locale: string, value: string): string | undefined {
+    return decimalPattern.test(value)
         ? // The decimal format does not use the currency.
           invoiceNumberFormats(locale, 'XXX').decimal(value)
         : undefined
+}
 
 /** An exact decimal number, such as a quantity. */
-const numberText = (
+function numberText(
     { locale }: ViewerText,
     value: XmlInvoiceValue | undefined,
-): InvoiceText | undefined => {
+): InvoiceText | undefined {
     const text = plainText(value)
     return (
         text && {
@@ -115,10 +119,13 @@ export function amountText(
     return { shown, original }
 }
 
-const isCalendarDate = (value: string): boolean =>
-    datePattern.test(value) &&
-    !Number.isNaN(Date.parse(value)) &&
-    new Date(value).toISOString().startsWith(value)
+function isCalendarDate(value: string): boolean {
+    return (
+        datePattern.test(value) &&
+        !Number.isNaN(Date.parse(value)) &&
+        new Date(value).toISOString().startsWith(value)
+    )
+}
 
 /** A calendar date, such as `Dec 18, 2026` for `20261218`. */
 export function dateText(
@@ -146,8 +153,11 @@ export function periodText(
 }
 
 /** A code with its name beside it. */
-const named = (text: InvoiceText, name: string | undefined): InvoiceText =>
-    name === undefined ? text : { ...text, shown: `${name} (${text.shown})` }
+function named(text: InvoiceText, name: string | undefined): InvoiceText {
+    return name === undefined
+        ? text
+        : { ...text, shown: `${name} (${text.shown})` }
+}
 
 /**
  * A code with the name beside it that the first table has for it, or alone
@@ -162,26 +172,30 @@ export function codeText(
 }
 
 /** A code with the name that the browser has for it. */
-const displayText = (
+function displayText(
     { locale }: ViewerText,
     type: 'region' | 'currency',
     value: XmlInvoiceValue | undefined,
-): InvoiceText | undefined => {
+): InvoiceText | undefined {
     const text = plainText(value)
     return text && named(text, displayName(locale, type, text.shown))
 }
 
 /** A country code with the name of the country. */
-export const countryText = (
+export function countryText(
     text: ViewerText,
     value: XmlInvoiceValue | undefined,
-) => displayText(text, 'region', value)
+) {
+    return displayText(text, 'region', value)
+}
 
 /** A currency code with the name of the currency. */
-export const currencyText = (
+export function currencyText(
     text: ViewerText,
     value: XmlInvoiceValue | undefined,
-) => displayText(text, 'currency', value)
+) {
+    return displayText(text, 'currency', value)
+}
 
 /** A quantity and its unit of measure. */
 export function quantityText(

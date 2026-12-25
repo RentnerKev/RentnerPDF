@@ -39,7 +39,7 @@ interface RenderedMarkup extends EncodedMarkup {
 }
 
 /** Sets `componentStack` on an error object that has none yet. */
-const withComponentStack = (error: unknown, stack?: string): unknown => {
+function withComponentStack(error: unknown, stack?: string): unknown {
     if (stack === undefined || typeof error !== 'object' || error === null) {
         return error
     }
@@ -52,7 +52,7 @@ const withComponentStack = (error: unknown, stack?: string): unknown => {
  * Engine errors (with engine error data) become `RentnerPdfError`s; errors
  * thrown by components stay unchanged. Both keep React's component stack.
  */
-const toError = (error: unknown, stack?: string): unknown => {
+function toError(error: unknown, stack?: string): unknown {
     const converted = toRentnerPdfError(error)
     const existing =
         typeof error === 'object' && error !== null
@@ -64,7 +64,7 @@ const toError = (error: unknown, stack?: string): unknown => {
     )
 }
 
-const checkTimeout = (timeoutMs: number | undefined): void => {
+function checkTimeout(timeoutMs: number | undefined): void {
     if (
         timeoutMs !== undefined &&
         !(Number.isFinite(timeoutMs) && timeoutMs >= 0)
@@ -107,7 +107,7 @@ async function renderMarkup(
     throwIfAborted(signal)
     const registry = new RenderRegistry(validate, signal)
     let failure: { readonly error: unknown } | undefined
-    const fail = (error: unknown, info?: ErrorInfo): void => {
+    function fail(error: unknown, info?: ErrorInfo): void {
         failure ??= { error: toError(error, info?.componentStack ?? undefined) }
     }
     let prerendered: Prerendered
@@ -144,21 +144,24 @@ async function renderMarkup(
 }
 
 /** Whether `path` lies within the subtree at `prefix`. */
-const within = (path: string, prefix: string): boolean =>
-    prefix === '' ||
-    path === prefix ||
-    path.startsWith(`${prefix}.`) ||
-    path.startsWith(`${prefix}[`)
+function within(path: string, prefix: string): boolean {
+    return (
+        prefix === '' ||
+        path === prefix ||
+        path.startsWith(`${prefix}.`) ||
+        path.startsWith(`${prefix}[`)
+    )
+}
 
 /**
  * An engine error with the owner stack of the deepest element along its IR
  * path, when React's development build recorded one.
  */
-const engineError = (
+function engineError(
     error: unknown,
     rendered: RenderedMarkup,
     backend: Backend,
-): unknown => {
+): unknown {
     const converted = toRentnerPdfError(error)
     if (
         !(converted instanceof RentnerPdfError) ||
@@ -195,7 +198,7 @@ const engineError = (
  * signal: `options.signal`, `timeoutMs` and closing the engine cancel
  * either phase. A closed engine refuses the render with `ENGINE_CLOSED`.
  */
-const withEngine = async <T>(
+async function withEngine<T>(
     element: ReactNode,
     options: RenderToPdfOptions,
     run: (
@@ -203,7 +206,7 @@ const withEngine = async <T>(
         signal: AbortSignal,
         rendered: RenderedMarkup,
     ) => Promise<T>,
-): Promise<T> => {
+): Promise<T> {
     checkTimeout(options.timeoutMs)
     throwIfAborted(options.signal)
     const engine = internalsOf(options.engine ?? (await getDefaultEngine()))
@@ -237,7 +240,7 @@ const withEngine = async <T>(
  * Renders the element's markup with `render` on the engine and converts the
  * result with `convert`; engine errors get the element's owner stack.
  */
-const renderMarkupWith = <T, R>(
+function renderMarkupWith<T, R>(
     element: ReactNode,
     options: RenderToPdfOptions,
     render: (
@@ -247,8 +250,8 @@ const renderMarkupWith = <T, R>(
         progress: BackendProgress | undefined,
     ) => Promise<T>,
     convert: (result: T) => R,
-): Promise<R> =>
-    withEngine(
+): Promise<R> {
+    return withEngine(
         element,
         options,
         async ({ backend, lifecycle }, signal, rendered) => {
@@ -273,6 +276,7 @@ const renderMarkupWith = <T, R>(
             }
         },
     )
+}
 
 /**
  * Renders a React element whose root renders a `Document` to PDF bytes.

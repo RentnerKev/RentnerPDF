@@ -17,8 +17,11 @@ const colors = {
     cyan: '0 1 1',
 } as const
 
-const colorName = (value: string) =>
-    Object.entries(colors).find(([, color]) => color === value)?.[0] ?? '-'
+function colorName(value: string) {
+    return (
+        Object.entries(colors).find(([, color]) => color === value)?.[0] ?? '-'
+    )
+}
 
 /** Pages of growing width, each with a mark of its color at the top left. */
 function markedPages(): Buffer {
@@ -37,13 +40,14 @@ function markedPages(): Buffer {
     ])
 }
 
-const onePage = (width: number, color: string): Buffer =>
-    pdfFromObjects([
+function onePage(width: number, color: string): Buffer {
+    return pdfFromObjects([
         '<< /Type /Catalog /Pages 2 0 R >>',
         '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} 300] /Resources << >> /Contents 4 0 R >>`,
         stream(`${color} rg 0 260 40 40 re f`),
     ])
+}
 
 /** The size of every page and the color of both upper corners. */
 async function readPages(page: Page, pdf: Buffer) {
@@ -54,14 +58,15 @@ async function readPages(page: Page, pdf: Buffer) {
                 Array.from({ length: opened.pageCount }, async (_, index) => {
                     const { rgba, width, height } =
                         await opened.renderPage(index)
-                    const at = (x: number) =>
-                        Array.from(
+                    function at(x: number) {
+                        return Array.from(
                             rgba.subarray(
                                 (5 * width + x) * 4,
                                 (5 * width + x) * 4 + 3,
                             ),
                             (value) => value / 255,
                         ).join(' ')
+                    }
                     return {
                         size: `${width}x${height}`,
                         left: at(5),
@@ -78,12 +83,17 @@ async function readPages(page: Page, pdf: Buffer) {
     )
 }
 
-const list = (page: Page) =>
-    page.getByRole('listbox', { name: 'Pages to export' })
-const option = (page: Page, name: string) =>
-    page.getByRole('option', { name, exact: true })
-const status = (page: Page, text: string) =>
-    expect(page.getByRole('status').filter({ hasText: text })).toBeVisible()
+function list(page: Page) {
+    return page.getByRole('listbox', { name: 'Pages to export' })
+}
+function option(page: Page, name: string) {
+    return page.getByRole('option', { name, exact: true })
+}
+function status(page: Page, text: string) {
+    return expect(
+        page.getByRole('status').filter({ hasText: text }),
+    ).toBeVisible()
+}
 
 async function openExport(page: Page) {
     await choose(page, markedPages())
@@ -184,18 +194,22 @@ test('keeps the arrangement and filled fields while the sidebar is closed', asyn
     ])
 })
 
-const pdfFile = (name: string, data: Buffer) => ({
-    name,
-    mimeType: 'application/pdf',
-    buffer: data,
-})
+function pdfFile(name: string, data: Buffer) {
+    return {
+        name,
+        mimeType: 'application/pdf',
+        buffer: data,
+    }
+}
 
 test('merges other PDFs before and after the selected pages', async ({
     page,
 }) => {
     await openExport(page)
     const files = page.getByRole('list', { name: 'PDFs to merge' })
-    const names = () => files.getByRole('listitem').locator('span')
+    function names() {
+        return files.getByRole('listitem').locator('span')
+    }
     await expect(files).toHaveCount(0)
     const cover = onePage(90, colors.yellow)
     const [picker] = await Promise.all([

@@ -39,13 +39,15 @@ interface NodeReadableStream extends AsyncIterable<Uint8Array | string> {
 type PreludeStream =
     AsyncIterable<Uint8Array | string> | ReadableStream<Uint8Array>
 
-const isNodeReadable = (stream: PreludeStream): stream is NodeReadableStream =>
-    typeof Reflect.get(stream, 'on') === 'function'
+function isNodeReadable(stream: PreludeStream): stream is NodeReadableStream {
+    return typeof Reflect.get(stream, 'on') === 'function'
+}
 
-const isWebReadable = (
+function isWebReadable(
     stream: PreludeStream,
-): stream is ReadableStream<Uint8Array> =>
-    typeof Reflect.get(stream, 'getReader') === 'function'
+): stream is ReadableStream<Uint8Array> {
+    return typeof Reflect.get(stream, 'getReader') === 'function'
+}
 
 /**
  * Reads the prelude into one UTF-8 buffer: Node streams through `.on('data')`
@@ -98,8 +100,9 @@ export async function readStream(stream: PreludeStream): Promise<Uint8Array> {
     return concatBytes(chunks, length)
 }
 
-const isPostponed = (result: PrerenderResult<unknown>): boolean =>
-    result.postponed !== null && result.postponed !== undefined
+function isPostponed(result: PrerenderResult<unknown>): boolean {
+    return result.postponed !== null && result.postponed !== undefined
+}
 
 const prerenderToNodeStreamFn: PrerenderToNodeStream | undefined = (() => {
     const fn: unknown = Reflect.get(ReactDomStatic, 'prerenderToNodeStream')

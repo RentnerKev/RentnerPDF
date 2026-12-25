@@ -201,13 +201,14 @@ function elementAt(document: Document, steps: readonly string[]) {
 }
 
 /** The character data directly in an element, CDATA sections included. */
-const ownText = (element: Element): string =>
-    Array.from(element.childNodes, (node) =>
+function ownText(element: Element): string {
+    return Array.from(element.childNodes, (node) =>
         node.nodeType === Node.TEXT_NODE ||
         node.nodeType === Node.CDATA_SECTION_NODE
             ? (node as CharacterData).data
             : '',
     ).join('')
+}
 
 /** The offsets at which the lines of the XML start. */
 function lineStarts(xml: string): readonly number[] {
@@ -242,10 +243,13 @@ function mismatchOf(
     return undefined
 }
 
-const domError = (xml: string): boolean =>
-    new DOMParser()
-        .parseFromString(xml, 'application/xml')
-        .getElementsByTagName('parsererror').length > 0
+function domError(xml: string): boolean {
+    return (
+        new DOMParser()
+            .parseFromString(xml, 'application/xml')
+            .getElementsByTagName('parsererror').length > 0
+    )
+}
 
 export async function compareXmlInvoices() {
     const invoice = createInvoice(invoiceInput)

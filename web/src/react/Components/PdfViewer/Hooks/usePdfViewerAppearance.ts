@@ -4,10 +4,11 @@ import type { PdfViewerAppearance } from '../Types/viewer.types.ts'
 export const PdfViewerContext =
     /*#__PURE__*/ createContext<PdfViewerAppearance>({})
 
-const defined = (entries: object): Record<string, unknown> =>
-    Object.fromEntries(
+function defined(entries: object): Record<string, unknown> {
+    return Object.fromEntries(
         Object.entries(entries).filter(([, value]) => value !== undefined),
     )
+}
 
 /**
  * Replaces single entries of what a viewer inherits. A table in it, such as

@@ -17,8 +17,9 @@ const roundConstants = new Uint32Array([
     0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ])
 
-const rotate = (value: number, bits: number): number =>
-    (value >>> bits) | (value << (32 - bits))
+function rotate(value: number, bits: number): number {
+    return (value >>> bits) | (value << (32 - bits))
+}
 
 /** The SHA-256 digest of `bytes`, computed in JavaScript. */
 export function sha256(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
@@ -90,11 +91,15 @@ export function sha256(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
     return digest
 }
 
-const hex = (bytes: Uint8Array): string =>
-    Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+function hex(bytes: Uint8Array): string {
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(
+        '',
+    )
+}
 
-const ofArrayBuffer = (bytes: Uint8Array): bytes is Uint8Array<ArrayBuffer> =>
-    bytes.buffer instanceof ArrayBuffer
+function ofArrayBuffer(bytes: Uint8Array): bytes is Uint8Array<ArrayBuffer> {
+    return bytes.buffer instanceof ArrayBuffer
+}
 
 /** The SHA-256 digest of `bytes` in lowercase hexadecimal digits. */
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {

@@ -9,15 +9,16 @@ import type { ThemeWarningList } from './Types/theme.types.ts'
 export const MAX_THEME_WARNINGS = 100
 
 /** An `INVALID_THEME` warning, optionally at a stylesheet. */
-const themeWarning = (
+function themeWarning(
     message: string,
     path: string | undefined,
-): RenderWarning =>
-    Object.freeze({
+): RenderWarning {
+    return Object.freeze({
         code: 'INVALID_THEME' as const,
         message,
         ...(path === undefined ? {} : { path }),
     })
+}
 
 /** A list of at most [`MAX_THEME_WARNINGS`] warnings and a summary. */
 export function themeWarningList(): ThemeWarningList {

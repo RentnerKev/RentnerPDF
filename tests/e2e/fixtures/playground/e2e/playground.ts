@@ -2,17 +2,21 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 // The playground page as the end-to-end tests drive it.
 
-export const summary = (page: Page): Locator =>
-    page.getByTestId('render-summary')
+export function summary(page: Page): Locator {
+    return page.getByTestId('render-summary')
+}
 
-export const preview = (page: Page): Locator =>
-    page.getByRole('img', { name: 'Page 1', exact: true })
+export function preview(page: Page): Locator {
+    return page.getByRole('img', { name: 'Page 1', exact: true })
+}
 
-export const download = (page: Page): Locator =>
-    page.getByRole('link', { name: 'Download PDF' })
+export function download(page: Page): Locator {
+    return page.getByRole('link', { name: 'Download PDF' })
+}
 
-export const problems = (page: Page): Locator =>
-    page.getByRole('region', { name: 'Problems' })
+export function problems(page: Page): Locator {
+    return page.getByRole('region', { name: 'Problems' })
+}
 
 export async function choose(
     page: Page,
@@ -29,22 +33,28 @@ export async function choose(
     await expect(picker).toHaveText(option)
 }
 
-const content = (page: Page): Locator => page.locator('.cm-content')
+function content(page: Page): Locator {
+    return page.locator('.cm-content')
+}
 
 /** A source file as lines, and the line number (from 1) of a marked line. */
-export const sourceOf = (lines: readonly string[]) => ({
-    text: lines.join('\n'),
-    line: (marker: string): number =>
-        lines.findIndex((line) => line.includes(marker)) + 1,
-})
+export function sourceOf(lines: readonly string[]) {
+    return {
+        text: lines.join('\n'),
+        line: (marker: string): number =>
+            lines.findIndex((line) => line.includes(marker)) + 1,
+    }
+}
 
 /** The editor's text, line by line. */
-export const editorText = async (page: Page): Promise<string> =>
-    (await page.locator('.cm-line').allTextContents()).join('\n')
+export async function editorText(page: Page): Promise<string> {
+    return (await page.locator('.cm-line').allTextContents()).join('\n')
+}
 
 /** The line number of the editor's cursor. */
-export const cursorLine = (page: Page): Locator =>
-    page.locator('.cm-lineNumbers .cm-activeLineGutter')
+export function cursorLine(page: Page): Locator {
+    return page.locator('.cm-lineNumbers .cm-activeLineGutter')
+}
 
 /** Waits for a rendered PDF in the preview. */
 export async function expectRendered(page: Page): Promise<void> {

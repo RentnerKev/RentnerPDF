@@ -4,8 +4,9 @@ import type {
 } from './Types/viewer.types.ts'
 
 // The package also typechecks without the DOM library.
-export const targetValue = (event: { currentTarget: unknown }) =>
-    (event.currentTarget as { readonly value: string }).value
+export function targetValue(event: { currentTarget: unknown }) {
+    return (event.currentTarget as { readonly value: string }).value
+}
 
 export type ViewerCommand =
     | 'previousPage'
@@ -64,14 +65,16 @@ export function viewerToolbarOptions(
 }
 
 /** An XML source has no pages: only fullscreen and the theme apply. */
-export const xmlToolbarOptions = ({
+export function xmlToolbarOptions({
     fullscreen,
     theme,
-}: Required<PdfViewerToolbarOptions>): Required<PdfViewerToolbarOptions> => ({
-    ...viewerToolbarOptions(false),
-    fullscreen,
-    theme,
-})
+}: Required<PdfViewerToolbarOptions>): Required<PdfViewerToolbarOptions> {
+    return {
+        ...viewerToolbarOptions(false),
+        fullscreen,
+        theme,
+    }
+}
 
 export function viewerCommand(
     shortcut: Shortcut,

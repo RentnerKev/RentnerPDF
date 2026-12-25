@@ -5,16 +5,24 @@ import type { RendererLog } from '../src/preview/renderer-log.ts'
 // built for production: rendering, debouncing, cancellation by a newer
 // draft, failures, a hidden and revealed Activity, and unmounting.
 
-const preview = (page: Page) => page.locator('iframe[title="Invoice preview"]')
+function preview(page: Page) {
+    return page.locator('iframe[title="Invoice preview"]')
+}
 
-const status = (page: Page) => page.getByTestId('status')
+function status(page: Page) {
+    return page.getByTestId('status')
+}
 
-const log = (page: Page, name: 'preview' | 'status'): Promise<RendererLog> =>
-    page.evaluate((key) => ({ ...window.previewLog[key] }) as RendererLog, name)
+function log(page: Page, name: 'preview' | 'status'): Promise<RendererLog> {
+    return page.evaluate(
+        (key) => ({ ...window.previewLog[key] }) as RendererLog,
+        name,
+    )
+}
 
 /** What an object URL serves now: a PDF, or nothing after its revocation. */
-const served = (page: Page, url: string): Promise<'pdf' | 'revoked'> =>
-    page.evaluate(async (target) => {
+function served(page: Page, url: string): Promise<'pdf' | 'revoked'> {
+    return page.evaluate(async (target) => {
         try {
             const response = await fetch(target)
             const bytes = new Uint8Array(await response.arrayBuffer())
@@ -25,8 +33,9 @@ const served = (page: Page, url: string): Promise<'pdf' | 'revoked'> =>
             return 'revoked'
         }
     }, url)
+}
 
-const previewUrl = async (page: Page): Promise<string> => {
+async function previewUrl(page: Page): Promise<string> {
     const url = await preview(page).getAttribute('src')
     expect(url).toMatch(/^blob:/)
     return url ?? ''

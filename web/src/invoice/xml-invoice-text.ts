@@ -25,9 +25,11 @@ const ibanPattern = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/
 const currencyPattern = /^[A-Z]{3}$/
 
 /** The values that exist. */
-export const present = (
+export function present(
     values: readonly (string | undefined)[],
-): readonly string[] => values.filter((value) => value !== undefined)
+): readonly string[] {
+    return values.filter((value) => value !== undefined)
+}
 
 /** The values that exist, joined, or undefined without any. */
 export function joined(
@@ -39,19 +41,27 @@ export function joined(
 }
 
 /** The name of a code in a table, its own entries only. */
-export const codeName = (
+export function codeName(
     names: Readonly<Record<string, string>>,
     code: string,
-): string | undefined => (Object.hasOwn(names, code) ? names[code] : undefined)
+): string | undefined {
+    return Object.hasOwn(names, code) ? names[code] : undefined
+}
 
 /** A value as it is, or undefined for an absent or empty one. */
-const plain = (value: XmlInvoiceValue | undefined): string | undefined =>
-    value?.value === undefined || value.value === '' ? undefined : value.value
+function plain(value: XmlInvoiceValue | undefined): string | undefined {
+    return value?.value === undefined || value.value === ''
+        ? undefined
+        : value.value
+}
 
-const isCalendarDate = (value: string): boolean =>
-    datePattern.test(value) &&
-    !Number.isNaN(Date.parse(value)) &&
-    new Date(value).toISOString().startsWith(value)
+function isCalendarDate(value: string): boolean {
+    return (
+        datePattern.test(value) &&
+        !Number.isNaN(Date.parse(value)) &&
+        new Date(value).toISOString().startsWith(value)
+    )
+}
 
 /**
  * The formats of the values of one invoice: numbers, dates and amounts in
@@ -67,21 +77,21 @@ export function xmlInvoiceText(
     const { decimal: decimalOf } = invoiceNumberFormats(locale, 'XXX')
     const percentOf = invoiceRateFormat(locale, decimalOf)
 
-    const decimal = (value: XmlInvoiceValue | undefined) => {
+    function decimal(value: XmlInvoiceValue | undefined) {
         const text = plain(value)
         return text !== undefined && decimalPattern.test(text)
             ? decimalOf(text)
             : text
     }
 
-    const rate = (value: XmlInvoiceValue | undefined) => {
+    function rate(value: XmlInvoiceValue | undefined) {
         const text = plain(value)
         return text !== undefined && decimalPattern.test(text)
             ? percentOf(text)
             : text
     }
 
-    const money = (amount: XmlInvoiceAmount | undefined) => {
+    function money(amount: XmlInvoiceAmount | undefined) {
         const text = plain(amount)
         if (text === undefined) return undefined
         const currency = plain(amount?.currency) ?? invoiceCurrency
@@ -94,14 +104,14 @@ export function xmlInvoiceText(
         return `${decimalOf(text)} ${currency}`
     }
 
-    const date = (value: XmlInvoiceValue | undefined) => {
+    function date(value: XmlInvoiceValue | undefined) {
         const text = plain(value)
         return text !== undefined && isCalendarDate(text)
             ? formatInvoiceDate(locale, text)
             : text
     }
 
-    const period = (value: XmlInvoicePeriod | undefined) => {
+    function period(value: XmlInvoicePeriod | undefined) {
         const start = date(value?.start)
         const end = date(value?.end)
         if (start !== undefined && end !== undefined) return `${start} – ${end}`
@@ -109,20 +119,20 @@ export function xmlInvoiceText(
         return end === undefined ? undefined : `${labels.until} ${end}`
     }
 
-    const code = (
+    function code(
         value: XmlInvoiceValue | undefined,
         names: Readonly<Record<string, string>>,
-    ) => {
+    ) {
         const text = plain(value)
         if (text === undefined) return undefined
         const name = codeName(names, text)
         return name === undefined ? text : `${name} (${text})`
     }
 
-    const identifier = (
+    function identifier(
         value: XmlInvoiceIdentifier | undefined,
         version?: XmlInvoiceValue,
-    ) => {
+    ) {
         const text = plain(value)
         const scheme = joined(' ', plain(value?.scheme), plain(version))
         return text !== undefined && scheme !== undefined
@@ -130,17 +140,17 @@ export function xmlInvoiceText(
             : text
     }
 
-    const account = (value: XmlInvoiceValue | undefined) => {
+    function account(value: XmlInvoiceValue | undefined) {
         const text = plain(value)
         return text !== undefined && ibanPattern.test(text)
             ? text.replace(/(.{4})(?=.)/g, '$1 ')
             : text
     }
 
-    const described = (
+    function described(
         description: XmlInvoiceValue | undefined,
         codeValue: XmlInvoiceValue | undefined,
-    ) => {
+    ) {
         const text = plain(description)
         const codeText = plain(codeValue)
         return text !== undefined && codeText !== undefined
@@ -148,7 +158,7 @@ export function xmlInvoiceText(
             : (text ?? codeText)
     }
 
-    const quantity = (value: XmlInvoiceQuantity | undefined) => {
+    function quantity(value: XmlInvoiceQuantity | undefined) {
         const number = decimal(value)
         return number === undefined
             ? undefined
@@ -156,7 +166,7 @@ export function xmlInvoiceText(
     }
 
     /** The net price per base quantity where that is not one. */
-    const price = (value: XmlInvoicePrice) => {
+    function price(value: XmlInvoicePrice) {
         const base = quantity(value.baseQuantity)
         const perOne =
             base === undefined || Number(value.baseQuantity?.value) === 1
@@ -171,7 +181,7 @@ export function xmlInvoiceText(
      * The name of the VAT category, with its rate where the category has
      * one: the rate alone for the standard rate.
      */
-    const tax = (value: XmlInvoiceTax | undefined) => {
+    function tax(value: XmlInvoiceTax | undefined) {
         const category = plain(value?.category)
         const rateText = rate(value?.rate)
         const zero = Number(value?.rate?.value) === 0
@@ -184,12 +194,13 @@ export function xmlInvoiceText(
     }
 
     /** A percentage of a base amount. */
-    const basis = (entry: XmlInvoiceAllowanceCharge) =>
-        joined(
+    function basis(entry: XmlInvoiceAllowanceCharge) {
+        return joined(
             ` ${labels.of} `,
             rate(entry.percentage),
             money(entry.baseAmount),
         )
+    }
 
     return {
         plain,

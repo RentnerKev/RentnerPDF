@@ -30,8 +30,9 @@ import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 import { xmlInvoiceViewDocument, xmlInvoiceViews } from './xml-invoice-views.ts'
 
 const utf8 = new TextEncoder()
-const hashOf = (bytes: Uint8Array) =>
-    createHash('sha256').update(bytes).digest('hex')
+function hashOf(bytes: Uint8Array) {
+    return createHash('sha256').update(bytes).digest('hex')
+}
 
 async function invoiceOf(xml: Uint8Array): Promise<XmlInvoice> {
     const reading = await readXmlInvoice(xml)
@@ -55,8 +56,9 @@ async function shownText(
     return strings.join('\n')
 }
 
-const isValue = (node: object): node is XmlInvoiceValue =>
-    typeof (node as { readonly text?: unknown }).text === 'string'
+function isValue(node: object): node is XmlInvoiceValue {
+    return typeof (node as { readonly text?: unknown }).text === 'string'
+}
 
 /**
  * The values that the invoice tab of the viewer shows (#370), with their
@@ -122,7 +124,7 @@ async function missingValues(
 ): Promise<string[]> {
     const shown = await shownText(invoice, locale)
     const taxes = new Set<unknown>()
-    const collect = (node: unknown): void => {
+    function collect(node: unknown): void {
         if (Array.isArray(node)) node.forEach(collect)
         else if (typeof node === 'object' && node !== null) {
             for (const [name, child] of Object.entries(node)) {
@@ -425,8 +427,8 @@ describe('renderXmlInvoice', () => {
     })
 })
 
-const committed = (file: string): unknown =>
-    JSON.parse(
+function committed(file: string): unknown {
+    return JSON.parse(
         readFileSync(
             new URL(
                 `../../../../fixtures/invoice-views/${file}`,
@@ -435,6 +437,7 @@ const committed = (file: string): unknown =>
             'utf8',
         ),
     )
+}
 
 describe('the PDF views of the visual suite', () => {
     test.each(xmlInvoiceViews)(

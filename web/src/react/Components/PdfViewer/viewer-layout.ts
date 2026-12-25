@@ -89,7 +89,9 @@ export function layoutViewerPages(
     let maxWidth = 0
     const swap = rotation === 90 || rotation === 270
     const pixelScale = scale * ratio
-    const length = (points: number) => pagePixels(points, pixelScale) / ratio
+    function length(points: number) {
+        return pagePixels(points, pixelScale) / ratio
+    }
     const pages: ViewerPageLayout[] = []
     for (let index = 0; index < sizes.length; index += 1) {
         const first = sizes[index]
@@ -164,11 +166,12 @@ export function fitViewerScale(
     // The pages round up to whole pixels (see `layoutViewerPages`): a row
     // that grew by a pixel would need a horizontal scroll bar.
     const room = Math.floor((width - inset) * ratio)
-    const rowPixels = (scale: number) =>
-        widths.reduce(
+    function rowPixels(scale: number) {
+        return widths.reduce(
             (sum, points) => sum + pagePixels(points, scale * ratio),
             0,
         )
+    }
     const fit = room / (pageWidth * ratio)
     const scale =
         rowPixels(fit) > room

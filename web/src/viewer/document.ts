@@ -103,14 +103,16 @@ export interface ViewerXmlFile {
 }
 
 /** The XML of a source for the invoice tab, saved under `name`. */
-export const xmlInvoiceDocument = (
+export function xmlInvoiceDocument(
     { xml, reader, write }: ViewerXmlFile,
     name: string,
-): ViewerInvoiceDocument => ({
-    getInvoiceFile: async () => ({ name, xml }),
-    [invoiceReader]: reader,
-    [layoutWriter]: write,
-})
+): ViewerInvoiceDocument {
+    return {
+        getInvoiceFile: async () => ({ name, xml }),
+        [invoiceReader]: reader,
+        [layoutWriter]: write,
+    }
+}
 
 export type InternalViewerDocument = PdfViewerDocument & {
     readonly [renderPageView]?: RenderPageView
@@ -177,13 +179,14 @@ type PageJob = [
 const grace = 25
 
 const freeze = Object.freeze
-const freezeList = <T>(items: readonly T[]): readonly T[] => {
+function freezeList<T>(items: readonly T[]): readonly T[] {
     for (const item of items) freeze(item)
     return freeze(items)
 }
 // Only the viewer gets bitmaps, and it shares those of the cache.
-const copy = <T extends PdfPageFrame | PdfPageBitmap>(frame: T): T =>
-    'rgba' in frame ? { ...frame, rgba: frame.rgba.slice() } : frame
+function copy<T extends PdfPageFrame | PdfPageBitmap>(frame: T): T {
+    return 'rgba' in frame ? { ...frame, rgba: frame.rgba.slice() } : frame
+}
 
 /** Closes a bitmap once all who have just received it have drawn it. */
 function release(value: object | PdfPageBitmap): void {
@@ -246,7 +249,7 @@ function createCache<T extends object>(
 ): Cache<T> {
     const entries = new Map<string, readonly [T, number]>()
     let bytes = 0
-    const remove = (key: string, [value, size]: readonly [T, number]) => {
+    function remove(key: string, [value, size]: readonly [T, number]) {
         entries.delete(key)
         bytes -= size
         release(value)
@@ -305,17 +308,17 @@ export function createDocument(
     let isRetired = false
     const pageCount = sizes.length / 2
 
-    const checkOpen = (): void => {
+    function checkOpen(): void {
         if (closed)
             throw new RentnerPdfError('ENGINE_CLOSED', 'PDF viewer is closed')
     }
-    const checkPage = (index: number): void => {
+    function checkPage(index: number): void {
         checkOpen()
         if (!Number.isInteger(index) || index < 0 || index >= pageCount)
             throw new RangeError('PDF page index is out of range')
     }
 
-    const run = async (job: PageJob): Promise<void> => {
+    async function run(job: PageJob): Promise<void> {
         const token = ++nextToken
         activeJob = job
         activeToken = token
@@ -350,7 +353,7 @@ export function createDocument(
     // one that takes longer. Pages of a document take about the same time.
     function yieldWorker(job: PageJob): void {
         const token = activeToken
-        const stop = () => {
+        function stop() {
             if (activeJob !== job || activeToken !== token || !job[1]) return
             if (!job[2].length) {
                 if (job[0]) inFlight.delete(job[0])
@@ -389,7 +392,7 @@ export function createDocument(
             const created = !job
             if (!job) {
                 const waiters: Waiter<T>[] = []
-                const settle = (value: T, stored: boolean) => {
+                function settle(value: T, stored: boolean) {
                     let claimed =
                         clone && (stored || waiters.some((waiter) => waiter[1]))
                     for (const [, ro, res, , cleanup] of waiters.splice(0)) {
@@ -436,7 +439,7 @@ export function createDocument(
             }
 
             const target = job
-            const abort = (): void => {
+            function abort(): void {
                 const index = target[2].indexOf(waiter)
                 if (index === -1) return
                 target[2].splice(index, 1)
@@ -468,11 +471,11 @@ export function createDocument(
         })
     }
 
-    const render = async (
+    async function render(
         index: number,
         options: InternalRenderOptions = {},
         readOnly = false,
-    ) => {
+    ) {
         checkPage(index)
         const { scale = 1, kind } = options
         if (!Number.isFinite(scale) || scale <= 0)

@@ -70,11 +70,11 @@ export function useViewerInvoice(props: ViewerInvoiceProps) {
     useEffect(() => {
         const controller = new AbortController()
         const { signal } = controller
-        const showFile = (file: PdfInvoiceFile) => {
+        function showFile(file: PdfInvoiceFile) {
             if (!signal.aborted)
                 setResult({ document, invoice: { status: 'loading', file } })
         }
-        const load = async () => {
+        async function load() {
             try {
                 const { invoice: next, failure } = await readInvoice(
                     document,

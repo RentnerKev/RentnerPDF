@@ -15,8 +15,11 @@ import { deflateRawSync } from 'node:zlib'
 //     name;3f       this many code points further, in hexadecimal digits
 //     name 5d3 5b2  a text of several code points, apart from the others
 
-const file = (name: string) =>
-    fileURLToPath(new URL(`../core/assets/glyphs/${name}`, import.meta.url))
+function file(name: string) {
+    return fileURLToPath(
+        new URL(`../core/assets/glyphs/${name}`, import.meta.url),
+    )
+}
 
 const names = readFileSync(file('glyphlist.txt'), 'utf8')
     .split(/\r?\n/)

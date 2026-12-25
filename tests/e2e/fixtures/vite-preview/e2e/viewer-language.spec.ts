@@ -18,8 +18,8 @@ async function openGerman(page: Page) {
 }
 
 /** The accessible names and tooltips of all controls below an element. */
-const labels = (root: Locator) =>
-    root
+function labels(root: Locator) {
+    return root
         .locator('button, input, select, [role], [title]')
         .evaluateAll((elements) =>
             elements.flatMap((element) => [
@@ -28,6 +28,7 @@ const labels = (root: Locator) =>
                 element.tagName === 'BUTTON' ? (element.textContent ?? '') : '',
             ]),
         )
+}
 
 /** Words of the English viewer that no German text has. */
 const english =
@@ -103,8 +104,8 @@ test('fits the German texts into a phone and the sidebar', async ({ page }) => {
     await openGerman(page)
     const viewer = page.locator('[data-pdf-part="root"]')
     /** The parts whose content is wider than they are, or off the screen. */
-    const cutOff = () =>
-        viewer.evaluate((root) =>
+    function cutOff() {
+        return viewer.evaluate((root) =>
             [
                 root,
                 ...root.querySelectorAll(
@@ -129,6 +130,7 @@ test('fits the German texts into a phone and the sidebar', async ({ page }) => {
                         element.tagName,
                 ),
         )
+    }
     expect(await cutOff()).toEqual([])
     await button(page, 'Seitenleiste ein- oder ausblenden').click()
     const sidebar = page.getByRole('complementary', {

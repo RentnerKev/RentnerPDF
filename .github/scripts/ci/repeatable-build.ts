@@ -188,8 +188,9 @@ async function build(
     env: NodeJS.ProcessEnv,
     { target, zigbuild }: RepeatableBuildOptions,
 ): Promise<Digests> {
-    const bun = (args: readonly string[]): Promise<void> =>
-        run(process.execPath, args, checkout, env)
+    function bun(args: readonly string[]): Promise<void> {
+        return run(process.execPath, args, checkout, env)
+    }
     await run(
         'git',
         ['clone', '--quiet', '--no-hardlinks', root, checkout],

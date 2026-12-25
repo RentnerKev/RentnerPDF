@@ -10,13 +10,13 @@ import { childTimeoutMs, failure, harnessRoot } from './paths.ts'
  * there is none: the child failed or printed no valid point. `label` names
  * the job in the error.
  */
-export const runJobPoint = async <Point>(
+export async function runJobPoint<Point>(
     runtime: Runtime,
     script: string,
     job: MassJob | ConcurrencyJob,
     label: string,
     isPoint: (value: unknown) => value is Point,
-): Promise<{ readonly point: Point } | { readonly error: string }> => {
+): Promise<{ readonly point: Point } | { readonly error: string }> {
     const outcome = await runChild(
         runtime,
         script,

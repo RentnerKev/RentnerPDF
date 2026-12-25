@@ -18,10 +18,13 @@ const pointsOf = [1, 1, 2, 3, 0]
 
 const utf8 = /* @__PURE__ */ new TextDecoder()
 
-export const decodeText = (bytes: Uint8Array): string => utf8.decode(bytes)
+export function decodeText(bytes: Uint8Array): string {
+    return utf8.decode(bytes)
+}
 
-export const cssColor = ([r, g, b, a]: Rgba): string =>
-    a === 255 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${a / 255})`
+export function cssColor([r, g, b, a]: Rgba): string {
+    return a === 255 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${a / 255})`
+}
 
 export class ListReader {
     readonly #bytes: Uint8Array<ArrayBuffer>
@@ -245,7 +248,9 @@ export function outlinePath(outline: Outline): Path {
     if (outline.path !== undefined) return outline.path
     const path = new browser.Path2D()
     let index = 0
-    const next = () => outline.points[index++] ?? 0
+    function next() {
+        return outline.points[index++] ?? 0
+    }
     for (const verb of outline.verbs) trace(path, verb, next)
     outline.path = path
     return path

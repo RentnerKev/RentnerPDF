@@ -53,8 +53,8 @@ const source = await engine.render(
 )
 
 /** Size and rotation of every page, in page order. */
-const pageBoxes = (pdf: Uint8Array): string[] =>
-    [
+function pageBoxes(pdf: Uint8Array): string[] {
+    return [
         ...pdfText(pdf).matchAll(
             /\/Type\/Page\/Parent[^/]*\/MediaBox\[([^\]]*)\](?:\/Rotate (\d+))?/g,
         ),
@@ -62,11 +62,10 @@ const pageBoxes = (pdf: Uint8Array): string[] =>
         const [, , width = 0, height = 0] = box.split(' ').map(Number)
         return `${Math.round(width)}x${Math.round(height)} ${rotation}`
     })
+}
 
 /** The result of both backends, which must agree. */
-const exported = async (
-    pages: readonly PageSelection[],
-): Promise<Uint8Array> => {
+async function exported(pages: readonly PageSelection[]): Promise<Uint8Array> {
     const [native, wasm] = await Promise.all(
         engines.map((each) => each.exportPages(source, { pages })),
     )

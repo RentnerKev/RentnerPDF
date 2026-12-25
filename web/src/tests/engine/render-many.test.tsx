@@ -23,16 +23,16 @@ import {
     longDocument,
 } from './batch-documents.ts'
 
-const collect = async (
+async function collect(
     batch: AsyncIterable<BatchResult>,
-): Promise<BatchResult[]> => {
+): Promise<BatchResult[]> {
     const items: BatchResult[] = []
     for await (const item of batch) items.push(item)
     return items
 }
 
 /** A generator that counts how many documents were read from it. */
-const counted = (documents: readonly RenderInput[]) => {
+function counted(documents: readonly RenderInput[]) {
     const state = { pulled: 0, closed: false }
     function* generate(): Generator<RenderInput> {
         try {
@@ -56,7 +56,7 @@ async function* slowDocuments(count: number): AsyncGenerator<DocumentInput> {
     }
 }
 
-const pdfOf = (item: BatchResult | undefined): Uint8Array => {
+function pdfOf(item: BatchResult | undefined): Uint8Array {
     // eslint-disable-next-line @typescript-eslint/no-base-to-string -- any value describes the failure
     if (item?.ok !== true) throw new Error(`not rendered: ${String(item)}`)
     return item.pdf
@@ -292,7 +292,7 @@ describe('renderMany', () => {
     test('a failed document yields its error and the batch goes on', async () => {
         const engine = await createEngine()
         const thrown = new Error('the component failed')
-        const Broken = (): never => {
+        function Broken(): never {
             throw thrown
         }
         const items = await collect(

@@ -136,8 +136,9 @@ export function clientLeaks(
     })
 }
 
-export const presetRuntime = (preset: Preset): 'node' | 'bun' =>
-    preset === 'bun' ? 'bun' : 'node'
+export function presetRuntime(preset: Preset): 'node' | 'bun' {
+    return preset === 'bun' ? 'bun' : 'node'
+}
 
 /**
  * A client page that renders on the page without
@@ -301,7 +302,7 @@ function checkOutput(output: string, preset: Preset): void {
  */
 export function removeInstalledPackages(project: string): string[] {
     const removed: string[] = []
-    const remove = (directory: string, pattern: RegExp) => {
+    function remove(directory: string, pattern: RegExp) {
         let names: string[]
         try {
             names = readdirSync(directory)
@@ -358,7 +359,9 @@ const example: RunnableExample = {
 }
 
 /** Nothing to undo. */
-const keep = (): void => undefined
+function keep(): void {
+    return undefined
+}
 
 async function prepareProject(
     options: FrameworkSmokeOptions,

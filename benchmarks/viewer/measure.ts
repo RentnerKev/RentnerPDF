@@ -35,8 +35,9 @@ import { PageServer } from './server.ts'
 const root = resolve(import.meta.dirname, '../..')
 const output = resolve(root, 'benchmarks/results/viewer')
 /** The samples name the current version after the package. */
-const label = ({ name }: PackageVersion) =>
-    name === 'current' ? 'rentner' : name
+function label({ name }: PackageVersion) {
+    return name === 'current' ? 'rentner' : name
+}
 const viewers: readonly (readonly [string, ViewerPage])[] = [
     ...versions.map(
         (version) => [label(version), packagePage(version)] as const,

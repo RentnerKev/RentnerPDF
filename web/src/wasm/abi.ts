@@ -253,7 +253,9 @@ function creationRequest(
     const values = getOptions(options)
     settings.delete(options)
     const request = new WireWriter()
-    const string = (value: string) => request.string(value)
+    function string(value: string) {
+        request.string(value)
+    }
     request.bool(values.strict)
     request.optional(values.imageCacheBytes, (size) => request.u32(size))
     request.optional(values.shapedRunsMax, (count) => request.u32(count))

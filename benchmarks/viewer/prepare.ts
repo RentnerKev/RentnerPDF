@@ -33,14 +33,16 @@ const sharedReact: BunPlugin = {
 }
 
 /** Replaces the package of this checkout with the one of `version`. */
-const packageOf = ({ dist }: PackageVersion): BunPlugin => ({
-    name: 'package-version',
-    setup(build) {
-        build.onResolve({ filter: /^\.\.\/\.\.\/dist\// }, ({ path }) => ({
-            path: resolve(dist, path.slice('../../dist/'.length)),
-        }))
-    },
-})
+function packageOf({ dist }: PackageVersion): BunPlugin {
+    return {
+        name: 'package-version',
+        setup(build) {
+            build.onResolve({ filter: /^\.\.\/\.\.\/dist\// }, ({ path }) => ({
+                path: resolve(dist, path.slice('../../dist/'.length)),
+            }))
+        },
+    }
+}
 
 const scanner = new Bun.Transpiler({ loader: 'js' })
 
@@ -78,7 +80,7 @@ async function bundle(
 /** The names of the scripts that a script imports statically, and theirs. */
 async function staticImports(script: string): Promise<string[]> {
     const found = new Set<string>()
-    const visit = async (path: string): Promise<void> => {
+    async function visit(path: string): Promise<void> {
         const code = await Bun.file(path).text()
         for (const { kind, path: name } of scanner.scanImports(code)) {
             const file = resolve(path, '..', name)

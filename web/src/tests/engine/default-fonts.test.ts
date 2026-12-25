@@ -29,16 +29,20 @@ type FontSources = {
 const pinnedUrl =
     /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[0-9a-f]{40}\//
 
-const digest = (url: URL): string =>
-    createHash('sha256').update(read(url)).digest('hex')
+function digest(url: URL): string {
+    return createHash('sha256').update(read(url)).digest('hex')
+}
 
-const read = (url: URL): Uint8Array => new Uint8Array(readFileSync(url))
+function read(url: URL): Uint8Array {
+    return new Uint8Array(readFileSync(url))
+}
 const bundled = new URL('../../fonts/', import.meta.url)
 const fixtures = new URL('../../../../fixtures/fonts/', import.meta.url)
-const sources = (directory: URL): FontSources =>
-    JSON.parse(
+function sources(directory: URL): FontSources {
+    return JSON.parse(
         new TextDecoder().decode(read(new URL('sources.json', directory))),
     ) as FontSources
+}
 
 const hello: DocumentInput = {
     pages: [{ children: [{ t: 'text', text: 'Hello, world!' }] }],

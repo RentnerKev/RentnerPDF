@@ -15,10 +15,14 @@ test('the edit and the preview cancel a render without AbortSignal.any', async (
     Reflect.deleteProperty(AbortSignal, 'any')
     try {
         expect('any' in AbortSignal).toBe(false)
-        const render = (edit: AbortController, preview: AbortController) =>
-            playgroundRenderer.renderDetailed(bindSource(input, edit.signal), {
-                signal: preview.signal,
-            })
+        function render(edit: AbortController, preview: AbortController) {
+            return playgroundRenderer.renderDetailed(
+                bindSource(input, edit.signal),
+                {
+                    signal: preview.signal,
+                },
+            )
+        }
         const edited = new AbortController()
         edited.abort(new Error('edited'))
         await expect(render(edited, new AbortController())).rejects.toThrow(

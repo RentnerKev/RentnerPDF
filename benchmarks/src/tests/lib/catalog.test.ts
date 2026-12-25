@@ -9,16 +9,17 @@ import {
     sampleImages,
 } from '../../lib/catalog.ts'
 
-const files = (kind: 'photo' | 'icon', count: number): string[] =>
-    Array.from(
+function files(kind: 'photo' | 'icon', count: number): string[] {
+    return Array.from(
         { length: count },
         (_, index) =>
             `${kind}-${String(index + 1).padStart(2, '0')}.${kind === 'photo' ? 'jpg' : 'png'}`,
     )
+}
 
-const withDirectory = async (
+async function withDirectory(
     use: (directory: string) => Promise<void>,
-): Promise<void> => {
+): Promise<void> {
     const directory = await mkdtemp(join(tmpdir(), 'rentnerpdf-catalog-'))
     try {
         await use(directory)

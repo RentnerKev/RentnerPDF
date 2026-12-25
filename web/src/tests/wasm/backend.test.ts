@@ -22,25 +22,30 @@ const options: BackendOptions = {
     imageCacheBytes: undefined,
 }
 const hebrew = fixture('fonts/NotoSansHebrew-Regular.ttf')
-const utf8 = (value: string) => new TextEncoder().encode(value)
-const encoded = (...lines: string[]) =>
-    encodeDocument(
+function utf8(value: string) {
+    return new TextEncoder().encode(value)
+}
+function encoded(...lines: string[]) {
+    return encodeDocument(
         document(
             {},
             lines.map((line) => page({ size: 'A5' }, [text(line)])),
         ),
     )
-const markup = (...lines: string[]) => ({
-    markup: utf8(
-        `<rpdf-document>${lines
-            .map(
-                (line, index) =>
-                    `<rpdf-page size="A5"><rpdf-text debug="${index + 1}">${line}</rpdf-text></rpdf-page>`,
-            )
-            .join('')}</rpdf-document>`,
-    ),
-    assets: [],
-})
+}
+function markup(...lines: string[]) {
+    return {
+        markup: utf8(
+            `<rpdf-document>${lines
+                .map(
+                    (line, index) =>
+                        `<rpdf-page size="A5"><rpdf-text debug="${index + 1}">${line}</rpdf-text></rpdf-page>`,
+                )
+                .join('')}</rpdf-document>`,
+        ),
+        assets: [],
+    }
+}
 const nothing = knownContent(new PreviewCache(), [])
 const request = pagesRequest({ first: 0, count: 1 }, 1, nothing)
 
@@ -60,10 +65,10 @@ async function drawnPages(bytes: Uint8Array): Promise<unknown[]> {
     )
 }
 
-const withBackend = async (
+async function withBackend(
     changes: Partial<BackendOptions>,
     run: (backend: Backend) => Promise<void> | void,
-) => {
+) {
     const backend = createWasmBackend(await loadWasmBinding(), {
         ...options,
         ...changes,
@@ -172,7 +177,7 @@ describe('the WebAssembly backend', () => {
     })
 })
 
-const trap = (): never => {
+function trap(): never {
     throw new WebAssembly.RuntimeError('unreachable')
 }
 
@@ -238,27 +243,31 @@ async function olderGlue() {
     return { glue: glue as unknown as WasmBinding, state, reset }
 }
 
-const bytes = (length: number) => new Uint8Array(length)
-const failure = (code: string, message: string) => ({
-    rentnerpdf: { code, message },
-})
+function filled(length: number) {
+    return new Uint8Array(length)
+}
+function failure(code: string, message: string) {
+    return {
+        rentnerpdf: { code, message },
+    }
+}
 
 describe('glue of an older build', () => {
     test('gets the fonts in order and checked sizes', async () => {
         const { glue, state } = await olderGlue()
         const backend = createWasmBackend(glue, {
             ...options,
-            fonts: [bytes(10), bytes(20)],
-            defaultFonts: [bytes(30)],
+            fonts: [filled(10), filled(20)],
+            defaultFonts: [filled(30)],
         })
         expect(state.fonts).toEqual(['font 10', 'font 20', 'default 30'])
-        backend.registerFont(bytes(40))
+        backend.registerFont(filled(40))
         expect(state.fonts).toContain('font 40')
-        expect(() => backend.registerFont(bytes(1_000_001))).toThrow(
+        expect(() => backend.registerFont(filled(1_000_001))).toThrow(
             'font has 1000001 bytes, the limit is 1000000',
         )
 
-        const input = bytes(100)
+        const input = filled(100)
         expect(backend.renderSync({ ir: input, assets: [] })).toBe(input)
         const preview = await backend.renderPreview(
             { ir: input, assets: [] },
@@ -274,24 +283,24 @@ describe('glue of an older build', () => {
             pdf: input,
         })
         await expect(
-            backend.render({ ir: bytes(101), assets: [] }),
+            backend.render({ ir: filled(101), assets: [] }),
         ).rejects.toMatchObject(
             failure('LIMIT_EXCEEDED', 'input has 101 bytes, the limit is 100'),
         )
         await expect(
-            backend.render({ ir: input, assets: [bytes(5), bytes(6)] }),
+            backend.render({ ir: input, assets: [filled(5), filled(6)] }),
         ).rejects.toMatchObject(
             failure('LIMIT_EXCEEDED', 'assets have 11 bytes, the limit is 10'),
         )
         expect(backend.markupDebugPaths(input)).toHaveLength(1)
-        expect(backend.markupDebugPaths(bytes(101))).toEqual([])
+        expect(backend.markupDebugPaths(filled(101))).toEqual([])
         backend.close()
         expect(state.freed).toBe(1)
     })
 
     test('releases the engine when a font is refused', async () => {
         const { glue, state } = await olderGlue()
-        const large = { ...options, fonts: [bytes(1_000_001)] }
+        const large = { ...options, fonts: [filled(1_000_001)] }
         expect(() => createWasmBackend(glue, large)).toThrow('font has')
         expect(state.freed).toBe(1)
     })
@@ -300,10 +309,10 @@ describe('glue of an older build', () => {
 describe('a module that stopped', () => {
     test('starts again with every font registered so far', async () => {
         const { glue, state, reset } = await olderGlue()
-        const own = bytes(10)
+        const own = filled(10)
         const backend = createWasmBackend(glue, { ...options, fonts: [own] })
-        backend.registerFont(bytes(40))
-        const input = { ir: bytes(1), assets: [] }
+        backend.registerFont(filled(40))
+        const input = { ir: filled(1), assets: [] }
         state.onCall = trap
         await expect(backend.render(input)).rejects.toMatchObject(
             failure('INTERNAL', 'the WebAssembly engine stopped: unreachable'),
@@ -323,7 +332,7 @@ describe('a module that stopped', () => {
     test('refuses every call when it cannot start again', async () => {
         const { glue, state, reset } = await olderGlue()
         const backend = createWasmBackend(glue, options)
-        const input = { ir: bytes(1), assets: [] }
+        const input = { ir: filled(1), assets: [] }
         state.onCall = trap
         await expect(backend.render(input)).rejects.toThrow('unreachable')
         state.onCreate = () => {
@@ -360,7 +369,7 @@ describe('a module that stopped', () => {
             options,
         )
         state.onCall = trap
-        const input = { ir: bytes(1), assets: [] }
+        const input = { ir: filled(1), assets: [] }
         await expect(backend.render(input)).rejects.toThrow('unreachable')
         state.onCall = () => undefined
         await expect(backend.render(input)).rejects.toThrow(
@@ -400,7 +409,7 @@ describe('the engine options of the glue', () => {
         const binding = await loadWasmBinding()
         const { Engine, EngineOptions } = binding
         const raw = await binding.default()
-        const create = () => {
+        function create() {
             const engine = new Engine(new EngineOptions())
             engine.registerDefaultFont(Array.from(notoSans))
             return engine

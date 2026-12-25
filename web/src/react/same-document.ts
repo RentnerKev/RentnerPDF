@@ -4,12 +4,12 @@
 // Comparing the trees keeps that from rendering in a loop.
 import { equalBytes } from '../engine/bytes.ts'
 
-const isPlainObject = (value: object): boolean => {
+function isPlainObject(value: object): boolean {
     const prototype: unknown = Object.getPrototypeOf(value)
     return prototype === Object.prototype || prototype === null
 }
 
-const bytesOf = (value: object): Uint8Array | undefined => {
+function bytesOf(value: object): Uint8Array | undefined {
     if (value instanceof ArrayBuffer) return new Uint8Array(value)
     if (ArrayBuffer.isView(value)) {
         return new Uint8Array(value.buffer, value.byteOffset, value.byteLength)

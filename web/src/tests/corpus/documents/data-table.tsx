@@ -34,7 +34,9 @@ const texts = [
     'Übertrag Kasse',
 ]
 
-const two = (value: number): string => String(value).padStart(2, '0')
+function two(value: number): string {
+    return String(value).padStart(2, '0')
+}
 
 export const bookings: readonly Booking[] = Array.from(
     { length: 10_000 },

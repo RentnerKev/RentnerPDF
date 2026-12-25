@@ -10,13 +10,15 @@ assert.ok(
 )
 
 // Each binary must export just its own entry points.
-const entries = (module: WebAssembly.Module): string[] =>
-    WebAssembly.Module.exports(module)
+function entries(module: WebAssembly.Module): string[] {
+    return WebAssembly.Module.exports(module)
         .map(({ name }) => name)
         .filter((name) => name.startsWith('rpdf_'))
         .toSorted()
-const own = (prefix: string, ...names: string[]): string[] =>
-    names.map((name) => prefix + name).toSorted()
+}
+function own(prefix: string, ...names: string[]): string[] {
+    return names.map((name) => prefix + name).toSorted()
+}
 /** What the reader, the layout and the writer of the viewer share. */
 const shared = [
     'abi_version',
@@ -99,10 +101,11 @@ assert.deepEqual(
 )
 // The reader and the writer have JPEG 2000 and JBIG2 images decoded by the
 // image module, which their host connects.
-const imports = (module: WebAssembly.Module): string[] =>
-    WebAssembly.Module.imports(module).map(
+function imports(module: WebAssembly.Module): string[] {
+    return WebAssembly.Module.imports(module).map(
         ({ module: from, name, kind }) => `${kind} ${from}.${name}`,
     )
+}
 for (const module of [layout, images, security])
     assert.deepEqual(imports(module), [])
 for (const module of [viewer, writer])

@@ -22,11 +22,13 @@ interface ReleaseBenchmarkGroup extends Pair<BenchmarkResults> {
 export const releaseEngines = ['rentnerpdf', 'rentnerpdf-wasm'] as const
 export const releaseRuntimes = ['node', 'bun'] as const
 
-const releaseEngine = (id: string): boolean =>
-    releaseEngines.some((engine) => engine === id)
+function releaseEngine(id: string): boolean {
+    return releaseEngines.some((engine) => engine === id)
+}
 
-const recordKey = ({ scenario, runtime, library }: RunRecord): string =>
-    `${scenario}/${runtime}/${library}`
+function recordKey({ scenario, runtime, library }: RunRecord): string {
+    return `${scenario}/${runtime}/${library}`
+}
 
 /** Matches identical workloads even when the two runs wrote them in a different order. */
 export function pairByKey<T>(
@@ -34,7 +36,7 @@ export function pairByKey<T>(
     key: (value: T) => string,
     context: string,
 ): Pair<T>[] {
-    const index = (items: readonly T[], side: string) => {
+    function index(items: readonly T[], side: string) {
         const indexed = new Map<string, T>()
         for (const item of items) {
             const id = key(item)
@@ -58,7 +60,7 @@ export function pairByKey<T>(
     })
 }
 
-const stableVersion = (library: LibraryInfo): string => {
+function stableVersion(library: LibraryInfo): string {
     const version = library.version.replace(/ \(local build\)$/, '')
     if (
         library.packageName !== '@rentnerkev/pdf' ||
@@ -71,12 +73,15 @@ const stableVersion = (library: LibraryInfo): string => {
     return version
 }
 
-const rank = (record: RunRecord): number =>
-    scenarioIds.indexOf(record.scenario) * 4 +
-    (record.runtime === 'bun' ? 2 : 0) +
-    (record.library === 'rentnerpdf-wasm' ? 1 : 0)
+function rank(record: RunRecord): number {
+    return (
+        scenarioIds.indexOf(record.scenario) * 4 +
+        (record.runtime === 'bun' ? 2 : 0) +
+        (record.library === 'rentnerpdf-wasm' ? 1 : 0)
+    )
+}
 
-const requireGate = (record: RunRecord): void => {
+function requireGate(record: RunRecord): void {
     const gate = record.gate
     if (
         record.error ||
@@ -92,7 +97,7 @@ const requireGate = (record: RunRecord): void => {
     }
 }
 
-const releaseResults = (result: BenchmarkResults): BenchmarkResults => {
+function releaseResults(result: BenchmarkResults): BenchmarkResults {
     const records = result.records
         .filter(({ library }) => releaseEngine(library))
         .toSorted((a, b) => rank(a) - rank(b))
@@ -131,23 +136,25 @@ const releaseResults = (result: BenchmarkResults): BenchmarkResults => {
     return { environment: env, libraries, records }
 }
 
-const runnerSettings = ({ environment: env }: BenchmarkResults) => [
-    env.os,
-    env.arch,
-    env.cpu,
-    env.cores,
-    env.availableCores ?? env.cores,
-    env.memoryBytes,
-    env.runtimes.node,
-    env.runtimes.bun,
-    env.ci?.runUrl,
-    env.ci?.attempt,
-    env.ci?.image,
-    env.ci?.runner,
-    env.ci?.job,
-]
+function runnerSettings({ environment: env }: BenchmarkResults) {
+    return [
+        env.os,
+        env.arch,
+        env.cpu,
+        env.cores,
+        env.availableCores ?? env.cores,
+        env.memoryBytes,
+        env.runtimes.node,
+        env.runtimes.bun,
+        env.ci?.runUrl,
+        env.ci?.attempt,
+        env.ci?.image,
+        env.ci?.runner,
+        env.ci?.job,
+    ]
+}
 
-const releaseIdentity = (result: BenchmarkResults) => {
+function releaseIdentity(result: BenchmarkResults) {
     const library = result.libraries[0]
     const commit = result.environment.commit
     if (library === undefined || !commit)
@@ -155,10 +162,10 @@ const releaseIdentity = (result: BenchmarkResults) => {
     return { version: stableVersion(library), commit }
 }
 
-const referenceResults = (
+function referenceResults(
     result: BenchmarkResults,
     candidate: BenchmarkResults,
-): BenchmarkResults => {
+): BenchmarkResults {
     if (
         result.environment.quick !== candidate.environment.quick ||
         result.environment.commit !== candidate.environment.commit ||
@@ -244,8 +251,9 @@ const referenceResults = (
     }
 }
 
-const withoutRounds = ({ rounds: _rounds, ...record }: RunRecord): RunRecord =>
-    record
+function withoutRounds({ rounds: _rounds, ...record }: RunRecord): RunRecord {
+    return record
+}
 
 export function compareReleases(
     inputs: readonly ReleaseBenchmarkGroup[],

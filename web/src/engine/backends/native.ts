@@ -14,19 +14,21 @@ import type {
     EncodedMarkup,
 } from '../Types/backend.types.ts'
 
-const nativeTheme = ({
+function nativeTheme({
     stylesheets,
     variables,
     rootFontSize,
-}: BackendTheme): NativeTheme => ({
-    stylesheets: stylesheets.map(({ css, scopes, source }) => ({
-        css,
-        scopes: [...scopes],
-        ...(source === undefined ? {} : { source }),
-    })),
-    variables: variables.map(([name, value]) => ({ name, value })),
-    ...(rootFontSize === undefined ? {} : { rootFontSize }),
-})
+}: BackendTheme): NativeTheme {
+    return {
+        stylesheets: stylesheets.map(({ css, scopes, source }) => ({
+            css,
+            scopes: [...scopes],
+            ...(source === undefined ? {} : { source }),
+        })),
+        variables: variables.map(([name, value]) => ({ name, value })),
+        ...(rootFontSize === undefined ? {} : { rootFontSize }),
+    }
+}
 
 /**
  * The native engine: renders off the event loop on the engine's own render
@@ -46,20 +48,19 @@ export function createNativeBackend(
         ...options,
         ...(theme === undefined ? {} : { theme: nativeTheme(theme) }),
     })
-    const tokenFor = (signal: AbortSignal) => {
+    function tokenFor(signal: AbortSignal) {
         const token = new binding.NativeCancelToken()
         return { token, cleanup: subscribeAbort(signal, () => token.cancel()) }
     }
     const closeToken = closeSignal && tokenFor(closeSignal).token
-    const cancellable =
-        <T, R>(
-            run: (
-                input: T,
-                token: NativeCancelToken | undefined,
-                progress: BackendProgress | undefined,
-            ) => Promise<R>,
-        ) =>
-        (
+    function cancellable<T, R>(
+        run: (
+            input: T,
+            token: NativeCancelToken | undefined,
+            progress: BackendProgress | undefined,
+        ) => Promise<R>,
+    ) {
+        return (
             input: T,
             signal?: AbortSignal,
             progress?: BackendProgress,
@@ -75,6 +76,7 @@ export function createNativeBackend(
                 throw error
             }
         }
+    }
     return {
         name: 'native',
         version: binding.engineVersion(),

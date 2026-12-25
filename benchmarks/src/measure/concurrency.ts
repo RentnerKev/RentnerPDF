@@ -7,7 +7,7 @@ import { invoiceScenario } from '../scenarios/invoice.ts'
 import { maxRssBytes, printResult, runMain, setupRenderer } from './setup.ts'
 import type { ConcurrencyPoint } from './Types/result.types.ts'
 
-const main = async (): Promise<void> => {
+async function main(): Promise<void> {
     const job = parseJob(process.argv.slice(2), isConcurrencyJob)
     const { renderer } = await setupRenderer(job.library)
     for (let index = 0; index < job.warmup; index += 1) {
@@ -17,7 +17,7 @@ const main = async (): Promise<void> => {
     const latencies: number[] = []
     let first: Uint8Array | undefined
     let started = 0
-    const lane = async (): Promise<void> => {
+    async function lane(): Promise<void> {
         while (started < job.renders) {
             started += 1
             const start = performance.now()

@@ -8,12 +8,13 @@ import {
     stream,
 } from './viewer-helpers.ts'
 
-const letterPage = (extra: string) =>
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F 6 0 R >> >> /Contents 5 0 R ${extra} >>`
+function letterPage(extra: string) {
+    return `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F 6 0 R >> >> /Contents 5 0 R ${extra} >>`
+}
 
 /** Two pages with the same three lines; the second one lies on its side. */
-const letter = (): Buffer =>
-    pdfFromObjects([
+function letter(): Buffer {
+    return pdfFromObjects([
         '<< /Type /Catalog /Pages 2 0 R >>',
         '<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>',
         letterPage(''),
@@ -23,18 +24,30 @@ const letter = (): Buffer =>
         ),
         '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     ])
+}
 
-const pages = (page: Page) => page.getByRole('region', { name: 'PDF pages' })
-const onPage = (page: Page, number: number) =>
-    page.locator(`[data-page-number="${number}"]`)
-const marks = (page: Page, number: number) =>
-    onPage(page, number).locator('[data-pdf-part="mark"]')
-const line = (page: Page, number: number, text: string) =>
-    onPage(page, number).locator('[data-text-layer] > span', { hasText: text })
-const list = (page: Page) =>
-    page.getByRole('list', { name: 'Highlights and comments' })
-const status = (page: Page, text: string) =>
-    expect(page.getByRole('status').filter({ hasText: text })).toBeVisible()
+function pages(page: Page) {
+    return page.getByRole('region', { name: 'PDF pages' })
+}
+function onPage(page: Page, number: number) {
+    return page.locator(`[data-page-number="${number}"]`)
+}
+function marks(page: Page, number: number) {
+    return onPage(page, number).locator('[data-pdf-part="mark"]')
+}
+function line(page: Page, number: number, text: string) {
+    return onPage(page, number).locator('[data-text-layer] > span', {
+        hasText: text,
+    })
+}
+function list(page: Page) {
+    return page.getByRole('list', { name: 'Highlights and comments' })
+}
+function status(page: Page, text: string) {
+    return expect(
+        page.getByRole('status').filter({ hasText: text }),
+    ).toBeVisible()
+}
 
 async function box(locator: Locator) {
     const found = await locator.boundingBox()
@@ -49,7 +62,7 @@ async function selectLines(page: Page, from: Locator, to: Locator) {
             locator.evaluate((node, isEnd) => {
                 const text = node.firstChild!
                 const { length } = node.textContent!
-                const center = (offset: number) => {
+                function center(offset: number) {
                     const range = document.createRange()
                     range.setStart(text, offset)
                     range.setEnd(text, offset + 1)

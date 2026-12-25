@@ -29,7 +29,7 @@ export function sourceTexts(file: string, source: string): SourceText[] {
     let at = 0
     let last: { readonly text: string; readonly end: number } | undefined
 
-    const readString = (quote: string): string => {
+    function readString(quote: string): string {
         let text = ''
         at += 1
         while (code[at] !== quote) {

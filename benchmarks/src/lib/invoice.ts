@@ -10,10 +10,13 @@ const money = new Intl.NumberFormat('de-DE', {
 })
 
 /** Formats integer minor units (cents) the same way for every adapter. */
-const formatCents = (cents: number): string => money.format(cents / 100)
+function formatCents(cents: number): string {
+    return money.format(cents / 100)
+}
 
-const lineTotalCents = (item: InvoiceItem): number =>
-    item.quantity * item.unitPriceCents
+function lineTotalCents(item: InvoiceItem): number {
+    return item.quantity * item.unitPriceCents
+}
 
 interface InvoiceTotals {
     readonly netCents: number
@@ -21,7 +24,7 @@ interface InvoiceTotals {
     readonly grossCents: number
 }
 
-const invoiceTotals = (invoice: InvoiceData): InvoiceTotals => {
+function invoiceTotals(invoice: InvoiceData): InvoiceTotals {
     const netCents = invoice.items.reduce(
         (sum, item) => sum + lineTotalCents(item),
         0,
@@ -41,7 +44,7 @@ const services = [
     'Remote support',
 ] as const
 
-export const invoiceView = (invoice: InvoiceData): InvoiceView => {
+export function invoiceView(invoice: InvoiceData): InvoiceView {
     const { supplier, customer } = invoice
     const totals = invoiceTotals(invoice)
     return {
@@ -86,8 +89,8 @@ export const invoiceView = (invoice: InvoiceData): InvoiceView => {
  * `variant` shifts services, quantities and prices for the distinct
  * invoices of a batch (S8); variant 0 is the S2 invoice.
  */
-export const sampleItems = (count: number, variant = 0): InvoiceItem[] =>
-    Array.from({ length: count }, (_, index) => {
+export function sampleItems(count: number, variant = 0): InvoiceItem[] {
+    return Array.from({ length: count }, (_, index) => {
         const shifted = index + variant
         return {
             position: index + 1,
@@ -96,3 +99,4 @@ export const sampleItems = (count: number, variant = 0): InvoiceItem[] =>
             unitPriceCents: 4_500 + ((shifted * 1_237) % 9_000),
         }
     })
+}

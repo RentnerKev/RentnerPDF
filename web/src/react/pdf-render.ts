@@ -29,30 +29,32 @@ export function debounceDelay(debounceMs: number | undefined): number {
     return delay
 }
 
-const resolveRenderer = async (
+async function resolveRenderer(
     engine: PdfRendererSource,
-): Promise<PdfRenderer> => (typeof engine === 'function' ? engine() : engine)
+): Promise<PdfRenderer> {
+    return typeof engine === 'function' ? engine() : engine
+}
 
 /** `status` changes; everything else stays (React skips the update). */
-export const withStatus =
-    (status: PdfRenderState['status']) =>
-    (state: PdfRenderState): PdfRenderState =>
+export function withStatus(status: PdfRenderState['status']) {
+    return (state: PdfRenderState): PdfRenderState =>
         state.status === status ? state : { ...state, status }
+}
 
 /** A new render starts: `rendering`, without an earlier render's progress. */
-export const startRendering = (state: PdfRenderState): PdfRenderState => {
+export function startRendering(state: PdfRenderState): PdfRenderState {
     const { progress, ...rest } = state
     return state.status === 'rendering' && progress === undefined
         ? state
         : { ...rest, status: 'rendering' }
 }
 
-const progressed =
-    (progress: RenderProgress) =>
-    (state: PdfRenderState): PdfRenderState =>
+function progressed(progress: RenderProgress) {
+    return (state: PdfRenderState): PdfRenderState =>
         state.status === 'rendering' ? { ...state, progress } : state
+}
 
-const rendered = (result: RenderResult) => {
+function rendered(result: RenderResult) {
     const state: PdfRenderState = {
         status: 'done',
         revision: Symbol(),
@@ -64,13 +66,16 @@ const rendered = (result: RenderResult) => {
     return () => state
 }
 
-const failed =
-    (error: unknown) =>
-    ({ progress: _progress, ...state }: PdfRenderState): PdfRenderState => ({
+function failed(error: unknown) {
+    return ({
+        progress: _progress,
+        ...state
+    }: PdfRenderState): PdfRenderState => ({
         ...state,
         status: 'failed',
         error,
     })
+}
 
 /**
  * Renders `document` once it has stayed unchanged for `debounceMs` and
@@ -88,7 +93,7 @@ export function schedulePdfRender({
     const controller = new AbortController()
     const { signal } = controller
     update(startRendering)
-    const run = async (): Promise<void> => {
+    async function run(): Promise<void> {
         try {
             const renderer = await resolveRenderer(engine)
             if (signal.aborted) return

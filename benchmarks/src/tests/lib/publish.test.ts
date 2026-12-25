@@ -158,11 +158,13 @@ function input(scenarios: ScenarioId[], candidate: boolean): BenchmarkResults {
     }
 }
 
-const pair = (...ids: ScenarioId[]): Pair<BenchmarkResults> => ({
-    baseline: input(ids, false),
-    candidate: input(ids, true),
-})
-const withReferences = (...ids: ScenarioId[]) => {
+function pair(...ids: ScenarioId[]): Pair<BenchmarkResults> {
+    return {
+        baseline: input(ids, false),
+        candidate: input(ids, true),
+    }
+}
+function withReferences(...ids: ScenarioId[]) {
     const group = pair(...ids)
     const comparison: BenchmarkResults = {
         environment: group.candidate.environment,
@@ -198,44 +200,71 @@ const withReferences = (...ids: ScenarioId[]) => {
     return { ...group, comparison }
 }
 /** The same result, measured from the published v1.2.1 commit. */
-const fromV121 = (result: BenchmarkResults): BenchmarkResults => ({
-    ...result,
-    environment: { ...result.environment, commit: v121Readme.baselineCommit },
-})
+function fromV121(result: BenchmarkResults): BenchmarkResults {
+    return {
+        ...result,
+        environment: {
+            ...result.environment,
+            commit: v121Readme.baselineCommit,
+        },
+    }
+}
 /** The same result, measured from the published v1.3.0 commit. */
-const fromV130 = (result: BenchmarkResults): BenchmarkResults => ({
-    ...result,
-    environment: { ...result.environment, commit: v130Readme.baselineCommit },
-})
+function fromV130(result: BenchmarkResults): BenchmarkResults {
+    return {
+        ...result,
+        environment: {
+            ...result.environment,
+            commit: v130Readme.baselineCommit,
+        },
+    }
+}
 /** The same result, measured from the v1.3.1 tag. */
-const fromV131 = (result: BenchmarkResults): BenchmarkResults => ({
-    ...result,
-    environment: { ...result.environment, commit: v131Readme.baselineCommit },
-})
+function fromV131(result: BenchmarkResults): BenchmarkResults {
+    return {
+        ...result,
+        environment: {
+            ...result.environment,
+            commit: v131Readme.baselineCommit,
+        },
+    }
+}
 /** The same result, measured from the v1.3.2 tag. */
-const fromV132 = (result: BenchmarkResults): BenchmarkResults => ({
-    ...result,
-    environment: { ...result.environment, commit: v132Readme.baselineCommit },
-})
+function fromV132(result: BenchmarkResults): BenchmarkResults {
+    return {
+        ...result,
+        environment: {
+            ...result.environment,
+            commit: v132Readme.baselineCommit,
+        },
+    }
+}
 /** Adds an e-invoice batch beside each S8 record's 1,000-invoice batch. */
-const withEInvoices = (
+function withEInvoices(
     result: BenchmarkResults,
     docsPerSecond: number,
     cpuMsPerDocument: number,
-): BenchmarkResults => ({
-    ...result,
-    records: result.records.map((record) => {
-        const [batch] = record.mass ?? []
-        if (record.scenario !== 's8' || batch === undefined) return record
-        return {
-            ...record,
-            mass: [
-                ...(record.mass ?? []),
-                { ...batch, docsPerSecond, cpuMsPerDocument, eInvoice: true },
-            ],
-        }
-    }),
-})
+): BenchmarkResults {
+    return {
+        ...result,
+        records: result.records.map((record) => {
+            const [batch] = record.mass ?? []
+            if (record.scenario !== 's8' || batch === undefined) return record
+            return {
+                ...record,
+                mass: [
+                    ...(record.mass ?? []),
+                    {
+                        ...batch,
+                        docsPerSecond,
+                        cpuMsPerDocument,
+                        eInvoice: true,
+                    },
+                ],
+            }
+        }),
+    }
+}
 /** Speeds of the baseline in four rounds; another process slows the first. */
 const roundSpeeds = [100, 200, 210, 190]
 interface RoundOptions {
@@ -245,11 +274,11 @@ interface RoundOptions {
     readonly cpuMsPerPdf: number
 }
 /** The rounds of a native S8 or S13 record. */
-const roundsOf = (
+function roundsOf(
     { mass, server }: RunRecord,
     { candidate, change, cpuMsPerPdf }: RoundOptions,
-): PairRound[] =>
-    roundSpeeds.map((speed, index) => {
+): PairRound[] {
+    return roundSpeeds.map((speed, index) => {
         const rate = candidate ? speed * change(index) : speed
         const first = (index % 2 === 0) !== candidate
         const batch = mass?.find(({ documents }) => documents === 10_000)
@@ -274,11 +303,12 @@ const roundsOf = (
             },
         }
     })
-const addRounds = (
+}
+function addRounds(
     result: BenchmarkResults,
     round: RoundOptions,
-): BenchmarkResults =>
-    pairedScenarios.reduce(
+): BenchmarkResults {
+    return pairedScenarios.reduce(
         (merged, id) =>
             withRounds(
                 merged,
@@ -297,8 +327,9 @@ const addRounds = (
             ),
         result,
     )
+}
 /** The four focus areas, with rounds for S8 and S13. */
-const inRounds = (change: RoundOptions['change'], cpuMsPerPdf = 5) => {
+function inRounds(change: RoundOptions['change'], cpuMsPerPdf = 5) {
     const group = withReferences('s8', 's12', 's3', 's13')
     return {
         ...group,
@@ -314,60 +345,64 @@ const inRounds = (change: RoundOptions['change'], cpuMsPerPdf = 5) => {
         }),
     }
 }
-const roundsReport = (...rounds: Parameters<typeof inRounds>) =>
-    publishedReport(compareReleases([inRounds(...rounds)]), options)
+function roundsReport(...rounds: Parameters<typeof inRounds>) {
+    return publishedReport(compareReleases([inRounds(...rounds)]), options)
+}
 /** The server's timers had no drift in any round. */
-const withoutDrift = (result: BenchmarkResults): BenchmarkResults => ({
-    ...result,
-    records: result.records.map((record) =>
-        record.server && record.rounds
-            ? {
-                  ...record,
-                  server: {
-                      ...record.server,
-                      drift: latencySummary([0]),
-                  },
-                  rounds: record.rounds.map((round) => ({
-                      ...round,
+function withoutDrift(result: BenchmarkResults): BenchmarkResults {
+    return {
+        ...result,
+        records: result.records.map((record) =>
+            record.server && record.rounds
+                ? {
+                      ...record,
                       server: {
-                          ...round.server!,
+                          ...record.server,
                           drift: latencySummary([0]),
                       },
-                  })),
-              }
-            : record,
-    ),
-})
+                      rounds: record.rounds.map((round) => ({
+                          ...round,
+                          server: {
+                              ...round.server!,
+                              drift: latencySummary([0]),
+                          },
+                      })),
+                  }
+                : record,
+        ),
+    }
+}
 /** A result with rounds from a run of its own. */
-const separateRun = (
-    result: BenchmarkResults,
-    id: number,
-): BenchmarkResults => ({
-    ...result,
-    environment: {
-        ...result.environment,
-        ci: {
-            provider: 'github-actions',
-            runUrl: `${repository}/actions/runs/${id}`,
+function separateRun(result: BenchmarkResults, id: number): BenchmarkResults {
+    return {
+        ...result,
+        environment: {
+            ...result.environment,
+            ci: {
+                provider: 'github-actions',
+                runUrl: `${repository}/actions/runs/${id}`,
+            },
         },
-    },
-    // Each run paired its candidate with a release of its own.
-    records: result.records.map((record) =>
-        record.rounds
-            ? {
-                  ...record,
-                  rounds: record.rounds.map((round, index) => ({
-                      ...round,
-                      first: index % 2 === 1,
-                  })),
-              }
-            : record,
-    ),
-})
-const onlyNode = (result: BenchmarkResults): BenchmarkResults => ({
-    ...result,
-    records: result.records.filter((row) => row.runtime === 'node'),
-})
+        // Each run paired its candidate with a release of its own.
+        records: result.records.map((record) =>
+            record.rounds
+                ? {
+                      ...record,
+                      rounds: record.rounds.map((round, index) => ({
+                          ...round,
+                          first: index % 2 === 1,
+                      })),
+                  }
+                : record,
+        ),
+    }
+}
+function onlyNode(result: BenchmarkResults): BenchmarkResults {
+    return {
+        ...result,
+        records: result.records.filter((row) => row.runtime === 'node'),
+    }
+}
 
 describe('release benchmark publication', () => {
     test('uses the published README snapshot only for the selected candidate run', () => {
@@ -695,21 +730,23 @@ describe('release benchmark publication', () => {
 
     test('rejects rounds that do not belong together', () => {
         const group = inRounds(() => 1.1)
-        const changed = (
+        function changed(
             edit: (rounds: readonly PairRound[]) => readonly PairRound[],
-        ) => ({
-            ...group,
-            candidate: {
-                ...group.candidate,
-                records: group.candidate.records.map((record) =>
-                    record.rounds
-                        ? Object.assign({}, record, {
-                              rounds: edit(record.rounds),
-                          })
-                        : record,
-                ),
-            },
-        })
+        ) {
+            return {
+                ...group,
+                candidate: {
+                    ...group.candidate,
+                    records: group.candidate.records.map((record) =>
+                        record.rounds
+                            ? Object.assign({}, record, {
+                                  rounds: edit(record.rounds),
+                              })
+                            : record,
+                    ),
+                },
+            }
+        }
         expect(() =>
             compareReleases([changed((rounds) => rounds.slice(1))]),
         ).toThrow('different number of rounds')
@@ -919,10 +956,11 @@ describe('release benchmark publication', () => {
         const [row, ...others] = refs.records
         const [library, ...libraries] = refs.libraries
         if (!row || !library) throw new Error('Missing reference fixture')
-        const rejected = (comparison: BenchmarkResults, message: string) =>
-            expect(() => compareReleases([{ ...group, comparison }])).toThrow(
-                message,
-            )
+        function rejected(comparison: BenchmarkResults, message: string) {
+            return expect(() =>
+                compareReleases([{ ...group, comparison }]),
+            ).toThrow(message)
+        }
         rejected(
             {
                 ...refs,

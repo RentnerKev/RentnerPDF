@@ -22,12 +22,12 @@ import {
     outDir,
 } from './paths.ts'
 
-const coldStart = async (
+async function coldStart(
     runtime: Runtime,
     args: string[],
     runs: number,
     timeoutMs: number,
-): Promise<TimeSummary> => {
+): Promise<TimeSummary> {
     // One discarded run warms the OS file cache, as hyperfine's --warmup does.
     const durations: number[] = []
     for (let index = 0; index <= runs; index += 1) {
@@ -49,12 +49,12 @@ const coldStart = async (
  * A document scenario: a warm process (mitata samples, batch, memory), the
  * correctness gate on its first PDF, then cold starts in fresh processes.
  */
-export const measureDocument = async (
+export async function measureDocument(
     library: LibraryId,
     scenario: DocumentScenarioId,
     runtime: Runtime,
     args: RunArgs,
-): Promise<RunRecord> => {
+): Promise<RunRecord> {
     const base = { library, scenario, runtime }
     const out = join(outDir, `${library}-${scenario}-${runtime}.pdf`)
     const { sampling, timeLimitMs } = scenarios[scenario]

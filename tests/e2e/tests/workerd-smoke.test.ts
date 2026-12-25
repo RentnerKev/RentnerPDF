@@ -12,9 +12,12 @@ const fixture = fileURLToPath(
 )
 
 const hash = 'a'.repeat(40)
-const upload = (...names: string[]) =>
-    names.map((name) => ({ path: join('dist', name), size: 100 }))
-const bytes = () => new Uint8Array(100)
+function upload(...names: string[]) {
+    return names.map((name) => ({ path: join('dist', name), size: 100 }))
+}
+function bytes() {
+    return new Uint8Array(100)
+}
 
 test('parses the package index', () => {
     expect(parseWorkerdOptions([])).toEqual({

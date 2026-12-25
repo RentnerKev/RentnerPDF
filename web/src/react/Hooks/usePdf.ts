@@ -19,8 +19,9 @@ import type {
 } from '../Types/preview.types.ts'
 
 /** The status while `document` waits for its render, or has none. */
-const statusFor = (document: RenderInput | null | undefined): PdfStatus =>
-    document === null || document === undefined ? 'idle' : 'rendering'
+function statusFor(document: RenderInput | null | undefined): PdfStatus {
+    return document === null || document === undefined ? 'idle' : 'rendering'
+}
 
 /**
  * Renders `document` (an element of the own JSX runtime or an IR document)

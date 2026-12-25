@@ -46,13 +46,14 @@ async function comparePdf(bytes: Uint8Array): Promise<InvoiceComparison> {
     }
 }
 
-const statuses = ({ fields }: InvoiceComparison) =>
-    Object.fromEntries(
+function statuses({ fields }: InvoiceComparison) {
+    return Object.fromEntries(
         fields.map(({ key, status, detail }) => [
             key,
             detail ? `${status}: ${detail(viewerText())}` : status,
         ]),
     )
+}
 
 const factur = {
     standard: 'pdf-a-3b',
@@ -70,8 +71,8 @@ const factur = {
 } as const
 
 /** Lines of text with cells side by side, as an invoice lays them out. */
-const lines = (page: readonly PageLine[]) =>
-    page.map((line, index) =>
+function lines(page: readonly PageLine[]) {
+    return page.map((line, index) =>
         typeof line === 'string' ? (
             <Text key={index}>{line}</Text>
         ) : (
@@ -82,10 +83,11 @@ const lines = (page: readonly PageLine[]) =>
             </View>
         ),
     )
+}
 
 /** The Factur-X fixture of #320 in a PDF with these pages. */
-const facturPdf = (...pages: (readonly PageLine[])[]) =>
-    engine.render(
+function facturPdf(...pages: (readonly PageLine[])[]) {
+    return engine.render(
         <Document title="Rechnung RE-2026-0042" lang="de-DE" {...factur}>
             {pages.map((page, index) => (
                 <Page key={index} size="A4" className="p-[20mm] text-[10pt]">
@@ -94,6 +96,7 @@ const facturPdf = (...pages: (readonly PageLine[])[]) =>
             ))}
         </Document>,
     )
+}
 
 const allMatching = {
     number: 'match',
@@ -169,8 +172,10 @@ describe('the Factur-X fixture of #320', () => {
             await facturPdf(germanPage.slice(0, 10), germanPage.slice(10)),
         )
         expect(statuses(comparison)).toEqual(allMatching)
-        const pageOf = (key: string) =>
-            comparison.fields.find((field) => field.key === key)!.jumps[0]!.page
+        function pageOf(key: string) {
+            return comparison.fields.find((field) => field.key === key)!
+                .jumps[0]!.page
+        }
         expect(pageOf('number')).toBe(0)
         expect(pageOf('totals.payableAmount')).toBe(1)
         expect(pageOf('iban.0')).toBe(1)

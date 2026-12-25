@@ -95,8 +95,9 @@ test('expectedScenario follows the profile and syntax of the base', () => {
 })
 
 /** The match of a KoSIT scenario by the specification identifier. */
-const match = (path: string, id: string) =>
-    `<match>exists(/${path}/text() = '${id}')</match>`
+function match(path: string, id: string) {
+    return `<match>exists(/${path}/text() = '${id}')</match>`
+}
 
 describe('en16931Scenarios', () => {
     const plain = 'urn:cen.eu:en16931:2017'

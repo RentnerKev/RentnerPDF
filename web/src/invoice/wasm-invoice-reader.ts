@@ -38,8 +38,9 @@ const bundledKey = 'bundled'
 const trapped = new WeakMap<object, unknown>()
 
 /** Whether `engine` threw once, so that no caller may use it again. */
-export const hasTrapped = (engine: XmlInvoiceEngine): boolean =>
-    trapped.has(engine)
+export function hasTrapped(engine: XmlInvoiceEngine): boolean {
+    return trapped.has(engine)
+}
 
 async function wasmBytes(url: URL): Promise<ArrayBuffer | Uint8Array> {
     if (url.protocol === 'file:') return readFileUrl(url, 'the invoice reader')
@@ -113,7 +114,7 @@ function wasmEngine(
 ): XmlInvoiceEngine {
     if (wasm.rpdf_invoice_abi_version() !== abiVersion)
         throw new Error('Incompatible RentnerPDF invoice WebAssembly interface')
-    const trap = (error: unknown) => {
+    function trap(error: unknown) {
         trapped.set(wasm, error).set(engine, error)
         forget?.()
     }
@@ -163,7 +164,9 @@ export function invoiceWasmEngine(
     const key = source instanceof URL ? source.href : bundledKey
     // When the load fails or the engine traps. Neither happens twice, as a
     // trapped engine refuses to run, so a newer engine under the key stays.
-    const forget = () => loaded.delete(key)
+    function forget() {
+        loaded.delete(key)
+    }
     let engine = loaded.get(key)
     if (!engine) {
         engine = load(source, forget)
@@ -188,17 +191,19 @@ export function invoiceWasmEngineSync(
 }
 
 /** The reader of the WebAssembly module at `source`, as `invoiceWasmEngine`. */
-export const invoiceWasmReader = async (
+export async function invoiceWasmReader(
     source: URL | object,
-): Promise<XmlInvoiceReader> => (await invoiceWasmEngine(source)).read
+): Promise<XmlInvoiceReader> {
+    return (await invoiceWasmEngine(source)).read
+}
 
 /** What `read` makes of `xml` within `limits`. */
-export const readWithin = (
+export function readWithin(
     read: XmlInvoiceReader,
     xml: Uint8Array | string,
     limits: XmlInvoiceReadLimits,
-): string =>
-    read(
+): string {
+    return read(
         xml,
         typeof xml === 'string',
         limits.maxInputBytes,
@@ -206,3 +211,4 @@ export const readWithin = (
         limits.maxElements,
         limits.maxAttributes,
     )
+}

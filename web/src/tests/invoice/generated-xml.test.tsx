@@ -42,8 +42,9 @@ const [native, wasm] = engines as [Engine, Engine]
 afterAll(() => Promise.all(engines.map((engine) => engine.close())))
 
 /** The profile of the PDF whose XML is in `format`. */
-const profileOf = (format: InvoiceXmlFormat): InvoiceProfile =>
-    format === 'factur-x' ? 'EN 16931' : 'XRECHNUNG'
+function profileOf(format: InvoiceXmlFormat): InvoiceProfile {
+    return format === 'factur-x' ? 'EN 16931' : 'XRECHNUNG'
+}
 
 describe('the XML that outputs write', () => {
     test('every sample of the Standards workflow passes the full rules', async () => {
@@ -123,7 +124,9 @@ describe('the XML that outputs write', () => {
             expect(validateInvoice(invoice, { profile })).toEqual([])
         }
         for (const format of formats) {
-            const write = () => invoiceToXml(invoice, { format })
+            function write() {
+                return invoiceToXml(invoice, { format })
+            }
             if (!(broken as readonly string[]).includes(format)) {
                 expect(write()).toStartWith('<?xml')
                 continue

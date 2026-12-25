@@ -4,7 +4,7 @@ import type {
 } from '../measure/Types/result.types.ts'
 
 /** Linear-interpolated percentile of an ascending array. */
-export const percentile = (sorted: readonly number[], p: number): number => {
+export function percentile(sorted: readonly number[], p: number): number {
     if (sorted.length === 0) return Number.NaN
     const rank = (sorted.length - 1) * p
     const lower = Math.floor(rank)
@@ -28,7 +28,7 @@ const t975 = [
  * Above the table, the Cornish-Fisher expansion around the normal quantile
  * is accurate to 1e-4.
  */
-export const tQuantile975 = (df: number): number => {
+export function tQuantile975(df: number): number {
     const tabled = t975[df - 1]
     if (tabled !== undefined) return tabled
     const z = 1.959964
@@ -41,7 +41,7 @@ export const tQuantile975 = (df: number): number => {
 }
 
 /** Summarizes durations given in milliseconds. */
-export const summarize = (durationsMs: readonly number[]): TimeSummary => {
+export function summarize(durationsMs: readonly number[]): TimeSummary {
     const sorted = durationsMs.toSorted((a, b) => a - b)
     const n = sorted.length
     const mean = n === 0 ? Number.NaN : sorted.reduce((a, b) => a + b, 0) / n
@@ -65,9 +65,7 @@ export const summarize = (durationsMs: readonly number[]): TimeSummary => {
 }
 
 /** Tail percentiles of latencies given in milliseconds (load scenarios). */
-export const latencySummary = (
-    durationsMs: readonly number[],
-): LatencySummary => {
+export function latencySummary(durationsMs: readonly number[]): LatencySummary {
     const sorted = durationsMs.toSorted((a, b) => a - b)
     const n = sorted.length
     return {

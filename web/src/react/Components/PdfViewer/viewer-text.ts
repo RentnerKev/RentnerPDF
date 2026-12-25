@@ -9,11 +9,11 @@ import type {
  * texts, and a text that a language lacks is there.
  */
 export function viewerText(language: PdfViewerLanguage = {}): ViewerText {
-    const text = (
+    function text(
         key: keyof PdfViewerLanguage,
         english: string,
         ...values: never[]
-    ) => {
+    ) {
         const own = language[key] as
             string | ((...values: never[]) => string) | undefined
         return typeof own === 'function' ? own(...values) : (own ?? english)

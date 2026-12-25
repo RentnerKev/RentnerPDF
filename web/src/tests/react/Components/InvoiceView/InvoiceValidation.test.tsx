@@ -31,22 +31,26 @@ import {
 // React exposes act() in its development build.
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
 
-const byTag = (element: HostElement, tag: string) =>
-    element.findAll(({ tagName }) => tagName === tag)
-const byPart = (element: HostElement, part: string) =>
-    element.findAll((child) =>
+function byTag(element: HostElement, tag: string) {
+    return element.findAll(({ tagName }) => tagName === tag)
+}
+function byPart(element: HostElement, part: string) {
+    return element.findAll((child) =>
         (child.getAttribute('data-pdf-part') ?? '').split(' ').includes(part),
     )
-const texts = (elements: readonly HostElement[]) =>
-    elements.map(({ textContent }) => textContent)
+}
+function texts(elements: readonly HostElement[]) {
+    return elements.map(({ textContent }) => textContent)
+}
 
 /** The validation section, once its code has loaded. */
-const sectionOf = (view: HostElement) =>
-    byTag(view, 'SECTION').find(
+function sectionOf(view: HostElement) {
+    return byTag(view, 'SECTION').find(
         (section) =>
             byTag(section, 'H3').length === 1 &&
             byPart(section, 'invoiceValidationStatus').length === 1,
     )
+}
 
 interface ViewOptions {
     readonly validation?: InvoiceValidationState
@@ -69,20 +73,24 @@ async function withValidationView(
 ): Promise<void> {
     const reading = await readXmlInvoice(xml)
     if (reading.status !== 'ready') throw new Error(JSON.stringify(reading))
+    const { invoice } = reading
     const errors: unknown[] = []
-    const onError = (error: unknown) => void errors.push(error)
+    function onError(error: unknown) {
+        errors.push(error)
+    }
     await withReactRoot(async (root, container) => {
-        const render = ({ language, ...next }: ViewOptions) =>
-            React.act(async () =>
+        function render({ language, ...next }: ViewOptions) {
+            return React.act(async () =>
                 root.render(
                     <InvoiceView
                         part={viewerParts({}, undefined, undefined, language)}
-                        invoice={reading.invoice}
+                        invoice={invoice}
                         onError={onError}
                         {...next}
                     />,
                 ),
             )
+        }
         await render(options)
         if (options.validation)
             await screenOf(container).until(() => !!sectionOf(container))
@@ -95,18 +103,21 @@ async function withValidationView(
 }
 
 /** A result with the file it checked, as the tab has it. */
-const readyWith = (
+function readyWith(
     result: XmlInvoiceValidation,
     xml = '',
-): InvoiceValidationState => ({
-    status: 'ready',
-    result,
-    file: { name: 'invoice.xml', xml: new Blob([xml]) },
-    pdfName: 'RE-2026-0042.pdf',
-})
+): InvoiceValidationState {
+    return {
+        status: 'ready',
+        result,
+        file: { name: 'invoice.xml', xml: new Blob([xml]) },
+        pdfName: 'RE-2026-0042.pdf',
+    }
+}
 
-const ready = async (xml: string): Promise<InvoiceValidationState> =>
-    readyWith(await validateXmlInvoice(xml), xml)
+async function ready(xml: string): Promise<InvoiceValidationState> {
+    return readyWith(await validateXmlInvoice(xml), xml)
+}
 
 clientTest('shows nothing of a validation that it was not given', async () => {
     await withValidationView(validXml(), {}, async (_, { view }) => {
@@ -381,10 +392,11 @@ clientTest('marks what stays English in a German view', async () => {
 })
 
 /** The button that saves the report, if the section has one. */
-const reportButton = (section: HostElement) =>
-    byTag(section, 'BUTTON').find(
+function reportButton(section: HostElement) {
+    return byTag(section, 'BUTTON').find(
         ({ textContent }) => textContent === 'Download report',
     )
+}
 
 clientTest('saves the report of its result as JSON', async () => {
     const xml = invalidXml()

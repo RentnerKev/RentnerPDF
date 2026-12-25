@@ -153,14 +153,15 @@ export async function runScenario(
         })
 
         const started = performance.now()
-        const complete = (marker: string) =>
-            client.request<CompletionResult>('textDocument/completion', {
+        function complete(marker: string) {
+            return client.request<CompletionResult>('textDocument/completion', {
                 textDocument: { uri },
                 position: positionOf(text, offsets.get(marker) ?? 0),
             })
+        }
         // The server indexes the project after `initialized`; poll until ready.
         const firstMarker = project.completions[0]?.marker ?? ''
-        const waitForProject = async (): Promise<void> => {
+        async function waitForProject(): Promise<void> {
             const ready = items(await complete(firstMarker)).length > 0
             if (!ready && performance.now() - started < 90_000) {
                 await Bun.sleep(500)

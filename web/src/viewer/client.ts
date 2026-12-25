@@ -505,18 +505,20 @@ async function inOwnWorker<T>(
  * reader, or else in a worker that loads only the reader. A worker of its
  * own also writes the PDF of the invoice.
  */
-const xmlFile = (xml: Blob, base: string | undefined): ViewerXmlFile => ({
-    xml,
-    reader: {
-        wasm: invoiceWasmUrl(base),
-        read: (input, limits, options = {}) =>
-            inOwnWorker(base, options.signal, (client) =>
-                client.readInvoice(input, limits, options.validate),
-            ),
-    },
-    write: (layout, { signal } = {}) =>
-        inOwnWorker(base, signal, (client) => client.writeLayout(layout)),
-})
+function xmlFile(xml: Blob, base: string | undefined): ViewerXmlFile {
+    return {
+        xml,
+        reader: {
+            wasm: invoiceWasmUrl(base),
+            read: (input, limits, options = {}) =>
+                inOwnWorker(base, options.signal, (client) =>
+                    client.readInvoice(input, limits, options.validate),
+                ),
+        },
+        write: (layout, { signal } = {}) =>
+            inOwnWorker(base, signal, (client) => client.writeLayout(layout)),
+    }
+}
 
 function openSource(
     source: PdfSource,

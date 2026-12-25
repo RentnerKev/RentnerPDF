@@ -13,8 +13,12 @@ import {
 import { notoSans, pageCount, pdfText } from '../fixtures.ts'
 import { lineOf } from '../source-lines.ts'
 
-const lines = (count: number): string =>
-    Array.from({ length: count }, (_, index) => `Line ${index + 1}`).join('\n')
+function lines(count: number): string {
+    return Array.from(
+        { length: count },
+        (_, index) => `Line ${index + 1}`,
+    ).join('\n')
+}
 
 describe('page templates in the engine', () => {
     test('footers with page x of y render on every page', async () => {

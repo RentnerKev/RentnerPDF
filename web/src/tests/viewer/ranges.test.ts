@@ -6,7 +6,9 @@ import { snapshot } from '../../viewer/source.ts'
 afterEach(() => mock.restore())
 
 const block = 64 * 1024
-const filler = (bytes: number) => `%${'x'.repeat(bytes)}\n`
+function filler(bytes: number) {
+    return `%${'x'.repeat(bytes)}\n`
+}
 
 /** A PDF of these objects in this order, by their numbers. */
 function pdfOf(
@@ -96,8 +98,11 @@ test('requests everything for the first page in one round trip', async () => {
     ])
     const rounds = serve(file)
     const { ranges, text } = await open()
-    const at = (needle: string) =>
-        Math.floor(new TextDecoder().decode(file).indexOf(needle) / block)
+    function at(needle: string) {
+        return Math.floor(
+            new TextDecoder().decode(file).indexOf(needle) / block,
+        )
+    }
     expect(rounds).toEqual([
         [`0-${block}`],
         [`${file.length - block}-end`],

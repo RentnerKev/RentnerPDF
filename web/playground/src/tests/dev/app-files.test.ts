@@ -171,10 +171,13 @@ describe('createAppFiles', () => {
                 // eslint-disable-next-line no-await-in-loop -- polling waits between checks
                 await Bun.sleep(5)
             }
-            const moduleText = async (version: number) =>
-                (await (
-                    await files?.artifact(id, version, 'module.js')
-                )?.text()) ?? ''
+            async function moduleText(version: number) {
+                return (
+                    (await (
+                        await files?.artifact(id, version, 'module.js')
+                    )?.text()) ?? ''
+                )
+            }
             expect(await moduleText(1)).toContain('text-xl')
             await changed.promise
             expect(await moduleText(1)).toContain('text-xl')

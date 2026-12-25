@@ -20,13 +20,15 @@ const source =
     'https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974'
 
 /** A release of the code lists of EN 16931 of the European Commission. */
-const release = (version: string, sha256: string): Tool => ({
-    name: 'EN 16931 code lists of the European Commission',
-    version,
-    url: `${source}/digital-genericodes-${version}.zip`,
-    sha256,
-    file: `digital-genericodes-${version}.zip`,
-})
+function release(version: string, sha256: string): Tool {
+    return {
+        name: 'EN 16931 code lists of the European Commission',
+        version,
+        url: `${source}/digital-genericodes-${version}.zip`,
+        sha256,
+        file: `digital-genericodes-${version}.zip`,
+    }
+}
 
 /**
  * The lists of the CEN validation artefacts 1.3.17, which check every
@@ -200,7 +202,9 @@ function tagEnd(xml: string, from: number, file: string): number {
     throw new Error(`${file}: a tag is not closed`)
 }
 
-const localName = (name: string) => name.slice(name.indexOf(':') + 1)
+function localName(name: string) {
+    return name.slice(name.indexOf(':') + 1)
+}
 
 interface Genericode {
     readonly version: string
@@ -455,7 +459,7 @@ function changes(
     title: string,
     { added, removed }: Difference,
 ): string {
-    const joinedCodes = (list: readonly string[]) => {
+    function joinedCodes(list: readonly string[]) {
         const text = list.toSorted().join(' ')
         if (!/^[\x21-\x7e ]*$/.test(text))
             throw new Error(`${name}: codes must be printable ASCII`)
@@ -477,7 +481,7 @@ for (const [list, added, removed] of [
         if (!list.includes(code)) throw new Error(`A list lacks ${code} now`)
 }
 
-const vatexCode = (code: string) => {
+function vatexCode(code: string) {
     if (!/^VATEX-[0-9A-Z/-]+$/.test(code))
         throw new Error(`VATEX.gc: ${code} has another form`)
     return code.slice('VATEX-'.length)

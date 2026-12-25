@@ -12,25 +12,26 @@ const countryCodes: Readonly<Record<string, string>> = { Germany: 'DE' }
 const paymentDays = 14
 
 /** `30.11.2026` as `2026-11-30`. */
-const isoDate = (date: string): string => {
+function isoDate(date: string): string {
     const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(date)
     if (match === null) throw new Error(`Expected DD.MM.YYYY, got ${date}`)
     const [, day, month, year] = match
     return `${year}-${month}-${day}`
 }
 
-const addDays = (date: string, days: number): string => {
+function addDays(date: string, days: number): string {
     const shifted = new Date(`${date}T00:00:00Z`)
     shifted.setUTCDate(shifted.getUTCDate() + days)
     return shifted.toISOString().slice(0, 10)
 }
 
 /** Integer cents as the decimal string of the invoice model, such as `45.00`. */
-const decimal = (cents: number): string =>
-    `${Math.trunc(cents / 100)}.${String(cents % 100).padStart(2, '0')}`
+function decimal(cents: number): string {
+    return `${Math.trunc(cents / 100)}.${String(cents % 100).padStart(2, '0')}`
+}
 
 /** `12345 Sample City`, `Germany` as the address of the invoice model. */
-const address = (party: InvoiceData['customer']) => {
+function address(party: InvoiceData['customer']) {
     const match = /^(\d{5}) (.+)$/.exec(party.city)
     const countryCode = countryCodes[party.country]
     if (match?.[1] === undefined || match[2] === undefined) {
@@ -48,7 +49,7 @@ const address = (party: InvoiceData['customer']) => {
 }
 
 /** The IBAN and BIC of the footer's bank line. */
-const bankAccount = (bankLine: string) => {
+function bankAccount(bankLine: string) {
     const match = /IBAN ([A-Z]{2}[\d ]+?) · BIC ([\dA-Z]+)/.exec(bankLine)
     if (match?.[1] === undefined || match[2] === undefined) {
         throw new Error(`Expected an IBAN and a BIC in ${bankLine}`)
@@ -61,7 +62,7 @@ const bankAccount = (bankLine: string) => {
  * lines, prices and VAT rate as the printed S2 layout, a placeholder VAT
  * ID per party, the footer's bank account and 14 days to pay.
  */
-export const eInvoiceInput = (invoice: InvoiceData): InvoiceInput => {
+export function eInvoiceInput(invoice: InvoiceData): InvoiceInput {
     const issueDate = isoDate(invoice.date)
     const tax = { category: 'S', rate: String(invoice.vatRatePercent) } as const
     const customerDigits = invoice.customerNumber.replaceAll(/\D/g, '')

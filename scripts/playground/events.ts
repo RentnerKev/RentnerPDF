@@ -17,10 +17,10 @@ const keepAliveMs = 15_000
 export function createDevEventStream(): DevEventStream {
     const clients = new Set<ReadableStreamDefaultController<Uint8Array>>()
 
-    const write = (
+    function write(
         client: ReadableStreamDefaultController<Uint8Array>,
         text: string,
-    ): void => {
+    ): void {
         try {
             client.enqueue(encoder.encode(text))
         } catch {

@@ -32,10 +32,10 @@ interface BatchOutcome {
 }
 
 /** One engine with at most `workers` renders in flight. */
-const nativeBatch = async (
+async function nativeBatch(
     job: MassJob,
     parallelism: Exclude<Parallelism, 'workers'>,
-): Promise<BatchOutcome> => {
+): Promise<BatchOutcome> {
     const { renderer } = await setupRenderer(job.library)
     const eInvoice = job.eInvoice === true
     // Warm-up, as in every pool worker.
@@ -45,12 +45,12 @@ const nativeBatch = async (
     let next = 0
     let rendered = 0
     let invalid = 0
-    const check = (index: number, bytes: Uint8Array): void => {
+    function check(index: number, bytes: Uint8Array): void {
         rendered += 1
         if (!looksLikePdf(bytes)) invalid += 1
         if (wanted.has(index)) samples.set(index, bytes)
     }
-    const lane = async (): Promise<void> => {
+    async function lane(): Promise<void> {
         for (;;) {
             const index = next
             next += 1
@@ -94,7 +94,7 @@ const nativeBatch = async (
 const workerScript = new URL('./mass-worker.ts', import.meta.url)
 
 /** A `worker_threads` pool; workers take batch indices from a shared counter. */
-const poolBatch = async (job: MassJob): Promise<BatchOutcome> => {
+async function poolBatch(job: MassJob): Promise<BatchOutcome> {
     const data: MassWorkerData = {
         library: job.library,
         documents: job.documents,
@@ -116,7 +116,7 @@ const poolBatch = async (job: MassJob): Promise<BatchOutcome> => {
     let readyRssBytes = 0
     try {
         return await new Promise<BatchOutcome>((resolve, reject) => {
-            const onMessage = (message: MassWorkerMessage): void => {
+            function onMessage(message: MassWorkerMessage): void {
                 if (message.type === 'ready') {
                     ready += 1
                     if (ready < workers.length) return
@@ -155,7 +155,7 @@ const poolBatch = async (job: MassJob): Promise<BatchOutcome> => {
     }
 }
 
-const main = async (): Promise<void> => {
+async function main(): Promise<void> {
     const job = parseJob(process.argv.slice(2), isMassJob)
     const library = libraries[job.library]
     if (job.eInvoice === true && library.eInvoice !== true) {

@@ -61,5 +61,6 @@ export const loadScenarios: Record<LoadScenarioId, LoadScenario> = {
     s13: serverScenario,
 }
 
-export const isLoadScenarioId = (value: string): value is LoadScenarioId =>
-    Object.hasOwn(loadScenarios, value)
+export function isLoadScenarioId(value: string): value is LoadScenarioId {
+    return Object.hasOwn(loadScenarios, value)
+}

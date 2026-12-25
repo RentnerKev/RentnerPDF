@@ -89,16 +89,19 @@ function packument(
 type Relay = (name: string, accept: string) => Promise<Response>
 
 /** A valid npm package name, optionally scoped (lowercase, no path tricks). */
-export const isPackageName = (name: string): boolean =>
-    /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/.test(name)
+export function isPackageName(name: string): boolean {
+    return /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/.test(name)
+}
 
 /** The package's metadata URL on the public npm registry (`@scope%2fname`). */
-export const npmMetadataUrl = (name: string): string =>
-    `https://registry.npmjs.org/${name.replaceAll('/', '%2f')}`
+export function npmMetadataUrl(name: string): string {
+    return `https://registry.npmjs.org/${name.replaceAll('/', '%2f')}`
+}
 
 /** The relay to the public npm registry, the only upstream it talks to. */
-export const npmRelay: Relay = (name, accept) =>
-    fetch(npmMetadataUrl(name), { headers: { accept } })
+export function npmRelay(name: string, accept: string): Promise<Response> {
+    return fetch(npmMetadataUrl(name), { headers: { accept } })
+}
 
 async function relayed(
     relay: Relay,

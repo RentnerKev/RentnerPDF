@@ -28,9 +28,10 @@ export function useViewerMerge({ pages, arrange, announce }: ViewerMergeProps) {
     const input = useRef<HTMLInputElement>(null)
     const addButton = useRef<HTMLButtonElement>(null)
 
-    const handlePick = () =>
-        (input.current as unknown as FileInput | null)?.click()
-    const handleFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    function handlePick() {
+        return (input.current as unknown as FileInput | null)?.click()
+    }
+    function handleFiles(event: ChangeEvent<HTMLInputElement>) {
         const picker = event.currentTarget as unknown as FileInput
         const added = Array.from(picker.files ?? [])
         // The same file can be added again.
@@ -45,7 +46,7 @@ export function useViewerMerge({ pages, arrange, announce }: ViewerMergeProps) {
                 : text('filesAdded', `${count} PDFs added`, count),
         )
     }
-    const handleMove = (file: ViewerFile, step: -1 | 1) => {
+    function handleMove(file: ViewerFile, step: -1 | 1) {
         const moved = moveFile(pages, file.id, step)
         if (moved === pages) return
         arrange(() => moved)
@@ -60,7 +61,7 @@ export function useViewerMerge({ pages, arrange, announce }: ViewerMergeProps) {
             )
         })
     }
-    const handleRemove = (file: ViewerFile) => {
+    function handleRemove(file: ViewerFile) {
         arrange((arranged) => removeFile(arranged, file.id))
         announce((text) => {
             const name = fileLabel(file, text)

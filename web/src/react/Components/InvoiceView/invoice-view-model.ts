@@ -4,6 +4,7 @@ import type {
     XmlInvoice,
     XmlInvoiceAddress,
     XmlInvoiceAllowanceCharge,
+    XmlInvoiceAmount,
     XmlInvoiceLine,
     XmlInvoiceParty,
     XmlInvoicePaymentMeans,
@@ -48,22 +49,24 @@ type Money = (
 ) => InvoiceText | undefined
 
 /** A field with the values that exist, or undefined without any. */
-const field = (
+function field(
     label: string,
     ...values: readonly (InvoiceText | undefined)[]
-): InvoiceField | undefined => {
+): InvoiceField | undefined {
     const present = values.filter((value) => value !== undefined)
     return present.length === 0 ? undefined : { label, values: present }
 }
 
-const fields = (
+function fields(
     list: readonly (InvoiceField | undefined)[],
-): readonly InvoiceField[] => list.filter((entry) => entry !== undefined)
+): readonly InvoiceField[] {
+    return list.filter((entry) => entry !== undefined)
+}
 
-const group = (
+function group(
     title: string,
     list: readonly (InvoiceField | undefined)[],
-): InvoiceFieldGroup | undefined => {
+): InvoiceFieldGroup | undefined {
     const present = fields(list)
     return present.length === 0 ? undefined : { title, fields: present }
 }
@@ -82,33 +85,39 @@ const sectionTitles = {
 } as const satisfies Record<InvoiceSectionKey, readonly [string, string]>
 
 /** The title of a section of the view. */
-export const sectionTitle = (
+export function sectionTitle(
     text: ViewerText,
     section: InvoiceSectionKey,
-): string => {
+): string {
     const [key, english] = sectionTitles[section]
     return text(key, english)
 }
 
 /** The lines of an address, the country with its name. */
-const addressLines = (
+function addressLines(
     text: ViewerText,
     address: XmlInvoiceAddress | undefined,
-) => [
-    plainText(address?.line1),
-    plainText(address?.line2),
-    plainText(address?.line3),
-    joinedText(' ', plainText(address?.postalCode), plainText(address?.city)),
-    plainText(address?.subdivision),
-    countryText(text, address?.countryCode),
-]
+) {
+    return [
+        plainText(address?.line1),
+        plainText(address?.line2),
+        plainText(address?.line3),
+        joinedText(
+            ' ',
+            plainText(address?.postalCode),
+            plainText(address?.city),
+        ),
+        plainText(address?.subdivision),
+        countryText(text, address?.countryCode),
+    ]
+}
 
-const partyGroup = (
+function partyGroup(
     text: ViewerText,
     title: string,
     party: XmlInvoiceParty | undefined,
-) =>
-    group(title, [
+) {
+    return group(title, [
         field(text('partyName', 'Name'), plainText(party?.name)),
         field(
             text('tradingName', 'Trading name'),
@@ -146,28 +155,31 @@ const partyGroup = (
             plainText(party?.contact?.email),
         ),
     ])
+}
 
 /**
  * The VAT category code and rate, such as `S 19%`. The VAT breakdown names
  * the categories.
  */
-const taxText = (text: ViewerText, tax: XmlInvoiceTax | undefined) =>
-    joinedText(' ', plainText(tax?.category), rateText(text, tax?.rate))
+function taxText(text: ViewerText, tax: XmlInvoiceTax | undefined) {
+    return joinedText(' ', plainText(tax?.category), rateText(text, tax?.rate))
+}
 
 /** A percentage of a base amount. */
-const basisText = (
+function basisText(
     text: ViewerText,
     entry: XmlInvoiceAllowanceCharge,
     money: Money,
-) =>
-    joinedText(
+) {
+    return joinedText(
         ` ${text('percentageOf', 'of')} `,
         rateText(text, entry.percentage),
         money(entry.baseAmount),
     )
+}
 
 /** The net price per base quantity where that is not one. */
-const priceText = (text: ViewerText, price: XmlInvoicePrice, money: Money) => {
+function priceText(text: ViewerText, price: XmlInvoicePrice, money: Money) {
     const base = quantityText(text, price.baseQuantity)
     const perOne = !base || Number(price.baseQuantity?.value) === 1
     return joinedText(
@@ -177,13 +189,13 @@ const priceText = (text: ViewerText, price: XmlInvoicePrice, money: Money) => {
     )
 }
 
-const allowanceChargeFields = (
+function allowanceChargeFields(
     text: ViewerText,
     label: string,
     entries: readonly XmlInvoiceAllowanceCharge[],
     money: Money,
-) =>
-    entries.map((entry) =>
+) {
+    return entries.map((entry) =>
         field(
             label,
             money(entry.amount),
@@ -191,12 +203,13 @@ const allowanceChargeFields = (
             basisText(text, entry, money),
         ),
     )
+}
 
-const lineRow = (
+function lineRow(
     text: ViewerText,
     line: XmlInvoiceLine,
     money: Money,
-): InvoiceLineRow => {
+): InvoiceLineRow {
     const { item, price, tax } = line
     return {
         id: plainText(line.id),
@@ -288,25 +301,27 @@ const lineRow = (
     }
 }
 
-const allowanceChargeRow = (
+function allowanceChargeRow(
     text: ViewerText,
     kind: string,
     entry: XmlInvoiceAllowanceCharge,
     money: Money,
-): InvoiceAllowanceChargeRow => ({
-    kind,
-    reason: describedText(entry.reason, entry.reasonCode),
-    basis: basisText(text, entry, money),
-    vat: taxText(text, entry.tax),
-    amount: money(entry.amount),
-})
+): InvoiceAllowanceChargeRow {
+    return {
+        kind,
+        reason: describedText(entry.reason, entry.reasonCode),
+        basis: basisText(text, entry, money),
+        vat: taxText(text, entry.tax),
+        amount: money(entry.amount),
+    }
+}
 
-const meansGroup = (
+function meansGroup(
     text: ViewerText,
     means: XmlInvoicePaymentMeans,
     index: number,
     count: number,
-) => {
+) {
     const title = text('paymentMeans', 'Payment means')
     return group(count === 1 ? title : `${title} ${index + 1}`, [
         field(
@@ -342,10 +357,10 @@ const meansGroup = (
  * A supporting document with its external address, which stays a text, and
  * the file that it embeds.
  */
-const supportingDocument = (
+function supportingDocument(
     text: ViewerText,
     { id, description, uri, attachment }: XmlInvoiceSupportingDocument,
-): InvoiceField | undefined => {
+): InvoiceField | undefined {
     const label = text('supportingDocument', 'Supporting document')
     const entry = field(
         label,
@@ -377,7 +392,9 @@ export function invoiceViewModel(
     text: ViewerText,
 ): InvoiceViewModel {
     const invoiceCurrency = invoice.currency?.value || undefined
-    const money: Money = (amount) => amountText(text, amount, invoiceCurrency)
+    function money(amount: XmlInvoiceAmount | undefined) {
+        return amountText(text, amount, invoiceCurrency)
+    }
     const { totals, payment } = invoice
     const means = payment.means
     const syntax = syntaxName(text, invoice.syntax)

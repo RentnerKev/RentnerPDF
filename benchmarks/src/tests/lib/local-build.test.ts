@@ -20,10 +20,10 @@ describe('nativeBinaryName', () => {
     })
 })
 
-const withCheckout = async (
+async function withCheckout(
     binaries: readonly string[],
     use: (root: string) => void,
-): Promise<void> => {
+): Promise<void> {
     const root = await mkdtemp(join(tmpdir(), 'rentnerpdf-local-build-'))
     try {
         const native = join(root, 'web', 'src', 'native')

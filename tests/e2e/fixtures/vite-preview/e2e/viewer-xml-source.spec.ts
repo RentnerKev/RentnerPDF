@@ -16,8 +16,8 @@ const cii =
     'xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100"'
 
 /** An XRechnung in CII syntax, as an invoice or a credit note. */
-const ciiInvoice = (number: string, type: '380' | '381') =>
-    `<?xml version="1.0" encoding="UTF-8"?>
+function ciiInvoice(number: string, type: '380' | '381') {
+    return `<?xml version="1.0" encoding="UTF-8"?>
 <rsm:CrossIndustryInvoice ${cii}>
 <rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext>
 <rsm:ExchangedDocument><ram:ID>${number}</ram:ID><ram:TypeCode>${type}</ram:TypeCode><ram:IssueDateTime><udt:DateTimeString format="102">20261220</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument>
@@ -27,10 +27,11 @@ const ciiInvoice = (number: string, type: '380' | '381') =>
 <ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode><ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:TaxBasisTotalAmount>100.00</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">19.00</ram:TaxTotalAmount><ram:GrandTotalAmount>119.00</ram:GrandTotalAmount><ram:DuePayableAmount>119.00</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement>
 </rsm:SupplyChainTradeTransaction>
 </rsm:CrossIndustryInvoice>`
+}
 
 /** An XRechnung in UBL syntax, as an invoice or a credit note. */
-const ublInvoice = (number: string, root: 'Invoice' | 'CreditNote') =>
-    `<?xml version="1.0" encoding="UTF-8"?>
+function ublInvoice(number: string, root: 'Invoice' | 'CreditNote') {
+    return `<?xml version="1.0" encoding="UTF-8"?>
 <${root} xmlns="urn:oasis:names:specification:ubl:schema:xsd:${root}-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
 <cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</cbc:CustomizationID>
 <cbc:ID>${number}</cbc:ID>
@@ -41,6 +42,7 @@ const ublInvoice = (number: string, root: 'Invoice' | 'CreditNote') =>
 <cac:AccountingCustomerParty><cac:Party><cac:PartyLegalEntity><cbc:RegistrationName>Example Buyer AG</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty>
 <cac:LegalMonetaryTotal><cbc:TaxExclusiveAmount currencyID="EUR">100.00</cbc:TaxExclusiveAmount><cbc:PayableAmount currencyID="EUR">119.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
 </${root}>`
+}
 
 /** An XRechnung in UBL syntax that embeds a file. */
 const supportedInvoice = ublInvoice('RE-2026-0103', 'Invoice').replace(
@@ -63,17 +65,21 @@ const pdfEngine = /\/rentnerpdf_(?!invoice)|\.(?:ttf|pfb)$/
 /** The modules that read and draw a PDF, apart from the PDF writer. */
 const pdfReader = /\/rentnerpdf_viewer(?:_layout)?-[\w-]+\.wasm$/
 
-const panel = (page: Page) => page.getByRole('region', { name: 'Invoice data' })
-const fields = (page: Page) =>
-    panel(page).locator('dl').first().locator(':scope > div')
+function panel(page: Page) {
+    return page.getByRole('region', { name: 'Invoice data' })
+}
+function fields(page: Page) {
+    return panel(page).locator('dl').first().locator(':scope > div')
+}
 /** The verdict of the validation. */
-const verdict = (page: Page) =>
-    panel(page)
+function verdict(page: Page) {
+    return panel(page)
         .locator('section')
         .filter({
             has: page.getByRole('heading', { level: 3, name: 'Validation' }),
         })
         .getByRole('status')
+}
 
 /** What the page loads and starts from here on. */
 function watch(page: Page) {

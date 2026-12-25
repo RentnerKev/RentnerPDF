@@ -22,8 +22,9 @@ import {
 } from '../viewer-arrangement.ts'
 import { useThumbnailList } from './useThumbnailList.ts'
 
-const countPages = (count: number) =>
-    count === 1 ? '1 page' : `${count} pages`
+function countPages(count: number) {
+    return count === 1 ? '1 page' : `${count} pages`
+}
 
 export function useViewerExport({
     part: { text },
@@ -57,7 +58,7 @@ export function useViewerExport({
     const count = selected.size
     const [first = 0] = selected
     const number = first + 1
-    const move = (step: -1 | 1) => {
+    function move(step: -1 | 1) {
         if (!count) return
         const moved = movePages(pages, step)
         arrange(() => moved)
@@ -75,7 +76,7 @@ export function useViewerExport({
                   : text('pagesMovedDown', `${count} pages moved down`, count),
         )
     }
-    const rotate = () => {
+    function rotate() {
         if (!count) return
         const rotated = rotatePages(pages)
         arrange(() => rotated)
@@ -91,8 +92,10 @@ export function useViewerExport({
                 : text('pagesTurned', `${count} pages turned by 90°`, count),
         )
     }
-    const toggleAll = () => change(toggleAllPages)
-    const runExport = async () => {
+    function toggleAll() {
+        change(toggleAllPages)
+    }
+    async function runExport() {
         setMessage(undefined)
         const error = await onExport(exportParts(pages))
         if (error !== undefined) announce(describeExportError(error, pages))
@@ -108,7 +111,7 @@ export function useViewerExport({
         [change],
     )
 
-    const handleKey = (event: KeyboardEvent<HTMLElement>) => {
+    function handleKey(event: KeyboardEvent<HTMLElement>) {
         const { key, altKey, shiftKey } = event
         const last = order.length - 1
         const target = {

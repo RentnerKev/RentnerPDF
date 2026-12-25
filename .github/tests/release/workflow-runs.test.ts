@@ -45,12 +45,15 @@ function recorded(
     }
 }
 
-const ci = (overrides?: Partial<WorkflowRun>) =>
-    recorded(50910971784, 'ci.yml', overrides)
-const rendering = (overrides?: Partial<WorkflowRun>) =>
-    recorded(50910972009, 'rendering.yml', overrides)
-const standards = (overrides?: Partial<WorkflowRun>) =>
-    recorded(50910971964, 'standards.yml', overrides)
+function ci(overrides?: Partial<WorkflowRun>) {
+    return recorded(50910971784, 'ci.yml', overrides)
+}
+function rendering(overrides?: Partial<WorkflowRun>) {
+    return recorded(50910972009, 'rendering.yml', overrides)
+}
+function standards(overrides?: Partial<WorkflowRun>) {
+    return recorded(50910971964, 'standards.yml', overrides)
+}
 const others = [
     recorded(50911954150, 'npm-publish.yml', {
         event: 'release',
@@ -64,10 +67,12 @@ const others = [
 
 const later = '2026-12-21T23:00:00Z'
 const running = { status: 'in_progress', conclusion: null }
-const link = (id: number) =>
-    `https://github.com/RentnerKev/RentnerPDF/actions/runs/${id}`
-const start = (file: string) =>
-    `gh workflow run ${file} --repo RentnerKev/RentnerPDF --ref v1.3.2`
+function link(id: number) {
+    return `https://github.com/RentnerKev/RentnerPDF/actions/runs/${id}`
+}
+function start(file: string) {
+    return `gh workflow run ${file} --repo RentnerKev/RentnerPDF --ref v1.3.2`
+}
 
 function answer(runs: WorkflowRun[]): WorkflowRunsPage {
     return { total_count: runs.length, workflow_runs: runs }
@@ -124,9 +129,12 @@ function readWorkflow(file: string): Record<string, unknown> {
     return workflow
 }
 
-const gateRuns = (runs: WorkflowRun[]) => gate(() => answer(runs))
-const recheck = (runs: WorkflowRun[]) =>
-    gate(() => answer(runs), { limit: recheckWaitMilliseconds })
+function gateRuns(runs: WorkflowRun[]) {
+    return gate(() => answer(runs))
+}
+function recheck(runs: WorkflowRun[]) {
+    return gate(() => answer(runs), { limit: recheckWaitMilliseconds })
+}
 
 describe('the workflows of the release commit', () => {
     test('accepts the recorded runs of v1.3.2 without waiting', async () => {
@@ -566,8 +574,9 @@ describe('the release workflow', () => {
             'audit',
         ])
         const steps = jobs.publish?.steps as { run?: string }[]
-        const script = (text: string) =>
-            steps.findIndex(({ run }) => run?.includes(text))
+        function script(text: string) {
+            return steps.findIndex(({ run }) => run?.includes(text))
+        }
         const repeated = script('release/workflow-runs.ts --recheck')
         expect(repeated).toBeGreaterThan(0)
         expect(repeated).toBeLessThan(script('release/publish.ts'))

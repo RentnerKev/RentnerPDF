@@ -66,13 +66,14 @@ const archive = [
     },
 ] as const
 
-const failure = async (promise: Promise<unknown>): Promise<unknown> =>
-    promise.then(
+async function failure(promise: Promise<unknown>): Promise<unknown> {
+    return promise.then(
         () => {
             throw new Error('the render must fail')
         },
         (error: unknown) => error,
     )
+}
 
 describe('standards', () => {
     test('a PDF/A-3b invoice carries its attachment and Factur-X descriptor', async () => {

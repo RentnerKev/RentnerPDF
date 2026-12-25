@@ -21,16 +21,18 @@ export const thumbnailScroll: CSSProperties = {
 }
 
 /** Places a thumbnail and its label in a virtual list. */
-export const thumbnailRow = (position: number): CSSProperties => ({
-    position: 'absolute',
-    top: position * thumbnailRowHeight,
-    width: '100%',
-    height: thumbnailRowHeight,
-    display: 'grid',
-    gridTemplateRows: `${thumbnailSize}px auto`,
-    justifyItems: 'center',
-    alignContent: 'center',
-})
+export function thumbnailRow(position: number): CSSProperties {
+    return {
+        position: 'absolute',
+        top: position * thumbnailRowHeight,
+        width: '100%',
+        height: thumbnailRowHeight,
+        display: 'grid',
+        gridTemplateRows: `${thumbnailSize}px auto`,
+        justifyItems: 'center',
+        alignContent: 'center',
+    }
+}
 
 export function ViewerThumbnail({
     part,

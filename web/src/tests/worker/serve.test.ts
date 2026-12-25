@@ -26,13 +26,15 @@ const init: WorkerEngineInit = {
     defaultFont: false,
 }
 
-const renderRequest = (id: number) => ({
-    protocol: WORKER_PROTOCOL,
-    type: 'render',
-    id,
-    detailed: false,
-    document: { ir: new TextEncoder().encode('{"pages":[]}'), assets: [] },
-})
+function renderRequest(id: number) {
+    return {
+        protocol: WORKER_PROTOCOL,
+        type: 'render',
+        id,
+        detailed: false,
+        document: { ir: new TextEncoder().encode('{"pages":[]}'), assets: [] },
+    }
+}
 
 /** Serves a worker whose `init` fails as often as `failures` says. */
 function serve(failures = 0) {
@@ -53,8 +55,10 @@ function serve(failures = 0) {
         answers.push(event.data)
     })
     channel.port1.start()
-    const post = (message: unknown) => channel.port1.postMessage(message)
-    const settled = async (count: number) => {
+    function post(message: unknown) {
+        channel.port1.postMessage(message)
+    }
+    async function settled(count: number) {
         while (answers.length < count) {
             // eslint-disable-next-line no-await-in-loop -- waits for answers
             await new Promise((resolve) => setTimeout(resolve, 1))

@@ -23,9 +23,10 @@ function repeatStops(
     }).flat()
 }
 
-const mix = (a: Rgba, b: Rgba, share: number): Rgba => {
-    const channel = (index: 0 | 1 | 2 | 3) =>
-        a[index] + (b[index] - a[index]) * share
+function mix(a: Rgba, b: Rgba, share: number): Rgba {
+    function channel(index: 0 | 1 | 2 | 3) {
+        return a[index] + (b[index] - a[index]) * share
+    }
     return [channel(0), channel(1), channel(2), channel(3)]
 }
 
@@ -63,8 +64,12 @@ export function createGradient(
         const [x1, y1, x2, y2] = shape.line
         const first = isPad ? 0 : -PERIODS
         const periods = isPad ? 1 : 2 * PERIODS
-        const x = (t: number) => x1 + t * (x2 - x1)
-        const y = (t: number) => y1 + t * (y2 - y1)
+        function x(t: number) {
+            return x1 + t * (x2 - x1)
+        }
+        function y(t: number) {
+            return y1 + t * (y2 - y1)
+        }
         return addStops(
             context.createLinearGradient(
                 x(first),
@@ -79,8 +84,9 @@ export function createGradient(
     if (shape.kind === 'radial') {
         const { from, to } = shape
         const periods = isPad ? 1 : PERIODS
-        const at = (axis: 0 | 1 | 2) =>
-            from[axis] + periods * (to[axis] - from[axis])
+        function at(axis: 0 | 1 | 2) {
+            return from[axis] + periods * (to[axis] - from[axis])
+        }
         return addStops(
             context.createRadialGradient(
                 ...from,
@@ -96,7 +102,9 @@ export function createGradient(
     // shorter or longer sweep are placed on that turn.
     const [start, end] = shape.angles
     const sweep = end - start
-    const turn = (offset: number) => (start + offset * sweep) / 360
+    function turn(offset: number) {
+        return (start + offset * sweep) / 360
+    }
     const offsets = [0, 1].map((turns) =>
         sweep === 0 ? 0 : (turns * 360 - start) / sweep,
     )

@@ -16,8 +16,9 @@ export function pdfEngine(backend: Backend): Promise<Engine> {
 }
 
 /** The backend a request asks for: `?backend=wasm`, otherwise native. */
-export const requestedBackend = (value: unknown): Backend =>
-    value === 'wasm' ? 'wasm' : 'native'
+export function requestedBackend(value: unknown): Backend {
+    return value === 'wasm' ? 'wasm' : 'native'
+}
 
 /** Response headers for a rendered PDF; the consumer check reads them. */
 export function pdfHeaders(

@@ -2,8 +2,11 @@ import { describe, expect, test } from 'bun:test'
 import { sampleImages } from '../../lib/catalog.ts'
 import { encodeJpeg } from '../../lib/jpeg.ts'
 
-const marker = (bytes: Uint8Array, code: number): number =>
-    bytes.findIndex((byte, index) => byte === 0xff && bytes[index + 1] === code)
+function marker(bytes: Uint8Array, code: number): number {
+    return bytes.findIndex(
+        (byte, index) => byte === 0xff && bytes[index + 1] === code,
+    )
+}
 
 describe('encodeJpeg', () => {
     test('writes a baseline JFIF file with the frame size', () => {

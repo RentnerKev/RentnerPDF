@@ -74,22 +74,24 @@ const pageFields = {
     Marker: (props) => marker(props as MarkerProps),
 } satisfies Record<string, (props: PdfElement['props']) => Placeholder>
 
-const ignore = (): void => undefined
+function ignore(): void {
+    return undefined
+}
 const evaluationCheckpoint = Promise.resolve()
 
-const abandon = (parts: readonly Items[] | undefined): void => {
+function abandon(parts: readonly Items[] | undefined): void {
     for (const part of parts ?? []) {
         if (part instanceof Promise) void part.catch(ignore)
     }
 }
 
-const settleParts = (parts: Items[], tail: Item[]): Promise<Item[]> => {
+function settleParts(parts: Items[], tail: Item[]): Promise<Item[]> {
     parts.push(tail)
     // eslint-disable-next-line @typescript-eslint/await-thenable -- synchronous parts keep their place in document order
     return Promise.all(parts).then((settled) => settled.flat())
 }
 
-const componentName = (type: unknown): string => {
+function componentName(type: unknown): string {
     const name = hostName(type)
     if (name !== undefined) return name
     if (typeof type !== 'function') return 'Anonymous'
@@ -99,10 +101,13 @@ const componentName = (type: unknown): string => {
     return type.name === '' ? 'Anonymous' : type.name
 }
 
-const quote = (value: string): string =>
-    JSON.stringify(value.length > 40 ? `${value.slice(0, 37)}...` : value)
+function quote(value: string): string {
+    return JSON.stringify(
+        value.length > 40 ? `${value.slice(0, 37)}...` : value,
+    )
+}
 
-const describe = (value: unknown): string => {
+function describe(value: unknown): string {
     if (isElement(value)) return `<${componentName(value.type)}>`
     if (typeof value === 'function') return `function ${componentName(value)}`
     if (typeof value === 'object' && value !== null) {
@@ -111,41 +116,45 @@ const describe = (value: unknown): string => {
     return String(value)
 }
 
-const describeItem = (item: Item): string =>
-    item.kind === 'text'
+function describeItem(item: Item): string {
+    return item.kind === 'text'
         ? `text ${quote(item.value)}`
         : `<${componentName(item.element.type)}>`
+}
 
-const isBlank = (value: string): boolean => {
+function isBlank(value: string): boolean {
     if (value.length === 0) return true
     const first = value.charCodeAt(0)
     return !(first > 32 && first < 128) && /^\s*$/.test(value)
 }
 
 /** Whether an item is content: anything but blank JSX text. */
-const isContent = (item: Item): boolean =>
-    item.kind !== 'text' || !isBlank(item.value)
+function isContent(item: Item): boolean {
+    return item.kind !== 'text' || !isBlank(item.value)
+}
 
-const invalid = (
+function invalid(
     message: string,
     source: SourceLocation | undefined,
-): RentnerPdfError =>
-    new RentnerPdfError(
+): RentnerPdfError {
+    return new RentnerPdfError(
         'INVALID_DOCUMENT',
         message,
         undefined,
         source === undefined ? undefined : { source },
     )
+}
 
 /** Whether `error` is the `ABORTED` error of a cancelled evaluation. */
-const isAborted = (error: unknown): boolean =>
-    error instanceof RentnerPdfError && error.code === 'ABORTED'
+function isAborted(error: unknown): boolean {
+    return error instanceof RentnerPdfError && error.code === 'ABORTED'
+}
 
 /**
  * Appends the element to the error's component stack, innermost first.
  * `ABORTED` errors stay unchanged: they can be the caller's abort reason.
  */
-const withFrame = (error: unknown, element: PdfElement): unknown => {
+function withFrame(error: unknown, element: PdfElement): unknown {
     if (typeof error !== 'object' || error === null || isAborted(error)) {
         return error
     }
@@ -163,38 +172,42 @@ const withFrame = (error: unknown, element: PdfElement): unknown => {
     return error
 }
 
-const withFrameAsync = <T>(
+function withFrameAsync<T>(
     promise: Promise<T>,
     element: PdfElement,
-): Promise<T> =>
-    promise.catch((error: unknown) => {
+): Promise<T> {
+    return promise.catch((error: unknown) => {
         throw withFrame(error, element)
     })
+}
 
-const childrenOf = (element: PdfElement): unknown =>
-    (element.props as { children?: unknown }).children
+function childrenOf(element: PdfElement): unknown {
+    return (element.props as { children?: unknown }).children
+}
 
-const isList = (value: unknown): value is readonly unknown[] =>
-    Array.isArray(value)
+function isList(value: unknown): value is readonly unknown[] {
+    return Array.isArray(value)
+}
 
 const noItems: Item[] = []
 const emptyNodes: readonly NodeInput[] = []
 
-const isEmpty = (value: unknown): boolean =>
-    value === null || value === undefined || typeof value === 'boolean'
+function isEmpty(value: unknown): boolean {
+    return value === null || value === undefined || typeof value === 'boolean'
+}
 
-const recordSource = (
+function recordSource(
     element: PdfElement,
     value: object,
     evaluation: Evaluation,
-): void => {
+): void {
     if (hasSource(element)) {
         evaluation.elements ??= new WeakMap()
         evaluation.elements.set(value, element)
     }
 }
 
-const singleItem = (item: Item, out?: Item[]): Item[] => {
+function singleItem(item: Item, out?: Item[]): Item[] {
     if (out === undefined) return [item]
     out.push(item)
     return noItems
@@ -355,14 +368,15 @@ function evaluateElement(
     }
 }
 
-const leafText = (value: unknown): string | undefined =>
-    isEmpty(value)
+function leafText(value: unknown): string | undefined {
+    return isEmpty(value)
         ? ''
         : typeof value === 'string'
           ? value
           : typeof value === 'number' || typeof value === 'bigint'
             ? String(value)
             : undefined
+}
 
 function buildHost(
     name: HostName,
@@ -491,11 +505,11 @@ function evaluateCustomCells(
 }
 
 /** A custom cell from its evaluated items: one `Cell`, or none. */
-const customCellOf = (
+function customCellOf(
     items: readonly Item[],
     column: number,
     parent: PdfElement,
-): TableCellInput => {
+): TableCellInput {
     const content = items.filter(isContent)
     const [first] = content
     if (first === undefined) return undefined
@@ -508,11 +522,11 @@ const customCellOf = (
 }
 
 /** A data table's attributes with every `cell` giving its evaluated cell. */
-const withCustomCells = (
+function withCustomCells(
     attributes: DataTableAttributes<object, unknown>,
     cells: CustomCellItems | undefined,
     parent: PdfElement,
-): DataTableAttributes<object> => {
+): DataTableAttributes<object> {
     if (cells === undefined) return attributes as DataTableAttributes<object>
     const input = attributes.columns as readonly UntypedTableColumn<unknown>[]
     const columns: UntypedTableColumn[] = []
@@ -538,10 +552,10 @@ function evaluateRegions(
     evaluation: Evaluation,
 ): RegionItems | Promise<RegionItems> {
     const pending: Promise<void>[] = []
-    const evaluateProp = (
+    function evaluateProp(
         value: unknown,
         store: (items: Item[]) => void,
-    ): void => {
+    ): void {
         let items: Items
         try {
             items = evaluateNode(value, scope, evaluation)
@@ -593,21 +607,21 @@ function evaluateRegions(
  * A header or footer node from evaluated items: one node as it is, several
  * in a view; `undefined` without nodes.
  */
-const regionNode = (
+function regionNode(
     items: readonly Item[],
     parent: PdfElement,
-): NodeInput | undefined => {
+): NodeInput | undefined {
     const nodes = collectChildren('node', items, parent)
     if (nodes.length <= 1) return nodes[0]
     return view({}, nodes)
 }
 
 /** The page's header, footer and variants from their evaluated items. */
-const pageRegions = (
+function pageRegions(
     props: PageAttributes,
     regions: RegionItems | undefined,
     parent: PdfElement,
-): Parameters<typeof page>[0] => {
+): Parameters<typeof page>[0] {
     if (regions === undefined) return props
     const attributes: Record<string, unknown> = { ...props }
     attributes.header =
@@ -761,7 +775,7 @@ function build(
     return { kind, value, element } as Item
 }
 
-const misplaced = (item: Item, parent: PdfElement): RentnerPdfError => {
+function misplaced(item: Item, parent: PdfElement): RentnerPdfError {
     const parentName = componentName(parent.type)
     if (item.kind === 'text') {
         return invalid(
@@ -835,10 +849,10 @@ function collectChildren<Kind extends ChildKind>(
  * A cell's content: content nodes, or strings, numbers and placeholders
  * joined into one text node (blank text alone is no content).
  */
-const cellContentOf = (
+function cellContentOf(
     items: readonly Item[],
     parent: PdfElement,
-): readonly NodeInput[] | TextInput => {
+): readonly NodeInput[] | TextInput {
     let hasContent = false
     for (const item of items) {
         if (!isContent(item)) continue
@@ -851,7 +865,7 @@ const cellContentOf = (
 }
 
 /** `Image`, `Svg`, `Anchor` and `PageBreak` render no children; blank text is ignored. */
-const noChildren = (items: readonly Item[], parent: PdfElement): void => {
+function noChildren(items: readonly Item[], parent: PdfElement): void {
     for (const child of items) {
         if (!isContent(child)) continue
         throw invalid(
@@ -862,7 +876,7 @@ const noChildren = (items: readonly Item[], parent: PdfElement): void => {
     }
 }
 
-const textOf = (items: readonly Item[], parent: PdfElement): TextInput => {
+function textOf(items: readonly Item[], parent: PdfElement): TextInput {
     const parts: TextPart[] = []
     for (const item of items) {
         if (item.kind === 'text' || item.kind === 'text-part') {
@@ -880,11 +894,11 @@ const textOf = (items: readonly Item[], parent: PdfElement): TextInput => {
 const pathSegment = /[^.[\]]+/g
 
 /** Finds the JSX source of the deepest element along an IR path. */
-const locate = (
+function locate(
     root: DocumentInput,
     path: string,
     elements: WeakMap<object, PdfElement>,
-): SourceLocation | undefined => {
+): SourceLocation | undefined {
     let current: unknown = root
     let found = elements.get(root)
     for (const [segment] of path.matchAll(pathSegment)) {
@@ -897,7 +911,7 @@ const locate = (
     return found === undefined ? undefined : sourceOf(found)
 }
 
-const finish = (items: readonly Item[], evaluation: Evaluation): Evaluated => {
+function finish(items: readonly Item[], evaluation: Evaluation): Evaluated {
     const rendered = items.filter(isContent)
     const [root] = rendered
     if (rendered.length !== 1 || root?.kind !== 'document') {
@@ -927,11 +941,13 @@ const finish = (items: readonly Item[], evaluation: Evaluation): Evaluated => {
  * The scope that tells documents with `eInvoice` how to check their XML.
  * Callers of `evaluate()` pass it, so that only their bundles contain it.
  */
-export const invoiceScope = (check: InvoiceXmlCheck): Scope => ({
-    context: InvoiceCheckContext as Scope['context'],
-    value: check,
-    parent: null,
-})
+export function invoiceScope(check: InvoiceXmlCheck): Scope {
+    return {
+        context: InvoiceCheckContext as Scope['context'],
+        value: check,
+        parent: null,
+    }
+}
 
 /**
  * Evaluates an element tree; components may be `async`. When `signal`

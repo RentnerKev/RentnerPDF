@@ -17,11 +17,11 @@ import { runJobPoint } from './job-point.ts'
 import { childScripts, outDir } from './paths.ts'
 
 /** S9: every concurrency level in a fresh process; its first PDF passes the gate. */
-export const measureConcurrency = async (
+export async function measureConcurrency(
     library: LibraryId,
     runtime: Runtime,
     args: RunArgs,
-): Promise<RunRecord> => {
+): Promise<RunRecord> {
     const base = { library, scenario: concurrencyScenario.id, runtime }
     const plan = args.quick
         ? concurrencyScenario.quick

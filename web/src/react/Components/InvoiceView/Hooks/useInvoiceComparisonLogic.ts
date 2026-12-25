@@ -16,8 +16,9 @@ const reading: InvoiceComparisonState = { status: 'reading' }
 
 /** How many values have each status, such as `1 different, 9 matching`. */
 function summaryOf(text: ViewerText, { fields }: InvoiceComparison): string {
-    const count = (status: InvoiceComparisonStatus) =>
-        fields.filter((field) => field.status === status).length
+    function count(status: InvoiceComparisonStatus) {
+        return fields.filter((field) => field.status === status).length
+    }
     const different = count('different')
     const unclear = count('unclear')
     const missing = count('missing')
@@ -89,7 +90,7 @@ export function useInvoiceComparisonLogic({
     useEffect(() => {
         const controller = new AbortController()
         const { signal } = controller
-        const compare = async () => {
+        async function compare() {
             try {
                 // The matching code comes while the pages are read.
                 const [pages, { comparePageRuns }] = await Promise.all([

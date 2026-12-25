@@ -49,7 +49,7 @@ interface RentnerPdfFactories {
     totalPages(attributes: object): Placeholder
 }
 
-const load = async (): Promise<RentnerPdfFactories> => {
+async function load(): Promise<RentnerPdfFactories> {
     const build = localBuild()
     if (!build) throw new Error(missingBuildMessage)
     process.env.RENTNERPDF_NATIVE_LIBRARY_PATH ??= build.native
@@ -58,17 +58,17 @@ const load = async (): Promise<RentnerPdfFactories> => {
     )) as RentnerPdfFactories
 }
 
-const list = (children: Children<FactoryNode> | undefined): FactoryNode[] =>
-    children === undefined
+function list(children: Children<FactoryNode> | undefined): FactoryNode[] {
+    return children === undefined
         ? []
         : Array.isArray(children)
           ? (children as FactoryNode[])
           : [children as FactoryNode]
+}
 
 /** `h` for the factories: one factory call per component. */
-const factoryBuild =
-    (pdf: RentnerPdfFactories): Build<FactoryNode> =>
-    (name, { children, ...attributes }) => {
+function factoryBuild(pdf: RentnerPdfFactories): Build<FactoryNode> {
+    return (name, { children, ...attributes }) => {
         switch (name) {
             case 'Document':
                 return pdf.document(attributes, list(children) as PageInput[])
@@ -102,6 +102,7 @@ const factoryBuild =
                 return pdf.totalPages(attributes)
         }
     }
+}
 
 export const rentnerPdfFactoriesAdapter: Adapter = {
     setup: async (assets) => {
@@ -111,7 +112,7 @@ export const rentnerPdfFactoriesAdapter: Adapter = {
             defaultFont: false,
         })
         const h = factoryBuild(pdf)
-        const build = (scenario: Scenario): DocumentInput => {
+        function build(scenario: Scenario): DocumentInput {
             switch (scenario.kind) {
                 case 'invoice':
                     return invoiceDocument(

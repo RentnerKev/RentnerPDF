@@ -25,8 +25,9 @@ interface Focusable {
 }
 
 /** A click on a button must not end the selection of the text. */
-const keepSelection = (event: { preventDefault(): void }) =>
+function keepSelection(event: { preventDefault(): void }) {
     event.preventDefault()
+}
 
 const AnnotationItem = memo(function AnnotationItem({
     part,

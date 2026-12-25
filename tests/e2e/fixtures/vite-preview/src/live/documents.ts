@@ -24,12 +24,12 @@ export interface LiveDraft {
 }
 
 /** An editable invoice whose parts name the fields they come from. */
-export const liveInvoice = ({
+export function liveInvoice({
     customer,
     note,
     items,
-}: LiveDraft): DocumentInput =>
-    document({ title: 'Invoice', lang: 'en' }, [
+}: LiveDraft): DocumentInput {
+    return document({ title: 'Invoice', lang: 'en' }, [
         page(
             {
                 size: 'A4',
@@ -71,6 +71,7 @@ export const liveInvoice = ({
             ],
         ),
     ])
+}
 
 const chart = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
 <defs><linearGradient id="a"><stop stop-color="#0ea5e9"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
@@ -83,87 +84,104 @@ const chart = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
 const paragraph =
     'The preview shows ligatures such as office and fluffy, kerning such as AVATAR, accents such as déjà vu and Größe, and it breaks lines like the PDF. '
 
-const decorated = () => [
-    text({ className: 'text-3xl font-bold text-blue-800' }, 'Shapes and text'),
-    text({ className: 'mt-2 text-sm text-justify' }, paragraph.repeat(4)),
-    view({ className: 'mt-4 flex flex-row gap-4' }, [
-        view({
-            className:
-                'h-[25mm] w-[40mm] rounded-xl border-2 border-dashed border-red-600 bg-yellow-200',
-        }),
-        view({
-            className:
-                'h-[25mm] w-[40mm] rounded-full border-8 border-sky-600 bg-emerald-300',
-        }),
-        view({
-            className:
-                'h-[25mm] w-[40mm] border-y-4 border-double border-purple-700 bg-purple-300 opacity-60',
-        }),
-    ]),
-    text({ className: 'mt-4 text-lg italic underline decoration-red-500' }, [
-        'Plain, ',
-        { t: 'span', className: 'font-bold text-emerald-700', text: 'bold' },
-        ' and ',
-        { t: 'span', className: 'line-through', text: 'removed' },
-    ]),
-    view(
-        {
-            className:
-                'mt-4 h-[12mm] w-[60mm] overflow-hidden rounded-lg bg-gray-200',
-        },
-        [text({ className: 'text-4xl' }, 'Clipped by its box')],
-    ),
-]
-
-/** Boxes, text and images that fade as a whole, some inside of others. */
-const faded = (photo: Uint8Array) => [
-    view({ className: 'bg-amber-200 p-4 opacity-50' }, [
-        view({ className: 'h-[20mm] w-[60mm] rounded-xl bg-blue-700' }),
+function decorated() {
+    return [
+        text(
+            { className: 'text-3xl font-bold text-blue-800' },
+            'Shapes and text',
+        ),
+        text({ className: 'mt-2 text-sm text-justify' }, paragraph.repeat(4)),
+        view({ className: 'mt-4 flex flex-row gap-4' }, [
+            view({
+                className:
+                    'h-[25mm] w-[40mm] rounded-xl border-2 border-dashed border-red-600 bg-yellow-200',
+            }),
+            view({
+                className:
+                    'h-[25mm] w-[40mm] rounded-full border-8 border-sky-600 bg-emerald-300',
+            }),
+            view({
+                className:
+                    'h-[25mm] w-[40mm] border-y-4 border-double border-purple-700 bg-purple-300 opacity-60',
+            }),
+        ]),
+        text(
+            { className: 'mt-4 text-lg italic underline decoration-red-500' },
+            [
+                'Plain, ',
+                {
+                    t: 'span',
+                    className: 'font-bold text-emerald-700',
+                    text: 'bold',
+                },
+                ' and ',
+                { t: 'span', className: 'line-through', text: 'removed' },
+            ],
+        ),
         view(
             {
                 className:
-                    'mt-[-10mm] ml-[20mm] w-[60mm] bg-rose-500 p-2 opacity-60',
+                    'mt-4 h-[12mm] w-[60mm] overflow-hidden rounded-lg bg-gray-200',
             },
-            [text({ className: 'text-xl text-white' }, 'Inside')],
+            [text({ className: 'text-4xl' }, 'Clipped by its box')],
         ),
-    ]),
-    text({ className: 'mt-4 text-lg' }, [
-        'Dark and ',
-        {
-            t: 'span',
-            className: 'bg-yellow-300 underline opacity-40',
-            text: 'faded',
-        },
-        ' text',
-    ]),
-    image({
-        src: photo,
-        alt: 'Photo',
-        className: 'mt-4 h-[40mm] w-[60mm] rounded-lg object-cover opacity-30',
-    }),
-    text({ className: 'opacity-0' }, 'Invisible'),
-]
+    ]
+}
+
+/** Boxes, text and images that fade as a whole, some inside of others. */
+function faded(photo: Uint8Array) {
+    return [
+        view({ className: 'bg-amber-200 p-4 opacity-50' }, [
+            view({ className: 'h-[20mm] w-[60mm] rounded-xl bg-blue-700' }),
+            view(
+                {
+                    className:
+                        'mt-[-10mm] ml-[20mm] w-[60mm] bg-rose-500 p-2 opacity-60',
+                },
+                [text({ className: 'text-xl text-white' }, 'Inside')],
+            ),
+        ]),
+        text({ className: 'mt-4 text-lg' }, [
+            'Dark and ',
+            {
+                t: 'span',
+                className: 'bg-yellow-300 underline opacity-40',
+                text: 'faded',
+            },
+            ' text',
+        ]),
+        image({
+            src: photo,
+            alt: 'Photo',
+            className:
+                'mt-4 h-[40mm] w-[60mm] rounded-lg object-cover opacity-30',
+        }),
+        text({ className: 'opacity-0' }, 'Invisible'),
+    ]
+}
 
 /** Gradients behind boxes and text, one of them inside of a faded box. */
-const gradients = () => [
-    ...[
-        'bg-linear-to-br from-sky-400 via-white to-indigo-700',
-        'rounded-full bg-radial-[at_25%_30%] from-yellow-200 to-red-700',
-        'border-8 border-black/30 bg-conic-45/longer from-red-600 to-red-600',
-        'bg-lime-200 bg-conic from-blue-700 to-transparent',
-        'bg-linear-[90deg,#f00_25%,#0a0_25%,#0a0_75%,#00f_75%] opacity-50',
-    ].map((className) =>
-        view({ className: `mb-4 h-[25mm] w-[90mm] ${className}` }),
-    ),
-    text({ className: 'text-2xl' }, [
-        'Plain and ',
-        {
-            t: 'span',
-            className: 'bg-linear-to-r from-amber-200 to-rose-400',
-            text: 'marked words that go on in the next line of the paragraph',
-        },
-    ]),
-]
+function gradients() {
+    return [
+        ...[
+            'bg-linear-to-br from-sky-400 via-white to-indigo-700',
+            'rounded-full bg-radial-[at_25%_30%] from-yellow-200 to-red-700',
+            'border-8 border-black/30 bg-conic-45/longer from-red-600 to-red-600',
+            'bg-lime-200 bg-conic from-blue-700 to-transparent',
+            'bg-linear-[90deg,#f00_25%,#0a0_25%,#0a0_75%,#00f_75%] opacity-50',
+        ].map((className) =>
+            view({ className: `mb-4 h-[25mm] w-[90mm] ${className}` }),
+        ),
+        text({ className: 'text-2xl' }, [
+            'Plain and ',
+            {
+                t: 'span',
+                className: 'bg-linear-to-r from-amber-200 to-rose-400',
+                text: 'marked words that go on in the next line of the paragraph',
+            },
+        ]),
+    ]
+}
 
 /** The documents that the preview and the PDF show side by side. */
 export const comparisons: Readonly<
@@ -198,9 +216,9 @@ export const comparisons: Readonly<
                 text({ className: 'text-4xl' }, '😀 ❤️ 🚀'),
             ]),
         ]),
-    letterhead: ({ letterhead }) =>
+    letterhead: ({ letterhead: src }) =>
         document({ lang: 'en' }, [
-            page({ letterhead: { src: letterhead }, className: 'p-[40mm]' }, [
+            page({ letterhead: { src }, className: 'p-[40mm]' }, [
                 text({ className: 'text-xl' }, 'Text on a letterhead'),
             ]),
         ]),
@@ -237,8 +255,8 @@ export interface ComparisonFiles {
 }
 
 /** A letterhead with a gradient, a transparent shape and text. */
-export const letterhead = (): DocumentInput =>
-    document({ lang: 'en' }, [
+export function letterhead(): DocumentInput {
+    return document({ lang: 'en' }, [
         page({ className: 'p-[10mm]' }, [
             svg({ src: chart, alt: 'Logo', className: 'w-[60mm]' }),
             view({
@@ -248,3 +266,4 @@ export const letterhead = (): DocumentInput =>
             text({ className: 'mt-2 text-xs text-gray-500' }, 'Example Ltd'),
         ]),
     ])
+}

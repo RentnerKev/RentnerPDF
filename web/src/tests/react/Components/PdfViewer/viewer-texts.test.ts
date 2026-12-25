@@ -34,8 +34,9 @@ async function readComments(): Promise<ReadonlyMap<string, string>> {
 }
 
 /** The English text in a comment, with `{}` for each value. */
-const englishOf = (comment: string) =>
-    comment.split(';', 1)[0]!.replaceAll(/\{\w+\}/g, '{}')
+function englishOf(comment: string) {
+    return comment.split(';', 1)[0]!.replaceAll(/\{\w+\}/g, '{}')
+}
 
 /** Texts that the code puts together for one and for many. */
 const counted = new Set([
@@ -82,13 +83,20 @@ const keys =
     /^(?:(?:(?:Alt|Control|Meta|Shift)\+)?(?:\w|F3|Delete|Enter|Escape|Home|End|Tab|Arrow\w+|Page(?:Up|Down))(?: |$))+$/
 
 /** Whether a string of the code reads like a text for people. */
-const readsLikeText = (text: string) =>
-    (/(?:^|[^\w-])[A-Z][a-z]+/.test(text) ||
-        /^\W*[a-z]+(?: [a-z{}]+)+[.…]?$/.test(text)) &&
-    !/^\.{1,2}\//.test(text)
+function readsLikeText(text: string) {
+    return (
+        (/(?:^|[^\w-])[A-Z][a-z]+/.test(text) ||
+            /^\W*[a-z]+(?: [a-z{}]+)+[.…]?$/.test(text)) &&
+        !/^\.{1,2}\//.test(text)
+    )
+}
 
-const codes = (names: object) => Object.keys(names).toSorted()
-const numbers = (text: string) => text.match(/\d+(?:\.\d+)*/g)
+function codes(names: object) {
+    return Object.keys(names).toSorted()
+}
+function numbers(text: string) {
+    return text.match(/\d+(?:\.\d+)*/g)
+}
 
 describe('the German texts', () => {
     test('cover every text of the viewer', async () => {
@@ -120,10 +128,11 @@ describe('the German texts', () => {
 })
 
 /** What reads like a text in the code of a component. */
-const textsIn = (code: string) =>
-    sourceTexts('Example.tsx', code)
+function textsIn(code: string) {
+    return sourceTexts('Example.tsx', code)
         .map(({ text }) => text)
         .filter(readsLikeText)
+}
 
 describe('the English texts', () => {
     test('are the ones in the comments of the types', async () => {

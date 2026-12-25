@@ -24,11 +24,11 @@ export function usePreviewLogic() {
 
     const document = broken ? brokenDocument() : invoiceDocument(draft)
 
-    const changeCustomer = (event: ChangeEvent<HTMLInputElement>): void => {
+    function changeCustomer(event: ChangeEvent<HTMLInputElement>): void {
         const customer = event.target.value
         setDraft((current) => ({ ...current, customer }))
     }
-    const changeItems = (event: ChangeEvent<HTMLInputElement>): void => {
+    function changeItems(event: ChangeEvent<HTMLInputElement>): void {
         const items = Math.max(1, Number(event.target.value) || 1)
         setDraft((current) => ({ ...current, items }))
     }

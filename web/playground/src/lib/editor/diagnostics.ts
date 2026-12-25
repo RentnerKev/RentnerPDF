@@ -23,11 +23,12 @@ export function locationRange(
 }
 
 /** The playground's problems as CodeMirror lint diagnostics. */
-export const toDiagnostics = (
+export function toDiagnostics(
     doc: Text,
     diagnostics: readonly EditorDiagnostic[],
-): Diagnostic[] =>
-    diagnostics.flatMap(({ severity, message, ...location }) => {
+): Diagnostic[] {
+    return diagnostics.flatMap(({ severity, message, ...location }) => {
         const range = locationRange(doc, location)
         return range === undefined ? [] : [{ ...range, severity, message }]
     })
+}

@@ -51,26 +51,31 @@ export function prepareEngineOptions(
 }
 
 /** `Engine.themeWarnings`: the collected warnings, then the backend's. */
-export const engineThemeWarnings = (
+export function engineThemeWarnings(
     collected: readonly RenderWarning[],
     backend: readonly BackendWarning[],
-): readonly RenderWarning[] =>
-    Object.freeze([
+): readonly RenderWarning[] {
+    return Object.freeze([
         ...collected,
         ...backend.map((warning) => toWarning(warning, undefined)),
     ])
+}
 
 /**
  * Evaluates an element to the IR, until `signal` aborts; IR documents pass
  * through. The element is in `scope` from its start (see `evaluate`).
  */
-export const prepareInput = async (
+export async function prepareInput(
     input: RenderInput,
     signal?: AbortSignal,
     scope?: Scope,
-): Promise<Evaluated> =>
-    isElement(input) ? evaluate(input, signal, scope) : { document: input }
+): Promise<Evaluated> {
+    return isElement(input)
+        ? evaluate(input, signal, scope)
+        : { document: input }
+}
 
 /** Like {@link prepareInput}, for synchronous component trees. */
-export const prepareInputSync = (input: RenderInput): Evaluated =>
-    isElement(input) ? evaluateSync(input) : { document: input }
+export function prepareInputSync(input: RenderInput): Evaluated {
+    return isElement(input) ? evaluateSync(input) : { document: input }
+}

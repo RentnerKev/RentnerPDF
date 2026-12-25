@@ -243,10 +243,11 @@ export function checkBuild(dist: string): void {
         throw new Error(`The build lacks ${engineFiles.join(', ')}`)
     // The viewer page uses the package defaults, while the worker API checks
     // also exercise the explicit assetBaseUrl in rentnerpdf/ above.
-    const bundled = (module: string) =>
-        files.find((name) =>
+    function bundled(module: string) {
+        return files.find((name) =>
             new RegExp(`^${module}-[\\w-]+\\.wasm$`).test(name),
         )
+    }
     const viewerWasm = [
         ...Object.keys(viewerWasmBudgets),
         'rentnerpdf_viewer_layout',

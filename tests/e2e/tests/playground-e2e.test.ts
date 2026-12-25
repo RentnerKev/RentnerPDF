@@ -28,8 +28,11 @@ afterAll(async () => {
     if (work !== undefined) rmSync(work, { recursive: true, force: true })
 })
 
-const get = (path: string): Promise<Response> =>
-    fetch(`http://127.0.0.1:${server.port}${path}`, { redirect: 'manual' })
+function get(path: string): Promise<Response> {
+    return fetch(`http://127.0.0.1:${server.port}${path}`, {
+        redirect: 'manual',
+    })
+}
 
 test('parses options with both browsers by default', () => {
     expect(parsePlaygroundOptions([])).toEqual({

@@ -22,8 +22,9 @@ const services = [
     ['Backup check and restore test', 12000],
 ] as const
 
-const wait = (ms: number): Promise<void> =>
-    new Promise((resolve) => setTimeout(resolve, ms))
+function wait(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms))
+}
 
 /** Loads an invoice like a database query would. */
 export async function loadInvoice(number: string): Promise<Invoice> {

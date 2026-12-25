@@ -17,7 +17,9 @@ import {
 // The usual `cn()` helper of React + Tailwind projects, extended with the
 // RentnerPDF print utilities.
 const merge = extendTailwindMerge<RentnerPdfClassGroupId>(rentnerPdfMergeConfig)
-const cn = (...inputs: ClassValue[]): string => merge(clsx(inputs))
+function cn(...inputs: ClassValue[]): string {
+    return merge(clsx(inputs))
+}
 
 describe('merge fixture', () => {
     test('matches the installed tailwind-merge (otherwise run `bun run fixtures:tailwind`)', () => {

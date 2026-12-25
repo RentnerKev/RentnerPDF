@@ -42,7 +42,7 @@ export function useViewerLayout(
         const { signal } = controller
         let waiting: ViewerLayoutSource | undefined
         let isOpening = false
-        const open = async () => {
+        async function open() {
             isOpening = true
             // An edit does not interrupt the layout in progress, so the pages
             // keep up with continuous typing.

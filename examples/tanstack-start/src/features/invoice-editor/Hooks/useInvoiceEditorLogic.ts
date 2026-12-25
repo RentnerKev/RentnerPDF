@@ -16,31 +16,34 @@ export function useInvoiceEditorLogic(): InvoiceEditorLogicResult {
     const [draft, setDraft] = useState(sampleDraft)
     const form = useRef<HTMLFormElement>(null)
 
-    const handleChange = (change: Partial<InvoiceDraft>) =>
-        setDraft((current) => ({ ...current, ...change }))
+    function handleChange(change: Partial<InvoiceDraft>) {
+        return setDraft((current) => ({ ...current, ...change }))
+    }
 
-    const handleItemChange = (
+    function handleItemChange(
         index: number,
         change: Partial<InvoiceDraft['items'][number]>,
-    ) =>
-        setDraft((current) => ({
+    ) {
+        return setDraft((current) => ({
             ...current,
             items: current.items.map((item, position) =>
                 position === index ? { ...item, ...change } : item,
             ),
         }))
+    }
 
-    const handleAddItem = () =>
-        setDraft((current) => ({
+    function handleAddItem() {
+        return setDraft((current) => ({
             ...current,
             items: [
                 ...current.items,
                 { description: 'New item', quantity: 1, unitCents: 0 },
             ],
         }))
+    }
 
     // The ids of the document are the names of the form fields.
-    const handleElementClick = ({ id = '' }: PdfPreviewElement) => {
+    function handleElementClick({ id = '' }: PdfPreviewElement) {
         const field = form.current?.elements.namedItem(id)
         if (field instanceof HTMLInputElement) field.focus()
     }

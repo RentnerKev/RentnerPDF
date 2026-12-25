@@ -94,9 +94,9 @@ export function usePdfViewerPage({
         const surface = canvas.current as unknown as BrowserCanvas | null
         if (surface === null) return
         const controller = new AbortController()
-        const paint = async () => {
+        async function paint(target: BrowserCanvas) {
             try {
-                const ok = await paintCanvasFrame(document, surface, index, {
+                const ok = await paintCanvasFrame(document, target, index, {
                     signal: controller.signal,
                     scale: renderScale,
                     priority: 'visible',
@@ -121,8 +121,8 @@ export function usePdfViewerPage({
                 // A revision that fails leaves the last one on the screen.
                 const isRevision = session !== document
                 if (!isRevision) {
-                    surface.width = 0
-                    surface.height = 0
+                    target.width = 0
+                    target.height = 0
                 }
                 setFrame((last) =>
                     isRevision &&
@@ -139,7 +139,7 @@ export function usePdfViewerPage({
                 onError(error)
             }
         }
-        void paint()
+        void paint(surface)
         return () => controller.abort()
     }, [document, session, index, renderScale, onError])
 

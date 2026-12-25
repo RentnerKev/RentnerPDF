@@ -49,6 +49,35 @@ const browser = globalThis as unknown as {
     cancelAnimationFrame?(id: number): void
 }
 
+/** Reports the scroll position after a change in size, once a frame. */
+function observeSize(
+    el: ScrollViewport,
+    report: (scrollTop: number) => void,
+): () => void {
+    let raf: number | undefined
+    function onResize() {
+        if (!browser.requestAnimationFrame) {
+            report(el.scrollTop)
+            return
+        }
+        if (raf === undefined)
+            raf = browser.requestAnimationFrame(() => {
+                raf = undefined
+                report(el.scrollTop)
+            })
+    }
+    const observer = browser.ResizeObserver
+        ? new browser.ResizeObserver(onResize)
+        : undefined
+    observer?.observe(el)
+    browser.addEventListener?.('resize', onResize, { passive: true })
+    return () => {
+        if (raf !== undefined) browser.cancelAnimationFrame?.(raf)
+        observer?.disconnect()
+        browser.removeEventListener?.('resize', onResize)
+    }
+}
+
 const emptyLayout: ViewerLayout = { pages: [], width: 0, height: 0 }
 
 export function samePlacement(
@@ -102,16 +131,19 @@ export function useViewerViewport(
         return () => clearTimeout(id)
     }, [metrics.width, settledWidth, selectedScale])
 
-    const fit = (w: number) =>
-        selectedScale ??
-        fitViewerScale(
-            sizes?.[0],
-            w,
-            rotation,
-            pageMode === 'spread' ? sizes?.[1] : undefined,
-            metrics.ratio,
-            fitLimit,
+    function fit(w: number) {
+        return (
+            selectedScale ??
+            fitViewerScale(
+                sizes?.[0],
+                w,
+                rotation,
+                pageMode === 'spread' ? sizes?.[1] : undefined,
+                metrics.ratio,
+                fitLimit,
+            )
         )
+    }
     const scale = fit(metrics.width)
     const rasterScale = fit(settledWidth || metrics.width)
     const layout = useMemo(
@@ -246,28 +278,7 @@ export function useViewerViewport(
         const el = viewport.current as ScrollViewport | null
         if (!el) return
         syncScroll()
-        let raf: number | undefined
-        const onResize = () => {
-            if (!browser.requestAnimationFrame) {
-                syncScroll(el.scrollTop)
-                return
-            }
-            if (raf === undefined)
-                raf = browser.requestAnimationFrame(() => {
-                    raf = undefined
-                    syncScroll(el.scrollTop)
-                })
-        }
-        const observer = browser.ResizeObserver
-            ? new browser.ResizeObserver(onResize)
-            : undefined
-        observer?.observe(el)
-        browser.addEventListener?.('resize', onResize, { passive: true })
-        return () => {
-            if (raf !== undefined) browser.cancelAnimationFrame?.(raf)
-            observer?.disconnect()
-            browser.removeEventListener?.('resize', onResize)
-        }
+        return observeSize(el, syncScroll)
     }, [viewport, syncScroll])
 
     useLayoutEffect(() => {

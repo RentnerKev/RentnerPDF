@@ -6,12 +6,14 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 // e-invoices in the viewer. The Next.js example has the same pages and the
 // same tests.
 
-const region = (page: Page, name: string): Locator =>
-    page.getByRole('region', { name, exact: true })
+function region(page: Page, name: string): Locator {
+    return page.getByRole('region', { name, exact: true })
+}
 
 /** The text layer of a page. */
-const pageText = (viewer: Locator, index = 0): Locator =>
-    viewer.locator(`[data-page-number="${index + 1}"] [data-text-layer]`)
+function pageText(viewer: Locator, index = 0): Locator {
+    return viewer.locator(`[data-page-number="${index + 1}"] [data-text-layer]`)
+}
 
 // A failed hydration and errors of the preview reach the console.
 let errors: string[] = []
@@ -39,17 +41,19 @@ test('the viewer opens an existing PDF', async ({ page }) => {
 })
 
 /** The verdict of the validation in the invoice view. */
-const verdict = (data: Locator, title = 'Validation'): Locator =>
-    data
+function verdict(data: Locator, title = 'Validation'): Locator {
+    return data
         .locator('section')
         .filter({
             has: data.page().getByRole('heading', { level: 3, name: title }),
         })
         .getByRole('status')
+}
 
 /** A button of the invoice, in the footer beside its panel. */
-const invoiceButton = (data: Locator, name: string): Locator =>
-    data.locator('xpath=..').getByRole('button', { name, exact: true })
+function invoiceButton(data: Locator, name: string): Locator {
+    return data.locator('xpath=..').getByRole('button', { name, exact: true })
+}
 
 test('the viewer compares and validates the data of a Factur-X PDF', async ({
     page,
@@ -128,13 +132,14 @@ test('the preview route rejects a draft above its limits', async ({
     request,
 }) => {
     const item = { description: 'Service', quantity: 1, unitCents: 100 }
-    const send = (items: readonly object[]) =>
-        request.post('/api/invoice-preview', {
+    function send(items: readonly object[]) {
+        return request.post('/api/invoice-preview', {
             data: {
                 draft: { number: '1', customer: 'Example Ltd', items },
                 request: '',
             },
         })
+    }
     expect((await send([item])).status()).toBe(200)
     const tooMany = Array.from({ length: 201 }, () => item)
     expect((await send(tooMany)).status()).toBe(400)

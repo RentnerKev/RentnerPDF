@@ -41,7 +41,9 @@ export function parsePlaygroundOptions(
     return parseBrowserSelection(args)
 }
 
-const notFound = (): Response => new Response('Not found', { status: 404 })
+function notFound(): Response {
+    return new Response('Not found', { status: 404 })
+}
 
 /**
  * A plain file server for `dir`: its files with the types of their
@@ -77,10 +79,11 @@ export function serveStatic(dir: string, port: number): Server<undefined> {
 }
 
 /** Leaves installed packages and earlier results out of the fixture copy. */
-const fixtureFile = (source: string): boolean =>
-    !['node_modules', 'test-results', 'playwright-report'].includes(
+function fixtureFile(source: string): boolean {
+    return !['node_modules', 'test-results', 'playwright-report'].includes(
         basename(source),
     )
+}
 
 async function playgroundE2e(options: PlaygroundE2eOptions): Promise<void> {
     const work = mkdtempSync(join(tmpdir(), 'rentnerpdf-playground-e2e-'))

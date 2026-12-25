@@ -7,6 +7,7 @@ import type { XmlInvoiceReading } from '../invoice/Types/xml-invoice.types.ts'
 import type {
     XmlInvoiceEngine,
     XmlInvoiceJsonReader,
+    XmlInvoiceReadLimits,
 } from '../invoice/Types/xml-invoice-reader.types.ts'
 import type { XmlInvoiceValidation } from '../invoice/Types/xml-invoice-validation.types.ts'
 import {
@@ -36,12 +37,13 @@ async function loadReader(
     task: InvoiceTask = 'read',
 ): Promise<XmlInvoiceJsonReader> {
     // A reading asks the worker as before; only a validation says so.
-    const inWorker: XmlInvoiceJsonReader = (xml, limits) =>
-        read(
+    function inWorker(xml: Uint8Array | string, limits: XmlInvoiceReadLimits) {
+        return read(
             xml,
             limits,
             task === 'validate' ? { signal, validate: true } : { signal },
         )
+    }
     if (refused.has(wasm.href)) return inWorker
     try {
         const onPage = (await invoiceWasmEngine(wasm))[task]

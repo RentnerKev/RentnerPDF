@@ -89,8 +89,9 @@ export function invoicePageText(
 }
 
 /** Whether a page has any text, which a scanned page lacks. */
-export const hasPageText = ({ runs }: InvoicePageText): boolean =>
-    runs.some((run) => run.text.trim() !== '')
+export function hasPageText({ runs }: InvoicePageText): boolean {
+    return runs.some((run) => run.text.trim() !== '')
+}
 
 /** The run that holds a character of the source. */
 function runAt(starts: readonly number[], offset: number): number {

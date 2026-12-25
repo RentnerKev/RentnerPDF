@@ -5,13 +5,15 @@ import type {
     ProblemView,
 } from './Types/problems.types.ts'
 
-const defined = (lines: readonly (string | undefined)[]): string[] =>
-    lines.filter((line): line is string => line !== undefined)
+function defined(lines: readonly (string | undefined)[]): string[] {
+    return lines.filter((line): line is string => line !== undefined)
+}
 
-const located = (problem: Problem): Pick<ProblemView, 'location'> =>
-    problem.location === undefined
+function located(problem: Problem): Pick<ProblemView, 'location'> {
+    return problem.location === undefined
         ? {}
         : { location: labelLocation(problem.location) }
+}
 
 /** The label, tone, detail lines and location of a problem. */
 function describeProblem(problem: Problem): ProblemView {

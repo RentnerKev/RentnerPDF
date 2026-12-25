@@ -38,7 +38,7 @@ export function runCaptured(
             stdio: ['ignore', 'pipe', 'pipe'],
         })
         let output = ''
-        const collect = (chunk: Buffer, stream: NodeJS.WriteStream) => {
+        function collect(chunk: Buffer, stream: NodeJS.WriteStream) {
             output += chunk.toString()
             stream.write(chunk)
         }
@@ -66,8 +66,9 @@ export function freePort(): Promise<number> {
     })
 }
 
-const delay = (ms: number): Promise<void> =>
-    new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
+function delay(ms: number): Promise<void> {
+    return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
+}
 
 /** Waits until the server answers any request, or fails after `timeoutMs`. */
 export async function waitForServer(

@@ -87,17 +87,19 @@ export function fakeDocument(
     }
 }
 
-export const ready = (
+export function ready(
     document: PdfViewerDocument,
     session: object = document,
-): ViewerDocumentState => ({
-    status: 'ready',
-    document,
-    sizes: Array.from({ length: document.pageCount }, (_, index) =>
-        document.getPageSize(index),
-    ),
-    session,
-})
+): ViewerDocumentState {
+    return {
+        status: 'ready',
+        document,
+        sizes: Array.from({ length: document.pageCount }, (_, index) =>
+            document.getPageSize(index),
+        ),
+        session,
+    }
+}
 
 export interface Screen {
     readonly errors: readonly unknown[]
@@ -132,10 +134,12 @@ export async function withViewer(
     Viewer: React.ComponentType<ViewerShellProps> = ViewerShell,
 ): Promise<void> {
     const errors: unknown[] = []
-    const onError = (error: unknown) => void errors.push(error)
+    function onError(error: unknown) {
+        errors.push(error)
+    }
     await withReactRoot(async (root, container) => {
         let current = props
-        const update = async (changes: Partial<ViewerShellProps>) => {
+        async function update(changes: Partial<ViewerShellProps>) {
             current = { ...current, ...changes }
             await React.act(async () =>
                 root.render(
@@ -177,9 +181,10 @@ export async function pick(select: HostElement, option: string): Promise<void> {
     await fire(found, 'click', { detail: 1 })
 }
 
-export const byTag = (element: HostElement, tag: string) =>
-    element.findAll(({ tagName }) => tagName === tag)
-export const byText = (element: HostElement, text: string) => {
+export function byTag(element: HostElement, tag: string) {
+    return element.findAll(({ tagName }) => tagName === tag)
+}
+export function byText(element: HostElement, text: string) {
     const button = byTag(element, 'BUTTON').find(
         ({ textContent }) => textContent === text,
     )

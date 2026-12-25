@@ -46,8 +46,9 @@ export function useBundledWasm(binding: Promise<WasmBinding>): void {
     })
 }
 
-const environmentPath = (): string | undefined =>
-    globalThis.process?.env?.RENTNERPDF_WASM_PATH || undefined
+function environmentPath(): string | undefined {
+    return globalThis.process?.env?.RENTNERPDF_WASM_PATH || undefined
+}
 
 /**
  * The glue `pkg/` holds: under `assetBaseUrl`, or next to this module. The
@@ -55,17 +56,22 @@ const environmentPath = (): string | undefined =>
  * keeps bundlers from copying it into client output (browsers use
  * `assetBaseUrl` or a copy step instead).
  */
-const glueUrl = (assetBaseUrl?: string): string =>
-    assetBaseUrl === undefined
+function glueUrl(assetBaseUrl?: string): string {
+    return assetBaseUrl === undefined
         ? new URL(
               /* @vite-ignore */ './pkg/rentnerpdf_wasm.js',
               import.meta.url,
           ).href
         : assetUrl('wasm/pkg/rentnerpdf_wasm.js', assetBaseUrl).href
+}
 
 /** The module `pkg/` holds next to this one, with a literal URL like its glue. */
-const bundledModuleUrl = (): URL =>
-    new URL(/* @vite-ignore */ './pkg/rentnerpdf_wasm_bg.wasm', import.meta.url)
+function bundledModuleUrl(): URL {
+    return new URL(
+        /* @vite-ignore */ './pkg/rentnerpdf_wasm_bg.wasm',
+        import.meta.url,
+    )
+}
 
 /**
  * Where the module of loaded glue is when the glue cannot find it itself:
@@ -102,14 +108,15 @@ async function candidates(assetBaseUrl: string | undefined): Promise<string[]> {
 }
 
 /** Node.js and Bun read the module next to a `file:` glue from disk. */
-const readModule = (url: string): Promise<Uint8Array> =>
-    readFileUrl(
+function readModule(url: string): Promise<Uint8Array> {
+    return readFileUrl(
         url === glueUrl() ? bundledModuleUrl() : new URL(moduleFile, url),
         'WebAssembly',
     )
+}
 
 /** A `file:` URL given as the module, which fetch cannot load either. */
-const fileUrlOf = (module: WasmModuleSource): URL | undefined => {
+function fileUrlOf(module: WasmModuleSource): URL | undefined {
     if (module instanceof URL) {
         return module.protocol === 'file:' ? module : undefined
     }

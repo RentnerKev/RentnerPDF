@@ -11,7 +11,7 @@ import {
     packageExports,
 } from '../../../lib/editor/completions.ts'
 
-const stateOf = (doc: string): EditorState => {
+function stateOf(doc: string): EditorState {
     const state = EditorState.create({
         doc,
         extensions: [javascript({ typescript: true, jsx: true })],
@@ -20,7 +20,7 @@ const stateOf = (doc: string): EditorState => {
     return state
 }
 
-const applied = (doc: string, name: string): string => {
+function applied(doc: string, name: string): string {
     const state = stateOf(doc)
     const change = addImport(state, name)
     return change === undefined
@@ -29,7 +29,7 @@ const applied = (doc: string, name: string): string => {
 }
 
 /** Completions at the cursor, the one `|` in `doc`. */
-const complete = (doc: string, explicit = false) => {
+function complete(doc: string, explicit = false) {
     const pos = doc.indexOf('|')
     if (pos === -1 || doc.includes('|', pos + 1))
         throw new Error('Mark the cursor with exactly one |')
@@ -38,7 +38,7 @@ const complete = (doc: string, explicit = false) => {
 }
 
 /** Picks `name` at the `|` in `doc`; `|` marks the cursor afterwards. */
-const pick = (doc: string, name: string): string => {
+function pick(doc: string, name: string): string {
     const pos = doc.indexOf('|')
     const result = complete(doc)
     const option = result?.options.find(({ label }) => label === name)

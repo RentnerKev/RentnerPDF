@@ -2,37 +2,43 @@
 import { type DocumentInput, image } from '../../index.ts'
 
 /** A one-page document that says `label`. */
-export const labelDocument = (label: string): DocumentInput => ({
-    pages: [{ children: [{ t: 'text', text: label }] }],
-})
+export function labelDocument(label: string): DocumentInput {
+    return {
+        pages: [{ children: [{ t: 'text', text: label }] }],
+    }
+}
 
 /**
  * A long document like a statement: `paragraphs` paragraphs (about 45 per
  * A4 page) with positions, a repeated label and longer notes.
  */
-export const longDocument = (paragraphs: number): DocumentInput => ({
-    pages: [
-        {
-            size: 'A4',
-            className: 'p-12',
-            children: Array.from({ length: paragraphs }, (_, index) => ({
-                t: 'text' as const,
-                className: 'text-sm',
-                text:
-                    index % 10 === 4
-                        ? 'Subtotal carried forward'
-                        : index % 10 === 9
-                          ? `Note ${index}: the delivery was checked on arrival; the goods were complete and undamaged.`
-                          : `Position ${index % 40}: ${(index % 7) + 1} × article ${index % 13} à ${(index % 90) + 10},${String(index % 100).padStart(2, '0')} €`,
-            })),
-        },
-    ],
-})
+export function longDocument(paragraphs: number): DocumentInput {
+    return {
+        pages: [
+            {
+                size: 'A4',
+                className: 'p-12',
+                children: Array.from({ length: paragraphs }, (_, index) => ({
+                    t: 'text' as const,
+                    className: 'text-sm',
+                    text:
+                        index % 10 === 4
+                            ? 'Subtotal carried forward'
+                            : index % 10 === 9
+                              ? `Note ${index}: the delivery was checked on arrival; the goods were complete and undamaged.`
+                              : `Position ${index % 40}: ${(index % 7) + 1} × article ${index % 13} à ${(index % 90) + 10},${String(index % 100).padStart(2, '0')} €`,
+                })),
+            },
+        ],
+    }
+}
 
 /** A document the engine refuses: its image bytes are no image. */
-export const brokenDocument = (): DocumentInput => ({
-    pages: [{ children: [image({ src: new Uint8Array([0, 1, 2, 3]) })] }],
-})
+export function brokenDocument(): DocumentInput {
+    return {
+        pages: [{ children: [image({ src: new Uint8Array([0, 1, 2, 3]) })] }],
+    }
+}
 
 /** Polls `condition` every few milliseconds until it holds or `ms` pass. */
 export async function eventually(

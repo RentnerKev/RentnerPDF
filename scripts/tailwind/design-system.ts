@@ -28,10 +28,10 @@ export const embeddedThemePath = resolve(
 /** The editor entry of a project without a web frontend. */
 const editorEntryCss = `@import 'tailwindcss';\n@import '${tailwindCssPath.replaceAll('\\', '/')}';\n`
 
-const loadStylesheet = async (
+async function loadStylesheet(
     id: string,
     base: string,
-): Promise<LoadedStylesheet> => {
+): Promise<LoadedStylesheet> {
     const target = id === 'tailwindcss' ? 'tailwindcss/index.css' : id
     const path =
         target.startsWith('.') || /^(?:[a-zA-Z]:)?\//.test(target)
@@ -43,18 +43,20 @@ const loadStylesheet = async (
 const load = __unstable__loadDesignSystem as unknown as LoadDesignSystem
 
 /** Loads the design system Tailwind CSS IntelliSense would see for `css`. */
-export const loadDesignSystem = (
+export function loadDesignSystem(
     css = editorEntryCss,
     base = root,
-): Promise<DesignSystem> => load(css, { base, loadStylesheet })
+): Promise<DesignSystem> {
+    return load(css, { base, loadStylesheet })
+}
 
 /**
  * Every class IntelliSense suggests, sorted and without duplicates; from
  * `designSystem` or the default editor entry's.
  */
-export const tailwindClassList = async (
+export async function tailwindClassList(
     designSystem?: DesignSystem,
-): Promise<string[]> => {
+): Promise<string[]> {
     designSystem ??= await loadDesignSystem()
     return [
         ...new Set(designSystem.getClassList().map(([name]) => name)),
@@ -66,9 +68,9 @@ export const tailwindClassList = async (
  * `aria-checked`, `@md`) or an arbitrary value (`data-[x]`); from
  * `designSystem` or the default editor entry's.
  */
-export const tailwindVariantList = async (
+export async function tailwindVariantList(
     designSystem?: DesignSystem,
-): Promise<string[]> => {
+): Promise<string[]> {
     designSystem ??= await loadDesignSystem()
     const names = designSystem.getVariants().flatMap((variant) => {
         const separator = variant.hasDash ? '-' : ''
@@ -97,12 +99,14 @@ export const classListPath = resolve(
 )
 
 /** The installed Tailwind version, recorded with the class list. */
-const tailwindVersion = (): string =>
-    (require('tailwindcss/package.json') as { version: string }).version
+function tailwindVersion(): string {
+    return (require('tailwindcss/package.json') as { version: string }).version
+}
 
 /** A list file: a version header, then one entry per line. */
-export const serializeList = (
+export function serializeList(
     what: string,
     entries: readonly string[],
-): string =>
-    `# Tailwind CSS ${tailwindVersion()} + @rentnerkev/pdf/tailwind.css: ${what} (bun run fixtures:tailwind)\n${entries.join('\n')}\n`
+): string {
+    return `# Tailwind CSS ${tailwindVersion()} + @rentnerkev/pdf/tailwind.css: ${what} (bun run fixtures:tailwind)\n${entries.join('\n')}\n`
+}

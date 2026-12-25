@@ -23,8 +23,9 @@ import { joined, present } from './xml-invoice-text.ts'
 const ibanPattern = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/
 
 /** `label: value`, or undefined without a value. */
-const labelled = (label: string, value: string | undefined) =>
-    value === undefined ? undefined : `${label}: ${value}`
+function labelled(label: string, value: string | undefined) {
+    return value === undefined ? undefined : `${label}: ${value}`
+}
 
 function partyRows(
     title: string,
@@ -160,7 +161,7 @@ export function xmlInvoiceRows(
     locale: string,
 ): InvoiceRows {
     const { totals, payment } = invoice
-    const total = (label: string, amount: XmlInvoiceAmount | undefined) => {
+    function total(label: string, amount: XmlInvoiceAmount | undefined) {
         const shown = text.money(amount)
         return shown === undefined ? undefined : { label, amount: shown }
     }

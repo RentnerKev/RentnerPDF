@@ -7,10 +7,12 @@ import {
     RentnerPdfError,
 } from '@rentnerkev/pdf'
 
-const party = (name: string, city: string, countryCode: string) => ({
-    name,
-    address: { city, postalCode: '10115', countryCode },
-})
+function party(name: string, city: string, countryCode: string) {
+    return {
+        name,
+        address: { city, postalCode: '10115', countryCode },
+    }
+}
 
 const input = {
     number: 'RE-1003',

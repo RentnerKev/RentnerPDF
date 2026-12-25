@@ -24,14 +24,14 @@ and candidate.json with the full run of the scenario on this machine.
 const runtimes: readonly Runtime[] = ['bun', 'node']
 type Variant = 'baseline' | 'candidate'
 
-const measureRound = async (
+async function measureRound(
     harness: string,
     scenario: PairedScenario,
     runtime: Runtime,
     name: string,
     commit: string | null,
     first: boolean,
-): Promise<PairRound> => {
+): Promise<PairRound> {
     const out = join(resultsDir, 'pairs', `${name}.json`)
     // A run that fails early must not leave the file of an earlier one.
     await rm(out, { force: true })
@@ -61,10 +61,13 @@ const measureRound = async (
     }
 }
 
-const speed = ({ mass, server }: PairRound): string =>
-    (mass?.docsPerSecond ?? server?.pdfsPerSecond ?? Number.NaN).toFixed(1)
+function speed({ mass, server }: PairRound): string {
+    return (mass?.docsPerSecond ?? server?.pdfsPerSecond ?? Number.NaN).toFixed(
+        1,
+    )
+}
 
-const main = async (): Promise<void> => {
+async function main(): Promise<void> {
     const { values } = parseArgs({
         options: {
             help: { type: 'boolean' },

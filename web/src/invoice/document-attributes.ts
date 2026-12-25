@@ -10,7 +10,7 @@ const facturXName = 'factur-x.xml'
 const xRechnungName = 'xrechnung.xml'
 
 /** Resolves the locale once for the invoice components under this document. */
-const localeOf = (lang: string | undefined): string => {
+function localeOf(lang: string | undefined): string {
     if (lang === undefined) return 'en'
     try {
         return new Intl.Locale(lang).toString()

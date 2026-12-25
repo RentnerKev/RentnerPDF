@@ -37,15 +37,18 @@ const mixed = (
 
 const backends = ['native', 'wasm'] as const
 
-const engineOn = (
+function engineOn(
     backend: (typeof backends)[number],
     options: EngineOptions = {},
-): Promise<Engine> => createEngine({ ...options, backend })
+): Promise<Engine> {
+    return createEngine({ ...options, backend })
+}
 
-const missingGlyphs = async (engine: Engine): Promise<number> =>
-    (await engine.renderDetailed(mixed)).warnings.filter(
+async function missingGlyphs(engine: Engine): Promise<number> {
+    return (await engine.renderDetailed(mixed)).warnings.filter(
         (warning) => warning.code === 'MISSING_GLYPH',
     ).length
+}
 
 describe.each(backends)('registerFont on %s', (backend) => {
     test('reaches renders after the call, not the output of others', async () => {
@@ -141,7 +144,7 @@ describe.each(backends)('close on %s', (backend) => {
     test('a render still evaluating its components is aborted', async () => {
         const engine = await engineOn(backend)
         let resume: (() => void) | undefined
-        const Slow = async () => {
+        async function Slow() {
             await new Promise<void>((resolve) => {
                 resume = resolve
             })
@@ -168,7 +171,7 @@ describe.each(backends)('close on %s', (backend) => {
         const engine = await engineOn(backend)
         const started = Promise.withResolvers<void>()
         const pending = new Promise<string>(() => undefined)
-        const Slow = () => {
+        function Slow() {
             started.resolve()
             return createElement(ReactText, null, use(pending))
         }

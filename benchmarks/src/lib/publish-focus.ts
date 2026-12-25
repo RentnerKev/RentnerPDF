@@ -9,20 +9,23 @@ import { formatBytes, formatMs, formatRate, known } from './format.ts'
 import type { ReleaseComparison } from './release-comparison.ts'
 
 export const referenceIds = ['pdfmake', 'react-pdf'] as const
-export const referenceVersions = (libraries: readonly LibraryInfo[]): string =>
-    libraries
+export function referenceVersions(libraries: readonly LibraryInfo[]): string {
+    return libraries
         .map(
             ({ id, version }) =>
                 `${id === 'pdfmake' ? 'pdfmake' : 'React-PDF'} ${version}`,
         )
         .join(' and ')
+}
 
-export const publishedReadmeReferences = (repository: string) => ({
-    versions: `pdfmake ${readmeReference.pdfmakeVersion} and React-PDF ${readmeReference.reactPdfVersion}`,
-    nodeVersion: readmeReference.nodeVersion,
-    rows: readmeReference.rows,
-    link: `[Reference measurements](${repository}/actions/runs/${readmeReference.previousRun})`,
-})
+export function publishedReadmeReferences(repository: string) {
+    return {
+        versions: `pdfmake ${readmeReference.pdfmakeVersion} and React-PDF ${readmeReference.reactPdfVersion}`,
+        nodeVersion: readmeReference.nodeVersion,
+        rows: readmeReference.rows,
+        link: `[Reference measurements](${repository}/actions/runs/${readmeReference.previousRun})`,
+    }
+}
 
 export function s13ReadmeProjection(
     comparison: ReleaseComparison,
@@ -67,21 +70,24 @@ export const focusAreas = [
 
 type FocusId = (typeof focusAreas)[number][0]
 
-export const s13FocusValue = (p99Ms: number, pdfsPerSecond: number) => ({
-    primary: p99Ms,
-    text: `${formatMs(p99Ms)} at ${formatRate(pdfsPerSecond)} PDFs/s`,
-})
+export function s13FocusValue(p99Ms: number, pdfsPerSecond: number) {
+    return {
+        primary: p99Ms,
+        text: `${formatMs(p99Ms)} at ${formatRate(pdfsPerSecond)} PDFs/s`,
+    }
+}
 
-const focusText = (
+function focusText(
     scenario: string,
     primary: number,
     secondary: number,
-): string =>
-    scenario === 's8'
+): string {
+    return scenario === 's8'
         ? `${formatRate(primary)} docs/s, ${formatBytes(secondary)}`
         : scenario === 's13'
           ? s13FocusValue(primary, secondary).text
           : `${formatMs(primary)}, ${formatBytes(secondary)}`
+}
 
 /**
  * The compared figure of a focus area and its second figure: peak RSS, or
@@ -124,7 +130,7 @@ function focusFigures(record: RunRecord): readonly [number, number] {
     throw new Error(`Missing README focus measurement for ${record.scenario}`)
 }
 
-export const focusValue = (record: RunRecord) => {
+export function focusValue(record: RunRecord) {
     const [primary, secondary] = focusFigures(record)
     return { primary, text: focusText(record.scenario, primary, secondary) }
 }

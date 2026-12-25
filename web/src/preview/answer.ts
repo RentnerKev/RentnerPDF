@@ -13,14 +13,17 @@ export async function readAnswer(
     return new Uint8Array(await answer.arrayBuffer())
 }
 
-export const isPdf = (bytes: Uint8Array): boolean =>
-    decodeText(bytes.subarray(0, 5)) === '%PDF-'
+export function isPdf(bytes: Uint8Array): boolean {
+    return decodeText(bytes.subarray(0, 5)) === '%PDF-'
+}
 
-export const pdfBlob = (bytes: Uint8Array<ArrayBuffer>): Blob =>
-    new Blob([bytes], { type: 'application/pdf' })
+export function pdfBlob(bytes: Uint8Array<ArrayBuffer>): Blob {
+    return new Blob([bytes], { type: 'application/pdf' })
+}
 
 /** The version of a draw list; `undefined` for anything else. */
-export const listVersion = (bytes: Uint8Array): number | undefined =>
-    bytes.length >= 6 && decodeText(bytes.subarray(0, 4)) === 'RPDL'
+export function listVersion(bytes: Uint8Array): number | undefined {
+    return bytes.length >= 6 && decodeText(bytes.subarray(0, 4)) === 'RPDL'
         ? (bytes[4] ?? 0) + (bytes[5] ?? 0) * 256
         : undefined
+}

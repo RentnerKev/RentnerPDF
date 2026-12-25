@@ -236,10 +236,10 @@ export function useViewerAnnotations(
     )
 
     const handler = useMemo(() => {
-        const update = (
+        function update(
             id: number,
             edit: (annotation: PdfAnnotation) => PdfAnnotation,
-        ) =>
+        ) {
             change(
                 latest.current.items.map((item) =>
                     item.id === id
@@ -250,7 +250,8 @@ export function useViewerAnnotations(
                         : item,
                 ),
             )
-        const cancel = () => {
+        }
+        function cancel() {
             setPlacing(false)
             setMessage(undefined)
         }

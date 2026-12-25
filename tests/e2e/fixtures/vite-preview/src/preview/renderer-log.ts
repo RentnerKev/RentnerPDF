@@ -31,7 +31,7 @@ export function loggedEngine(name: string): () => Promise<PdfRenderer> {
             renderDetailed: async (input, options) => {
                 log.started += 1
                 const signal = options?.signal
-                const onAbort = (): void => {
+                function onAbort(): void {
                     log.aborted += 1
                 }
                 signal?.addEventListener('abort', onAbort, { once: true })

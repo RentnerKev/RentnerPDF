@@ -11,8 +11,9 @@ import {
     Text,
 } from '@rentnerkev/pdf'
 
-const isPdf = (bytes: Uint8Array) =>
-    new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
+function isPdf(bytes: Uint8Array) {
+    return new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
+}
 
 /** The invoice file of a PDF, and the PDF exported and merged. */
 export async function invoiceFile(engine: Engine): Promise<Response> {

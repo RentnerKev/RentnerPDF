@@ -31,8 +31,9 @@ const packagedWasm = new URL(
 )
 
 /** A copy of the reader that no page compiles, as under a strict policy. */
-const refusedWasm = () =>
-    new URL(`data:application/wasm;base64,AA==#${crypto.randomUUID()}`)
+function refusedWasm() {
+    return new URL(`data:application/wasm;base64,AA==#${crypto.randomUUID()}`)
+}
 
 /** The reading of the tab with the file that it came from. */
 async function readingOf(xml: string): Promise<ViewerInvoiceState> {
@@ -41,13 +42,15 @@ async function readingOf(xml: string): Promise<ViewerInvoiceState> {
 }
 
 /** A document whose XML the page reads with the package's copy. */
-const pageDocument = (): ViewerInvoiceDocument => ({
-    getInvoiceFile: async () => undefined,
-    [invoiceReader]: {
-        wasm: packagedWasm,
-        read: () => Promise.reject(new Error('The page validates the XML')),
-    },
-})
+function pageDocument(): ViewerInvoiceDocument {
+    return {
+        getInvoiceFile: async () => undefined,
+        [invoiceReader]: {
+            wasm: packagedWasm,
+            read: () => Promise.reject(new Error('The page validates the XML')),
+        },
+    }
+}
 
 interface Probe {
     readonly document: ViewerInvoiceDocument
@@ -68,7 +71,9 @@ async function withValidation(
 ): Promise<void> {
     const states: (InvoiceValidationState | undefined)[] = []
     const errors: unknown[] = []
-    const onError = (error: unknown) => void errors.push(error)
+    function onError(error: unknown) {
+        errors.push(error)
+    }
     function Validation({ document, invoice, pdfName }: Probe) {
         states.push(
             useViewerInvoiceValidation(document, invoice, onError, pdfName),
@@ -76,10 +81,11 @@ async function withValidation(
         return null
     }
     await withReactRoot(async (root, container) => {
-        const render = (probe: Probe | undefined) =>
-            React.act(async () =>
+        function render(probe: Probe | undefined) {
+            return React.act(async () =>
                 root.render(probe ? <Validation {...probe} /> : null),
             )
+        }
         await render(first)
         await run({
             states,
@@ -91,8 +97,9 @@ async function withValidation(
     })
 }
 
-const isDone = (state: InvoiceValidationState | undefined) =>
-    state !== undefined && state.status !== 'validating'
+function isDone(state: InvoiceValidationState | undefined) {
+    return state !== undefined && state.status !== 'validating'
+}
 
 for (const [name, xml, expected] of [
     ['valid', validXml, { status: 'valid', findings: [] }],

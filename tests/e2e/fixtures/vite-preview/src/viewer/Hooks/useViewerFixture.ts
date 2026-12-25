@@ -75,7 +75,7 @@ export function useViewerFixture() {
         if (mode !== 'bytes') return
         const controller = new AbortController()
         const { signal } = controller
-        const generate = async () => {
+        async function generate() {
             try {
                 const engine = await pdfEngine()
                 const result = await engine.render(document, { signal })
@@ -88,7 +88,7 @@ export function useViewerFixture() {
         return () => controller.abort()
     }, [document, mode])
 
-    const changePreview = (nextMode = mode, nextLarge = large) => {
+    function changePreview(nextMode = mode, nextLarge = large) {
         setErrorCode('')
         setPreview({
             mode: nextMode,

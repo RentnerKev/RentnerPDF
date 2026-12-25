@@ -47,8 +47,9 @@ import { germanPage, runsOf } from '../InvoiceView/invoice-pages.ts'
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
 
 const control = { ctrlKey: true }
-const isDisabled = (element: HostElement) =>
-    element.getAttribute('disabled') !== undefined
+function isDisabled(element: HostElement) {
+    return element.getAttribute('disabled') !== undefined
+}
 clientTest(
     'shows the pages near the viewport with their text and safe links',
     async () => {
@@ -93,7 +94,9 @@ clientTest(
     async () => {
         const viewer = ready(fakeDocument())
         await withViewer(viewer, async ({ get, click, press, viewport }) => {
-            const page = () => get('Page number').value
+            function page() {
+                return get('Page number').value
+            }
             expect(page()).toBe('1')
             expect(isDisabled(get('Previous page'))).toBe(true)
 
@@ -149,8 +152,11 @@ clientTest(
             },
         })
         const changes: (readonly PdfAnnotation[])[] = []
-        const notes = () =>
-            changes.at(-1)?.map((item) => `${item.type} ${item.pageIndex + 1}`)
+        function notes() {
+            return changes
+                .at(-1)
+                ?.map((item) => `${item.type} ${item.pageIndex + 1}`)
+        }
         await withViewer(
             ready(document),
             async ({ all, get, click, press, until, viewport, errors }) => {
@@ -240,44 +246,54 @@ clientTest('has no comments for encrypted PDFs', async () => {
     )
 })
 
-const labels = (root: HostElement) =>
-    byTag(root, 'BUTTON').map(({ textContent }) => textContent)
+function labels(root: HostElement) {
+    return byTag(root, 'BUTTON').map(({ textContent }) => textContent)
+}
 const invoiceTools = { ...tools, Invoice: ViewerInvoice }
-const invoiceFile = (xml: string | Uint8Array) => ({
-    name: 'ZUGFeRD/invoice.xml',
-    xml: new Blob([typeof xml === 'string' ? xml : new Uint8Array(xml)]),
-})
+function invoiceFile(xml: string | Uint8Array) {
+    return {
+        name: 'ZUGFeRD/invoice.xml',
+        xml: new Blob([typeof xml === 'string' ? xml : new Uint8Array(xml)]),
+    }
+}
 
 /** The labels and values of each entry of a list of the invoice view. */
-const fieldRows = (list: HostElement) =>
-    list.children.map((row) =>
+function fieldRows(list: HostElement) {
+    return list.children.map((row) =>
         row.children.map(({ textContent }) => textContent),
     )
-const headings = (panel: HostElement) =>
-    byTag(panel, 'H3').map(({ textContent }) => textContent)
+}
+function headings(panel: HostElement) {
+    return byTag(panel, 'H3').map(({ textContent }) => textContent)
+}
 /** The style elements that the invoice tab brings. */
-const invoiceStyles = (root: HostElement) =>
-    byTag(root, 'STYLE').filter(({ textContent }) =>
+function invoiceStyles(root: HostElement) {
+    return byTag(root, 'STYLE').filter(({ textContent }) =>
         textContent.includes('invoicePanel'),
     )
+}
 /** The verdict of the validation section, once its code has loaded. */
-const verdictOf = (panel: HostElement) =>
-    panel.findAll(
+function verdictOf(panel: HostElement) {
+    return panel.findAll(
         (element) =>
             element.getAttribute('data-pdf-part') === 'invoiceValidationStatus',
     )[0]
+}
 /** Whether the tab has validated the invoice. */
-const validated = (panel: HostElement) => () =>
-    !['validating', undefined].includes(
-        verdictOf(panel)?.getAttribute('data-verdict'),
-    )
+function validated(panel: HostElement) {
+    return () =>
+        !['validating', undefined].includes(
+            verdictOf(panel)?.getAttribute('data-verdict'),
+        )
+}
 /** The totals: the last table of an invoice without notes. */
-const totals = (panel: HostElement) =>
-    Object.fromEntries(
+function totals(panel: HostElement) {
+    return Object.fromEntries(
         byTag(byTag(panel, 'TABLE').at(-1)!, 'TR').map((row) =>
             row.children.map(({ textContent }) => textContent),
         ),
     )
+}
 
 clientTest('shows the invoice data of the PDF and saves its XML', async () => {
     const xml = fixture('zugferd/factur-x.xml')
@@ -410,12 +426,13 @@ clientTest('shows the invoice data of a UBL credit note', async () => {
 })
 
 /** The marks on the pages. */
-const pageMarks = (viewport: HostElement) =>
-    viewport.findAll((element) =>
+function pageMarks(viewport: HostElement) {
+    return viewport.findAll((element) =>
         (element.getAttribute('data-pdf-part') ?? '')
             .split(' ')
             .includes('mark'),
     )
+}
 
 clientTest(
     'marks the values of the invoice on the pages and goes to them',
@@ -724,7 +741,9 @@ async function resize(viewport: HostElement, width: number) {
 clientTest('fits the window until a zoom is chosen', async () => {
     const viewer = ready(fakeDocument())
     await withViewer(viewer, async ({ get, click, press, until, viewport }) => {
-        const zoom = () => Number.parseInt(get('Zoom level').textContent, 10)
+        function zoom() {
+            return Number.parseInt(get('Zoom level').textContent, 10)
+        }
         expect(zoom()).toBe(100)
         await resize(viewport, 340)
         expect(zoom()).toBe(50)
@@ -745,8 +764,12 @@ clientTest('fits the page width beyond 100% with page-width', async () => {
     await withViewer(
         ready(fakeDocument()),
         async ({ get, press, viewport }) => {
-            const zoom = () => get('Zoom level').textContent
-            const sheet = () => get('Page 1').parentNode!.parentNode!.style
+            function zoom() {
+                return get('Zoom level').textContent
+            }
+            function sheet() {
+                return get('Page 1').parentNode!.parentNode!.style
+            }
             // 800 pixels less the inset on both sides.
             expect(zoom()).toBe('127%')
             expect(sheet().width).toBe('760px')
@@ -767,8 +790,12 @@ clientTest('fits the page width beyond 100% with page-width', async () => {
 clientTest('turns the pages and places them side by side', async () => {
     const viewer = ready(fakeDocument())
     await withViewer(viewer, async ({ get, press }) => {
-        const turned = (page: number) => get(`Page ${page}`).parentNode!
-        const sheet = (page: number) => turned(page).parentNode!.style
+        function turned(page: number) {
+            return get(`Page ${page}`).parentNode!
+        }
+        function sheet(page: number) {
+            return turned(page).parentNode!.style
+        }
         await press('PageDown')
         expect(sheet(2)).toMatchObject({ width: '600px', height: '800px' })
 
@@ -794,15 +821,17 @@ clientTest('finds text on all pages and walks through it', async () => {
         expect(open.defaultPrevented).toBe(true)
         const field = get('Find in document')
         expect(field.ownerDocument.activeElement).toBe(field)
-        const status = () =>
-            get('PDF search').findAll(
+        function status() {
+            return get('PDF search').findAll(
                 (element) => element.getAttribute('role') === 'status',
             )[0]?.textContent
-        const marks = () =>
-            byTag(viewport, 'MARK').map((mark) => [
+        }
+        function marks() {
+            return byTag(viewport, 'MARK').map((mark) => [
                 mark.textContent,
                 mark.getAttribute('data-current') === 'true',
             ])
+        }
 
         await enter(field, 'INVOICE')
         expect(status()).toBe('Searching…')
@@ -899,7 +928,9 @@ clientTest('says why the outline is empty', async () => {
     await withViewer(
         ready(missing),
         async ({ get, update, errors }) => {
-            const message = () => get('PDF outline').textContent
+            function message() {
+                return get('PDF outline').textContent
+            }
             expect(message()).toBe('This PDF has no outline.')
             await update({ document: ready(broken) })
             expect(message()).toBe('Could not load the outline.')
@@ -909,16 +940,18 @@ clientTest('says why the outline is empty', async () => {
     )
 })
 
-const formField = (
+function formField(
     name: string,
     properties: Partial<PdfFormField> = {},
-): PdfFormField => ({
-    ...box,
-    name,
-    type: 'text',
-    value: '',
-    ...properties,
-})
+): PdfFormField {
+    return {
+        ...box,
+        name,
+        type: 'text',
+        value: '',
+        ...properties,
+    }
+}
 
 clientTest('collects the changed values of a form', async () => {
     const options = [
@@ -1082,8 +1115,9 @@ function controllingApp(initial: Controlled) {
             />
         )
     }
-    const set = async (values: Controlled) =>
-        React.act(async () => change?.(values))
+    async function set(values: Controlled) {
+        return React.act(async () => change?.(values))
+    }
     return { App, set, pages, scales, queries }
 }
 
@@ -1093,7 +1127,9 @@ clientTest('the page follows the app and reports where one goes', async () => {
     await withViewer(
         viewer,
         async ({ get, click, press, viewport }) => {
-            const page = () => get('Page number').value
+            function page() {
+                return get('Page number').value
+            }
             expect(page()).toBe('2')
             expect(viewport.scrollTop).toBe(820)
             // The app knows the page it asked for.
@@ -1172,9 +1208,13 @@ clientTest('a new document opens at the page of the app', async () => {
     await withViewer(
         ready(first),
         async ({ get, press, update }) => {
-            const page = () => get('Page number').value
+            function page() {
+                return get('Page number').value
+            }
             const pages: number[] = []
-            const onPageChange = (next: number) => void pages.push(next)
+            function onPageChange(next: number) {
+                pages.push(next)
+            }
             await update({ onPageChange })
             await update({ document: ready(fakeDocument()) })
             expect(page()).toBe('3')
@@ -1204,7 +1244,9 @@ clientTest('the zoom follows the app and reports the chosen one', async () => {
     await withViewer(
         viewer,
         async ({ get, click, press }) => {
-            const zoom = () => get('Zoom level').textContent
+            function zoom() {
+                return get('Zoom level').textContent
+            }
             expect(zoom()).toBe('50%')
             await press('PageDown')
             await click('Zoom in')
@@ -1261,7 +1303,9 @@ clientTest(
 
                 viewport.focus()
                 await set({ searchQuery: 'last invoice' })
-                const field = () => get('Find in document')
+                function field() {
+                    return get('Find in document')
+                }
                 expect(field().value).toBe('last invoice')
                 // The app keeps the focus, for example in its own field.
                 expect(viewport.ownerDocument.activeElement).toBe(viewport)
@@ -1328,16 +1372,19 @@ clientTest(
 
 clientTest('shows the progress and asks for a password', async () => {
     const submitted: string[] = []
-    const locked = (incorrect: boolean): ViewerDocumentState => ({
-        status: 'password',
-        incorrect,
-        submit: (password) => void submitted.push(password),
-    })
+    function locked(incorrect: boolean): ViewerDocumentState {
+        return {
+            status: 'password',
+            incorrect,
+            submit: (password) => void submitted.push(password),
+        }
+    }
     await withViewer(
         { status: 'opening' },
         async ({ get, update, viewport, press }) => {
-            const show = async (document: ViewerDocumentState) =>
-                update({ document })
+            async function show(document: ViewerDocumentState) {
+                return update({ document })
+            }
             expect(viewport.textContent).toBe('Opening PDF…')
             const loaded = 1536
             await show({ status: 'opening', progress: { loaded } })
@@ -1368,7 +1415,9 @@ clientTest('shows the progress and asks for a password', async () => {
 clientTest('switches the theme and follows a new default', async () => {
     const viewer = ready(fakeDocument())
     await withViewer(viewer, async ({ get, update }) => {
-        const theme = () => get('PDF viewer').getAttribute('data-pdf-theme')
+        function theme() {
+            return get('PDF viewer').getAttribute('data-pdf-theme')
+        }
         expect(theme()).toBe('auto')
         await pick(get('Theme'), 'Dark')
         expect(theme()).toBe('dark')
@@ -1409,28 +1458,31 @@ const pageReader: ViewerInvoiceReader = {
 }
 
 /** An XML source that the page reads with the package's copy of the reader. */
-const xmlSource = (
+function xmlSource(
     xml: string | Uint8Array | Blob,
     reader: ViewerInvoiceReader = pageReader,
     write: ViewerLayoutWriter = () =>
         Promise.reject(new Error('No PDF of the invoice')),
-): ViewerDocumentState => ({
-    status: 'xml',
-    file: {
-        xml: xml instanceof Blob ? xml : invoiceFile(xml).xml,
-        reader,
-        write,
-    },
-})
+): ViewerDocumentState {
+    return {
+        status: 'xml',
+        file: {
+            xml: xml instanceof Blob ? xml : invoiceFile(xml).xml,
+            reader,
+            write,
+        },
+    }
+}
 
 /** The labels of the actions below the invoice. */
-const footerLabels = (root: HostElement) =>
-    root
+function footerLabels(root: HostElement) {
+    return root
         .findAll(
             (element) =>
                 element.getAttribute('data-pdf-part') === 'invoiceFooter',
         )
         .flatMap((footer) => labels(footer))
+}
 
 /** The tools for pages and files that an XML source has no use for. */
 const pageTools = [
@@ -1557,7 +1609,10 @@ function pdfWriter(
         readonly layout: Parameters<ViewerLayoutWriter>[0]
         readonly signal?: AbortSignal
     }[] = []
-    const write: ViewerLayoutWriter = (layout, { signal } = {}) => {
+    function write(
+        layout: Parameters<ViewerLayoutWriter>[0],
+        { signal }: { readonly signal?: AbortSignal } = {},
+    ) {
         asked.push({ layout, signal })
         return pdf(signal)
     }
@@ -1703,14 +1758,18 @@ clientTest(
         await withViewer(
             source,
             async ({ all, get, until, update, errors }) => {
-                const shown = async () => {
+                async function shown() {
                     await until(() => all('Invoice data').length > 0)
                     await until(
                         () => byTag(get('Invoice data'), 'H3').length > 0,
                     )
                 }
-                const button = () =>
-                    byText(get('Invoice data').parentNode!, 'Download PDF')
+                function button() {
+                    return byText(
+                        get('Invoice data').parentNode!,
+                        'Download PDF',
+                    )
+                }
                 await shown()
                 await fire(button(), 'click')
                 await until(() => isDisabled(button()))

@@ -33,7 +33,9 @@ afterAll(async () => {
     if (base !== undefined) await rm(base, { recursive: true, force: true })
 })
 
-const url = (path: string): string => `http://127.0.0.1:${server.port}${path}`
+function url(path: string): string {
+    return `http://127.0.0.1:${server.port}${path}`
+}
 
 /** The text of every script in a build's `lib/`. */
 async function scriptsOf(dir: string): Promise<string[]> {
@@ -43,8 +45,9 @@ async function scriptsOf(dir: string): Promise<string[]> {
 }
 
 /** Whether a build's scripts listen to the development server's events. */
-const events = (code: readonly string[]): boolean =>
-    code.some((text) => text.includes('/api/events'))
+function events(code: readonly string[]): boolean {
+    return code.some((text) => text.includes('/api/events'))
+}
 
 describe('buildPlayground', () => {
     test('writes the app, the library, its engine, fonts and examples', () => {

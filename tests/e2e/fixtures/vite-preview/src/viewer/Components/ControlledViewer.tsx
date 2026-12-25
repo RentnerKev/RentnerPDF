@@ -13,7 +13,7 @@ export function ControlledViewer({
     const [scale, setScale] = useState(1)
     const [searchQuery, setSearchQuery] = useState('')
     const [reports, setReports] = useState(0)
-    const handlePageChange = (next: number) => {
+    function handlePageChange(next: number) {
         setPage(next)
         setReports((count) => count + 1)
     }

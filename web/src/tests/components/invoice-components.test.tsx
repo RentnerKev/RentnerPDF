@@ -88,18 +88,20 @@ const creationDate = '2026-12-01'
 const utf8 = new TextDecoder()
 
 /** A new element, and a new invoice, as on every render of a component. */
-const invoiceDocument = (number: string) => (
-    <Document
-        eInvoice={{
-            invoice: createInvoice({ ...input, number }),
-            profile: 'EN 16931',
-        }}
-    >
-        <Page>
-            <InvoiceAmount />
-        </Page>
-    </Document>
-)
+function invoiceDocument(number: string) {
+    return (
+        <Document
+            eInvoice={{
+                invoice: createInvoice({ ...input, number }),
+                profile: 'EN 16931',
+            }}
+        >
+            <Page>
+                <InvoiceAmount />
+            </Page>
+        </Document>
+    )
+}
 
 function Fail(): never {
     throw new Error('Unexpected evaluation')
@@ -115,12 +117,13 @@ describe('electronic invoice components', () => {
             ['EN 16931', facturX],
             ['XRECHNUNG', xRechnung],
         ] as const) {
-            const render = () =>
-                renderToIrSync(
+            function render() {
+                return renderToIrSync(
                     <Document eInvoice={{ invoice, profile }}>
                         <Page />
                     </Document>,
                 )
+            }
             const first = render()
             const second = render()
             expect(first.attachments?.[0]?.src).toBe(expected)
@@ -432,10 +435,10 @@ describe('electronic invoice components', () => {
 })
 
 /** The buyer's postal code and city line for an address and locale. */
-const cityLine = (
+function cityLine(
     locale: string,
     address: { city: string; postalCode: string; countryCode: string },
-) => {
+) {
     const invoice = createInvoice({
         ...input,
         buyer: { ...input.buyer, address },

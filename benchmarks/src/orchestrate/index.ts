@@ -11,12 +11,12 @@ import { measureMass } from './mass.ts'
 import { measureServer } from './server.ts'
 
 /** One record per library, scenario and runtime; nothing overlaps. */
-export const measureRecord = async (
+export async function measureRecord(
     library: LibraryId,
     scenario: ScenarioId,
     runtime: Runtime,
     args: RunArgs,
-): Promise<RunRecord> => {
+): Promise<RunRecord> {
     const base = { library, scenario, runtime }
     const unsupported = unsupportedReason(library, scenario)
     if (unsupported) return { ...base, unsupported }

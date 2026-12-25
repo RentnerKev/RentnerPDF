@@ -22,34 +22,40 @@ import {
 
 const english = viewerText()
 
-const compare = async (
+async function compare(
     pages: readonly InvoicePageText[],
     xml = facturXml(),
-): Promise<InvoiceComparison> => compareInvoice(await invoiceOf(xml), pages)
+): Promise<InvoiceComparison> {
+    return compareInvoice(await invoiceOf(xml), pages)
+}
 
 /** The status of each value by its key, and its detail where it has one. */
-const statuses = ({ fields }: InvoiceComparison) =>
-    Object.fromEntries(
+function statuses({ fields }: InvoiceComparison) {
+    return Object.fromEntries(
         fields.map(({ key, status, detail }) => [
             key,
             detail ? `${status}: ${detail(english)}` : status,
         ]),
     )
+}
 
-const field = ({ fields }: InvoiceComparison, key: string) =>
-    fields.find((each) => each.key === key)!
+function field({ fields }: InvoiceComparison, key: string) {
+    return fields.find((each) => each.key === key)!
+}
 
 /** The German page with some of its lines replaced. */
-const changed = (changes: Readonly<Record<number, PageLine>>) =>
-    germanPage.map((line, index) => changes[index] ?? line)
+function changed(changes: Readonly<Record<number, PageLine>>) {
+    return germanPage.map((line, index) => changes[index] ?? line)
+}
 
 /** The German page with the dates of its payment terms replaced. */
-const payableBy = (dates: string) =>
-    pageOf(0, changed({ 13: `Zahlbar bis ${dates}` }))
+function payableBy(dates: string) {
+    return pageOf(0, changed({ 13: `Zahlbar bis ${dates}` }))
+}
 
 /** The status of an amount due on the German page with one more line. */
-const payableStatus = async (amount: string, line: string) =>
-    statuses(
+async function payableStatus(amount: string, line: string) {
+    return statuses(
         await compare(
             [pageOf(0, [...germanPage, line])],
             facturXml().replace(
@@ -58,16 +64,18 @@ const payableStatus = async (amount: string, line: string) =>
             ),
         ),
     )['totals.payableAmount']
+}
 
 /** The page with US dates for the invoice and its due date, and more lines. */
-const usPage = (...lines: string[]) =>
-    pageOf(
+function usPage(...lines: string[]) {
+    return pageOf(
         0,
         changed({
             5: ['Invoice date:', '12/12/2026'],
             13: 'Due date: 01/11/2027',
         }).concat(lines),
     )
+}
 
 const allMatching = {
     number: 'match',

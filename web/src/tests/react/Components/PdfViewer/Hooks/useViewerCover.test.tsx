@@ -67,8 +67,9 @@ async function withInvoiceTab(
     }
 }
 
-const isShown = (sidebar: HostElement) =>
-    !sidebar.hidden && sidebar.style.display !== 'none'
+function isShown(sidebar: HostElement) {
+    return !sidebar.hidden && sidebar.style.display !== 'none'
+}
 
 clientTest('makes way for a page and comes back with the focus', () =>
     withInvoiceTab(

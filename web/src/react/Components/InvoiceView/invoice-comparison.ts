@@ -159,8 +159,9 @@ const statusOrder: readonly InvoiceComparisonStatus[] = [
     'missing',
     'match',
 ]
-const noNumber: ViewerMessage = (text) =>
-    text('noNumber', 'The invoice data has no decimal number here.')
+function noNumber(text: ViewerText) {
+    return text('noNumber', 'The invoice data has no decimal number here.')
+}
 const invalid: Readonly<Partial<Record<InvoiceValueKind, ViewerMessage>>> = {
     amount: noNumber,
     rate: noNumber,
@@ -168,14 +169,17 @@ const invalid: Readonly<Partial<Record<InvoiceValueKind, ViewerMessage>>> = {
         text('noDate', 'The invoice data has no date of the calendar here.'),
 }
 
-const isLetterOrDigit = (char: string | undefined) =>
-    char !== undefined && letterOrDigit.test(char)
+function isLetterOrDigit(char: string | undefined) {
+    return char !== undefined && letterOrDigit.test(char)
+}
 
-const countLettersAndDigits = (value: string) =>
-    value.match(/[\p{L}\p{N}]/gu)?.length ?? 0
+function countLettersAndDigits(value: string) {
+    return value.match(/[\p{L}\p{N}]/gu)?.length ?? 0
+}
 
-const isZero = (value: XmlInvoiceValue | undefined) =>
-    canonicalNumber(value?.value ?? '') === '0'
+function isZero(value: XmlInvoiceValue | undefined) {
+    return canonicalNumber(value?.value ?? '') === '0'
+}
 
 /** The canonical form of a value of the XML, which the pages must match. */
 function canonical({ kind, value }: InvoiceComparedValue): string | undefined {
@@ -197,18 +201,18 @@ function canonical({ kind, value }: InvoiceComparedValue): string | undefined {
 /** The values of the invoice that the comparison looks for. */
 export function comparedValues(invoice: XmlInvoice): InvoiceComparedValue[] {
     const values: InvoiceComparedValue[] = []
-    const add = (
+    function add(
         key: string,
         label: ViewerMessage,
         kind: InvoiceValueKind,
         target: InvoiceLabelTarget | undefined,
         xml: XmlInvoiceValue | undefined,
         text: InvoiceComparedText = () => plainText(xml),
-    ) => {
+    ) {
         if (xml?.value)
             values.push({ key, label, kind, target, value: xml.value, text })
     }
-    const addDate = (key: 'issueDate' | 'dueDate', label: ViewerMessage) => {
+    function addDate(key: 'issueDate' | 'dueDate', label: ViewerMessage) {
         const date = invoice[key]
         add(key, label, 'date', key, date, (text) => dateText(text, date))
     }
@@ -221,12 +225,15 @@ export function comparedValues(invoice: XmlInvoice): InvoiceComparedValue[] {
     )
     addDate('issueDate', (text) => text('issueDate', 'Issue date'))
     addDate('dueDate', (text) => text('dueDate', 'Due date'))
-    const addVatId = (
+    function addVatId(
         key: 'seller' | 'buyer' | 'taxRepresentative',
         label: ViewerMessage,
-    ) => add(`${key}.vatId`, label, 'account', 'vatId', invoice[key]?.vatId)
-    const addName = (key: 'seller' | 'buyer', label: ViewerMessage) =>
+    ) {
+        add(`${key}.vatId`, label, 'account', 'vatId', invoice[key]?.vatId)
+    }
+    function addName(key: 'seller' | 'buyer', label: ViewerMessage) {
         add(`${key}.name`, label, 'name', undefined, invoice[key]?.name)
+    }
     addName('seller', (text) => text('sellerName', 'Seller name'))
     addVatId('seller', (text) => text('sellerVatId', 'Seller VAT ID'))
     addName('buyer', (text) => text('buyerName', 'Buyer name'))
@@ -252,12 +259,12 @@ export function comparedValues(invoice: XmlInvoice): InvoiceComparedValue[] {
     )
     const currency = invoice.currency?.value || undefined
     const { totals } = invoice
-    const total = (
+    function total(
         key: keyof XmlInvoice['totals'],
         label: ViewerMessage,
         target: InvoiceLabelTarget,
         isOptional?: true,
-    ) => {
+    ) {
         const value = totals[key]
         if (!isOptional || !isZero(value))
             add(`totals.${key}`, label, 'amount', target, value, (text) =>
@@ -317,7 +324,7 @@ export function comparedValues(invoice: XmlInvoice): InvoiceComparedValue[] {
         const category = tax?.category?.value ?? ''
         // Two breakdowns of one rate differ by their category.
         const isShared = rates.indexOf(rate) !== rates.lastIndexOf(rate)
-        const at = (text: ViewerText) => {
+        function at(text: ViewerText) {
             const shown = rateText(text, tax?.rate)?.shown ?? category
             return isShared && category ? `${shown} (${category})` : shown
         }
@@ -430,7 +437,9 @@ const amountTargets: ReadonlySet<InvoiceLabelTarget> = new Set([
     'taxAmount',
 ])
 
-const tokenRange = ({ start, end }: PageToken) => [start, end] as const
+function tokenRange({ start, end }: PageToken) {
+    return [start, end] as const
+}
 
 /** The value of each kind that each label of a page shows. */
 function labelledValues(
@@ -439,13 +448,13 @@ function labelledValues(
 ): Map<InvoiceValueKind, LabelledValue[]> {
     const hits = labelHits(page)
     const labelled = new Map<InvoiceValueKind, LabelledValue[]>()
-    const add = (
+    function add(
         kind: InvoiceValueKind,
         label: InvoiceLabel,
         range: readonly [number, number] | undefined,
         readings: (written: string) => readonly string[],
         further?: readonly PageToken[],
-    ) => {
+    ) {
         if (!range) return
         const place = pagePlace(page, ...range)
         const list = labelled.get(kind) ?? []
@@ -461,10 +470,14 @@ function labelledValues(
         const { label, start, end } = hit
         const reach = reachOf(hits, index)
         const names = new Set(label.names)
-        const within = (list: readonly PageToken[], from = end) =>
-            list.filter((token) => token.start >= from && token.start < reach)
-        const after = (list: readonly PageToken[], from = end) =>
-            within(list, from)[0]
+        function within(list: readonly PageToken[], from = end) {
+            return list.filter(
+                (token) => token.start >= from && token.start < reach,
+            )
+        }
+        function after(list: readonly PageToken[], from = end) {
+            return within(list, from)[0]
+        }
         if (names.has('number')) {
             const range = identifierAfter(page, end)
             // A label as common as `Invoice` takes only a longer number.
@@ -556,8 +569,9 @@ function foundPlaces(
     wanted: string,
     evidence: Evidence,
 ): void {
-    const place = (range: readonly [number, number]) =>
-        pagePlace(page, ...range)
+    function place(range: readonly [number, number]) {
+        return pagePlace(page, ...range)
+    }
     switch (value.kind) {
         case 'amount':
         case 'rate':
@@ -686,19 +700,21 @@ function uniquePlaces(places: readonly InvoicePagePlace[]): InvoicePagePlace[] {
 }
 
 /** The entries of a list in a sentence. */
-const listed = (text: ViewerText, entries: readonly (string | number)[]) =>
-    entries.length === 1
+function listed(text: ViewerText, entries: readonly (string | number)[]) {
+    return entries.length === 1
         ? String(entries[0])
         : `${entries.slice(0, -1).join(', ')} ${text('and', 'and')} ${entries.at(-1)}`
+}
 
 /** What the pages write, each once and in quotes. */
-const quoted = (text: ViewerText, places: readonly InvoicePagePlace[]) =>
-    listed(
+function quoted(text: ViewerText, places: readonly InvoicePagePlace[]) {
+    return listed(
         text,
         [...new Set(places.map(({ shown }) => shown))].map((shown) =>
             text('quoted', `“${shown}”`, shown),
         ),
     )
+}
 
 /** The status of a value by the rules at the top of this file. */
 function decide(
@@ -827,7 +843,7 @@ export function compareInvoice(
     // A place that shows several values, such as two equal totals, is
     // marked once.
     const highlights = new Map<string, PdfHighlight>()
-    const highlightOf = (place: InvoicePagePlace) => {
+    function highlightOf(place: InvoicePagePlace) {
         const key = `${place.page}:${place.start}:${place.end}`
         const known = highlights.get(key)
         if (known) return known
@@ -886,11 +902,12 @@ export function compareInvoice(
  * Compares an invoice with the text runs of each page, as the viewer reads
  * them. The invoice tab loads this code while it reads the pages.
  */
-export const comparePageRuns = (
+export function comparePageRuns(
     invoice: XmlInvoice,
     pages: readonly (readonly PdfTextRun[])[],
-): InvoiceComparison =>
-    compareInvoice(
+): InvoiceComparison {
+    return compareInvoice(
         invoice,
         pages.map((runs, page) => invoicePageText(page, runs)),
     )
+}

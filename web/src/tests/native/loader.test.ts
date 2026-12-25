@@ -31,7 +31,7 @@ describe('nativeTargetName', () => {
     })
 })
 
-const withoutLdd = (path: string) => {
+function withoutLdd(path: string) {
     if (path === '/proc/self/maps') return 'unrecognized mapping'
     throw new Error('Missing ldd')
 }

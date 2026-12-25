@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { expectPdf, openViewerSource } from '../../../../viewer/client.ts'
-import type { PdfPageSize, PdfViewerDocument } from '../../../../viewer/core.ts'
+import type {
+    PdfPageSize,
+    PdfSource,
+    PdfViewerDocument,
+} from '../../../../viewer/core.ts'
 import type {
     PdfViewerProps,
     ViewerDocumentState,
@@ -13,10 +17,11 @@ export type ViewerFileSource = Exclude<
 
 export const opening: ViewerDocumentState = { status: 'opening' }
 
-export const pageSizes = (document: PdfViewerDocument): PdfPageSize[] =>
-    Array.from({ length: document.pageCount }, (_, index) =>
+export function pageSizes(document: PdfViewerDocument): PdfPageSize[] {
+    return Array.from({ length: document.pageCount }, (_, index) =>
         document.getPageSize(index),
     )
+}
 
 /** Opens a PDF or XML file; each source starts over. */
 export function useViewerFile(
@@ -57,9 +62,9 @@ export function useViewerFile(
         if (file === undefined) return
         const controller = new AbortController()
         let opened: PdfViewerDocument | undefined
-        const complete = async () => {
+        async function complete(source: PdfSource) {
             try {
-                const document = await openViewerSource(file, {
+                const document = await openViewerSource(source, {
                     assetBaseUrl: request.assetBaseUrl,
                     password: request.password,
                     rangeRequests: request.rangeRequests,
@@ -122,7 +127,7 @@ export function useViewerFile(
                 onError(error)
             }
         }
-        void complete()
+        void complete(file)
         return () => {
             controller.abort()
             opened?.close()

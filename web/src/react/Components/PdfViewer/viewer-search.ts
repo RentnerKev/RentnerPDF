@@ -22,7 +22,9 @@ const startSpace = /^\s/u
 const spaceChar = /\s/u
 const marks = /\p{M}+/uy
 const rtlRun = /^[^\p{L}]*(?=\p{L})(?:\p{Script=Arabic}|\p{Script=Hebrew})/u
-export const isRightToLeft = (text: string): boolean => rtlRun.test(text)
+export function isRightToLeft(text: string): boolean {
+    return rtlRun.test(text)
+}
 const foldedCache = /* @__PURE__ */ new WeakMap<
     readonly PdfTextRun[],
     FoldedPage
@@ -95,7 +97,9 @@ function fold(source: string, pos?: number[]): string {
     return value
 }
 
-export const searchTerm = (query: string): string => fold(query.trim())
+export function searchTerm(query: string): string {
+    return fold(query.trim())
+}
 
 // Offsets refer to the unmodified runs. This preserves copy/paste when
 // normalization expands a ligature or collapses a line break.

@@ -1,21 +1,23 @@
 import { expect, test } from 'bun:test'
 import { previousStableTag } from '../../scripts/ci/benchmark-baseline.ts'
 
-const release = (
+function release(
     tag_name: string,
     override: Partial<{
         draft: boolean
         prerelease: boolean
         published_at: string | null
     }> = {},
-) => ({
-    id: 1,
-    tag_name,
-    draft: false,
-    prerelease: false,
-    published_at: '2026-07-14T00:00:00Z',
-    ...override,
-})
+) {
+    return {
+        id: 1,
+        tag_name,
+        draft: false,
+        prerelease: false,
+        published_at: '2026-07-14T00:00:00Z',
+        ...override,
+    }
+}
 
 test('selects by numeric version across all release pages', () => {
     expect(

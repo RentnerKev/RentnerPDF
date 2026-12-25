@@ -227,10 +227,10 @@ function assemblePackages(options: Options): PackageIndexEntry[] {
     })
     const manual = readFileSync(join(root, thirdPartyNoticesFile), 'utf8')
     const core = join(root, 'core')
-    const writeNotices = (
+    function writeNotices(
         stage: string,
         engines: Parameters<typeof appendEngineNotices>[2],
-    ) => {
+    ) {
         const notices = appendEngineNotices(
             manual,
             core,

@@ -24,7 +24,7 @@ function playgroundEngine(): Promise<WorkerEngine> {
     })
     // The engine's connection closes for good when its worker fails, for
     // example with a message it cannot read: the next render needs another.
-    const replace = (): void => {
+    function replace(): void {
         if (engine !== current) return
         engine = undefined
         created.then((failed) => failed.close()).catch(() => undefined)
@@ -101,4 +101,6 @@ export const playgroundRenderer: PdfRenderer = {
 }
 
 /** How long the PDF took from the request; 0 when unknown. */
-export const renderTime = (pdf: Uint8Array): number => renderTimes.get(pdf) ?? 0
+export function renderTime(pdf: Uint8Array): number {
+    return renderTimes.get(pdf) ?? 0
+}

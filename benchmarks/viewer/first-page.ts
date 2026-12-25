@@ -91,10 +91,11 @@ async function open(
     })
     const start = await page.evaluate(({ script, imports = [], engine }) => {
         const begin = performance.timeOrigin + performance.now()
-        const link = (values: Partial<HTMLLinkElement>) =>
-            document.head.append(
+        function link(values: Partial<HTMLLinkElement>) {
+            return document.head.append(
                 Object.assign(document.createElement('link'), values),
             )
+        }
         for (const href of imports) link({ rel: 'modulepreload', href })
         if (engine)
             link({

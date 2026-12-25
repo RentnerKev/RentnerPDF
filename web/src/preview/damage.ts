@@ -2,10 +2,10 @@
 // few lines instead of the whole page.
 import type { Band, Op, RectTuple, Resource } from './Types/draw-list.types.ts'
 
-const sameList = <T>(
+function sameList<T>(
     a: ArrayLike<T> | undefined,
     b: ArrayLike<T> | undefined,
-): boolean => {
+): boolean {
     if (a === b) return true
     if (a?.length !== b?.length || a === undefined || b === undefined)
         return false
@@ -189,7 +189,7 @@ const NOTHING: Band = { top: Infinity, bottom: -Infinity }
 export function layerBands(ops: readonly Op[]): ReadonlyMap<number, Band> {
     const bands = new Map<number, Band>()
     const open: { op: Op['op']; index: number; band: Band }[] = []
-    const add = (band: Band): void => {
+    function add(band: Band): void {
         const scope = open.at(-1)
         if (scope !== undefined)
             scope.band = {

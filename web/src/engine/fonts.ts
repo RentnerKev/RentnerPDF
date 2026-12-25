@@ -15,7 +15,10 @@ export function fontBytes(font: FontSource, name: string): Uint8Array {
 }
 
 /** `EngineOptions.fonts` as bytes. */
-export const fontList = (
+export function fontList(
     fonts: readonly FontSource[] | undefined,
-): Uint8Array[] =>
-    (fonts ?? []).map((font, index) => fontBytes(font, `fonts[${index}]`))
+): Uint8Array[] {
+    return (fonts ?? []).map((font, index) =>
+        fontBytes(font, `fonts[${index}]`),
+    )
+}

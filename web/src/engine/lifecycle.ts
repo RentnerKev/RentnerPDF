@@ -19,9 +19,12 @@ export const ASYNC_DISPOSE: typeof Symbol.asyncDispose =
     Symbol.asyncDispose ??
     (Symbol.for('Symbol.asyncDispose') as typeof Symbol.asyncDispose)
 
-const closedError = (message: string): RentnerPdfError =>
-    new RentnerPdfError('ENGINE_CLOSED', message)
-const noop = (): void => undefined
+function closedError(message: string): RentnerPdfError {
+    return new RentnerPdfError('ENGINE_CLOSED', message)
+}
+function noop(): void {
+    return undefined
+}
 
 /** One call of an engine that `close()` cancels. */
 interface EngineCall {
@@ -64,8 +67,9 @@ export class EngineLifecycle {
         if (signal === undefined) return { signal: this.closeSignal, end: noop }
         const controller = new AbortController()
         const close = this.closeSignal
-        const onAbort = (): void =>
-            controller.abort(signal.aborted ? signal.reason : close.reason)
+        function onAbort(): void {
+            controller.abort(signal?.aborted ? signal.reason : close.reason)
+        }
         const endSignal = subscribeAbort(signal, onAbort)
         const endClose = subscribeAbort(close, onAbort)
         return {

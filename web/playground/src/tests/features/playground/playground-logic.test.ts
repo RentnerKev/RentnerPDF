@@ -32,8 +32,8 @@ function replaceGlobals(values: Readonly<Record<string, unknown>>): () => void {
 }
 
 /** Answers `fetch` from `responses` by URL; other URLs get HTTP 404. */
-const serve = (responses: Readonly<Record<string, string | Promise<string>>>) =>
-    replaceGlobals({
+function serve(responses: Readonly<Record<string, string | Promise<string>>>) {
+    return replaceGlobals({
         fetch: async (input: string): Promise<Response> => {
             const body = responses[input]
             return body === undefined
@@ -41,6 +41,7 @@ const serve = (responses: Readonly<Record<string, string | Promise<string>>>) =>
                 : new Response(await body)
         },
     })
+}
 
 /** Mounts the playground's logic; `run` reads the latest result. */
 async function withPlayground(

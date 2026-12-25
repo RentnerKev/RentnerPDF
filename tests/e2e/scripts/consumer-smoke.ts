@@ -215,8 +215,9 @@ const pdfCheck =
     "if (Buffer.from(pdf.subarray(0, 5)).toString() !== '%PDF-') throw new Error('No PDF from the engine')"
 
 /** Throws unless the progress updates in `updates` end with `done` of two pages. */
-const progressDone = (updates: string, engine: string): string =>
-    `if (${updates}.at(-1)?.stage !== 'done' || ${updates}.at(-1).pages !== 2 || ${updates}.at(-1).fraction !== 1) throw new Error(\`${engine} ended its render progress with \${JSON.stringify(${updates}.at(-1))}\`)`
+function progressDone(updates: string, engine: string): string {
+    return `if (${updates}.at(-1)?.stage !== 'done' || ${updates}.at(-1).pages !== 2 || ${updates}.at(-1).fraction !== 1) throw new Error(\`${engine} ended its render progress with \${JSON.stringify(${updates}.at(-1))}\`)`
+}
 
 /**
  * Page export, merging and render progress with the engine in `engine`: a
@@ -239,10 +240,12 @@ function pageWorkflows(engine: string): string[] {
 }
 
 /** Throws unless `engine` exports and merges the bytes of `pageWorkflows`. */
-const samePages = (engine: string, name: string): string[] => [
-    `if (Buffer.compare(await ${engine}.exportPages(source, { pages: exportedPages }), exported) !== 0) throw new Error('${name} exported other bytes')`,
-    `if (Buffer.compare(await ${engine}.mergePdfs([exported, { pdf: source, pages: [1] }]), merged) !== 0) throw new Error('${name} merged other bytes')`,
-]
+function samePages(engine: string, name: string): string[] {
+    return [
+        `if (Buffer.compare(await ${engine}.exportPages(source, { pages: exportedPages }), exported) !== 0) throw new Error('${name} exported other bytes')`,
+        `if (Buffer.compare(await ${engine}.mergePdfs([exported, { pdf: source, pages: [1] }]), merged) !== 0) throw new Error('${name} merged other bytes')`,
+    ]
+}
 
 /**
  * The consumer project's `smoke.mjs`, run with each runtime. It imports

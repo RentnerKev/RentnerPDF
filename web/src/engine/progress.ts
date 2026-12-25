@@ -65,21 +65,23 @@ export interface ProgressReporter {
     fail(error: unknown): never
 }
 
-const count = (value: number): number | undefined =>
-    Number.isSafeInteger(value) && value >= 0 ? value : undefined
+function count(value: number): number | undefined {
+    return Number.isSafeInteger(value) && value >= 0 ? value : undefined
+}
 
-const update = (
+function update(
     stage: RenderStage,
     page: number | undefined,
     pages: number | undefined,
     fraction: number,
-): RenderProgress =>
-    Object.freeze({
+): RenderProgress {
+    return Object.freeze({
         stage,
         ...(page === undefined ? {} : { page }),
         ...(pages === undefined ? {} : { pages }),
         fraction: Math.min(Math.max(fraction, 0), 1),
     })
+}
 
 /**
  * The reporter of `onProgress`, or `undefined` without one. A callback that
@@ -94,13 +96,14 @@ export function progressReporter(
     if (typeof onProgress !== 'function') {
         throw new TypeError('onProgress must be a function')
     }
+    const callback = onProgress
     let failure: { readonly thrown: unknown } | undefined
     let last: RenderProgress | undefined
-    const deliver = (progress: RenderProgress): void => {
+    function deliver(progress: RenderProgress): void {
         last = progress
         if (failure !== undefined || signal?.aborted === true) return
         try {
-            onProgress(progress)
+            callback(progress)
         } catch (thrown) {
             failure = { thrown }
         }
@@ -134,11 +137,11 @@ export function progressReporter(
  * `rendering` with the end of its progress: `done` once it succeeded, and
  * what the callback threw instead of its result or its error.
  */
-export const withProgressEnd = <T>(
+export function withProgressEnd<T>(
     rendering: Promise<T>,
     reporter: ProgressReporter | undefined,
-): Promise<T> =>
-    reporter === undefined
+): Promise<T> {
+    return reporter === undefined
         ? rendering
         : rendering.then(
               (result) => {
@@ -147,9 +150,10 @@ export const withProgressEnd = <T>(
               },
               (error: unknown) => reporter.fail(error),
           )
+}
 
 /** The page count of a detailed result, for `ProgressReporter.finish`. */
-export const resultPages = (result: unknown): number | undefined => {
+export function resultPages(result: unknown): number | undefined {
     const pages: unknown =
         typeof result === 'object' && result !== null && 'pageCount' in result
             ? result.pageCount

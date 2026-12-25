@@ -56,6 +56,8 @@ perf = "warn"
     "error",
     { argsIgnorePattern = "^_", varsIgnorePattern = "^_" },
 ]
+# Named functions are declarations; arrow functions are for callbacks.
+"func-style" = ["error", "declaration"]
 "import/no-cycle" = "off"
 "unicorn/filename-case" = "off"
 # Type-aware rules (`--type-aware`) that are noise here. Assertions narrow

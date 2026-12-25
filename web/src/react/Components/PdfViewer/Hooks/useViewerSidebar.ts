@@ -30,7 +30,7 @@ export function useViewerSidebar(
         if (tab !== 'outline' || isLoaded) return
         const controller = new AbortController()
         const { signal } = controller
-        const load = async () => {
+        async function load() {
             try {
                 const items = await document.getOutline({
                     signal,

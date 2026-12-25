@@ -46,34 +46,38 @@ async function reportOf(xml: string): Promise<XmlInvoiceValidationReport> {
     return result
 }
 
-const finding = (
+function finding(
     severity: XmlInvoiceFinding['severity'],
     rule: string,
     fields: readonly string[] = [],
-): XmlInvoiceFinding => ({
-    rule,
-    severity,
-    fields,
-    message: `${rule} is broken.`,
-    line: 3,
-    column: 7,
-    path: '/Invoice[1]',
-})
+): XmlInvoiceFinding {
+    return {
+        rule,
+        severity,
+        fields,
+        message: `${rule} is broken.`,
+        line: 3,
+        column: 7,
+        path: '/Invoice[1]',
+    }
+}
 
-const reportWith = (
+function reportWith(
     findings: readonly XmlInvoiceFinding[],
-): XmlInvoiceValidationReport => ({
-    status: findings.some(({ severity }) => severity === 'error')
-        ? 'invalid'
-        : 'valid',
-    syntax: 'ubl-invoice',
-    profile: undefined,
-    specificationId: undefined,
-    rules: 'EN 16931',
-    findings,
-    unchecked: [],
-    truncated: false,
-})
+): XmlInvoiceValidationReport {
+    return {
+        status: findings.some(({ severity }) => severity === 'error')
+            ? 'invalid'
+            : 'valid',
+        syntax: 'ubl-invoice',
+        profile: undefined,
+        specificationId: undefined,
+        rules: 'EN 16931',
+        findings,
+        unchecked: [],
+        truncated: false,
+    }
+}
 
 test('finds the section of the view for each business term and group', () => {
     expect(
@@ -198,11 +202,12 @@ test('points a finding only to the sections that the view shows', async () => {
 })
 
 /** The verdict on the validation of `xml`. */
-const verdictOf = async (xml: string) =>
-    validationVerdict(english, {
+async function verdictOf(xml: string) {
+    return validationVerdict(english, {
         status: 'ready',
         result: await validateXmlInvoice(xml),
     })
+}
 
 test('states each verdict in a sentence', async () => {
     expect(validationVerdict(english, { status: 'validating' })).toEqual({
@@ -366,11 +371,12 @@ describe('in German', () => {
     const german = viewerText(viewerGerman)
 
     test('states each verdict', async () => {
-        const summaryOf = async (xml: string) =>
-            validationVerdict(german, {
+        async function summaryOf(xml: string) {
+            return validationVerdict(german, {
                 status: 'ready',
                 result: await validateXmlInvoice(xml),
             }).summary
+        }
         expect(
             await Promise.all(
                 [validXml(), warningXml(), invalidXml(), minimumXml()].map(

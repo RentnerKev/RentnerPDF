@@ -83,10 +83,11 @@ export function invoiceDocument<N>(
         width: `${column.weight}fr`,
         align: column.align,
     }))
-    const cells = (values: readonly string[]): N[] =>
-        view.columns.map((_, index) =>
+    function cells(values: readonly string[]): N[] {
+        return view.columns.map((_, index) =>
             h('Cell', { children: values[index] ?? '' }),
         )
+    }
     return h('Document', {
         title: view.title,
         ...(eInvoice === undefined

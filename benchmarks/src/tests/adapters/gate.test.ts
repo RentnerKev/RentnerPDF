@@ -18,11 +18,12 @@ import { documentScenarioIds, scenarios } from '../../scenarios/index.ts'
 import type { DocumentScenarioId } from '../../scenarios/Types/scenario.types.ts'
 
 /** Why a case cannot run here; reported as a skip, never as a pass. */
-const skipReason = (
+function skipReason(
     id: LibraryId,
     scenarioId: DocumentScenarioId,
-): string | undefined =>
-    unsupportedReason(id, scenarioId) ?? libraries[id].unavailable?.()
+): string | undefined {
+    return unsupportedReason(id, scenarioId) ?? libraries[id].unavailable?.()
+}
 
 // S11 is the S3 report at 50 times the length: S3 covers the adapters, and
 // the 5,000 pages take minutes in the slower libraries. The quick CI run

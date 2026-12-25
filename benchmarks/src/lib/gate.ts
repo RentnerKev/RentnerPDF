@@ -17,7 +17,7 @@ interface FontInfo {
  * not inside object streams in the outputs measured here; a library that
  * compresses them needs a real PDF parser instead.
  */
-export const fontInfo = (bytes: Uint8Array): FontInfo => {
+export function fontInfo(bytes: Uint8Array): FontInfo {
     const text = new TextDecoder('latin1').decode(bytes)
     return {
         embeddedFontFiles: text.match(/\/FontFile[23]?\b/g)?.length ?? 0,
@@ -29,7 +29,9 @@ export const fontInfo = (bytes: Uint8Array): FontInfo => {
 // discretionary hyphens at line breaks. Neither is part of the wording.
 const ignored = /[\s\p{Cc}\u00ad]+/gu
 
-const compact = (value: string): string => value.replace(ignored, '')
+function compact(value: string): string {
+    return value.replace(ignored, '')
+}
 
 /** Extracted text without whitespace, and where whitespace separated it. */
 interface Haystack {
@@ -38,7 +40,7 @@ interface Haystack {
     readonly separated: Uint8Array
 }
 
-const haystackOf = (value: string): Haystack => {
+function haystackOf(value: string): Haystack {
     const parts: string[] = []
     const breaks: number[] = []
     let length = 0
@@ -65,18 +67,21 @@ const digit = /\p{Nd}/u
  * part 11". Only digits need the boundary; a string may start or end inside
  * a word.
  */
-const boundary = (
+function boundary(
     { separated }: Haystack,
     index: number,
     edge: string | undefined,
     neighbour: string | undefined,
-): boolean =>
-    separated[index] === 1 ||
-    !digit.test(edge ?? '') ||
-    !digit.test(neighbour ?? '')
+): boolean {
+    return (
+        separated[index] === 1 ||
+        !digit.test(edge ?? '') ||
+        !digit.test(neighbour ?? '')
+    )
+}
 
 /** The first match of `needle` from `from` on, ignoring whitespace. */
-const find = (haystack: Haystack, needle: string, from = 0): number => {
+function find(haystack: Haystack, needle: string, from = 0): number {
     const { text } = haystack
     for (
         let index = text.indexOf(needle, from);
@@ -97,10 +102,10 @@ const find = (haystack: Haystack, needle: string, from = 0): number => {
  * Strings from `expected` that the extracted text does not contain, ignoring
  * whitespace; a number at either end must not continue a longer number.
  */
-export const missingStrings = (
+export function missingStrings(
     text: string,
     expected: readonly string[],
-): string[] => {
+): string[] {
     const haystack = haystackOf(text)
     return expected.filter((value) => find(haystack, compact(value)) < 0)
 }
@@ -110,10 +115,10 @@ export const missingStrings = (
  * the last match ended, so the check stays linear in the text (S11). A
  * string that is not found leaves the cursor where it was.
  */
-export const missingStringsInOrder = (
+export function missingStringsInOrder(
     text: string,
     expected: readonly string[],
-): string[] => {
+): string[] {
     const haystack = haystackOf(text)
     const missing: string[] = []
     let cursor = 0
@@ -126,18 +131,19 @@ export const missingStringsInOrder = (
     return missing
 }
 
-const isReportPageLabel = (value: string): boolean =>
-    /^Page \d+ of \d+$/.test(value)
+function isReportPageLabel(value: string): boolean {
+    return /^Page \d+ of \d+$/.test(value)
+}
 
 /** A paragraph can cross a page even when its footer is extracted between the parts. */
-export const checkReportText = (
+export function checkReportText(
     text: string,
     expected: readonly string[],
     allText: readonly string[],
     inOrder = false,
-) => {
+) {
     const body = text.replaceAll(/^Page \d+ of \d+$/gm, '')
-    const compare = (strings: readonly string[], ordered = false): string[] => {
+    function compare(strings: readonly string[], ordered = false): string[] {
         const paragraphs = strings.filter((value) => !isReportPageLabel(value))
         const labels = strings.filter(isReportPageLabel)
         const findMissing = ordered ? missingStringsInOrder : missingStrings
@@ -149,27 +155,32 @@ export const checkReportText = (
     return { missing: compare(expected), lost: compare(allText, inOrder) }
 }
 
-const check = (
+function check(
     name: string,
     passed: boolean,
     detail: string,
     required = true,
-): GateCheck => ({
-    name,
-    status: passed ? 'passed' : 'failed',
-    required,
-    detail,
-})
+): GateCheck {
+    return {
+        name,
+        status: passed ? 'passed' : 'failed',
+        required,
+        detail,
+    }
+}
 
 /**
  * Image XObjects in the uncompressed PDF objects, soft masks included (a
  * PNG with alpha adds one), so at least one per drawn image.
  */
-const imageCount = (bytes: Uint8Array): number =>
-    new TextDecoder('latin1').decode(bytes).match(/\/Subtype\s*\/Image\b/g)
-        ?.length ?? 0
+function imageCount(bytes: Uint8Array): number {
+    return (
+        new TextDecoder('latin1').decode(bytes).match(/\/Subtype\s*\/Image\b/g)
+            ?.length ?? 0
+    )
+}
 
-const imageCheck = (bytes: Uint8Array, minimum: number): GateCheck => {
+function imageCheck(bytes: Uint8Array, minimum: number): GateCheck {
     const count = imageCount(bytes)
     return check(
         'images',
@@ -178,10 +189,10 @@ const imageCheck = (bytes: Uint8Array, minimum: number): GateCheck => {
     )
 }
 
-const vectorCheck = async (
+async function vectorCheck(
     pdf: Awaited<ReturnType<typeof getDocumentProxy>>,
     minimum: number,
-): Promise<GateCheck> => {
+): Promise<GateCheck> {
     const { OPS } = await getResolvedPDFJS()
     const paths = await Promise.all(
         Array.from({ length: pdf.numPages }, async (_, index) => {
@@ -206,21 +217,23 @@ const vectorCheck = async (
     )
 }
 
-export const gateResult = (checks: readonly GateCheck[]): GateResult => ({
-    passed: checks.every(
-        (entry) => !entry.required || entry.status !== 'failed',
-    ),
-    checks,
-})
+export function gateResult(checks: readonly GateCheck[]): GateResult {
+    return {
+        passed: checks.every(
+            (entry) => !entry.required || entry.status !== 'failed',
+        ),
+        checks,
+    }
+}
 
 /**
  * One gate for several PDFs of a load scenario: every check is prefixed
  * with its PDF's label, and the gate passes when every PDF passes.
  */
-export const combineGates = (
+export function combineGates(
     gates: readonly { readonly label: string; readonly gate: GateResult }[],
-): GateResult =>
-    gateResult(
+): GateResult {
+    return gateResult(
         gates.flatMap(({ label, gate }) =>
             gate.checks.map((entry) => ({
                 ...entry,
@@ -228,13 +241,14 @@ export const combineGates = (
             })),
         ),
     )
+}
 
 /**
  * The check for one `qpdf --check` run: skipped when qpdf is not on the
  * PATH; exit code 3 means warnings only. qpdf writes its errors to stderr
  * and its status lines to stdout; the detail keeps both on one line.
  */
-export const qpdfResult = (result: SpawnSyncReturns<string>): GateCheck => {
+export function qpdfResult(result: SpawnSyncReturns<string>): GateCheck {
     if (result.error) {
         if ((result.error as NodeJS.ErrnoException).code === 'ENOENT') {
             return {
@@ -262,28 +276,30 @@ export const qpdfResult = (result: SpawnSyncReturns<string>): GateCheck => {
 }
 
 /** `qpdf --check` when qpdf is on the PATH. */
-const qpdfCheck = (path: string): GateCheck =>
-    qpdfResult(
+function qpdfCheck(path: string): GateCheck {
+    return qpdfResult(
         spawnSync('qpdf', ['--check', path], {
             encoding: 'utf8',
             // A broken large document can print many warnings.
             maxBuffer: 64 * 1024 * 1024,
         }),
     )
+}
 
-const headerCheck = (bytes: Uint8Array): GateCheck =>
-    check(
+function headerCheck(bytes: Uint8Array): GateCheck {
+    return check(
         'header',
         new TextDecoder('latin1').decode(bytes.subarray(0, 5)) === '%PDF-',
         'file starts with %PDF-',
     )
+}
 
-const readGate = async (
+async function readGate(
     bytes: Uint8Array,
     path: string,
     scenario: Scenario,
     library?: LibraryId,
-): Promise<GateResult> => {
+): Promise<GateResult> {
     const typstArabic =
         library === 'typst' && scenario.kind === 'typography'
             ? scenario.arabic
@@ -370,12 +386,12 @@ const readGate = async (
     ])
 }
 
-export const runGate = async (
+export async function runGate(
     bytes: Uint8Array,
     path: string,
     scenario: Scenario,
     library?: LibraryId,
-): Promise<GateResult> => {
+): Promise<GateResult> {
     try {
         return await readGate(bytes, path, scenario, library)
     } catch (error) {

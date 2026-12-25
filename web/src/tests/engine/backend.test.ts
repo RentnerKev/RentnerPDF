@@ -15,10 +15,11 @@ const options = {
     imageCacheBytes: undefined,
 }
 
-const createBackend = async (choice: BackendChoice, loaders: BackendLoaders) =>
-    (await loadBackend(choice, undefined, loaders))(options)
+async function createBackend(choice: BackendChoice, loaders: BackendLoaders) {
+    return (await loadBackend(choice, undefined, loaders))(options)
+}
 
-const missingAddon = () => {
+function missingAddon(): never {
     throw new Error('no native binding for test-os')
 }
 
@@ -179,12 +180,13 @@ describe('both bindings', () => {
             try {
                 for (const text of [-1, 0.5, Number.NaN, 2 ** 32]) {
                     // The native backend throws before it starts the render.
-                    const render = async () =>
-                        backend.renderMarkup({
+                    async function render() {
+                        return backend.renderMarkup({
                             markup,
                             assets: [new Uint8Array(1)],
                             channel: { text },
                         })
+                    }
                     // eslint-disable-next-line no-await-in-loop -- one case at a time
                     await expect(render()).rejects.toThrow(
                         'INVALID_DOCUMENT: channel.text must be an asset index',

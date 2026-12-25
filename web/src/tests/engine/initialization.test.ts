@@ -11,7 +11,9 @@ test('engine starts loading its backend while the bundled fonts are pending', as
     )
     const failure = engineError('INTERNAL', 'test backend construction failed')
     const bundled = [new Uint8Array([1, 2, 3])]
-    const construct = (options: { defaultFonts: readonly Uint8Array[] }) => {
+    function construct(options: {
+        defaultFonts: readonly Uint8Array[]
+    }): never {
         expect(options.defaultFonts).toBe(bundled)
         throw failure
     }

@@ -115,8 +115,8 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
         )
         const noticePath = `package/${thirdPartyNoticesFile}`
         const manual = readFileSync(thirdPartyNoticesFile, 'utf8')
-        const noticesFor = (target: string, profile: string) =>
-            [
+        function noticesFor(target: string, profile: string) {
+            return [
                 manual,
                 '## Packaged engines',
                 '',
@@ -135,6 +135,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
                     .split('\n')
                     .map((line) => (line ? `    ${line}` : '')),
             ].join('\n')
+        }
         const notices = noticesFor(wasmTarget, 'wasm-release')
         contents[noticePath] = notices
         contents['package/LICENSE'] = readFileSync('LICENSE', 'utf8')

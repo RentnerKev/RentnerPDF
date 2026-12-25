@@ -13,7 +13,7 @@ import { invoiceScenario } from '../scenarios/invoice.ts'
 import { serverScenario } from '../scenarios/load.ts'
 import { childScripts, harnessRoot, outDir } from './paths.ts'
 
-const control = async (base: string, path: string): Promise<unknown> => {
+async function control(base: string, path: string): Promise<unknown> {
     const response = await fetch(`${base}${path}`)
     if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`)
     return path.endsWith('/stop') ? response.json() : response.text()
@@ -23,11 +23,11 @@ const control = async (base: string, path: string): Promise<unknown> => {
  * S13: starts the server child, warms it up, then measures `durationMs` of
  * `/invoice` load with the `/health` probe running alongside.
  */
-export const measureServer = async (
+export async function measureServer(
     library: LibraryId,
     runtime: Runtime,
     args: RunArgs,
-): Promise<RunRecord> => {
+): Promise<RunRecord> {
     const base = { library, scenario: serverScenario.id, runtime }
     const plan = args.quick ? serverScenario.quick : serverScenario.full
     const child = startServerChild(

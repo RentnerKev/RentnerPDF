@@ -19,10 +19,15 @@ function sections(count: number): Buffer {
     ])
 }
 
-const app = (page: Page, name: 'page' | 'zoom' | 'reports') =>
-    page.getByTestId(`app-${name}`)
-const pageNumber = (page: Page) => page.getByLabel('Page number')
-const viewport = (page: Page) => page.getByRole('region', { name: 'PDF pages' })
+function app(page: Page, name: 'page' | 'zoom' | 'reports') {
+    return page.getByTestId(`app-${name}`)
+}
+function pageNumber(page: Page) {
+    return page.getByLabel('Page number')
+}
+function viewport(page: Page) {
+    return page.getByRole('region', { name: 'PDF pages' })
+}
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/viewer.html?mode=sources&control')
@@ -42,7 +47,9 @@ test('an app and the toolbar move through the same pages', async ({ page }) => {
 
     // The answers of the app leave a scrolling reader alone.
     await viewport(page).hover()
-    const top = () => viewport(page).evaluate((element) => element.scrollTop)
+    function top() {
+        return viewport(page).evaluate((element) => element.scrollTop)
+    }
     const before = await top()
     for (let step = 0; step < 5; step++) {
         // eslint-disable-next-line no-await-in-loop -- One wheel turn after another.

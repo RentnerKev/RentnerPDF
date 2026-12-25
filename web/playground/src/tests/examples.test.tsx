@@ -23,10 +23,11 @@ beforeAll(async () => {
 })
 
 /** The default export as the playground renders it (see lib/document/load.ts). */
-const renderInput = (value: unknown): RenderInput =>
-    typeof value === 'function'
+function renderInput(value: unknown): RenderInput {
+    return typeof value === 'function'
         ? jsx(value as Component<Record<string, never>>, {})
         : (value as RenderInput)
+}
 
 describe('playground examples', () => {
     test('there are examples', () => {

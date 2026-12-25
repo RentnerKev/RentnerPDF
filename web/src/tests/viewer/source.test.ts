@@ -73,11 +73,12 @@ test('cancels HTTP errors and oversized declared downloads before reading', asyn
     const fetchPdf = spyOn(globalThis, 'fetch')
     const pull = mock(() => {})
     const cancel = mock(() => {})
-    const response = (init: ResponseInit) =>
-        new Response(
+    function response(init: ResponseInit) {
+        return new Response(
             new ReadableStream({ pull, cancel }, { highWaterMark: 0 }),
             init,
         )
+    }
     fetchPdf
         .mockResolvedValueOnce(response({ status: 404 }))
         .mockResolvedValueOnce(
@@ -210,14 +211,15 @@ test('falls back to a complete download if partial metadata is hidden', async ()
     expect(onProgress).toHaveBeenLastCalledWith({ loaded: 5, total: 5 })
 })
 
-const part = (first: number, total: number, etag: string) =>
-    new Response(new Uint8Array(65536), {
+function part(first: number, total: number, etag: string) {
+    return new Response(new Uint8Array(65536), {
         status: 206,
         headers: {
             'Content-Range': `bytes ${first}-${first + 65535}/${total}`,
             ETag: etag,
         },
     })
+}
 
 test.each([undefined, 'W/"one"', '"one", "two"', '"incomplete'])(
     'downloads one complete revision when Last-Modified is shared and the ETag is %s',
@@ -251,7 +253,9 @@ test('rejects excessive totals and never assembles bytes from two revisions', as
         .mockResolvedValueOnce(part(0, 1048576, '"two"'))
         .mockResolvedValueOnce(part(983040, 1048576, '"three"'))
     const onRanges = mock(() => {})
-    const open = () => snapshot(endpoint, undefined, undefined, { onRanges })
+    function open() {
+        return snapshot(endpoint, undefined, undefined, { onRanges })
+    }
     await expect(open()).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
     await expect(open()).rejects.toThrow('inconsistent byte range')
     expect(onRanges).not.toHaveBeenCalled()
@@ -290,29 +294,33 @@ test('rejects ranges redirected to different PDF resources with the same ETag', 
 
 test('joins short ranges into a complete file and validates every response length', async () => {
     const length = 65539
-    const head = () =>
-        new Response(new Uint8Array(65536), {
+    function head() {
+        return new Response(new Uint8Array(65536), {
             status: 206,
             headers: {
                 ETag: '"same"',
                 'Content-Range': `bytes 0-65535/${length}`,
             },
         })
-    const tail = (bytes: string) =>
-        new Response(bytes, {
+    }
+    function tail(bytes: string) {
+        return new Response(bytes, {
             status: 206,
             headers: {
                 ETag: '"same"',
                 'Content-Range': `bytes 65536-65538/${length}`,
             },
         })
+    }
     spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(head())
         .mockResolvedValueOnce(tail('abc'))
         .mockResolvedValueOnce(head())
         .mockResolvedValueOnce(tail('ab'))
     const onRanges = mock(() => {})
-    const open = () => snapshot(endpoint, undefined, undefined, { onRanges })
+    function open() {
+        return snapshot(endpoint, undefined, undefined, { onRanges })
+    }
     const input = await open()
     expect('pdf' in input && input.pdf.size).toBe(length)
     expect(onRanges).not.toHaveBeenCalled()
@@ -336,7 +344,9 @@ test('falls back to a simple GET when a Range preflight rejects with TypeError',
     expect(onRanges).not.toHaveBeenCalled()
 })
 
-const xrefRow = (off: number) => `${String(off).padStart(10, '0')} 00000 n \n`
+function xrefRow(off: number) {
+    return `${String(off).padStart(10, '0')} 00000 n \n`
+}
 
 test('opens large ranged PDFs from head and tail only, then fetches distant objects on demand', async () => {
     const encoder = new TextEncoder()
@@ -404,12 +414,13 @@ test('opens large ranged PDFs from head and tail only, then fetches distant obje
     expect(completed.size).toBe(full.length)
 })
 
-const startsWithMarkup = async (head: Blob) =>
-    (await head.text()).startsWith('<')
+async function startsWithMarkup(head: Blob) {
+    return (await head.text()).startsWith('<')
+}
 
 /** A fetch that streams `text` in two chunks once it is read. */
-const streamed = (steps: string[], text: string) =>
-    Object.assign(
+function streamed(steps: string[], text: string) {
+    return Object.assign(
         async () => {
             steps.push('fetch')
             return new Response(
@@ -430,6 +441,7 @@ const streamed = (steps: string[], text: string) =>
         },
         { preconnect: fetch.preconnect },
     )
+}
 
 describe('a source that may hold XML', () => {
     const xml = '<?xml version="1.0"?><Invoice/>'

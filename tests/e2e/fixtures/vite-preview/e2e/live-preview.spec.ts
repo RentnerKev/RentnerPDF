@@ -11,28 +11,37 @@ interface PreviewBody {
     readonly request: string
 }
 
-const preview = (page: Page): Locator =>
-    page.getByRole('region', { name: 'PDF preview' })
+function preview(page: Page): Locator {
+    return page.getByRole('region', { name: 'PDF preview' })
+}
 
-const firstCanvas = (page: Page): Locator =>
-    preview(page).locator('canvas').first()
+function firstCanvas(page: Page): Locator {
+    return preview(page).locator('canvas').first()
+}
 
 /** The text layer of a page. */
-const pageText = (page: Page, index = 0): Locator =>
-    preview(page).locator(`[data-page-number="${index + 1}"] [data-text-layer]`)
+function pageText(page: Page, index = 0): Locator {
+    return preview(page).locator(
+        `[data-page-number="${index + 1}"] [data-text-layer]`,
+    )
+}
 
-const pixels = (canvas: Locator): Promise<string> =>
-    canvas.evaluate((element) => (element as HTMLCanvasElement).toDataURL())
+function pixels(canvas: Locator): Promise<string> {
+    return canvas.evaluate((element) =>
+        (element as HTMLCanvasElement).toDataURL(),
+    )
+}
 
-const open = async (page: Page, query = ''): Promise<void> => {
+async function open(page: Page, query = ''): Promise<void> {
     await page.goto(`/live.html?${query}`)
     await expect(pageText(page)).toContainText('Example Ltd')
 }
 
-const chosen = async (page: Page): Promise<Record<string, unknown>> =>
-    JSON.parse(
+async function chosen(page: Page): Promise<Record<string, unknown>> {
+    return JSON.parse(
         (await page.getByTestId('element').textContent()) || '{}',
     ) as Record<string, unknown>
+}
 
 test.describe('the pages of the exported PDF', () => {
     for (const name of [
@@ -140,10 +149,11 @@ test.describe('with the engine on a server', () => {
         })
         await open(page, 'route=server&items=150')
         const viewport = page.getByRole('region', { name: 'PDF pages' })
-        const scrollTo = (top: number) =>
-            viewport.evaluate((element, y) => {
+        function scrollTo(top: number) {
+            return viewport.evaluate((element, y) => {
                 element.scrollTop = y
             }, top)
+        }
         const elements = page
             .getByRole('group', { name: 'Elements on page 4' })
             .getByRole('button')
@@ -203,7 +213,7 @@ test('a page never disappears while someone types', async ({ page }) => {
         const canvas = document.querySelector('section canvas')
         const state = { blank: 0, frames: 0 }
         Object.assign(window, { typing: state })
-        const check = (): void => {
+        function check(): void {
             const now = document.querySelector('section canvas')
             state.frames++
             if (now !== canvas || (now as HTMLCanvasElement).width === 0)
@@ -303,8 +313,8 @@ test('elements are reachable with the keyboard', async ({ page }) => {
     await expect(elements.locator('[tabindex="0"]')).toHaveCount(1)
 })
 
-const setItems = (page: Page, items: number): Promise<void> =>
-    page.getByLabel('Items').evaluate((element, value) => {
+function setItems(page: Page, items: number): Promise<void> {
+    return page.getByLabel('Items').evaluate((element, value) => {
         const input = element as HTMLInputElement
         const { set } = Object.getOwnPropertyDescriptor(
             HTMLInputElement.prototype,
@@ -313,6 +323,7 @@ const setItems = (page: Page, items: number): Promise<void> =>
         set!.call(input, String(value))
         input.dispatchEvent(new Event('input', { bubbles: true }))
     }, items)
+}
 
 for (const [name, query] of [
     ['the preview', ''],
@@ -326,10 +337,15 @@ for (const [name, query] of [
         const line = preview(page).getByText('Service 60', { exact: true })
         await scroller.evaluate((element) => element.scrollTo(0, 1000))
         await line.hover()
-        const place = () =>
-            line.evaluate((element) => element.getBoundingClientRect().top)
+        function place() {
+            return line.evaluate(
+                (element) => element.getBoundingClientRect().top,
+            )
+        }
         const top = await place()
-        const position = () => scroller.evaluate((element) => element.scrollTop)
+        function position() {
+            return scroller.evaluate((element) => element.scrollTop)
+        }
         expect(await position()).not.toBe(0)
         await setItems(page, 220)
         await expect(preview(page)).toContainText('of 5')

@@ -51,8 +51,9 @@ await engine.close()
 const invoice = await getInvoiceFile(invoicePdf)
 const exported = await exportPages(invoicePdf, { pages: [0] })
 const merged = await mergePdfs([pdf, exported])
-const isPdf = (bytes: Uint8Array) =>
-    new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
+function isPdf(bytes: Uint8Array) {
+    return new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
+}
 console.log(
     JSON.stringify({
         first,

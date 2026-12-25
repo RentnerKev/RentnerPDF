@@ -32,17 +32,20 @@ import { referenceMassPoint } from './results.ts'
 // Report sections of the load scenarios S8, S9 and S13.
 
 /** Records that were not measured: one row with the reason. */
-const unmeasured = (record: RunRecord, columns: number): string[] => [
-    record.library,
-    record.runtime,
-    gateLabel(record),
-    ...Array.from({ length: columns - 3 }, () => '–'),
-]
+function unmeasured(record: RunRecord, columns: number): string[] {
+    return [
+        record.library,
+        record.runtime,
+        gateLabel(record),
+        ...Array.from({ length: columns - 3 }, () => '–'),
+    ]
+}
 
-const heading = (scenario: LoadScenario): string =>
-    `## ${scenario.id.toUpperCase()} – ${scenario.title}`
+function heading(scenario: LoadScenario): string {
+    return `## ${scenario.id.toUpperCase()} – ${scenario.title}`
+}
 
-const notes = (scenario: LoadScenario, records: readonly RunRecord[]) => {
+function notes(scenario: LoadScenario, records: readonly RunRecord[]) {
     const errors = records
         .filter((record) => record.error)
         .map(
@@ -69,10 +72,10 @@ const notes = (scenario: LoadScenario, records: readonly RunRecord[]) => {
  * size and kind (plain or e-invoice), and the efficiency (speedup per
  * worker).
  */
-export const scaling = (
+export function scaling(
     point: MassPoint,
     points: readonly MassPoint[],
-): string => {
+): string {
     const single = points.find(
         (entry) =>
             entry.workers === 1 &&
@@ -91,11 +94,11 @@ const parallelismLabel: Record<Parallelism, string> = {
     workers: 'worker_threads',
 }
 
-const batchChart = (
+function batchChart(
     title: string,
     unit: string,
     bars: readonly { library: string; value: number }[],
-): string => {
+): string {
     const upperBound = Math.ceil(
         Math.max(...bars.map(({ value }) => value)) * 1.1,
     )
@@ -112,9 +115,9 @@ const batchChart = (
 }
 
 /** Fixed batch comparisons within a single benchmark invocation. */
-export const referenceBatchComparison = (
+export function referenceBatchComparison(
     records: readonly RunRecord[],
-): string => {
+): string {
     const entries = records.flatMap((record) => {
         if (record.scenario !== 's8' || gateLabel(record) !== 'pass') return []
         const point = referenceMassPoint(record)
@@ -189,7 +192,7 @@ export const referenceBatchComparison = (
  * parallelism, or no lines when no library rendered any; libraries with
  * plain batches only are named.
  */
-const eInvoiceSection = (records: readonly RunRecord[]): string[] => {
+function eInvoiceSection(records: readonly RunRecord[]): string[] {
     const rows = records.flatMap((record) => {
         const points = record.mass ?? []
         return eInvoiceBatches(points).map((point) => {
@@ -246,7 +249,7 @@ const eInvoiceSection = (records: readonly RunRecord[]): string[] => {
     ]
 }
 
-export const massSection = (records: readonly RunRecord[]): string => {
+export function massSection(records: readonly RunRecord[]): string {
     const header = [
         'Library',
         'Runtime',
@@ -289,13 +292,15 @@ export const massSection = (records: readonly RunRecord[]): string => {
     ].join('\n')
 }
 
-const latency = (summary: LatencySummary | undefined): string[] => [
-    formatMs(summary?.p50Ms),
-    formatMs(summary?.p99Ms),
-    formatMs(summary?.maxMs),
-]
+function latency(summary: LatencySummary | undefined): string[] {
+    return [
+        formatMs(summary?.p50Ms),
+        formatMs(summary?.p99Ms),
+        formatMs(summary?.maxMs),
+    ]
+}
 
-const concurrencySection = (records: readonly RunRecord[]): string => {
+function concurrencySection(records: readonly RunRecord[]): string {
     const header = [
         'Library',
         'Runtime',
@@ -330,7 +335,7 @@ const concurrencySection = (records: readonly RunRecord[]): string => {
     ].join('\n')
 }
 
-export const serverSection = (records: readonly RunRecord[]): string => {
+export function serverSection(records: readonly RunRecord[]): string {
     const header = [
         'Library',
         'Runtime',
@@ -376,10 +381,10 @@ export const serverSection = (records: readonly RunRecord[]): string => {
 }
 
 /** The section of a load scenario, or an empty string without records. */
-export const loadSection = (
+export function loadSection(
     scenario: LoadScenario,
     records: readonly RunRecord[],
-): string => {
+): string {
     if (records.length === 0) return ''
     switch (scenario.kind) {
         case 'mass':

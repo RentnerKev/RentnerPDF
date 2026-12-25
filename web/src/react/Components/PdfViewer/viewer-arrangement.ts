@@ -15,17 +15,21 @@ import type {
 import { rotateViewerPage } from './viewer-layout.ts'
 
 /** The pages in their original order, with none selected. */
-export const arrangePages = (pageCount: number): PageArrangement => ({
-    order: Array.from({ length: pageCount }, (_, page) => page),
-    rotations: new Map(),
-    selected: new Set(),
-    files: [{ id: 0 }],
-})
+export function arrangePages(pageCount: number): PageArrangement {
+    return {
+        order: Array.from({ length: pageCount }, (_, page) => page),
+        rotations: new Map(),
+        selected: new Set(),
+        files: [{ id: 0 }],
+    }
+}
 
-export const focusPage = (
+export function focusPage(
     pages: PageArrangement,
     page: number,
-): PageArrangement => ({ ...pages, active: page, anchor: page })
+): PageArrangement {
+    return { ...pages, active: page, anchor: page }
+}
 
 export function togglePage(
     pages: PageArrangement,
@@ -55,12 +59,14 @@ export function selectPageRange(
 }
 
 /** Selects every page, or none when all of them are. */
-export const toggleAllPages = (pages: PageArrangement): PageArrangement => ({
-    ...pages,
-    selected: new Set(
-        pages.selected.size === pages.order.length ? [] : pages.order,
-    ),
-})
+export function toggleAllPages(pages: PageArrangement): PageArrangement {
+    return {
+        ...pages,
+        selected: new Set(
+            pages.selected.size === pages.order.length ? [] : pages.order,
+        ),
+    }
+}
 
 /** Moves the selected pages one place; the ones at the end stay there. */
 export function movePages(
@@ -81,10 +87,12 @@ export function movePages(
     return { ...pages, order }
 }
 
-export const pageRotation = (
+export function pageRotation(
     pages: PageArrangement,
     page: number,
-): PageRotation => pages.rotations.get(page) ?? 0
+): PageRotation {
+    return pages.rotations.get(page) ?? 0
+}
 
 /** Turns the selected pages clockwise by 90 degrees. */
 export function rotatePages(pages: PageArrangement): PageArrangement {
@@ -106,8 +114,9 @@ export function exportedPages(pages: PageArrangement): PageSelection[] {
     })
 }
 
-export const fileLabel = ({ file }: ViewerFile, text: ViewerText): string =>
-    file?.name ?? text('thisDocument', 'This document')
+export function fileLabel({ file }: ViewerFile, text: ViewerText): string {
+    return file?.name ?? text('thisDocument', 'This document')
+}
 
 /** Appends PDFs to the new file. */
 export function addFiles(
@@ -119,13 +128,15 @@ export function addFiles(
     return { ...pages, files: [...pages.files, ...files] }
 }
 
-export const removeFile = (
+export function removeFile(
     pages: PageArrangement,
     id: number,
-): PageArrangement => ({
-    ...pages,
-    files: pages.files.filter((file) => file.id !== id),
-})
+): PageArrangement {
+    return {
+        ...pages,
+        files: pages.files.filter((file) => file.id !== id),
+    }
+}
 
 /** Moves a PDF one place; the one at the end stays there. */
 export function moveFile(
@@ -143,8 +154,9 @@ export function moveFile(
     return { ...pages, files }
 }
 
-const pdfs = (files: readonly ViewerFile[]): PickedFile[] =>
-    files.flatMap(({ file }) => file ?? [])
+function pdfs(files: readonly ViewerFile[]): PickedFile[] {
+    return files.flatMap(({ file }) => file ?? [])
+}
 
 export function exportParts(pages: PageArrangement): ViewerExportParts {
     const { files } = pages

@@ -58,13 +58,15 @@ async function Customer({ id }: { id: number }) {
     return <Text>{name}</Text>
 }
 
-const GenericList = <T,>({
+function GenericList<T>({
     items,
     label,
 }: {
     items: readonly T[]
     label: (item: T) => string
-}) => items.map((item) => <Text>{label(item)}</Text>)
+}) {
+    return items.map((item) => <Text>{label(item)}</Text>)
+}
 
 export const invoice: PdfElement = (
     <Document title="Invoice" author="A" keywords={['a']} lang="de-DE">
@@ -204,12 +206,15 @@ export const viaJsx: PdfElement = jsx(Document, {
 })
 
 // PDF bytes are backed by an ArrayBuffer, as `BodyInit` and `BlobPart` require.
-export const rendered = async (
+export async function rendered(
     engine: Engine,
-): Promise<Uint8Array<ArrayBuffer>> => engine.render(invoice)
+): Promise<Uint8Array<ArrayBuffer>> {
+    return engine.render(invoice)
+}
 
-export const synchronous = (engine: Engine): Uint8Array<ArrayBuffer> =>
-    engine.renderSync(invoice)
+export function synchronous(engine: Engine): Uint8Array<ArrayBuffer> {
+    return engine.renderSync(invoice)
+}
 
 export const ir = renderToIr(<Customer id={1} />)
 

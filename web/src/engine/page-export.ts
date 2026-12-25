@@ -14,8 +14,11 @@ export function pdfSourceBytes(source: PdfSource): Uint8Array {
 }
 
 /** The engine reads page indices as 32-bit numbers. */
-const isIndex = (value: unknown): value is number =>
-    Number.isInteger(value) && Number(value) >= 0 && Number(value) < 2 ** 32
+function isIndex(value: unknown): value is number {
+    return (
+        Number.isInteger(value) && Number(value) >= 0 && Number(value) < 2 ** 32
+    )
+}
 
 const rotations: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
     0, 90, 180, 270,

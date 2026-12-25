@@ -93,7 +93,7 @@ const typedArrayPrototype: object = Object.getPrototypeOf(Uint8Array.prototype)
 
 const apply = Reflect.apply
 
-const typedArrayGetter = <T>(key: PropertyKey) => {
+function typedArrayGetter<T>(key: PropertyKey) {
     // eslint-disable-next-line @typescript-eslint/unbound-method -- invoked with the actual byte view
     const getter = Object.getOwnPropertyDescriptor(typedArrayPrototype, key)
         ?.get as (this: unknown) => T
@@ -238,13 +238,13 @@ export function createWasmValues(
 
     function warningCollector() {
         const warnings: BackendWarning[] = []
-        const warning: WasmRenderReport['warning'] = (
-            code,
-            message,
-            path,
-            className,
-            suggestion,
-        ) => {
+        function warning(
+            code: string,
+            message: string,
+            path: string | undefined,
+            className: string | undefined,
+            suggestion: string | undefined,
+        ): void {
             warnings.push({
                 code,
                 message,
@@ -308,12 +308,12 @@ export function createWasmValues(
             }),
         )
         const { maxInputBytes, maxAssetBytes, maxFontBytes } = engine
-        const checkedBuffers = (
+        function checkedBuffers(
             input: Uint8Array,
             assets: Uint8Array[],
             progress: BackendProgress | undefined,
-        ) =>
-            renderBuffers(
+        ) {
+            return renderBuffers(
                 prepareRenderBuffers(
                     input,
                     assets,
@@ -322,6 +322,7 @@ export function createWasmValues(
                 ),
                 progress,
             )
+        }
         return {
             maxInputBytes,
             maxAssetBytes,

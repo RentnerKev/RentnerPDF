@@ -30,13 +30,13 @@ const logo = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
 const stationery = new Uint8Array([0x25, 0x50, 0x44, 0x46])
 
 /** The markup of a render without React's development-only `debug` ids. */
-const markupOf = async (element: React.ReactNode): Promise<string> => {
+async function markupOf(element: React.ReactNode): Promise<string> {
     const { markup } = await renderToMarkup(element)
     return new TextDecoder().decode(markup).replaceAll(/ debug="\d+"/g, '')
 }
 
 /** The markup of one page's content. */
-const pageMarkup = async (content: React.ReactNode): Promise<string> => {
+async function pageMarkup(content: React.ReactNode): Promise<string> {
     const markup = await markupOf(
         <Document>
             <Page>{content}</Page>

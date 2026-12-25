@@ -13,7 +13,9 @@ let current: Scope | null | undefined
  * and read it with `useContext(MyContext)`.
  */
 export function createContext<T>(defaultValue: T): Context<T> {
-    const provide = (props: ProviderProps<T>): PdfNode => props.children
+    function provide(props: ProviderProps<T>): PdfNode {
+        return props.children
+    }
     Object.defineProperty(provide, CONTEXT, { value: true })
     return Object.assign(provide, { Provider: provide, defaultValue })
 }

@@ -26,7 +26,7 @@ export const sampleInvoice: InvoiceData = {
 }
 
 /** The S2 scenario for `invoice`; S8 renders batches of distinct invoices. */
-export const invoiceScenarioOf = (invoice: InvoiceData): InvoiceScenario => {
+export function invoiceScenarioOf(invoice: InvoiceData): InvoiceScenario {
     const view = invoiceView(invoice)
     return {
         id: 's2',

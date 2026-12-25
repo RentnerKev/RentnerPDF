@@ -46,8 +46,8 @@ function titleOf(invoice: XmlInvoice, labels: InvoiceLabels): string {
     return joined(' ', name, invoice.number?.value || undefined) ?? name
 }
 
-const heading = (role: 'h2' | 'h3', children: string): PdfElement =>
-    jsx(Text, {
+function heading(role: 'h2' | 'h3', children: string): PdfElement {
+    return jsx(Text, {
         role,
         className:
             role === 'h2'
@@ -55,10 +55,11 @@ const heading = (role: 'h2' | 'h3', children: string): PdfElement =>
                 : 'mt-2 mb-0.5 font-bold',
         children,
     })
+}
 
 /** A label and its values, each value a line of its own. */
-const fieldRow = ({ label, values }: XmlInvoiceField): PdfElement =>
-    jsx(View, {
+function fieldRow({ label, values }: XmlInvoiceField): PdfElement {
+    return jsx(View, {
         className: 'flex flex-row gap-3',
         children: [
             jsx(Text, {
@@ -71,16 +72,18 @@ const fieldRow = ({ label, values }: XmlInvoiceField): PdfElement =>
             }),
         ],
     })
+}
 
-const fieldGroups = (groups: readonly XmlInvoiceFieldGroup[]): PdfElement[] =>
-    groups.flatMap(({ title, fields }) => [
+function fieldGroups(groups: readonly XmlInvoiceFieldGroup[]): PdfElement[] {
+    return groups.flatMap(({ title, fields }) => [
         heading('h3', title),
         ...fields.map(fieldRow),
     ])
+}
 
 /** Labels the original file on the first page: its name and SHA-256 hash. */
-const notice = (labels: InvoiceLabels, source: XmlInvoiceSource) =>
-    jsx(View, {
+function notice(labels: InvoiceLabels, source: XmlInvoiceSource) {
+    return jsx(View, {
         className: 'mb-4 rounded border border-gray-400 bg-gray-100 p-2',
         children: [
             jsx(Text, { className: 'mb-1', children: labels.viewNotice }),
@@ -88,6 +91,7 @@ const notice = (labels: InvoiceLabels, source: XmlInvoiceSource) =>
             fieldRow({ label: labels.sha256, values: [source.sha256] }),
         ],
     })
+}
 
 /**
  * The document that `renderXmlInvoice()` renders: `invoice` with the labels,

@@ -32,8 +32,9 @@ const deviceName =
     /^(?:con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³]|conin\$|conout\$)\s*(?:\.|$)/i
 
 /** Without the dots and spaces that hide a file or that Windows drops. */
-const trimmed = (name: string): string =>
-    name.replace(/^[\s.]+|(?<![\s.])[\s.]+$/g, '')
+function trimmed(name: string): string {
+    return name.replace(/^[\s.]+|(?<![\s.])[\s.]+$/g, '')
+}
 
 /**
  * The name and type to save an attachment with. The name is a single path

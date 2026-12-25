@@ -30,19 +30,21 @@ export interface ViewerXmlInput {
 }
 
 /** The file as XML or as a PDF, by its first bytes. */
-const typed = async (
+async function typed(
     file: Blob,
     isXml: XmlTest | undefined,
-): Promise<ViewerInput | ViewerXmlInput> =>
-    (await isXml?.(file)) ? { xml: file } : { pdf: file }
+): Promise<ViewerInput | ViewerXmlInput> {
+    return (await isXml?.(file)) ? { xml: file } : { pdf: file }
+}
 
-const invalid = (message: string, cause?: unknown) =>
-    new RentnerPdfError(
+function invalid(message: string, cause?: unknown) {
+    return new RentnerPdfError(
         'INVALID_DOCUMENT',
         message,
         undefined,
         cause !== undefined ? { cause } : undefined,
     )
+}
 
 function checkLimit(bytes: number): void {
     if (bytes > maxPdfBytes)
@@ -166,8 +168,8 @@ async function downloadPdf(
     const early = !isXml || url.pathname.toLowerCase().endsWith('.pdf')
     if (early) prepare?.('pdf')
     const useRanges = !!onRanges && url.protocol !== 'blob:'
-    const request = () =>
-        useRanges
+    function request() {
+        return useRanges
             ? fetch(url.href, { signal, ...firstRange }).catch(
                   (error: unknown) => {
                       throwIfAborted(signal)
@@ -177,9 +179,10 @@ async function downloadPdf(
                   },
               )
             : fetch(url.href, { signal })
-    const read = async (
+    }
+    async function read(
         first: Response,
-    ): Promise<ViewerInput | ViewerXmlInput> => {
+    ): Promise<ViewerInput | ViewerXmlInput> {
         let response = first
         let xml = false
         const recognize =

@@ -111,8 +111,9 @@ export function codeName<Name = string>(
 }
 
 /** The name of a syntax in the language of the viewer. */
-export const syntaxName = ({ language }: ViewerText, syntax: string): string =>
-    codeName(syntax, language.syntaxes, syntaxNames) ?? syntax
+export function syntaxName({ language }: ViewerText, syntax: string): string {
+    return codeName(syntax, language.syntaxes, syntaxNames) ?? syntax
+}
 
 const pluralRules = new Map<string, Intl.PluralRules>()
 

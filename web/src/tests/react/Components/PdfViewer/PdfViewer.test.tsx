@@ -21,20 +21,23 @@ import { withPageDocument } from '../../page-document.ts'
 // React exposes act() in its development build.
 const isSkipped = process.env.NODE_ENV === 'production'
 // Debug builds of the engine take some seconds to compile in each worker.
-const clientTest = (name: string, run: () => Promise<void>) =>
-    test.skipIf(isSkipped)(name, run, 60_000)
+function clientTest(name: string, run: () => Promise<void>) {
+    return test.skipIf(isSkipped)(name, run, 60_000)
+}
 
 const letterhead = fixture('pdf/letterhead.pdf')
 const form = fixture('pdf/viewer-form.pdf')
 
-const layout = (...lines: string[]) => ({
-    document: document(
-        { title: 'Layout' },
-        lines.map((line) => page({ size: 'A5' }, [text(line)])),
-    ),
-    fonts: [notoSans],
-    defaultFont: false as const,
-})
+function layout(...lines: string[]) {
+    return {
+        document: document(
+            { title: 'Layout' },
+            lines.map((line) => page({ size: 'A5' }, [text(line)])),
+        ),
+        fonts: [notoSans],
+        defaultFont: false as const,
+    }
+}
 
 interface Viewer extends ReturnType<typeof screenOf> {
     readonly container: HostElement
@@ -49,7 +52,7 @@ async function withViewer(
     const errors: unknown[] = []
     await withReactRoot(async (root, container) => {
         let current = props
-        const update: Viewer['update'] = async (changes) => {
+        async function update(changes: Partial<PdfViewerProps>) {
             current = { ...current, ...changes }
             await React.act(async () =>
                 root.render(
@@ -65,20 +68,25 @@ async function withViewer(
     })
 }
 
-const isPainted = ({ all }: Viewer) =>
-    all('Page 1')[0]?.getAttribute('aria-hidden') === 'false'
-const byText = (root: HostElement, content: string) =>
-    root
+function isPainted({ all }: Viewer) {
+    return all('Page 1')[0]?.getAttribute('aria-hidden') === 'false'
+}
+function byText(root: HostElement, content: string) {
+    return root
         .findAll(({ tagName }) => tagName === 'BUTTON')
         .find(({ textContent }) => textContent === content)!
+}
 
 /** The fields for several lines; the form of the fixture has one. */
-const notes = (root: HostElement) =>
-    root.findAll(({ tagName }) => tagName === 'TEXTAREA')
+function notes(root: HostElement) {
+    return root.findAll(({ tagName }) => tagName === 'TEXTAREA')
+}
 
 clientTest('opens a file and shows another one in its place', async () => {
     const progress: PdfViewerProgress[] = []
-    const onProgress = (step: PdfViewerProgress) => void progress.push(step)
+    function onProgress(step: PdfViewerProgress) {
+        progress.push(step)
+    }
     await withViewer(
         { source: new Blob([new Uint8Array(letterhead)]), onProgress },
         async (viewer) => {
@@ -146,14 +154,15 @@ async function countingWorkers(
 }
 
 /** The values of the first list of the invoice: its document data. */
-const documentFields = (root: HostElement) =>
-    Object.fromEntries(
+function documentFields(root: HostElement) {
+    return Object.fromEntries(
         root
             .findAll(({ tagName }) => tagName === 'DL')[0]!
             .children.map((row) =>
                 row.children.map(({ textContent }) => textContent),
             ),
     )
+}
 
 clientTest(
     'shows invoice XML in place of pages without the PDF engine',
@@ -267,8 +276,10 @@ clientTest('asks for the password until it is right', async () => {
     pdf.setProtection({ userPassword: 'geheim' })
     await withViewer({ source: await pdf.save() }, async (viewer) => {
         const { container, all, get, errors, until } = viewer
-        const isAsking = () => all('Password-protected PDF').length > 0
-        const answer = async (password: string) => {
+        function isAsking() {
+            return all('Password-protected PDF').length > 0
+        }
+        async function answer(password: string) {
             const [input] = get('Password-protected PDF').findAll(
                 ({ tagName }) => tagName === 'INPUT',
             )

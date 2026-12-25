@@ -76,14 +76,19 @@ type Row = [string, string, ...string[]]
 
 const check = checkMode('generate-unicode-properties.ts')
 
-const directory = Bun.env.RENTNERPDF_UCD_DIR
-if (!directory)
-    throw new Error(
-        `Set RENTNERPDF_UCD_DIR to the directory extracted from ${archive}`,
-    )
+function sourceDirectory(): string {
+    const path = Bun.env.RENTNERPDF_UCD_DIR
+    if (!path)
+        throw new Error(
+            `Set RENTNERPDF_UCD_DIR to the directory extracted from ${archive}`,
+        )
+    return path
+}
 
-const readSource = (name: keyof typeof sources): string =>
-    new TextDecoder().decode(
+const directory = sourceDirectory()
+
+function readSource(name: keyof typeof sources): string {
+    return new TextDecoder().decode(
         readChecksummed(
             directory,
             name,
@@ -91,8 +96,9 @@ const readSource = (name: keyof typeof sources): string =>
             `UCD checksum mismatch for ${name}`,
         ),
     )
+}
 
-const records = (source: string): Row[] => {
+function records(source: string): Row[] {
     const rows: Row[] = []
     for (const line of source.split('\n')) {
         const data = line.split('#', 1)[0]?.trim()
@@ -106,14 +112,14 @@ const records = (source: string): Row[] => {
     return rows
 }
 
-const point = (text: string): number => {
+function point(text: string): number {
     const value = Number.parseInt(text, 16)
     if (!/^[0-9A-F]{4,6}$/.test(text) || value > 0x10ffff)
         throw new Error(`Invalid code point ${text}`)
     return value
 }
 
-const range = (text: string): [number, number] => {
+function range(text: string): [number, number] {
     const [start = '', end = start] = text.split('..')
     const low = point(start)
     const high = point(end)
@@ -121,10 +127,11 @@ const range = (text: string): [number, number] => {
     return [low, high]
 }
 
-const hex = (value: number): string =>
-    `0x${value.toString(16).toUpperCase().padStart(4, '0')}`
+function hex(value: number): string {
+    return `0x${value.toString(16).toUpperCase().padStart(4, '0')}`
+}
 
-const names = (aliases: Row[], property: string): Map<string, string> => {
+function names(aliases: Row[], property: string): Map<string, string> {
     const result = new Map<string, string>()
     for (const [key, short, ...rest] of aliases) {
         if (key !== property) continue
@@ -133,18 +140,18 @@ const names = (aliases: Row[], property: string): Map<string, string> => {
     return result
 }
 
-const shortName = (aliases: Map<string, string>, name: string): string => {
+function shortName(aliases: Map<string, string>, name: string): string {
     const short = aliases.get(name)
     if (!short) throw new Error(`Missing UCD alias for ${name}`)
     return short
 }
 
 // Apply the @missing ranges in file order before writing explicit records.
-const values = (
+function values(
     source: string,
     fallback: string,
     expression: (name: string) => string,
-): string[] => {
+): string[] {
     const initial = expression(fallback)
     const table = Array.from({ length: 0x110000 }, () => initial)
     const defaults = source
@@ -159,14 +166,15 @@ const values = (
     return table
 }
 
-const starts = (table: string[]): string[] =>
-    table.flatMap((value, index) =>
+function starts(table: string[]): string[] {
+    return table.flatMap((value, index) =>
         index === 0 || value !== table[index - 1]
             ? [`(${hex(index)}, ${value})`]
             : [],
     )
+}
 
-const binaryRanges = (source: string, property: string): string[] => {
+function binaryRanges(source: string, property: string): string[] {
     const ranges = records(source)
         .filter(([, value]) => value === property)
         .map(([span]) => range(span))
@@ -182,13 +190,14 @@ const binaryRanges = (source: string, property: string): string[] => {
     return merged.map(([low, high]) => `(${hex(low)}, ${hex(high)})`)
 }
 
-const points = (source: string, expression: (row: Row) => string): string[] =>
-    records(source)
+function points(source: string, expression: (row: Row) => string): string[] {
+    return records(source)
         .map((row) => ({ code: point(row[0]), value: expression(row) }))
         .toSorted((left, right) => left.code - right.code)
         .map(({ code, value }) => `(${hex(code)}, ${value})`)
+}
 
-const category = (value: string): string => {
+function category(value: string): string {
     switch (value) {
         case 'Lo':
             return 'Category::OtherLetter'
@@ -202,16 +211,17 @@ const category = (value: string): string => {
     }
 }
 
-const bracket = ([code, , kind]: Row): string => {
+function bracket([code, , kind]: Row): string {
     if (kind === 'o') return 'BracketType::Open'
     if (kind === 'c') return 'BracketType::Close'
     throw new Error(`Invalid bracket type for ${code}`)
 }
 
-const constant = (name: string, type: string, entries: string[]): string =>
-    `#[rustfmt::skip]\npub(super) const ${name}: &[${type}] = &[\n    ${entries.join(',\n    ')},\n];`
+function constant(name: string, type: string, entries: string[]): string {
+    return `#[rustfmt::skip]\npub(super) const ${name}: &[${type}] = &[\n    ${entries.join(',\n    ')},\n];`
+}
 
-const indexed = (name: string, type: string, table: string[]): string => {
+function indexed(name: string, type: string, table: string[]): string {
     const palette = [...new Set(table)]
     if (palette.length > 256)
         throw new Error(`Unicode property ${name} has more than 256 values`)

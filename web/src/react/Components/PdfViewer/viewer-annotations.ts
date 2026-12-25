@@ -44,7 +44,7 @@ export interface SelectedPage {
 /** The boxes of some text and the text itself. */
 export type TextMark = Pick<PdfHighlight, 'boxes' | 'text'>
 
-const direction = (angle = 0) => {
+function direction(angle = 0) {
     const radians = (angle * Math.PI) / 180
     return [Math.cos(radians), Math.sin(radians)] as const
 }
@@ -180,18 +180,20 @@ export function placeComment(
     }
 }
 
-const topOf = ({ annotation }: ViewerAnnotation) =>
-    annotation.type === 'comment' ? annotation.y : annotation.boxes[0]!.y
+function topOf({ annotation }: ViewerAnnotation) {
+    return annotation.type === 'comment' ? annotation.y : annotation.boxes[0]!.y
+}
 
 /** The annotations in the order of the pages, from top to bottom. */
-export const sortAnnotations = (
+export function sortAnnotations(
     items: readonly ViewerAnnotation[],
-): ViewerAnnotation[] =>
-    items.toSorted(
+): ViewerAnnotation[] {
+    return items.toSorted(
         (a, b) =>
             a.annotation.pageIndex - b.annotation.pageIndex ||
             topOf(a) - topOf(b),
     )
+}
 
 // The package also typechecks without the DOM library.
 interface DomNode {
@@ -267,12 +269,12 @@ function takeSelection(viewer: unknown): SelectedPage[] {
 }
 
 /** Reads the selection at once, before anything can end it. */
-export const readMarks: ViewerAnnotationTools['readMarks'] = async ({
+export async function readMarks({
     pdf,
     viewer,
     rotation,
     match,
-}) => {
+}: Parameters<ViewerAnnotationTools['readMarks']>[0]): Promise<PdfHighlight[]> {
     const wanted: (readonly [
         pageIndex: number,
         mark: (runs: readonly PdfTextRun[]) => TextMark,

@@ -5,29 +5,32 @@ import { formatMs, formatRatio, known } from './format.ts'
 // the local and the published report.
 
 /** The batches of plain invoices, without the e-invoice batches. */
-export const plainBatches = (points: readonly MassPoint[]): MassPoint[] =>
-    points.filter(({ eInvoice }) => eInvoice !== true)
+export function plainBatches(points: readonly MassPoint[]): MassPoint[] {
+    return points.filter(({ eInvoice }) => eInvoice !== true)
+}
 
-export const eInvoiceBatches = (points: readonly MassPoint[]): MassPoint[] =>
-    points.filter(({ eInvoice }) => eInvoice === true)
+export function eInvoiceBatches(points: readonly MassPoint[]): MassPoint[] {
+    return points.filter(({ eInvoice }) => eInvoice === true)
+}
 
 /** The plain batch with the invoices, workers and parallelism of `point`. */
-export const plainCounterpart = (
+export function plainCounterpart(
     point: MassPoint,
     points: readonly MassPoint[],
-): MassPoint | undefined =>
-    plainBatches(points).find(
+): MassPoint | undefined {
+    return plainBatches(points).find(
         (plain) =>
             plain.documents === point.documents &&
             plain.workers === point.workers &&
             plain.parallelism === point.parallelism,
     )
+}
 
 /** CPU time per invoice over the plain batch, as `+0.42 ms (+20 %)`. */
-export const extraCpu = (
+export function extraCpu(
     point: MassPoint,
     plain: MassPoint | undefined,
-): string => {
+): string {
     const base = plain?.cpuMsPerDocument
     if (!known(base) || base === 0 || !known(point.cpuMsPerDocument)) return '–'
     const extra = point.cpuMsPerDocument - base
@@ -36,7 +39,9 @@ export const extraCpu = (
 }
 
 /** Docs/s over the plain batch, as `0.80×`. */
-export const plainRatio = (
+export function plainRatio(
     point: MassPoint,
     plain: MassPoint | undefined,
-): string => formatRatio(point.docsPerSecond, plain?.docsPerSecond)
+): string {
+    return formatRatio(point.docsPerSecond, plain?.docsPerSecond)
+}

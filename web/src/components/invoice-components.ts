@@ -35,16 +35,17 @@ function useInvoiceContext(name: string): InvoicePresentation {
     return requireInvoice(useContext(InvoiceContext), name)
 }
 
-const textGroup = (
+function textGroup(
     className: string | undefined,
     lines: readonly string[],
-): PdfElement | null =>
-    lines.length === 0
+): PdfElement | null {
+    return lines.length === 0
         ? null
         : jsx(View, {
               className,
               children: lines.map((children) => jsx(Text, { children })),
           })
+}
 
 /** Shows the seller or buyer and their address. @experimental */
 export function InvoiceParty(props: InvoicePartyProps): PdfElement | null {

@@ -59,8 +59,10 @@ describe('RentnerPDF WebAssembly ABI', () => {
         const lengths = Uint32Array.of(ir.byteLength)
         const supplied = ir.slice()
         Object.defineProperty(supplied, 'byteLength', { value: 0 })
-        const render = () => engine.render(lengths, { read: () => supplied })
-        const released = () => {
+        function render() {
+            return engine.render(lengths, { read: () => supplied })
+        }
+        function released() {
             expect(raw.rpdf_result_len(0)).toBe(0)
             expect(raw.rpdf_result_len(1)).toBe(0)
         }

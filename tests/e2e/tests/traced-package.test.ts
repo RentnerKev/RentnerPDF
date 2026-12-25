@@ -27,8 +27,9 @@ const files = [
     nativeBinding,
 ]
 
-const traced = (paths: readonly string[], modules = '/out/node_modules') =>
-    paths.map((path) => ({ path: `${modules}/${path}`, size: 10 }))
+function traced(paths: readonly string[], modules = '/out/node_modules') {
+    return paths.map((path) => ({ path: `${modules}/${path}`, size: 10 }))
+}
 
 test('does not count files again through a package directory junction', () => {
     const output = mkdtempSync(join(tmpdir(), 'rentnerpdf-traced-'))

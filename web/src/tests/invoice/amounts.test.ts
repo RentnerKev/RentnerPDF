@@ -104,7 +104,9 @@ test('validates each profile against the same invoice', () => {
         ['PEPPOL-EN16931-R020', 'seller.electronicAddress'],
     ])
 
-    const invalidXml = () => invoiceToXml(invoice, { format: 'xrechnung-ubl' })
+    function invalidXml() {
+        return invoiceToXml(invoice, { format: 'xrechnung-ubl' })
+    }
     expect(invalidXml).toThrow(RentnerPdfError)
     try {
         invalidXml()

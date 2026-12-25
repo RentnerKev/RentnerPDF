@@ -1,3 +1,4 @@
+import type { PdfSource } from '../ir/Types/input.types.ts'
 import { invoiceScope } from '../jsx/evaluate.ts'
 import { raceAbort, throwIfAborted } from './abort.ts'
 import { arrayBufferBytes } from './array-buffer-bytes.ts'
@@ -32,6 +33,12 @@ import type {
     RenderInput,
 } from './Types/engine.types.ts'
 import type { SourceLocator } from './Types/errors.types.ts'
+import type { GetInvoiceFileOptions } from './Types/invoice-file.types.ts'
+import type {
+    ExportPagesOptions,
+    MergePdfsOptions,
+    MergeSource,
+} from './Types/page-export.types.ts'
 import type {
     BatchOptions,
     PreviewOptions,
@@ -39,7 +46,7 @@ import type {
     RenderProgress,
 } from './Types/render-options.types.ts'
 
-const rethrow = (error: unknown, locate?: SourceLocator): never => {
+function rethrow(error: unknown, locate?: SourceLocator): never {
     throw toRentnerPdfError(error, locate)
 }
 
@@ -90,24 +97,24 @@ export async function createEngine(
 
     const synchronousHandoff = backend.name === 'native'
     const closeSignal = lifecycle.closeSignal
-    const onError = (error: unknown, locate?: SourceLocator): never => {
+    function onError(error: unknown, locate?: SourceLocator): never {
         throwIfAborted(closeSignal)
         return rethrow(error, locate)
     }
 
-    const renderInput = <T, R>(
+    function renderInput<T, R>(
         renderEncoded: (
             document: EncodedDocument,
             signal: AbortSignal,
             progress: BackendProgress | undefined,
         ) => Promise<T>,
         resultOf: (result: T, locate: SourceLocator | undefined) => R,
-    ): ((
+    ): (
         input: RenderInput,
         signal: AbortSignal | undefined,
         onProgress?: (progress: RenderProgress) => void,
-    ) => Promise<R>) => {
-        const onOk = (result: T, locate?: SourceLocator): R => {
+    ) => Promise<R> {
+        function onOk(result: T, locate?: SourceLocator): R {
             throwIfAborted(closeSignal)
             return resultOf(result, locate)
         }
@@ -165,21 +172,29 @@ export async function createEngine(
     const renderDetailed = renderInput(backend.renderDetailed, toRenderResult)
 
     const batchThreads = backend.name === 'wasm' ? 0 : backend.threads
-    const renderMany = (
+    function renderMany(
         documents: Iterable<RenderInput> | AsyncIterable<RenderInput>,
         batch: BatchOptions = {},
-    ) => renderBatch(documents, batch, batchThreads, renderDetailed, lifecycle)
+    ) {
+        return renderBatch(
+            documents,
+            batch,
+            batchThreads,
+            renderDetailed,
+            lifecycle,
+        )
+    }
 
     /**
      * Runs the backend's work on existing PDFs that `start` begins, which
      * also checks the input, and reads its result with `read`.
      */
-    const withPdfs = <T, R>(
+    function withPdfs<T, R>(
         signal: AbortSignal | undefined,
         start: (call: AbortSignal) => Promise<T>,
         read: (result: T) => R,
-    ): Promise<R> =>
-        lifecycle.run(signal, async (call) => {
+    ): Promise<R> {
+        return lifecycle.run(signal, async (call) => {
             throwIfAborted(call)
             try {
                 const work = lifecycle.track(start(call))
@@ -188,9 +203,13 @@ export async function createEngine(
                 return onError(error)
             }
         })
+    }
 
-    const exportPages: Engine['exportPages'] = (source, { pages, signal }) =>
-        withPdfs(
+    function exportPages(
+        source: PdfSource,
+        { pages, signal }: ExportPagesOptions,
+    ) {
+        return withPdfs(
             signal,
             (call) =>
                 backend.exportPages(
@@ -200,9 +219,13 @@ export async function createEngine(
                 ),
             arrayBufferBytes,
         )
+    }
 
-    const mergePdfs: Engine['mergePdfs'] = (sources, { signal } = {}) =>
-        withPdfs(
+    function mergePdfs(
+        sources: readonly MergeSource[],
+        { signal }: MergePdfsOptions = {},
+    ) {
+        return withPdfs(
             signal,
             (call) => {
                 const { files, parts } = mergeParts(sources)
@@ -210,19 +233,23 @@ export async function createEngine(
             },
             arrayBufferBytes,
         )
+    }
 
-    const getInvoiceFile: Engine['getInvoiceFile'] = (
-        source,
-        { signal } = {},
-    ) =>
-        withPdfs(
+    function getInvoiceFile(
+        source: PdfSource,
+        { signal }: GetInvoiceFileOptions = {},
+    ) {
+        return withPdfs(
             signal,
             (call) => backend.getInvoiceFile(pdfSourceBytes(source), call),
             (file) =>
                 file && { name: file.name, xml: arrayBufferBytes(file.xml) },
         )
+    }
 
-    const close = (): Promise<void> => lifecycle.close(() => backend.close())
+    function close(): Promise<void> {
+        return lifecycle.close(() => backend.close())
+    }
 
     const engine: Engine = {
         backend: backend.name,

@@ -19,30 +19,33 @@ import type {
 import { joined, present } from './xml-invoice-text.ts'
 
 /** A field with the values that exist, or undefined without any. */
-export const field = (
+export function field(
     label: string,
     ...values: readonly (string | undefined)[]
-): XmlInvoiceField | undefined => {
+): XmlInvoiceField | undefined {
     const lines = present(values)
     return lines.length === 0 ? undefined : { label, values: lines }
 }
 
-const fields = (
+function fields(
     list: readonly (XmlInvoiceField | undefined)[],
-): readonly XmlInvoiceField[] => list.filter((entry) => entry !== undefined)
+): readonly XmlInvoiceField[] {
+    return list.filter((entry) => entry !== undefined)
+}
 
-const group = (
+function group(
     title: string,
     list: readonly (XmlInvoiceField | undefined)[],
-): XmlInvoiceFieldGroup | undefined => {
+): XmlInvoiceFieldGroup | undefined {
     const shown = fields(list)
     return shown.length === 0 ? undefined : { title, fields: shown }
 }
 
-const groups = (
+function groups(
     list: readonly (XmlInvoiceFieldGroup | undefined)[],
-): readonly XmlInvoiceFieldGroup[] =>
-    list.filter((entry) => entry !== undefined)
+): readonly XmlInvoiceFieldGroup[] {
+    return list.filter((entry) => entry !== undefined)
+}
 
 /**
  * The lines of an address: the postal code and city in the order of the
@@ -72,14 +75,14 @@ export function addressLines(
 }
 
 /** The fields of a party without a component of its own. */
-const partyGroup = (
+function partyGroup(
     title: string,
     party: XmlInvoiceParty | undefined,
     text: XmlInvoiceText,
     labels: InvoiceLabels,
     locale: string,
-) =>
-    group(title, [
+) {
+    return group(title, [
         field(labels.partyName, text.plain(party?.name)),
         field(labels.tradingName, text.plain(party?.tradingName)),
         field(labels.address, ...addressLines(party?.address, text, locale)),
@@ -108,15 +111,16 @@ const partyGroup = (
             text.plain(party?.contact?.email),
         ),
     ])
+}
 
 /** An allowance or charge: amount, reason, percentage of a base and VAT. */
-export const allowanceChargeField = (
+export function allowanceChargeField(
     label: string,
     entry: XmlInvoiceAllowanceCharge,
     text: XmlInvoiceText,
     labels: InvoiceLabels,
-) =>
-    field(
+) {
+    return field(
         label,
         text.money(entry.amount),
         text.described(entry.reason, entry.reasonCode),
@@ -125,13 +129,14 @@ export const allowanceChargeField = (
             ? undefined
             : joined(' ', labels.tax, text.tax(entry.tax)),
     )
+}
 
 /** What the line item table has no column for. */
-const lineGroup = (
+function lineGroup(
     line: XmlInvoiceLine,
     text: XmlInvoiceText,
     labels: InvoiceLabels,
-) => {
+) {
     const { item, price, tax } = line
     return group(
         joined(

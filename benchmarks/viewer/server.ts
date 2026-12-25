@@ -34,10 +34,11 @@ interface ServedFile {
     readonly tag: string
 }
 
-const pause = (ms: number) =>
-    new Promise<void>((done) => {
+function pause(ms: number) {
+    return new Promise<void>((done) => {
         setTimeout(done, Math.max(0, ms))
     })
+}
 
 /** The byte range of a `Range` header, for one range of a file. */
 function byteRange(

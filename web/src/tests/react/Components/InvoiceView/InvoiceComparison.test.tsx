@@ -48,12 +48,15 @@ function documentOf(
     return document as PdfViewerDocument
 }
 
-const byTag = (element: HostElement, tag: string) =>
-    element.findAll(({ tagName }) => tagName === tag)
+function byTag(element: HostElement, tag: string) {
+    return element.findAll(({ tagName }) => tagName === tag)
+}
 
-const summaryOf = (view: HostElement) =>
-    view.findAll((element) => element.getAttribute('role') === 'status')[0]!
-        .textContent
+function summaryOf(view: HostElement) {
+    return view.findAll(
+        (element) => element.getAttribute('role') === 'status',
+    )[0]!.textContent
+}
 
 async function withComparison(
     invoice: XmlInvoice,

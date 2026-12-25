@@ -19,8 +19,9 @@ function Item({ children }: { children?: PdfNode }): PdfElement {
     )
 }
 
-const clause = (index: number): string =>
-    `Clause ${index}. This placeholder text stands in for the body of a privacy policy; it only fills the page, so that the paragraph with the long link starts near its bottom.`
+function clause(index: number): string {
+    return `Clause ${index}. This placeholder text stands in for the body of a privacy policy; it only fills the page, so that the paragraph with the long link starts near its bottom.`
+}
 
 export function InlineText(): PdfElement {
     return (

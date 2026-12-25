@@ -15,15 +15,16 @@ export interface RunArgs {
     readonly out?: string
 }
 
-const isRuntime = (value: string): value is Runtime =>
-    value === 'bun' || value === 'node'
+function isRuntime(value: string): value is Runtime {
+    return value === 'bun' || value === 'node'
+}
 
-const list = <T extends string>(
+function list<T extends string>(
     raw: string | undefined,
     all: readonly T[],
     guard: (value: string) => value is T,
     label: string,
-): readonly T[] => {
+): readonly T[] {
     if (raw === undefined) return all
     return raw.split(',').map((value) => {
         const trimmed = value.trim()
@@ -61,10 +62,10 @@ const flags: ReadonlySet<string> = new Set([
     '--s8-large',
 ])
 
-export const parseRunArgs = (
+export function parseRunArgs(
     args: readonly string[],
     availableRuntimes: readonly Runtime[],
-): RunArgs => {
+): RunArgs {
     const values = new Map<string, string>()
     for (let index = 0; index < args.length; index += 1) {
         const arg = args[index] ?? ''

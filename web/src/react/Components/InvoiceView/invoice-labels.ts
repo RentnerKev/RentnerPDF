@@ -7,15 +7,17 @@ import type {
     InvoiceLabelTarget,
 } from './Types/invoice-comparison.types.ts'
 
-const label = (
+function label(
     source: string,
     names: readonly InvoiceLabelTarget[],
     isGeneric?: true,
-): InvoiceLabel => ({
-    pattern: new RegExp(source.replaceAll('_', '[ \\u202f]*'), 'gu'),
-    names,
-    ...(isGeneric && { isGeneric }),
-})
+): InvoiceLabel {
+    return {
+        pattern: new RegExp(source.replaceAll('_', '[ \\u202f]*'), 'gu'),
+        names,
+        ...(isGeneric && { isGeneric }),
+    }
+}
 
 const taxWords = '(?:ust|mwst|umsatzsteuer|mehrwertsteuer|vat|tax)'
 

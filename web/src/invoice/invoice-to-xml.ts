@@ -14,12 +14,14 @@ function writtenXml(
     invoice: Invoice,
     format: InvoiceXmlOptions['format'],
 ): GeneratedInvoiceXml {
-    const cii = (profile: InvoiceProfile): GeneratedInvoiceXml => ({
-        invoice,
-        profile,
-        syntax: 'cii',
-        xml: validatedInvoiceToCii(invoice, profile),
-    })
+    function cii(profile: InvoiceProfile): GeneratedInvoiceXml {
+        return {
+            invoice,
+            profile,
+            syntax: 'cii',
+            xml: validatedInvoiceToCii(invoice, profile),
+        }
+    }
     switch (format) {
         case 'factur-x':
             return cii('EN 16931')

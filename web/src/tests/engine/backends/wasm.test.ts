@@ -6,8 +6,9 @@ import { engineError } from '../../../engine/errors.ts'
 import type { BackendOptions } from '../../../engine/Types/backend.types.ts'
 import type { WasmBinding } from '../../../wasm/loader.ts'
 
-const trap = (name = 'RuntimeError'): Error =>
-    Object.assign(new Error('unreachable'), { name })
+function trap(name = 'RuntimeError'): Error {
+    return Object.assign(new Error('unreachable'), { name })
+}
 
 /**
  * A binding whose engines log their calls as `<engine>.<method>(<arg>)`
@@ -124,23 +125,29 @@ function fakeBinding({ reset = true, batch = false } = {}) {
     return { binding: binding as unknown as WasmBinding, log, state }
 }
 
-const options = (overrides: Partial<BackendOptions> = {}): BackendOptions => ({
-    fonts: [Uint8Array.of(1)],
-    defaultFonts: [Uint8Array.of(2)],
-    strict: false,
-    imageCacheBytes: undefined,
-    theme: {
-        stylesheets: [],
-        variables: [['--color-brand', '#0f766e']],
-        rootFontSize: undefined,
-    },
-    ...overrides,
-})
+function backendOptions(
+    overrides: Partial<BackendOptions> = {},
+): BackendOptions {
+    return {
+        fonts: [Uint8Array.of(1)],
+        defaultFonts: [Uint8Array.of(2)],
+        strict: false,
+        imageCacheBytes: undefined,
+        theme: {
+            stylesheets: [],
+            variables: [['--color-brand', '#0f766e']],
+            rootFontSize: undefined,
+        },
+        ...overrides,
+    }
+}
 
-const document = (first: number, bytes = 1, assets: number[] = []) => ({
-    ir: new Uint8Array(bytes).fill(first),
-    assets: assets.map((size) => new Uint8Array(size)),
-})
+function document(first: number, bytes = 1, assets: number[] = []) {
+    return {
+        ir: new Uint8Array(bytes).fill(first),
+        assets: assets.map((size) => new Uint8Array(size)),
+    }
+}
 
 const created = ['e1.new(--color-brand=#0f766e)', 'e1.registerFont(1)']
 
@@ -151,7 +158,7 @@ describe('WebAssembly backend: limits before the copy', () => {
             expect(() =>
                 createWasmBackend(
                     binding,
-                    options({
+                    backendOptions({
                         [kind]: [new Uint8Array(11)],
                         limits: { maxFontBytes: 10 },
                     }),
@@ -164,7 +171,7 @@ describe('WebAssembly backend: limits before the copy', () => {
         const { binding, log } = fakeBinding()
         const backend = createWasmBackend(
             binding,
-            options({ limits: { maxFontBytes: 10 } }),
+            backendOptions({ limits: { maxFontBytes: 10 } }),
         )
         log.length = 0
         expect(() => backend.registerFont(new Uint8Array(11))).toThrow(
@@ -179,7 +186,9 @@ describe('WebAssembly backend: limits before the copy', () => {
         const { binding, log } = fakeBinding()
         const backend = createWasmBackend(
             binding,
-            options({ limits: { maxInputBytes: 10, maxAssetBytes: 20 } }),
+            backendOptions({
+                limits: { maxInputBytes: 10, maxAssetBytes: 20 },
+            }),
         )
         log.length = 0
         await expect(backend.render(document(7, 11))).rejects.toThrow(
@@ -213,7 +222,7 @@ describe('WebAssembly backend: limits before the copy', () => {
 describe('WebAssembly backend: trap recovery', () => {
     test('batches initial and replayed fonts without changing their order', () => {
         const { binding, log, state } = fakeBinding({ batch: true })
-        const backend = createWasmBackend(binding, options())
+        const backend = createWasmBackend(binding, backendOptions())
         backend.registerFont(Uint8Array.of(3))
         expect(log).toEqual([
             'e1.new(--color-brand=#0f766e)',
@@ -236,7 +245,7 @@ describe('WebAssembly backend: trap recovery', () => {
 
     test('a trap fails its call and the next call runs on a new instance', async () => {
         const { binding, log, state } = fakeBinding()
-        const backend = createWasmBackend(binding, options())
+        const backend = createWasmBackend(binding, backendOptions())
         backend.registerFont(Uint8Array.of(3))
         expect(log).toEqual([
             ...created,
@@ -268,7 +277,10 @@ describe('WebAssembly backend: trap recovery', () => {
         const { binding, log, state } = fakeBinding()
         const font = Uint8Array.of(1)
         const later = Uint8Array.of(3)
-        const backend = createWasmBackend(binding, options({ fonts: [font] }))
+        const backend = createWasmBackend(
+            binding,
+            backendOptions({ fonts: [font] }),
+        )
         backend.registerFont(later)
         // The caller reuses one buffer and hands the other to a worker.
         font[0] = 7
@@ -290,7 +302,7 @@ describe('WebAssembly backend: trap recovery', () => {
 
     test('stack overflows trap, engine errors do not', async () => {
         const { binding, log, state } = fakeBinding()
-        const backend = createWasmBackend(binding, options())
+        const backend = createWasmBackend(binding, backendOptions())
         state.failOn = 'render'
         state.fail = engineError('UNSUPPORTED_IMAGE', 'not a PNG')
         await expect(backend.render(document(7))).rejects.toBe(state.fail)
@@ -306,7 +318,7 @@ describe('WebAssembly backend: trap recovery', () => {
 
     test('fonts that failed to register are not registered again', async () => {
         const { binding, log, state } = fakeBinding()
-        const backend = createWasmBackend(binding, options())
+        const backend = createWasmBackend(binding, backendOptions())
         state.failOn = 'registerFont'
         state.fail = engineError('UNSUPPORTED_FONT', 'not a font')
         expect(() => backend.registerFont(Uint8Array.of(9))).toThrow(
@@ -322,8 +334,8 @@ describe('WebAssembly backend: trap recovery', () => {
 
     test('the other engines of the instance move to the new one', async () => {
         const { binding, log, state } = fakeBinding()
-        const first = createWasmBackend(binding, options())
-        const second = createWasmBackend(binding, options())
+        const first = createWasmBackend(binding, backendOptions())
+        const second = createWasmBackend(binding, backendOptions())
         state.failOn = 'render'
         await expect(first.render(document(7))).rejects.toThrow('INTERNAL')
         log.length = 0
@@ -335,15 +347,15 @@ describe('WebAssembly backend: trap recovery', () => {
 
     test('engines of an earlier instance are never freed', async () => {
         const { binding, log, state } = fakeBinding()
-        const trapped = createWasmBackend(binding, options())
-        const idle = createWasmBackend(binding, options())
+        const trapped = createWasmBackend(binding, backendOptions())
+        const idle = createWasmBackend(binding, backendOptions())
         state.failOn = 'render'
         await expect(trapped.render(document(7))).rejects.toThrow('INTERNAL')
         trapped.close()
         idle.close()
         expect(log.filter((entry) => entry.endsWith('.free()'))).toEqual([])
 
-        const fresh = createWasmBackend(binding, options())
+        const fresh = createWasmBackend(binding, backendOptions())
         fresh.close()
         expect(log.at(-1)).toBe('e3.free()')
     })
@@ -351,7 +363,7 @@ describe('WebAssembly backend: trap recovery', () => {
     test('a trap while the engine is created resets the module', () => {
         const { binding, log, state } = fakeBinding()
         state.failOn = 'registerDefaultFont'
-        expect(() => createWasmBackend(binding, options())).toThrow(
+        expect(() => createWasmBackend(binding, backendOptions())).toThrow(
             'INTERNAL: the WebAssembly engine stopped: unreachable',
         )
         expect(log.at(-1)).toBe('reset()')
@@ -359,7 +371,7 @@ describe('WebAssembly backend: trap recovery', () => {
 
     test('without a reset function a trapped engine stops', async () => {
         const { binding, log, state } = fakeBinding({ reset: false })
-        const backend = createWasmBackend(binding, options())
+        const backend = createWasmBackend(binding, backendOptions())
         state.failOn = 'render'
         await expect(backend.render(document(7))).rejects.toThrow(
             'INTERNAL: the WebAssembly engine stopped: unreachable',

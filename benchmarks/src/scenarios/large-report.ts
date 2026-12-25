@@ -12,14 +12,15 @@ import type { ReportScenario } from './Types/scenario.types.ts'
 // that measure other scenarios never pay for it.
 const pages = 5_000
 let cached: ReportData | undefined
-const data = (): ReportData =>
-    (cached ??= textReport({
+function data(): ReportData {
+    return (cached ??= textReport({
         seed: 2026,
         chapters: 1_250,
         sectionsPerChapter: 4,
         paragraphsPerSection: 4,
         sentencesPerParagraph: 10,
     }))
+}
 
 export const largeReportScenario: ReportScenario = {
     id: 's11',

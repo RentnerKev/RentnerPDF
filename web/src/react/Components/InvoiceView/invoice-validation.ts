@@ -81,9 +81,12 @@ export function sectionOfTerm(term: string): InvoiceSectionKey | undefined {
 }
 
 /** Whether the view shows a section, as `InvoiceView` decides it. */
-const isShown = (view: InvoiceViewModel, section: InvoiceSectionKey) =>
-    view[section].length > 0 ||
-    (section === 'payment' && view.paymentMeans.length > 0)
+function isShown(view: InvoiceViewModel, section: InvoiceSectionKey) {
+    return (
+        view[section].length > 0 ||
+        (section === 'payment' && view.paymentMeans.length > 0)
+    )
+}
 
 /** The shown sections with the business terms of a finding, each once. */
 export function findingTargets(
@@ -104,8 +107,9 @@ export function findingTargets(
     }))
 }
 
-const counted = (count: number, name: string) =>
-    `${count.toLocaleString('en')} ${name}${count === 1 ? '' : 's'}`
+function counted(count: number, name: string) {
+    return `${count.toLocaleString('en')} ${name}${count === 1 ? '' : 's'}`
+}
 
 /** The findings by severity, errors first; a severity without any is left out. */
 export function findingGroups(
@@ -156,8 +160,9 @@ export function findingGroups(
 }
 
 /** The name of a report: after the PDF or else the XML, as JSON. */
-export const reportNameOf = (name: string): string =>
-    `${safeFileName(name.replace(/\.(?:pdf|xml)$/i, '')) || 'document'}-validation.json`
+export function reportNameOf(name: string): string {
+    return `${safeFileName(name.replace(/\.(?:pdf|xml)$/i, '')) || 'document'}-validation.json`
+}
 
 /** The verdict and the sentence that states it. */
 export function validationVerdict(

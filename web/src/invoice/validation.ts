@@ -20,20 +20,22 @@ export function invoiceError(
 }
 
 /** A broken rule of the basic set that `validateInvoice()` reports. */
-const basicRuleError = ({
+function basicRuleError({
     rule,
     path,
     message,
-}: InvoiceIssue): RentnerPdfError =>
-    rule === 'INVOICE_INPUT'
+}: InvoiceIssue): RentnerPdfError {
+    return rule === 'INVOICE_INPUT'
         ? invoiceError(rule, path, message)
         : new RentnerPdfError('INVOICE_INVALID', message, path, {
               details: { rule, validation: 'basic' },
           })
+}
 
 /** Whether `profile` is one of the supported e-invoice profiles. */
-export const isInvoiceProfile = (profile: unknown): profile is InvoiceProfile =>
-    profile === 'EN 16931' || profile === 'XRECHNUNG'
+export function isInvoiceProfile(profile: unknown): profile is InvoiceProfile {
+    return profile === 'EN 16931' || profile === 'XRECHNUNG'
+}
 
 type Report = (rule: string, path: string, message: string) => void
 
@@ -193,7 +195,7 @@ function collectIssues(
     profile: InvoiceProfile,
 ): InvoiceIssue[] {
     const issues = new Map<string, InvoiceIssue>()
-    const report: Report = (rule, path, message) => {
+    function report(rule: string, path: string, message: string): void {
         issues.set(`${rule}:${path}`, { rule, path, message })
     }
     if (

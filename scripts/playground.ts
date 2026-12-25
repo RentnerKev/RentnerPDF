@@ -34,7 +34,7 @@ if (values.file.length > 0 && !values.dev) {
     )
 }
 
-const build = async (): Promise<void> => {
+async function build(): Promise<void> {
     const started = performance.now()
     const files = await buildPlayground({
         outDir: defaultOutDir,

@@ -223,11 +223,12 @@ describe('npm pack output', () => {
         bundled: [],
     }
     // Mirrors the packaging path: parse the CLI text, normalize, then check.
-    const packed = (output: unknown) =>
-        checkedPackedArtifact(
+    function packed(output: unknown) {
+        return checkedPackedArtifact(
             packedArtifacts(parseJson(JSON.stringify(output), isNpmPackOutput)),
             identity,
         )
+    }
 
     test('accepts the npm 11 array and the npm 12 object keyed by package name', () => {
         expect(packed([artifact])).toEqual(artifact)

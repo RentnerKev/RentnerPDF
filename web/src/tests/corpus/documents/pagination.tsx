@@ -24,8 +24,8 @@ const words = [
 ]
 
 /** Deterministic filler text: `count` sentences built from `words`. */
-const sentences = (seed: number, count: number): string =>
-    Array.from({ length: count }, (_, sentence) => {
+function sentences(seed: number, count: number): string {
+    return Array.from({ length: count }, (_, sentence) => {
         const length = 7 + ((seed + sentence * 5) % 6)
         const body = Array.from(
             { length },
@@ -34,6 +34,7 @@ const sentences = (seed: number, count: number): string =>
         ).join(' ')
         return `${body}.`
     }).join(' ')
+}
 
 function Heading({ children }: { children?: PdfNode }): PdfElement {
     return (

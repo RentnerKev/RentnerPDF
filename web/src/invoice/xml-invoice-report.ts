@@ -28,8 +28,9 @@ export const ruleReferences: Readonly<Record<XmlInvoiceRuleSet, string>> = {
 }
 
 /** The rules of a result: EN 16931, and XRechnung on top of it. */
-const checkedRules = (rules: XmlInvoiceRuleSet): XmlInvoiceRuleSet[] =>
-    rules === 'XRechnung 3.0.2' ? ['EN 16931', rules] : [rules]
+function checkedRules(rules: XmlInvoiceRuleSet): XmlInvoiceRuleSet[] {
+    return rules === 'XRechnung 3.0.2' ? ['EN 16931', rules] : [rules]
+}
 
 /**
  * @experimental Builds the JSON report of a result of

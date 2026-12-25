@@ -148,7 +148,7 @@ test('every letterhead gets as sharp as its canvas, with one request each', asyn
     const { signal } = new AbortController()
     const first = new AbortController()
     /** Paints a page and waits until its sharp letterhead replaced it. */
-    const sharpen = async (index: number, shown: AbortSignal) => {
+    async function sharpen(index: number, shown: AbortSignal) {
         const surface = canvas()
         await paint(live, surface, index, shown, 4)
         surface.take()
@@ -170,10 +170,11 @@ const pixels = mock((_: Uint8ClampedArray, width: number, height: number) => ({
     width,
     height,
 }))
-const letter = (src: Uint8Array) =>
-    document({ title: 'Letter' }, [
+function letter(src: Uint8Array) {
+    return document({ title: 'Letter' }, [
         page({ letterhead: { src } }, [text('Letter')]),
     ])
+}
 
 describe('a letterhead from an engine that cannot draw it', () => {
     let wasm: Engine
@@ -189,7 +190,9 @@ describe('a letterhead from an engine that cannot draw it', () => {
     test('is drawn by the viewer, again with more pixels after a zoom', async () => {
         const { show, errors } = start(remoteRender(wasm))
         pixels.mockClear()
-        const widths = () => pixels.mock.calls.map(([, width]) => width)
+        function widths() {
+            return pixels.mock.calls.map(([, width]) => width)
+        }
         const live = await show(letter(fixture('pdf/letterhead.pdf')))
         // Two pixels per point before anything is on the screen.
         expect(widths()).toEqual([1191])

@@ -101,12 +101,13 @@ test('cancelling during worker restart keeps the next worker free of stale reque
         postMessage(request: ViewerRequest) {
             const reply = (data: ViewerResponse) =>
                 this.dispatchEvent(new MessageEvent('message', { data }))
-            const open = () =>
-                reply({
+            function open() {
+                return reply({
                     type: 'opened',
                     encrypted: false,
                     sizes: new Float64Array([1, 1, 1, 1]),
                 })
+            }
             queueMicrotask(() => {
                 if (request.type === 'open') {
                     if (this.id === 2) {
@@ -184,17 +185,16 @@ test('neither opening the file nor the first page of a worker makes pages count 
     class TestWorker extends EventTarget {
         readonly id = ++workers
 
+        #reply(data: ViewerResponse, delay: number) {
+            setTimeout(
+                () => this.dispatchEvent(new MessageEvent('message', { data })),
+                delay,
+            )
+        }
+
         postMessage(request: ViewerRequest) {
-            const reply = (data: ViewerResponse, delay: number) =>
-                setTimeout(
-                    () =>
-                        this.dispatchEvent(
-                            new MessageEvent('message', { data }),
-                        ),
-                    delay,
-                )
             if (request.type === 'open')
-                reply(
+                this.#reply(
                     {
                         type: 'opened',
                         encrypted: false,
@@ -208,7 +208,7 @@ test('neither opening the file nor the first page of a worker makes pages count 
             drawing.resolve()
             if (outcome === 'fails') this.dispatchEvent(new Event('error'))
             else
-                reply(
+                this.#reply(
                     {
                         type: 'rendered',
                         frame: {
@@ -230,7 +230,7 @@ test('neither opening the file nor the first page of a worker makes pages count 
     globalThis.Worker = TestWorker as unknown as typeof Worker
     try {
         const pdf = await openPdf(new Blob(['PDF']), { cacheBytes: 0 })
-        const cancel = async () => {
+        async function cancel() {
             const controller = new AbortController()
             drawing = Promise.withResolvers()
             const page = pdf.renderPage(0, { signal: controller.signal })
@@ -319,7 +319,7 @@ test('a page compiles the PDF engine while the worker loads and falls back to th
     }) as typeof fetch
     WebAssembly.compileStreaming = compileStreaming
     page.document = {}
-    const open = async (assetBaseUrl: string) => {
+    async function open(assetBaseUrl: string) {
         requests.length = 0
         const pdf = await openPdf('https://example.test/invoice.pdf', {
             assetBaseUrl,
@@ -498,11 +498,12 @@ test('preserves scaled geometry, bookmarks and relative links across a form revi
 test('shapes form text with the fonts of the application', async () => {
     const pdf = await openPdf(fixture('pdf/viewer-form.pdf'))
     // `expect().rejects` stops the event loop that the worker's files need.
-    const failure = (options: PdfFileOptions) =>
-        pdf.getPdfBlob(options).then(
+    function failure(options: PdfFileOptions) {
+        return pdf.getPdfBlob(options).then(
             () => undefined,
             (error: unknown) => error,
         )
+    }
     try {
         for (const [notes, font] of [
             ['مرحبا بالعالم', 'fonts/NotoNaskhArabic-Regular.ttf'],
@@ -730,8 +731,9 @@ test('merges other PDFs around a layout and around a filled form', async () => {
 test('names the PDF that cannot be merged and stays usable', async () => {
     const pdf = await openPdf(fixture('pdf/viewer-form.pdf'))
     try {
-        const refused = (options: Parameters<typeof pdf.getPdfBlob>[0]) =>
-            pdf.getPdfBlob(options).catch((reason: unknown) => reason)
+        function refused(options: Parameters<typeof pdf.getPdfBlob>[0]) {
+            return pdf.getPdfBlob(options).catch((reason: unknown) => reason)
+        }
         expect(
             await refused({ after: [new Blob(['not a PDF'])] }),
         ).toMatchObject({ code: 'UNSUPPORTED_PDF', path: 'sources[1]' })
@@ -923,10 +925,11 @@ test('finds the invoice data that another program embedded', async () => {
 test('refuses annotations without a place on a page', async () => {
     const pdf = await openPdf({ document: mixedPages })
     try {
-        const refused = (annotation: PdfAnnotation) =>
-            pdf
+        function refused(annotation: PdfAnnotation) {
+            return pdf
                 .getPdfBlob({ annotations: [annotation] })
                 .catch((reason: unknown) => reason)
+        }
         const comment = {
             type: 'comment',
             pageIndex: 0,
@@ -954,7 +957,7 @@ test('refuses annotations without a place on a page', async () => {
 test('refuses pages the document does not have and stays usable', async () => {
     const pdf = await openPdf({ document: mixedPages })
     try {
-        const refused = async (pages: readonly PageSelection[]) => {
+        async function refused(pages: readonly PageSelection[]) {
             const error: unknown = await pdf
                 .getPdfBlob({ pages })
                 .catch((reason: unknown) => reason)

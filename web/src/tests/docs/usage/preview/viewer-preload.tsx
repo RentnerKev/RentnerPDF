@@ -4,7 +4,9 @@
 import { preloadPdfViewer } from '@rentnerkev/pdf/viewer'
 
 export function InvoiceLink({ number }: { number: string }) {
-    const preload = () => preloadPdfViewer(`/files/${number}.pdf`)
+    function preload() {
+        preloadPdfViewer(`/files/${number}.pdf`)
+    }
     return (
         <a
             href={`/invoices/${number}`}

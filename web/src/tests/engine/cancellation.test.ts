@@ -22,7 +22,9 @@ import { settle } from '../settle.ts'
 import { eventually, labelDocument, longDocument } from './batch-documents.ts'
 
 /** A component whose data never arrives. */
-const Pending = (): Promise<PdfNode> => new Promise(() => undefined)
+function Pending(): Promise<PdfNode> {
+    return new Promise(() => undefined)
+}
 
 describe('cancellation', () => {
     test('an aborted signal rejects before anything renders', async () => {

@@ -84,8 +84,9 @@ async function withSelect(
     })
 }
 
-const click = (element: HostElement, detail = 1) =>
-    fire(element, 'click', { detail })
+function click(element: HostElement, detail = 1) {
+    return fire(element, 'click', { detail })
+}
 
 clientTest('chooses an option with the mouse', async () => {
     await withSelect(async ({ container, trigger, chosen, menu }) => {
@@ -223,8 +224,8 @@ clientTest('closes when the focus or the button moves', async () => {
             HTMLIFrameElement: Object,
         })
         Object.assign(trigger.ownerDocument, { defaultView: view })
-        const move = (left: number, top: number) =>
-            Object.assign(trigger, {
+        function move(left: number, top: number) {
+            return Object.assign(trigger, {
                 getBoundingClientRect: () => ({
                     left,
                     top,
@@ -232,16 +233,17 @@ clientTest('closes when the focus or the button moves', async () => {
                     width: 90,
                 }),
             })
-        const placed = () => {
+        }
+        function placed() {
             const { style } = partOf(container, 'selectMenu')
             return [style.left, style.top, style.minWidth]
         }
-        const place = async (left: number, top: number) => {
+        async function place(left: number, top: number) {
             move(left, top)
             await click(trigger)
             return placed()
         }
-        const send = (type: string, target: object) => {
+        function send(type: string, target: object) {
             const event = new Event(type)
             Object.defineProperty(event, 'target', { value: target })
             return React.act(async () => void view.dispatchEvent(event))

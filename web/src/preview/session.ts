@@ -92,15 +92,18 @@ interface Painted {
     readonly letterheads: number
 }
 
-const sameSizes = (
+function sameSizes(
     a: readonly PdfPageSize[],
     b: readonly PdfPageSize[],
-): boolean =>
-    a.length === b.length &&
-    a.every(
-        ({ width, height }, index) =>
-            width === b[index]?.width && height === b[index]?.height,
+): boolean {
+    return (
+        a.length === b.length &&
+        a.every(
+            ({ width, height }, index) =>
+                width === b[index]?.width && height === b[index]?.height,
+        )
     )
+}
 
 /** The pages of `indices` and their neighbors, which a scroll shows next. */
 function pagesAround(indices: readonly number[]): PageRange {

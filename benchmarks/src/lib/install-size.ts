@@ -15,10 +15,11 @@ interface Manifest {
     readonly dependencies: readonly string[]
 }
 
-const dependencyNames = (field: unknown): string[] =>
-    isRecord(field) ? Object.keys(field) : []
+function dependencyNames(field: unknown): string[] {
+    return isRecord(field) ? Object.keys(field) : []
+}
 
-const readManifest = async (dir: string): Promise<Manifest> => {
+async function readManifest(dir: string): Promise<Manifest> {
     const json: unknown = JSON.parse(
         await readFile(join(dir, 'package.json'), 'utf8'),
     )
@@ -33,7 +34,7 @@ const readManifest = async (dir: string): Promise<Manifest> => {
 }
 
 /** `<ancestor>/node_modules/<name>` for every ancestor, nearest first (Node's lookup order). */
-const lookupCandidates = (from: string, name: string): string[] => {
+function lookupCandidates(from: string, name: string): string[] {
     const candidates: string[] = []
     for (let dir = from; ; dir = dirname(dir)) {
         if (basename(dir) !== 'node_modules') {
@@ -43,10 +44,10 @@ const lookupCandidates = (from: string, name: string): string[] => {
     }
 }
 
-const resolvePackageDir = async (
+async function resolvePackageDir(
     from: string,
     name: string,
-): Promise<string | undefined> => {
+): Promise<string | undefined> {
     const found = lookupCandidates(from, name).find((candidate) =>
         existsSync(join(candidate, 'package.json')),
     )
@@ -57,11 +58,11 @@ const resolvePackageDir = async (
  * Installed size of a package and its production dependency closure, counted
  * once per real directory (works with hoisted and isolated linkers).
  */
-export const installSize = async (
+export async function installSize(
     from: string,
     packageName: string,
     requiredPackages: readonly string[] = [],
-): Promise<InstallSize> => {
+): Promise<InstallSize> {
     const root = await resolvePackageDir(from, packageName)
     if (!root) throw new Error(`${packageName} is not installed`)
     const additionalRoots = await Promise.all(

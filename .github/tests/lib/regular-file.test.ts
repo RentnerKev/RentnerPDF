@@ -75,11 +75,12 @@ describe('descriptor-bound regular file reads', () => {
             const { path } = fixture(Buffer.alloc(size, 65))
             const descriptor = fs.openSync(path, fs.constants.O_RDONLY)
             try {
-                const read = () =>
-                    readRegularDescriptor(descriptor, {
+                function read() {
+                    return readRegularDescriptor(descriptor, {
                         minBytes: 1,
                         maxBytes: 1_000_000,
                     })
+                }
                 if (size === 1_000_000) expect(read().length).toBe(size)
                 else expect(read).toThrow('size limits')
             } finally {

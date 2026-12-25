@@ -4,12 +4,13 @@ import { loggedEngine } from '../renderer-log.ts'
 
 const statusEngine = loggedEngine('status')
 
-const errorText = (error: unknown): string =>
-    error instanceof RentnerPdfError
+function errorText(error: unknown): string {
+    return error instanceof RentnerPdfError
         ? error.code
         : error === undefined
           ? ''
           : String(error)
+}
 
 /** `usePdf` itself: status, page count, error and a download link. */
 export function InvoiceStatus({ document }: { document: RenderInput }) {

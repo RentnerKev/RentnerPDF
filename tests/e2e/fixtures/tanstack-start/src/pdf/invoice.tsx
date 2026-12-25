@@ -44,8 +44,9 @@ const Sender = createContext(
     'Beispiel GmbH · Musterstraße 1 · 12345 Musterstadt',
 )
 
-const formatCents = (cents: number): string =>
-    `${(cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 })} €`
+function formatCents(cents: number): string {
+    return `${(cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 })} €`
+}
 
 function Footer() {
     return (

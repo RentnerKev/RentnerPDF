@@ -23,7 +23,7 @@ interface SucraseError {
 const prefix = /^Error transforming [^:]*: /
 const position = / \(\d+:\d+\)$/
 
-const toError = (value: unknown): TranspileError => {
+function toError(value: unknown): TranspileError {
     if (typeof value !== 'object' || value === null) {
         return { message: String(value) }
     }

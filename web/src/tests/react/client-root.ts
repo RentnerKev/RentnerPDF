@@ -303,10 +303,11 @@ export async function enter(target: HostElement, value: string): Promise<void> {
 
 /** Finds what a person would: elements by their accessible name. */
 export function screenOf(container: HostElement) {
-    const all = (label: string): HostElement[] =>
-        container.findAll(
+    function all(label: string): HostElement[] {
+        return container.findAll(
             (element) => element.getAttribute('aria-label') === label,
         )
+    }
     return {
         all,
         get: (label: string): HostElement => {

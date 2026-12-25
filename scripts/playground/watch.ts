@@ -15,7 +15,7 @@ const watched = [
     { directory: resolve(root, 'web/src'), ignore: ['tests'] },
 ] as const
 
-const ignored = (filename: string, prefixes: readonly string[]): boolean => {
+function ignored(filename: string, prefixes: readonly string[]): boolean {
     const path = filename.replaceAll('/', sep)
     return prefixes.some(
         (prefix) => path === prefix || path.startsWith(prefix + sep),
@@ -35,7 +35,7 @@ export function watchPlayground({
     let running = false
     let pending = false
 
-    const run = async (): Promise<void> => {
+    async function run(): Promise<void> {
         if (running) {
             pending = true
             return
@@ -52,7 +52,7 @@ export function watchPlayground({
         }
     }
 
-    const schedule = (): void => {
+    function schedule(): void {
         clearTimeout(timer)
         timer = setTimeout(() => void run(), delayMs)
     }

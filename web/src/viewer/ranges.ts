@@ -118,8 +118,9 @@ type Download = (
 ) => Promise<Blob>
 type Progress = (loaded: number, total: number) => void
 
-const length = (spans: readonly Span[]): number =>
-    spans.reduce((sum, { start, end }) => sum + end - start, 0)
+function length(spans: readonly Span[]): number {
+    return spans.reduce((sum, { start, end }) => sum + end - start, 0)
+}
 
 // Retain only disjoint ranges of the original file. Each compact index is
 // private to the renderer. Export always joins the original received bytes.
@@ -426,7 +427,7 @@ export class PdfRanges {
         let run: Chunk | undefined
         let from = 0
         let to = 0
-        const flush = () => {
+        function flush() {
             if (run) {
                 parts.push(run.blob.slice(from - run.start, to - run.start))
                 run = undefined

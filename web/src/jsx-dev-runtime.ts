@@ -15,13 +15,16 @@ export type { JSX } from './jsx/Types/jsx.types.ts'
 
 // Transforms pass `{ fileName, lineNumber, columnNumber }`; Bun passes
 // nothing, and an empty file name would only produce useless locations.
-const isSource = (
+function isSource(
     source: SourceLocation | undefined,
-): source is SourceLocation =>
-    source !== undefined &&
-    typeof source.fileName === 'string' &&
-    source.fileName !== '' &&
-    typeof source.lineNumber === 'number'
+): source is SourceLocation {
+    return (
+        source !== undefined &&
+        typeof source.fileName === 'string' &&
+        source.fileName !== '' &&
+        typeof source.lineNumber === 'number'
+    )
+}
 
 /**
  * Creates a lazy element and records its JSX source location: the one the

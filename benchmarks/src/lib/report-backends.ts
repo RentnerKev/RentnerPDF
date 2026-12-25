@@ -18,13 +18,17 @@ interface Metric {
     readonly format: (value: number | undefined) => string
 }
 
-const largestBatch = (record: RunRecord) =>
-    plainBatches(record.mass ?? []).toSorted(
+function largestBatch(record: RunRecord) {
+    return plainBatches(record.mass ?? []).toSorted(
         (a, b) => b.documents - a.documents || b.workers - a.workers,
     )[0]
+}
 
-const highestLevel = (record: RunRecord) =>
-    record.concurrency?.toSorted((a, b) => b.concurrency - a.concurrency)[0]
+function highestLevel(record: RunRecord) {
+    return record.concurrency?.toSorted(
+        (a, b) => b.concurrency - a.concurrency,
+    )[0]
+}
 
 const documentMetrics: readonly Metric[] = [
     {
@@ -82,14 +86,15 @@ const loadMetrics: Partial<Record<string, readonly Metric[]>> = {
  * Native against WebAssembly for every scenario and runtime that ran both;
  * empty when `rentnerpdf-wasm` did not run.
  */
-export const backendSection = (records: readonly RunRecord[]): string => {
-    const find = (library: string, scenario: string, runtime: string) =>
-        records.find(
+export function backendSection(records: readonly RunRecord[]): string {
+    function find(library: string, scenario: string, runtime: string) {
+        return records.find(
             (record) =>
                 record.library === library &&
                 record.scenario === scenario &&
                 record.runtime === runtime,
         )
+    }
     const rows: string[][] = []
     for (const scenario of scenarioIds) {
         const runtimes = [

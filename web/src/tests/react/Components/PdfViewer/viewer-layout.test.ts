@@ -269,12 +269,13 @@ test('keeps the raster budget within bounds with many short visible pages', () =
 
 test('keeps the reading position when a new layout replaces the pages', () => {
     const size = { width: 600, height: 800 }
-    const lay = (count: number, first = size) =>
-        layoutViewerPages(
+    function lay(count: number, first = size) {
+        return layoutViewerPages(
             Array.from({ length: count }, (_, index) => (index ? size : first)),
             1,
             0,
         )
+    }
     const before = lay(5)
     const top = before.pages[2]!.top + 300
     // An edit elsewhere leaves the page where it is.

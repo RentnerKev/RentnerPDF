@@ -3,10 +3,10 @@ import { lstat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 /** Counts the bytes of included entries without following symbolic links. */
-export const directorySize = async (
+export async function directorySize(
     directory: string,
     include: (path: string, entry: Dirent) => boolean = () => true,
-): Promise<number> => {
+): Promise<number> {
     const entries = await readdir(directory, { withFileTypes: true })
     const sizes = await Promise.all(
         entries.map(async (entry) => {

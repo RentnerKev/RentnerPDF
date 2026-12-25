@@ -26,24 +26,30 @@ export type Outcome =
           readonly cause?: string
       }
 
-const draft = (change: Partial<Draft> = {}): Draft => ({
-    number: 'RE-2026-0042',
-    customer: 'Example Ltd',
-    items: 60,
-    loadMs: 0,
-    ...change,
-})
+function draft(change: Partial<Draft> = {}): Draft {
+    return {
+        number: 'RE-2026-0042',
+        customer: 'Example Ltd',
+        items: 60,
+        loadMs: 0,
+        ...change,
+    }
+}
 
 /** A draft whose table makes the engine work for a while. */
-const largeDraft = (): Draft => draft({ items: 1500 })
+function largeDraft(): Draft {
+    return draft({ items: 1500 })
+}
 
-const wait = (ms: number): Promise<void> =>
-    new Promise((resolve) => setTimeout(resolve, ms))
+function wait(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms))
+}
 
-const header = (pdf: Uint8Array): string =>
-    new TextDecoder().decode(pdf.subarray(0, 5))
+function header(pdf: Uint8Array): string {
+    return new TextDecoder().decode(pdf.subarray(0, 5))
+}
 
-const describe = (error: unknown): Outcome => {
+function describe(error: unknown): Outcome {
     if (!(error instanceof Error)) {
         return { ok: false, name: typeof error, message: String(error) }
     }
@@ -57,24 +63,26 @@ const describe = (error: unknown): Outcome => {
     }
 }
 
-const outcome = (promise: Promise<unknown>): Promise<Outcome> =>
-    promise.then(
+function outcome(promise: Promise<unknown>): Promise<Outcome> {
+    return promise.then(
         (): Outcome => ({ ok: true }),
         (error: unknown) => describe(error),
     )
+}
 
 /** A 1×1 PNG. */
-const pngBytes = (): Uint8Array =>
-    Uint8Array.from(
+function pngBytes(): Uint8Array {
+    return Uint8Array.from(
         atob(
             'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
         ),
         (char) => char.charCodeAt(0),
     )
+}
 
 /** A module worker from a script that throws while it loads. */
-const throwingWorker = (): Worker =>
-    new Worker(
+function throwingWorker(): Worker {
+    return new Worker(
         URL.createObjectURL(
             new Blob(['throw new Error("worker setup failed")'], {
                 type: 'text/javascript',
@@ -82,6 +90,7 @@ const throwingWorker = (): Worker =>
         ),
         { type: 'module' },
     )
+}
 
 const checks = {
     /** readXmlInvoice() next to the DOMParser of the browser. */

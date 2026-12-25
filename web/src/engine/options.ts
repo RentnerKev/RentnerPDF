@@ -29,8 +29,9 @@ type LimitName = (typeof LIMIT_NAMES)[number]
 
 const limitNames: ReadonlySet<string> = new Set(LIMIT_NAMES)
 
-export const isLimitName = (name: string): name is LimitName =>
-    limitNames.has(name)
+export function isLimitName(name: string): name is LimitName {
+    return limitNames.has(name)
+}
 
 /** The binding options derived from `EngineOptions`. */
 interface EngineNumbers {
@@ -40,10 +41,10 @@ interface EngineNumbers {
     readonly limits: Limits | undefined
 }
 
-const cacheSize = (
+function cacheSize(
     name: string,
     value: number | undefined,
-): number | undefined => {
+): number | undefined {
     if (value === undefined) return undefined
     if (!Number.isInteger(value) || value < 0 || value > MAX_CACHE_SIZE) {
         throw new RangeError(
@@ -53,7 +54,7 @@ const cacheSize = (
     return value
 }
 
-const threadCount = ({ threads }: EngineOptions): number | undefined => {
+function threadCount({ threads }: EngineOptions): number | undefined {
     if (threads === undefined || threads === 'auto') return undefined
     if (!Number.isInteger(threads) || threads < 1 || threads > MAX_THREADS) {
         throw new RangeError(
@@ -63,7 +64,7 @@ const threadCount = ({ threads }: EngineOptions): number | undefined => {
     return threads
 }
 
-const limitValues = ({ limits }: EngineOptions): Limits | undefined => {
+function limitValues({ limits }: EngineOptions): Limits | undefined {
     if (limits === undefined) return undefined
     if (limits === 'unlimited') {
         return Object.fromEntries(

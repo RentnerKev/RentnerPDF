@@ -16,8 +16,9 @@ const xmlEntities: Readonly<Record<string, string>> = {
 }
 const textCharacters = /[&<>"'\r]/g
 const attributeCharacters = /[&<>"'\r\t\n]/g
-const xmlEntity = (character: string): string =>
-    xmlEntities[character] ?? character
+function xmlEntity(character: string): string {
+    return xmlEntities[character] ?? character
+}
 
 function openingTag(
     name: string,

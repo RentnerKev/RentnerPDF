@@ -22,10 +22,11 @@ import { evaluateSync } from '../../jsx/evaluate.ts'
 const testLines = readFileSync(import.meta.path, 'utf8').split(/\r?\n/)
 
 /** Line of the JSX tag that carries `marker`, for source location checks. */
-const lineOf = (marker: string): number =>
-    testLines.findIndex((line) => line.includes(marker)) + 1
+function lineOf(marker: string): number {
+    return testLines.findIndex((line) => line.includes(marker)) + 1
+}
 
-const caught = (run: () => unknown): unknown => {
+function caught(run: () => unknown): unknown {
     try {
         run()
     } catch (error) {
@@ -34,15 +35,16 @@ const caught = (run: () => unknown): unknown => {
     throw new Error('expected an error')
 }
 
-const rejected = async (promise: Promise<unknown>): Promise<unknown> =>
-    promise.then(
+async function rejected(promise: Promise<unknown>): Promise<unknown> {
+    return promise.then(
         () => {
             throw new Error('expected a rejection')
         },
         (error: unknown) => error,
     )
+}
 
-const delay = async <T,>(value: T, ms = 1): Promise<T> => {
+async function delay<T>(value: T, ms = 1): Promise<T> {
     await Bun.sleep(ms)
     return value
 }
@@ -309,7 +311,7 @@ describe('renderToIr', () => {
 describe('async components', () => {
     test('run concurrently and keep document order', async () => {
         const started: string[] = []
-        const Slow = async ({ label, ms }: { label: string; ms: number }) => {
+        async function Slow({ label, ms }: { label: string; ms: number }) {
             started.push(label)
             return <Text>{await delay(label, ms)}</Text>
         }
@@ -616,7 +618,7 @@ describe('invalid trees', () => {
 describe('component errors', () => {
     test('keep the thrown error and add a component stack', () => {
         const failure = new Error('no data')
-        const Broken = (): PdfNode => {
+        function Broken(): PdfNode {
             throw failure
         }
         const error = caught(() =>

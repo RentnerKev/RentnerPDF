@@ -15,26 +15,28 @@ interface ChildArgs {
 }
 
 /** The value after the first `--<name>`; `undefined` without a value. */
-export const flag = (
+export function flag(
     args: readonly string[],
     name: string,
-): string | undefined => {
+): string | undefined {
     const index = args.indexOf(`--${name}`)
     return index < 0 ? undefined : args[index + 1]
 }
 
-export const childArgv = (args: ChildArgs): string[] => [
-    '--library',
-    args.library,
-    '--scenario',
-    args.scenario,
-    '--mode',
-    args.mode,
-    ...(args.quick ? ['--quick'] : []),
-    ...(args.out ? ['--out', args.out] : []),
-]
+export function childArgv(args: ChildArgs): string[] {
+    return [
+        '--library',
+        args.library,
+        '--scenario',
+        args.scenario,
+        '--mode',
+        args.mode,
+        ...(args.quick ? ['--quick'] : []),
+        ...(args.out ? ['--out', args.out] : []),
+    ]
+}
 
-export const parseChildArgs = (args: readonly string[]): ChildArgs => {
+export function parseChildArgs(args: readonly string[]): ChildArgs {
     const library = flag(args, 'library') ?? ''
     const scenario = flag(args, 'scenario') ?? ''
     const mode = flag(args, 'mode')

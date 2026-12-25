@@ -121,7 +121,9 @@ function combineTax(
 }
 
 /** The VAT breakdown group of a tax: its category and rate. */
-const taxGroupKey = (tax: InvoiceTax): string => `${tax.category}/${tax.rate}`
+function taxGroupKey(tax: InvoiceTax): string {
+    return `${tax.category}/${tax.rate}`
+}
 
 function addToGroup(
     groups: Map<string, TaxGroup>,

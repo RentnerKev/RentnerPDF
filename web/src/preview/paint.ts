@@ -45,8 +45,9 @@ const DETAILED_BELOW = 2.5
 const MAX_SCALED_PIXELS = 12_000_000
 
 /** Drawn pixels per canvas pixel and direction. */
-export const detailOf = (scale: number): number =>
-    scale < DETAILED_BELOW ? 2 : 1
+export function detailOf(scale: number): number {
+    return scale < DETAILED_BELOW ? 2 : 1
+}
 
 /**
  * Paints pages. It keeps the canvases it needs in between and the scaled
@@ -67,10 +68,12 @@ export class PagePainter {
     ): void {
         const { width, height } = context.canvas
         // Whole pixels, so that old and new content never share one.
-        const rows = (band: Band): [top: number, bottom: number] => [
-            Math.max(0, Math.floor(band.top * scale) - 1),
-            Math.min(height, Math.ceil(band.bottom * scale) + 1),
-        ]
+        function rows(band: Band): [top: number, bottom: number] {
+            return [
+                Math.max(0, Math.floor(band.top * scale) - 1),
+                Math.min(height, Math.ceil(band.bottom * scale) + 1),
+            ]
+        }
         const [top, bottom] = rows(damage)
         if (bottom <= top) return
         const band = { top: top / scale, bottom: bottom / scale }

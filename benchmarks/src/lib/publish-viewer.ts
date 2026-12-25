@@ -90,8 +90,12 @@ function comparedSamples(raw: unknown): unknown[] {
         : []
 }
 
-const whole = (ms: number) => String(Math.round(ms))
-const tenths = (ms: number) => ms.toFixed(1)
+function whole(ms: number) {
+    return String(Math.round(ms))
+}
+function tenths(ms: number) {
+    return ms.toFixed(1)
+}
 
 function drawingTable(raw: unknown, pdfjs: string): string {
     const samples = comparedSamples(isRecord(raw) ? raw.samples : undefined)
@@ -138,15 +142,16 @@ export function viewerSections(
         samples.length !== cells.length * rounds
     )
         throw new Error('Invalid viewer measurements or benchmark run')
-    const version = (name: string) => {
-        const value = versions[name]
+    const installed = versions
+    function version(name: string) {
+        const value = installed[name]
         if (typeof value !== 'string' || !/^\d+\.\d+\.\d+$/.test(value))
             throw new Error(`Missing viewer version for ${name}`)
         return value
     }
     const pdfjs = `PDF.js ${version('pdfjs-dist')}`
-    const firstPages = (rows: readonly Visit[]) =>
-        table(
+    function firstPages(rows: readonly Visit[]) {
+        return table(
             [
                 'First visible page · median / p90',
                 'RentnerPDF',
@@ -167,6 +172,7 @@ export function viewerSections(
                 }),
             ),
         )
+    }
     const method = `Chromium ${browser.split('.')[0]} · ${rounds} fresh browser contexts per cell · Includes viewer startup and PDF transfer`
     const readme = [
         '### PDF viewers',

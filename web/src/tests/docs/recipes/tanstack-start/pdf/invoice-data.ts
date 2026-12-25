@@ -14,15 +14,17 @@ export interface Invoice {
     readonly items: readonly InvoiceItem[]
 }
 
-export const loadInvoice = async (number: string): Promise<Invoice> => ({
-    number,
-    overdue: false,
-    recipient: ['Example Ltd', '1 Sample Street', 'Sample Town'],
-    items: [
-        {
-            position: '1',
-            description: 'Server maintenance',
-            amountCents: 48_000,
-        },
-    ],
-})
+export async function loadInvoice(number: string): Promise<Invoice> {
+    return {
+        number,
+        overdue: false,
+        recipient: ['Example Ltd', '1 Sample Street', 'Sample Town'],
+        items: [
+            {
+                position: '1',
+                description: 'Server maintenance',
+                amountCents: 48_000,
+            },
+        ],
+    }
+}

@@ -4,11 +4,11 @@ import { isAbsolute, relative, sep } from 'node:path'
  * Whether a path stays inside a directory, including the directory itself.
  * The portable check also rejects a parent segment written with a backslash.
  */
-export const isInside = (
+export function isInside(
     directory: string,
     path: string,
     separators: 'native' | 'portable' = 'native',
-): boolean => {
+): boolean {
     const local = relative(directory, path)
     return (
         local !== '..' &&

@@ -7,8 +7,9 @@ import {
     stream,
 } from './viewer-helpers.ts'
 
-const pageCanvas = (page: Page, number: number) =>
-    page.getByRole('img', { name: `Page ${number}`, exact: true })
+function pageCanvas(page: Page, number: number) {
+    return page.getByRole('img', { name: `Page ${number}`, exact: true })
+}
 
 async function expectRevision(page: Page, revision: number) {
     await page.waitForFunction((expected) => {
@@ -112,8 +113,8 @@ test('starts the PDF engine while the URL is pending and reuses each viewer modu
     await expectRevision(page, 0)
     expect(assets).toEqual(['pdf'])
 
-    const openLayout = () =>
-        page.evaluate(() =>
+    function openLayout() {
+        return page.evaluate(() =>
             window.openViewerSource({
                 document: {
                     pages: [
@@ -122,6 +123,7 @@ test('starts the PDF engine while the URL is pending and reuses each viewer modu
                 },
             }),
         )
+    }
     const text = page.locator('[data-text-layer]').getByText('Direct layout')
     await openLayout()
     await expect(text).toBeVisible()
@@ -195,8 +197,9 @@ test('uses the engine that a hint of the page has loaded', async ({ page }) => {
     expect(engines).toHaveLength(1)
 })
 
-const hexStream = (dictionary: string, digits: string) =>
-    `<< ${dictionary} /Length ${digits.length + 1} >>\nstream\n${digits}>\nendstream`
+function hexStream(dictionary: string, digits: string) {
+    return `<< ${dictionary} /Length ${digits.length + 1} >>\nstream\n${digits}>\nendstream`
+}
 
 test('loads the image decoders and the writer once a PDF needs them', async ({
     page,
@@ -228,8 +231,8 @@ test('loads the image decoders and the writer once a PDF needs them', async ({
         ),
     ])
     await choose(page, scan)
-    const colors = () =>
-        pageCanvas(page, 1).evaluate((element) => {
+    function colors() {
+        return pageCanvas(page, 1).evaluate((element) => {
             const { width, height } = element as HTMLCanvasElement
             const context = (element as HTMLCanvasElement).getContext('2d')
             return [
@@ -246,6 +249,7 @@ test('loads the image decoders and the writer once a PDF needs them', async ({
                     ).data[0],
             )
         })
+    }
     await expect.poll(colors).toEqual([128, 0, 255])
     expect(modules).toEqual(['images'])
 
@@ -321,14 +325,15 @@ test('saves changes when the writer can no longer be loaded', async ({
 })
 
 /** A PDF with one page of Helvetica text. */
-const textPdf = (text: string): Buffer =>
-    pdfFromObjects([
+function textPdf(text: string): Buffer {
+    return pdfFromObjects([
         '<< /Type /Catalog /Pages 2 0 R >>',
         '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
         '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F 5 0 R >> >> /Contents 4 0 R >>',
         stream(`BT /F 18 Tf 40 100 Td (${text}) Tj ET`),
         '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     ])
+}
 
 test('opens PDFs and direct layouts where the page may not compile WebAssembly', async ({
     page,
@@ -360,10 +365,11 @@ test('opens PDFs and direct layouts where the page may not compile WebAssembly',
             ),
         ),
     ).toBe('CompileError')
-    const text = (value: string) =>
-        page.locator('[data-text-layer]').getByText(value)
-    const openLayout = (value: string) =>
-        page.evaluate(
+    function text(value: string) {
+        return page.locator('[data-text-layer]').getByText(value)
+    }
+    function openLayout(value: string) {
+        return page.evaluate(
             (line) =>
                 window.openViewerSource({
                     document: {
@@ -372,6 +378,7 @@ test('opens PDFs and direct layouts where the page may not compile WebAssembly',
                 }),
             value,
         )
+    }
 
     // Each document compiles its engine in a worker of its own.
     await choose(page, textPdf('First PDF'))
@@ -429,7 +436,7 @@ test('reports HTTP errors and non-PDF responses and recovers with a valid source
     await page.route('**/viewer-sources/html.pdf', (route) =>
         route.fulfill({ contentType: 'text/html', body: '<p>Not a PDF</p>' }),
     )
-    const expectInvalidDocument = async () => {
+    async function expectInvalidDocument() {
         await expect(page.getByRole('alert')).toHaveText(
             'Could not open the PDF.',
         )
@@ -460,8 +467,9 @@ test('aborts an in-progress URL when the reader switches sources', async ({
 }) => {
     await openSourceFixture(page)
     const slowPath = '/viewer-sources/slow.pdf'
-    const matchSlow = (request: Request) =>
-        new URL(request.url()).pathname === slowPath
+    function matchSlow(request: Request) {
+        return new URL(request.url()).pathname === slowPath
+    }
     // Keep this request pending until the viewer aborts it.
     await page.route(`**${slowPath}`, () => undefined)
     await serveInvoice(page, '/viewer-sources/replacement.pdf', 1)
@@ -518,8 +526,9 @@ test('navigates, zooms and scrolls a large PDF, replaces it, and recovers from m
     await previous.click()
     await expect(pageCanvas(page, 1)).toBeInViewport()
 
-    const canvasWidth = async () =>
-        Number(await pageCanvas(page, 1).getAttribute('width'))
+    async function canvasWidth() {
+        return Number(await pageCanvas(page, 1).getAttribute('width'))
+    }
     const width = await canvasWidth()
     await page.getByRole('button', { name: 'Zoom in' }).click()
     await expect.poll(canvasWidth).toBeGreaterThan(width)

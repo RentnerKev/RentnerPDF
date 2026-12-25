@@ -52,8 +52,9 @@ afterAll(async () => {
     }
 })
 
-const at = (server: ReturnType<typeof servePlayground>, path: string) =>
-    `http://127.0.0.1:${server.port}${path}`
+function at(server: ReturnType<typeof servePlayground>, path: string) {
+    return `http://127.0.0.1:${server.port}${path}`
+}
 
 describe('servePlayground', () => {
     test('serves the built files and nothing outside them', async () => {
@@ -101,11 +102,11 @@ describe('development API', () => {
         expect(response.headers.get('content-type')).toContain(
             'text/event-stream',
         )
-        const reader = response.body?.getReader()
-        if (reader === undefined) throw new Error('no event stream')
+        if (response.body === null) throw new Error('no event stream')
+        const reader = response.body.getReader()
         const decoder = new TextDecoder()
         let received = ''
-        const read = async (until: string): Promise<void> => {
+        async function read(until: string): Promise<void> {
             while (!received.includes(until)) {
                 // eslint-disable-next-line no-await-in-loop -- one chunk after another
                 const { done, value } = await reader.read()

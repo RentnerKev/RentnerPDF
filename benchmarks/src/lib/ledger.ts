@@ -34,14 +34,16 @@ const accounts = [
     '4910',
 ]
 
-const two = (value: number): string => String(value).padStart(2, '0')
+function two(value: number): string {
+    return String(value).padStart(2, '0')
+}
 
 /**
  * Writes cents like RentnerPDF's number format `{ minorUnits: 2,
  * decimal: ',', group: '.', suffix: ' €' }`, so every library prints the
  * same strings: `-1.234,56 €`.
  */
-export const formatLedgerCents = (cents: number): string => {
+export function formatLedgerCents(cents: number): string {
     const digits = String(Math.abs(cents)).padStart(3, '0')
     const integer = digits.slice(0, -2)
     const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
@@ -49,7 +51,7 @@ export const formatLedgerCents = (cents: number): string => {
 }
 
 /** `count` bookings, the same for a given seed. */
-export const ledgerRows = (count: number, seed: number): LedgerRow[] => {
+export function ledgerRows(count: number, seed: number): LedgerRow[] {
     const next = random(seed)
     return Array.from({ length: count }, (_, index) => {
         const cents = Math.round((next() - 0.35) * 500_000)
@@ -87,13 +89,9 @@ export const ledgerLayout = {
 } as const
 
 /** The cells of a row in column order, as printed. */
-export const ledgerCells = (row: LedgerRow): readonly string[] => [
-    row.date,
-    row.voucher,
-    row.text,
-    row.account,
-    row.amount,
-]
+export function ledgerCells(row: LedgerRow): readonly string[] {
+    return [row.date, row.voucher, row.text, row.account, row.amount]
+}
 
 interface LedgerStatementPage {
     readonly rows: readonly (readonly string[])[]
@@ -102,9 +100,9 @@ interface LedgerStatementPage {
 }
 
 /** Use one row for each transfer that crosses a page boundary. */
-export const ledgerStatementPages = (
+export function ledgerStatementPages(
     rows: readonly LedgerRow[],
-): LedgerStatementPage[] => {
+): LedgerStatementPage[] {
     const pages: LedgerStatementPage[] = []
     let start = 0
     let runningCents = 0
@@ -129,10 +127,11 @@ export const ledgerStatementPages = (
 }
 
 /** Strings of every `step`-th row and the last one, for text fidelity. */
-export const ledgerSample = (
+export function ledgerSample(
     rows: readonly LedgerRow[],
     step: number,
-): string[] =>
-    rows
+): string[] {
+    return rows
         .filter((_, index) => index % step === 0 || index === rows.length - 1)
         .flatMap((row) => ledgerCells(row))
+}

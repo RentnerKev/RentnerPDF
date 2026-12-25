@@ -82,15 +82,16 @@ function keptFindings(
 }
 
 /** The findings of the generated XML with `engine`, on this thread. */
-const findingsWith = (
+function findingsWith(
     engine: XmlInvoiceEngine,
     generated: GeneratedInvoiceXml,
-): readonly XmlInvoiceFinding[] =>
-    keptFindings(
+): readonly XmlInvoiceFinding[] {
+    return keptFindings(
         // A trapped engine is not given again (see `readyXmlInvoiceEngine`).
         readWithin(engine.validate, generated.xml, generatedLimits),
         generated,
     )
+}
 
 /**
  * Throws `INVOICE_INVALID` for the first error among `findings`, with
@@ -165,7 +166,7 @@ function sharedFindings(
     let current = running[syntax]
     if (current === undefined || current.validate !== validate) {
         const controller = new AbortController()
-        const forget = (): void => {
+        function forget(): void {
             // Another validation may have taken the place of this one.
             if (running[syntax] === started) delete running[syntax]
         }

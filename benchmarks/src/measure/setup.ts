@@ -3,7 +3,7 @@ import type { LibraryId, Renderer } from '../adapters/Types/adapter.types.ts'
 import { loadAssets } from '../lib/assets.ts'
 import type { ScenarioId } from '../scenarios/Types/scenario.types.ts'
 
-export const forceGc = (): (() => void) | undefined => {
+export function forceGc(): (() => void) | undefined {
     if (typeof Bun !== 'undefined') return () => Bun.gc(true)
     return globalThis.gc
 }
@@ -18,35 +18,38 @@ export const forceGc = (): (() => void) | undefined => {
  * two slowest samples. The reported p95, minimum and maximum cover every
  * render, so no sample is dropped.
  */
-export const samplingOptions = (
+export function samplingOptions(
     gc: (() => void) | undefined,
     quick: boolean,
     minSamples?: number,
-) => ({
-    gc: gc ?? false,
-    inner_gc: gc !== undefined,
-    min_cpu_time: quick ? 250e6 : 2e9,
-    samples_threshold: Number.POSITIVE_INFINITY,
-    ...(minSamples === undefined ? {} : { min_samples: minSamples }),
-})
+) {
+    return {
+        gc: gc ?? false,
+        inner_gc: gc !== undefined,
+        min_cpu_time: quick ? 250e6 : 2e9,
+        samples_threshold: Number.POSITIVE_INFINITY,
+        ...(minSamples === undefined ? {} : { min_samples: minSamples }),
+    }
+}
 
 /** `process.resourceUsage().maxRSS` in bytes: the peak of the whole process. */
-export const maxRssBytes = (): number =>
-    typeof process.resourceUsage === 'function'
+export function maxRssBytes(): number {
+    return typeof process.resourceUsage === 'function'
         ? process.resourceUsage().maxRSS * 1024
         : Number.NaN
+}
 
 /** User plus system CPU time of the whole process since `start`, in ms. */
-export const cpuMsSince = (start: NodeJS.CpuUsage): number => {
+export function cpuMsSince(start: NodeJS.CpuUsage): number {
     const delta = process.cpuUsage(start)
     return (delta.user + delta.system) / 1000
 }
 
 /** Loads only `library` and sets it up idiomatically (warm instance). */
-export const setupRenderer = async (
+export async function setupRenderer(
     library: LibraryId,
     scenario?: ScenarioId,
-): Promise<{ renderer: Renderer; setupMs: number }> => {
+): Promise<{ renderer: Renderer; setupMs: number }> {
     const start = performance.now()
     const adapter = await libraries[library].load()
     const renderer = await adapter.setup(await loadAssets(scenario))
@@ -54,12 +57,12 @@ export const setupRenderer = async (
 }
 
 /** Prints the child's result as its last stdout line. */
-export const printResult = (result: object): void => {
+export function printResult(result: object): void {
     process.stdout.write(`RESULT ${JSON.stringify(result)}\n`)
 }
 
 /** Runs a child's main function; failures go to stderr and exit code 1. */
-export const runMain = async (main: () => Promise<void>): Promise<void> => {
+export async function runMain(main: () => Promise<void>): Promise<void> {
     try {
         await main()
     } catch (error) {

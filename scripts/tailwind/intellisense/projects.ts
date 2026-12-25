@@ -14,8 +14,9 @@ export const LANGUAGE_SERVER_VERSION = '0.16.0'
 /** The Tailwind version the engine embeds. */
 const TAILWIND_VERSION = manifest.devDependencies.tailwindcss
 
-const writeJson = (path: string, value: unknown) =>
-    writeFile(path, `${JSON.stringify(value, null, 4)}\n`)
+function writeJson(path: string, value: unknown) {
+    return writeFile(path, `${JSON.stringify(value, null, 4)}\n`)
+}
 
 /** A stand-in for the published package: only `./tailwind.css` is needed. */
 export async function createPdfPackage(tempRoot: string): Promise<void> {
@@ -82,7 +83,8 @@ const probeExpectations = {
     ],
 } as const
 
-const probe = (importLine: string): string => `${importLine}
+function probe(importLine: string): string {
+    return `${importLine}
 import { cn } from './cn'
 
 export function IntellisenseProbe({ overdue }: { overdue: boolean }) {
@@ -99,6 +101,7 @@ export function IntellisenseProbe({ overdue }: { overdue: boolean }) {
     )
 }
 `
+}
 
 /** (a) A Bun-only service: `tailwindcss` as dev dependency and an editor-only CSS entry. */
 export async function createBunServiceProject(

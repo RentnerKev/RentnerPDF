@@ -18,15 +18,17 @@ const packages = releasePackageNames.map((name) => ({
 const platform = packages[1]!
 const main = packages[0]!
 
-const accepted = (artifact: ExpectedArtifact): RegistrySnapshot => ({
-    published: {
-        name: artifact.name,
-        version: artifact.version,
-        dist: { integrity: artifact.integrity },
-    },
-    latest: artifact.version,
-    available: true,
-})
+function accepted(artifact: ExpectedArtifact): RegistrySnapshot {
+    return {
+        published: {
+            name: artifact.name,
+            version: artifact.version,
+            dist: { integrity: artifact.integrity },
+        },
+        latest: artifact.version,
+        available: true,
+    }
+}
 
 function registry() {
     const uploads: string[] = []

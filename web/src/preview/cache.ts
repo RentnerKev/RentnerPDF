@@ -16,10 +16,11 @@ const RESOURCE_BYTES = 96 * 1024 * 1024
 const MIN_PAGES = 12
 const MIN_RESOURCES = 16
 
-const weightOf = (resource: Resource, bytes: number): number =>
-    resource.kind === 'picture'
+function weightOf(resource: Resource, bytes: number): number {
+    return resource.kind === 'picture'
         ? resource.bitmap.width * resource.bitmap.height * 4
         : bytes
+}
 
 export class PreviewCache {
     readonly pages = new LruCache<PreviewPage>(PAGE_BYTES, MIN_PAGES)

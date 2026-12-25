@@ -2,8 +2,10 @@ import { expect, test } from 'bun:test'
 import { isXmlHead, isXmlSource } from '../../viewer/xml-source.ts'
 import { fixture } from '../fixtures.ts'
 
-const latin1 = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0))
-const utf16 = (text: string, bigEndian: boolean, mark: boolean) => {
+function latin1(text: string) {
+    return Uint8Array.from(text, (c) => c.charCodeAt(0))
+}
+function utf16(text: string, bigEndian: boolean, mark: boolean) {
     const bytes = new Uint8Array((text.length + (mark ? 1 : 0)) * 2)
     const view = new DataView(bytes.buffer)
     const units = mark ? `\uFEFF${text}` : text

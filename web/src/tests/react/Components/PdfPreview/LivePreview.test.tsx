@@ -10,7 +10,7 @@ import {
     type DocumentInput,
     type Engine,
 } from '../../../../index.ts'
-import type { PreviewRender } from '../../../../preview/Types/session.types.ts'
+import type { PreviewRenderOptions } from '../../../../preview/Types/session.types.ts'
 import {
     PdfPreview,
     type PdfLivePreviewProps,
@@ -43,8 +43,8 @@ interface Form {
 }
 
 /** One element per line and a checkbox in front of the page. */
-const formDocument = ({ lines, paid = false }: Form): DocumentInput =>
-    document(
+function formDocument({ lines, paid = false }: Form): DocumentInput {
+    return document(
         {
             title: 'Form',
             formFields: [
@@ -72,9 +72,11 @@ const formDocument = ({ lines, paid = false }: Form): DocumentInput =>
             ]),
         ],
     )
+}
 
-const renderForm: PreviewRender<Form> = (form, options) =>
-    engine.renderPreview(formDocument(form), options)
+function renderForm(form: Form, options: PreviewRenderOptions) {
+    return engine.renderPreview(formDocument(form), options)
+}
 
 interface Preview extends ReturnType<typeof screenOf> {
     readonly container: HostElement
@@ -93,7 +95,7 @@ async function withPreview(
     const elements: PdfPreviewElement[] = []
     await withReactRoot(async (root, container) => {
         let current = props
-        const update: Preview['update'] = async (changes) => {
+        async function update(changes: Partial<PdfLivePreviewProps<Form>>) {
             current = { ...current, ...changes }
             await React.act(async () =>
                 root.render(
@@ -116,10 +118,15 @@ async function withPreview(
     })
 }
 
-const isShown = ({ all }: Preview) => all('Elements on page 1').length > 0
-const pixels = (value: unknown) => Number.parseFloat(String(value))
-const named = (root: HostElement, tag: string) =>
-    root.findAll(({ tagName }) => tagName === tag)
+function isShown({ all }: Preview) {
+    return all('Elements on page 1').length > 0
+}
+function pixels(value: unknown) {
+    return Number.parseFloat(String(value))
+}
+function named(root: HostElement, tag: string) {
+    return root.findAll(({ tagName }) => tagName === tag)
+}
 
 clientTest('shows the fallback, then the pages of the input', async () => {
     await withPreview({}, async (preview) => {
@@ -157,7 +164,7 @@ clientTest('uses the texts of the language of the viewer', async () => {
 
 clientTest('follows the content of the input, not its identity', async () => {
     const inputs: string[] = []
-    const render: PreviewRender<Form> = (form, options) => {
+    function render(form: Form, options: PreviewRenderOptions) {
         inputs.push(form.lines.join())
         return renderForm(form, options)
     }
@@ -251,16 +258,21 @@ clientTest('the keyboard reaches every element', async () => {
     await withPreview({}, async (preview) => {
         const { container, get, elements, until } = preview
         await until(() => isShown(preview))
-        const focused = () =>
-            container.ownerDocument.activeElement?.getAttribute('aria-label')
-        const press = async (key: string, more = {}) =>
-            fire(get('Elements on page 1'), 'keydown', { key, ...more })
-        const reachable = () =>
-            get('Elements on page 1')
+        function focused() {
+            return container.ownerDocument.activeElement?.getAttribute(
+                'aria-label',
+            )
+        }
+        async function press(key: string, more = {}) {
+            return fire(get('Elements on page 1'), 'keydown', { key, ...more })
+        }
+        function reachable() {
+            return get('Elements on page 1')
                 .children.filter(
                     (element) => element.getAttribute('tabindex') === '0',
                 )
                 .map((element) => element.getAttribute('aria-label'))
+        }
 
         expect(reachable()).toEqual(['One'])
         const down = await press('ArrowDown')
@@ -293,7 +305,9 @@ clientTest('screen readers hear the state of a checkbox', async () => {
         async (preview) => {
             const { get, update, until } = preview
             await until(() => isShown(preview))
-            const paid = () => get('Paid').getAttribute('aria-checked')
+            function paid() {
+                return get('Paid').getAttribute('aria-checked')
+            }
             expect(paid()).toBe('true')
             expect(get('Paid').getAttribute('aria-readonly')).toBe('true')
             await update({ input: { lines: ['One'], paid: false } })
@@ -304,7 +318,7 @@ clientTest('screen readers hear the state of a checkbox', async () => {
 
 clientTest('a failed render keeps the last pages', async () => {
     const failure = new Error('The server is away')
-    const render: PreviewRender<Form> = async (form, options) => {
+    async function render(form: Form, options: PreviewRenderOptions) {
         if (form.lines[0] === 'Fail') throw failure
         return renderForm(form, options)
     }
@@ -333,7 +347,9 @@ clientTest('shows the PDF of an engine without a preview', async () => {
         await withPreview(
             { render: () => pdf.slice(), title: 'Offer', className: 'frame' },
             async ({ container, until, update }) => {
-                const frames = () => named(container, 'IFRAME')
+                function frames() {
+                    return named(container, 'IFRAME')
+                }
                 await until(() => frames().length > 0)
                 const frame = frames()[0]!
                 expect(frame.getAttribute('title')).toBe('Offer')

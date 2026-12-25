@@ -12,10 +12,10 @@ import type { Library, LibraryId } from './Types/adapter.types.ts'
  * S14 compares RentnerPDF's authoring paths on S2, S4 and S12; the React
  * path also runs the S13 server (event-loop blocking of React renders).
  */
-const authoringOnly = (
+function authoringOnly(
     runs: string,
     extra: readonly ScenarioId[] = [],
-): Partial<Record<ScenarioId, string>> => {
+): Partial<Record<ScenarioId, string>> {
     const reason = `S14 authoring path; runs ${runs}`
     const skipped: readonly ScenarioId[] = [
         's1',
@@ -181,11 +181,14 @@ export const libraryIds: readonly LibraryId[] = [
     'rentnerpdf-react',
 ]
 
-export const isLibraryId = (value: string): value is LibraryId =>
-    Object.hasOwn(libraries, value)
+export function isLibraryId(value: string): value is LibraryId {
+    return Object.hasOwn(libraries, value)
+}
 
 /** Why `library` does not run `scenario`, or `undefined` when it does. */
-export const unsupportedReason = (
+export function unsupportedReason(
     library: LibraryId,
     scenario: ScenarioId,
-): string | undefined => libraries[library].unsupported?.[scenario]
+): string | undefined {
+    return libraries[library].unsupported?.[scenario]
+}

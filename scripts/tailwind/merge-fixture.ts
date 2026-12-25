@@ -54,5 +54,6 @@ export const mergeFixturePath = resolve(
     'fixtures/classname/tailwind-merge.json',
 )
 
-export const serializeMergeFixture = (fixture: MergeFixture): string =>
-    `${JSON.stringify(fixture, null, 4)}\n`
+export function serializeMergeFixture(fixture: MergeFixture): string {
+    return `${JSON.stringify(fixture, null, 4)}\n`
+}

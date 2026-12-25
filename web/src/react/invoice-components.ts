@@ -36,11 +36,11 @@ function invoiceComponent<Props>(
     return markReactComponent(Component, name)
 }
 
-const textGroup = (
+function textGroup(
     className: string | undefined,
     lines: readonly string[],
-): ReactElement | null =>
-    lines.length === 0
+): ReactElement | null {
+    return lines.length === 0
         ? null
         : createElement(
               View,
@@ -49,6 +49,7 @@ const textGroup = (
                   createElement(Text, { key, children }),
               ),
           )
+}
 
 /** Shows the seller or buyer and their address. @experimental */
 export const InvoiceParty = /*#__PURE__*/ invoiceComponent<InvoicePartyProps>(

@@ -65,8 +65,12 @@ export function engineInputsFile(target: string, binary: string): string {
  * local path; without it, by the virtual path that this flag restores.
  */
 export function remapStandardLibrary(core: string): string {
-    const rustc = (...args: string[]): string =>
-        execFileSync('rustc', args, { cwd: core, encoding: 'utf8' }).trim()
+    function rustc(...args: string[]): string {
+        return execFileSync('rustc', args, {
+            cwd: core,
+            encoding: 'utf8',
+        }).trim()
+    }
     const commit = /^commit-hash: ([0-9a-f]{40})$/m.exec(rustc('-vV'))?.[1]
     if (!commit) throw new Error('Missing the commit hash of rustc')
     const sources = join(rustc('--print', 'sysroot'), 'lib/rustlib/src/rust')
@@ -133,7 +137,7 @@ export function collectCargoInputs(
     const target = basename(dirname(directory))
     const profileDirectory = basename(directory)
     const profile = profileDirectory === 'debug' ? 'dev' : profileDirectory
-    const inTargetProfile = (file: string): boolean => {
+    function inTargetProfile(file: string): boolean {
         const path = relative(directory, resolve(file))
         return path !== '' && !path.startsWith('..') && !isAbsolute(path)
     }

@@ -17,11 +17,12 @@ export type DataChannel = NonNullable<Document['channel']>
 export type DataColumn = Omit<TableColumnInput, 'cells'> &
     Pick<TableColumn, 'cells'>
 
-const invalid = (message: string, path: string): Error =>
-    engineError('INVALID_DOCUMENT', message, path)
+function invalid(message: string, path: string): Error {
+    return engineError('INVALID_DOCUMENT', message, path)
+}
 
-const describe = (value: unknown): string =>
-    value instanceof Date
+function describe(value: unknown): string {
+    return value instanceof Date
         ? 'a Date'
         : Array.isArray(value)
           ? 'an array'
@@ -30,12 +31,13 @@ const describe = (value: unknown): string =>
             : typeof value === 'function'
               ? 'a function'
               : `a ${typeof value}`
+}
 
-const rowAt = (
+function rowAt(
     rows: readonly object[],
     index: number,
     path: string,
-): Record<string, unknown> => {
+): Record<string, unknown> {
     const row: unknown = rows[index]
     if (row === null || row === undefined) {
         throw invalid(
@@ -48,8 +50,9 @@ const rowAt = (
 
 type Bytes = Uint8Array<ArrayBuffer>
 const MAX_CHANNEL_OFFSET = 0xffffffff
-const textLimit = (path: string): Error =>
-    engineError('LIMIT_EXCEEDED', 'channel text is too long', path)
+function textLimit(path: string): Error {
+    return engineError('LIMIT_EXCEEDED', 'channel text is too long', path)
+}
 
 /** Reserve UTF-8 bytes while keeping growth amortized across cells. */
 function reserve(bytes: Bytes, length: number): Bytes {
@@ -68,8 +71,9 @@ export interface ChannelCells {
 }
 
 /** Whether a data table column holds numbers in minor units (`format` or `sum: true`). */
-const isNumberColumn = (column: DataColumn): boolean =>
-    column.format !== undefined || column.sum === true
+function isNumberColumn(column: DataColumn): boolean {
+    return column.format !== undefined || column.sum === true
+}
 
 /**
  * Writes a data table's cells to the channel, column by column: the row

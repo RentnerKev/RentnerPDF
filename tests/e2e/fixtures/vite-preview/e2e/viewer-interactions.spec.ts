@@ -3,17 +3,24 @@ import { expect, type Page, test } from '@playwright/test'
 
 const guide = 'https://viewer-links.example/guide'
 const remoteFile = 'file:///viewer-links.example/guide'
-const pages = (page: Page) => page.getByRole('region', { name: 'PDF pages' })
-const viewer = (page: Page) => page.getByRole('region', { name: 'PDF viewer' })
-const sheet = (page: Page, number: number) =>
-    pages(page).locator(`[data-page-number="${number}"]`)
-const canvas = (page: Page, number: number) =>
-    sheet(page, number).getByRole('img', {
+function pages(page: Page) {
+    return page.getByRole('region', { name: 'PDF pages' })
+}
+function viewer(page: Page) {
+    return page.getByRole('region', { name: 'PDF viewer' })
+}
+function sheet(page: Page, number: number) {
+    return pages(page).locator(`[data-page-number="${number}"]`)
+}
+function canvas(page: Page, number: number) {
+    return sheet(page, number).getByRole('img', {
         name: `Page ${number}`,
         exact: true,
     })
-const text = (page: Page, name: string) =>
-    page.locator('[data-text-layer]').getByText(name, { exact: true })
+}
+function text(page: Page, name: string) {
+    return page.locator('[data-text-layer]').getByText(name, { exact: true })
+}
 
 async function openInteractionFixture(page: Page, mode = 'bytes') {
     await page.goto(`/viewer.html?mode=${mode}&interactions`)
@@ -253,11 +260,12 @@ test('rotates a painted page, switches fullscreen, and navigates with the keyboa
     await expect(number).toHaveValue('2')
     await expect(canvas(page, 2)).toBeInViewport()
 
-    const aspectRatio = () =>
-        canvas(page, 2).evaluate((element) => {
+    function aspectRatio() {
+        return canvas(page, 2).evaluate((element) => {
             const { width, height } = element.getBoundingClientRect()
             return width / height
         })
+    }
     expect(await aspectRatio()).toBeLessThan(1)
     await page.getByRole('button', { name: 'Rotate clockwise' }).click()
     await expect.poll(aspectRatio).toBeGreaterThan(1)
@@ -267,10 +275,11 @@ test('rotates a painted page, switches fullscreen, and navigates with the keyboa
     await expect.poll(aspectRatio).toBeLessThan(1)
 
     await page.getByRole('button', { name: 'Enter fullscreen' }).click()
-    const fullscreen = () =>
-        viewer(page).evaluate(
+    function fullscreen() {
+        return viewer(page).evaluate(
             (element) => document.fullscreenElement === element,
         )
+    }
     await expect.poll(fullscreen).toBe(true)
     await page.getByRole('button', { name: 'Exit fullscreen' }).click()
     await expect.poll(fullscreen).toBe(false)

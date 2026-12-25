@@ -9,7 +9,7 @@ export const chartLayout = {
     fontSize: 9,
 }
 
-export const chartSvg = ({ traces }: Chart): string => {
+export function chartSvg({ traces }: Chart): string {
     const { width, height } = chartLayout
     const paths = traces.map(
         ({ d, stroke, strokeWidth }) =>
@@ -18,7 +18,7 @@ export const chartSvg = ({ traces }: Chart): string => {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${paths.join('')}</svg>`
 }
 
-const chart = (index: number): Chart => {
+function chart(index: number): Chart {
     const points = Array.from({ length: 10 }, (_, month) => {
         const x = 14 + month * 22
         const y =

@@ -24,12 +24,14 @@ docs/benchmarks.md and docs/benchmark-results.json. --readme replaces the
 Performance section in an existing README.
 `
 const root = fileURLToPath(new URL('../../', import.meta.url))
-const linkFrom = (file: string, target: string): string =>
-    relative(dirname(file), target).replaceAll('\\', '/')
-const pathKey = (file: string): string =>
-    process.platform === 'win32' ? file.toLowerCase() : file
+function linkFrom(file: string, target: string): string {
+    return relative(dirname(file), target).replaceAll('\\', '/')
+}
+function pathKey(file: string): string {
+    return process.platform === 'win32' ? file.toLowerCase() : file
+}
 
-const readReferences = async (file: string) => {
+async function readReferences(file: string) {
     try {
         return await readBenchmarkResults(file)
     } catch (error) {
@@ -38,7 +40,7 @@ const readReferences = async (file: string) => {
     }
 }
 
-const formatted = (file: string, content: string): string => {
+function formatted(file: string, content: string): string {
     const result = spawnSync(
         process.execPath,
         ['--no-env-file', 'fmt', '--no-script', `--stdin-filepath=${file}`],
@@ -56,7 +58,7 @@ const formatted = (file: string, content: string): string => {
     return result.stdout
 }
 
-const main = async (): Promise<void> => {
+async function main(): Promise<void> {
     const { values, positionals } = parseArgs({
         args: process.argv.slice(2),
         allowPositionals: true,

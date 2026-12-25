@@ -26,8 +26,12 @@ test('the live preview starts with its fallback', () => {
     expect(renderToStaticMarkup(preview)).toBe('<p>One moment</p>')
 })
 
-const render = () => new Uint8Array()
-const engine = () => Promise.reject(new Error('rendered on the server'))
+function render() {
+    return new Uint8Array()
+}
+function engine() {
+    return Promise.reject(new Error('rendered on the server'))
+}
 
 // Next.js renders client components with its own React, while a package of
 // `serverExternalPackages` gets the one from node_modules. Every hook fails

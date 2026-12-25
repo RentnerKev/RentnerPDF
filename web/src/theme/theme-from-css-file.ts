@@ -41,7 +41,7 @@ interface Reader {
 }
 
 /** A file path for warnings: relative to the working directory when inside it. */
-const display = (path: string): string => {
+function display(path: string): string {
     const local = relative(process.cwd(), path)
     const shown =
         local !== '' && !local.startsWith('..') && !isAbsolute(local)
@@ -60,17 +60,16 @@ type LimitedRead =
  * see the same file: at most `limit` bytes, plus one to notice a file that
  * grew after its size was taken.
  */
-const readLimited = async (
-    file: string,
-    limit: number,
-): Promise<LimitedRead> => {
+async function readLimited(file: string, limit: number): Promise<LimitedRead> {
     const handle = await open(file, 'r')
     try {
         const stats = await handle.stat()
         if (!stats.isFile()) return { refused: 'it is not a regular file' }
-        const tooLarge = (size: string) => ({
-            refused: `the file has ${size}; themes read at most ${MAX_THEME_FILE_BYTES} bytes per file and ${MAX_THEME_BYTES} in all, so it is skipped`,
-        })
+        function tooLarge(size: string) {
+            return {
+                refused: `the file has ${size}; themes read at most ${MAX_THEME_FILE_BYTES} bytes per file and ${MAX_THEME_BYTES} in all, so it is skipped`,
+            }
+        }
         if (stats.size > limit) return tooLarge(`${stats.size} bytes`)
         let buffer = Buffer.allocUnsafe(stats.size + 1)
         let read = 0
@@ -100,7 +99,7 @@ const readLimited = async (
 }
 
 /** An error's code (`ENOENT`) without the paths its message contains. */
-const errorCode = (error: unknown): string => {
+function errorCode(error: unknown): string {
     const code: unknown =
         typeof error === 'object' && error !== null
             ? Reflect.get(error, 'code')
@@ -121,15 +120,16 @@ async function readImport(file: string, limit: number): Promise<LimitedRead> {
  * to the reason it is not followed, or to `null` for a bare name without a
  * file next to the importer: a package, skipped without a warning.
  */
-const resolveImport = async (
+async function resolveImport(
     reader: Reader,
     specifier: string,
     kind: Exclude<ImportKind, 'built-in' | 'skipped'>,
     importer: string,
     root: string,
-): Promise<ResolvedImport | string | null> => {
-    const refused = (reason: string) =>
-        `\`@import '${specifier}'\` is not followed: ${reason}`
+): Promise<ResolvedImport | string | null> {
+    function refused(reason: string) {
+        return `\`@import '${specifier}'\` is not followed: ${reason}`
+    }
     switch (kind) {
         case 'relative':
         case 'bare': {
@@ -308,11 +308,12 @@ async function readFile(
             )
             break
         }
-        const notFollowed = (reason: string) =>
+        function notFollowed(reason: string) {
             reader.warnings.add(
                 `\`@import '${specifier}'\` is not followed: ${reason}`,
                 path,
             )
+        }
         // The limits are checked before an import is resolved, so a file
         // with thousands of imports cannot make the file system work.
         if (depth + 1 > MAX_IMPORT_DEPTH) {

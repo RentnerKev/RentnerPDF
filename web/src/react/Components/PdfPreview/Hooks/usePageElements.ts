@@ -107,9 +107,11 @@ export function usePageElements(
 
     useEffect(() => {
         const root = group.current as unknown as ElementGroup | null
-        const sheet = root?.parentElement
-        if (!sheet || !onElement || elements.length === 0) return
-        const handlePointer = (event: PagePointer) => {
+        const parent = root?.parentElement
+        if (!parent || !onElement || elements.length === 0) return
+        const sheet = parent
+        const report = onElement
+        function handlePointer(event: PagePointer) {
             const isControl = event.target?.closest?.(controls) != null
             const element = isControl
                 ? undefined
@@ -125,7 +127,7 @@ export function usePageElements(
             const isSelecting = browser.getSelection?.()?.isCollapsed === false
             if (element === undefined || event.defaultPrevented || isSelecting)
                 return
-            onElement({ ...element, page: index })
+            report({ ...element, page: index })
         }
         sheet.addEventListener('click', handlePointer)
         sheet.addEventListener('pointermove', handlePointer)
@@ -136,7 +138,7 @@ export function usePageElements(
         }
     }, [elements, index, onElement, rotation, scale, size])
 
-    const handleKey = (event: KeyboardEvent<HTMLElement>) => {
+    function handleKey(event: KeyboardEvent<HTMLElement>) {
         const step = keySteps[event.key]
         if (step === undefined || event.altKey || event.ctrlKey) return
         const next = step(active, elements.length)

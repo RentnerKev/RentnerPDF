@@ -145,7 +145,7 @@ export function useViewerSearch(
         const document = pdf
         const controller = new AbortController()
         const { signal } = controller
-        const search = async () => {
+        async function search() {
             const found: PdfSearchMatch[] = []
             const byPage = new Map<number, readonly PdfSearchMatch[]>()
             let failed = false
@@ -234,7 +234,7 @@ export function useViewerSearch(
         if (current?.failed) status += ' ' + text('searchPartial', '(partial)')
     }
     return useMemo(() => {
-        const move = (step: number) => {
+        function move(step: number) {
             if (matches.length)
                 setSelection({
                     request,

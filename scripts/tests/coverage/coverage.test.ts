@@ -5,7 +5,7 @@ import { coverageDetails, totalCount } from '../../coverage/report.ts'
 import { rustTestCode } from '../../coverage/rust-tests.ts'
 import { typeScriptSources } from '../../coverage/sources.ts'
 
-const testLines = (source: string) => {
+function testLines(source: string) {
     const lines = rustTestCode(new Map([['core/src/lib.rs', source]])).get(
         'core/src/lib.rs',
     )
@@ -110,20 +110,21 @@ end_of_record
 })
 
 /** The line counts of a file with covered lines followed by uncovered ones. */
-const lines = (covered: number, uncovered: number) =>
-    new Map(
+function lineCounts(covered: number, uncovered: number) {
+    return new Map(
         Array.from({ length: covered + uncovered }, (_, line) => [
             line + 1,
             line < covered ? 1 : 0,
         ]),
     )
+}
 
 test('the report adds up files and puts the largest gaps first', () => {
     const coverage: Coverage = new Map([
-        ['web/src/pdf/small.ts', lines(9, 1)],
-        ['web/src/pdf/large.ts', lines(10, 20)],
-        ['web/src/index.ts', lines(5, 0)],
-        ['web/src/types.ts', lines(0, 0)],
+        ['web/src/pdf/small.ts', lineCounts(9, 1)],
+        ['web/src/pdf/large.ts', lineCounts(10, 20)],
+        ['web/src/index.ts', lineCounts(5, 0)],
+        ['web/src/types.ts', lineCounts(0, 0)],
     ])
     expect(totalCount('TypeScript', coverage)).toEqual({
         name: 'TypeScript',

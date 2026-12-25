@@ -41,7 +41,7 @@ function parsePackageImport(specifier: string): PackageImport | undefined {
 }
 
 /** The name in a `package.json`, or `undefined` if it cannot be read. */
-const manifestName = async (directory: string): Promise<string | undefined> => {
+async function manifestName(directory: string): Promise<string | undefined> {
     try {
         const text = await readFile(join(directory, 'package.json'), 'utf8')
         if (text.length > MAX_MANIFEST_BYTES) return undefined
@@ -58,7 +58,7 @@ const manifestName = async (directory: string): Promise<string | undefined> => {
 export function packageImportResolver() {
     const requires = new Map<string, ReturnType<typeof createRequire>>()
     const names = new Map<string, Promise<string | undefined>>()
-    const getName = (directory: string) => {
+    function getName(directory: string) {
         let name = names.get(directory)
         if (name === undefined) {
             name = manifestName(directory)

@@ -28,14 +28,18 @@ import {
 // React exposes act() in its development build.
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
 
-const marked = (text: string) => `⟦${text}⟧`
+function marked(text: string) {
+    return `⟦${text}⟧`
+}
 const allTools = {
     ...tools,
     annotations: annotationTools,
     Export: ViewerExport,
     Invoice: ViewerInvoice,
 }
-const rootOf = (html: string) => /<section[^>]*>/.exec(html)![0]
+function rootOf(html: string) {
+    return /<section[^>]*>/.exec(html)![0]
+}
 
 test('says nothing about its language by default', () => {
     const html = renderToStaticMarkup(<PdfViewer source="/invoice.pdf" />)
@@ -160,14 +164,15 @@ clientTest('has each text from the language on an open PDF', async () => {
             const root = viewport.parentNode!.parentNode!
             /** The titles of the outline are data of the PDF. */
             const outline = ['Terms', 'Notes']
-            const openTab = async (name: string) =>
-                fire(
+            async function openTab(name: string) {
+                return fire(
                     byText(
                         get(marked('Ansicht der Seitenleiste')),
                         marked(name),
                     ),
                     'click',
                 )
+            }
             expect(root.getAttribute('lang')).toBe('de')
             expect(get(marked('Seite 1')).frames).toHaveLength(1)
             expect(unmarkedTexts(root)).toEqual([])
@@ -232,19 +237,21 @@ clientTest('has each text from the language on an open PDF', async () => {
 })
 
 /** The tools of the viewer, with a selection on these pages. */
-const onPages = (pages: readonly number[]) => ({
-    ...allTools,
-    annotations: {
-        ...annotationTools,
-        readMarks: async () =>
-            pages.map((page) => ({
-                type: 'highlight' as const,
-                pageIndex: page - 1,
-                boxes: [box],
-                text: 'Invoice',
-            })),
-    },
-})
+function onPages(pages: readonly number[]) {
+    return {
+        ...allTools,
+        annotations: {
+            ...annotationTools,
+            readMarks: async () =>
+                pages.map((page) => ({
+                    type: 'highlight' as const,
+                    pageIndex: page - 1,
+                    boxes: [box],
+                    text: 'Invoice',
+                })),
+        },
+    }
+}
 
 clientTest('says which pages a highlight is on', async () => {
     await withViewer(

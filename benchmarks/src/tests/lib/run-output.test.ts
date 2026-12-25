@@ -28,9 +28,9 @@ const results: BenchmarkResults = {
     ],
 }
 
-const withDirectory = async (
+async function withDirectory(
     use: (directory: string) => Promise<void>,
-): Promise<void> => {
+): Promise<void> {
     const directory = await mkdtemp(join(tmpdir(), 'rentnerpdf-run-output-'))
     try {
         await use(directory)

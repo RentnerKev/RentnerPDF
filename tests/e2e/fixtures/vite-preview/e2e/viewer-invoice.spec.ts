@@ -49,26 +49,34 @@ const creditNote = `<?xml version="1.0" encoding="UTF-8"?>
 </CreditNote>`
 
 /** A CII line item; every 50th has a description. */
-const line = (number: number) =>
-    `<a:IncludedSupplyChainTradeLineItem><a:AssociatedDocumentLineDocument><a:LineID>${number}</a:LineID></a:AssociatedDocumentLineDocument>` +
-    `<a:SpecifiedTradeProduct><a:Name>Item ${number}</a:Name>${number % 50 === 0 ? `<a:Description>Batch ${number / 50}</a:Description>` : ''}</a:SpecifiedTradeProduct>` +
-    `<a:SpecifiedLineTradeAgreement><a:NetPriceProductTradePrice><a:ChargeAmount>1.50</a:ChargeAmount></a:NetPriceProductTradePrice></a:SpecifiedLineTradeAgreement>` +
-    `<a:SpecifiedLineTradeDelivery><a:BilledQuantity unitCode="C62">2</a:BilledQuantity></a:SpecifiedLineTradeDelivery>` +
-    `<a:SpecifiedLineTradeSettlement><a:ApplicableTradeTax><a:TypeCode>VAT</a:TypeCode><a:CategoryCode>S</a:CategoryCode><a:RateApplicablePercent>19</a:RateApplicablePercent></a:ApplicableTradeTax>` +
-    `<a:SpecifiedTradeSettlementLineMonetarySummation><a:LineTotalAmount>3.00</a:LineTotalAmount></a:SpecifiedTradeSettlementLineMonetarySummation></a:SpecifiedLineTradeSettlement></a:IncludedSupplyChainTradeLineItem>`
+function line(number: number) {
+    return (
+        `<a:IncludedSupplyChainTradeLineItem><a:AssociatedDocumentLineDocument><a:LineID>${number}</a:LineID></a:AssociatedDocumentLineDocument>` +
+        `<a:SpecifiedTradeProduct><a:Name>Item ${number}</a:Name>${number % 50 === 0 ? `<a:Description>Batch ${number / 50}</a:Description>` : ''}</a:SpecifiedTradeProduct>` +
+        `<a:SpecifiedLineTradeAgreement><a:NetPriceProductTradePrice><a:ChargeAmount>1.50</a:ChargeAmount></a:NetPriceProductTradePrice></a:SpecifiedLineTradeAgreement>` +
+        `<a:SpecifiedLineTradeDelivery><a:BilledQuantity unitCode="C62">2</a:BilledQuantity></a:SpecifiedLineTradeDelivery>` +
+        `<a:SpecifiedLineTradeSettlement><a:ApplicableTradeTax><a:TypeCode>VAT</a:TypeCode><a:CategoryCode>S</a:CategoryCode><a:RateApplicablePercent>19</a:RateApplicablePercent></a:ApplicableTradeTax>` +
+        `<a:SpecifiedTradeSettlementLineMonetarySummation><a:LineTotalAmount>3.00</a:LineTotalAmount></a:SpecifiedTradeSettlementLineMonetarySummation></a:SpecifiedLineTradeSettlement></a:IncludedSupplyChainTradeLineItem>`
+    )
+}
 
 /** A CII invoice with many line items. */
-const manyLines = (count: number) =>
-    `<i:CrossIndustryInvoice xmlns:i="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:a="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">` +
-    `<i:ExchangedDocument><a:ID>RE-2026-0500</a:ID><a:TypeCode>380</a:TypeCode></i:ExchangedDocument><i:SupplyChainTradeTransaction>` +
-    Array.from({ length: count }, (_, index) => line(index + 1)).join('') +
-    `<a:ApplicableHeaderTradeSettlement><a:InvoiceCurrencyCode>EUR</a:InvoiceCurrencyCode></a:ApplicableHeaderTradeSettlement></i:SupplyChainTradeTransaction></i:CrossIndustryInvoice>`
+function manyLines(count: number) {
+    return (
+        `<i:CrossIndustryInvoice xmlns:i="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:a="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">` +
+        `<i:ExchangedDocument><a:ID>RE-2026-0500</a:ID><a:TypeCode>380</a:TypeCode></i:ExchangedDocument><i:SupplyChainTradeTransaction>` +
+        Array.from({ length: count }, (_, index) => line(index + 1)).join('') +
+        `<a:ApplicableHeaderTradeSettlement><a:InvoiceCurrencyCode>EUR</a:InvoiceCurrencyCode></a:ApplicableHeaderTradeSettlement></i:SupplyChainTradeTransaction></i:CrossIndustryInvoice>`
+    )
+}
 
 /** A supporting document of a CII invoice: a file, an address or both. */
-const supportingDocument = (id: string, content: string) =>
-    `<a:AdditionalReferencedDocument><a:IssuerAssignedID>${id}</a:IssuerAssignedID>${content}</a:AdditionalReferencedDocument>`
-const embedded = (type: string, name: string, content: string) =>
-    `<a:TypeCode>916</a:TypeCode><a:AttachmentBinaryObject mimeCode="${type}" filename="${name}">${content}</a:AttachmentBinaryObject>`
+function supportingDocument(id: string, content: string) {
+    return `<a:AdditionalReferencedDocument><a:IssuerAssignedID>${id}</a:IssuerAssignedID>${content}</a:AdditionalReferencedDocument>`
+}
+function embedded(type: string, name: string, content: string) {
+    return `<a:TypeCode>916</a:TypeCode><a:AttachmentBinaryObject mimeCode="${type}" filename="${name}">${content}</a:AttachmentBinaryObject>`
+}
 
 /** An invoice with a file, a disguised one, a damaged one and an address. */
 const supportedInvoice =
@@ -99,14 +107,15 @@ const supportedInvoice =
     `</a:ApplicableHeaderTradeAgreement></i:SupplyChainTradeTransaction></i:CrossIndustryInvoice>`
 
 /** A PDF with one empty page and, if given, the XML of an invoice. */
-const pdfWith = (xml?: string, name = 'factur-x.xml'): Buffer =>
-    pdfFromObjects([
+function pdfWith(xml?: string, name = 'factur-x.xml'): Buffer {
+    return pdfFromObjects([
         `<< /Type /Catalog /Pages 2 0 R ${xml === undefined ? '' : `/Names << /EmbeddedFiles << /Names [(${name}) 4 0 R] >> >> /AF [4 0 R]`} >>`,
         '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
         '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >>',
         `<< /Type /Filespec /F (${name}) /UF (${name}) /AFRelationship /Alternative /EF << /F 5 0 R >> >>`,
         stream(xml ?? ''),
     ])
+}
 
 /** An invoice whose two pages show its values, but another due date. */
 const comparedXml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -125,19 +134,21 @@ const comparedXml = `<?xml version="1.0" encoding="UTF-8"?>
 </rsm:CrossIndustryInvoice>`
 
 /** Lines of Helvetica text, each at its x and y. */
-const textLines = (texts: readonly (readonly [number, number, string])[]) =>
-    stream(
+function textLines(texts: readonly (readonly [number, number, string])[]) {
+    return stream(
         texts
             .map(([x, y, text]) => `BT /F 12 Tf ${x} ${y} Td (${text}) Tj ET`)
             .join('\n'),
     )
+}
 
-const textPage = (contents: number) =>
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 800] /Resources << /Font << /F 5 0 R >> >> /Contents ${contents} 0 R >>`
+function textPage(contents: number) {
+    return `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 800] /Resources << /Font << /F 5 0 R >> >> /Contents ${contents} 0 R >>`
+}
 
 /** The invoice on two pages: the header first, the totals second. */
-const comparedPdf = (): Buffer =>
-    pdfFromObjects([
+function comparedPdf(): Buffer {
+    return pdfFromObjects([
         '<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(factur-x.xml) 8 0 R] >> >> /AF [8 0 R] >>',
         '<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>',
         textPage(6),
@@ -163,6 +174,7 @@ const comparedPdf = (): Buffer =>
         '<< /Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /AFRelationship /Alternative /EF << /F 9 0 R >> >>',
         stream(comparedXml),
     ])
+}
 
 /** The WebAssembly invoice reader as Vite emits it. */
 const invoiceReader = /\/rentnerpdf_invoice-[\w-]+\.wasm$/
@@ -184,8 +196,9 @@ const validationCode = /\/(?:InvoiceValidation|sha256)-[\w-]+\.js$/
 /** The code that saves embedded files, which the tab loads with the first. */
 const attachmentCode = /\/InvoiceAttachment-[\w-]+\.js$/
 
-const panel = (page: Page, name = 'Invoice data') =>
-    page.getByRole('region', { name })
+function panel(page: Page, name = 'Invoice data') {
+    return page.getByRole('region', { name })
+}
 
 /** Opens `pdf` and its invoice tab; `onTab` runs just before the tab opens. */
 async function open(page: Page, pdf: Buffer, onTab?: () => void) {
@@ -198,23 +211,28 @@ async function open(page: Page, pdf: Buffer, onTab?: () => void) {
 }
 
 /** The labels and values of a list of the invoice view. */
-const fields = (list: Locator) => list.locator(':scope > div')
+function fields(list: Locator) {
+    return list.locator(':scope > div')
+}
 
 /** The section of the invoice view under a heading. */
-const section = (data: Locator, title: string) =>
-    data.locator('section').filter({
+function section(data: Locator, title: string) {
+    return data.locator('section').filter({
         has: data
             .page()
             .getByRole('heading', { level: 3, name: title, exact: true }),
     })
+}
 
 /** How much of its content an element shows only after scrolling sideways. */
-const hiddenWidth = (locator: Locator) =>
-    locator.evaluate((box) => box.scrollWidth - box.clientWidth)
+function hiddenWidth(locator: Locator) {
+    return locator.evaluate((box) => box.scrollWidth - box.clientWidth)
+}
 
 /** The verdict of the validation. */
-const verdict = (page: Page) =>
-    section(panel(page), 'Validation').getByRole('status')
+function verdict(page: Page) {
+    return section(panel(page), 'Validation').getByRole('status')
+}
 
 /** Saves the report of the validation: its name and its JSON. */
 async function downloadReport(page: Page) {
@@ -230,14 +248,16 @@ async function downloadReport(page: Page) {
     }
 }
 
-const sha256 = (text: string) =>
-    createHash('sha256').update(text, 'utf8').digest('hex')
+function sha256(text: string) {
+    return createHash('sha256').update(text, 'utf8').digest('hex')
+}
 
 /** The profile, syntax and rules of the validation. */
-const validationDetails = (page: Page) =>
-    section(panel(page), 'Validation').locator(
+function validationDetails(page: Page) {
+    return section(panel(page), 'Validation').locator(
         '[data-pdf-part~="invoiceValidationDetails"] > li',
     )
+}
 
 test('shows the invoice beside the page and saves the original XML', async ({
     page,
@@ -596,8 +616,11 @@ test('compares the invoice with the pages, marks its values and goes to them', a
     await expect(compared.first()).toHaveAttribute('data-status', 'different')
 
     // The values of the first page are marked on their text.
-    const marks = (number: number) =>
-        page.locator(`[data-page-number="${number}"] [data-pdf-part="mark"]`)
+    function marks(number: number) {
+        return page.locator(
+            `[data-page-number="${number}"] [data-pdf-part="mark"]`,
+        )
+    }
     await expect(marks(1)).toHaveCount(5)
     const numberLine = page
         .locator('[data-page-number="1"] [data-text-layer] > span')
@@ -614,7 +637,9 @@ test('compares the invoice with the pages, marks its values and goes to them', a
 
     // The button goes to the amount, below the top of the second page.
     const viewport = page.getByRole('region', { name: 'PDF pages' })
-    const scrollTop = () => viewport.evaluate((element) => element.scrollTop)
+    function scrollTop() {
+        return viewport.evaluate((element) => element.scrollTop)
+    }
     const firstPage = await canvas(page, 1).boundingBox()
     await button(page, 'Amount due on page 2').click()
     await expect.poll(scrollTop).toBeGreaterThan(firstPage!.height)
@@ -730,7 +755,7 @@ for (const { language, sidebar, tab, name, comparison, lines } of [
 
         // The tab takes the width of the viewer, and its text wraps there.
         const viewer = page.locator('[data-pdf-part="root"]')
-        const checkWidth = async () => {
+        async function checkWidth() {
             const [outer, inner] = await Promise.all(
                 [viewer, data].map((locator) => locator.boundingBox()),
             )
@@ -781,7 +806,9 @@ test('makes way for the pages that the invoice covers in a narrow viewer', async
 
     // The button of a value shows it on its page, still marked.
     await amount.focus()
-    const scrollTop = () => data.evaluate((pane) => pane.scrollTop)
+    function scrollTop() {
+        return data.evaluate((pane) => pane.scrollTop)
+    }
     const place = await scrollTop()
     await page.keyboard.press('Enter')
     await expect(

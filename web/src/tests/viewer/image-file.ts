@@ -1,7 +1,9 @@
 // A PDF with a JPEG 2000 and a JBIG2 image, whose decoders the viewer loads
 // on demand.
 
-const hex = (digits: string) => Uint8Array.fromHex(digits)
+function hex(digits: string) {
+    return Uint8Array.fromHex(digits)
+}
 
 /** 8 × 8 pixels in medium gray: a codestream without any coded data. */
 const jpeg2000 = hex(
@@ -15,16 +17,17 @@ const globals = hex('000000010000010000000f000100000001000000015f80800040')
 export const jbig2Dots = 32
 
 const latin1 = new TextEncoder()
-const image = (size: number, filter: string) =>
-    `/Type /XObject /Subtype /Image /Width ${size} /Height ${size} /ColorSpace /DeviceGray ${filter}`
+function image(size: number, filter: string) {
+    return `/Type /XObject /Subtype /Image /Width ${size} /Height ${size} /ColorSpace /DeviceGray ${filter}`
+}
 
 /**
  * One page of 100 × 100 points: the JPEG 2000 image fills the 40 × 40 points
  * in the lower left corner, the JBIG2 image has one point per pixel at
  * (60, 60).
  */
-export const imageFile = (): Uint8Array<ArrayBuffer> =>
-    imagePage(
+export function imageFile(): Uint8Array<ArrayBuffer> {
+    return imagePage(
         'q 40 0 0 40 0 0 cm /Jpx Do Q q 32 0 0 32 60 60 cm /Jbig Do Q',
         '/Jpx 5 0 R /Jbig 6 0 R',
         [image(8, '/BitsPerComponent 8 /Filter /JPXDecode'), jpeg2000],
@@ -37,18 +40,20 @@ export const imageFile = (): Uint8Array<ArrayBuffer> =>
         ],
         ['', globals],
     )
+}
 
 /**
  * A black image whose transparency is a JPEG 2000 image. The page appears
  * without the decoder too, but looks wrong.
  */
-export const maskFile = (): Uint8Array<ArrayBuffer> =>
-    imagePage(
+export function maskFile(): Uint8Array<ArrayBuffer> {
+    return imagePage(
         'q 40 0 0 40 0 0 cm /Black Do Q',
         '/Black 5 0 R',
         [image(1, '/BitsPerComponent 8 /SMask 6 0 R'), new Uint8Array(1)],
         [image(8, '/BitsPerComponent 8 /Filter /JPXDecode'), jpeg2000],
     )
+}
 
 type PdfObject = readonly [dictionary: string, stream?: Uint8Array]
 
@@ -69,7 +74,7 @@ function imagePage(
     ]
     const parts: Uint8Array[] = []
     let length = 0
-    const add = (part: string | Uint8Array) => {
+    function add(part: string | Uint8Array) {
         const bytes = typeof part === 'string' ? latin1.encode(part) : part
         parts.push(bytes)
         length += bytes.length
@@ -110,7 +115,9 @@ export function shownImages({
     readonly width: number
     readonly rgba: Uint8ClampedArray
 }): { readonly gray: number; readonly dots: number } {
-    const at = (x: number, y: number) => rgba[(y * width + x) * 4]!
+    function at(x: number, y: number) {
+        return rgba[(y * width + x) * 4]!
+    }
     let dots = 0
     for (let y = 8; y < 40; y++)
         for (let x = 60; x < 92; x++) if (at(x, y) < 128) dots++

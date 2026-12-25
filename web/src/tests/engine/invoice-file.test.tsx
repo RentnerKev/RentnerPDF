@@ -55,7 +55,7 @@ const facturX = await engine.render(
 )
 
 /** The file both backends find, which must be the same. */
-const found = async (pdf: Uint8Array): Promise<InvoiceFile | undefined> => {
+async function found(pdf: Uint8Array): Promise<InvoiceFile | undefined> {
     const [native, wasm] = await Promise.all(
         engines.map((each) => each.getInvoiceFile(pdf)),
     )
@@ -69,7 +69,9 @@ const found = async (pdf: Uint8Array): Promise<InvoiceFile | undefined> => {
     return native
 }
 
-const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
+function text(bytes: Uint8Array): string {
+    return new TextDecoder().decode(bytes)
+}
 
 describe('getInvoiceFile', () => {
     test('reads the XML of the fixture byte for byte', async () => {

@@ -34,13 +34,16 @@ export function runsOf(lines: readonly PageLine[]): PdfTextRun[] {
 }
 
 /** The text of a page with these lines. */
-export const pageOf = (
+export function pageOf(
     page: number,
     lines: readonly PageLine[],
-): InvoicePageText => invoicePageText(page, runsOf(lines))
+): InvoicePageText {
+    return invoicePageText(page, runsOf(lines))
+}
 
-export const facturXml = (): string =>
-    new TextDecoder().decode(fixture('zugferd/factur-x.xml'))
+export function facturXml(): string {
+    return new TextDecoder().decode(fixture('zugferd/factur-x.xml'))
+}
 
 export async function invoiceOf(xml: string): Promise<XmlInvoice> {
     const reading = await readXmlInvoice(xml)
@@ -49,11 +52,12 @@ export async function invoiceOf(xml: string): Promise<XmlInvoice> {
 }
 
 /** The Factur-X invoice with a VAT identifier for the buyer as well. */
-export const withBuyerVatId = (xml: string): string =>
-    xml.replace(
+export function withBuyerVatId(xml: string): string {
+    return xml.replace(
         '<ram:CountryID>DE</ram:CountryID>\n                </ram:PostalTradeAddress>\n            </ram:BuyerTradeParty>',
         '<ram:CountryID>DE</ram:CountryID>\n                </ram:PostalTradeAddress>\n                <ram:SpecifiedTaxRegistration>\n                    <ram:ID schemeID="VA">DE987654321</ram:ID>\n                </ram:SpecifiedTaxRegistration>\n            </ram:BuyerTradeParty>',
     )
+}
 
 /** A German page of the Factur-X invoice, as the ZUGFeRD recipe writes it. */
 export const germanPage: readonly PageLine[] = [

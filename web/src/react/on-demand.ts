@@ -14,7 +14,9 @@ interface OnDemandProps {
     readonly onError?: (error: unknown) => void
 }
 
-const getServerLoaded = () => undefined
+function getServerLoaded() {
+    return undefined
+}
 
 /**
  * A component whose code comes when it is shown for the first time. Compared
@@ -25,7 +27,9 @@ export function onDemand<Props extends object>(
     load: () => Promise<ComponentType<Props>>,
 ): (props: Props & OnDemandProps) => ReactNode {
     let Loaded: ComponentType<Props> | undefined
-    const getLoaded = () => Loaded
+    function getLoaded() {
+        return Loaded
+    }
 
     return function OnDemand(props: Props & OnDemandProps): ReactNode {
         const handleError = useViewerErrors(props.onError)

@@ -32,9 +32,9 @@ export function useViewerInvoiceValidation(
         if (invoice.status !== 'ready' || !file) return
         const controller = new AbortController()
         const { signal } = controller
-        const validate = async () => {
+        async function validate(xml: Blob) {
             try {
-                const bytes = new Uint8Array(await file.xml.arrayBuffer())
+                const bytes = new Uint8Array(await xml.arrayBuffer())
                 const result = await validateDocumentInvoice(
                     document,
                     bytes,
@@ -48,7 +48,7 @@ export function useViewerInvoiceValidation(
                 onError(error)
             }
         }
-        void validate()
+        void validate(file.xml)
         return () => controller.abort()
     }, [document, invoice, onError])
 

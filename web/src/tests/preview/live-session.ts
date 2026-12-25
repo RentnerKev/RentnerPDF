@@ -9,22 +9,23 @@ import type {
 import type { canvas } from './fake-canvas.ts'
 
 /** One line per page. */
-export const pages = (...lines: string[]) =>
-    document(
+export function pages(...lines: string[]) {
+    return document(
         { title: 'Preview' },
         lines.map((line) => page({}, [text(line)])),
     )
+}
 
 export type Input = ReturnType<typeof pages>
 
 /** A copy has no mark: the answer of a server. */
-export const remoteRender =
-    (engine: Engine) =>
-    async (
+export function remoteRender(engine: Engine) {
+    return async (
         input: Input,
         { request }: { readonly request: string },
     ): Promise<Uint8Array<ArrayBuffer>> =>
         new Uint8Array(await engine.renderPreview(input, { request }))
+}
 
 /** A session with the snapshots and errors it reported. */
 export function start(render: PreviewRender<Input>) {
@@ -43,10 +44,11 @@ export function start(render: PreviewRender<Input>) {
         },
     })
     session.connect()
-    const next = () =>
-        new Promise<void>((resolve) => {
+    function next() {
+        return new Promise<void>((resolve) => {
             notify = resolve
         })
+    }
     return {
         session,
         snapshots,
@@ -64,13 +66,13 @@ export function start(render: PreviewRender<Input>) {
     }
 }
 
-export const paint = (
+export function paint(
     live: LiveDocument,
     surface: ReturnType<typeof canvas>,
     index: number,
     signal: AbortSignal,
     scale = 1,
-) => {
+) {
     const [method] = Object.getOwnPropertySymbols(Object.getPrototypeOf(live))
     return (
         live as unknown as Record<
@@ -80,5 +82,8 @@ export const paint = (
     )[method!]!(surface, index, { scale, signal, priority: 'visible' })
 }
 
-export const textOf = async (live: LiveDocument, index: number) =>
-    (await live.getPageContent(index)).text.map((run) => run.text).join(' ')
+export async function textOf(live: LiveDocument, index: number) {
+    return (await live.getPageContent(index)).text
+        .map((run) => run.text)
+        .join(' ')
+}

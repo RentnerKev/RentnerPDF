@@ -23,8 +23,9 @@ function engineFiles(root: string): Map<string, string> {
     )
     const dist = join(dirname(manifest), 'dist')
     const files = new Map<string, string>()
-    const add = (folder: string, name: string) =>
+    function add(folder: string, name: string) {
         files.set(`${folder}/${name}`, join(dist, folder, name))
+    }
     // The viewer's files in wasm/pkg are part of the bundle already.
     for (const name of readdirSync(join(dist, 'wasm/pkg')))
         if (name.startsWith('rentnerpdf_wasm')) add('wasm/pkg', name)
@@ -33,9 +34,10 @@ function engineFiles(root: string): Map<string, string> {
 }
 
 /** Answers `vite dev` requests for the files; others pass on. */
-const serveFiles =
-    (files: ReadonlyMap<string, string>): Connect.NextHandleFunction =>
-    (request, response, next) => {
+function serveFiles(
+    files: ReadonlyMap<string, string>,
+): Connect.NextHandleFunction {
+    return (request, response, next) => {
         // Mounted on /rentnerpdf/, so the URL is the file's path.
         const file = files.get(request.url?.slice(1).split('?')[0] ?? '')
         if (file === undefined) return next()
@@ -43,6 +45,7 @@ const serveFiles =
         response.setHeader('content-type', type)
         readFile(file).then((bytes) => response.end(bytes), next)
     }
+}
 
 export function rentnerPdfAssets(): Plugin {
     let files = new Map<string, string>()

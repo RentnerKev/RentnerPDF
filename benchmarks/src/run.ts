@@ -16,13 +16,13 @@ import { measureRecord } from './orchestrate/index.ts'
 import { harnessRoot, outDir, resultsDir } from './orchestrate/paths.ts'
 import { isDocumentScenarioId, scenarios } from './scenarios/index.ts'
 
-const recordStatus = (record: RunRecord): string => {
+function recordStatus(record: RunRecord): string {
     if (record.unsupported) return `not supported: ${record.unsupported}\n`
     if (record.error) return `error: ${record.error}\n`
     return 'done\n'
 }
 
-const main = async (): Promise<void> => {
+async function main(): Promise<void> {
     if (process.argv.includes('--help')) {
         process.stdout.write(usage)
         return
@@ -67,7 +67,9 @@ const main = async (): Promise<void> => {
     }
     const stamp = results.environment.date.replaceAll(/[:.]/g, '-')
     const file = args.out ?? join(resultsDir, `${stamp}.json`)
-    const json = (): string => `${JSON.stringify(results, null, 2)}\n`
+    function json(): string {
+        return `${JSON.stringify(results, null, 2)}\n`
+    }
     await mkdir(dirname(file), { recursive: true })
     // Inputs such as the S5 images are written once, before any process
     // is measured.

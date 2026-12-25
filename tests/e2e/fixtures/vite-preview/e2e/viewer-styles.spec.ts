@@ -88,7 +88,7 @@ async function expectCenteredIcons(page: Page, name: string, icons: string) {
     ).toBeInViewport()
     // The offset of the icon's center from the button's center, both read
     // in the same frame.
-    const offset = async (label: string) => {
+    async function offset(label: string) {
         const button = toolbar.getByRole('button', {
             name: label,
             exact: true,
@@ -140,7 +140,9 @@ test('takes the classes of an application for the options of a select', async ({
     const theme = viewer.getByRole('combobox', { name: 'Theme' })
     await theme.click()
     const menu = viewer.getByRole('listbox', { name: 'Theme' })
-    const option = (name: string) => menu.getByRole('option', { name })
+    function option(name: string) {
+        return menu.getByRole('option', { name })
+    }
     await expect(menu).toHaveCSS('background-color', 'rgb(88, 28, 135)')
     await expect(option('Dark')).toHaveAttribute('aria-selected', 'true')
     await expect(option('Auto')).toHaveCSS('color', 'rgb(253, 224, 71)')

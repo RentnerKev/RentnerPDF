@@ -15,4 +15,6 @@ export function localPreview(bytes: Uint8Array): PdfBytes {
     return preview
 }
 
-export const isLocalPreview = (bytes: object): boolean => local.has(bytes)
+export function isLocalPreview(bytes: object): boolean {
+    return local.has(bytes)
+}

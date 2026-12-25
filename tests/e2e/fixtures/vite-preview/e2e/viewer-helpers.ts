@@ -14,8 +14,9 @@ export const ownedPage = Buffer.from(
     'base64',
 )
 
-export const stream = (data: string) =>
-    `<< /Length ${data.length} >>\nstream\n${data}\nendstream`
+export function stream(data: string) {
+    return `<< /Length ${data.length} >>\nstream\n${data}\nendstream`
+}
 
 export function pdfFromObjects(objects: readonly string[]): Buffer {
     let pdf = '%PDF-1.7\n'
@@ -29,15 +30,16 @@ export function pdfFromObjects(objects: readonly string[]): Buffer {
     return Buffer.from(pdf)
 }
 
-export const canvas = (page: Page, n: number) =>
-    page.getByRole('img', { name: `Page ${n}`, exact: true })
+export function canvas(page: Page, n: number) {
+    return page.getByRole('img', { name: `Page ${n}`, exact: true })
+}
 
 /**
  * The pixels of a page canvas and the device pixels it covers, as
  * "width x height on width x height".
  */
-export const canvasOnScreen = (target: Locator): Promise<string> =>
-    target.evaluate((element) => {
+export function canvasOnScreen(target: Locator): Promise<string> {
+    return target.evaluate((element) => {
         const { width, height } = element as HTMLCanvasElement
         const box = element.getBoundingClientRect()
         const sides: [css: number, pixels: number][] = [
@@ -53,12 +55,14 @@ export const canvasOnScreen = (target: Locator): Promise<string> =>
         })
         return `${width}x${height} on ${screen.join('x')}`
     })
+}
 
 /** A canvas that the browser shows pixel for pixel, without resampling. */
 export const pixelForPixel = /^(\d+x\d+) on \1$/
-export const button = (page: Page, name: string) =>
-    page.getByRole('button', { name, exact: true })
-export const choose = async (page: Page, bytes: Buffer) => {
+export function button(page: Page, name: string) {
+    return page.getByRole('button', { name, exact: true })
+}
+export async function choose(page: Page, bytes: Buffer) {
     await page.getByLabel('PDF file').setInputFiles({
         name: 'source.pdf',
         mimeType: 'application/pdf',

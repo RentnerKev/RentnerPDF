@@ -24,8 +24,9 @@ import {
     warningXml,
 } from '../react/Components/InvoiceView/invoice-validations.ts'
 
-const sha256 = (text: string) =>
-    createHash('sha256').update(text, 'utf8').digest('hex')
+function sha256(text: string) {
+    return createHash('sha256').update(text, 'utf8').digest('hex')
+}
 
 /** The report of the validation of `xml`. */
 async function reportOf(xml: string, fileName?: string) {

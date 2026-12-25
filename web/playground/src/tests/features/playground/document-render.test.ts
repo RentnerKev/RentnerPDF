@@ -7,8 +7,9 @@ import { pdfOf, servedWorker } from '../../../../../src/tests/worker/fakes.ts'
 
 // Both sources export the same IR: the replacement must render again.
 const source = 'export default { pages: [{ children: [] }] }'
-const request = (text: string) =>
-    ({ kind: 'source', source: text, file: 'document.ts' }) as const
+function request(text: string) {
+    return { kind: 'source', source: text, file: 'document.ts' } as const
+}
 
 test.skipIf(process.env.NODE_ENV === 'production')(
     'the playground cancels the superseded source and renders equivalent replacement IR',

@@ -14,7 +14,9 @@ type StandardFontSources = {
 }
 
 const directory = new URL('../../fonts/', import.meta.url)
-const text = (url: URL): string => readFileSync(url, 'utf8')
+function text(url: URL): string {
+    return readFileSync(url, 'utf8')
+}
 const manifest = JSON.parse(
     text(new URL('foxit-sources.json', directory)),
 ) as StandardFontSources

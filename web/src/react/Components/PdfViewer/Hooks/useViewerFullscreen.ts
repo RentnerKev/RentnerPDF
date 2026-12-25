@@ -29,10 +29,11 @@ export function useViewerFullscreen(
     const availableRef = useRef(false)
 
     useEffect(() => {
-        const element = viewer.current as unknown as FullscreenElement | null
-        if (element === null) return
+        const current = viewer.current as unknown as FullscreenElement | null
+        if (current === null) return
+        const element = current
         const document = element.ownerDocument
-        const update = () => {
+        function update() {
             const nextAvailable =
                 document.fullscreenEnabled !== false &&
                 document.exitFullscreen !== undefined &&

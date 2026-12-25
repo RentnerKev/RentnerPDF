@@ -16,7 +16,7 @@ import {
 } from '../../index.ts'
 
 /** Expects `text(content)` to fail with `INVALID_DOCUMENT` naming `found`. */
-const reject = (content: unknown, found: string): void => {
+function reject(content: unknown, found: string): void {
     let error: unknown
     try {
         text(content as string)

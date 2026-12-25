@@ -23,9 +23,10 @@ const expected = {
 }
 const published = { ...expected, dist: { integrity: expected.integrity } }
 const pollDelays = registryPollDelays()
-const sum = (values: number[]) =>
-    values.reduce((total, value) => total + value, 0)
-const failPublish = () => {
+function sum(values: number[]) {
+    return values.reduce((total, value) => total + value, 0)
+}
+function failPublish() {
     throw new Error('npm command failed')
 }
 

@@ -49,12 +49,13 @@ export const ViewerOpening = memo(function ViewerOpening({
             </div>
         )
     }
-    const unlock = () => {
+    const { submit } = state
+    function unlock() {
         const field = input.current as { value: string } | null
         if (!field) return
         const value = field.value
         field.value = ''
-        state.submit(value)
+        submit(value)
     }
     return (
         <div {...part('message')}>

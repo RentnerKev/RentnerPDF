@@ -11,16 +11,18 @@ import { percentile } from './stats.ts'
 export const pairedScenarios = ['s8', 's13'] as const
 export type PairedScenario = (typeof pairedScenarios)[number]
 
-export const isPairedScenario = (value: unknown): value is PairedScenario =>
-    pairedScenarios.some((id) => id === value)
+export function isPairedScenario(value: unknown): value is PairedScenario {
+    return pairedScenarios.some((id) => id === value)
+}
 
-export const median = (values: readonly number[]): number =>
-    percentile(
+export function median(values: readonly number[]): number {
+    return percentile(
         values.toSorted((a, b) => a - b),
         0.5,
     )
+}
 
-const medianValue = (values: readonly unknown[]): unknown => {
+function medianValue(values: readonly unknown[]): unknown {
     const [first] = values
     if (values.every((value) => typeof value === 'number'))
         return median(values)
@@ -37,25 +39,26 @@ const medianValue = (values: readonly unknown[]): unknown => {
 }
 
 /** One point with the median of every figure; the workload must be the same. */
-export const medianPoint = <Point extends object>(
+export function medianPoint<Point extends object>(
     points: readonly Point[],
-): Point => {
+): Point {
     if (points.length === 0) throw new Error('Expected at least one round')
     return medianValue(points) as Point
 }
 
 /** The baseline runs first in even rounds, the candidate in odd ones. */
-export const roundOrder = (round: number) =>
-    round % 2 === 0
+export function roundOrder(round: number) {
+    return round % 2 === 0
         ? (['baseline', 'candidate'] as const)
         : (['candidate', 'baseline'] as const)
+}
 
 /** The single measurement that one harness run of a round made. */
-export const roundOf = (
+export function roundOf(
     result: BenchmarkResults,
     commit: string | null,
     first: boolean,
-): PairRound => {
+): PairRound {
     const [record, ...others] = result.records
     if (record === undefined || others.length > 0)
         throw new Error('Expected one measurement per round')
@@ -71,10 +74,10 @@ export const roundOf = (
     throw new Error(`Unexpected measurement of ${record.scenario} in a round`)
 }
 
-const recordWithRounds = (
+function recordWithRounds(
     record: RunRecord,
     rounds: readonly PairRound[],
-): RunRecord => {
+): RunRecord {
     if (record.scenario === 's13') {
         const servers = rounds.flatMap(({ server }) => server ?? [])
         return { ...record, server: medianPoint(servers), rounds }
@@ -100,11 +103,11 @@ const recordWithRounds = (
  * Adds the rounds of the native engine to a release's results and replaces
  * the figures that they repeat with their medians.
  */
-export const withRounds = (
+export function withRounds(
     results: BenchmarkResults,
     scenario: PairedScenario,
     rounds: ReadonlyMap<Runtime, readonly PairRound[]>,
-): BenchmarkResults => {
+): BenchmarkResults {
     const missing = new Set(rounds.keys())
     const records = results.records.map((record) => {
         const own = rounds.get(record.runtime)

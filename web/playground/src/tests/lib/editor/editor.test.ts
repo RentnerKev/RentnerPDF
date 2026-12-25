@@ -14,7 +14,7 @@ import {
 } from '../../../lib/editor/editor.ts'
 
 /** The editor on a stand-in view: CodeMirror's view needs a DOM. */
-const editorOf = (source: string, file: string) => {
+function editorOf(source: string, file: string) {
     const options = { source, file, readOnly: false, onChange: () => {} }
     let state = createEditorState(options)
     /** What the editor did to the view, in order. */
@@ -44,18 +44,21 @@ const editorOf = (source: string, file: string) => {
     }
     const editor = controlCodeEditor(view as unknown as EditorView, options)
     /** Types `text` at the end, as the user would. */
-    const type = (text: string) =>
+    function type(text: string) {
         view.dispatch({
             changes: { from: state.doc.length, insert: text },
             userEvent: 'input.type',
         })
+    }
     return { view, editor, type, calls }
 }
 
 /** `text` with Windows line ends, as a file saved on Windows reads. */
-const crlf = (text: string) => text.replaceAll('\n', '\r\n')
+function crlf(text: string) {
+    return text.replaceAll('\n', '\r\n')
+}
 
-const parsesJsx = (state: EditorState): boolean => {
+function parsesJsx(state: EditorState): boolean {
     let jsx = false
     ensureSyntaxTree(state, state.doc.length, 5000)?.iterate({
         enter: ({ name }) => {

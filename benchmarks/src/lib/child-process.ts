@@ -16,18 +16,21 @@ export interface ChildOutcome {
 }
 
 /** The last `lines` lines of a child's stderr, joined into one line. */
-export const stderrTail = (stderr: string, lines: number): string =>
-    stderr.trim().split(/\r?\n/).slice(-lines).join(' ')
+export function stderrTail(stderr: string, lines: number): string {
+    return stderr.trim().split(/\r?\n/).slice(-lines).join(' ')
+}
 
 /**
  * A child may use three quarters of the machine's memory. A library that
  * runs out of memory on a large document (S11) is stopped there and
  * reported, instead of taking the runner and every other result with it.
  */
-const childMemoryLimitBytes = (): number => Math.floor(totalmem() * 0.75)
+function childMemoryLimitBytes(): number {
+    return Math.floor(totalmem() * 0.75)
+}
 
 /** Resident memory of a process from `/proc` (Linux); `undefined` elsewhere. */
-export const residentBytes = (pid: number): number | undefined => {
+export function residentBytes(pid: number): number | undefined {
     try {
         const status = readFileSync(`/proc/${pid}/status`, 'utf8')
         const kib = /^VmRSS:\s+(\d+) kB$/m.exec(status)?.[1]
@@ -38,11 +41,11 @@ export const residentBytes = (pid: number): number | undefined => {
 }
 
 /** Kills `child` once its resident memory passes `limitBytes`. */
-const watchMemory = (
+function watchMemory(
     child: ChildProcess,
     limitBytes: number,
     onLimit: () => void,
-): (() => void) => {
+): () => void {
     const timer = setInterval(() => {
         const pid = child.pid
         const rss = pid === undefined ? undefined : residentBytes(pid)
@@ -54,20 +57,21 @@ const watchMemory = (
     return () => clearInterval(timer)
 }
 
-const command = (runtime: Runtime, script: string): [string, string[]] =>
-    runtime === 'bun'
+function command(runtime: Runtime, script: string): [string, string[]] {
+    return runtime === 'bun'
         ? ['bun', [script]]
         : // --expose-gc lets mitata collect garbage between samples, as Bun.gc does.
           ['node', ['--expose-gc', script]]
+}
 
-export const runChild = (
+export function runChild(
     runtime: Runtime,
     script: string,
     args: readonly string[],
     cwd: string,
     timeoutMs = 600_000,
-): Promise<ChildOutcome> =>
-    new Promise((resolve, reject) => {
+): Promise<ChildOutcome> {
+    return new Promise((resolve, reject) => {
         const [bin, base] = command(runtime, script)
         const start = performance.now()
         const child = spawn(bin, [...base, ...args], {
@@ -104,6 +108,7 @@ export const runChild = (
             })
         })
     })
+}
 
 /** A long-running child (the S13 server) and its first `READY <port>` line. */
 interface ServerChild {
@@ -116,13 +121,13 @@ interface ServerChild {
     stop(): Promise<void>
 }
 
-export const startServerChild = (
+export function startServerChild(
     runtime: Runtime,
     script: string,
     args: readonly string[],
     cwd: string,
     readyTimeoutMs = 120_000,
-): ServerChild => {
+): ServerChild {
     const [bin, base] = command(runtime, script)
     const child = spawn(bin, [...base, ...args], {
         cwd,

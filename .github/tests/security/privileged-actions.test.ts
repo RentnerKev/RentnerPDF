@@ -9,8 +9,9 @@ import {
 
 const pin = '@' + 'a'.repeat(40)
 
-const workflow = (path: string, source: string) =>
-    summarizeWorkflow(`.github/workflows/${path}`, source)
+function workflow(path: string, source: string) {
+    return summarizeWorkflow(`.github/workflows/${path}`, source)
+}
 
 const readOnly = `on: pull_request
 permissions:
@@ -24,7 +25,8 @@ jobs:
             - run: echo \${{ secrets.GITHUB_TOKEN }}
 `
 
-const job = (extra: string) => `on: push
+function job(extra: string) {
+    return `on: push
 jobs:
     job:
         runs-on: ubuntu-latest
@@ -32,6 +34,7 @@ ${extra}
         steps:
             - uses: example/action${pin}
 `
+}
 
 describe('privileged workflow detection', () => {
     test('a read-only workflow is not privileged and lists its actions', () => {

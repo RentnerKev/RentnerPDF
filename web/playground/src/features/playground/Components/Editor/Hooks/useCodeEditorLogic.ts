@@ -29,11 +29,11 @@ export function useCodeEditorLogic({
     })
 
     useEffect(() => {
-        const parent = container.current
-        if (parent === null) return
+        const element = container.current
+        if (element === null) return
         let created: CodeEditor | undefined
         let unmounted = false
-        const mount = async (): Promise<void> => {
+        async function mount(parent: HTMLElement): Promise<void> {
             const { createCodeEditor } =
                 await import('../../../../../lib/editor/editor.ts')
             if (unmounted) return
@@ -47,7 +47,7 @@ export function useCodeEditorLogic({
             created.setDiagnostics(initial.diagnostics)
             editor.current = created
         }
-        mount().catch((error: unknown) => {
+        mount(element).catch((error: unknown) => {
             console.error('The code editor did not load.', error)
         })
         return () => {

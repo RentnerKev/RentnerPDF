@@ -305,11 +305,11 @@ export function usePdfViewerLogic(
     // Moves after the scroll position of the last document is gone.
     useViewerPageControl(props, session, pageCount, activePage, goToPage)
 
-    const changeView = (
+    function changeView(
         nextSelectedScale: number | undefined,
         nextRotation: ViewerRotation,
         nextPageMode = pageMode,
-    ) => {
+    ) {
         const element = viewport.current as ScrollViewport | null
         const page = layout.pages[activePage]
         if (sizes === undefined || element === null || page === undefined)
@@ -363,7 +363,7 @@ export function usePdfViewerLogic(
         if (arrangementChanged) setSelectedPage(activePage)
     }
 
-    const commitPage = () => {
+    function commitPage() {
         if (pageEntry === undefined) return
         const parsed = Number(pageEntry)
         if (/^\d+$/.test(pageEntry.trim()) && Number.isSafeInteger(parsed))
@@ -371,23 +371,34 @@ export function usePdfViewerLogic(
         setPageEntry(undefined)
     }
 
-    const zoomTo = (nextScale: number | undefined) => {
+    function zoomTo(nextScale: number | undefined) {
         if (nextScale === undefined) return
         if (appScale === undefined) changeView(nextScale, rotation)
         onScaleChange?.(nextScale)
     }
-    const zoomOut = () => zoomTo(zoom.below)
-    const zoomIn = () => zoomTo(zoom.above)
-    const rotate = () => changeView(selectedScale, rotateViewerPage(rotation))
-    const toggleSidebar = () => {
+    function zoomOut() {
+        zoomTo(zoom.below)
+    }
+    function zoomIn() {
+        zoomTo(zoom.above)
+    }
+    function rotate() {
+        changeView(selectedScale, rotateViewerPage(rotation))
+    }
+    function toggleSidebar() {
         if (isSidebarShown) focusPages()
         setSidebar(({ tab }) => ({ open: !isSidebarShown, tab }))
     }
-    const previousPage = () => goToPage(activePage - 1)
-    const nextPage = () => goToPage(activePage + 1)
-    const handlePageEntry = (event: ChangeEvent<HTMLInputElement>) =>
+    function previousPage() {
+        goToPage(activePage - 1)
+    }
+    function nextPage() {
+        goToPage(activePage + 1)
+    }
+    function handlePageEntry(event: ChangeEvent<HTMLInputElement>) {
         setPageEntry(targetValue(event))
-    const handlePageKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    }
+    function handlePageKey(event: KeyboardEvent<HTMLInputElement>) {
         if (isComposing(event)) return
         if (event.key === 'Enter') {
             event.preventDefault()
@@ -397,18 +408,18 @@ export function usePdfViewerLogic(
             setPageEntry(undefined)
         }
     }
-    const handlePageMode = (value: string) => {
+    function handlePageMode(value: string) {
         if ((value === 'single' || value === 'spread') && value !== pageMode) {
             if (pageCount > 0) changeView(selectedScale, rotation, value)
             else setPageMode(value)
         }
     }
-    const handleTheme = (value: string) => {
+    function handleTheme(value: string) {
         if (value === 'auto' || value === 'light' || value === 'dark')
             setTheme(value)
     }
 
-    const handleKeyboard = (event: KeyboardEvent<HTMLElement>) => {
+    function handleKeyboard(event: KeyboardEvent<HTMLElement>) {
         if (event.defaultPrevented || isComposing(event)) return
         const target = event.target as unknown as {
             closest?(selector: string): unknown

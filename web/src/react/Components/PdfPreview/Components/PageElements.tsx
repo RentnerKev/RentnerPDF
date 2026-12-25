@@ -18,13 +18,15 @@ export const ElementContext = /* @__PURE__ */ createContext<
 // The text below stays selectable: clicks are matched with the elements.
 const layer: CSSProperties = { pointerEvents: 'none' }
 
-const place = (box: PdfPageBox, scale: number): CSSProperties => ({
-    position: 'absolute',
-    left: box.x * scale,
-    top: box.y * scale,
-    width: box.width * scale,
-    height: box.height * scale,
-})
+function place(box: PdfPageBox, scale: number): CSSProperties {
+    return {
+        position: 'absolute',
+        left: box.x * scale,
+        top: box.y * scale,
+        width: box.width * scale,
+        height: box.height * scale,
+    }
+}
 
 /**
  * Makes a page's elements clickable and its checkboxes readable. It renders
