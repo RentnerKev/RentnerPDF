@@ -11,6 +11,14 @@
 //! by their radii); a box split over pages clips the fragments of its
 //! content on every page. Images are clipped to their rounded content box.
 //!
+//! A box with an opacity below 1 is painted as a group: its background,
+//! borders, content and outline are blended with what is below them once,
+//! together. A box split over pages has a group on every page, a table row
+//! one with its cells, and an inline span one on every line. A page's
+//! opacity groups everything on it. An absolutely positioned box whose
+//! containing block is outside of a group is painted there, too, in a group
+//! of its own with the same opacity.
+//!
 //! Outlines come after the content around their box: where the clip around
 //! them ends, before the next positioned box and at the end of the page, so
 //! that no background of a later box covers them.
@@ -21,12 +29,14 @@
 //! decorative subtrees, running totals and repeated table rows (an atomic
 //! box painted again) are artifacts.
 
+mod inline;
 mod shapes;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
+use inline::{InlineLine, InlinePiece};
 pub(crate) use shapes::BorderLine;
 use shapes::{Borders, Bounds, Radii};
 
@@ -48,7 +58,7 @@ use crate::display::{
 use crate::error::{Error, ErrorCode};
 use crate::navigation::ElementData;
 use crate::table::TotalsContent;
-use crate::text::{Line, LineFragment, ShapedParagraph, TextContext, Typesetter};
+use crate::text::{Line, ShapedParagraph, TextContext, Typesetter};
 
 /// Count up to two emitted placements per candidate without materializing
 /// the display pages. Candidates are sorted by asset slot. Regions whose
@@ -170,7 +180,7 @@ pub(super) fn paint_subtree(
         figures: None,
         artifact: Some(placement.artifact),
         seen: &mut seen,
-        clips: Vec::new(),
+        scopes: Vec::new(),
         outlines: Vec::new(),
     };
     painter.subtree(id, x, y);
@@ -287,9 +297,15 @@ pub(super) fn paint(
             figures: tags.is_some().then_some(&mut figures),
             artifact: None,
             seen: &mut seen,
-            clips: Vec::new(),
+            scopes: Vec::new(),
             outlines: Vec::new(),
         };
+        let faded = template.opacity < 1.0;
+        if faded {
+            painter
+                .items
+                .push(DisplayItem::PushOpacity(template.opacity));
+        }
         if let Some(background) = template.background {
             painter.mark(Mark::Artifact(ArtifactKind::Background));
             painter.rect(0.0, 0.0, template.width, template.height, background);
@@ -363,8 +379,11 @@ pub(super) fn paint(
         for fragment in &page.fragments {
             painter.fragment(fragment);
         }
-        painter.leave_clips(None);
+        painter.leave_scopes(None);
         painter.draw_outlines(0);
+        if faded {
+            painter.end_group();
+        }
         if let Some(error) = painter.error {
             return Err(error);
         }
@@ -425,22 +444,28 @@ struct Painter<'t, 'f> {
     artifact: Option<ArtifactKind>,
     /// Atomic boxes painted before, on any page.
     seen: &'t mut HashSet<BoxId>,
-    clips: Vec<OverflowClip>,
+    /// The open overflow clips and opacity groups, outermost first.
+    scopes: Vec<Scope>,
     /// Outlines still to be drawn, in the order of their boxes.
     outlines: Vec<PendingOutline>,
 }
 
-/// An active overflow clip.
-struct OverflowClip {
+/// An open overflow clip or opacity group.
+struct Scope {
     id: BoxId,
+    /// `None` for an opacity group.
+    clip: Option<OverflowClip>,
+    /// How many outlines were pending before it: those after are inside.
+    outlines: usize,
+}
+
+struct OverflowClip {
     /// The rectangle around the padding box, for link annotations; an empty
     /// clip hides all links.
     bounds: Option<Bounds>,
     /// The fragment of the box it belongs to, and whether that is the first
     /// and the last one.
     area: (Bounds, bool, bool),
-    /// How many outlines were pending before it: those after are inside.
-    outlines: usize,
 }
 
 struct PendingOutline {
@@ -597,7 +622,7 @@ impl Painter<'_, '_> {
     }
 
     fn visible_link_area(&self, mut bounds: Bounds) -> Option<Bounds> {
-        for clip in &self.clips {
+        for clip in self.scopes.iter().filter_map(|scope| scope.clip.as_ref()) {
             let clip = clip.bounds?;
             let right = (bounds.x + bounds.width).min(clip.x + clip.width);
             let bottom = (bounds.y + bounds.height).min(clip.y + clip.height);
@@ -622,10 +647,11 @@ impl Painter<'_, '_> {
     }
 
     fn fragment(&mut self, fragment: &Fragment) {
-        self.leave_clips(Some(fragment));
+        self.leave_scopes(Some(fragment));
         match &fragment.kind {
             FragmentKind::Box { first, last } => {
                 self.navigate(fragment.node, fragment.x, fragment.y, fragment.height);
+                self.push_opacity(fragment.node, self.tree.node(fragment.node).style.opacity);
                 self.decoration(
                     fragment.node,
                     fragment.x,
@@ -694,21 +720,21 @@ impl Painter<'_, '_> {
         }
     }
 
-    /// Pops the clips of the boxes `fragment` is not inside; all of them
-    /// without a fragment.
-    fn leave_clips(&mut self, fragment: Option<&Fragment>) {
-        while let Some(clip) = self.clips.last() {
-            if fragment.is_some_and(|fragment| self.is_inside(clip.id, fragment)) {
+    /// Ends the clips and groups of the boxes `fragment` is not inside; all
+    /// of them without a fragment.
+    fn leave_scopes(&mut self, fragment: Option<&Fragment>) {
+        while let Some(scope) = self.scopes.last() {
+            if fragment.is_some_and(|fragment| self.is_inside(scope.id, fragment)) {
                 break;
             }
-            self.pop_overflow_clip();
+            self.pop_scope();
         }
     }
 
-    /// Whether `fragment` is content of box `clip`: its lines, or a
+    /// Whether `fragment` is content of box `outer`: its lines, or a
     /// fragment of a descendant. An absolutely positioned box is inside the
     /// boxes around its containing block, as CSS clips it.
-    fn is_inside(&self, clip: BoxId, fragment: &Fragment) -> bool {
+    fn is_inside(&self, outer: BoxId, fragment: &Fragment) -> bool {
         let tree = self.tree;
         let mut current = match fragment.kind {
             FragmentKind::Lines { .. } => Some(fragment.node),
@@ -718,7 +744,7 @@ impl Painter<'_, '_> {
             | FragmentKind::Totals { .. } => tree.node(fragment.node).parent,
         };
         while let Some(id) = current {
-            if id == clip {
+            if id == outer {
                 return true;
             }
             current = tree.node(id).parent;
@@ -742,6 +768,41 @@ impl Painter<'_, '_> {
             current = node.parent;
         }
         None
+    }
+
+    /// The opacity of box `id` when it is painted. An absolutely positioned
+    /// box is outside of the groups between it and its containing block and
+    /// takes their opacities along.
+    fn opacity(&self, id: BoxId) -> f32 {
+        let node = self.tree.node(id);
+        let mut opacity = node.style.opacity;
+        if node.is_out_of_flow() {
+            let mut current = node.parent;
+            while let Some(ancestor) = current {
+                let node = self.tree.node(ancestor);
+                // The containing block, see `containing_block`.
+                if !node.hoisted().is_empty() {
+                    break;
+                }
+                opacity *= node.style.opacity;
+                current = node.parent;
+            }
+        }
+        opacity
+    }
+
+    /// Starts the group of box `id` if it has an `opacity` below 1.
+    fn push_opacity(&mut self, id: BoxId, opacity: f32) -> bool {
+        if opacity >= 1.0 {
+            return false;
+        }
+        self.items.push(DisplayItem::PushOpacity(opacity));
+        self.scopes.push(Scope {
+            id,
+            clip: None,
+            outlines: self.outlines.len(),
+        });
+        true
     }
 
     /// The corner radii of a fragment of box `id` `height` tall.
@@ -781,32 +842,56 @@ impl Painter<'_, '_> {
             shapes::rounded_path(inner, &radii)
         });
         self.items.push(DisplayItem::PushClip(path));
-        self.clips.push(OverflowClip {
+        self.scopes.push(Scope {
             id,
-            bounds: padding_box,
-            area: (bounds, first, last),
+            clip: Some(OverflowClip {
+                bounds: padding_box,
+                area: (bounds, first, last),
+            }),
             outlines: self.outlines.len(),
         });
         true
     }
 
-    fn pop_overflow_clip(&mut self) {
+    /// Ends the innermost clip or group, after the outlines inside of it.
+    fn pop_scope(&mut self) {
         self.draw_outlines(0);
-        self.clips.pop();
-        self.items.push(DisplayItem::PopClip);
+        match self.scopes.pop() {
+            Some(Scope { clip: Some(_), .. }) => self.items.push(DisplayItem::PopClip),
+            Some(Scope { clip: None, .. }) => self.end_group(),
+            None => {}
+        }
     }
 
-    /// The index of the first pending outline inside the innermost clip.
-    fn first_clipped_outline(&self) -> usize {
-        let first = self.clips.last().map_or(0, |clip| clip.outlines);
+    /// Ends the items of the innermost opacity group; a group without items
+    /// leaves nothing behind.
+    fn end_group(&mut self) {
+        if !matches!(self.items.last(), Some(DisplayItem::PushOpacity(_))) {
+            self.items.push(DisplayItem::PopOpacity);
+            return;
+        }
+        self.items.pop();
+        while self
+            .marks
+            .last()
+            .is_some_and(|mark| mark.start > self.items.len())
+        {
+            self.marks.pop();
+        }
+    }
+
+    /// The index of the first pending outline inside the innermost clip or
+    /// group.
+    fn first_inner_outline(&self) -> usize {
+        let first = self.scopes.last().map_or(0, |scope| scope.outlines);
         first.min(self.outlines.len())
     }
 
     /// Draws the pending outlines from index `from` on that are inside the
-    /// innermost clip.
+    /// innermost clip or group.
     fn draw_outlines(&mut self, from: usize) {
         let from = from
-            .max(self.first_clipped_outline())
+            .max(self.first_inner_outline())
             .min(self.outlines.len());
         for PendingOutline {
             artifact, lines, ..
@@ -836,7 +921,7 @@ impl Painter<'_, '_> {
             }
         };
         // The content of the box came last, and so did its outlines.
-        let below = self.outlines[self.first_clipped_outline()..]
+        let below = self.outlines[self.first_inner_outline()..]
             .iter()
             .rev()
             .take_while(|outline| inside(outline.id))
@@ -849,12 +934,15 @@ impl Painter<'_, '_> {
     /// that box is the innermost one, which does not apply to it: the clip
     /// ends for the outline and starts again.
     fn draw_outline_of_clip(&mut self, id: BoxId) {
-        let Some(&OverflowClip {
+        let Some(&Scope {
             id: clip,
+            clip:
+                Some(OverflowClip {
+                    area: (bounds, first, last),
+                    ..
+                }),
             outlines,
-            area: (bounds, first, last),
-            ..
-        }) = self.clips.last()
+        }) = self.scopes.last()
         else {
             return;
         };
@@ -867,7 +955,7 @@ impl Painter<'_, '_> {
         {
             return;
         }
-        self.pop_overflow_clip();
+        self.pop_scope();
         self.draw_outlines(own);
         self.push_overflow_clip(id, bounds, first, last);
     }
@@ -1021,6 +1109,8 @@ impl Painter<'_, '_> {
         }
     }
 
+    /// A line of inline text whose content starts at `content_x` and whose
+    /// top is at `top`.
     fn inline_line(
         &mut self,
         id: BoxId,
@@ -1029,10 +1119,16 @@ impl Painter<'_, '_> {
         line: &Line,
         (content_x, top): (f32, f32),
     ) -> Result<(), Error> {
-        let baseline = top + line.baseline;
-        let left = |fragment: &LineFragment| content_x + line.x + fragment.x;
-        // Each fragment with its run and inline part, in visual order.
-        let mut fragments = Vec::with_capacity(line.fragments.len());
+        let at = InlineLine {
+            id,
+            inline,
+            paragraph,
+            line,
+            x: content_x,
+            baseline: top + line.baseline,
+        };
+        // In visual order.
+        let mut pieces = Vec::with_capacity(line.fragments.len());
         for fragment in &line.fragments {
             let run = paragraph.runs.get(fragment.run);
             let part = run
@@ -1044,42 +1140,22 @@ impl Painter<'_, '_> {
                     "missing inline paint style",
                 ));
             };
-            fragments.push((fragment, run, part));
+            pieces.push(InlinePiece {
+                fragment,
+                run,
+                part,
+            });
         }
-        let artifact = Mark::Artifact(self.artifact.unwrap_or(ArtifactKind::Layout));
-        self.mark(artifact);
+        self.mark(self.layout_mark());
         let mut link_fragment: Option<(u32, Bounds)> = None;
         // Merge only adjacent areas belonging to the same link on this line.
-        for &(fragment, run, part) in &fragments {
+        for piece in &pieces {
+            let InlinePiece { fragment, part, .. } = piece;
             if fragment.width <= 0.0 {
                 continue;
             }
-            let x = left(fragment);
-            for background in inline.styles[part.style].backgrounds.iter() {
-                // A span's own runs fill the band of their font; behind a
-                // nested span, an enclosing span keeps its own band.
-                let (height, ascent, descent) = if background.owner == part.style {
-                    (
-                        run.line_height().unwrap_or(line.height),
-                        run.ascent,
-                        run.descent,
-                    )
-                } else {
-                    (
-                        background.line_height,
-                        background.ascent,
-                        background.descent,
-                    )
-                };
-                let leading = (height - ascent - descent) * 0.5;
-                self.rect(
-                    x,
-                    baseline - ascent - leading,
-                    fragment.width,
-                    height,
-                    background.fill,
-                );
-            }
+            self.span_backgrounds(&at, piece, 0);
+            let x = at.left(fragment);
             match (link_fragment.take(), part.link) {
                 (Some((owner, mut bounds)), Some(next))
                     if owner == next && x <= bounds.x + bounds.width + 1e-3 =>
@@ -1111,50 +1187,21 @@ impl Painter<'_, '_> {
         if self.tree.records_elements {
             self.inline_elements(
                 inline,
-                fragments
+                pieces
                     .iter()
-                    .filter(|(fragment, ..)| fragment.width > 0.0)
-                    .map(|&(fragment, _, part)| (part.element, left(fragment), fragment.width)),
+                    .filter(|piece| piece.fragment.width > 0.0)
+                    .map(|piece| {
+                        let fragment = piece.fragment;
+                        (piece.part.element, at.left(fragment), fragment.width)
+                    }),
                 (top, line.height),
             );
         }
 
         // Emit glyphs in source order while keeping their visual positions.
-        fragments.sort_by_key(|(fragment, ..)| fragment.clusters.start);
-        let visible_end = fragments
-            .last()
-            .map_or(0, |(fragment, ..)| fragment.clusters.end);
-        let mark = self.content_mark(id);
-        for &(fragment, _, part) in &fragments {
-            let style = &inline.styles[part.style];
-            self.mark(match mark {
-                Mark::Content(_) => Mark::Content(inline_key(id, part.tag)),
-                artifact => artifact,
-            });
-            paragraph.emit_fragment_glyph_runs(
-                line,
-                fragment,
-                (content_x, baseline),
-                style.fill,
-                visible_end,
-                &mut self.glyphs,
-                &mut self.items,
-            )?;
-        }
-        self.mark(artifact);
-        for (fragment, _, part) in fragments {
-            let style = &inline.styles[part.style];
-            for decoration in style.decorations.as_deref().unwrap_or(&[]) {
-                self.rect(
-                    left(fragment),
-                    baseline + decoration.offset,
-                    fragment.width,
-                    decoration.thickness,
-                    decoration.fill,
-                );
-            }
-        }
-        Ok(())
+        pieces.sort_by_key(|piece| piece.fragment.clusters.start);
+        let visible_end = pieces.last().map_or(0, |piece| piece.fragment.clusters.end);
+        self.inline_pieces(&at, &pieces, 0, visible_end)
     }
 
     /// Records the elements of a line; `parts` are its fragments in visual
@@ -1296,6 +1343,7 @@ impl Painter<'_, '_> {
         }
         let height = node.layout.size.height;
         self.navigate(id, x, y, height);
+        let faded = self.push_opacity(id, self.opacity(id));
         let outlines = self.outlines.len();
         self.decoration(id, x, y, height, true, true);
         let bounds = Bounds {
@@ -1332,6 +1380,7 @@ impl Painter<'_, '_> {
             BoxKind::Container => {}
             BoxKind::Table(table) => {
                 // Rows first, then cells, so cells spanning rows stay on top.
+                // A row with an opacity comes with its cells.
                 for row in &table.rows {
                     let row_node = self.tree.node(row.id);
                     if row_node.is_hidden() {
@@ -1340,19 +1389,67 @@ impl Painter<'_, '_> {
                     let layout = &row_node.layout;
                     let (row_x, row_y) = (x + layout.location.x, y + layout.location.y);
                     self.navigate(row.id, row_x, row_y, layout.size.height);
-                    self.decoration(row.id, row_x, row_y, layout.size.height, true, true);
+                    if !row_node.has_opacity() {
+                        self.decoration(row.id, row_x, row_y, layout.size.height, true, true);
+                    } else if row.cells.is_empty() {
+                        self.push_row_group(row.id, x, y);
+                        self.pop_scope();
+                    }
                 }
             }
         }
-        painted_children(self.tree, id, x, y, |child, x, y| {
+        let mut row_group = None;
+        painted_children(self.tree, id, x, y, |child, child_x, child_y| {
+            let row = self.row_with_opacity(id, child);
+            if row != row_group {
+                if row_group.is_some() {
+                    self.pop_scope();
+                }
+                if let Some(row) = row {
+                    self.push_row_group(row, x, y);
+                }
+                row_group = row;
+            }
             if has_hoisted && self.tree.node(child).is_out_of_flow() {
                 self.draw_outlines(outlines);
                 self.draw_outline_of_clip(id);
             }
-            self.subtree(child, x, y);
+            self.subtree(child, child_x, child_y);
         });
-        if clipped {
-            self.pop_overflow_clip();
+        if row_group.is_some() {
+            self.pop_scope();
         }
+        if clipped {
+            self.pop_scope();
+        }
+        if faded {
+            self.pop_scope();
+        }
+    }
+
+    /// The row of `cell`, a box painted for box `table`, if that row is a
+    /// group with its cells.
+    fn row_with_opacity(&self, table: BoxId, cell: BoxId) -> Option<BoxId> {
+        let cell = self.tree.node(cell);
+        if cell.is_out_of_flow() || self.tree.node(table).table().is_none() {
+            return None;
+        }
+        cell.parent.filter(|&row| self.tree.node(row).has_opacity())
+    }
+
+    /// Starts the group of `row` with its background and borders; `x` and
+    /// `y` are the origin of its table.
+    fn push_row_group(&mut self, row: BoxId, x: f32, y: f32) {
+        let node = self.tree.node(row);
+        let layout = &node.layout;
+        self.push_opacity(row, node.style.opacity);
+        self.decoration(
+            row,
+            x + layout.location.x,
+            y + layout.location.y,
+            layout.size.height,
+            true,
+            true,
+        );
     }
 }

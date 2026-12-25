@@ -1,6 +1,11 @@
 // Which rows of a page the live preview repaints after a change.
 import { describe, expect, test } from 'bun:test'
-import { findDamage, opsInBand, uncutBand } from '../../preview/damage.ts'
+import {
+    findDamage,
+    layerBands,
+    opsInBand,
+    uncutBand,
+} from '../../preview/damage.ts'
 import type {
     Band,
     Face,
@@ -115,6 +120,7 @@ const everyOperation = (): Op[] => [
     pop,
 ]
 const between = (op: Op): Op[] => [rect(0, 500), op, text(400)]
+const layered = (op: Op): Op[] => [layer(0.5), rect(0, 90), op, pop]
 const clipped = (op: Op): Op[] => [clip(0, 100, 1), op, pop]
 const afterLayer = (op: Op): Op[] => [layer(0.5), text(0), pop, op]
 
@@ -198,7 +204,6 @@ describe('findDamage', () => {
             [transform(1), text(0)],
             [transform(1), text(5)],
         ],
-        ['inside a layer', [layer(0.5), text(0)], [layer(0.5), text(5)]],
         ['of a transform', [transform(1), text(0)], [transform(2), text(0)]],
         ['of an opacity', [layer(0.5), text(0)], [layer(0.6), text(0)]],
         [
@@ -209,6 +214,13 @@ describe('findDamage', () => {
         ],
     ])('a change %s repaints the page', (_name, before, after) => {
         expect(findDamage([...before, pop], [...after, pop])).toBe('all')
+    })
+
+    test('a change inside a layer keeps its rows', () => {
+        expect(findDamage(layered(text(20)), layered(text(22)))).toEqual({
+            top: 20,
+            bottom: 32,
+        })
     })
 
     test('a change after a closed layer keeps its rows', () => {
@@ -253,5 +265,34 @@ describe('opsInBand', () => {
             ops[0]!,
             ...ops.slice(2),
         ])
+    })
+})
+
+describe('layerBands', () => {
+    test('a layer covers its content and the layers inside of it', () => {
+        const ops = [
+            rect(0, 200),
+            layer(0.5),
+            clip(0, 100, 1),
+            text(20),
+            layer(0.5),
+            rect(50, 5),
+            pop,
+            pop,
+            pop,
+            text(400),
+        ]
+        expect([...layerBands(ops)]).toEqual([
+            [4, { top: 50, bottom: 55 }],
+            [1, { top: 20, bottom: 55 }],
+        ])
+    })
+
+    test('content that a transform or a mask moves can be anywhere', () => {
+        const everywhere = { top: -Infinity, bottom: Infinity }
+        for (const scope of [transform(4), { op: 'mask', ops: [] } as const]) {
+            const ops = [layer(0.5), scope, text(0), pop, pop]
+            expect([...layerBands(ops)]).toEqual([[0, everywhere]])
+        }
     })
 })

@@ -115,6 +115,35 @@ const decorated = () => [
     ),
 ]
 
+/** Boxes, text and images that fade as a whole, some inside of others. */
+const faded = (photo: Uint8Array) => [
+    view({ className: 'bg-amber-200 p-4 opacity-50' }, [
+        view({ className: 'h-[20mm] w-[60mm] rounded-xl bg-blue-700' }),
+        view(
+            {
+                className:
+                    'mt-[-10mm] ml-[20mm] w-[60mm] bg-rose-500 p-2 opacity-60',
+            },
+            [text({ className: 'text-xl text-white' }, 'Inside')],
+        ),
+    ]),
+    text({ className: 'mt-4 text-lg' }, [
+        'Dark and ',
+        {
+            t: 'span',
+            className: 'bg-yellow-300 underline opacity-40',
+            text: 'faded',
+        },
+        ' text',
+    ]),
+    image({
+        src: photo,
+        alt: 'Photo',
+        className: 'mt-4 h-[40mm] w-[60mm] rounded-lg object-cover opacity-30',
+    }),
+    text({ className: 'opacity-0' }, 'Invisible'),
+]
+
 /** The documents that the preview and the PDF show side by side. */
 export const comparisons: Readonly<
     Record<string, (files: ComparisonFiles) => DocumentInput>
@@ -133,6 +162,10 @@ export const comparisons: Readonly<
                     className: 'mt-4 h-[40mm] w-[60mm] rounded-lg object-cover',
                 }),
             ]),
+        ]),
+    opacity: ({ photo }) =>
+        document({ lang: 'en' }, [
+            page({ className: 'p-[15mm]' }, faded(photo)),
         ]),
     emoji: () =>
         document({ lang: 'en' }, [

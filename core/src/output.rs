@@ -257,10 +257,16 @@ pub(crate) fn write(
         let mut pdf_page = document.start_page_with(settings);
         let mut surface = pdf_page.surface();
         let mut marker = tags::Marker::new(&page.marks, page.width, page.height);
-        // Clips pushed and not popped yet.
-        let mut clips = 0_usize;
+        // Clips and opacity groups pushed and not popped yet.
+        let mut scopes = 0_usize;
         for (index, item) in page.items.iter().enumerate() {
-            let boundary = matches!(item, DisplayItem::PushClip(_) | DisplayItem::PopClip);
+            let boundary = matches!(
+                item,
+                DisplayItem::PushClip(_)
+                    | DisplayItem::PopClip
+                    | DisplayItem::PushOpacity(_)
+                    | DisplayItem::PopOpacity
+            );
             if tagged {
                 marker.before(index, boundary, &mut surface, &mut leaves);
             }
@@ -281,12 +287,16 @@ pub(crate) fn write(
                         // Nothing is visible inside a clip without area.
                         None => surface.push_opacity(NormalizedF32::ZERO),
                     }
-                    clips += 1;
+                    scopes += 1;
                 }
-                DisplayItem::PopClip => {
-                    if clips > 0 {
+                DisplayItem::PushOpacity(opacity) => {
+                    surface.push_opacity(vector::normalized(*opacity));
+                    scopes += 1;
+                }
+                DisplayItem::PopClip | DisplayItem::PopOpacity => {
+                    if scopes > 0 {
                         surface.pop();
-                        clips -= 1;
+                        scopes -= 1;
                     }
                 }
                 DisplayItem::Glyphs(run) => {
@@ -343,7 +353,7 @@ pub(crate) fn write(
             }
         }
         marker.end(&mut surface);
-        for _ in 0..clips {
+        for _ in 0..scopes {
             surface.pop();
         }
         let mut widgets = Vec::new();

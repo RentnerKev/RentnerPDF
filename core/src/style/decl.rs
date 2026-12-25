@@ -507,9 +507,8 @@ impl Decl {
     #[cfg(test)]
     pub(crate) fn is_rendered(&self) -> bool {
         match self {
-            Self::Opacity(_)
             // Lays out as `pre-wrap`: preserved spaces still hang.
-            | Self::WhiteSpaceCollapse(WhiteSpaceCollapse::BreakSpaces)
+            Self::WhiteSpaceCollapse(WhiteSpaceCollapse::BreakSpaces)
             // Inline-level boxes are laid out at block level.
             | Self::Display(
                 Display::Inline | Display::InlineBlock | Display::InlineFlex | Display::InlineGrid,

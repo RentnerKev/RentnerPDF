@@ -5,6 +5,7 @@
 //! objects of its group. A non-isolated group blends them with everything below the group as
 //! well, so [`Canvas::close_group`] composes that backdrop from the layers underneath.
 
+use crate::geometry::Rect;
 use crate::interpreter::{BlendMode, SoftMask};
 use crate::viewer::Error;
 
@@ -93,13 +94,26 @@ impl Canvas<'_> {
 
     /// Begin a group that only has an opacity.
     pub(in crate::viewer) fn open_opacity_group(&mut self, opacity: f32) -> Result<(), Error> {
+        self.opacity_group(opacity, self.active_clip_pixels())
+    }
+
+    /// Begin a group that only has an opacity and draws nothing outside of `area`.
+    pub(in crate::viewer) fn open_opacity_group_in(
+        &mut self,
+        opacity: f32,
+        area: Rect,
+    ) -> Result<(), Error> {
+        let bounds = PixelRect::from_rect(area, self.size).intersect(self.active_clip_pixels());
+        self.opacity_group(opacity, bounds)
+    }
+
+    fn opacity_group(&mut self, opacity: f32, bounds: PixelRect) -> Result<(), Error> {
         let composite = (opacity < 1.0).then(|| Composite {
             opacity: alpha(opacity),
             mode: BlendMode::Normal,
             #[cfg(not(rentnerpdf_layout_viewer))]
             mask: None,
         });
-        let bounds = self.active_clip_pixels();
         self.push_group(composite, GroupKind::default(), bounds)
     }
 

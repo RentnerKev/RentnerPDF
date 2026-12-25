@@ -35,7 +35,7 @@
 
 use super::{Checkpoint, Cont, Fragment, FragmentKind, Paginator, Step, WrapReason};
 use crate::layout::flow::{EPSILON, Mode};
-use crate::layout::table::{RowBlock, TableBox, TableFlow};
+use crate::layout::table::{RowBlock, TableBox, TableFlow, TableRow};
 use crate::layout::tree::{BoxId, BoxTree, Break};
 
 /// Where a cell of a row split across pages continues.
@@ -545,7 +545,8 @@ impl Paginator<'_> {
 
     /// Places the rows of `block` at the current position: the rows'
     /// backgrounds and borders first, then their cells, so a cell spanning
-    /// rows paints over the rows below its first.
+    /// rows paints over the rows below its first. A row with an opacity
+    /// comes with its cells, which are painted in its group.
     fn place_rows(&mut self, structure: &TableBox, block: &RowBlock, x: f32, forced: bool) {
         let rows = structure.rows.get(block.rows.clone()).unwrap_or(&[]);
         // Header and footer rows overflow a page that a forced block filled.
@@ -558,13 +559,9 @@ impl Paginator<'_> {
         }
         let forced = forced || overflows;
         let top = self.y + self.shift - block.top;
-        for row in rows {
-            let row_node = self.tree.node(row.id);
-            if row_node.is_hidden() {
-                continue;
-            }
-            let layout = &row_node.layout;
-            self.fragments.push(Fragment {
+        let row_box = |row: &TableRow| {
+            let layout = &self.tree.node(row.id).layout;
+            Fragment {
                 node: row.id,
                 x: x + layout.location.x,
                 y: top + layout.location.y,
@@ -573,12 +570,21 @@ impl Paginator<'_> {
                     first: true,
                     last: true,
                 },
-            });
+            }
+        };
+        for row in rows {
+            let row_node = self.tree.node(row.id);
+            if !row_node.is_hidden() && !row_node.has_opacity() {
+                self.fragments.push(row_box(row));
+            }
         }
         for row in rows {
             let row_node = self.tree.node(row.id);
             if row_node.is_hidden() {
                 continue;
+            }
+            if row_node.has_opacity() {
+                self.fragments.push(row_box(row));
             }
             let row_x = x + row_node.layout.location.x;
             let row_y = top + row_node.layout.location.y;

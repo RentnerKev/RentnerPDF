@@ -79,6 +79,7 @@ const transparency = 'PDF/A-1 forbids transparency'
 const pdfA1Refusals: Readonly<Record<string, string>> = {
     'flex-grid': transparency,
     graphics: transparency,
+    opacity: transparency,
     themes: transparency,
     's6-fonts': transparency,
     letterhead: transparency,

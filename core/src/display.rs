@@ -274,6 +274,10 @@ pub(crate) enum DisplayItem {
     /// images and the sides of rounded borders.
     PushClip(VectorPath),
     PopClip,
+    /// The items up to the matching [`DisplayItem::PopOpacity`] are blended
+    /// as one group with this opacity, below 1.
+    PushOpacity(f32),
+    PopOpacity,
 }
 
 /// A path in page coordinates filled with one color.

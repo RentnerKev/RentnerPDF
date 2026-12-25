@@ -19,7 +19,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
 - [Engine](#engine): options, backends, cancellation, progress, batches, streams, fonts at run time, closing
 - [Components](#components): document, pages, boxes, text, page flow
-- [Styling](#styling): `className`, `style`, themes, editor support
+- [Styling](#styling): `className`, `style`, opacity, themes, editor support
 - [Tables](#tables): element tables and data tables
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
@@ -818,7 +818,7 @@ function Badge({ overdue }: { overdue: boolean }) {
 }
 ```
 
-The [support matrix](tailwind-support.md) lists every utility with what it does on paper: rendered, parsed with rendering planned (for example `opacity-*`, `whitespace-break-spaces`), unsupported with advice, or without effect. Its notes explain partly supported classes such as `inline-block`, `align-*` and `break-before-column`.
+The [support matrix](tailwind-support.md) lists every utility with what it does on paper: rendered, parsed with rendering planned (for example `whitespace-break-spaces`), unsupported with advice, or without effect. Its notes explain partly supported classes such as `inline-block`, `align-*` and `break-before-column`.
 
 Variants with a meaning on paper are active: `first:`, `last:`, `only:`, `odd:`, `even:`, `ltr:`, `rtl:` and `print:` (always). Interactive, dark-mode and responsive variants (`hover:`, `dark:`, `md:`, …) never match and produce an `IGNORED_VARIANT` warning, so components shared with the web app still render.
 
@@ -854,6 +854,26 @@ const box = (
     </View>
 )
 ```
+
+### Opacity
+
+`opacity-*` (`opacity-50`, `opacity-[0.35]`) or `style={{ opacity: 0.5 }}` fades a box with everything in it as one picture, as in CSS: parts that overlap do not show through each other, and nested opacities multiply. It works on `Page`, `View`, `Text`, inline text, `Image`, `Svg`, and on tables, rows and cells. A box that continues on the next page keeps its opacity there.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#opacity -->
+
+```tsx
+const archived = (
+    <View className="border border-gray-300 bg-white p-4 opacity-50">
+        <Text>The box, its border and its text fade together.</Text>
+    </View>
+)
+```
+
+- To fade one color only, use its alpha: `bg-black/10`, `text-gray-900/80`.
+- `opacity-0` hides content but keeps it in the document: it takes up space, its text can be selected, searched and copied, and screen readers read it. Leave content out of the document if nobody may see it.
+- Opacity on a `Page` includes its background, letterhead, header and footer. Form fields never fade; PDF viewers draw them above the page.
+- An `absolute` box whose positioned ancestor lies outside of the faded box fades with the same opacity, but as a picture of its own.
+- PDF/A-1 forbids transparency, so opacity below 100 % fails there with `STANDARD_VIOLATION`. PDF/A-2 and later allow it.
 
 ### Themes
 
@@ -1474,12 +1494,12 @@ const terms = (
 
 `standard` makes the PDF conform to a PDF/A level (`'pdf-ua-1'` is [accessibility](#accessibility)): the engine writes the sRGB output intent and the conformance level into the metadata and validates the document while writing it. What the standard forbids fails with `STANDARD_VIOLATION` and the path instead of producing an invalid file: a missing `creationDate`, characters no font covers, transparency in PDF/A-1, attachments the level does not allow or without `mimeType` or `description`.
 
-| Part    | `standard`                               | PDF | Notes                                                                                                                       |
-| ------- | ---------------------------------------- | --- | --------------------------------------------------------------------------------------------------------------------------- |
-| PDF/A-1 | `'pdf-a-1b'`, `'pdf-a-1a'`               | 1.4 | For archives that require it. No transparency (colors with alpha, images with an alpha channel, soft masks), no attachments |
-| PDF/A-2 | `'pdf-a-2b'`, `'pdf-a-2u'`, `'pdf-a-2a'` | 1.7 | No attachments: PDF/A-2 allows only PDF/A files, which the engine cannot verify                                             |
-| PDF/A-3 | `'pdf-a-3b'`, `'pdf-a-3u'`, `'pdf-a-3a'` | 1.7 | Attachments of any type; ZUGFeRD and Factur-X invoices                                                                      |
-| PDF/A-4 | `'pdf-a-4'`, `'pdf-a-4f'`, `'pdf-a-4e'`  | 2.0 | `4f` and `4e` allow attachments, `4` does not                                                                               |
+| Part    | `standard`                               | PDF | Notes                                                                                                                                    |
+| ------- | ---------------------------------------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| PDF/A-1 | `'pdf-a-1b'`, `'pdf-a-1a'`               | 1.4 | For archives that require it. No transparency (`opacity-*`, colors with alpha, images with an alpha channel, soft masks), no attachments |
+| PDF/A-2 | `'pdf-a-2b'`, `'pdf-a-2u'`, `'pdf-a-2a'` | 1.7 | No attachments: PDF/A-2 allows only PDF/A files, which the engine cannot verify                                                          |
+| PDF/A-3 | `'pdf-a-3b'`, `'pdf-a-3u'`, `'pdf-a-3a'` | 1.7 | Attachments of any type; ZUGFeRD and Factur-X invoices                                                                                   |
+| PDF/A-4 | `'pdf-a-4'`, `'pdf-a-4f'`, `'pdf-a-4e'`  | 2.0 | `4f` and `4e` allow attachments, `4` does not                                                                                            |
 
 Level `b` keeps the visual appearance; `u` also requires Unicode text for every glyph, so text can be searched and copied (PDF/A-4 always does); `a` also writes a tagged PDF and needs `lang` and alt text like [PDF/UA-1](#accessibility). `pdf-ua-1` combines with the PDF/A-2 and PDF/A-3 levels, for example `standard={['pdf-a-3a', 'pdf-ua-1']}`; PDF/A-1 (PDF 1.4) and PDF/A-4 (PDF 2.0) cannot carry it (`INVALID_DOCUMENT`).
 
@@ -2770,7 +2790,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); baseline alignment in table cells                                                                                                                                                                                                    |
-| Graphics      | Opacity (parsed, rendering planned); shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; CSS gradients                                                                                                             |
+| Graphics      | Shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; CSS gradients                                                                                                                                                  |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                          |

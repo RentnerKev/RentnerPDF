@@ -102,9 +102,10 @@ impl Leaves {
 }
 
 /// Opens and closes marked content along a page's items. Marked content
-/// never spans a clip's push or pop, so it nests with the graphics state
-/// saves and restores: the marker ends it before a clip boundary and starts
-/// the same mark again before the next item that draws.
+/// never spans the push or pop of a clip or an opacity group, so it nests
+/// with the graphics state saves and restores and with the form XObject of a
+/// group: the marker ends it before such a boundary and starts the same mark
+/// again before the next item that draws.
 pub(super) struct Marker<'a> {
     spans: std::iter::Peekable<std::slice::Iter<'a, MarkSpan>>,
     /// The mark of the current span.
@@ -125,7 +126,7 @@ impl<'a> Marker<'a> {
     }
 
     /// Starts the marked content of item `index`, if a span starts there or
-    /// its span was interrupted by a clip; ends it before a clip `boundary`.
+    /// its span was interrupted by a `boundary`; ends it before one.
     pub(super) fn before(
         &mut self,
         index: usize,

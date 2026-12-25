@@ -1,0 +1,600 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Opacity",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[10mm] text-[8pt]",
+            "header": {
+                "t": "text",
+                "text": "Header at 60 %",
+                "className": "mb-2 bg-gray-300 px-1 opacity-60"
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Opacity",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Boxes",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-3 bg-lime-100 p-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "relative h-12 w-20 border-2 border-red-700 bg-red-300 p-1 opacity-100",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "opacity-100"
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "absolute right-1 bottom-1 h-6 w-12 bg-blue-600",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Over",
+                                                    "className": "text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "relative h-12 w-20 border-2 border-red-700 bg-red-300 p-1 opacity-75",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "opacity-75"
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "absolute right-1 bottom-1 h-6 w-12 bg-blue-600",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Over",
+                                                    "className": "text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "relative h-12 w-20 border-2 border-red-700 bg-red-300 p-1 opacity-50",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "opacity-50"
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "absolute right-1 bottom-1 h-6 w-12 bg-blue-600",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Over",
+                                                    "className": "text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "relative h-12 w-20 border-2 border-red-700 bg-red-300 p-1 opacity-[0.15]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "opacity-[0.15]"
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "absolute right-1 bottom-1 h-6 w-12 bg-blue-600",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Over",
+                                                    "className": "text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "relative h-12 w-20 border-2 border-red-700 bg-red-300 p-1 opacity-0",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "opacity-0"
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "absolute right-1 bottom-1 h-6 w-12 bg-blue-600",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Over",
+                                                    "className": "text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "mt-2 flex flex-row gap-3 bg-lime-100 p-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "relative h-12 w-20 border-2 border-red-700 bg-red-300 p-1 opacity-50 overflow-hidden rounded-xl",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "opacity-50"
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "absolute right-1 bottom-1 h-6 w-12 bg-blue-600",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Over",
+                                                    "className": "text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "relative h-12 w-20 border-2 border-red-700 bg-red-300 p-1 opacity-50 outline-2 outline-offset-2 outline-black",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "opacity-50"
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "absolute right-1 bottom-1 h-6 w-12 bg-blue-600",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Over",
+                                                    "className": "text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-red-300 p-2 opacity-60",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "bg-blue-600 p-2 opacity-60",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Nested",
+                                                    "className": "text-white opacity-60"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "bg-black p-2",
+                                    "style": {
+                                        "opacity": 0.35
+                                    },
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Style",
+                                            "className": "text-white"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Text",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": [
+                                "A faded paragraph with an ",
+                                {
+                                    "t": "span",
+                                    "text": "underlined run",
+                                    "className": "bg-yellow-300 underline"
+                                },
+                                " on its background."
+                            ],
+                            "className": "opacity-50"
+                        },
+                        {
+                            "t": "text",
+                            "text": [
+                                "Dark text with a ",
+                                {
+                                    "t": "span",
+                                    "text": [
+                                        "faded run that is long enough for a line break and holds ",
+                                        {
+                                            "t": "span",
+                                            "text": "another one",
+                                            "className": "bg-blue-600 text-white opacity-50"
+                                        },
+                                        " inside"
+                                    ],
+                                    "className": "bg-red-300 line-through opacity-40"
+                                },
+                                " and dark text again."
+                            ],
+                            "className": "mt-1 bg-sky-100"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Images and drawings",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-3",
+                            "children": [
+                                {
+                                    "t": "image",
+                                    "alt": "A faded photo",
+                                    "className": "h-10 w-16 border border-black opacity-40",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "image",
+                                    "alt": "A faded image with transparent parts",
+                                    "className": "h-10 w-10 rounded-full opacity-60",
+                                    "asset": 1
+                                },
+                                {
+                                    "t": "svg",
+                                    "alt": "A faded chart",
+                                    "className": "h-10 w-20 opacity-50",
+                                    "asset": 2
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Table rows and cells",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "table",
+                            "columns": [
+                                {
+                                    "width": "1fr"
+                                },
+                                {
+                                    "width": "25mm",
+                                    "align": "right"
+                                }
+                            ],
+                            "cellClassName": "border-b border-gray-400 px-1 py-0.5",
+                            "children": [
+                                {
+                                    "t": "row",
+                                    "header": true,
+                                    "className": "bg-teal-800 text-white opacity-80",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Entry"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "State"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "bg-amber-100 ",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Consulting"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Open"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "bg-amber-100 opacity-40",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Travel"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Archived"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "bg-amber-100 ",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Hosting"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "opacity-30",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Open"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "bg-amber-100 opacity-40",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Support"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Archived"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Positioned boxes",
+                            "className": "mb-1 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "relative h-10 bg-lime-100",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-8 w-24 bg-red-300 opacity-50",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "In the box"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Outside of it",
+                                            "className": "absolute top-3 left-16 bg-blue-600 px-1 text-white"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 bg-amber-200 p-2 opacity-50 outline-2 outline-amber-700",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Line 1 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 2 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 3 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 4 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 5 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 6 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 7 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 8 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 9 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 10 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 11 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 12 of a faded box over a page break",
+                            "className": "mb-1 bg-white"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": "A5",
+            "className": "bg-sky-200 p-[10mm] text-[8pt] opacity-50",
+            "footer": {
+                "t": "text",
+                "text": "Footer",
+                "className": "bg-gray-800 text-white"
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "A page at 50 % with its background and footer",
+                    "className": "bg-black text-white",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "relative h-12 w-20 border-2 border-red-700 bg-red-300 p-1 mt-2 opacity-50",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "mt-2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "absolute right-1 bottom-1 h-6 w-12 bg-blue-600",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Over",
+                                    "className": "text-white"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "tagged": true
+}
