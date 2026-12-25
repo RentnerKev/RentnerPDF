@@ -39,11 +39,21 @@ const styles = {
 
 /** The viewer's frame, pages and tools around an opened document. */
 export function ViewerShell(props: ViewerShellProps): ReactElement {
-    const { style } = props
+    const { style, toolbarIcons, nonce } = props
     const { state, handler, refs } = usePdfViewerLogic(props)
-    const { document, pageCount, part, unstyled, xmlDocument } = state
+    const {
+        document,
+        pageCount,
+        part,
+        unstyled,
+        xmlDocument,
+        annotations,
+        sidebarTab,
+        isSidebarShown,
+        search,
+    } = state
+    const { goToPage, handleError } = handler
     const { text } = part
-    const { annotations } = state
     const { Toolbar, SearchBar, Sidebar, Export, Invoice } = props.tools
     const annotationTools = props.tools.annotations
     const hasToolbar = Object.values(state.toolbar).some(Boolean)
@@ -63,94 +73,92 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                 ...(state.isFullscreen ? styles.fullscreen : undefined),
             }}
         >
-            {!unstyled && <style nonce={props.nonce}>{viewerCss}</style>}
+            {!unstyled && <style nonce={nonce}>{viewerCss}</style>}
             {hasToolbar && (
                 <Toolbar
                     part={part}
                     state={state}
                     handler={handler}
-                    icons={props.toolbarIcons}
+                    icons={toolbarIcons}
                     Select={props.toolbarSelect}
-                    onError={handler.handleError}
+                    onError={handleError}
                 />
             )}
-            {state.toolbar.search && state.search.isOpen && (
+            {state.toolbar.search && search.isOpen && (
                 <SearchBar
                     part={part}
-                    search={state.search}
-                    icons={props.toolbarIcons}
-                    onError={handler.handleError}
+                    search={search}
+                    icons={toolbarIcons}
+                    onError={handleError}
                 />
             )}
             <div {...part('body')} style={styles.body}>
-                {document.status === 'ready' &&
-                    state.sidebarTab !== undefined && (
-                        <Sidebar
-                            part={part}
-                            tab={state.sidebarTab}
-                            isHidden={!state.isSidebarShown}
-                            document={document.document}
-                            session={document.session}
-                            sizes={document.sizes}
-                            activePage={state.activePage}
-                            rotation={state.rotation}
-                            ratio={state.ratio}
-                            goToPage={handler.goToPage}
-                            onTab={handler.handleSidebarTab}
-                            onError={handler.handleError}
-                            canExportPages={state.canExportPages}
-                            canAnnotate={state.canAnnotate}
-                            canReadInvoice={state.canReadInvoice}
-                        >
-                            {annotationTools &&
-                                state.sidebarTab === 'comments' && (
-                                    <annotationTools.List
-                                        part={part}
-                                        icons={props.toolbarIcons}
-                                        annotations={annotations}
-                                        goToPage={handler.goToPage}
-                                    />
-                                )}
-                            {Export && state.sidebarTab === 'export' && (
-                                <Export
-                                    part={part}
-                                    icons={props.toolbarIcons}
-                                    document={document.document}
-                                    sizes={document.sizes}
-                                    ratio={state.ratio}
-                                    activePage={state.activePage}
-                                    goToPage={handler.goToPage}
-                                    pages={state.exportPages}
-                                    arrange={handler.handleArrange}
-                                    isBusy={state.filesBusy}
-                                    onExport={handler.handleExportPages}
-                                />
-                            )}
-                            {Invoice && state.sidebarTab === 'invoice' && (
-                                <Invoice
-                                    part={part}
-                                    document={document.document}
-                                    goToPage={handler.goToPage}
-                                    cover={refs.cover}
-                                    isHidden={!state.isSidebarShown}
-                                    onMarks={annotations.handler.handleMarks}
-                                    source={props.source}
-                                    fileName={props.fileName}
-                                    onError={handler.handleError}
-                                    unstyled={unstyled}
-                                    nonce={props.nonce}
-                                />
-                            )}
-                        </Sidebar>
-                    )}
+                {document.status === 'ready' && sidebarTab !== undefined && (
+                    <Sidebar
+                        part={part}
+                        tab={sidebarTab}
+                        isHidden={!isSidebarShown}
+                        document={document.document}
+                        session={document.session}
+                        sizes={document.sizes}
+                        activePage={state.activePage}
+                        rotation={state.rotation}
+                        ratio={state.ratio}
+                        goToPage={goToPage}
+                        onTab={handler.handleSidebarTab}
+                        onError={handleError}
+                        canExportPages={state.canExportPages}
+                        canAnnotate={state.canAnnotate}
+                        canReadInvoice={state.canReadInvoice}
+                    >
+                        {annotationTools && sidebarTab === 'comments' && (
+                            <annotationTools.List
+                                part={part}
+                                icons={toolbarIcons}
+                                annotations={annotations}
+                                goToPage={goToPage}
+                            />
+                        )}
+                        {Export && sidebarTab === 'export' && (
+                            <Export
+                                part={part}
+                                icons={toolbarIcons}
+                                document={document.document}
+                                sizes={document.sizes}
+                                ratio={state.ratio}
+                                activePage={state.activePage}
+                                goToPage={goToPage}
+                                pages={state.exportPages}
+                                arrange={handler.handleArrange}
+                                isBusy={state.filesBusy}
+                                onExport={handler.handleExportPages}
+                            />
+                        )}
+                        {Invoice && sidebarTab === 'invoice' && (
+                            <Invoice
+                                part={part}
+                                document={document.document}
+                                goToPage={goToPage}
+                                cover={refs.cover}
+                                isHidden={!isSidebarShown}
+                                onMarks={annotations.handler.handleMarks}
+                                source={props.source}
+                                fileName={props.fileName}
+                                onError={handleError}
+                                unstyled={unstyled}
+                                nonce={nonce}
+                            />
+                        )}
+                    </Sidebar>
+                )}
                 {xmlDocument && Invoice && (
                     <div {...part('invoiceSource')} style={styles.source}>
                         <Invoice
                             part={part}
                             document={xmlDocument}
-                            onError={handler.handleError}
+                            onError={handleError}
                             unstyled={unstyled}
-                            nonce={props.nonce}
+                            nonce={nonce}
                             isSource
                         />
                     </div>
@@ -186,15 +194,14 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                     session={document.session}
                                     Overlay={props.Overlay}
                                     rotation={state.rotation}
-                                    goToPage={handler.goToPage}
+                                    goToPage={goToPage}
                                     matches={
-                                        state.search.matchesByPage.get(
-                                            page.index,
-                                        ) ?? emptyMatches
+                                        search.matchesByPage.get(page.index) ??
+                                        emptyMatches
                                     }
                                     activeMatch={
-                                        state.search.active?.page === page.index
-                                            ? state.search.active
+                                        search.active?.page === page.index
+                                            ? search.active
                                             : undefined
                                     }
                                     formValues={state.forms.values}
@@ -207,7 +214,7 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                     }
                                     isPlacing={annotations.state.isPlacing}
                                     annotationHandler={annotations.handler}
-                                    onError={handler.handleError}
+                                    onError={handleError}
                                 />
                             ))}
                         </div>

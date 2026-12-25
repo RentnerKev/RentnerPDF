@@ -114,6 +114,10 @@ export function usePdfViewerLogic(
             ? { open: true, tab: sidebar }
             : { open: false, tab: 'thumbnails' },
     )
+    const opened = document.status === 'ready' ? document : undefined
+    const pdf = opened?.document
+    const sizes = opened?.sizes
+    const session = opened?.session
     const xmlFile = document.status === 'xml' ? document.file : undefined
     const isXml = xmlFile !== undefined
     const tools = useMemo(() => {
@@ -131,7 +135,7 @@ export function usePdfViewerLogic(
         tools.annotations &&
         props.tools.annotations !== undefined &&
         sidebarEnabled &&
-        !(document.status === 'ready' && document.document.isEncrypted)
+        !pdf?.isEncrypted
     const canReadInvoice =
         props.tools.Invoice !== undefined &&
         (tools.invoice || sidebar === 'invoice')
@@ -144,8 +148,6 @@ export function usePdfViewerLogic(
     const sidebarTab = sidebarEnabled && sidebarState.open ? openTab : undefined
     const isSidebarShown = sidebarTab !== undefined && !sidebarState.isAside
 
-    const sizes = document.status === 'ready' ? document.sizes : undefined
-    const session = document.status === 'ready' ? document.session : undefined
     const [prevSession, setPrevSession] = useState(session)
     if (prevSession !== session) {
         setPrevSession(session)
@@ -236,7 +238,6 @@ export function usePdfViewerLogic(
         ;(cover.current?.() ?? element)?.focus({ preventScroll: true })
     }, [])
 
-    const pdf = document.status === 'ready' ? document.document : undefined
     // An app with its own search field can hide the built-in one.
     const isSearchable = tools.search || searchQuery !== undefined
     const search = useViewerSearch(

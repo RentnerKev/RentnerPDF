@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { expectPdf, openViewerSource } from '../../../../viewer/client.ts'
 import type {
     PdfPageSize,
     PdfSource,
     PdfViewerDocument,
 } from '../../../../viewer/core.ts'
+import { useLatest } from '../../../Hooks/useLatest.ts'
 import type {
     PdfViewerProps,
     ViewerDocumentState,
@@ -32,10 +33,7 @@ export function useViewerFile(
     onProgress?: PdfViewerProps['onProgress'],
     rangeRequests?: boolean,
 ): ViewerDocumentState {
-    const report = useRef(onProgress)
-    useEffect(() => {
-        report.current = onProgress
-    }, [onProgress])
+    const report = useLatest(onProgress)
     const input =
         typeof source === 'object' && 'href' in source ? source.href : source
     // The first page waits for the engine, so it does not wait for the effect.
@@ -61,7 +59,11 @@ export function useViewerFile(
         const file = request.source
         if (file === undefined) return
         const controller = new AbortController()
+        const { signal } = controller
         let opened: PdfViewerDocument | undefined
+        function show(state: ViewerDocumentState) {
+            setResult({ request, state })
+        }
         async function complete(source: PdfSource) {
             try {
                 const document = await openViewerSource(source, {
@@ -69,61 +71,42 @@ export function useViewerFile(
                     password: request.password,
                     rangeRequests: request.rangeRequests,
                     onProgress(progress) {
-                        if (controller.signal.aborted) return
-                        if (!opened)
-                            setResult({
-                                request,
-                                state: { status: 'opening', progress },
-                            })
+                        if (signal.aborted) return
+                        if (!opened) show({ status: 'opening', progress })
                         report.current?.(progress)
                     },
                     onPassword(incorrect) {
                         return new Promise<string>((resolve) => {
-                            setResult({
-                                request,
-                                state: {
-                                    status: 'password',
-                                    incorrect,
-                                    submit(value) {
-                                        if (controller.signal.aborted) return
-                                        setResult({ request, state: opening })
-                                        resolve(value)
-                                    },
+                            show({
+                                status: 'password',
+                                incorrect,
+                                submit(value) {
+                                    if (signal.aborted) return
+                                    show(opening)
+                                    resolve(value)
                                 },
                             })
                         })
                     },
-                    signal: controller.signal,
+                    signal,
                 })
                 if ('xml' in document) {
                     // XML has no worker to close.
-                    if (!controller.signal.aborted)
-                        setResult({
-                            request,
-                            state: { status: 'xml', file: document },
-                        })
+                    if (!signal.aborted) show({ status: 'xml', file: document })
                     return
                 }
-                if (controller.signal.aborted) {
+                if (signal.aborted) {
                     document.close()
                     return
                 }
                 opened = document
                 const sizes = pageSizes(document)
-                setResult({
-                    request,
-                    state: {
-                        status: 'ready',
-                        document,
-                        sizes,
-                        session: document,
-                    },
-                })
+                show({ status: 'ready', document, sizes, session: document })
             } catch (error) {
                 opened?.close()
                 opened = undefined
-                if (controller.signal.aborted) return
-                setResult({ request, state: { status: 'failed' } })
+                if (signal.aborted) return
+                show({ status: 'failed' })
                 onError(error)
             }
         }
@@ -132,7 +115,7 @@ export function useViewerFile(
             controller.abort()
             opened?.close()
         }
-    }, [onError, request])
+    }, [onError, report, request])
 
     return result?.request === request ? result.state : opening
 }
