@@ -40,7 +40,6 @@ export function createScheduler(
     let activeToken = 0
     let activeSince = 0
     let nextToken = 0
-    let closed = false
 
     async function run(job: PageJob): Promise<void> {
         const token = ++nextToken
@@ -66,7 +65,7 @@ export function createScheduler(
     }
 
     function pump(): void {
-        if (closed || activeJob) return
+        if (activeJob) return
         const visible = waiting.findIndex((job) => !job[1])
         const [next] = waiting.splice(Math.max(0, visible), 1)
         if (next) void run(next)
@@ -192,9 +191,8 @@ export function createScheduler(
         })
     }
 
-    /** Stops the worker and rejects all work. */
+    /** Stops the worker and rejects all work. The document takes no more. */
     function close(): void {
-        closed = true
         if (activeJob) waiting.push(activeJob)
         activeJob = undefined
         activeToken++
