@@ -51,12 +51,17 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
         sidebarTab,
         isSidebarShown,
         search,
+        toolbar,
+        rotation,
+        ratio,
+        activePage,
     } = state
     const { goToPage, handleError } = handler
     const { text } = part
     const { Toolbar, SearchBar, Sidebar, Export, Invoice } = props.tools
     const annotationTools = props.tools.annotations
-    const hasToolbar = Object.values(state.toolbar).some(Boolean)
+    const hasToolbar = Object.values(toolbar).some(Boolean)
+    const invoice = { part, onError: handleError, unstyled, nonce }
     return (
         <section
             aria-label={props.title ?? text('title', 'PDF viewer')}
@@ -84,7 +89,7 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                     onError={handleError}
                 />
             )}
-            {state.toolbar.search && search.isOpen && (
+            {toolbar.search && search.isOpen && (
                 <SearchBar
                     part={part}
                     search={search}
@@ -101,9 +106,9 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                         document={document.document}
                         session={document.session}
                         sizes={document.sizes}
-                        activePage={state.activePage}
-                        rotation={state.rotation}
-                        ratio={state.ratio}
+                        activePage={activePage}
+                        rotation={rotation}
+                        ratio={ratio}
                         goToPage={goToPage}
                         onTab={handler.handleSidebarTab}
                         onError={handleError}
@@ -125,8 +130,8 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                 icons={toolbarIcons}
                                 document={document.document}
                                 sizes={document.sizes}
-                                ratio={state.ratio}
-                                activePage={state.activePage}
+                                ratio={ratio}
+                                activePage={activePage}
                                 goToPage={goToPage}
                                 pages={state.exportPages}
                                 arrange={handler.handleArrange}
@@ -136,7 +141,7 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                         )}
                         {Invoice && sidebarTab === 'invoice' && (
                             <Invoice
-                                part={part}
+                                {...invoice}
                                 document={document.document}
                                 goToPage={goToPage}
                                 cover={refs.cover}
@@ -144,23 +149,13 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                 onMarks={annotations.handler.handleMarks}
                                 source={props.source}
                                 fileName={props.fileName}
-                                onError={handleError}
-                                unstyled={unstyled}
-                                nonce={nonce}
                             />
                         )}
                     </Sidebar>
                 )}
                 {xmlDocument && Invoice && (
                     <div {...part('invoiceSource')} style={styles.source}>
-                        <Invoice
-                            part={part}
-                            document={xmlDocument}
-                            onError={handleError}
-                            unstyled={unstyled}
-                            nonce={nonce}
-                            isSource
-                        />
+                        <Invoice {...invoice} document={xmlDocument} isSource />
                     </div>
                 )}
                 {/* Stays for the pages of the next PDF. */}
@@ -193,7 +188,7 @@ export function ViewerShell(props: ViewerShellProps): ReactElement {
                                     document={document.document}
                                     session={document.session}
                                     Overlay={props.Overlay}
-                                    rotation={state.rotation}
+                                    rotation={rotation}
                                     goToPage={goToPage}
                                     matches={
                                         search.matchesByPage.get(page.index) ??

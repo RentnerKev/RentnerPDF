@@ -11,6 +11,7 @@ import type { PdfPageSize } from '../../../../viewer/core.ts'
 import { useLatest } from '../../../Hooks/useLatest.ts'
 import type {
     PdfViewerPageMode,
+    ScrollViewport,
     ViewerLayout,
     ViewerPagePlacement,
     ViewerRotation,
@@ -24,15 +25,7 @@ import {
     viewerScrollHeight,
     visibleViewerPages,
 } from '../viewer-layout.ts'
-
-export interface ScrollViewport {
-    scrollTop: number
-    scrollLeft: number
-    readonly scrollWidth: number
-    readonly clientWidth: number
-    readonly clientHeight: number
-    focus(options: { readonly preventScroll: boolean }): void
-}
+import { horizontalCenter } from '../viewer-scroll.ts'
 
 const browser = globalThis as unknown as {
     readonly devicePixelRatio?: number
@@ -110,27 +103,27 @@ export function useViewerViewport(
     >,
 ) {
     const scrollTopRef = useRef(0)
-    const [metrics, setMetrics] = useState({ width: 0, height: 0, ratio: 1 })
+    const [{ width, height, ratio }, setMetrics] = useState({
+        width: 0,
+        height: 0,
+        ratio: 1,
+    })
     const [settledWidth, setSettledWidth] = useState(0)
     const [anchor, setAnchor] = useState({ top: 0, activePage: 0, sig: '' })
 
     if (
-        metrics.width > 0 &&
+        width > 0 &&
         (settledWidth === 0 || selectedScale !== undefined) &&
-        settledWidth !== metrics.width
+        settledWidth !== width
     )
-        setSettledWidth(metrics.width)
+        setSettledWidth(width)
 
     useEffect(() => {
-        if (
-            selectedScale !== undefined ||
-            !metrics.width ||
-            metrics.width === settledWidth
-        )
+        if (selectedScale !== undefined || !width || width === settledWidth)
             return
-        const id = setTimeout(() => setSettledWidth(metrics.width), 100)
+        const id = setTimeout(() => setSettledWidth(width), 100)
         return () => clearTimeout(id)
-    }, [metrics.width, settledWidth, selectedScale])
+    }, [width, settledWidth, selectedScale])
 
     function fit(w: number) {
         return (
@@ -140,32 +133,26 @@ export function useViewerViewport(
                 w,
                 rotation,
                 pageMode === 'spread' ? sizes?.[1] : undefined,
-                metrics.ratio,
+                ratio,
                 fitLimit,
             )
         )
     }
-    const scale = fit(metrics.width)
-    const rasterScale = fit(settledWidth || metrics.width)
+    const scale = fit(width)
+    const rasterScale = fit(settledWidth || width)
     const layout = useMemo(
         () =>
             sizes === undefined
                 ? emptyLayout
-                : layoutViewerPages(
-                      sizes,
-                      scale,
-                      rotation,
-                      pageMode,
-                      metrics.ratio,
-                  ),
-        [scale, sizes, rotation, pageMode, metrics.ratio],
+                : layoutViewerPages(sizes, scale, rotation, pageMode, ratio),
+        [scale, sizes, rotation, pageMode, ratio],
     )
     const activePage = activeViewerPage(
         layout,
         anchor.top + pageInset,
         selectedPage,
     )
-    const contentHeight = viewerScrollHeight(layout, metrics.height)
+    const contentHeight = viewerScrollHeight(layout, height)
     const live = useLatest({ layout, scale, rasterScale, selectedPage })
 
     const geometry = useRef<{
@@ -180,12 +167,12 @@ export function useViewerViewport(
             visibleViewerPages(
                 layout,
                 anchor.top,
-                metrics.height,
+                height,
                 scale,
-                metrics.ratio,
+                ratio,
                 rasterScale,
             ),
-        [layout, anchor.top, metrics.height, scale, metrics.ratio, rasterScale],
+        [layout, anchor.top, height, scale, ratio, rasterScale],
     )
 
     const syncScroll = useCallback(
@@ -193,17 +180,18 @@ export function useViewerViewport(
             const el = viewport.current as ScrollViewport | null
             if (!el) return
             const top = forcedTop ?? el.scrollTop
-            const width = el.clientWidth
-            const height = el.clientHeight
-            const ratio = Math.max(
-                1,
-                Math.min(2, browser.devicePixelRatio ?? 1),
-            )
+            const next = {
+                width: el.clientWidth,
+                height: el.clientHeight,
+                ratio: Math.max(1, Math.min(2, browser.devicePixelRatio ?? 1)),
+            }
             scrollTopRef.current = top
             setMetrics((p) =>
-                p.width === width && p.height === height && p.ratio === ratio
+                p.width === next.width &&
+                p.height === next.height &&
+                p.ratio === next.ratio
                     ? p
-                    : { width, height, ratio },
+                    : next,
             )
             const cur = live.current
             const nextActive = activeViewerPage(
@@ -214,9 +202,9 @@ export function useViewerViewport(
             const vis = visibleViewerPages(
                 cur.layout,
                 top,
-                height,
+                next.height,
                 cur.scale,
-                ratio,
+                next.ratio,
                 cur.rasterScale,
             )
             const sig = vis.length
@@ -258,10 +246,7 @@ export function useViewerViewport(
                 nextScroll.current = {
                     top,
                     horizontalCenter:
-                        prev.scale === scale
-                            ? (el.scrollLeft + el.clientWidth / 2) /
-                              Math.max(1, el.scrollWidth)
-                            : 0.5,
+                        prev.scale === scale ? horizontalCenter(el) : 0.5,
                 }
         }
         geometry.current = { layout, scale, rotation, session }
@@ -291,7 +276,7 @@ export function useViewerViewport(
         pages,
         activePage,
         contentHeight,
-        ratio: metrics.ratio,
+        ratio,
         geometry,
         handleScroll,
         syncScroll,

@@ -445,6 +445,16 @@ export interface ViewerCoverElement {
     focus(options: { readonly preventScroll: boolean }): void
 }
 
+/** The scrolling element with the pages, as far as the viewer uses it. */
+export interface ScrollViewport {
+    scrollTop: number
+    scrollLeft: number
+    readonly scrollWidth: number
+    readonly clientWidth: number
+    readonly clientHeight: number
+    focus(options: { readonly preventScroll: boolean }): void
+}
+
 /** Finds the sidebar tab while it covers the pages of a narrow viewer. */
 export type ViewerCover = RefObject<
     (() => ViewerCoverElement | undefined) | undefined
