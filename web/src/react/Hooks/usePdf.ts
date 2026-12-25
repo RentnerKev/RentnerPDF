@@ -11,17 +11,12 @@ import {
     withStatus,
 } from '../pdf-render.ts'
 import { sameDocument } from '../same-document.ts'
+import { useLatest } from './useLatest.ts'
 import type {
     PdfRendererSource,
-    PdfStatus,
     UsePdfOptions,
     UsePdfResult,
 } from '../Types/preview.types.ts'
-
-/** The status while `document` waits for its render, or has none. */
-function statusFor(document: RenderInput | null | undefined): PdfStatus {
-    return document === null || document === undefined ? 'idle' : 'rendering'
-}
 
 /**
  * Renders `document` (an element of the own JSX runtime or an IR document)
@@ -50,8 +45,9 @@ export function usePdf(
 ): UsePdfResult {
     const delay = debounceDelay(debounceMs)
     const [current, setCurrent] = useState(document)
+    const missing = document === null || document === undefined
     const [renderState, setRenderState] = useState(() =>
-        withStatus(statusFor(document))(initialPdfState),
+        withStatus(missing ? 'idle' : 'rendering')(initialPdfState),
     )
     const [objectUrl, setObjectUrl] = useState<{
         revision: symbol
@@ -63,9 +59,10 @@ export function usePdf(
         engine: PdfRendererSource | undefined
         delay: number
     }>(undefined)
-    const latestEngine = useRef(engine)
+    // A callback can change on each parent render. Read the committed one
+    // when the next PDF render starts, including after the debounce delay.
+    const latestEngine = useLatest(engine)
     const engineValue = typeof engine === 'function' ? undefined : engine
-    const missing = document === null || document === undefined
     // Adopting a changed document while rendering is React's pattern for
     // state derived from props; equal documents keep the old identity. The
     // status changes in the same render, so it never shows the previous
@@ -74,12 +71,6 @@ export function usePdf(
         setCurrent(document)
         setRenderState(missing ? initialPdfState : startRendering)
     }
-
-    // A callback can change on each parent render. Read the committed one
-    // when the next PDF render starts, including after the debounce delay.
-    useLayoutEffect(() => {
-        latestEngine.current = engine
-    }, [engine])
 
     useEffect(() => {
         // Hidden Activities disconnect effects while retaining the last result.
@@ -115,7 +106,7 @@ export function usePdf(
                     previous.status === 'idle' ? previous : change(previous),
                 ),
         })
-    }, [current, engineValue, delay])
+    }, [current, engineValue, delay, latestEngine])
 
     useLayoutEffect(() => {
         const urls = ownedUrls.current

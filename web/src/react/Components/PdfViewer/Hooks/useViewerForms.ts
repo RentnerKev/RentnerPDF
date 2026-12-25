@@ -1,9 +1,10 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type {
     PdfFormField,
     PdfFormValues,
     PdfViewerDocument,
 } from '../../../../viewer/core.ts'
+import { useLatest } from '../../../Hooks/useLatest.ts'
 
 export interface ViewerForms {
     readonly values: PdfFormValues
@@ -23,14 +24,8 @@ export function useViewerForms(
     }>()
     if (edits && edits.session !== session) setEdits(undefined)
     const values = edits && edits.session === session ? edits.values : empty
-    const valuesRef = useRef(values)
-    const callbackRef = useRef(onFormChange)
-    useLayoutEffect(() => {
-        valuesRef.current = values
-    }, [values])
-    useLayoutEffect(() => {
-        callbackRef.current = onFormChange
-    }, [onFormChange])
+    const valuesRef = useLatest(values)
+    const callbackRef = useLatest(onFormChange)
 
     const change = useCallback(
         (field: PdfFormField, value: string) => {
@@ -49,7 +44,7 @@ export function useViewerForms(
             setEdits({ session, values: next })
             callbackRef.current?.(next)
         },
-        [pdf, session],
+        [pdf, session, valuesRef, callbackRef],
     )
 
     return useMemo(() => ({ values, change }), [values, change])

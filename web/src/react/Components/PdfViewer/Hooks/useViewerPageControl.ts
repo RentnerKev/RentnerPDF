@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLatest } from '../../../Hooks/useLatest.ts'
 import type {
     PdfViewerProps,
     ViewerPageNavigation,
@@ -20,7 +21,7 @@ export function useViewerPageControl(
     goToPage: ViewerPageNavigation,
 ): void {
     const [checks, setChecks] = useState(0)
-    const report = useRef(onPageChange)
+    const report = useLatest(onPageChange)
     const applied = useRef<{ session: object; page: number | undefined }>(
         undefined,
     )
@@ -30,10 +31,6 @@ export function useViewerPageControl(
     const move = useRef<{ from: number; to: number }>(undefined)
     /** When the app heard of the pages it has not answered yet. */
     const reports = useRef(new Map<number, number>())
-
-    useLayoutEffect(() => {
-        report.current = onPageChange
-    }, [onPageChange])
 
     useLayoutEffect(() => {
         if (session === undefined || pageCount === 0) return
@@ -83,5 +80,5 @@ export function useViewerPageControl(
         known.current = current
         reports.current.set(current, Date.now())
         report.current?.(current)
-    }, [page, session, pageCount, activePage])
+    }, [page, session, pageCount, activePage, report])
 }

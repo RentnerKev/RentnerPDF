@@ -8,6 +8,7 @@ import {
     type RefObject,
 } from 'react'
 import type { PdfPageSize } from '../../../../viewer/core.ts'
+import { useLatest } from '../../../Hooks/useLatest.ts'
 import type {
     PdfViewerPageMode,
     ViewerLayout,
@@ -165,15 +166,7 @@ export function useViewerViewport(
         selectedPage,
     )
     const contentHeight = viewerScrollHeight(layout, metrics.height)
-    const live = useRef({
-        layout,
-        scale,
-        rasterScale,
-        selectedPage,
-    })
-    useLayoutEffect(() => {
-        live.current = { layout, scale, rasterScale, selectedPage }
-    }, [layout, scale, rasterScale, selectedPage])
+    const live = useLatest({ layout, scale, rasterScale, selectedPage })
 
     const geometry = useRef<{
         layout: ViewerLayout
@@ -237,7 +230,7 @@ export function useViewerViewport(
                     : { top, activePage: nextActive, sig },
             )
         },
-        [viewport],
+        [viewport, live],
     )
 
     const handleScroll = useCallback(() => syncScroll(), [syncScroll])

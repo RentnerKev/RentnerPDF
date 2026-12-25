@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PreviewSession } from '../../../../preview/session.ts'
 import type { PreviewSnapshot } from '../../../../preview/Types/session.types.ts'
+import { useLatest } from '../../../Hooks/useLatest.ts'
 import { sameDocument } from '../../../same-document.ts'
 import type {
     PdfLivePreviewProps,
@@ -19,13 +20,9 @@ export function useLivePreview<Input>({
 }: PdfLivePreviewProps<Input>) {
     const [current, setCurrent] = useState(() => input)
     const [snapshot, setSnapshot] = useState<PreviewSnapshot>()
-    const latest = useRef({ render, assetBaseUrl, onElementClick })
+    const latest = useLatest({ render, assetBaseUrl, onElementClick })
     const handleError = useViewerErrors(onError)
     if (!sameDocument(current, input)) setCurrent(() => input)
-
-    useLayoutEffect(() => {
-        latest.current = { render, assetBaseUrl, onElementClick }
-    }, [render, assetBaseUrl, onElementClick])
 
     const [session] = useState(
         () =>

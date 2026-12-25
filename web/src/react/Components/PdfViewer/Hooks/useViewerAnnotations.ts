@@ -1,11 +1,4 @@
-import {
-    useCallback,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
-    type RefObject,
-} from 'react'
+import { useCallback, useMemo, useRef, useState, type RefObject } from 'react'
 import type {
     PdfAnnotation,
     PdfViewerDocument,
@@ -14,6 +7,7 @@ import {
     prepareWriter,
     type InternalViewerDocument,
 } from '../../../../viewer/document.ts'
+import { useLatest } from '../../../Hooks/useLatest.ts'
 import type {
     ViewerAnnotationTools,
     ViewerPageNavigation,
@@ -102,24 +96,24 @@ export function useViewerAnnotations(
         setMarks(emptyAnnotations)
     }
     const items = current.session === session ? current.items : emptyAnnotations
-    const latest = useRef({ ...options, items })
-    useLayoutEffect(() => {
-        latest.current = { ...options, items }
-    })
+    const latest = useLatest({ ...options, items })
     const nextId = useRef(0)
     const announce = useCallback(
         (next: ViewerMessage) => setMessage(() => next),
         [],
     )
 
-    const change = useCallback((next: readonly ViewerAnnotation[]) => {
-        const { session: owner, onAnnotationsChange } = latest.current
-        latest.current.items = next
-        setCurrent({ session: owner, items: next })
-        onAnnotationsChange?.(
-            Object.freeze(next.map(({ annotation }) => annotation)),
-        )
-    }, [])
+    const change = useCallback(
+        (next: readonly ViewerAnnotation[]) => {
+            const { session: owner, onAnnotationsChange } = latest.current
+            latest.current.items = next
+            setCurrent({ session: owner, items: next })
+            onAnnotationsChange?.(
+                Object.freeze(next.map(({ annotation }) => annotation)),
+            )
+        },
+        [latest],
+    )
 
     const add = useCallback(
         (annotations: readonly PdfAnnotation[]) => {
@@ -132,7 +126,7 @@ export function useViewerAnnotations(
             change(sortAnnotations([...latest.current.items, ...added]))
             return added
         },
-        [change],
+        [change, latest],
     )
 
     const addComment = useCallback(
@@ -151,28 +145,31 @@ export function useViewerAnnotations(
             setFocused({ id: added!.id })
             openList()
         },
-        [add, announce],
+        [add, announce, latest],
     )
 
-    const readMarks = useCallback(async (usesMatch: boolean) => {
-        const {
-            session: owner,
-            pdf,
-            tools,
-            viewer,
-            rotation,
-            activeMatch,
-        } = latest.current
-        if (!pdf || !tools) return []
-        const marks = await tools.readMarks({
-            pdf,
-            viewer: viewer.current,
-            rotation,
-            match: usesMatch ? activeMatch : undefined,
-        })
-        // Another document can open in the meantime.
-        return latest.current.session === owner ? marks : []
-    }, [])
+    const readMarks = useCallback(
+        async (usesMatch: boolean) => {
+            const {
+                session: owner,
+                pdf,
+                tools,
+                viewer,
+                rotation,
+                activeMatch,
+            } = latest.current
+            if (!pdf || !tools) return []
+            const marks = await tools.readMarks({
+                pdf,
+                viewer: viewer.current,
+                rotation,
+                match: usesMatch ? activeMatch : undefined,
+            })
+            // Another document can open in the meantime.
+            return latest.current.session === owner ? marks : []
+        },
+        [latest],
+    )
 
     const highlight = useCallback(async () => {
         try {
@@ -199,7 +196,7 @@ export function useViewerAnnotations(
         } catch (error) {
             latest.current.onError(error)
         }
-    }, [add, announce, readMarks])
+    }, [add, announce, latest, readMarks])
 
     const comment = useCallback(
         async (canPlace: boolean) => {
@@ -232,7 +229,7 @@ export function useViewerAnnotations(
                 latest.current.onError(error)
             }
         },
-        [addComment, announce, readMarks],
+        [addComment, announce, latest, readMarks],
     )
 
     const handler = useMemo(() => {
@@ -299,7 +296,7 @@ export function useViewerAnnotations(
             },
             handleMarks: setMarks,
         }
-    }, [addComment, announce, change, comment, highlight])
+    }, [addComment, announce, change, comment, highlight, latest])
 
     const byPage = useMemo(() => {
         const pages = new Map<number, ViewerAnnotation[]>()

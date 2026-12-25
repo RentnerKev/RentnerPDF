@@ -1,13 +1,13 @@
 import {
     useCallback,
     useEffect,
-    useLayoutEffect,
     useMemo,
     useRef,
     useState,
     type RefObject,
 } from 'react'
 import type { PdfViewerDocument } from '../../../../viewer/core.ts'
+import { useLatest } from '../../../Hooks/useLatest.ts'
 import type {
     PdfViewerProps,
     ViewerPageNavigation,
@@ -93,10 +93,7 @@ export function useViewerSearch(
     const searched = useRef<object>(undefined)
     const reached = useRef<{ request: object; index: number }>(undefined)
 
-    const live = useRef({ query, isOpen, searchQuery, onSearchQueryChange })
-    useLayoutEffect(() => {
-        live.current = { query, isOpen, searchQuery, onSearchQueryChange }
-    }, [query, isOpen, searchQuery, onSearchQueryChange])
+    const live = useLatest({ query, isOpen, searchQuery, onSearchQueryChange })
     const wantsFocus = useRef(false)
 
     const focus = useCallback(() => {
@@ -113,21 +110,24 @@ export function useViewerSearch(
             latest.onSearchQueryChange?.(latest.query)
         wantsFocus.current = true
         focus()
-    }, [focus])
+    }, [focus, live])
     const close = useCallback(() => {
         const latest = live.current
         setOpen(false)
         wantsFocus.current = false
         if (latest.isOpen && latest.query !== '')
             latest.onSearchQueryChange?.('')
-    }, [])
-    const setQuery = useCallback((next: string) => {
-        const latest = live.current
-        // The bar stays open when its field becomes empty.
-        setOpen(true)
-        if (latest.searchQuery === undefined) setOwnQuery(next)
-        if (next !== latest.query) latest.onSearchQueryChange?.(next)
-    }, [])
+    }, [live])
+    const setQuery = useCallback(
+        (next: string) => {
+            const latest = live.current
+            // The bar stays open when its field becomes empty.
+            setOpen(true)
+            if (latest.searchQuery === undefined) setOwnQuery(next)
+            if (next !== latest.query) latest.onSearchQueryChange?.(next)
+        },
+        [live],
+    )
 
     useEffect(() => {
         // The matches of the last revision stay until the new ones are known.
