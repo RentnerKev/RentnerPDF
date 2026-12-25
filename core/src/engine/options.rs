@@ -7,7 +7,7 @@ use crate::limits::Limits;
 use crate::style::ThemeOptions;
 use crate::text::{DEFAULT_MAX_RUNS, FontFallbackRule};
 
-/// Options for [`Engine::new`].
+/// Options for [`Engine::new`](crate::Engine::new).
 #[derive(Debug, Clone, Default)]
 pub struct EngineOptions {
     /// TrueType or OpenType font files. The first one's family is the default
@@ -30,7 +30,7 @@ pub struct EngineOptions {
     pub strict: bool,
     pub cache: CacheOptions,
     /// The app theme on top of the built-in Tailwind theme (D-22). Problems
-    /// in it never fail [`Engine::new`]; they are [`Engine::theme_warnings`].
+    /// in it never fail [`Engine::new`](crate::Engine::new); they are [`Engine::theme_warnings`](crate::Engine::theme_warnings).
     pub theme: ThemeOptions,
     /// Threads of a native engine; WebAssembly renders on the calling
     /// thread.
@@ -38,7 +38,7 @@ pub struct EngineOptions {
 }
 
 /// How many threads a native engine uses: at most this many renders run at
-/// the same time on [`Engine::spawn`], and each render hands independent
+/// the same time on [`Engine::spawn`](crate::Engine::spawn), and each render hands independent
 /// work (shaping the paragraphs of a document) to a pool of this size. The
 /// output is the same for every thread count.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -88,7 +88,7 @@ impl Default for CacheOptions {
     }
 }
 
-/// What [`Engine::stats`] reports.
+/// What [`Engine::stats`](crate::Engine::stats) reports.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct EngineStats {
@@ -102,6 +102,6 @@ pub struct EngineStats {
     pub image_cache_bytes: usize,
     /// Renders running right now, on any thread.
     pub renders_active: usize,
-    /// Jobs of [`Engine::spawn`] waiting for a render thread.
+    /// Jobs of [`Engine::spawn`](crate::Engine::spawn) waiting for a render thread.
     pub renders_queued: usize,
 }

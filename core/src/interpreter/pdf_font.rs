@@ -21,7 +21,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 pub use cache::FontCache;
-pub(crate) use cache::{FontLoader, ProgramLoader, SharedProgramCache};
+#[cfg(feature = "viewer")]
+pub(crate) use cache::SharedProgramCache;
+pub(crate) use cache::{FontLoader, ProgramLoader};
 #[cfg(feature = "viewer")]
 pub(crate) use cmap::CMap as FormCMap;
 pub use cmap::{BfString, CMapName, WritingMode};

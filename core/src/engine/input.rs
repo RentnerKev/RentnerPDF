@@ -9,7 +9,7 @@ use crate::ir::DataChannel;
 use crate::progress::ProgressSink;
 use crate::warning::Warning;
 
-/// What [`Engine::render`] renders: UTF-8 IR JSON or the React path's
+/// What [`Engine::render`](crate::Engine::render) renders: UTF-8 IR JSON or the React path's
 /// [markup](crate::markup), and the asset buffers its nodes reference by
 /// index (image nodes' `asset`). Assets travel next to the document, never
 /// inside it (D-06).
@@ -100,7 +100,7 @@ impl<'a> RenderInput<'a> {
     }
 
     /// Cancels the render when `token` is cancelled: it stops at its next
-    /// page or paragraph with [`ErrorCode::Aborted`].
+    /// page or paragraph with [`ErrorCode::Aborted`](crate::ErrorCode::Aborted).
     #[must_use]
     pub fn with_cancel(mut self, token: CancelToken) -> Self {
         self.cancel = Some(token);
@@ -119,11 +119,11 @@ impl<'a> RenderInput<'a> {
     }
 
     /// Renders with `fonts`, a set the same engine returned from
-    /// [`Engine::fonts`] earlier, instead of the fonts the engine has when
+    /// [`Engine::fonts`](crate::Engine::fonts) earlier, instead of the fonts the engine has when
     /// the render starts. Bindings that queue renders for a thread take the
     /// set when the render is called, so a font registered meanwhile does
     /// not change the output. A set of another engine fails the render with
-    /// [`ErrorCode::InvalidDocument`].
+    /// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument).
     ///
     /// **Experimental:** exempt from SemVer in 1.x until promoted, like
     /// [`FontSet`].
@@ -186,7 +186,7 @@ impl<'a, T: AsRef<[u8]> + ?Sized> From<&'a T> for RenderInput<'a> {
     }
 }
 
-/// The result of [`Engine::render_detailed`].
+/// The result of [`Engine::render_detailed`](crate::Engine::render_detailed).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct RenderOutput {

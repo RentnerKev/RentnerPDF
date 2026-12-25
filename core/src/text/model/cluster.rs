@@ -139,7 +139,7 @@ impl Cluster {
         self.flags.contains(ClusterFlags::GAP_BEFORE)
     }
 
-    /// Byte range in [`Paragraph::text`].
+    /// Byte range in [`Paragraph::text`](super::Paragraph::text).
     #[must_use]
     pub fn text(&self) -> Range<usize> {
         match &self.indices {
@@ -149,7 +149,7 @@ impl Cluster {
         }
     }
 
-    /// Indices of the cluster's glyphs in [`Paragraph::glyphs`], paint order.
+    /// Indices of the cluster's glyphs in [`Paragraph::glyphs`](super::Paragraph::glyphs), paint order.
     #[must_use]
     pub fn glyphs(&self) -> Range<usize> {
         match &self.indices {
@@ -165,7 +165,7 @@ impl Cluster {
         self.advance
     }
 
-    /// Index of the cluster's run in [`Paragraph::runs`].
+    /// Index of the cluster's run in [`Paragraph::runs`](super::Paragraph::runs).
     #[must_use]
     pub fn run(&self) -> usize {
         match &self.indices {
