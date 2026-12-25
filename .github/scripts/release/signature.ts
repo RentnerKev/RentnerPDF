@@ -6,7 +6,7 @@ import { api, command, isMain, isRecord, requiredEnv } from '../lib/runtime.ts'
 import { verifyReleaseArtifacts } from './artifacts.ts'
 import { validRelease, verifyNpmRelease } from './identity.ts'
 import { readPublicProvenance } from './registry.ts'
-import { isReleaseMetadata } from './releaseValidation.ts'
+import { isReleaseMetadata } from './release-validation.ts'
 import type { ReleaseArtifact } from './Types/registry.types.ts'
 import type { VerifiedSourceRelease } from './Types/release.types.ts'
 

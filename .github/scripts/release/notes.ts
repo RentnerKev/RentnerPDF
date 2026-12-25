@@ -21,7 +21,7 @@ import {
     positiveInteger,
     requiredEnv,
 } from '../lib/runtime.ts'
-import { isPackageIdentity } from './releaseValidation.ts'
+import { isPackageIdentity } from './release-validation.ts'
 
 const sha = /^[a-f0-9]{40}$/
 const banner = '.github/assets/release-banners/new-release-banner.png'

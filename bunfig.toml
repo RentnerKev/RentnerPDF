@@ -117,6 +117,7 @@ perf = "warn"
 # act() overload as void; both return a thenable that the tests must await.
 files = [
     "web/src/tests/**",
+    "web/playground/src/tests/**",
     ".github/tests/**",
     "tests/e2e/tests/**",
     "scripts/tests/**",

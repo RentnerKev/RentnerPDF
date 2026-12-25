@@ -1,8 +1,13 @@
 import { expect, test } from 'bun:test'
-import { verifyNpmRelease } from '../../scripts/release/identity.ts'
+import {
+    stableVersion,
+    validRelease,
+    verifyNpmRelease,
+} from '../../scripts/release/identity.ts'
 import { checkedPackedArtifact } from '../../scripts/release/packages.ts'
 import type {
     ReleaseCheckoutOperations,
+    ReleaseMetadata,
     SelectedRelease,
 } from '../../scripts/release/Types/release.types.ts'
 
@@ -141,4 +146,29 @@ test('checks packed name/version as well as archive inventory before publication
         expect(() => checkedPackedArtifact([changed], expected)).toThrow()
     expect(() => checkedPackedArtifact([], expected)).toThrow()
     expect(() => checkedPackedArtifact([pack, pack], expected)).toThrow()
+})
+
+test('requires exact stable tag syntax and published stable channel identity', () => {
+    const release: ReleaseMetadata = {
+        id: 12,
+        tag_name: 'v2.0.7',
+        draft: false,
+        prerelease: false,
+        published_at: '2026-10-07T10:00:00Z',
+    }
+    expect(stableVersion('v2.0.7')).toBe('2.0.7')
+    for (const invalid of [
+        'v02.0.7',
+        '2.0.7',
+        'v2.0.7-beta.1',
+        'v2.0.7\n',
+        'v2.0.7;echo nope',
+    ])
+        expect(() => stableVersion(invalid)).toThrow()
+    expect(validRelease(release, 'v2.0.7')).toBe(true)
+    expect(validRelease({ ...release, draft: true }, 'v2.0.7')).toBe(false)
+    expect(validRelease({ ...release, prerelease: true }, 'v2.0.7')).toBe(false)
+    expect(
+        validRelease({ ...release, published_at: 'invalid' }, 'v2.0.7'),
+    ).toBe(false)
 })

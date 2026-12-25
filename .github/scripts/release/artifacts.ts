@@ -15,7 +15,7 @@ import {
     viewerTargets,
     wasmTarget,
 } from '../../../scripts/engine-inputs.ts'
-import { readRegularDescriptor, readRegularFile } from '../lib/regularFile.ts'
+import { readRegularDescriptor, readRegularFile } from '../lib/regular-file.ts'
 import { command, isMain, isRecord, parseJson } from '../lib/runtime.ts'
 import { verifyEngineNotices } from './engine-notices.ts'
 import type { ReleaseArtifact } from './Types/registry.types.ts'

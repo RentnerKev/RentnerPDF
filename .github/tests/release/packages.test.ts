@@ -23,7 +23,7 @@ import {
     packedArtifacts,
     releasePackageManifest,
 } from '../../scripts/release/packages.ts'
-import { isNpmPackOutput } from '../../scripts/release/releaseValidation.ts'
+import { isNpmPackOutput } from '../../scripts/release/release-validation.ts'
 import { rootManifest as raw } from '../../../scripts/tests/support/root-manifest.ts'
 
 describe('native targets', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { isRecord } from '../../scripts/lib/runtime.ts'
-import { isWorkflowRunsPage } from '../../scripts/release/releaseValidation.ts'
+import { isWorkflowRunsPage } from '../../scripts/release/release-validation.ts'
 import {
     maximumReadFailures,
     missingRunGraceMilliseconds,

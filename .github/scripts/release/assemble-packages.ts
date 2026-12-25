@@ -35,7 +35,7 @@ import type {
     RootManifest,
 } from '../../../scripts/Types/package-targets.types.ts'
 import type { PackageIdentity } from './Types/release.types.ts'
-import { isNpmPackOutput } from './releaseValidation.ts'
+import { isNpmPackOutput } from './release-validation.ts'
 
 // Assembles the JavaScript/WASM and available platform packages into one index.
 // It never publishes: publication is a separate, maintainer-approved step.

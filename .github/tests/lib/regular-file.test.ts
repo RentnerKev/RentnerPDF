@@ -7,7 +7,7 @@ import { basename, join, resolve, sep } from 'node:path'
 import {
     readRegularDescriptor,
     readRegularFile,
-} from '../../scripts/lib/regularFile.ts'
+} from '../../scripts/lib/regular-file.ts'
 
 const directories: string[] = []
 const supportsNoFollow =

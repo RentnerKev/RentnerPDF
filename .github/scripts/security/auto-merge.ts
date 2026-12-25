@@ -12,7 +12,7 @@ import {
     isWorkflowContents,
     isWorkflowDefinition,
     isWorkflowRunEvent,
-} from './dependabotValidation.ts'
+} from './dependabot-validation.ts'
 import { eligibleDependabot } from './dependabot-provenance.ts'
 
 function verify(): AutoMergeIdentity | undefined {
