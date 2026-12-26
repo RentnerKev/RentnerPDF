@@ -117,7 +117,7 @@ impl Painter<'_, '_> {
         layer: Layer,
         skip: impl Fn(&InlinePiece<'_>) -> bool,
     ) {
-        let mut parts = Vec::new();
+        let mut shaped = Vec::new();
         for piece in pieces.iter().filter(|piece| !skip(piece)) {
             let style = &line.inline.styles[piece.part.style];
             if !style.visible {
@@ -130,15 +130,16 @@ impl Painter<'_, '_> {
                 clusters: piece.fragment.clusters.len(),
             };
             for decoration in lines.iter().filter(|line| line.is_in(layer)) {
-                parts.push((decoration, stretch));
+                if decoration.plain {
+                    self.mark(self.layout_mark());
+                    self.text_line(decoration, stretch, line.baseline);
+                } else {
+                    shaped.push((decoration, stretch));
+                }
             }
         }
-        if parts.is_empty() {
-            return;
-        }
-        self.mark(self.layout_mark());
-        let (plain, shaped): (Vec<_>, Vec<_>) = parts.into_iter().partition(|(line, _)| line.plain);
-        for (decoration, stretch) in plain.into_iter().chain(join(shaped)) {
+        for (decoration, stretch) in join(shaped) {
+            self.mark(self.layout_mark());
             self.text_line(decoration, stretch, line.baseline);
         }
     }

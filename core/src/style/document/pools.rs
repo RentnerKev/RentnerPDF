@@ -12,7 +12,7 @@ use crate::error::{Error, ErrorCode};
 use crate::ir::{OverflowWrap, WordBreak};
 use crate::style::computed::ComputedStyle;
 use crate::style::decl::Direction;
-use crate::style::text_decoration::DecorationKey;
+use crate::style::text_decoration::TextDecorations;
 use crate::text::{FontVariation, NumericVariants, TextWrapMode, Truncation, WhiteSpaceCollapse};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -116,7 +116,7 @@ struct TextKey {
     wrap: u8,
     numeric: NumericVariants,
     color: [u32; 4],
-    decorations: Vec<DecorationKey>,
+    decorations: TextDecorations,
     truncation: Truncation,
 }
 
@@ -160,7 +160,7 @@ impl TextKey {
             wrap: style.text_wrap_style as u8,
             numeric: style.numeric,
             color: color_key(style.color),
-            decorations: style.decorations.key(),
+            decorations: style.decorations.clone(),
             truncation: style.truncation,
         }
     }

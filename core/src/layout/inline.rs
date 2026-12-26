@@ -56,10 +56,16 @@ pub(super) struct InlineLink {
 const MAX_LINK_LABEL_CHARS: usize = 1024;
 
 impl InlineTagNode {
-    /// The tag of `span`, which reads `text`.
-    pub(super) fn span(span: &InlineRun, text: &str, parent: Option<u32>) -> Self {
+    /// The tag of `span`. `text` gives what it reads as, for the label of a
+    /// link.
+    pub(super) fn span(
+        span: &InlineRun,
+        text: impl FnOnce() -> String,
+        parent: Option<u32>,
+    ) -> Self {
         let link = span.href.as_deref().and_then(|href| {
             let target = link_target(href)?;
+            let text = text();
             let label = text.trim();
             let label = if label.is_empty() { href } else { label };
             let mut chars = label
