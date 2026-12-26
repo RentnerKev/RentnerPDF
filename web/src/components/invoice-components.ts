@@ -18,6 +18,7 @@ import type {
     InvoicePresentation,
     InvoiceTableProps,
     InvoiceTotalRow,
+    InvoiceTotalsProps,
 } from '../invoice/Types/presentation.types.ts'
 import { jsx } from '../jsx-runtime.ts'
 import { isRendering, useContext } from '../jsx/context.ts'
@@ -67,7 +68,7 @@ export function InvoiceLines(props: InvoiceTableProps): PdfElement {
 export type InvoiceTotals = ComputedInvoiceTotals
 
 /** Shows document totals and VAT breakdown from the computed invoice. @experimental */
-export function InvoiceTotals(props: InvoiceTableProps): PdfElement {
+export function InvoiceTotals(props: InvoiceTotalsProps): PdfElement {
     return jsx(
         Table<InvoiceTotalRow>,
         totalsTable(useInvoiceContext('InvoiceTotals'), props),

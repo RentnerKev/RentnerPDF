@@ -115,6 +115,16 @@ const result = await engine.renderDetailed(document)
 await writeFile('RE-2026-0042.pdf', result.pdf)
 ```
 
+## What the components show
+
+The components write their labels in German for a German `lang` of the document and in English for any other. Numbers, dates and the names of countries follow the language itself.
+
+- `<InvoiceLines>` names the unit of a quantity in the singular or plural: "1 Einheit" and "3 Stunden" above, "1 unit" and "3 hours" in English. It knows the common units, the same as the [viewer](../usage.md#invoice-data); any other code stays as it is, such as "3 XBX". The XML keeps the code.
+- `<InvoiceTotals>` leaves out a total that only repeats the row before it: the total excluding VAT without allowances, the total VAT with one VAT rate, and the total including VAT while it is the amount due. The invoice above has three rows: "Positionssumme", "USt. 19 %" and "Zahlbetrag". `<InvoiceTotals allRows />` shows every total.
+- `<InvoiceParty>` ends the address with the name of the country, such as "Österreich", only if the seller and the buyer are in different countries. `heading={false}` leaves out its first line, "Verkäufer" or "Käufer", for example in an address field.
+- `<InvoicePaymentTerms>` shows the IBAN in groups of four characters.
+- The cells of both tables have the class `px-1`, which keeps the columns apart. `cellClassName` replaces it, for example with `cellClassName="border-b border-gray-200 px-2 py-1"`.
+
 ## Output options
 
 Set `eInvoice={{ invoice, profile: 'EN 16931' }}` on the JSX or React `Document`. It sets PDF/A-3b by default and preserves an explicit `standard="pdf-a-3u"`. It embeds `factur-x.xml` with the `Alternative` relationship and writes the Factur-X XMP metadata. Supply a `creationDate` for PDF/A.
@@ -275,7 +285,7 @@ await writeFile('xrechnung.pdf', pdf)
 - The PDF is a view of the XML, not the invoice. The XML file stays the original invoice and has to be archived as it was received; the PDF does not replace it.
 - The first page says so and names the original file with the SHA-256 hash of its bytes, so a printout can be matched to the file. A string is hashed as UTF-8. The footer of each page names the file again.
 - The PDF embeds no XML and has no Factur-X, ZUGFeRD or XRechnung metadata: `getInvoiceFile()` returns `undefined` for it. It is not PDF/A.
-- It shows the data that the viewer's [invoice tab](../usage.md#invoice-data) shows. What the invoice components do not cover, such as references, delivery, the payee, the tax representative and the details of line items, appears in sections of labeled values. Codes keep their value beside the name, for example "Credit note (381)". Amounts, rates and dates are formatted in the language of the PDF; the original values stay in the XML.
+- It shows the data that the viewer's [invoice tab](../usage.md#invoice-data) shows. What the invoice components do not cover, such as references, delivery, the payee, the tax representative and the details of line items, appears in sections of labeled values. Codes keep their value beside the name, for example "Credit note (381)", "3 hours (HUR)" or "Germany (DE)". Unlike [the components](#what-the-components-show) on their own, it always shows every total and every country. Amounts, rates and dates are formatted in the language of the PDF; the original values stay in the XML.
 - It does not validate the invoice. `validateXmlInvoice()` checks the XML, as [received invoices](#uploaded-invoices) describe.
 - XML that the reader refuses rejects with `INVOICE_INVALID`. `details.status` is `'unsupported'` for other XML, such as ZUGFeRD 1.0 or Order-X, or `'unreadable'` with the `reason`, `message`, `line`, `column` and `encoding` of the reading. `options.limits` sets the reader's limits.
 - Node.js and Bun read and render with the native addon and the default engine of `render()`; `engine` renders with another one, such as one with your own fonts. A Cloudflare Worker bundles the reader but has no default engine: pass `engine` from `createEngine({ fonts, defaultFont: false })`, otherwise the call rejects with a `TypeError`. In a browser, pass `assetBaseUrl` for the reader and an `engine` from `createWorkerEngine()` or `createEngine({ backend: 'wasm', assetBaseUrl })`, as the [browser assets](../usage.md#browser-assets) describe. The function holds the code of the default engine, so the [Vite plugin](tanstack-start.md#configuration) accepts it in a client bundle only with `rentnerPdf({ client: 'allow' })`, like `render()`; otherwise render the view on the server. `PdfViewer` offers the same PDF, in English or for a [German viewer](../usage.md#language-of-the-viewer) in German, for an [invoice XML source](../usage.md#invoice-xml-files) with **Download PDF**, without `client: 'allow'`: its worker writes the PDF.

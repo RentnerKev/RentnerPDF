@@ -49,7 +49,7 @@ function groups(
 
 /**
  * The lines of an address: the postal code and city in the order of the
- * invoice components, then the subdivision and the country code.
+ * invoice components, then the subdivision and the country.
  */
 export function addressLines(
     address: XmlInvoiceAddress | undefined,
@@ -70,7 +70,7 @@ export function addressLines(
               )
             : (postalCode ?? city),
         text.plain(address?.subdivision),
-        countryCode,
+        text.country(address?.countryCode),
     ]
 }
 
@@ -159,7 +159,7 @@ function lineGroup(
                     ),
                 ),
             ),
-            field(labels.originCountry, text.plain(item?.originCountry)),
+            field(labels.originCountry, text.country(item?.originCountry)),
             field(
                 labels.attribute,
                 ...(item?.attributes ?? []).map((attribute) =>

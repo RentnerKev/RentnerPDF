@@ -378,7 +378,7 @@ test('shows a UBL credit note in tables and with the original values', async ({
         'Net amount',
     ])
     await expect(lines.getByRole('row').nth(1)).toHaveText(
-        '1▸ Network cable4 piece (H87)€25.00S 19%€100.00',
+        '1▸ Network cable4 pieces (H87)€25.00S 19%€100.00',
     )
     await expect(
         page.getByRole('table', { name: 'VAT breakdown' }).getByRole('row'),
@@ -857,7 +857,7 @@ test('shows many line items and opens their details with the keyboard', async ({
     const lines = page.getByRole('table', { name: 'Line items (500)' })
     await expect(lines.getByRole('row')).toHaveCount(501)
     await expect(lines.getByRole('row').last()).toHaveText(
-        '500▸ Item 5002 unit (C62)€1.50S 19%€3.00',
+        '500▸ Item 5002 units (C62)€1.50S 19%€3.00',
     )
     // Only the lines with more than their columns have details.
     await expect(lines.getByRole('button')).toHaveCount(10)

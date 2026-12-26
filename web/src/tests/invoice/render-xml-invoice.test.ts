@@ -251,6 +251,22 @@ describe('renderXmlInvoice', () => {
         },
     )
 
+    test('names units and countries beside their codes', async () => {
+        const invoice = await invoiceOf(
+            fixture('e-invoices/all-fields-credit-note.cii.xml'),
+        )
+        const english = await shownText(invoice, 'en')
+        const german = await shownText(invoice, 'de')
+        for (const text of ['2 units (C62)', '1 hour (HUR)', 'Germany (DE)'])
+            expect(english.split('\n')).toContain(text)
+        for (const text of [
+            '2 Einheiten (C62)',
+            '1 Stunde (HUR)',
+            'Deutschland (DE)',
+        ])
+            expect(german.split('\n')).toContain(text)
+    })
+
     test('puts many line items on several pages with the footer on each', async () => {
         const xml = utf8.encode(manyLinesInvoice(500))
         const invoice = await invoiceOf(xml)

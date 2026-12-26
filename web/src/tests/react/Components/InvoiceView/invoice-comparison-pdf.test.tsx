@@ -117,7 +117,12 @@ const allMatching = {
 }
 
 describe('the samples of the Standards workflow', () => {
-    for (const { name, document } of eInvoiceSamples())
+    for (const { name, document } of ['en', 'de'].flatMap((lang) =>
+        eInvoiceSamples(lang).map((sample) => ({
+            name: `${sample.name} in ${lang}`,
+            document: sample.document,
+        })),
+    ))
         test(`finds every value of ${name}`, async () => {
             const comparison = await comparePdf(await engine.render(document))
             const unmatched = comparison.fields.filter(

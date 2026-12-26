@@ -1,5 +1,6 @@
 // The texts of the viewer. Each comment holds the English text, with the
 // values of a function in braces; a test keeps it in step with the code.
+import type { UnitName } from '../../../../invoice/Types/unit-name.types.ts'
 import type { XmlInvoiceUnchecked } from '../../../../invoice/Types/xml-invoice-validation.types.ts'
 
 /** Names by the code that an invoice has for them. */
@@ -10,11 +11,7 @@ export type PdfViewerCodeNames = Readonly<Record<string, string>>
  * of the language as `Intl.PluralRules` tells them apart. `other` stands in
  * for a form that has none.
  */
-export type PdfViewerUnitName =
-    | string
-    | (Readonly<
-          Partial<Record<'zero' | 'one' | 'two' | 'few' | 'many', string>>
-      > & { readonly other: string })
+export type PdfViewerUnitName = UnitName
 
 /** The pages, the toolbar, the search and the sidebar. */
 interface ViewerShellTexts {

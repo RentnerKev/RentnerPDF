@@ -73,6 +73,7 @@ function createNumberFormats(locale: string, currency: string) {
 const numbers = new Map<string, ReturnType<typeof createNumberFormats>>()
 const percentPatterns = new Map<string, Intl.NumberFormatPart[]>()
 const dates = new Map<string, Intl.DateTimeFormat>()
+const displayNames = new Map<string, Intl.DisplayNames>()
 
 /** Locale-aware invoice display that preserves every input digit. */
 export function invoiceNumberFormats(locale: string, currency: string) {
@@ -98,6 +99,40 @@ export function invoiceRateFormat(
                 type === 'integer' ? decimal(rate) : value,
             )
             .join('')
+}
+
+const ibanPattern = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/
+
+export function isIban(account: string): boolean {
+    return ibanPattern.test(account)
+}
+
+/** An account identifier, an IBAN in groups of four characters. */
+export function formatAccount(account: string): string {
+    return isIban(account) ? account.replace(/(.{4})(?=.)/g, '$1 ') : account
+}
+
+/**
+ * The name of a country (ISO 3166-1 alpha-2) or currency (ISO 4217) that the
+ * runtime knows in a language, or undefined.
+ */
+export function displayName(
+    locale: string,
+    type: 'region' | 'currency',
+    code: string,
+): string | undefined {
+    if (!(type === 'region' ? /^[A-Z]{2}$/ : /^[A-Z]{3}$/).test(code))
+        return undefined
+    try {
+        return cachedFormat(
+            displayNames,
+            `${type} ${locale}`,
+            () => new Intl.DisplayNames(locale, { type, fallback: 'none' }),
+        ).of(code)
+    } catch {
+        // Engines without the names of this type.
+        return undefined
+    }
 }
 
 /** Date-only invoice fields must keep their calendar day in every time zone. */

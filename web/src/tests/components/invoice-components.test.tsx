@@ -17,7 +17,12 @@ import {
     renderToIrSync,
 } from '../../index.ts'
 import { encodeDocument } from '../../engine/encode.ts'
-import { partyLines } from '../../invoice/presentation.ts'
+import {
+    lineTable,
+    partyLines,
+    paymentLines,
+    totalsTable,
+} from '../../invoice/presentation.ts'
 import type { Document as WireDocument } from '../../ir/ir.generated.ts'
 import type { PdfNode } from '../../jsx/Types/element.types.ts'
 import * as React from '../../react.ts'
@@ -227,7 +232,8 @@ describe('electronic invoice components', () => {
         expect(ownCells).toContain('9.007.199.254.740.993,01\u00a0€')
         expect(ownCells).toContain('9.007.199.254.740.993,04\u00a0€')
         expect(ownCells).toContain('1,234567890123\u00a0€')
-        expect(ownCells).toContain('0,025 HUR')
+        expect(ownCells).toContain('1 Einheit')
+        expect(ownCells).toContain('0,025 Stunden')
         const [lines, totals] =
             own.pages[0]?.children?.filter((node) => node.t === 'table') ?? []
         expect(lines?.data).toMatchObject([
@@ -252,7 +258,7 @@ describe('electronic invoice components', () => {
             'Käufer',
             'Example Buyer',
             'Käuferreferenz: BUYER-42',
-            'IBAN: DE02120300000000202051',
+            'IBAN: DE02 1203 0000 0000 2020 51',
             'Verwendungszweck: PAY-42',
             'Fällig am: 19.12.2026',
             'Thank you.',
@@ -434,6 +440,237 @@ describe('electronic invoice components', () => {
     })
 })
 
+const standardVat = { category: 'S', rate: '19' } as const
+
+/** An invoice of these lines, 10.00 each. */
+function invoiceOf(
+    lines: readonly Pick<
+        InvoiceInput['lines'][number],
+        'quantity' | 'unitCode' | 'tax'
+    >[],
+    further: Partial<InvoiceInput> = {},
+) {
+    return createInvoice({
+        ...input,
+        lines: lines.map((line) => ({
+            name: 'Service',
+            unitPrice: '10.00',
+            ...line,
+        })),
+        ...further,
+    })
+}
+
+/** The quantity column of `InvoiceLines`. */
+function quantities(locale: string, ...units: (readonly [string, string])[]) {
+    const invoice = invoiceOf(
+        units.map(([quantity, unitCode]) => ({
+            quantity,
+            unitCode,
+            tax: standardVat,
+        })),
+    )
+    return lineTable({ invoice, locale }, {}).data.map(
+        ({ quantity }) => quantity,
+    )
+}
+
+describe('units of the invoice lines', () => {
+    test('have their name in the language of the document', () => {
+        const units = [
+            ['1', 'HUR'],
+            ['3', 'HUR'],
+            ['1.5', 'HUR'],
+            ['1', 'C62'],
+            ['2', 'H87'],
+        ] as const
+        expect(quantities('en', ...units)).toEqual([
+            '1 hour',
+            '3 hours',
+            '1.5 hours',
+            '1 unit',
+            '2 pieces',
+        ])
+        expect(quantities('de-DE', ...units)).toEqual([
+            '1 Stunde',
+            '3 Stunden',
+            '1,5 Stunden',
+            '1 Einheit',
+            '2 Stück',
+        ])
+    })
+
+    test('are English with English plural forms in other languages', () => {
+        // French has the singular for 1.5, and Japanese has no plural.
+        expect(quantities('fr', ['1.5', 'HUR'])).toEqual(['1,5 hours'])
+        expect(quantities('ja', ['1', 'DAY'], ['2', 'DAY'])).toEqual([
+            '1 day',
+            '2 days',
+        ])
+    })
+
+    test('stay a code without a name', () => {
+        for (const locale of ['en', 'de'])
+            expect(quantities(locale, ['3', 'XBX'])).toEqual(['3 XBX'])
+    })
+})
+
+describe('invoice totals', () => {
+    const line = { quantity: '10', unitCode: 'HUR', tax: standardVat }
+    const allowances = [{ amount: '5.00', tax: standardVat }]
+    const reducedLine = {
+        ...line,
+        quantity: '1',
+        tax: { category: 'S', rate: '7' },
+    } as const
+
+    test('leave out a total that repeats the row before it', () => {
+        function rows(invoice: ReturnType<typeof invoiceOf>, allRows = false) {
+            return totalsTable({ invoice, locale: 'en' }, { allRows }).data.map(
+                ({ label, amount }) => `${label} ${amount}`,
+            )
+        }
+        const single = invoiceOf([line])
+        expect(rows(single)).toEqual([
+            'Line subtotal €100.00',
+            'VAT 19% €19.00',
+            'Amount due €119.00',
+        ])
+        expect(rows(single, true)).toEqual([
+            'Line subtotal €100.00',
+            'Total excluding VAT €100.00',
+            'VAT 19% €19.00',
+            'Total VAT €19.00',
+            'Total including VAT €119.00',
+            'Amount due €119.00',
+        ])
+        expect(rows(invoiceOf([line], { allowances }))).toEqual([
+            'Line subtotal €100.00',
+            'Allowances €5.00',
+            'Total excluding VAT €95.00',
+            'VAT 19% €18.05',
+            'Amount due €113.05',
+        ])
+        expect(rows(invoiceOf([line, reducedLine]))).toEqual([
+            'Line subtotal €110.00',
+            'VAT 19% €19.00',
+            'VAT 7% €0.70',
+            'Total VAT €19.70',
+            'Amount due €129.70',
+        ])
+        expect(
+            rows(invoiceOf([line, reducedLine], { allowances }), true),
+        ).toEqual([
+            'Line subtotal €110.00',
+            'Allowances €5.00',
+            'Total excluding VAT €105.00',
+            'VAT 19% €18.05',
+            'VAT 7% €0.70',
+            'Total VAT €18.75',
+            'Total including VAT €123.75',
+            'Amount due €123.75',
+        ])
+    })
+
+    test('keep the total with VAT where the amount due differs', () => {
+        const invoice = invoiceOf([line])
+        const prepaid = {
+            ...invoice,
+            totals: { ...invoice.totals, payableAmount: '19.00' },
+        }
+        expect(
+            totalsTable({ invoice: prepaid, locale: 'en' }, {}).data.slice(-2),
+        ).toEqual([
+            { label: 'Total including VAT', amount: '€119.00' },
+            { label: 'Amount due', amount: '€19.00' },
+        ])
+    })
+})
+
+test('the tables keep their columns apart until they get their own classes', () => {
+    const presentation = { invoice: createInvoice(input), locale: 'en' }
+    for (const table of [lineTable, totalsTable]) {
+        expect(table(presentation, {}).cellClassName).toBe('px-1')
+        expect(
+            table(presentation, { cellClassName: 'border-b' }).cellClassName,
+        ).toBe('border-b')
+        expect(table(presentation, { cellClassName: '' }).cellClassName).toBe(
+            '',
+        )
+    }
+})
+
+test('the payment terms show an IBAN in groups of four characters', () => {
+    const presentation = { invoice: createInvoice(input), locale: 'en' }
+    expect(paymentLines(presentation)).toContain(
+        'IBAN: DE02 1203 0000 0000 2020 51',
+    )
+})
+
+test('own JSX and React take the options of the invoice components', async () => {
+    const eInvoice = {
+        invoice: invoiceOf([
+            { quantity: '3', unitCode: 'HUR', tax: standardVat },
+        ]),
+        profile: 'EN 16931',
+    } as const
+    const own = encodeDocument(
+        renderToIrSync(
+            <Document creationDate={creationDate} eInvoice={eInvoice}>
+                <Page>
+                    <InvoiceParty party="seller" heading={false} />
+                    <InvoiceTotals allRows cellClassName="py-1" />
+                </Page>
+            </Document>,
+        ),
+    )
+    const viaReact = await renderToMarkup(
+        react(
+            React.Document,
+            { creationDate, eInvoice },
+            react(
+                React.Page,
+                {},
+                react(React.InvoiceParty, { party: 'seller', heading: false }),
+                react(React.InvoiceTotals, {
+                    allRows: true,
+                    cellClassName: 'py-1',
+                }),
+            ),
+        ),
+    )
+    const ir = JSON.parse(utf8.decode(own.ir)) as WireDocument
+    const cells = utf8.decode(own.assets[ir.channel?.text ?? -1])
+    expect(cells).toContain('Total excluding VAT')
+    expect(cells).toContain('Total including VAT')
+    expect(utf8.decode(viaReact.assets[viaReact.channel?.text ?? -1])).toBe(
+        cells,
+    )
+    for (const document of [
+        utf8.decode(own.ir),
+        utf8.decode(viaReact.markup),
+    ]) {
+        expect(document).toContain('Example Seller')
+        expect(document).not.toMatch(/[">]Seller["<]/)
+        expect(document).toContain('py-1')
+        expect(document).not.toContain('px-1')
+    }
+})
+
+/** The heading, name and address of a party with the buyer in a country. */
+function addressLines(
+    locale: string,
+    countryCode: string,
+    party: 'seller' | 'buyer' = 'buyer',
+) {
+    const address = { ...input.buyer.address, countryCode }
+    const invoice = createInvoice({
+        ...input,
+        buyer: { ...input.buyer, address },
+    })
+    return partyLines({ invoice, locale }, { party }).slice(0, 5)
+}
+
 /** The buyer's postal code and city line for an address and locale. */
 function cityLine(
     locale: string,
@@ -449,6 +686,39 @@ function cityLine(
 }
 
 describe('invoice party address', () => {
+    test('names the countries only when they differ', () => {
+        expect(addressLines('de-DE', 'DE')).toEqual([
+            'Käufer',
+            'Example Buyer',
+            'Example Street 2',
+            '20095 Hamburg',
+            'USt-IdNr.: DE987654321',
+        ])
+        expect(addressLines('de-DE', 'AT')).toEqual([
+            'Käufer',
+            'Example Buyer',
+            'Example Street 2',
+            '20095 Hamburg',
+            'Österreich',
+        ])
+        expect(addressLines('de-DE', 'AT', 'seller').at(-1)).toBe('Deutschland')
+        expect(addressLines('en', 'AT').at(-1)).toBe('Austria')
+        expect(addressLines('en', 'AT', 'seller').at(-1)).toBe('Germany')
+        // A code without a name stays as it is.
+        expect(addressLines('en', 'XX').at(-1)).toBe('XX')
+    })
+
+    test('leaves out the heading', () => {
+        const presentation = { invoice: createInvoice(input), locale: 'en' }
+        for (const party of ['seller', 'buyer'] as const) {
+            const [heading, ...lines] = partyLines(presentation, { party })
+            expect(heading).toBe(party === 'seller' ? 'Seller' : 'Buyer')
+            expect(partyLines(presentation, { party, heading: false })).toEqual(
+                lines,
+            )
+        }
+    })
+
     test('orders postal code and city by the address country', () => {
         const vienna = { city: 'Vienna', postalCode: '1010', countryCode: 'AT' }
         const paris = { city: 'Paris', postalCode: '75001', countryCode: 'FR' }

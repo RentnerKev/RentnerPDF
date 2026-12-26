@@ -24,6 +24,8 @@ export interface XmlInvoiceText {
         value: XmlInvoiceValue | undefined,
         names: Readonly<Record<string, string>>,
     ) => string | undefined
+    /** A country code with the name of the country beside it, or alone. */
+    readonly country: Format<XmlInvoiceValue>
     /** An identifier with its scheme and the version of a classification list. */
     readonly identifier: (
         value: XmlInvoiceIdentifier | undefined,
@@ -36,6 +38,7 @@ export interface XmlInvoiceText {
         description: XmlInvoiceValue | undefined,
         code: XmlInvoiceValue | undefined,
     ) => string | undefined
+    /** A quantity with the name of its unit and the code beside it. */
     readonly quantity: Format<XmlInvoiceQuantity>
     readonly price: (price: XmlInvoicePrice) => string | undefined
     readonly tax: Format<XmlInvoiceTax>

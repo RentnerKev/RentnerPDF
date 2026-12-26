@@ -125,7 +125,7 @@
                                 },
                                 {
                                     "t": "text",
-                                    "text": "DE"
+                                    "text": "Deutschland (DE)"
                                 },
                                 {
                                     "t": "text",
@@ -207,7 +207,7 @@
                                 },
                                 {
                                     "t": "text",
-                                    "text": "DE"
+                                    "text": "Deutschland (DE)"
                                 },
                                 {
                                     "t": "text",
@@ -815,7 +815,7 @@
                                 },
                                 {
                                     "t": "text",
-                                    "text": "DE"
+                                    "text": "Deutschland (DE)"
                                 }
                             ]
                         }
@@ -1213,7 +1213,7 @@
                                 },
                                 {
                                     "t": "text",
-                                    "text": "DE"
+                                    "text": "Deutschland (DE)"
                                 }
                             ]
                         }
@@ -1393,7 +1393,7 @@
                             "children": [
                                 {
                                     "t": "text",
-                                    "text": "DE"
+                                    "text": "Deutschland (DE)"
                                 }
                             ]
                         }

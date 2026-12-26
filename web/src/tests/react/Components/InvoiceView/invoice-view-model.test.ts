@@ -163,7 +163,7 @@ test('shows every section of a credit note with names and formats', async () => 
                 cells: [
                     '1',
                     'Network switch',
-                    '2 unit (C62)',
+                    '2 units (C62)',
                     '€100.00',
                     'S 19%',
                     '€195.00',
