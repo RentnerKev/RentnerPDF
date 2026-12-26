@@ -214,13 +214,16 @@ export interface Engine {
     /**
      * Renders like `render` and returns the PDF as a stream of chunks, for
      * example for `new Response(stream)`. The render starts at once; the
-     * stream errors with the render's error, and cancelling it cancels the
-     * render. The engine writes the whole document before the first chunk
-     * (the PDF writer buffers it); streaming pages while they are written is
-     * planned after 1.0.
+     * stream errors with the render's error, also when the engine is closed,
+     * and cancelling it cancels the render. Together the chunks are the
+     * bytes of `render`, and each has a buffer of its own.
      *
-     * @experimental Exempt from SemVer in 1.x until promoted: the chunks
-     * stay, but incremental output may change when they arrive.
+     * The size of the chunks and when they arrive may change in a minor
+     * release. Today the engine writes the whole document before the first
+     * chunk; later it may stream pages while it renders, so that an error
+     * can follow after some chunks. An HTTP response has sent its status by
+     * the time its body fails: use `render` to answer a failed render with
+     * an error status.
      */
     renderToStream(
         input: RenderInput,
@@ -291,12 +294,12 @@ export interface Engine {
         options?: MergePdfsOptions,
     ): Promise<PdfBytes>
     /**
-     * @experimental Reads the embedded XML of a Factur-X or ZUGFeRD invoice:
-     * its name and its original bytes, or undefined without one. A file
-     * with a standard name such as `factur-x.xml` or `xrechnung.xml` wins;
-     * without one, it is the first XML file that looks like such an
-     * invoice. The XML is not checked. The ZUGFeRD recipe describes it
-     * under "Uploaded invoices".
+     * Reads the embedded XML of a Factur-X or ZUGFeRD invoice: its name and
+     * its bytes, or undefined without one. A file with a standard name such
+     * as `factur-x.xml` or `xrechnung.xml` wins; without one, it is the
+     * first XML file that looks like such an invoice. Neither the name nor
+     * the XML is checked. The ZUGFeRD recipe describes it under "Uploaded
+     * invoices".
      *
      * ```ts
      * const file = await engine.getInvoiceFile(upload)

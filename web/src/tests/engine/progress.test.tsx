@@ -285,6 +285,24 @@ for (const backend of ['native', 'wasm'] as const) {
             await pdfEngine.close()
         })
 
+        test('a callback that throws fails only its document of a batch', async () => {
+            const pdfEngine = await engineOn(backend)
+            const thrown = new Error('the toast was dismissed')
+            const results = []
+            for await (const result of pdfEngine.renderMany(
+                [labelDocument('a'), labelDocument('b'), labelDocument('c')],
+                {
+                    onProgress: ({ index }) => {
+                        if (index === 1) throw thrown
+                    },
+                },
+            )) {
+                results.push(result.ok ? 'ok' : result.error)
+            }
+            expect(results).toEqual(['ok', thrown, 'ok'])
+            await pdfEngine.close()
+        })
+
         test('a callback that throws fails the render with its error', async () => {
             const pdfEngine = await engineOn(backend)
             const thrown = new Error('the toast was dismissed')

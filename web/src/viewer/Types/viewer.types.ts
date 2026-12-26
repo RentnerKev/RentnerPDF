@@ -40,7 +40,10 @@ export interface PdfOutlineItem {
 export interface PdfInvoiceFile {
     /** Its name in the PDF, for example `factur-x.xml`. */
     readonly name: string
-    /** The original bytes. Empty if the PDF has them in a damaged form. */
+    /**
+     * Its bytes as the PDF has them, not checked. Empty if the PDF is
+     * damaged there and they cannot be decoded.
+     */
     readonly xml: Blob
 }
 

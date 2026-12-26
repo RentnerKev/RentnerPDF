@@ -158,6 +158,35 @@ fn damaged_data_keeps_the_name_of_the_file() {
 }
 
 #[test]
+fn the_name_and_the_data_are_not_checked() {
+    let files = |name: &str, data: &[u8]| {
+        pdf_with(
+            &names("(a) 4 0 R"),
+            vec![file(name, 5), stream("/Filter /FlateDecode", data)],
+        )
+    };
+    let xml: Vec<u8> = (0..500)
+        .flat_map(|line| format!("<ram:LineTotalAmount>{}.00", line * 7919).into_bytes())
+        .collect();
+    let xml = [XML, &xml].concat();
+    let data = rentnerpdf::deflate::encode_zlib(&xml);
+    assert_invoice(
+        files("../../rechnung.xml", &data),
+        "../../rechnung.xml",
+        &xml,
+    );
+    // Data with other bytes in the middle can still be decoded, although its
+    // checksum is wrong. Data without its end cannot.
+    let mut changed = data.clone();
+    let middle = data.len() / 2;
+    changed[middle..middle + 8].fill(0xFF);
+    let found = search(files("factur-x.xml", &changed)).expect("a readable PDF");
+    let found = found.expect("an invoice").xml;
+    assert!(!found.is_empty() && found != xml);
+    assert_invoice(files("factur-x.xml", &data[..middle]), "factur-x.xml", b"");
+}
+
+#[test]
 fn refuses_files_it_cannot_read() {
     let engine = engine();
     let unsupported = ErrorCode::UnsupportedPdf;
