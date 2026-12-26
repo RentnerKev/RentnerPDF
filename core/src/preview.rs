@@ -19,6 +19,7 @@ mod page;
 #[cfg(feature = "viewer")]
 mod raster;
 mod request;
+mod shadow;
 mod sink;
 #[cfg(test)]
 mod tests;

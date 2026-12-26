@@ -667,6 +667,10 @@ fn pdf_a_1_refuses_transparency() {
         "bg-red-500 opacity-0",
         "bg-linear-to-r from-red-500 to-transparent",
         "bg-conic from-red-500 to-red-500/50",
+        "bg-red-500 shadow-md",
+        "bg-red-500 shadow-[0_2px_8px_black]",
+        "bg-red-500 inset-shadow-xs",
+        "bg-red-500 ring-2 ring-red-500/50",
     ] {
         let error = error(with("pdf-a-1b", class));
         assert_eq!(error.code(), ErrorCode::StandardViolation, "{error}");
@@ -679,6 +683,9 @@ fn pdf_a_1_refuses_transparency() {
         "bg-linear-to-r from-red-500 to-blue-500",
         "bg-radial from-red-500 to-blue-500",
         "bg-conic from-red-500 to-blue-500",
+        "bg-red-500 shadow-none",
+        "bg-red-500 shadow-[4px_4px_black]",
+        "bg-red-500 ring-2 inset-ring ring-offset-2 ring-blue-500",
     ] {
         with("pdf-a-1b", class).expect(class);
     }

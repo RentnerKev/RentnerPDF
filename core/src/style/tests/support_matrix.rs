@@ -106,6 +106,11 @@ fn describe(emit: Emit) -> &'static str {
         Emit::Grow | Emit::Shrink => "bare (1) or non-negative number",
         Emit::Order => "integer",
         Emit::Opacity => "0–100, arbitrary fraction or percent",
+        Emit::Shadow(_) => {
+            "bare, `--shadow-*` or `--inset-shadow-*` sizes, `none`, arbitrary shadows, colors; `/opacity`"
+        }
+        Emit::Ring(_) => "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
+        Emit::RingOffset => "integer px widths, arbitrary widths, colors with `/opacity`",
         Emit::Rotate => "whole degrees, `--rotate-*`, arbitrary angles",
         Emit::Scale(_) => "whole percentages, `--scale-*`, arbitrary factors and percentages",
         Emit::Skew(_) => "whole degrees, `--skew-*`, arbitrary angles",
@@ -303,7 +308,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 19] = [
+const NOTES: [(&[&str], &str); 20] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
         "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A grid item fills its column and is as tall as its ratio; with `mx-auto` or `w-fit` it is as tall as the row and as wide as its ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
@@ -334,6 +339,16 @@ const NOTES: [(&[&str], &str); 19] = [
             "outline-offset-2",
         ],
         "Drawn around the border box, over the content and the boxes after it, without taking up space. Rounded corners grow with the offset; a negative offset moves the outline into the box. `overflow-hidden` of a box around it clips the outline. `outline-none` and `outline-hidden` remove it. The page itself has no outline.",
+    ),
+    (
+        &[
+            "shadow-md",
+            "inset-shadow-sm",
+            "ring-2",
+            "inset-ring",
+            "ring-offset-2",
+        ],
+        "Drawn around or inside of the box along its rounded corners, without taking up space. Shadows and rings add up as in Tailwind. A box split across pages has no shadow and no ring at the break, and the edge of the page cuts both off. Pages and inline text have none.",
     ),
     (
         &[

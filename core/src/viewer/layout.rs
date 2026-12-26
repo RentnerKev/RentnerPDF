@@ -3,6 +3,7 @@
 mod content;
 mod gradient;
 mod groups;
+mod shadow;
 mod svg;
 
 use std::borrow::Cow;
@@ -246,7 +247,8 @@ fn engine_error(error: crate::Error) -> Error {
 
 fn item_bytes(page: &DisplayPage) -> usize {
     use crate::display::{
-        FilledPath, GradientPath, ImageItem, LinkArea, PdfPageItem, Segment, Stop, StrokedPath,
+        FilledPath, GradientPath, ImageItem, LinkArea, PdfPageItem, Segment, ShadowItem, Stop,
+        StrokedPath,
     };
 
     let path_bytes = |path: &VectorPath| {
@@ -260,6 +262,7 @@ fn item_bytes(page: &DisplayPage) -> usize {
         DisplayItem::Gradient(item) => size_of::<GradientPath>()
             .saturating_add(path_bytes(&item.path))
             .saturating_add(item.gradient.stops.len().saturating_mul(size_of::<Stop>())),
+        DisplayItem::Shadow(item) => size_of::<ShadowItem>().saturating_add(path_bytes(&item.area)),
         DisplayItem::Stroke(item) => size_of::<StrokedPath>()
             .saturating_add(path_bytes(&item.path))
             .saturating_add(item.dash.as_ref().map_or(0, |(dashes, _)| {
@@ -326,6 +329,7 @@ impl Painter<'_> {
                     }
                 }
                 DisplayItem::Gradient(item) => self.gradient(item, transform)?,
+                DisplayItem::Shadow(item) => self.shadow(item, transform)?,
                 DisplayItem::Stroke(item) => {
                     if let Some(path) = crate::output::vector_path(&item.path) {
                         let (dashes, dash_offset) = match &item.dash {

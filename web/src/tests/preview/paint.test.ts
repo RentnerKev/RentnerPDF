@@ -12,6 +12,7 @@ import type {
     Matrix,
     Op,
     Picture,
+    Shadow,
     StrokeStyle,
 } from '../../preview/Types/draw-list.types.ts'
 import {
@@ -193,7 +194,6 @@ function path(...box: number[]): FakePath {
 function boxShape(...box: [number, number, number, number]) {
     return {
         path: path(...box),
-        isBox: true,
         source: new Uint8Array(),
         left: box[0],
         right: box[0] + box[2],
@@ -230,6 +230,28 @@ function paint(ops: readonly Op[], painter = new PagePainter()) {
     return { page, strip, calls: strip.calls.slice(1) }
 }
 
+function shadow(changes: Partial<Shadow> = {}): Shadow {
+    return {
+        op: 'shadow',
+        x: 0,
+        y: 0,
+        color: '#123',
+        deviation: 2,
+        rect: [-6, -6, 32, 22],
+        cast: path(0, 0, 20, 10),
+        key: 'a',
+        ...boxShape(-6, -6, 32, 22),
+        ...changes,
+    }
+}
+
+/** The layers of shadows, in the order in which they are painted. */
+function shadowLayers(...ops: Shadow[]): FakeCanvas[] {
+    return paint(ops)
+        .calls.filter(({ name }) => name === 'drawImage')
+        .map(({ args }) => args[0] as FakeCanvas)
+}
+
 describe('painting a page', () => {
     test('starts with white paper and copies the result to the page', () => {
         const { page, strip } = paint([
@@ -244,7 +266,7 @@ describe('painting a page', () => {
             {
                 name: 'fillRect',
                 args: [10, 20, 30, 40],
-                transform: [4, 0, 0, 4, 0, -0],
+                transform: [4, 0, 0, 4, 0, 0],
                 settings: { fillStyle: '#123' },
             },
         ])
@@ -270,6 +292,11 @@ describe('painting a page', () => {
             '#fff',
             'changed',
         ])
+        // At the place that everything has on the whole page.
+        expect(strip.calls).toMatchObject([
+            { args: [0, 158, 400, 44] },
+            { transform: [4, 0, 0, 4, 0, 0] },
+        ])
         // One more row on each side, because shapes can share a pixel.
         expect(copy!.args.slice(-4)).toEqual([0, 79, 200, 22])
 
@@ -287,7 +314,7 @@ describe('painting a page', () => {
         ])
         expect(calls.map(({ transform }) => transform)).toEqual([
             [4, 0, 0, 4, 20, 24],
-            [4, 0, 0, 4, 0, -0],
+            [4, 0, 0, 4, 0, 0],
         ])
     })
 
@@ -358,7 +385,7 @@ describe('painting a page', () => {
         expect([inner.width, inner.height]).toEqual([400, 10])
         expect(layer.calls[1]?.args.slice(1)).toEqual([0, 20])
         expect(inner.calls[0]?.transform).toEqual([4, 0, 0, 4, 0, -99])
-        expect(after?.transform).toEqual([4, 0, 0, 4, 0, -0])
+        expect(after?.transform).toEqual([4, 0, 0, 4, 0, 0])
     })
 
     test('an empty layer draws nothing visible', () => {
@@ -389,6 +416,61 @@ describe('painting a page', () => {
         expect(mask.calls).toMatchObject([
             { name: 'fill', settings: { fillStyle: '#fff' } },
         ])
+    })
+
+    test('a shadow is blurred on a layer that casts it from outside', () => {
+        const { calls } = paint([shadow({ x: 14, y: 24 })])
+        expect(calls.map(({ name }) => name)).toEqual([
+            'save',
+            'clip',
+            'drawImage',
+            'restore',
+        ])
+        expect(calls[1]).toMatchObject({
+            args: [{ calls: ['R-6 -6 32 22'] }, 'evenodd'],
+            transform: [4, 0, 0, 4, 56, 96],
+        })
+        const [image, ...place] = calls[2]?.args ?? []
+        expect(place).toEqual([-6, -6, 32, 22])
+        const layer = image as FakeCanvas
+        expect([layer.width, layer.height]).toEqual([128, 88])
+        const [cast] = layer.calls
+        // The box is left of the layer and its shadow is moved back.
+        expect(cast).toMatchObject({
+            name: 'fill',
+            args: [{ calls: ['R0 0 20 10'] }, 'evenodd'],
+            transform: [4, 0, 0, 4, -144, 24],
+            settings: {
+                shadowBlur: 16,
+                shadowColor: '#123',
+                shadowOffsetX: 168,
+            },
+        })
+    })
+
+    test('equal shadows are blurred once', () => {
+        const [first, second, other] = shadowLayers(
+            shadow(),
+            shadow({ x: 50, path: path(0, 0, 5, 5) }),
+            shadow({ key: 'b' }),
+        )
+        expect(second).toBe(first)
+        expect(first?.calls).toHaveLength(1)
+        expect(other).not.toBe(first)
+    })
+
+    test('a strong blur and a huge shadow have fewer pixels', () => {
+        const widths = [
+            [24, 100],
+            [1, 14_400],
+            [1, 100],
+        ].map(
+            ([deviation, side]) =>
+                shadowLayers(shadow({ deviation, rect: [0, 0, side!, 10] }))[0]
+                    ?.width,
+        )
+        // Half a pixel per point instead of four.
+        expect(widths).toEqual([50, 4096, 400])
     })
 
     test('a gradient fills in its own coordinates', () => {

@@ -59,7 +59,9 @@ pub(in crate::style::utilities) fn color(
 }
 
 /// Opacity modifier `/50`, `/[0.35]`, `/[35%]`, `/(--alpha)`.
-fn alpha_modifier(request: &Request<'_, '_>) -> Result<Option<f32>, UtilityError> {
+pub(in crate::style::utilities) fn alpha_modifier(
+    request: &Request<'_, '_>,
+) -> Result<Option<f32>, UtilityError> {
     let parse_fraction = |text: &str| -> Option<f32> {
         let dimension = parse_dimension(text)?;
         match dimension.unit {

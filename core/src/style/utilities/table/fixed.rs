@@ -7,6 +7,7 @@ use crate::style::decl::{
     ObjectPosition, Overflow, Position, Size, TextAlign, TextDecorationLine, TextOverflow,
     TextTransform, TextWrapStyle, VerticalAlign,
 };
+use crate::style::shadow::{ShadowDecl, ShadowSide};
 use crate::style::transform::TransformDecl;
 use crate::style::units::Length;
 use crate::text::{TextWrapMode, WhiteSpaceCollapse};
@@ -467,6 +468,22 @@ pub(crate) const STATIC: &[Static] = &[
         "object-bottom-right",
         &[Decl::ObjectPosition(ObjectPosition { x: 1.0, y: 1.0 })],
     ),
+    // Shadows.
+    utility(
+        "shadow-initial",
+        &[Decl::Shadow(ShadowDecl::ShadowColor(
+            ShadowSide::Outer,
+            None,
+        ))],
+    ),
+    utility(
+        "inset-shadow-initial",
+        &[Decl::Shadow(ShadowDecl::ShadowColor(
+            ShadowSide::Inset,
+            None,
+        ))],
+    ),
+    utility("ring-inset", &[Decl::Shadow(ShadowDecl::RingInset)]),
     // Transforms.
     utility("rotate-none", &[Decl::Transform(TransformDecl::RotateNone)]),
     utility("scale-none", &[Decl::Transform(TransformDecl::ScaleNone)]),

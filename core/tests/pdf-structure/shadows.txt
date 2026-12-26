@@ -1,0 +1,1263 @@
+shadows: 2 pages, PDF 1.7
+info
+  /Title "Shadows and rings"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -4
+        /Dest [page 1 /XYZ 28.346 566.934 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 28.346 545.934 0]
+            /Title "Sizes"
+          -
+            /Dest [page 1 /XYZ 28.346 454.434 0]
+            /Title "Colors, opacities and arbitrary shadows"
+          -
+            /Dest [page 1 /XYZ 28.346 362.934 0]
+            /Title "Rings"
+          -
+            /Dest [page 1 /XYZ 28.346 271.434 0]
+            /Title "Transforms, opacity, clips and content"
+        /Title "Shadows and rings"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Shadows and rings"
+          -
+            /Type /StructElem
+            /S /H2
+            /K [1]
+            /Pg page 1
+            /T "Sizes"
+          -
+            /Type /StructElem
+            /S /P
+            /K [2]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [3]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [4]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [5]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [6]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [7]
+            /Pg page 1
+          … 64 more items, FNV-1a f8ed2032f4f5f238
+          -
+            /Type /StructElem
+            /S /P
+            /K [23]
+            /Pg page 2
+          -
+            /Type /StructElem
+            /S /P
+            /K [24]
+            /Pg page 2
+        /Lang "en"
+    /ParentTree 4 entries
+    /ParentTreeNextKey 4
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+page 1
+  /Type /Page
+  /Annots [@3]
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /ExtGState
+      -
+        /Type /ExtGState
+        /CA 0.5
+        /ca 0.5
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-1 -1 362.336 149.836]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-9 370.336 -9 157.836 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 32
+                  data 4320 bytes, FNV-1a d723aeea299e6209
+            content
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-1 -1.75 43 27.25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-1.125 43.125 -1.125 28.125 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 22
+                  data 2420 bytes, FNV-1a 149d96d4ff7b3895
+            content
+        /ca 0.05
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-1 -1.75 43.52 15.25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-1.125 43.645 -1.125 16.125 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 22
+                  data 2420 bytes, FNV-1a 185bfffd60bae419
+            content
+        /ca 0.05
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-1 -2.5 43 26.5]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-4.5 46.5 -4.5 31.5 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 22
+                  data 2420 bytes, FNV-1a 1c80aad727ed4009
+            content
+        /ca 0.05
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-1 -2.5 43 26.5]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-4.5 46.5 -4.5 31.5 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 36
+                  data 6480 bytes, FNV-1a 343621cc6000bb8d
+            content
+        /ca 0.05
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-11.25 -11.25 44.25 29.25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-11.25 44.25 -11.25 29.25 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 22
+                  data 2090 bytes, FNV-1a ece156b8c217a359
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-11.25 -11.25 44.25 29.25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-11.25 44.25 -11.25 29.25 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 26
+                  data 2470 bytes, FNV-1a 1d3ce03e8dc4acbd
+            content
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-11.25 -11.25 59.25 44.25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-11.25 59.25 -11.25 44.25 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 33
+                  data 4290 bytes, FNV-1a 8274077017485025
+            content
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-16.875 -16.875 375.211 179.586]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-16.875 375.211 -16.875 179.586 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 26
+                  data 3120 bytes, FNV-1a 09e9b3ae53240a41
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask @4
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-16.875 -16.875 54.375 39.375]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-16.875 54.375 -16.875 39.375 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 23
+                  data 2070 bytes, FNV-1a 7bce3b5ffccd0f01
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask @4
+        /ca 0.5
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-16.875 -16.875 54.375 39.375]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-16.875 54.375 -16.875 39.375 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 23
+                  data 2070 bytes, FNV-1a eb9a78f6236a8009
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-2.25 -2.25 117.582 18.75]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-2.25 117.582 -2.25 18.75 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 32
+                  data 5120 bytes, FNV-1a e6da2153eec91b85
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-2.25 -2.25 42.75 27.75]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-2.25 42.75 -2.25 27.75 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 40
+                  data 8000 bytes, FNV-1a 56b67791fb94d285
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-2.25 -2.25 44.25 29.25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-2.25 44.25 -2.25 29.25 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 42
+                  data 8820 bytes, FNV-1a fc2d8d8ff49cb35d
+            content
+        /ca 0.05
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-27 -27 69 39]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-27 69 -27 39 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 19
+                  data 1330 bytes, FNV-1a e49e0f63a0588ae7
+            content
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-28.125 -28.125 62.625 47.625]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-28.125 62.625 -28.125 47.625 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 18
+                  data 1350 bytes, FNV-1a b467f60526f7fff1
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-28.125 -28.125 62.625 47.625]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-28.125 62.625 -28.125 47.625 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 18
+                  data 1350 bytes, FNV-1a e4d17c3c3652dce6
+            content
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-3.375 -3.375 120.207 21.375]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-3.375 120.207 -3.375 21.375 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 32
+                  data 5120 bytes, FNV-1a 5faae52f9415b73d
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-3.375 -3.375 45.375 30.375]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-3.375 45.375 -3.375 30.375 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 36
+                  data 6480 bytes, FNV-1a 2e889a8efcda3f21
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-4.5 -4.5 100.711 31.5]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-4.5 100.711 -4.5 31.5 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 26
+                  data 3380 bytes, FNV-1a 0d250e7d095a23dd
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask @5
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-4.5 -4.5 43.5 28.5]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-4.5 43.5 -4.5 28.5 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 30
+                  data 4500 bytes, FNV-1a 927089a9c7047999
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask @5
+        /ca 0.4
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-4.5 -4.5 52.117 19.5]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-4.5 52.117 -4.5 19.5 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 40
+                  data 5600 bytes, FNV-1a 8f69a6535a4daea9
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-5.5 -4 38.5 25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-6.75 45.75 -6.75 30.75 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 34
+                  data 4930 bytes, FNV-1a cdee03ae61ee3d8f
+            content
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-56.25 -56.25 80.25 65.25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-56.25 80.25 -56.25 65.25 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 14
+                  data 840 bytes, FNV-1a 8d284797e754ebc1
+            content
+        /ca 0.25
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-56.25 -56.25 98.25 98.25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-56.25 98.25 -56.25 98.25 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 15
+                  data 1125 bytes, FNV-1a e60be08cbed5b1cf
+            content
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-6.75 -6.75 104.461 35.25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-6.75 104.461 -6.75 35.25 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 26
+                  data 3380 bytes, FNV-1a 6b24d990be05ee89
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-6.75 -6.75 363.586 167.961]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-6.75 363.586 -6.75 167.961 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 32
+                  data 4320 bytes, FNV-1a 8a68d5b7745f2713
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask @6
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-6.75 -6.75 42.75 27.75]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-6.75 42.75 -6.75 27.75 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 26
+                  data 3380 bytes, FNV-1a 75b239db68e54565
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask @6
+        /ca 0.5
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-6.75 -6.75 42.75 27.75]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-6.75 42.75 -6.75 27.75 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 28
+                  data 3920 bytes, FNV-1a 16acb3e20389c141
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask @7
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-6.75 -6.75 47.25 32.25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-6.75 47.25 -6.75 32.25 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 28
+                  data 3920 bytes, FNV-1a 5d65945c5c51b2b9
+            content
+      -
+        /Type /ExtGState
+        /SMask @7
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask @7
+        /ca 0.4
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-6.75 -6.75 48.75 33.75]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-6.75 48.75 -6.75 33.75 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 22
+                  data 2420 bytes, FNV-1a 0b4f30ece54fc8eb
+            content
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-6.75 -6.75 55.867 23.25]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-6.75 55.867 -6.75 23.25 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 36
+                  data 4320 bytes, FNV-1a 051d4686db885415
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-9 -9 51 36]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-9 51 -9 36 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 28
+                  data 3640 bytes, FNV-1a 7ee163c8ca5d51ad
+            content
+        /ca 0.2
+      -
+        /Type /ExtGState
+        /ca 0.05
+      -
+        /Type /ExtGState
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /ca 0.2
+      -
+        /Type /ExtGState
+        /ca 0.4
+      -
+        /Type /ExtGState
+        /ca 0.6
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f7f653e2a489c
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 765]
+              /FontFile2 stream
+                data 3740 bytes, FNV-1a 906683a6e30cbf37
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [81 items, FNV-1a 49d6c5cd02af8569]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+    /Pattern
+      -
+        /Type /Pattern
+        /Matrix [42 0 0 -42 91.346 382.434]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.5 0.75]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [1 0.886 0.886]
+                /C1 [0.996 0.894 0.718]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.996 0.894 0.718]
+                /C1 [0.996 0.898 0.624]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.996 0.898 0.624]
+                /C1 [0.996 0.902 0.522]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @1
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 24
+        /Width 32
+        encoded data [DctDecode] 1121 bytes, FNV-1a f47367cc62854632
+  /StructParents 2
+  /Tabs /S
+  text
+    "Shadows and rings"
+    "Sizes"
+    "shadow-2xsshadow-xsshadow-smshadow-mdshadow-lgshadow-xl"
+    "shadow-2xlinset-"
+    "shadow-2xs"
+    "inset-"
+    "shadow-xs"
+    "inset-"
+    "shadow-sm"
+    "Colors, opacities and arbitrary shadows"
+    "sky/50shadow-"
+    "md/40"
+    "arbitrarytwoinsetno fill"
+    "sharpunevensharp insetlarge blur"
+    "Rings"
+    "ringbluerose/40inset-ring-2offsetring-inset"
+    "all of them"
+    "Transforms, opacity, clips and content"
+    "rotate-12skewedopacity-50"
+    "shadow-lg"
+    "A paragraph with a shadowA buttonConsulting120.00"
+    "Travel45.00"
+    "Line 1 of a box over a page break"
+    "Line 2 of a box over a page break"
+    "Line 3 of a box over a page break"
+    "Line 4 of a box over a page break"
+    "Line 5 of a box over a page break"
+    "Line 6 of a box over a page break"
+    "Line 7 of a box over a page break"
+    "Line 8 of a box over a page break"
+    "Line 9 of a box over a page break"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /ExtGState
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-1 -1 362.336 32]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-9 370.336 -9 40 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 32
+                  data 4320 bytes, FNV-1a d9e8a098e5b1a779
+            content
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-16.875 -16.875 375.211 61.75]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-16.875 375.211 -16.875 61.75 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 26
+                  data 3120 bytes, FNV-1a 6f9bc987ba9c20e5
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-2.25 -2.25 71.617 18.75]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-2.25 71.617 -2.25 18.75 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 46
+                  data 10580 bytes, FNV-1a 0a4e6f1ed037ab09
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-3.375 -3.375 74.242 21.375]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-3.375 74.242 -3.375 21.375 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 40
+                  data 7600 bytes, FNV-1a d9d84a6f674bc255
+            content
+        /ca 0.1
+      -
+        /Type /ExtGState
+        /SMask
+          /Type /Mask
+          /S /Luminosity
+          /G stream
+            /Type /XObject
+            /Subtype /Form
+            /BBox [-6.75 -6.75 363.586 50.125]
+            /Group
+              /Type /Group
+              /S /Transparency
+              /CS /DeviceGray
+            /Resources
+              /ProcSet [/PDF /Text /ImageC /ImageB]
+              /Shading
+                - stream
+                  /BitsPerComponent 8
+                  /BitsPerCoordinate 16
+                  /ColorSpace /DeviceGray
+                  /Decode [-6.75 363.586 -6.75 50.125 0 1]
+                  /ShadingType 5
+                  /VerticesPerRow 32
+                  data 4320 bytes, FNV-1a 2c1dc3e3dbbacdaf
+            content
+        /ca 0.1
+    /Font
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 3
+  text
+    "Line 10 of a box over a page break"
+    "Card 1Card 2Card 3Card 4"
+    "Card 5Card 6Card 7Card 8"
+    "Card 9Card 10Card 11Card 12"
+    "Card 13Card 14Card 15Card 16"
+    "Card 17Card 18Card 19Card 20"
+    "Card 21Card 22Card 23Card 24"

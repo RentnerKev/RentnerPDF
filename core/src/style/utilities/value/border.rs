@@ -8,7 +8,7 @@ use crate::style::decl::{Decl, Side};
 use crate::style::units::{Length, PT_PER_PX};
 
 /// `2` in `border-2`: a whole number of CSS pixels.
-pub(super) fn pixels(name: &str) -> Option<Length> {
+pub(in crate::style::utilities) fn pixels(name: &str) -> Option<Length> {
     let pixels = name.parse::<u16>().ok().filter(|_| is_bare_number(name))?;
     Some(Length::pt(f32::from(pixels) * PT_PER_PX))
 }

@@ -70,8 +70,19 @@ impl Bounds {
         }
     }
 
+    /// The smallest rectangle around both.
+    pub(super) fn union(self, other: Self) -> Self {
+        let (x, y) = (self.x.min(other.x), self.y.min(other.y));
+        Self {
+            x,
+            y,
+            width: (self.x + self.width).max(other.x + other.width) - x,
+            height: (self.y + self.height).max(other.y + other.height) - y,
+        }
+    }
+
     /// The rectangle `outsets` (top, right, bottom, left) around this one.
-    fn outset(self, [top, right, bottom, left]: [f32; 4]) -> Self {
+    pub(super) fn outset(self, [top, right, bottom, left]: [f32; 4]) -> Self {
         Self {
             x: self.x - left,
             y: self.y - top,
@@ -211,6 +222,49 @@ impl Radii {
             }
         }))
     }
+
+    /// The radii of the shadow that is `spread` larger than `bounds`, or
+    /// smaller if negative. Small radii grow less, so that a corner that is
+    /// almost square stays sharp (CSS Borders 4, "outset-adjusted border
+    /// radius").
+    pub(super) fn spread(self, bounds: Bounds, spread: f32) -> Self {
+        if spread <= 0.0 {
+            return self.inset([-spread; 4]);
+        }
+        let grow = |radius: f32, coverage: f32| {
+            if radius > spread || coverage > 1.0 {
+                return radius + spread;
+            }
+            // `powi` may differ between platforms in the last place.
+            let cube = |value: f32| value * value * value;
+            let missing = cube(1.0 - radius / spread) * (1.0 - cube(coverage));
+            radius + spread * (1.0 - missing)
+        };
+        let radii = self.0.map(|(x, y)| {
+            if x <= 0.0 {
+                return (0.0, 0.0);
+            }
+            let coverage = 2.0 * (x / bounds.width).min(y / bounds.height);
+            (grow(x, coverage), grow(y, coverage))
+        });
+        Self(radii).fit(bounds.width + 2.0 * spread, bounds.height + 2.0 * spread)
+    }
+}
+
+/// Everything in `around` that is outside of `bounds` with corners `radii`
+/// (nonzero rule).
+pub(super) fn outside(around: Bounds, bounds: Bounds, radii: &Radii) -> VectorPath {
+    let (right, bottom) = (around.x + around.width, around.y + around.height);
+    let mut segments = vec![
+        Segment::MoveTo(around.x, around.y),
+        Segment::LineTo(around.x, bottom),
+        Segment::LineTo(right, bottom),
+        Segment::LineTo(right, around.y),
+        Segment::Close,
+    ];
+    // The other way round.
+    rounded_rect(&mut segments, bounds, radii);
+    VectorPath { segments }
 }
 
 /// Appends `bounds` with corners `radii` as a closed subpath, clockwise

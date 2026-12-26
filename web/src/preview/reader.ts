@@ -142,7 +142,7 @@ export class ListReader {
         return this.#bytes.subarray(start, this.#offset)
     }
 
-    path(): Extent & { path: Path; isBox: boolean } {
+    path(): Extent & { path: Path } {
         const path = new browser.Path2D()
         const count = this.count()
         const low: [x: number, y: number] = [Infinity, Infinity]
@@ -155,25 +155,10 @@ export class ListReader {
             axis = axis === 0 ? 1 : 0
             return value
         }
-        let isBox = true
-        let [x, y] = [0, 0]
-        for (let index = 0; index < count; index++) {
-            const verb = this.u8()
-            if (verb < 2) {
-                const [nextX, nextY] = [next(), next()]
-                isBox &&= verb === 0 || nextX === x || nextY === y
-                x = nextX
-                y = nextY
-                if (verb === 0) path.moveTo(x, y)
-                else path.lineTo(x, y)
-            } else {
-                isBox &&= verb === 4
-                trace(path, verb, next)
-            }
-        }
+        for (let index = 0; index < count; index++) trace(path, this.u8(), next)
         const [left, top] = low
         const [right, bottom] = high
-        return { path, left, right, top, bottom, isBox }
+        return { path, left, right, top, bottom }
     }
 
     outline(): Outline {

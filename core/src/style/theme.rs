@@ -14,6 +14,7 @@ use std::sync::{Arc, LazyLock, OnceLock};
 
 use super::color::{Color, parse_color};
 use super::decl::{AspectRatio, LineHeight};
+use super::shadow::ShadowSide;
 use super::units::{Length, UnitContext};
 use super::values::{
     CssValueSyntax, MAX_VALUE_BYTES, Quantity, VarCache, VarError, eval_quantity, font_families,
@@ -451,6 +452,17 @@ impl Theme {
 
     pub(crate) fn radius_keys(&self) -> impl Iterator<Item = &str> {
         self.radius.keys().map(AsRef::as_ref)
+    }
+
+    /// The names of the theme's shadows on one side of a box.
+    pub(crate) fn shadow_keys(&self, side: ShadowSide) -> impl Iterator<Item = &str> {
+        let prefix = match side {
+            ShadowSide::Outer => "--shadow-",
+            ShadowSide::Inset => "--inset-shadow-",
+        };
+        self.vars
+            .keys()
+            .filter_map(move |name| name.strip_prefix(prefix))
     }
 
     pub(crate) fn container(&self, key: &str) -> Option<Length> {

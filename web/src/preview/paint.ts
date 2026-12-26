@@ -1,6 +1,6 @@
 // Replays a decoded page on a canvas. Every decision about what to draw was
 // made by the engine; this file only maps operations to Canvas 2D calls.
-import { layerBands, opsInBand, resourceArea, uncutBand } from './damage.ts'
+import { layerBands, opsInBand, resourceArea } from './damage.ts'
 import { createGradient } from './gradients.ts'
 import { LruCache } from './lru.ts'
 import { identity, invert, multiply } from './matrix.ts'
@@ -15,6 +15,7 @@ import type {
     Op,
     RectTuple,
     Resource,
+    Shadow,
     StrokeStyle,
 } from './Types/draw-list.types.ts'
 
@@ -41,6 +42,10 @@ const SCALED_BYTES = 64 * 1024 * 1024
  * the resolution and averaged.
  */
 const DETAILED_BELOW = 2.5
+/** Pixels of a blur that still look smooth when they are enlarged. */
+const MAX_DEVIATION = 12
+/** The longest side of a shadow's layer in pixels. */
+const MAX_SHADOW_SIDE = 4096
 /** A crop of a large image would keep more pixels than the page has. */
 const MAX_SCALED_PIXELS = 12_000_000
 
@@ -54,7 +59,7 @@ export function detailOf(scale: number): number {
  * pixels of images, so a repaint of a few lines costs little.
  */
 export class PagePainter {
-    #strip: Context | undefined
+    #surface: Context | undefined
     readonly #scaled = new LruCache<Context>(SCALED_BYTES, 2)
     readonly #ids = new WeakMap<Resource, number>()
     #lastId = 0
@@ -68,35 +73,32 @@ export class PagePainter {
     ): void {
         const { width, height } = context.canvas
         // Whole pixels, so that old and new content never share one.
-        function rows(band: Band): [top: number, bottom: number] {
-            return [
-                Math.max(0, Math.floor(band.top * scale) - 1),
-                Math.min(height, Math.ceil(band.bottom * scale) + 1),
-            ]
-        }
-        const [top, bottom] = rows(damage)
+        const top = Math.max(0, Math.floor(damage.top * scale) - 1)
+        const bottom = Math.min(height, Math.ceil(damage.bottom * scale) + 1)
         if (bottom <= top) return
-        const band = { top: top / scale, bottom: bottom / scale }
-        const inBand = opsInBand(ops, band)
-        const [first, last] = rows(uncutBand(inBand, band))
         // Browsers may rasterize a canvas on the page and one in memory
-        // differently, so everything takes the way through memory.
+        // differently, so everything takes the way through memory. Shapes are
+        // drawn whole and at their place, because their edges look different
+        // when they are cut or moved.
         const detail = detailOf(scale)
         const drawn = scale * detail
-        const size = { width: width * detail, height: (last - first) * detail }
-        const strip = this.#stripSurface(size)
-        strip.setTransform(...identity)
-        strip.fillStyle = '#fff'
-        strip.fillRect(0, 0, size.width, size.height)
-        const matrix: Matrix = [drawn, 0, 0, drawn, 0, -first * detail]
-        new Replay(this, strip, matrix, size).run(inBand)
+        const size = { width: width * detail, height: height * detail }
+        const rows = [0, top * detail, size.width, (bottom - top) * detail]
+        const [x, y, columns, count] = rows as [number, number, number, number]
+        const surface = this.#pageSurface(size)
+        surface.setTransform(...identity)
+        surface.fillStyle = '#fff'
+        surface.fillRect(x, y, columns, count)
+        new Replay(this, surface, [drawn, 0, 0, drawn, 0, 0], size).run(
+            opsInBand(ops, { top: top / scale, bottom: bottom / scale }),
+        )
         context.setTransform(...identity)
         context.drawImage(
-            strip.canvas,
-            0,
-            (top - first) * detail,
-            size.width,
-            (bottom - top) * detail,
+            surface.canvas,
+            x,
+            y,
+            columns,
+            count,
             0,
             top,
             width,
@@ -106,7 +108,7 @@ export class PagePainter {
 
     /** Releases the pixels. */
     clear(): void {
-        this.#strip = undefined
+        this.#surface = undefined
         this.#scaled.clear()
     }
 
@@ -125,6 +127,15 @@ export class PagePainter {
         const version = resource.kind === 'pdf' ? resource.scale : 0
         const key = [id, version, ...place.map((value) => value.toFixed(3))]
         const name = key.join(' ')
+        return this.kept(name, [columns, rows], draw)
+    }
+
+    /** The pixels with this name, drawn once by `draw`. */
+    kept(
+        name: string,
+        [columns, rows]: readonly [number, number],
+        draw: (surface: Context) => void,
+    ): Context {
         let surface = this.#scaled.get(name)
         if (surface === undefined) {
             surface = createSurface(columns, rows)
@@ -135,18 +146,14 @@ export class PagePainter {
         return surface
     }
 
-    /** One canvas for all partial repaints; it only grows. */
-    #stripSurface({ width, height }: Size): Context {
-        const strip = this.#strip
-        if (
-            strip !== undefined &&
-            strip.canvas.width === width &&
-            strip.canvas.height >= height
-        )
-            return strip
+    /** One canvas for all repaints of pages with this width; it only grows. */
+    #pageSurface({ width, height }: Size): Context {
+        const last = this.#surface
+        if (last?.canvas.width === width && last.canvas.height >= height)
+            return last
         const surface = createSurface(width, height, { alpha: false })
         surface.imageSmoothingQuality = 'high'
-        this.#strip = surface
+        this.#surface = surface
         return surface
     }
 }
@@ -210,6 +217,9 @@ class Replay {
                     context.strokeStyle = op.paint
                     stroke(context, op.style, op.path)
                 } else this.#gradientStroke(op.paint, op.style, op.path)
+                break
+            case 'shadow':
+                this.#shadow(op)
                 break
             case 'resource':
                 this.#resource(op.resource, op.rect)
@@ -357,6 +367,51 @@ class Replay {
             context.setTransform(...this.#matrix)
             context.fill(joined)
         }
+    }
+
+    /**
+     * The shadow of a path has the same blur in all directions of the canvas.
+     * A layer in the coordinates of the box lets a transform stretch it, and
+     * a strong blur needs fewer pixels there. Equal shadows share the layer.
+     */
+    #shadow({ x, y, color, deviation, rect, cast, path, key }: Shadow): void {
+        const [left, top, width, height] = rect
+        const matrix = multiply(this.#matrix, [1, 0, 0, 1, x, y])
+        const [a, b, c, d] = matrix
+        const scale = Math.min(
+            Math.max(Math.hypot(a, b), Math.hypot(c, d)),
+            MAX_DEVIATION / deviation,
+            MAX_SHADOW_SIDE / Math.max(width, height),
+        )
+        const columns = Math.ceil(width * scale)
+        const rows = Math.ceil(height * scale)
+        if (columns <= 0 || rows <= 0) return
+        const layer = this.#painter.kept(
+            `${scale} ${key}`,
+            [columns, rows],
+            (target) => {
+                // Far enough outside, so that only the shadow is on the layer.
+                const far = columns + Math.ceil((4 * deviation + 2) * scale)
+                const originX = -left * scale - far
+                target.setTransform(scale, 0, 0, scale, originX, -top * scale)
+                target.shadowOffsetX = far
+                target.shadowBlur = 2 * deviation * scale
+                target.shadowColor = color
+                target.fill(cast, 'evenodd')
+            },
+        )
+        const context = this.#context
+        context.save()
+        context.setTransform(...matrix)
+        context.clip(path, 'evenodd')
+        context.drawImage(
+            layer.canvas,
+            left,
+            top,
+            columns / scale,
+            rows / scale,
+        )
+        context.restore()
     }
 
     #gradientFill(gradient: Gradient, path: Path, rule: FillRule): void {

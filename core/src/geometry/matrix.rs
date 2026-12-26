@@ -7,7 +7,7 @@
 
 use std::hash::{Hash, Hasher};
 
-use crate::geometry::{Affine, Rect};
+use crate::geometry::{Affine, BezPath, Rect};
 
 /// A matrix `[sx ky kx sy tx ty]` in PDF coefficient order.
 #[derive(Copy, Clone, PartialEq, Debug)]
@@ -255,6 +255,26 @@ impl Bounds {
         self.top = self.top.min(other.top);
         self.right = self.right.max(other.right);
         self.bottom = self.bottom.max(other.bottom);
+    }
+
+    pub fn path(&self) -> BezPath {
+        let corners = [
+            (self.left, self.top),
+            (self.right, self.top),
+            (self.right, self.bottom),
+            (self.left, self.bottom),
+        ];
+        let mut path = BezPath::new();
+        for (index, (x, y)) in corners.into_iter().enumerate() {
+            let point = (f64::from(x), f64::from(y));
+            if index == 0 {
+                path.move_to(point);
+            } else {
+                path.line_to(point);
+            }
+        }
+        path.close_path();
+        path
     }
 
     /// The box around the transformed corners.

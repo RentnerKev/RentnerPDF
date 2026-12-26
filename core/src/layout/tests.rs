@@ -25,6 +25,7 @@ mod paint;
 mod properties;
 mod references;
 mod scenarios;
+mod shadows;
 mod snapshots;
 mod svg;
 mod tables;

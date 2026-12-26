@@ -283,6 +283,7 @@ pub(crate) fn write(
                     }
                 }
                 DisplayItem::Gradient(item) => vector::draw_gradient(&mut surface, item),
+                DisplayItem::Shadow(item) => vector::draw_shadow(&mut surface, item),
                 DisplayItem::Stroke(item) => draw_stroke(&mut surface, item),
                 DisplayItem::PushClip(path) => {
                     match vector::build(path) {

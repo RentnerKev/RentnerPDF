@@ -19,6 +19,7 @@ mod inline;
 mod merge_fixture;
 mod outline;
 mod robustness;
+mod shadows;
 mod support_matrix;
 mod theme;
 mod theme_properties;

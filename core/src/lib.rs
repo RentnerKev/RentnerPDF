@@ -95,6 +95,8 @@ pub mod preview;
 #[forbid(unsafe_code)]
 mod progress;
 #[forbid(unsafe_code)]
+mod shadow;
+#[forbid(unsafe_code)]
 mod standard;
 #[forbid(unsafe_code)]
 mod style;

@@ -35,7 +35,7 @@ fn unknown_classes_get_suggestions() {
 fn unsupported_utilities_explain_alternatives() {
     let system = system();
     for (class, code) in [
-        ("shadow-md", WarningCode::UnsupportedClass),
+        ("drop-shadow-md", WarningCode::UnsupportedClass),
         ("space-x-4", WarningCode::UnsupportedClass),
         ("bg-cover", WarningCode::UnsupportedClass),
         ("fixed", WarningCode::UnsupportedClass),

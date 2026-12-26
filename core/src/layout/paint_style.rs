@@ -1,5 +1,5 @@
-//! Paint properties of a box: background and border colors, a gradient, the border
-//! line style, corner radii and the outline. Border widths come from the laid-out box,
+//! Paint properties of a box: background and border colors, a gradient, shadows, the
+//! border line style, corner radii and the outline. Border widths come from the laid-out box,
 //! so `%` and `em` widths are already resolved; radii resolve against the
 //! box's size when it is painted.
 
@@ -8,7 +8,7 @@ use std::sync::Arc;
 use super::box_style::{BoxStyle, Dimension};
 use super::paint::BorderLine;
 use crate::display::Fill;
-use crate::style::{BorderStyle, ComputedStyle, Gradient, Length, Rgba};
+use crate::style::{BorderStyle, BoxShadow, ComputedStyle, Gradient, Length, Rgba};
 
 pub(super) fn fill(color: Rgba) -> Fill {
     Fill {
@@ -67,13 +67,15 @@ fn border_line(style: Option<BorderStyle>) -> BorderLine {
     }
 }
 
-/// Background color and gradient, per-side border colors, border line style, radii and
+/// Background color and gradient, shadows, per-side border colors, border line style, radii and
 /// outline; `None` colors paint nothing.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct Decoration {
     pub(super) background: Option<Fill>,
     /// Painted over the background color.
     pub(super) gradient: Option<Arc<Gradient>>,
+    /// In paint order: outer ones below the background, inset ones above it.
+    pub(super) shadows: Box<[BoxShadow]>,
     /// Top, right, bottom, left.
     pub(super) borders: [Option<Fill>; 4],
     pub(super) line: BorderLine,
@@ -116,6 +118,11 @@ impl Decoration {
         Self {
             background,
             gradient,
+            shadows: computed
+                .shadow
+                .as_deref()
+                .map(|shadow| shadow.resolve(color, font_size).into())
+                .unwrap_or_default(),
             borders: [
                 side(colors.top, border.top),
                 side(colors.right, border.right),
@@ -128,10 +135,11 @@ impl Decoration {
         }
     }
 
-    /// Whether the box paints a background, a border or an outline.
+    /// Whether the box paints a background, a shadow, a border or an outline.
     pub(super) fn is_visible(&self) -> bool {
         self.background.is_some()
             || self.gradient.is_some()
+            || !self.shadows.is_empty()
             || self.borders.iter().any(Option::is_some)
             || self.outline.is_some()
     }

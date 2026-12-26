@@ -25,7 +25,7 @@ use crate::pdf::{Mask, MaskType};
 use crate::assets::SvgImage;
 use crate::display::{
     Affine, Drawing, FillRule, Gradient, GradientKind, GradientPath, LineCap, LineJoin, Paint,
-    PathItem, Segment, Spread, TextItem, VectorClip, VectorFill, VectorOp, VectorPath,
+    PathItem, Segment, ShadowItem, Spread, TextItem, VectorClip, VectorFill, VectorOp, VectorPath,
     VectorStroke,
 };
 use crate::error::{Error, ErrorCode};
@@ -330,6 +330,18 @@ pub(super) fn draw_gradient(surface: &mut Surface<'_>, item: &GradientPath) {
             rule: PdfFillRule::NonZero,
         }));
         surface.draw_path(&path);
+    }
+}
+
+/// A soft shadow. Its coordinates start at the shape that casts it, so that
+/// equal shadows share their mask.
+pub(super) fn draw_shadow(surface: &mut Surface<'_>, item: &ShadowItem) {
+    if let Some(path) = build(&item.area) {
+        let mut fill = super::pdf_fill(item.fill);
+        fill.rule = PdfFillRule::EvenOdd;
+        surface.push_transform(&geom::translate(item.x, item.y));
+        surface.draw_blurred(&path, &fill, item.shape, item.inset);
+        surface.pop();
     }
 }
 

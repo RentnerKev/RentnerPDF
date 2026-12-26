@@ -1,6 +1,7 @@
 //! The areas of a page's opacity groups. A group needs a layer of its own,
 //! which only has to be as large as what the group draws.
 
+use super::shadow::shadow_area;
 use super::{Error, Painter, rectangle};
 use crate::display::{DisplayItem, DisplayPage, GlyphRunRef};
 use crate::geometry::{Affine, Rect, Shape};
@@ -75,6 +76,7 @@ impl Painter<'_> {
                     .map(|path| transform.transform_rect_bbox(path.bounding_box())),
                 DisplayItem::Gradient(item) => crate::output::vector_path(&item.path)
                     .map(|path| transform.transform_rect_bbox(path.bounding_box())),
+                DisplayItem::Shadow(item) => Some(transform.transform_rect_bbox(shadow_area(item))),
                 DisplayItem::Stroke(item) => crate::output::vector_path(&item.path).map(|path| {
                     // Miters reach at most this far with their limit of 4.
                     let reach = f64::from(item.width) * 2.0;

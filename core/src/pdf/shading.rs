@@ -7,8 +7,10 @@
 //! and reported as `ValidationError::ContainsPostScript`. Conic gradients are meshes ([`conic`]).
 //!
 //! A gradient whose stops have opacities below one is drawn through a luminosity soft mask
-//! made from the same shading with the opacities as grey values (`Mask::from_shading`).
+//! made from the same shading with the opacities as grey values (`Mask::from_shading`). Soft
+//! shadows are masks, too ([`blur`]).
 
+mod blur;
 mod conic;
 
 use std::hash::{Hash, Hasher};
@@ -18,14 +20,15 @@ use crate::geometry::Point;
 use crate::geometry::matrix::{Bounds, Matrix};
 use crate::pdf::color::{Color, luma};
 use crate::pdf::configure::ValidationError;
-use crate::pdf::mask::Mask;
+use crate::pdf::mask::{Mask, MaskType};
 use crate::pdf::num::NormalizedF32;
 use crate::pdf::paint::{LinearGradient, RadialGradient, SpreadMethod, Stop, SweepGradient};
 use crate::pdf::serialize::{Cacheable, Section, Serializer};
-use crate::pdf::stream::StreamBuilder;
+use crate::pdf::stream::{Stream, StreamBuilder};
 use crate::pdf::writer::types::{FunctionShadingType, PostScriptOp};
 use crate::pdf::writer::{Buf, Chunk, Finish, Name, Primitive, Ref};
 use crate::pdf::xobject::GroupColorSpace;
+use crate::shadow::BlurredBox;
 
 /// Axial and radial shadings.
 #[derive(Debug, PartialEq, Clone)]
@@ -246,10 +249,45 @@ impl Mask {
             surface.finish();
             builder.finish()
         };
-        let mut mask = Self::new(stream, crate::pdf::mask::MaskType::Luminosity);
+        Some(Self::from_grey(stream, bbox))
+    }
+
+    /// A luminosity mask that is as strong as a blurred box. An inverse one is as strong as
+    /// what the box leaves of `area`.
+    pub(crate) fn from_blur(
+        shape: BlurredBox,
+        inverse: bool,
+        area: Bounds,
+        ser: &mut Serializer,
+    ) -> Self {
+        let bbox = if inverse {
+            // Without the rounding errors that would tell equal shadows apart.
+            let edge = |value: f32, margin| (value * 256.0).round() / 256.0 + margin;
+            Bounds::from_ltrb(
+                edge(area.left, -1.0),
+                edge(area.top, -1.0),
+                edge(area.right, 1.0),
+                edge(area.bottom, 1.0),
+            )
+        } else {
+            let reach = shape.reach();
+            Bounds::from_ltrb(-reach, -reach, shape.width + reach, shape.height + reach)
+        };
+        let stream = {
+            let mut builder = StreamBuilder::new(ser, Matrix::IDENTITY);
+            let mut surface = builder.surface();
+            blur::draw(&mut surface, shape, inverse, bbox);
+            surface.finish();
+            builder.finish()
+        };
+        Self::from_grey(stream, bbox)
+    }
+
+    fn from_grey(stream: Stream, bbox: Bounds) -> Self {
+        let mut mask = Self::new(stream, MaskType::Luminosity);
         mask.custom_bbox = Some(bbox);
         mask.group_color_space = GroupColorSpace::Luma;
-        Some(mask)
+        mask
     }
 }
 
@@ -330,6 +368,12 @@ fn padded_stops(stops: &[Stop]) -> Vec<Stop> {
         stops.push(stop);
     }
     stops
+}
+
+/// `value` as a fraction of `range` in 16 bits.
+fn quantize(value: f64, [low, high]: [f32; 2]) -> [u8; 2] {
+    let share = (value - f64::from(low)) / f64::from(high - low);
+    ((share.clamp(0.0, 1.0) * f64::from(u16::MAX)).round() as u16).to_be_bytes()
 }
 
 fn stop_components(stop: &Stop, use_opacities: bool) -> Vec<f32> {

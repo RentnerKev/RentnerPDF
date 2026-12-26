@@ -28,12 +28,12 @@ use crate::pdf::image::Image;
 use crate::pdf::mask::Mask;
 use crate::pdf::num::NormalizedF32;
 use crate::pdf::paint::{Fill, FillRule, Paint, Stroke};
-use crate::pdf::serialize::Serializer;
-use crate::pdf::shading::ShadingFunction;
+use crate::pdf::serialize::{Cacheable, Serializer};
 use crate::pdf::stream::{Stream, StreamBuilder};
 use crate::pdf::tagging::{ArtifactType, ContentTag, Identifier, IdentifierType};
 use crate::pdf::text::{Font, Glyph, draw_glyph};
 use crate::pdf::writer::Name;
+use crate::shadow::BlurredBox;
 
 /// Associates drawing operations with an identifier chosen by the caller, so that a
 /// validation error can be traced back to what caused it.
@@ -345,8 +345,20 @@ impl<'a> Surface<'a> {
         self.pop();
     }
 
-    pub(crate) fn draw_shading(&mut self, shading: &ShadingFunction) {
+    pub(crate) fn draw_shading(&mut self, shading: &(impl Cacheable + Clone)) {
         self.builders.current_mut().draw_shading(self.ser, shading);
+    }
+
+    /// Fills a path where a blurred box is, or where it is not, as strong as the blur.
+    pub(crate) fn draw_blurred(
+        &mut self,
+        path: &BezPath,
+        fill: &Fill,
+        shape: BlurredBox,
+        inverse: bool,
+    ) {
+        let builder = self.builders.current_mut();
+        builder.draw_blurred(self.ser, path, fill, shape, inverse);
     }
 
     pub(crate) fn draw_opacified_stream(&mut self, opacity: NormalizedF32, stream: Stream) {

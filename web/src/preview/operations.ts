@@ -99,6 +99,33 @@ export function readOperation(
                 opacity: 1,
                 blend: blendModes[reader.u8()] ?? 'source-over',
             }
+        case 15: {
+            const x = reader.f32()
+            const y = reader.f32()
+            const from = reader.offset
+            const color = reader.color()
+            const deviation = reader.f32()
+            const rect = reader.rect()
+            const cast = reader.path().path
+            const key = String.fromCharCode(...reader.since(from))
+            const { path, left, right, top, bottom } = reader.path()
+            return {
+                op: 'shadow',
+                x,
+                y,
+                color,
+                deviation,
+                rect,
+                cast,
+                key,
+                path,
+                left: left + x,
+                right: right + x,
+                top: top + y,
+                bottom: bottom + y,
+                source: reader.since(start),
+            }
+        }
         default:
             throw new Error(`unknown draw operation ${code}`)
     }

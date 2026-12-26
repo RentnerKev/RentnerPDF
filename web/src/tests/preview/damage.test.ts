@@ -1,11 +1,6 @@
 // Which rows of a page the live preview repaints after a change.
 import { describe, expect, test } from 'bun:test'
-import {
-    findDamage,
-    layerBands,
-    opsInBand,
-    uncutBand,
-} from '../../preview/damage.ts'
+import { findDamage, layerBands, opsInBand } from '../../preview/damage.ts'
 import type {
     Band,
     Face,
@@ -69,10 +64,9 @@ function rect(top: number, height: number, color = '#fff'): Op {
     }
 }
 /** A path operation; its source bytes stand for its whole description. */
-function shape(top: number, bottom: number, source: number, isBox = false) {
+function shape(top: number, bottom: number, source: number) {
     return {
         path: undefined as never,
-        isBox,
         source: new Uint8Array([source]),
         left: 0,
         right: 100,
@@ -93,6 +87,19 @@ function stroke(...args: Parameters<typeof shape>): Op {
         op: 'stroke',
         style,
         paint: '#000',
+        ...shape(...args),
+    }
+}
+function shadow(...args: Parameters<typeof shape>): Op {
+    return {
+        op: 'shadow',
+        x: 0,
+        y: 0,
+        color: '#000',
+        deviation: 2,
+        rect: [0, 0, 100, 10],
+        cast: undefined as never,
+        key: '',
         ...shape(...args),
     }
 }
@@ -140,6 +147,7 @@ function everyOperation(): Op[] {
         text(20, { ids: [1, 2], ys: [0, 1] }),
         fill(0, 5, 2),
         stroke(5, 9, 3),
+        shadow(2, 18, 4),
         pop,
         transform(4),
         layer(0.5),
@@ -208,6 +216,12 @@ describe('findDamage', () => {
             fill(5, 9, 1),
             stroke(5, 9, 1),
             { top: 5, bottom: 9 },
+        ],
+        [
+            'another shadow',
+            shadow(5, 30, 1),
+            shadow(4, 32, 2),
+            { top: 4, bottom: 32 },
         ],
         [
             // Its box of 10 points is drawn 20 points high.
@@ -288,51 +302,6 @@ describe('findDamage', () => {
             top: 20,
             bottom: 32,
         })
-    })
-})
-
-describe('uncutBand', () => {
-    const band = { top: 20, bottom: 30 }
-
-    test('grows over shapes that the band would cut', () => {
-        const ops = [text(15), stroke(28, 44, 1), clip(12, 22, 2)]
-        expect(uncutBand(ops, band)).toEqual({ top: 12, bottom: 44 })
-    })
-
-    test('boxes can be cut and shapes outside stay outside', () => {
-        const ops = [
-            rect(0, 100),
-            fill(0, 100, 1, true),
-            text(0),
-            text(40),
-            layer(1),
-            pop,
-        ]
-        expect(uncutBand(ops, band)).toEqual(band)
-    })
-
-    test('grows over what a transform moves into the band', () => {
-        const box = fill(0, 10, 1, true)
-        const large: Turn = [4, 0, 0, 4]
-        for (const [ops, expected] of [
-            // Turned boxes have slanted edges.
-            [transformed(quarter, box), { top: 0, bottom: 100 }],
-            [transformed(quarter, rect(0, 10)), { top: 0, bottom: 100 }],
-            [transformed(large, box, rect(0, 10)), band],
-            [transformed(large, text(5)), { top: 20, bottom: 60 }],
-            [transformed(large, text(20)), band],
-        ] as const)
-            expect(uncutBand([...ops, rect(0, 90)], band)).toEqual(expected)
-    })
-
-    test('an empty clip in a transform has no rows', () => {
-        const nothing = {
-            ...clip(Infinity, -Infinity, 1),
-            left: Infinity,
-            right: -Infinity,
-        } as Op
-        const ops = [transform(0, quarter), nothing, pop, pop]
-        expect(uncutBand(ops, band)).toEqual(band)
     })
 })
 

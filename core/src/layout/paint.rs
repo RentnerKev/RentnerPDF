@@ -39,6 +39,7 @@ mod inline;
 mod marks;
 mod repeats;
 mod scopes;
+mod shadow;
 mod shapes;
 mod text;
 
@@ -479,7 +480,7 @@ impl Painter<'_, '_> {
         }
     }
 
-    /// Background and borders of a box fragment `height` tall; the top
+    /// Shadows, background and borders of a box fragment `height` tall; the top
     /// border belongs to the first fragment, the bottom border to the last.
     fn decoration(&mut self, id: BoxId, x: f32, y: f32, height: f32, first: bool, last: bool) {
         let node = self.tree.node(id);
@@ -509,7 +510,13 @@ impl Painter<'_, '_> {
         }
         let gradient = decoration.gradient.as_deref();
         let is_covered = gradient.is_some_and(crate::style::Gradient::is_opaque);
-        if let Some(background) = decoration.background.filter(|_| !is_covered) {
+        let background = decoration.background.filter(|_| !is_covered);
+        let edge = shadow::Edge { bounds, radii };
+        let has_opaque_background =
+            is_covered || background.is_some_and(|fill| fill.opacity >= 1.0);
+        let (shadows, ends) = (&decoration.shadows, (first, last));
+        shadow::outer(&mut self.items, shadows, edge, ends, has_opaque_background);
+        if let Some(background) = background {
             shapes::background(&mut self.items, bounds, &radii, background);
         }
         if let Some(gradient) = gradient {
@@ -535,15 +542,23 @@ impl Painter<'_, '_> {
                 padding_box.unwrap_or(border_box),
             );
         }
+        let widths = [
+            if first { border.top } else { 0.0 },
+            border.right,
+            if last { border.bottom } else { 0.0 },
+            border.left,
+        ];
+        if let Some(padding_box) = bounds.inset(widths) {
+            let edge = shadow::Edge {
+                bounds: padding_box,
+                radii: radii.inset(widths),
+            };
+            shadow::inset(&mut self.items, shadows, edge, ends);
+        }
         let [top, right, bottom, left] = decoration.borders;
         Borders {
             bounds,
-            widths: [
-                if first { border.top } else { 0.0 },
-                border.right,
-                if last { border.bottom } else { 0.0 },
-                border.left,
-            ],
+            widths,
             colors: [top.filter(|_| first), right, bottom.filter(|_| last), left],
             line: decoration.line,
             radii,

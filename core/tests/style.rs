@@ -680,7 +680,7 @@ fn strict_mode_turns_class_and_value_problems_into_errors() {
             WarningCode::InvalidValue,
         ),
         (
-            r#""className":"shadow-md""#,
+            r#""className":"drop-shadow-md""#,
             "pages[0]",
             WarningCode::UnsupportedClass,
         ),

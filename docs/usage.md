@@ -19,7 +19,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
 - [Engine](#engine): options, backends, cancellation, progress, batches, streams, fonts at run time, closing
 - [Components](#components): document, pages, boxes, text, page flow
-- [Styling](#styling): `className`, `style`, opacity, gradients, transforms, themes, editor support
+- [Styling](#styling): `className`, `style`, opacity, gradients, shadows, transforms, themes, editor support
 - [Tables](#tables): element tables and data tables
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
@@ -897,6 +897,28 @@ const banner = (
 - A box that continues on the next page has one gradient over its whole height, and every page shows its part of it. Inline text on several lines has one gradient along all of them. A gradient on `Page` covers every sheet of its own.
 - PDF/A allows all three kinds. Transparent colors fail in PDF/A-1 with `STANDARD_VIOLATION`, like all transparency there.
 - Repeating gradients, color hints, gradient text (`bg-clip-text`) and background images are not supported.
+
+### Shadows and rings
+
+`shadow-*` and `ring-*` draw around a box, `inset-shadow-*` and `inset-ring-*` inside of it, along its rounded corners. The classes are those of Tailwind CSS v4: sizes (`shadow-sm`, `inset-shadow-xs`, `ring-2`), colors with alpha (`shadow-sky-500/50`), the opacity of a size (`shadow-lg/20`), offsets of rings (`ring-offset-2`) and arbitrary shadows (`shadow-[0_2px_8px_rgb(0_0_0/0.2)]`). They work on `View`, `Text`, `Link`, `Image`, `Svg`, and on tables, rows and cells, and all four add up on one box.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#shadows -->
+
+```tsx
+const card = (
+    <View className="rounded-lg bg-white p-4 shadow-md ring-1 ring-black/10">
+        <Text>Open amount: 1,240.00 EUR</Text>
+    </View>
+)
+```
+
+- As in CSS, shadows and rings take up no space: they do not move other boxes or change page breaks, and they reach over what comes before the box. A shadow around a box is not visible inside of it, even if the box has no background.
+- The edge of the page cuts a shadow off, and so does a box with `overflow-hidden` around it.
+- A box that continues on the next page shows the shadow and the ring of its part on every page, without an edge at the break.
+- Soft shadows stay smooth at every zoom level: the PDF describes their blur with a mesh instead of an image. Boxes of the same size share that mesh, also with other colors, so a list of equal cards needs it only once. Rings and shadows without a blur are plain shapes.
+- An arbitrary value has at most 16 shadows. Shadows do not inherit a color; `shadow-inherit` and `ring-inherit` are not supported.
+- PDF/A-1 forbids transparency, so soft and translucent shadows fail there with `STANDARD_VIOLATION`. Rings and sharp shadows in opaque colors work. PDF/A-2 and later allow all of them.
+- Shadows on `Page` and on inline text have no effect. `text-shadow-*`, `drop-shadow-*` and other filters are not supported.
 
 ### Transforms
 
@@ -2847,7 +2869,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); baseline alignment in table cells                                                                                                                                                                                                    |
-| Graphics      | Shadows; 3D transforms; `transform-box` in SVG; background images, repeating gradients and gradient text                                                                                                                                                                                              |
+| Graphics      | 3D transforms; text shadows and filters; `transform-box` in SVG; background images, repeating gradients and gradient text                                                                                                                                                                             |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                          |

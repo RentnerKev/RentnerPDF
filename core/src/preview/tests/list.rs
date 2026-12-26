@@ -15,6 +15,8 @@ pub(super) enum Op {
     Pop,
     Resource(usize),
     Gradient(u8),
+    /// The deviation of the blur.
+    Shadow(f32),
     Picture,
 }
 
@@ -258,6 +260,15 @@ fn ops(bytes: &[u8]) -> Vec<Op> {
             14 => {
                 assert!(reader.u8() < 16, "a blend mode");
                 Op::Push
+            }
+            15 => {
+                reader.f32s(2);
+                reader.take(4);
+                let deviation = reader.f32();
+                reader.f32s(4);
+                reader.path();
+                reader.path();
+                Op::Shadow(deviation)
             }
             code => panic!("unknown operation {code}"),
         };

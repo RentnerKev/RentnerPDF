@@ -212,6 +212,32 @@ function transformed(photo: Uint8Array) {
     ]
 }
 
+/** Shadows and rings around and inside of square, round and turned boxes. */
+function shadows(photo: Uint8Array) {
+    return [
+        ...[
+            'bg-white shadow-sm ring-1 ring-black/10',
+            'rounded-xl bg-white shadow-xl shadow-sky-700',
+            'rounded-lg shadow-[4px_6px_12px_3px_rgb(0_0_0/0.6)]',
+            'rounded-full border-2 border-teal-700 shadow-[0_0_60px_#0f766e]',
+            'rounded-lg bg-sky-100 inset-shadow-[2px_4px_10px_#075985]',
+            'bg-amber-100 shadow-[6px_6px_#b45309] inset-ring-4 inset-ring-red-600',
+            'rotate-6 rounded-lg bg-white opacity-70 shadow-[0_8px_16px_black]',
+            'scale-x-125 -skew-x-12 rounded-lg shadow-[0_0_20px_black]',
+        ].map((className) =>
+            view(
+                { className: `mb-7 ml-10 h-[18mm] w-[70mm] p-2 ${className}` },
+                [text('Box with a shadow')],
+            ),
+        ),
+        image({
+            src: photo,
+            alt: 'Photo',
+            className: 'ml-8 h-[20mm] w-[30mm] rounded-lg shadow-lg ring-2',
+        }),
+    ]
+}
+
 /** The documents that the preview and the PDF show side by side. */
 export const comparisons: Readonly<
     Record<string, (files: ComparisonFiles) => DocumentInput>
@@ -242,6 +268,10 @@ export const comparisons: Readonly<
     transforms: ({ photo }) =>
         document({ lang: 'en' }, [
             page({ className: 'p-[15mm]' }, transformed(photo)),
+        ]),
+    shadows: ({ photo }) =>
+        document({ lang: 'en' }, [
+            page({ className: 'p-[15mm]' }, shadows(photo)),
         ]),
     emoji: () =>
         document({ lang: 'en' }, [

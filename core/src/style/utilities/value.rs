@@ -10,14 +10,16 @@ mod text;
 use std::borrow::Cow;
 
 use super::gradient::{gradient, gradient_alias, gradient_stop};
+use super::shadow::{ring, ring_offset, shadow};
 use super::table::Emit;
 use super::transform::{origin, rotate, scale, skew, translate};
 use crate::style::candidate::{Modifier, ValueSpec};
 use crate::style::decl::{Corner, Decl, LengthOrAuto, Overflow, Side, Size};
 use crate::style::theme::Theme;
 use crate::style::units::Length;
-use border::{border, outline, pixels, radius};
-pub(super) use color::color;
+pub(super) use border::pixels;
+use border::{border, outline, radius};
+pub(super) use color::{alpha_modifier, color};
 pub(crate) use grid::parse_track_list;
 use grid::{grid_line, grid_template, span};
 pub(crate) use length::parse_length;
@@ -111,6 +113,9 @@ fn accepts_modifier(request: &Request<'_, '_>) -> bool {
         | Emit::Text
         | Emit::Border(_)
         | Emit::Outline
+        | Emit::Shadow(_)
+        | Emit::Ring(_)
+        | Emit::RingOffset
         | Emit::DecorationColor => true,
         Emit::Width
         | Emit::Height
@@ -249,6 +254,9 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         Emit::Shrink => Ok(vec![Decl::FlexShrink(number_or_one(request)?)]),
         Emit::Order => Ok(vec![Decl::Order(signed_integer(request, "order")?)]),
         Emit::Opacity => Ok(vec![Decl::Opacity(percentage_fraction(request)?)]),
+        Emit::Shadow(side) => shadow(request, side),
+        Emit::Ring(side) => ring(request, side),
+        Emit::RingOffset => ring_offset(request),
         Emit::Rotate => rotate(request),
         Emit::Scale(axes) => scale(request, axes),
         Emit::Skew(axes) => skew(request, axes),

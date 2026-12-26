@@ -113,10 +113,26 @@ export interface Extent extends Band {
 
 interface PathOp extends Extent {
     readonly path: Path
-    /** Only horizontal and vertical edges. */
-    readonly isBox: boolean
     /** The encoded operation; equal bytes draw the same. */
     readonly source: Uint8Array
+}
+
+/** A soft shadow. Its paths are relative to its place, with the even-odd rule. */
+export interface Shadow extends PathOp {
+    readonly op: 'shadow'
+    /** Where the shadow is visible. */
+    readonly path: Path
+    readonly x: number
+    readonly y: number
+    readonly color: string
+    /** The standard deviation of the blur. */
+    readonly deviation: number
+    /** What the shadow covers. */
+    readonly rect: RectTuple
+    /** What casts the shadow. */
+    readonly cast: Path
+    /** The same for shadows that only differ in where they are visible. */
+    readonly key: string
 }
 
 export interface GlyphRun extends Extent {
@@ -184,6 +200,7 @@ export type Op =
           readonly style: StrokeStyle
           readonly paint: string | Gradient
       })
+    | Shadow
     | GlyphRun
     | (PathOp & { readonly op: 'clip'; readonly rule: FillRule })
     | { readonly op: 'transform'; readonly matrix: Matrix }
