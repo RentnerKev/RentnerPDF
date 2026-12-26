@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use super::color::Color;
 use super::gradient::{GradientImage, GradientStop, StopColor};
+use super::transform::TransformDecl;
 use super::units::Length;
 use crate::ir::{self, FontSynthesis, OverflowWrap, WordBreak};
 use crate::text::{FontVariation, TextWrapMode, WhiteSpaceCollapse};
@@ -443,6 +444,8 @@ pub(crate) enum Decl {
     GradientColor(GradientStop, Option<Box<StopColor>>),
     GradientPosition(GradientStop, Length),
     Opacity(f32),
+    /// `translate`, `rotate`, `scale`, `transform` and `transform-origin`.
+    Transform(TransformDecl),
     FlexDirection(FlexDirection),
     FlexWrap(FlexWrap),
     FlexGrow(f32),

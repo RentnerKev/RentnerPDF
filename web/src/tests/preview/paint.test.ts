@@ -195,6 +195,8 @@ function boxShape(...box: [number, number, number, number]) {
         path: path(...box),
         isBox: true,
         source: new Uint8Array(),
+        left: box[0],
+        right: box[0] + box[2],
         top: box[1],
         bottom: box[1] + box[3],
     }
@@ -498,6 +500,9 @@ describe('painting glyphs', () => {
             xs: [0, 5, 10, 15],
             ys: undefined,
             end: 20,
+            area: undefined,
+            left: -10,
+            right: 30,
             top: 10,
             bottom: 22,
             ...changes,

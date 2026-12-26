@@ -37,8 +37,12 @@ impl Geometry {
                     .filter(|width| width.is_finite() && *width >= 0.0)
                     .map_or(500.0, f64::from)
                     .max(0.01);
+                // Mirrored text starts at its bottom edge, so that it runs
+                // from its first glyph to its last.
+                let is_mirrored = tx.cross(up) > 0.0;
+                let edge = if is_mirrored { -0.2 } else { 0.8 };
                 (
-                    origin + up * (0.8 * EM),
+                    origin + up * (edge * EM),
                     tx,
                     tx_len,
                     tx_len * advance,

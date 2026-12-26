@@ -23,7 +23,7 @@ use super::geometry::{
 };
 use super::table::compute_table_layout;
 use super::tree::{BoxId, BoxKind, BoxTree};
-use crate::style::{Align, Direction, Distribute, Overflow, Position};
+use crate::style::{Align, Direction, Distribute, Overflow};
 
 impl BoxTree {
     /// Lays out every header and footer that still needs its first layout.
@@ -234,7 +234,7 @@ impl BoxTree {
                 ..Layout::default()
             };
             node.clear_hoisted();
-            if frame.style.position != Position::Static {
+            if self.contains_positioned(id) {
                 self.position_descendants(id, std::mem::take(&mut output.oof_candidates));
             }
         } else {

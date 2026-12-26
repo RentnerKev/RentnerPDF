@@ -8,10 +8,11 @@ use crate::display::{
     PdfPageItem, Segment, VectorOp, VectorPath,
 };
 use crate::error::{Error, ErrorCode};
-use crate::geometry::{Affine, BezPath, Point};
+use crate::geometry::{Affine, BezPath, Rect, TurnedRect};
 use crate::hash::FxHashMap;
 use crate::output::vector_path;
 use crate::pdf::image::upright;
+use crate::text::{FontInstance, ShapedGlyph};
 
 use super::encode::{Encoder, Kind, Source, content_hash};
 use super::glyphs::text_box;
@@ -22,6 +23,8 @@ use super::sink::{Sink, op};
 const RAISED: u8 = 1;
 const KNOCKOUT: u8 = 2;
 const BOLD: u8 = 4;
+/// The run is inside a transform and says where its text is on the page.
+const PLACED: u8 = 8;
 
 /// Glyph positions are multiples of 1/256 point.
 const GLYPH_UNITS: f32 = 256.0;
@@ -36,6 +39,9 @@ pub(super) struct PageWriter<'e, 'a> {
     link_count: usize,
     elements: Sink,
     element_count: usize,
+    /// The transform at the current item and those around it.
+    transform: Affine,
+    outer_transforms: Vec<Affine>,
     /// Text inside of SVG images, whose glyphs are part of the drawing.
     texts: Sink,
     text_count: usize,
@@ -78,6 +84,8 @@ impl<'e, 'a> PageWriter<'e, 'a> {
             link_count: 0,
             elements: Sink::default(),
             element_count: 0,
+            transform: Affine::IDENTITY,
+            outer_transforms: Vec::new(),
             texts: Sink::default(),
             text_count: 0,
             fonts: Table::default(),
@@ -145,9 +153,12 @@ impl<'e, 'a> PageWriter<'e, 'a> {
             self.element_count += 1;
             let out = &mut self.elements;
             out.f32s(&[area.x, area.y, area.width, area.height]);
-            out.u8(u8::from(area.element.id.is_some()));
+            out.u8(u8::from(area.element.id.is_some()) | u8::from(area.shape.is_some()) << 1);
             if let Some(id) = &area.element.id {
                 out.block(id.as_bytes());
+            }
+            if let Some(shape) = &area.shape {
+                out.f32s(&shape.0);
             }
             let dataset = &area.element.dataset.0;
             out.count(dataset.len());
@@ -214,6 +225,16 @@ impl<'e, 'a> PageWriter<'e, 'a> {
                 out.f32(*opacity);
             }
             DisplayItem::PopClip | DisplayItem::PopOpacity => out.u8(op::POP),
+            DisplayItem::PushTransform(matrix) => {
+                out.u8(op::PUSH_TRANSFORM);
+                out.f32s(&matrix.0);
+                self.outer_transforms.push(self.transform);
+                self.transform *= (*matrix).into();
+            }
+            DisplayItem::PopTransform => {
+                out.u8(op::POP);
+                self.transform = self.outer_transforms.pop().unwrap_or_default();
+            }
         }
         Ok(())
     }
@@ -232,6 +253,7 @@ impl<'e, 'a> PageWriter<'e, 'a> {
         let raised = run.glyphs.iter().any(|glyph| glyph.y_offset != 0.0);
         // Overlapping glyphs of one run must not darken each other.
         let knockout = !grouped && opacity < 1.0;
+        let placed = self.transform != Affine::IDENTITY;
         if grouped {
             self.ops.u8(op::PUSH_OPACITY);
             self.ops.f32(opacity);
@@ -242,20 +264,32 @@ impl<'e, 'a> PageWriter<'e, 'a> {
             self.ops
                 .f32s(&[1.0, 0.0, -SHEAR, 1.0, SHEAR * run.baseline, 0.0]);
         }
+        let area = placed.then(|| {
+            let start = (run.x, run.baseline);
+            self.text_area(run.font, run.size, start, run.glyphs, self.transform)
+        });
         let out = &mut self.ops;
         out.u8(op::GLYPHS);
         out.count(font);
-        out.u8([(raised, RAISED), (knockout, KNOCKOUT), (bold, BOLD)]
-            .into_iter()
-            .fold(
-                0,
-                |flags, (set, flag)| {
-                    if set { flags | flag } else { flags }
-                },
-            ));
+        out.u8([
+            (raised, RAISED),
+            (knockout, KNOCKOUT),
+            (bold, BOLD),
+            (placed, PLACED),
+        ]
+        .into_iter()
+        .fold(
+            0,
+            |flags, (set, flag)| {
+                if set { flags | flag } else { flags }
+            },
+        ));
         out.f32s(&[run.size, run.baseline]);
         if bold {
             out.f32(run.size / 32.0);
+        }
+        if let Some(area) = area {
+            out.f32s(&area);
         }
         out.fill(Fill {
             opacity: if grouped { 1.0 } else { opacity },
@@ -329,12 +363,37 @@ impl<'e, 'a> PageWriter<'e, 'a> {
         if let Some(svg) = self.encoder.assets.svg(item.asset) {
             let scale = (item.width / svg.width, item.height / svg.height);
             if scale.0.is_normal() && scale.1.is_normal() {
-                let transform = Affine::translate((f64::from(item.x), f64::from(item.y)))
+                let transform = self.transform
+                    * Affine::translate((f64::from(item.x), f64::from(item.y)))
                     * Affine::scale_non_uniform(f64::from(scale.0), f64::from(scale.1));
                 self.image_text(&svg.drawing.ops, transform);
             }
         }
         Ok(())
+    }
+
+    /// Where a transformed run is on the page: the top left corner, the
+    /// width, the height and the angle in degrees.
+    fn text_area(
+        &self,
+        font: &FontInstance,
+        size: f32,
+        (x, baseline): (f32, f32),
+        glyphs: &[ShapedGlyph],
+        transform: Affine,
+    ) -> [f32; 5] {
+        let (ascent, descent) = text_box(self.encoder.fonts.registry, font);
+        let advance: f32 = glyphs.iter().map(|glyph| glyph.advance).sum();
+        let edges = [
+            x,
+            baseline - ascent * size,
+            x + advance * size,
+            baseline + descent * size,
+        ];
+        let [left, top, right, bottom] = edges.map(f64::from);
+        let TurnedRect { rect, degrees } =
+            TurnedRect::new(Rect::new(left, top, right, bottom), transform);
+        [rect.x0, rect.y0, rect.width(), rect.height(), degrees].map(|value| value as f32)
     }
 
     /// Where the text of an SVG drawing is, for selection and search.
@@ -344,24 +403,15 @@ impl<'e, 'a> PageWriter<'e, 'a> {
             match op {
                 VectorOp::PushTransform(affine) => {
                     stack.push(transform);
-                    transform *= Affine::new(affine.0.map(f64::from));
+                    transform *= (*affine).into();
                 }
                 VectorOp::Pop => transform = stack.pop().unwrap_or(transform),
                 VectorOp::Text(item) if !item.text.trim().is_empty() => {
-                    let (ascent, descent) = text_box(self.encoder.fonts.registry, &item.font);
-                    let advance: f32 = item.glyphs.iter().map(|glyph| glyph.advance).sum();
-                    let [a, b, c, d, ..] = transform.as_coeffs();
-                    let top = f64::from(item.baseline - ascent * item.size);
-                    let start = transform * Point::new(f64::from(item.x), top);
-                    let size = f64::from(item.size);
+                    let start = (item.x, item.baseline);
+                    let area =
+                        self.text_area(&item.font, item.size, start, &item.glyphs, transform);
                     self.text_count += 1;
-                    self.texts.f32s(&[
-                        start.x as f32,
-                        start.y as f32,
-                        (a.hypot(b) * f64::from(advance) * size) as f32,
-                        (c.hypot(d) * f64::from(ascent + descent) * size) as f32,
-                        b.atan2(a).to_degrees() as f32,
-                    ]);
+                    self.texts.f32s(&area);
                     self.texts.block(item.text.as_bytes());
                 }
                 VectorOp::PushClip(_) | VectorOp::PushOpacity(_) => stack.push(transform),

@@ -62,6 +62,8 @@ pub(super) struct BoxTree {
     /// Whether any box has a size that takes measuring its content once
     /// more (an aspect ratio, `min-h-fit`).
     pub(super) has_content_sizes: bool,
+    /// Whether any box has a transform.
+    pub(super) has_transforms: bool,
     /// Whether painting records where the elements with an `id` or `data-*`
     /// attributes are. Only a live preview needs it.
     pub(super) records_elements: bool,
@@ -96,6 +98,7 @@ impl BoxTree {
                 has_dynamic_content: false,
                 caches: LayoutCaches::default(),
                 has_content_sizes: false,
+                has_transforms: false,
                 records_elements: false,
             },
             typesetter: Typesetter::new(text),

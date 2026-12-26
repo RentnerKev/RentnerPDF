@@ -7,6 +7,8 @@ use crate::style::decl::{
     ObjectPosition, Overflow, Position, Size, TextAlign, TextDecorationLine, TextOverflow,
     TextTransform, TextWrapStyle, VerticalAlign,
 };
+use crate::style::transform::TransformDecl;
+use crate::style::units::Length;
 use crate::text::{TextWrapMode, WhiteSpaceCollapse};
 
 /// A utility without a value.
@@ -20,6 +22,11 @@ const fn utility(name: &'static str, decls: &'static [Decl]) -> Static {
 }
 
 const AUTO: Size = Size::Auto;
+
+/// `transform-origin` in percent of the box.
+const fn origin(x: f32, y: f32) -> TransformDecl {
+    TransformDecl::Origin([Length::percent(x), Length::percent(y)])
+}
 
 pub(crate) const STATIC: &[Static] = &[
     utility("block", &[Decl::Display(Display::Block)]),
@@ -460,6 +467,33 @@ pub(crate) const STATIC: &[Static] = &[
         "object-bottom-right",
         &[Decl::ObjectPosition(ObjectPosition { x: 1.0, y: 1.0 })],
     ),
+    // Transforms.
+    utility("rotate-none", &[Decl::Transform(TransformDecl::RotateNone)]),
+    utility("scale-none", &[Decl::Transform(TransformDecl::ScaleNone)]),
+    utility(
+        "translate-none",
+        &[Decl::Transform(TransformDecl::TranslateNone)],
+    ),
+    utility(
+        "transform-none",
+        &[Decl::Transform(TransformDecl::SkewNone)],
+    ),
+    // These only turned transforms on in Tailwind CSS v3 or tune browsers.
+    utility("transform", &[]),
+    utility("transform-cpu", &[]),
+    utility("transform-gpu", &[]),
+    utility("origin-center", &[Decl::Transform(origin(50.0, 50.0))]),
+    utility("origin-top", &[Decl::Transform(origin(50.0, 0.0))]),
+    utility("origin-top-right", &[Decl::Transform(origin(100.0, 0.0))]),
+    utility("origin-right", &[Decl::Transform(origin(100.0, 50.0))]),
+    utility(
+        "origin-bottom-right",
+        &[Decl::Transform(origin(100.0, 100.0))],
+    ),
+    utility("origin-bottom", &[Decl::Transform(origin(50.0, 100.0))]),
+    utility("origin-bottom-left", &[Decl::Transform(origin(0.0, 100.0))]),
+    utility("origin-left", &[Decl::Transform(origin(0.0, 50.0))]),
+    utility("origin-top-left", &[Decl::Transform(origin(0.0, 0.0))]),
     // Tables: where a cell's content sits in its row.
     utility(
         "align-baseline",

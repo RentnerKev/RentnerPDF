@@ -1,8 +1,9 @@
 // Reads the values of a draw list: the counterpart of
 // `core/src/preview/sink.rs`.
+import type { PdfPageBox, PdfTextBox } from '../viewer/Types/viewer.types.ts'
 import type { FillRule, Path } from './Types/canvas.types.ts'
 import type {
-    Band,
+    Extent,
     Gradient,
     GradientShape,
     Matrix,
@@ -118,6 +119,16 @@ export class ListReader {
         return [this.f32(), this.f32(), this.f32(), this.f32()]
     }
 
+    box(): PdfPageBox {
+        const [x, y, width, height] = this.rect()
+        return { x, y, width, height }
+    }
+
+    /** A box and its angle. */
+    turnedBox(): PdfTextBox {
+        return { ...this.box(), angle: this.f32() }
+    }
+
     matrix(): Matrix {
         return [...this.rect(), this.f32(), this.f32()]
     }
@@ -131,19 +142,17 @@ export class ListReader {
         return this.#bytes.subarray(start, this.#offset)
     }
 
-    path(): Band & { path: Path; isBox: boolean } {
+    path(): Extent & { path: Path; isBox: boolean } {
         const path = new browser.Path2D()
         const count = this.count()
-        let top = Infinity
-        let bottom = -Infinity
-        let isY = false
+        const low: [x: number, y: number] = [Infinity, Infinity]
+        const high: [x: number, y: number] = [-Infinity, -Infinity]
+        let axis: 0 | 1 = 0
         const next = () => {
             const value = this.f32()
-            if (isY) {
-                top = Math.min(top, value)
-                bottom = Math.max(bottom, value)
-            }
-            isY = !isY
+            low[axis] = Math.min(low[axis], value)
+            high[axis] = Math.max(high[axis], value)
+            axis = axis === 0 ? 1 : 0
             return value
         }
         let isBox = true
@@ -162,7 +171,9 @@ export class ListReader {
                 trace(path, verb, next)
             }
         }
-        return { path, top, bottom, isBox }
+        const [left, top] = low
+        const [right, bottom] = high
+        return { path, left, right, top, bottom, isBox }
     }
 
     outline(): Outline {

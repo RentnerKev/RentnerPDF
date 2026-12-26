@@ -87,7 +87,9 @@ pub(super) fn fraction(request: &Request<'_, '_>) -> Option<Length> {
     (denominator > 0).then(|| Length::percent(numerator as f32 / denominator as f32 * 100.0))
 }
 
-pub(super) fn spacing_fraction_full(request: &Request<'_, '_>) -> Result<Length, UtilityError> {
+pub(in crate::style::utilities) fn spacing_fraction_full(
+    request: &Request<'_, '_>,
+) -> Result<Length, UtilityError> {
     if let Some(length) = fraction(request) {
         return Ok(length);
     }

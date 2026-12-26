@@ -102,7 +102,7 @@ impl Leaves {
 }
 
 /// Opens and closes marked content along a page's items. Marked content
-/// never spans the push or pop of a clip or an opacity group, so it nests
+/// never spans the push or pop of a clip, an opacity group or a transform, so it nests
 /// with the graphics state saves and restores and with the form XObject of a
 /// group: the marker ends it before such a boundary and starts the same mark
 /// again before the next item that draws.

@@ -4,6 +4,7 @@ import type {
     PdfPageBox,
     PdfPageLink,
     PdfPageSize,
+    PdfTextBox,
     PdfTextRun,
 } from '../../viewer/Types/viewer.types.ts'
 import type {
@@ -104,7 +105,13 @@ export interface Band {
     readonly bottom: number
 }
 
-interface PathOp extends Band {
+/** Where an operation draws, before the transforms around it. */
+export interface Extent extends Band {
+    readonly left: number
+    readonly right: number
+}
+
+interface PathOp extends Extent {
     readonly path: Path
     /** Only horizontal and vertical edges. */
     readonly isBox: boolean
@@ -112,7 +119,7 @@ interface PathOp extends Band {
     readonly source: Uint8Array
 }
 
-export interface GlyphRun extends Band {
+export interface GlyphRun extends Extent {
     readonly op: 'glyphs'
     readonly face: Face
     readonly size: number
@@ -129,6 +136,8 @@ export interface GlyphRun extends Band {
     readonly ys: readonly number[] | undefined
     /** Where the run ends on the baseline. */
     readonly end: number
+    /** The place of the text on the page if a transform moves it. */
+    readonly area: PdfTextBox | undefined
 }
 
 /** The operations of an SVG drawing or a color glyph. */
@@ -195,6 +204,8 @@ export type Op =
 /** A visible fragment of an element with an `id` or `data-*` attributes. */
 export interface PageElement extends PdfPageBox {
     readonly id?: string
+    /** Puts the unit square on a turned element inside of its box. */
+    readonly shape?: Matrix
     /** Attribute names in the form of `HTMLElement.dataset`. */
     readonly dataset: Readonly<Record<string, string>>
 }

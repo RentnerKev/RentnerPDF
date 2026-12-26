@@ -4,7 +4,7 @@ use super::geometry::{Rect, Size};
 use crate::style::{
     Align, AspectRatio, BorderStyle, ComputedStyle, Direction, Display as CssDisplay, Distribute,
     Edges, FlexDirection, FlexWrap, GridLine, GridTemplate, Length, LengthOrAuto, Overflow,
-    Position, Size as CssSize, Track,
+    Position, Size as CssSize, Track, Transform,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -131,6 +131,10 @@ pub(super) struct BoxStyle {
     /// The opacity of the box with everything in it, from 0 to 1; that of a
     /// page is in its template.
     pub opacity: f32,
+    /// `None` for `none` and for pages. Boxed, since few boxes have one.
+    pub transform: Option<Box<Transform>>,
+    /// Whether the box is a row or a cell of a table.
+    pub is_table_part: bool,
     pub gap: Size<Dimension>,
     pub flex_direction: FlexDirection,
     pub flex_wrap: FlexWrap,
@@ -325,6 +329,13 @@ pub(super) fn convert(input: &StyleInput<'_>) -> BoxStyle {
         } else {
             style.opacity.unwrap_or(1.0)
         },
+        transform: style
+            .transform
+            .as_deref()
+            .filter(|_| !root)
+            .and_then(|transform| transform.resolve(input.font_size))
+            .map(Box::new),
+        is_table_part: input.role == NodeRole::TablePart,
         gap: Size {
             width: style.column_gap.map_or(Dimension::ZERO, length),
             height: style.row_gap.map_or(Dimension::ZERO, length),

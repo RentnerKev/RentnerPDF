@@ -11,6 +11,7 @@ use super::decl::{
     TextAlign, TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
 };
 use super::gradient::GradientStyle;
+use super::transform::TransformStyle;
 use super::units::Length;
 use crate::ir::{FontSynthesis, OverflowWrap, WordBreak};
 use crate::text::{
@@ -110,6 +111,8 @@ pub(crate) struct ComputedStyle {
     /// Boxed, since few boxes have one.
     pub(crate) gradient: Option<Box<GradientStyle>>,
     pub(crate) opacity: Option<f32>,
+    /// Boxed, since few boxes have one.
+    pub(crate) transform: Option<Box<TransformStyle>>,
     pub(crate) flex_direction: Option<FlexDirection>,
     pub(crate) flex_wrap: Option<FlexWrap>,
     pub(crate) flex_grow: Option<f32>,
@@ -209,6 +212,7 @@ impl ComputedStyle {
                     .position = Some(*value);
             }
             Decl::Opacity(value) => self.opacity = Some(*value),
+            Decl::Transform(value) => self.transform.get_or_insert_default().apply(*value),
             Decl::FlexDirection(value) => self.flex_direction = Some(*value),
             Decl::FlexWrap(value) => self.flex_wrap = Some(*value),
             Decl::FlexGrow(value) => self.flex_grow = Some(*value),

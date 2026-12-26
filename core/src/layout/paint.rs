@@ -19,6 +19,11 @@
 //! containing block is outside of a group is painted there, too, in a group
 //! of its own with the same opacity.
 //!
+//! The items of a transformed box, with its group, clip and outline, are
+//! those of the box without the transform, between the start and the end of
+//! one (`layout::transform`). Links, elements and figures are where the
+//! transform moves them.
+//!
 //! Outlines come after the content around their box: where the clip around
 //! them ends, before the next positioned box and at the end of the page, so
 //! that no background of a later box covers them.
@@ -316,7 +321,7 @@ pub(super) fn paint(
         painter.leave_scopes(None);
         painter.draw_outlines(0);
         if faded {
-            painter.end_group();
+            painter.end_group(DisplayItem::PopOpacity);
         }
         if let Some(error) = painter.error {
             return Err(error);
@@ -378,7 +383,7 @@ struct Painter<'t, 'f> {
     artifact: Option<ArtifactKind>,
     /// Atomic boxes painted before, on any page.
     seen: &'t mut HashSet<BoxId>,
-    /// The open overflow clips and opacity groups, outermost first.
+    /// The open transforms, opacity groups and clips, outermost first.
     scopes: Vec<Scope>,
     /// Outlines still to be drawn, in the order of their boxes.
     outlines: Vec<PendingOutline>,
@@ -403,6 +408,13 @@ impl Painter<'_, '_> {
         self.leave_scopes(Some(fragment));
         match &fragment.kind {
             FragmentKind::Box { first, last } => {
+                let bounds = Bounds {
+                    x: fragment.x,
+                    y: fragment.y,
+                    width: self.tree.node(fragment.node).layout.size.width,
+                    height: fragment.height,
+                };
+                self.push_transform(fragment.node, bounds);
                 self.navigate(fragment.node, fragment.x, fragment.y, fragment.height);
                 self.push_opacity(fragment.node, self.tree.node(fragment.node).style.opacity);
                 self.decoration(
@@ -413,12 +425,6 @@ impl Painter<'_, '_> {
                     *first,
                     *last,
                 );
-                let bounds = Bounds {
-                    x: fragment.x,
-                    y: fragment.y,
-                    width: self.tree.node(fragment.node).layout.size.width,
-                    height: fragment.height,
-                };
                 self.push_overflow_clip(fragment.node, bounds, *first, *last);
             }
             FragmentKind::Lines { lines, .. } => {
@@ -618,17 +624,19 @@ impl Painter<'_, '_> {
             return;
         }
         let height = node.layout.size.height;
-        self.navigate(id, x, y, height);
-        let faded = self.push_opacity(id, self.opacity(id));
-        let outlines = self.outlines.len();
-        self.decoration(id, x, y, height, true, true);
         let bounds = Bounds {
             x,
             y,
             width: node.layout.size.width,
             height,
         };
-        let clipped = self.push_overflow_clip(id, bounds, true, true);
+        let outer_scopes = self.scopes.len();
+        self.push_transform(id, bounds);
+        self.navigate(id, x, y, height);
+        self.push_opacity(id, self.opacity(id));
+        let outlines = self.outlines.len();
+        self.decoration(id, x, y, height, true, true);
+        self.push_overflow_clip(id, bounds, true, true);
         let has_hoisted = !node.hoisted().is_empty();
         match &node.kind {
             BoxKind::Text(leaf_index) => {
@@ -656,33 +664,26 @@ impl Painter<'_, '_> {
             BoxKind::Container => {}
             BoxKind::Table(table) => {
                 // Rows first, then cells, so cells spanning rows stay on top.
-                // A row with an opacity comes with its cells.
+                // A row that is a group comes with its cells.
                 for row in &table.rows {
                     let row_node = self.tree.node(row.id);
-                    if row_node.is_hidden() {
+                    if row_node.is_hidden() || row_node.is_group() && !row.cells.is_empty() {
                         continue;
                     }
-                    let layout = &row_node.layout;
-                    let (row_x, row_y) = (x + layout.location.x, y + layout.location.y);
-                    self.navigate(row.id, row_x, row_y, layout.size.height);
-                    if !row_node.has_opacity() {
-                        self.decoration(row.id, row_x, row_y, layout.size.height, true, true);
-                    } else if row.cells.is_empty() {
-                        self.push_row_group(row.id, x, y);
-                        self.pop_scope();
-                    }
+                    let scopes = self.scopes.len();
+                    self.row(row.id, x, y);
+                    self.pop_scopes(scopes);
                 }
             }
         }
+        let own_scopes = self.scopes.len();
         let mut row_group = None;
         painted_children(self.tree, id, x, y, |child, child_x, child_y| {
-            let row = self.row_with_opacity(id, child);
+            let row = self.row_group(id, child);
             if row != row_group {
-                if row_group.is_some() {
-                    self.pop_scope();
-                }
+                self.pop_scopes(own_scopes);
                 if let Some(row) = row {
-                    self.push_row_group(row, x, y);
+                    self.row(row, x, y);
                 }
                 row_group = row;
             }
@@ -692,14 +693,6 @@ impl Painter<'_, '_> {
             }
             self.subtree(child, child_x, child_y);
         });
-        if row_group.is_some() {
-            self.pop_scope();
-        }
-        if clipped {
-            self.pop_scope();
-        }
-        if faded {
-            self.pop_scope();
-        }
+        self.pop_scopes(outer_scopes);
     }
 }

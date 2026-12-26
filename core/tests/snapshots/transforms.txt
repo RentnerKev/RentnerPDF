@@ -1,0 +1,282 @@
+transforms: 2 pages
+
+page 1: 419.53 x 595.28
+  transform 0.9994 0.0349 -0.0349 0.9994 1.39 -10.86
+  rect 255.12 28.35 113.39x12.00 #d1d5dc
+  text 258.12 37.45 w=55.43 noto sans 400 normal 8.00pt #000000 "Turned header"
+  end transform
+  text 28.35 57.92 w=59.23 noto sans 700 normal 10.50pt #000000 "Transforms"
+  text 28.35 77.59 w=87.08 noto sans 700 normal 9.00pt #005f5a "Rotation and origin"
+  rect 34.35 86.85 42.00x27.00 #d1d5dc
+  transform 0.9781 0.2079 -0.2079 0.9781 22.07 -9.31
+  rect 34.35 86.85 42.00x27.00 #8ec5ff/60%
+  rect 34.35 86.85 42.00x0.75 #1c398e
+  rect 34.35 113.10 42.00x0.75 #1c398e
+  rect 34.35 86.85 0.75x27.00 #1c398e
+  rect 75.60 86.85 0.75x27.00 #1c398e
+  text 36.60 95.92 w=25.87 noto sans 400 normal 6.00pt #000000 "rotate-12"
+  end transform
+  rect 91.35 86.85 42.00x27.00 #d1d5dc
+  transform 0.0000 -1.0000 1.0000 0.0000 12.00 212.69
+  rect 91.35 86.85 42.00x27.00 #8ec5ff/60%
+  rect 91.35 86.85 42.00x0.75 #1c398e
+  rect 91.35 113.10 42.00x0.75 #1c398e
+  rect 91.35 86.85 0.75x27.00 #1c398e
+  rect 132.60 86.85 0.75x27.00 #1c398e
+  text 93.60 95.92 w=27.80 noto sans 400 normal 6.00pt #000000 "-rotate-90"
+  end transform
+  rect 148.35 86.85 42.00x27.00 #d1d5dc
+  transform 0.8090 0.5878 -0.5878 0.8090 91.32 -80.37
+  rect 148.35 86.85 42.00x27.00 #8ec5ff/60%
+  rect 148.35 86.85 42.00x0.75 #1c398e
+  rect 148.35 113.10 42.00x0.75 #1c398e
+  rect 148.35 86.85 0.75x27.00 #1c398e
+  rect 189.60 86.85 0.75x27.00 #1c398e
+  text 150.60 95.92 w=19.00 noto sans 400 normal 6.00pt #000000 "rotate-"
+  text 150.60 104.92 w=24.48 noto sans 400 normal 6.00pt #000000 "[0.1turn]"
+  end transform
+  rect 205.35 86.85 42.00x27.00 #d1d5dc
+  transform 0.9945 0.1045 -0.1045 0.9945 10.20 -20.99
+  rect 205.35 86.85 42.00x27.00 #8ec5ff/60%
+  rect 205.35 86.85 42.00x0.75 #1c398e
+  rect 205.35 113.10 42.00x0.75 #1c398e
+  rect 205.35 86.85 0.75x27.00 #1c398e
+  rect 246.60 86.85 0.75x27.00 #1c398e
+  text 207.60 95.92 w=29.95 noto sans 400 normal 6.00pt #000000 "origin-top-"
+  text 207.60 104.92 w=33.16 noto sans 400 normal 6.00pt #000000 "left rotate-6"
+  end transform
+  rect 262.35 86.85 42.00x27.00 #d1d5dc
+  transform 0.9781 -0.2079 0.2079 0.9781 -12.42 63.52
+  rect 262.35 86.85 42.00x27.00 #8ec5ff/60%
+  rect 262.35 86.85 42.00x0.75 #1c398e
+  rect 262.35 113.10 42.00x0.75 #1c398e
+  rect 262.35 86.85 0.75x27.00 #1c398e
+  rect 303.60 86.85 0.75x27.00 #1c398e
+  text 264.60 95.92 w=18.53 noto sans 400 normal 6.00pt #000000 "origin-"
+  text 264.60 104.92 w=31.24 noto sans 400 normal 6.00pt #000000 "[80%_4pt] -"
+  text 264.60 113.92 w=25.87 noto sans 400 normal 6.00pt #000000 "rotate-12"
+  end transform
+  text 28.35 130.09 w=122.21 noto sans 700 normal 9.00pt #005f5a "Scale, translation and skew"
+  rect 34.35 139.35 42.00x27.00 #d1d5dc
+  transform 0.7500 0.0000 0.0000 0.7500 13.84 38.21
+  rect 34.35 139.35 42.00x27.00 #8ec5ff/60%
+  rect 34.35 139.35 42.00x0.75 #1c398e
+  rect 34.35 165.60 42.00x0.75 #1c398e
+  rect 34.35 139.35 0.75x27.00 #1c398e
+  rect 75.60 139.35 0.75x27.00 #1c398e
+  text 36.60 148.42 w=22.85 noto sans 400 normal 6.00pt #000000 "scale-75"
+  end transform
+  rect 91.35 139.35 42.00x27.00 #d1d5dc
+  transform -1.0000 0.0000 0.0000 1.0000 224.69 0.00
+  rect 91.35 139.35 42.00x27.00 #8ec5ff/60%
+  rect 91.35 139.35 42.00x0.75 #1c398e
+  rect 91.35 165.60 42.00x0.75 #1c398e
+  rect 91.35 139.35 0.75x27.00 #1c398e
+  rect 132.60 139.35 0.75x27.00 #1c398e
+  text 93.60 148.42 w=33.32 noto sans 400 normal 6.00pt #000000 "-scale-x-100"
+  end transform
+  rect 148.35 139.35 42.00x27.00 #d1d5dc
+  transform 1.2500 0.0000 0.0000 0.5000 -42.34 83.17
+  rect 148.35 139.35 42.00x27.00 #8ec5ff/60%
+  rect 148.35 139.35 42.00x0.75 #1c398e
+  rect 148.35 165.60 42.00x0.75 #1c398e
+  rect 148.35 139.35 0.75x27.00 #1c398e
+  rect 189.60 139.35 0.75x27.00 #1c398e
+  text 150.60 148.42 w=18.53 noto sans 400 normal 6.00pt #000000 "origin-"
+  text 150.60 157.42 w=20.89 noto sans 400 normal 6.00pt #000000 "bottom"
+  text 150.60 166.42 w=31.39 noto sans 400 normal 6.00pt #000000 "scale-x-125"
+  end transform
+  rect 205.35 139.35 42.00x27.00 #d1d5dc
+  transform 1.0000 0.0000 0.0000 1.0000 6.00 -6.75
+  rect 205.35 139.35 42.00x27.00 #8ec5ff/60%
+  rect 205.35 139.35 42.00x0.75 #1c398e
+  rect 205.35 165.60 42.00x0.75 #1c398e
+  rect 205.35 139.35 0.75x27.00 #1c398e
+  rect 246.60 139.35 0.75x27.00 #1c398e
+  text 207.60 148.42 w=35.41 noto sans 400 normal 6.00pt #000000 "translate-x-2"
+  text 207.60 157.42 w=28.80 noto sans 400 normal 6.00pt #000000 "-translate-"
+  text 207.60 166.42 w=14.09 noto sans 400 normal 6.00pt #000000 "y-1/4"
+  end transform
+  rect 262.35 139.35 42.00x27.00 #d1d5dc
+  transform 0.9889 -0.0524 0.2126 1.0000 -29.33 14.85
+  rect 262.35 139.35 42.00x27.00 #8ec5ff/60%
+  rect 262.35 139.35 42.00x0.75 #1c398e
+  rect 262.35 165.60 42.00x0.75 #1c398e
+  rect 262.35 139.35 0.75x27.00 #1c398e
+  rect 303.60 139.35 0.75x27.00 #1c398e
+  text 264.60 148.42 w=31.45 noto sans 400 normal 6.00pt #000000 "skew-x-12 -"
+  text 264.60 157.42 w=24.41 noto sans 400 normal 6.00pt #000000 "skew-y-3"
+  end transform
+  text 28.35 182.59 w=179.34 noto sans 700 normal 9.00pt #005f5a "Nested boxes, corners, clips and opacity"
+  rect 34.35 191.85 42.00x27.00 #d1d5dc
+  transform 0.9781 0.2079 -0.2079 0.9781 43.90 -7.02
+  rect 34.35 191.85 42.00x27.00 #8ec5ff/60%
+  rect 34.35 191.85 42.00x0.75 #1c398e
+  rect 34.35 218.10 42.00x0.75 #1c398e
+  rect 34.35 191.85 0.75x27.00 #1c398e
+  rect 75.60 191.85 0.75x27.00 #1c398e
+  transform 0.9781 -0.2079 0.2079 0.9781 -40.08 15.85
+  rect 36.60 194.10 37.50x9.00 #ffffff
+  transform 1.5000 0.0000 0.0000 1.5000 -18.30 -99.30
+  text 36.60 200.92 w=14.39 noto sans 400 normal 6.00pt #000000 "Level"
+  end transform
+  end transform
+  end transform
+  rect 91.35 191.85 42.00x27.00 #d1d5dc
+  transform 0.9945 0.1045 -0.1045 0.9945 22.08 -10.62
+  path 91.35 191.85 42.00x27.00 10seg nonzero #8ec5ff/60%
+  clip 91.35 191.85 42.00x27.00 10seg
+  stroke 95.04 193.35 34.61x2.20 4seg w=3.00 Butt #1c398e dash [6.00 3.93] 0.000
+  stroke 129.65 195.54 2.20x19.61 4seg w=3.00 Butt #1c398e dash [6.00 8.78] 0.000
+  stroke 95.04 215.15 34.61x2.20 4seg w=3.00 Butt #1c398e dash [6.00 3.93] 0.000
+  stroke 92.85 195.54 2.20x19.61 4seg w=3.00 Butt #1c398e dash [6.00 8.78] 0.000
+  end clip
+  text 95.85 203.17 w=22.43 noto sans 400 normal 6.00pt #000000 "rotate-6"
+  text 95.85 212.17 w=30.82 noto sans 400 normal 6.00pt #000000 "rounded-xl"
+  end transform
+  rect 148.35 191.85 42.00x27.00 #d1d5dc
+  transform 0.9945 0.1045 -0.1045 0.9945 22.39 -16.58
+  path 148.35 191.85 42.00x27.00 10seg nonzero #8ec5ff/60%
+  path 148.35 191.85 42.00x27.00 20seg evenodd #1c398e
+  clip 149.10 192.60 40.50x25.50 10seg
+  transform 0.9781 -0.2079 0.2079 0.9781 -38.84 39.68
+  rect 150.60 194.10 37.50x21.00 #ffd230
+  text 150.60 210.03 w=49.80 noto sans 400 normal 14.00pt #000000 "Clipped"
+  end transform
+  end clip
+  path 146.10 189.60 46.50x31.50 20seg evenodd #000000
+  end transform
+  rect 205.35 191.85 42.00x27.00 #d1d5dc
+  transform 0.9945 -0.1045 0.1045 0.9945 -20.22 24.78
+  opacity 0.500
+  gradient 205.35 191.85 42.00x27.00 6seg linear [40.50 0.00 -0.00 40.50 206.10 205.35] #74d4ff 0.000, #79d2fe 0.016, #7ed0fc 0.031, #87cdf6 0.062, #97c5ec 0.125, #b0b6d7 0.250, #c4a6c2 0.375, #d494ad 0.500, #e28198 0.625, #ed6b83 0.750, #f25e78 0.812, #f74f6d 0.875, #fc3c62 0.938, #fe305c 0.969, #ff2056 1.000
+  rect 205.35 191.85 42.00x0.75 #1c398e
+  rect 205.35 218.10 42.00x0.75 #1c398e
+  rect 205.35 191.85 0.75x27.00 #1c398e
+  rect 246.60 191.85 0.75x27.00 #1c398e
+  text 207.60 200.92 w=35.24 noto sans 400 normal 6.00pt #000000 "-rotate-6 bg-"
+  text 207.60 209.92 w=28.17 noto sans 400 normal 6.00pt #000000 "linear-to-r"
+  end opacity
+  end transform
+  rect 262.35 191.85 42.00x27.00 #d1d5dc
+  transform 0.8988 0.0471 -0.0471 0.8988 38.36 7.44
+  rect 262.35 191.85 42.00x27.00 #8ec5ff/60%
+  rect 262.35 191.85 42.00x0.75 #1c398e
+  rect 262.35 218.10 42.00x0.75 #1c398e
+  rect 262.35 191.85 0.75x27.00 #1c398e
+  rect 303.60 191.85 0.75x27.00 #1c398e
+  transform 0.7071 0.7071 -0.7071 0.7071 244.12 -150.17
+  rect 297.06 215.10 12.54x9.00 #c10007
+  text 297.06 221.92 w=12.54 noto sans 400 normal 6.00pt #ffffff "New"
+  end transform
+  end transform
+  text 28.35 235.09 w=122.45 noto sans 700 normal 9.00pt #005f5a "Images, drawings and links"
+  transform 0.9781 0.2079 -0.2079 0.9781 54.82 -5.87
+  rect 34.35 244.35 42.00x0.75 #000000
+  rect 34.35 270.60 42.00x0.75 #000000
+  rect 34.35 244.35 0.75x27.00 #000000
+  rect 75.60 244.35 0.75x27.00 #000000
+  image 35.10 245.10 40.50x25.50 asset=0
+  end transform
+  transform -1.0000 0.0000 0.0000 1.0000 236.69 0.00
+  image 91.35 244.35 54.00x27.00 asset=1
+  end transform
+  transform 0.9781 -0.2079 0.2079 0.9781 -50.52 44.07
+  text 160.35 253.45 w=48.13 noto sans 400 normal 8.00pt #1447e6 "A turned link"
+  rect 160.35 254.25 48.13x0.40 #1447e6
+  end transform
+  transform 0.9945 0.1045 -0.1045 0.9945 28.81 -25.06
+  text 223.47 253.45 w=56.18 noto sans 400 normal 8.00pt #000000 "Several lines of"
+  text 223.47 265.45 w=13.17 noto sans 400 italic 8.00pt #000000 "text"
+  text 236.64 265.45 w=15.66 noto sans 400 normal 8.00pt #000000 " in a"
+  rect 223.47 268.35 41.58x12.00 #fff085
+  text 223.47 277.45 w=41.58 noto sans 700 normal 8.00pt #000000 "paragraph"
+  end transform
+  text 28.35 296.59 w=88.97 noto sans 700 normal 9.00pt #005f5a "Table rows and cells"
+  rect 34.35 305.85 170.08x15.75 #005f5a
+  rect 34.35 321.60 170.08x15.75 #fef3c6
+  rect 34.35 353.10 170.08x15.75 #fef3c6
+  rect 34.35 320.85 113.39x0.75 #99a1af
+  text 37.35 316.45 w=19.66 noto sans 400 normal 8.00pt #ffffff "Entry"
+  rect 147.73 320.85 56.69x0.75 #99a1af
+  text 182.26 316.45 w=19.17 noto sans 400 normal 8.00pt #ffffff "State"
+  rect 34.35 336.60 113.39x0.75 #99a1af
+  text 37.35 332.20 w=40.50 noto sans 400 normal 8.00pt #000000 "Consulting"
+  transform 0.9781 -0.2079 0.2079 0.9781 -64.65 43.81
+  rect 147.73 321.60 56.69x15.75 #d8f999
+  rect 147.73 336.60 56.69x0.75 #99a1af
+  text 174.75 332.20 w=26.67 noto sans 400 normal 8.00pt #000000 "Turned"
+  end transform
+  transform 0.9986 0.0523 -0.0523 0.9986 30.23 -5.78
+  rect 34.35 337.35 170.08x15.75 #ffccd3
+  rect 34.35 352.35 113.39x0.75 #99a1af
+  text 37.35 347.95 w=22.32 noto sans 400 normal 8.00pt #000000 "Travel"
+  rect 147.73 352.35 56.69x0.75 #99a1af
+  text 175.99 347.95 w=25.43 noto sans 400 normal 8.00pt #000000 "Moved"
+  end transform
+  rect 34.35 368.10 113.39x0.75 #99a1af
+  text 37.35 363.70 w=29.42 noto sans 400 normal 8.00pt #000000 "Hosting"
+  rect 147.73 368.10 56.69x0.75 #99a1af
+  text 180.80 363.70 w=20.62 noto sans 400 normal 8.00pt #000000 "Open"
+  rect 219.43 305.85 60.00x0.75 #99a1af
+  rect 219.43 353.10 60.00x0.75 #99a1af
+  rect 219.43 305.85 0.75x48.00 #99a1af
+  rect 278.68 305.85 0.75x48.00 #99a1af
+  transform 0.0000 -1.0000 1.0000 0.0000 -96.98 573.27
+  text 220.18 350.92 w=35.95 noto sans 400 normal 6.00pt #000000 "Vertical label"
+  end transform
+  transform 0.9994 0.0349 -0.0349 0.9994 16.61 -7.03
+  rect 28.35 377.85 362.84x189.09 #fee685
+  rect 28.35 377.85 362.84x0.75 #bb4d00
+  rect 28.35 377.85 0.75x189.09 #bb4d00
+  rect 390.43 377.85 0.75x189.09 #bb4d00
+  rect 35.10 384.60 349.34x12.00 #ffffff
+  text 35.10 393.70 w=151.66 noto sans 400 normal 8.00pt #000000 "Line 1 of a turned box over a page break"
+  rect 35.10 399.60 349.34x12.00 #ffffff
+  text 35.10 408.70 w=151.66 noto sans 400 normal 8.00pt #000000 "Line 2 of a turned box over a page break"
+  rect 35.10 414.60 349.34x12.00 #ffffff
+  text 35.10 423.70 w=151.66 noto sans 400 normal 8.00pt #000000 "Line 3 of a turned box over a page break"
+  rect 35.10 429.60 349.34x12.00 #ffffff
+  text 35.10 438.70 w=151.66 noto sans 400 normal 8.00pt #000000 "Line 4 of a turned box over a page break"
+  rect 35.10 444.60 349.34x12.00 #ffffff
+  text 35.10 453.70 w=151.66 noto sans 400 normal 8.00pt #000000 "Line 5 of a turned box over a page break"
+  rect 35.10 459.60 349.34x12.00 #ffffff
+  text 35.10 468.70 w=151.66 noto sans 400 normal 8.00pt #000000 "Line 6 of a turned box over a page break"
+  rect 35.10 474.60 349.34x12.00 #ffffff
+  text 35.10 483.70 w=151.66 noto sans 400 normal 8.00pt #000000 "Line 7 of a turned box over a page break"
+  rect 35.10 489.60 349.34x12.00 #ffffff
+  text 35.10 498.70 w=151.66 noto sans 400 normal 8.00pt #000000 "Line 8 of a turned box over a page break"
+  rect 35.10 504.60 349.34x12.00 #ffffff
+  text 35.10 513.70 w=151.66 noto sans 400 normal 8.00pt #000000 "Line 9 of a turned box over a page break"
+  rect 35.10 519.60 349.34x12.00 #ffffff
+  text 35.10 528.70 w=156.23 noto sans 400 normal 8.00pt #000000 "Line 10 of a turned box over a page break"
+  rect 35.10 534.60 349.34x12.00 #ffffff
+  text 35.10 543.70 w=156.23 noto sans 400 normal 8.00pt #000000 "Line 11 of a turned box over a page break"
+  end transform
+  transform 0.7071 -0.7071 0.7071 0.7071 -130.54 227.85
+  text 132.39 294.78 w=154.74 noto sans 700 normal 60.00pt #c10007/20% "Draft"
+  end transform
+  link 157.13 239.74 54.56x45.22 -> https://example.com/
+
+page 2: 419.53 x 595.28
+  transform 0.9994 0.0349 -0.0349 0.9994 1.39 -10.86
+  rect 255.12 28.35 113.39x12.00 #d1d5dc
+  text 258.12 37.45 w=55.43 noto sans 400 normal 8.00pt #000000 "Turned header"
+  end transform
+  transform 0.9994 0.0349 -0.0349 0.9994 2.12 -7.29
+  rect 28.35 46.35 362.84x21.75 #fee685
+  rect 28.35 67.35 362.84x0.75 #bb4d00
+  rect 28.35 46.35 0.75x21.75 #bb4d00
+  rect 390.43 46.35 0.75x21.75 #bb4d00
+  rect 35.10 46.35 349.34x12.00 #ffffff
+  text 35.10 55.45 w=156.23 noto sans 400 normal 8.00pt #000000 "Line 12 of a turned box over a page break"
+  end transform
+  text 28.35 83.20 w=80.70 noto sans 400 normal 8.00pt #000000 "The text after the box"
+
+outline
+  "Transforms" page 1 28.35 46.35
+    "Rotation and origin" page 1 28.35 67.35
+    "Scale, translation and skew" page 1 28.35 119.85
+    "Nested boxes, corners, clips and opacity" page 1 28.35 172.35
+    "Images, drawings and links" page 1 28.35 224.85
+    "Table rows and cells" page 1 28.35 286.35

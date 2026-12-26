@@ -4,8 +4,10 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::display::{Anchor, OutlineEntry, Position};
+use crate::geometry::Affine;
 
-use super::paginate::{FragmentKind, Pagination};
+use super::paginate::{Fragment, FragmentKind, Pagination};
+use super::transform::bounding_box;
 use super::tree::{BoxId, BoxKind, BoxTree};
 
 type AnchorPages = HashMap<String, usize>;
@@ -82,43 +84,98 @@ impl FirstPages<'_> {
 }
 
 /// A named destination or bookmark points at the first drawn fragment,
-/// including boxes nested inside atomic rows and positioned subtrees.
+/// including boxes nested inside atomic rows and positioned subtrees;
+/// `around` is the transform of what the box is in.
 pub(super) fn subtree_positions(
     tree: &BoxTree,
     id: BoxId,
     at: Position,
+    around: Option<Affine>,
     positions: &mut BTreeMap<BoxId, Position>,
 ) {
-    if tree.node(id).is_hidden() {
+    let node = tree.node(id);
+    if node.is_hidden() {
         return;
     }
-    record_position(tree, id, at, positions);
+    let size = node.layout.size;
+    let inside = tree.transform_inside(around, id, [at.x, at.y, size.width, size.height]);
+    record_position(tree, id, at, size.height, inside, positions);
     painted_children(tree, id, at.x, at.y, |child, x, y| {
-        subtree_positions(
-            tree,
-            child,
-            Position {
-                page: at.page,
-                x,
-                y,
-            },
-            positions,
-        );
+        let mut around = inside;
+        if tree.has_transforms
+            && let Some(row) = tree.row_of_cell(child).filter(|&row| row != id)
+        {
+            let layout = &tree.node(row).layout;
+            let (row_x, row_y) = (at.x + layout.location.x, at.y + layout.location.y);
+            let border_box = [row_x, row_y, layout.size.width, layout.size.height];
+            around = tree.transform_inside(around, row, border_box);
+        }
+        let page = at.page;
+        subtree_positions(tree, child, Position { page, x, y }, around, positions);
     });
 }
 
+/// Records the top left corner of what is drawn of box `id` `height` tall.
 fn record_position(
     tree: &BoxTree,
     id: BoxId,
     at: Position,
+    height: f32,
+    transform: Option<Affine>,
     positions: &mut BTreeMap<BoxId, Position>,
 ) {
-    if tree
-        .node(id)
+    let node = tree.node(id);
+    if node
         .nav()
         .is_some_and(|nav| nav.id.is_some() || nav.bookmark.is_some())
     {
-        positions.entry(id).or_insert(at);
+        positions.entry(id).or_insert_with(|| match transform {
+            Some(transform) => {
+                let border_box = [at.x, at.y, node.layout.size.width, height];
+                let [x, y, ..] = bounding_box(transform, border_box);
+                Position { x, y, ..at }
+            }
+            None => at,
+        });
+    }
+}
+
+impl BoxTree {
+    /// Whether `fragment` is content of box `outer`: its lines, or a
+    /// fragment of a descendant. An absolutely positioned box is inside the
+    /// boxes around its containing block, as CSS clips it.
+    pub(super) fn is_inside(&self, outer: BoxId, fragment: &Fragment) -> bool {
+        let mut current = match fragment.kind {
+            FragmentKind::Lines { .. } => Some(fragment.node),
+            FragmentKind::Positioned => self.containing_block(fragment.node),
+            FragmentKind::Box { .. }
+            | FragmentKind::Atomic { .. }
+            | FragmentKind::Totals { .. } => self.node(fragment.node).parent,
+        };
+        while let Some(id) = current {
+            if id == outer {
+                return true;
+            }
+            current = self.node(id).parent;
+        }
+        false
+    }
+
+    /// The box absolutely positioned box `id` is hoisted to: the closest one
+    /// around it that such boxes are hoisted to at all, since a box always
+    /// takes over every one inside it. Its style does not tell: table rows
+    /// can be `relative` and never take any.
+    pub(super) fn containing_block(&self, id: BoxId) -> Option<BoxId> {
+        let mut current = self.node(id).parent;
+        while let Some(ancestor) = current {
+            let node = self.node(ancestor);
+            if !node.hoisted().is_empty() {
+                debug_assert!(node.hoisted().contains(&id));
+                return Some(ancestor);
+            }
+            current = node.parent;
+        }
+        None
     }
 }
 
@@ -137,25 +194,43 @@ pub(super) fn navigation(
     let mut placed = HashSet::new();
     for (page_index, page) in pagination.pages.iter().enumerate() {
         cancel.check()?;
+        // The transformed boxes around the next fragment.
+        let mut transformed: Vec<(BoxId, Option<Affine>)> = Vec::new();
         for fragment in &page.fragments {
+            let (id, height) = (fragment.node, fragment.height);
             let at = Position {
                 page: page_index,
                 x: fragment.x,
                 y: fragment.y,
             };
+            while transformed
+                .last()
+                .is_some_and(|(outer, _)| !tree.is_inside(*outer, fragment))
+            {
+                transformed.pop();
+            }
+            let around = transformed.last().and_then(|(_, transform)| *transform);
             match &fragment.kind {
-                FragmentKind::Box { first: true, .. } => {
-                    record_position(tree, fragment.node, at, &mut positions)
+                FragmentKind::Box { first, .. } => {
+                    let node = tree.node(id);
+                    let border_box = [at.x, at.y, node.layout.size.width, height];
+                    let inside = tree.transform_inside(around, id, border_box);
+                    if node.style.transform.is_some() {
+                        transformed.push((id, inside));
+                    }
+                    if *first {
+                        record_position(tree, id, at, height, inside, &mut positions);
+                    }
                 }
                 FragmentKind::Lines { lines, .. } if lines.start == 0 => {
-                    record_position(tree, fragment.node, at, &mut positions)
+                    record_position(tree, id, at, height, around, &mut positions);
                 }
                 FragmentKind::Atomic { .. }
                 | FragmentKind::Positioned
                 | FragmentKind::Totals { .. }
-                    if placed.insert(fragment.node) =>
+                    if placed.insert(id) =>
                 {
-                    subtree_positions(tree, fragment.node, at, &mut positions);
+                    subtree_positions(tree, id, at, around, &mut positions);
                 }
                 _ => {}
             }

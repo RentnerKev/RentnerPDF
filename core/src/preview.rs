@@ -33,7 +33,7 @@ use encode::Encoder;
 pub use request::PreviewRequest;
 
 /// The version of the draw list this engine writes.
-pub const PREVIEW_VERSION: u16 = 1;
+pub const PREVIEW_VERSION: u16 = 2;
 
 impl Engine {
     /// Renders what a live preview needs to show a document: the draw list of

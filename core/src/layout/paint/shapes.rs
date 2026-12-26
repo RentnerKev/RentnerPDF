@@ -20,7 +20,9 @@
 use crate::display::{
     DisplayItem, Fill, FillRule, FilledPath, FilledRect, LineCap, Segment, StrokedPath, VectorPath,
 };
+use crate::geometry::Affine;
 use crate::layout::paint_style::Outline;
+use crate::layout::transform::bounding_box;
 use crate::math::sin_cos_degrees;
 use crate::style::Length;
 
@@ -54,6 +56,18 @@ impl Bounds {
             height: self.height - top - bottom,
         };
         (inner.width > 0.0 && inner.height > 0.0).then_some(inner)
+    }
+
+    /// The rectangle around this one after `matrix`.
+    pub(super) fn transform(self, matrix: Affine) -> Self {
+        let bounds = [self.x, self.y, self.width, self.height];
+        let [x, y, width, height] = bounding_box(matrix, bounds);
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 
     /// The rectangle `outsets` (top, right, bottom, left) around this one.

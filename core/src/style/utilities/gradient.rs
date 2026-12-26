@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use super::value::{
     Request, Resolved, UtilityError, arbitrary_length, color, invalid, is_bare_number, variable,
+    whole_number,
 };
 use crate::style::candidate::{Modifier, ValueSpec};
 use crate::style::color::{Color, Interpolation};
@@ -45,9 +46,8 @@ fn direction(name: &str) -> Option<LinearDirection> {
 }
 
 /// `45` in `bg-linear-45`: whole degrees.
-fn degrees(request: &Request<'_, '_>, name: &str) -> Option<f32> {
-    let degrees = name.parse::<u32>().ok().filter(|_| is_bare_number(name))? as f32;
-    Some(if request.negative { -degrees } else { degrees })
+fn degrees(request: &Request<'_, '_>) -> Option<f32> {
+    whole_number(request).map(|degrees| if request.negative { -degrees } else { degrees })
 }
 
 /// The color space of `bg-linear-to-r/oklch`; OKLab without a modifier.
@@ -87,12 +87,12 @@ pub(super) fn gradient(request: &Request<'_, '_>, function: GradientFunction) ->
     let shape = match (function, name) {
         (GradientFunction::Linear, Some(name)) => match direction(name) {
             Some(direction) if !request.negative => Some(direction),
-            _ => degrees(request, name).map(LinearDirection::Angle),
+            _ => degrees(request).map(LinearDirection::Angle),
         }
         .map(GradientShape::Linear),
-        (GradientFunction::Conic, Some(name)) => match function.initial_shape() {
+        (GradientFunction::Conic, Some(_)) => match function.initial_shape() {
             GradientShape::Conic { center, .. } => {
-                degrees(request, name).map(|from| GradientShape::Conic { from, center })
+                degrees(request).map(|from| GradientShape::Conic { from, center })
             }
             _ => None,
         },

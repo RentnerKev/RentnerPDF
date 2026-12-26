@@ -302,8 +302,9 @@ struct Painter<'a> {
 }
 
 impl Painter<'_> {
-    fn page(&mut self, page: &DisplayPage, transform: Affine) -> Result<(), Error> {
+    fn page(&mut self, page: &DisplayPage, mut transform: Affine) -> Result<(), Error> {
         let mut group_areas = self.group_areas(page, transform)?.into_iter();
+        let mut outer_transforms = Vec::new();
         for item in &page.items {
             self.canvas.charge(1)?;
             match item {
@@ -354,6 +355,13 @@ impl Painter<'_> {
                     self.canvas.open_opacity_group_in(*opacity, area)?;
                 }
                 DisplayItem::PopOpacity => self.canvas.close_group()?,
+                DisplayItem::PushTransform(matrix) => {
+                    outer_transforms.push(transform);
+                    transform *= (*matrix).into();
+                }
+                DisplayItem::PopTransform => {
+                    transform = outer_transforms.pop().ok_or(Error::InvalidLayout)?;
+                }
             }
         }
         Ok(())

@@ -112,7 +112,8 @@ const confirmation = document(
 | `styles` and `style: 'name'`                                 | Class strings (`styles.title`), combined with `clsx` or `cn()`; or a function that returns the node                             |
 | `header`, `footer`                                           | `page({ header, footer })`; `first`, `odd`, `even` and `last` change them on those pages, `null` removes them                   |
 | `background`                                                 | `letterhead: { src: pdfBytes }` draws a page of an existing PDF behind every page; drawn backgrounds have no equivalent         |
-| `watermark`, `patterns`                                      | No equivalent                                                                                                                   |
+| `watermark`                                                  | `-rotate-45` text in an `absolute` box of the `header`, which repeats on every page ([transforms](usage.md#transforms))         |
+| `patterns`                                                   | No equivalent                                                                                                                   |
 | `pageBreakBefore` callback                                   | No callback: `keep()`, `keep({ withNext: true })`, `widows-*`/`orphans-*`; `renderDetailed()` explains every break it made      |
 | `subset: 'PDF/A-3b'`, `version`                              | `standard: 'pdf-a-3b'` (PDF/A-1 to PDF/A-4, for example `'pdf-a-2b'` or `'pdf-a-4f'`) ([PDF/A](usage.md#pdfa-and-attachments))  |
 | `subset: 'PDF/UA'`, `tagged`, `displayTitle`                 | `standard: 'pdf-ua-1'` or `tagged: true`; the structure tree comes from roles ([accessibility](usage.md#accessibility))         |

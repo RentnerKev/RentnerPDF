@@ -12,6 +12,7 @@
 use std::sync::Arc;
 
 use crate::assets::RasterImage;
+use crate::geometry;
 use crate::text::{FontInstance, ShapedGlyph};
 
 /// The content of an SVG at its natural size.
@@ -40,6 +41,12 @@ pub(crate) enum VectorOp {
 /// `(x, y)` maps to `(a·x + c·y + e, b·x + d·y + f)`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Affine(pub(crate) [f32; 6]);
+
+impl From<Affine> for geometry::Affine {
+    fn from(Affine(values): Affine) -> Self {
+        Self::new(values.map(f64::from))
+    }
+}
 
 /// A path: subpaths of lines and Bézier curves in user units.
 #[derive(Debug, Clone, Default, PartialEq)]

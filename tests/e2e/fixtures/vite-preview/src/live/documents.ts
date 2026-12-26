@@ -183,6 +183,35 @@ function gradients() {
     ]
 }
 
+/** Turned, mirrored and slanted boxes, one inside of another. */
+function transformed(photo: Uint8Array) {
+    return [
+        ...[
+            'rotate-12 border-4 border-sky-700 bg-sky-200',
+            '-rotate-6 rounded-xl bg-linear-to-r from-lime-300 to-teal-700',
+            '-scale-x-100 skew-x-12 border-4 border-dashed border-red-700',
+            'scale-75 -rotate-90 overflow-hidden bg-amber-300 opacity-60',
+        ].map((className) =>
+            view(
+                { className: `mb-8 ml-8 h-[24mm] w-[70mm] p-2 ${className}` },
+                [
+                    text({ className: 'text-xl font-bold' }, 'Turned box'),
+                    text(
+                        { className: 'origin-left scale-125 rotate-12 italic' },
+                        'A line that turns once more',
+                    ),
+                ],
+            ),
+        ),
+        image({
+            src: photo,
+            alt: 'Photo',
+            className:
+                'ml-8 h-[30mm] w-[45mm] -rotate-12 rounded-lg object-cover',
+        }),
+    ]
+}
+
 /** The documents that the preview and the PDF show side by side. */
 export const comparisons: Readonly<
     Record<string, (files: ComparisonFiles) => DocumentInput>
@@ -209,6 +238,10 @@ export const comparisons: Readonly<
     gradients: () =>
         document({ lang: 'en' }, [
             page({ className: 'p-[15mm]' }, gradients()),
+        ]),
+    transforms: ({ photo }) =>
+        document({ lang: 'en' }, [
+            page({ className: 'p-[15mm]' }, transformed(photo)),
         ]),
     emoji: () =>
         document({ lang: 'en' }, [

@@ -2,6 +2,7 @@
 
 mod gradient;
 mod table;
+mod transform;
 mod value;
 
 use std::borrow::Cow;

@@ -1,0 +1,615 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Transforms",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[10mm] text-[8pt]",
+            "header": {
+                "t": "text",
+                "text": "Turned header",
+                "className": "mb-2 ml-[80mm] w-[40mm] rotate-2 bg-gray-300 px-1"
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Transforms",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Rotation and origin",
+                            "className": "mb-2 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-5 px-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] rotate-12",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "rotate-12"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] -rotate-90",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "-rotate-90"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] rotate-[0.1turn]",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "rotate-[0.1turn]"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] origin-top-left rotate-6",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "origin-top-left rotate-6"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] origin-[80%_4pt] -rotate-12",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "origin-[80%_4pt] -rotate-12"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Scale, translation and skew",
+                            "className": "mb-2 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-5 px-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] scale-75",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "scale-75"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] -scale-x-100",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "-scale-x-100"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] origin-bottom scale-x-125 scale-y-50",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "origin-bottom scale-x-125"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] translate-x-2 -translate-y-1/4",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "translate-x-2 -translate-y-1/4"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] skew-x-12 -skew-y-3",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "skew-x-12 -skew-y-3"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Nested boxes, corners, clips and opacity",
+                            "className": "mb-2 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-5 px-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] rotate-12",
+                                            "children": [
+                                                {
+                                                    "t": "view",
+                                                    "className": "-rotate-12 bg-white",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "Level",
+                                                            "className": "origin-left scale-150"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] rotate-6 rounded-xl border-4 border-dashed",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "rotate-6 rounded-xl"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] rotate-6 overflow-hidden rounded-xl outline-2 outline-offset-1 outline-black",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Clipped",
+                                                    "className": "-rotate-12 bg-amber-300 text-[14pt]"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] -rotate-6 bg-linear-to-r from-sky-300 to-rose-500 opacity-50",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "-rotate-6 bg-linear-to-r"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 bg-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 border border-blue-900 bg-blue-300/60 p-0.5 text-[6pt] relative scale-90 rotate-3",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "New",
+                                                    "className": "absolute -right-2 -bottom-2 rotate-45 bg-red-700 text-white"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Images, drawings and links",
+                            "className": "mb-2 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-5 px-2",
+                            "children": [
+                                {
+                                    "t": "image",
+                                    "alt": "A turned photo",
+                                    "className": "h-9 w-14 rotate-12 border border-black",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "svg",
+                                    "alt": "A mirrored chart",
+                                    "className": "h-9 w-18 -scale-x-100",
+                                    "asset": 1
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "-rotate-12",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "A turned link",
+                                            "className": "text-blue-700 underline"
+                                        }
+                                    ],
+                                    "href": "https://example.com/"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": [
+                                        "Several lines of ",
+                                        {
+                                            "t": "span",
+                                            "text": "text",
+                                            "className": "italic"
+                                        },
+                                        " in a ",
+                                        {
+                                            "t": "span",
+                                            "text": "paragraph",
+                                            "className": "bg-yellow-200 font-bold"
+                                        }
+                                    ],
+                                    "className": "w-20 rotate-6"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Table rows and cells",
+                            "className": "mb-2 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-5 px-2",
+                            "children": [
+                                {
+                                    "t": "table",
+                                    "columns": [
+                                        {
+                                            "width": "1fr"
+                                        },
+                                        {
+                                            "width": "20mm",
+                                            "align": "right"
+                                        }
+                                    ],
+                                    "cellClassName": "border-b border-gray-400 px-1 py-0.5",
+                                    "className": "w-[60mm]",
+                                    "children": [
+                                        {
+                                            "t": "row",
+                                            "header": true,
+                                            "className": "bg-teal-800 text-white",
+                                            "children": [
+                                                {
+                                                    "t": "cell",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "Entry"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "t": "cell",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "State"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "row",
+                                            "className": "bg-amber-100",
+                                            "children": [
+                                                {
+                                                    "t": "cell",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "Consulting"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "t": "cell",
+                                                    "className": "-rotate-12 bg-lime-200",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "Turned"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "row",
+                                            "className": "translate-x-4 rotate-3 bg-rose-200",
+                                            "children": [
+                                                {
+                                                    "t": "cell",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "Travel"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "t": "cell",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "Moved"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "row",
+                                            "className": "bg-amber-100",
+                                            "children": [
+                                                {
+                                                    "t": "cell",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "Hosting"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "t": "cell",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "Open"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "relative h-16 w-20 border border-gray-400",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Vertical label",
+                                            "className": "absolute bottom-0 left-0 origin-bottom-left translate-x-full -rotate-90 text-[6pt] whitespace-nowrap"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 rotate-2 border border-amber-700 bg-amber-200 p-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Line 1 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 2 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 3 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 4 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 5 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 6 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 7 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 8 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 9 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 10 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 11 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 12 of a turned box over a page break",
+                            "className": "mb-1 bg-white"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "The text after the box",
+                    "className": "mt-2"
+                },
+                {
+                    "t": "view",
+                    "className": "absolute inset-0 flex items-center justify-center",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Draft",
+                            "className": "-rotate-45 text-[60pt] font-bold text-red-700/20"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "tagged": true
+}

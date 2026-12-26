@@ -60,7 +60,7 @@ export function readOperation(
         case 11: {
             const style = reader.strokeStyle()
             const paint = code === 3 ? reader.color() : reader.gradient()
-            const { top, bottom, ...path } = reader.path()
+            const { left, right, top, bottom, ...path } = reader.path()
             // Miters reach further than half the width.
             const reach = style.width * Math.max(1, style.miterLimit)
             return {
@@ -68,6 +68,8 @@ export function readOperation(
                 style,
                 paint,
                 ...path,
+                left: left - reach,
+                right: right + reach,
                 top: top - reach,
                 bottom: bottom + reach,
                 source: reader.since(start),
@@ -109,6 +111,7 @@ function readGlyphs(reader: ListReader, faces: readonly Face[]): GlyphRun {
     const size = reader.f32()
     const baseline = reader.f32()
     const bold = (flags & 4) === 0 ? 0 : reader.f32()
+    const area = (flags & 8) === 0 ? undefined : reader.turnedBox()
     const color = reader.color()
     const text = decodeText(reader.block())
     const ids: number[] = []
@@ -133,8 +136,12 @@ function readGlyphs(reader: ListReader, faces: readonly Face[]): GlyphRun {
         bottom = Math.max(bottom, y - (outline?.descent ?? 0) * scale + bold)
     }
     const end = (x + reader.signed()) / GLYPH_UNITS
+    const start = xs[0] ?? end
     return {
         op: 'glyphs',
+        // Glyphs may reach a little out of their widths.
+        left: Math.min(start, end) - size,
+        right: Math.max(start, end) + size,
         top,
         bottom,
         face,
@@ -142,6 +149,7 @@ function readGlyphs(reader: ListReader, faces: readonly Face[]): GlyphRun {
         baseline,
         bold,
         color,
+        area,
         knockout: (flags & 2) !== 0,
         text,
         ids,

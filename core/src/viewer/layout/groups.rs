@@ -29,9 +29,10 @@ impl Painter<'_> {
     pub(super) fn group_areas(
         &mut self,
         page: &DisplayPage,
-        transform: Affine,
+        mut transform: Affine,
     ) -> Result<Vec<Rect>, Error> {
         let mut areas = Vec::new();
+        let mut outer_transforms = Vec::new();
         // The open groups with what they have drawn so far.
         let mut open: Vec<(usize, Option<Rect>)> = Vec::new();
         for item in &page.items {
@@ -47,6 +48,15 @@ impl Painter<'_> {
                         *slot = area;
                     }
                     area
+                }
+                DisplayItem::PushTransform(matrix) => {
+                    outer_transforms.push(transform);
+                    transform *= (*matrix).into();
+                    continue;
+                }
+                DisplayItem::PopTransform => {
+                    transform = outer_transforms.pop().ok_or(Error::InvalidLayout)?;
+                    continue;
                 }
                 _ if open.is_empty() => continue,
                 DisplayItem::Rect(item) => Some(transform.transform_rect_bbox(rectangle(

@@ -1,0 +1,304 @@
+transforms: 2 pages, PDF 1.7
+info
+  /Title "Transforms"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -5
+        /Dest [page 1 /XYZ 28.346 548.934 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 28.346 527.934 0]
+            /Title "Rotation and origin"
+          -
+            /Dest [page 1 /XYZ 28.346 475.434 0]
+            /Title "Scale, translation and skew"
+          -
+            /Dest [page 1 /XYZ 28.346 422.934 0]
+            /Title "Nested boxes, corners, clips and opacity"
+          -
+            /Dest [page 1 /XYZ 28.346 370.434 0]
+            /Title "Images, drawings and links"
+          -
+            /Dest [page 1 /XYZ 28.346 308.934 0]
+            /Title "Table rows and cells"
+        /Title "Transforms"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Transforms"
+          -
+            /Type /StructElem
+            /S /H2
+            /K [1]
+            /Pg page 1
+            /T "Rotation and origin"
+          -
+            /Type /StructElem
+            /S /P
+            /K [2]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [3]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [4]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [5]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [6]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /H2
+            /K [7]
+            /Pg page 1
+            /T "Scale, translation and skew"
+          … 31 more items, FNV-1a 5d85331a20b20c1b
+          -
+            /Type /StructElem
+            /S /P
+            /K [1]
+            /Pg page 2
+          -
+            /Type /StructElem
+            /S /P
+            /K [47]
+            /Pg page 1
+        /Lang "en"
+    /ParentTree 4 entries
+    /ParentTreeNextKey 4
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+page 1
+  /Type /Page
+  /Annots [@3]
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /ExtGState
+      -
+        /Type /ExtGState
+        /CA 0.5
+        /ca 0.5
+      -
+        /Type /ExtGState
+        /ca 0.2
+      -
+        /Type /ExtGState
+        /ca 0.6
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f73653e2a3438
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 765]
+              /FontFile2 stream
+                data 3924 bytes, FNV-1a c49cc0bab299aa7a
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [87 items, FNV-1a 71f976b2f137dd17]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Italic
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Italic
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 1 bytes, FNV-1a af646d4c8602e2ef
+              /CapHeight 714
+              /Descent -293
+              /Flags 131140
+              /FontBBox [-37 -10 510 714]
+              /FontFile2 stream
+                data 1768 bytes, FNV-1a ad913ccb58da71ad
+              /FontName /SUBSET+NotoSans-Italic
+              /ItalicAngle -12
+              /StemV 95.4
+            /W [0 0 600 1 1 332 2 2 499 3 3 483]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+    /Pattern
+      -
+        /Type /Pattern
+        /Matrix [-6.75 0 0 -11.25 116.096 339.684]
+        /PatternType 2
+        /Shading @4
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 0 1]
+          /Extend [true true]
+          /Function
+            /C0 [0.145 0.388 0.922]
+            /C1 [0.576 0.773 0.992]
+            /Domain [0 1]
+            /FunctionType 2
+            /N 1
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [-6.75 0 0 -14.625 127.346 343.059]
+        /PatternType 2
+        /Shading @4
+      -
+        /Type /Pattern
+        /Matrix [-6.75 0 0 -18 104.846 346.434]
+        /PatternType 2
+        /Shading @4
+      -
+        /Type /Pattern
+        /Matrix [-6.75 0 0 -9 138.596 337.434]
+        /PatternType 2
+        /Shading @4
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @1
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 24
+        /Width 32
+        encoded data [DctDecode] 1121 bytes, FNV-1a f47367cc62854632
+  /StructParents 2
+  /Tabs /S
+  text
+    "Turned header"
+    "Transforms"
+    "Rotation and origin"
+    "rotate-12"
+    "-rotate-90"
+    "rotate-"
+    "[0.1turn]origin-top-"
+    "left rotate-6origin-"
+    "[80%_4pt] -"
+    "rotate-12"
+    "Scale, translation and skew"
+    "scale-75-scale-x-100"
+    "origin-"
+    "bottom"
+    "scale-x-125"
+    "translate-x-2"
+    "-translate-"
+    "y-1/4"
+    "skew-x-12 -"
+    "skew-y-3"
+    "Nested boxes, corners, clips and opacity"
+    "Levelrotate-6"
+    "rounded-xlClipped"
+    "-rotate-6 bg-"
+    "linear-to-r"
+    "New"
+    "Images, drawings and links"
+    "Quarterly revenue"
+    "A turned link"
+    "Several lines of"
+    "text in a"
+    "paragraph"
+    "Table rows and cells"
+    "EntryState"
+    "ConsultingTurned"
+    "Travel"
+    "Moved"
+    "HostingOpen"
+    "Vertical label"
+    "Line 1 of a turned box over a page break"
+    "Line 2 of a turned box over a page break"
+    "Line 3 of a turned box over a page break"
+    "Line 4 of a turned box over a page break"
+    "Line 5 of a turned box over a page break"
+    "Line 6 of a turned box over a page break"
+    "Line 7 of a turned box over a page break"
+    "Line 8 of a turned box over a page break"
+    "Line 9 of a turned box over a page break"
+    "Line 10 of a turned box over a page break"
+    "Line 11 of a turned box over a page break"
+    "Draft"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 3
+  text
+    "Turned header"
+    "Line 12 of a turned box over a page break"
+    "The text after the box"

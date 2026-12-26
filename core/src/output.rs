@@ -53,8 +53,8 @@ use crate::assets::Assets;
 use crate::buffers::Buffers;
 use crate::diagnostic::ImageDiagnostic;
 use crate::display::{
-    ContentKey, DisplayItem, DisplayPage, Fill, FilledRect, GlyphRunRef, ImageItem, LinkArea,
-    LinkTarget, OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
+    Affine, ContentKey, DisplayItem, DisplayPage, Fill, FilledRect, GlyphRunRef, ImageItem,
+    LinkArea, LinkTarget, OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
 };
 use crate::error::{Error, ErrorCode};
 use crate::ir::{Attachment, Document, FacturX, FormField, Meta, PageNumberFormat, Standard};
@@ -257,7 +257,7 @@ pub(crate) fn write(
         let mut pdf_page = document.start_page_with(settings);
         let mut surface = pdf_page.surface();
         let mut marker = tags::Marker::new(&page.marks, page.width, page.height);
-        // Clips and opacity groups pushed and not popped yet.
+        // Clips, opacity groups and transforms pushed and not popped yet.
         let mut scopes = 0_usize;
         for (index, item) in page.items.iter().enumerate() {
             let boundary = matches!(
@@ -266,6 +266,8 @@ pub(crate) fn write(
                     | DisplayItem::PopClip
                     | DisplayItem::PushOpacity(_)
                     | DisplayItem::PopOpacity
+                    | DisplayItem::PushTransform(_)
+                    | DisplayItem::PopTransform
             );
             if tagged {
                 marker.before(index, boundary, &mut surface, &mut leaves);
@@ -294,7 +296,11 @@ pub(crate) fn write(
                     surface.push_opacity(vector::normalized(*opacity));
                     scopes += 1;
                 }
-                DisplayItem::PopClip | DisplayItem::PopOpacity => {
+                DisplayItem::PushTransform(Affine([a, b, c, d, e, f])) => {
+                    surface.push_transform(&geom::transform(*a, *b, *c, *d, *e, *f));
+                    scopes += 1;
+                }
+                DisplayItem::PopClip | DisplayItem::PopOpacity | DisplayItem::PopTransform => {
                     if scopes > 0 {
                         surface.pop();
                         scopes -= 1;

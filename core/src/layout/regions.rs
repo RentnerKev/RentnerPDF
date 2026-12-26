@@ -76,7 +76,7 @@ pub(super) fn measure_regions(
             heights[region] = heights[region].max(tree.node(root).layout.size.height);
             if !visited[region] {
                 if let Some((at, _)) = placement(tree, region, page, index) {
-                    subtree_positions(tree, root, at, &mut positions);
+                    subtree_positions(tree, root, at, None, &mut positions);
                 }
                 visited[region] = true;
             }

@@ -5,7 +5,7 @@ import type { Face, PreviewPage, Resource } from './Types/draw-list.types.ts'
 import type { KnownContent, PageRange } from './Types/request.types.ts'
 
 /** The version of the draw list; `PREVIEW_VERSION` of the engine. */
-export const PREVIEW_VERSION = 1
+export const PREVIEW_VERSION = 2
 
 const WANTS_PDF = 1
 /**

@@ -11,6 +11,7 @@ use std::borrow::Cow;
 
 use super::gradient::{gradient, gradient_alias, gradient_stop};
 use super::table::Emit;
+use super::transform::{origin, rotate, scale, skew, translate};
 use crate::style::candidate::{Modifier, ValueSpec};
 use crate::style::decl::{Corner, Decl, LengthOrAuto, Overflow, Side, Size};
 use crate::style::theme::Theme;
@@ -20,10 +21,9 @@ pub(super) use color::color;
 pub(crate) use grid::parse_track_list;
 use grid::{grid_line, grid_template, span};
 pub(crate) use length::parse_length;
-use length::{
-    SizeKind, aspect_fraction, aspect_ratio, fraction, size, spacing, spacing_fraction_full,
-};
-pub(super) use length::{arbitrary_length, is_bare_number};
+use length::{SizeKind, aspect_fraction, aspect_ratio, fraction, size, spacing};
+pub(super) use length::{arbitrary_length, is_bare_number, spacing_fraction_full};
+pub(super) use number::whole_number;
 use number::{line_count, number, number_or_one, percentage_fraction, signed_integer};
 use text::{font, font_stretch, leading, text, tracking};
 
@@ -78,7 +78,7 @@ impl Request<'_, '_> {
         matches!(self.value, ValueSpec::Variable { .. })
     }
 
-    fn sign(&self, length: Length) -> Length {
+    pub(super) fn sign(&self, length: Length) -> Length {
         if self.negative {
             length.scale(-1.0)
         } else {
@@ -121,7 +121,8 @@ fn accepts_modifier(request: &Request<'_, '_>) -> bool {
         | Emit::MaxHeight
         | Emit::Basis
         | Emit::Flex
-        | Emit::Inset(_) => fraction(request).is_some(),
+        | Emit::Inset(_)
+        | Emit::Translate(_) => fraction(request).is_some(),
         Emit::Aspect => aspect_fraction(request).is_some(),
         _ => false,
     }
@@ -248,6 +249,11 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         Emit::Shrink => Ok(vec![Decl::FlexShrink(number_or_one(request)?)]),
         Emit::Order => Ok(vec![Decl::Order(signed_integer(request, "order")?)]),
         Emit::Opacity => Ok(vec![Decl::Opacity(percentage_fraction(request)?)]),
+        Emit::Rotate => rotate(request),
+        Emit::Scale(axes) => scale(request, axes),
+        Emit::Skew(axes) => skew(request, axes),
+        Emit::Translate(axes) => translate(request, axes),
+        Emit::TransformOrigin => origin(request),
         Emit::Widows => Ok(vec![Decl::Widows(line_count(request)?)]),
         Emit::Orphans => Ok(vec![Decl::Orphans(line_count(request)?)]),
         Emit::LineClamp => match request.value {
