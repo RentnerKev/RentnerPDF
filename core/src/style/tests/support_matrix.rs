@@ -84,6 +84,13 @@ fn describe(emit: Emit) -> &'static str {
         Emit::Border(_) => {
             "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`"
         }
+        Emit::Space(_) => {
+            "margins between the children: spacing scale, `px`, `--spacing-*` keys, arbitrary lengths"
+        }
+        Emit::DivideWidth(_) => {
+            "lines between the children: bare (1px), integer px widths, arbitrary widths"
+        }
+        Emit::DivideColor => "colors with `/opacity`",
         Emit::Outline => "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
         Emit::OutlineOffset => "integer px, arbitrary lengths",
         Emit::DecorationColor => "colors with `/opacity`",
@@ -309,7 +316,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 21] = [
+const NOTES: [(&[&str], &str); 22] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
         "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A grid item fills its column and is as tall as its ratio; with `mx-auto` or `w-fit` it is as tall as the row and as wide as its ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
@@ -421,6 +428,17 @@ const NOTES: [(&[&str], &str); 21] = [
     (
         &["columns-3", "columns-xs", "columns-auto"],
         "The content of a box, a text, a table cell or a page fills the columns of a page from the first to the last and goes on in the first column of the next page; at its end, the columns are balanced. `gap-*` and `gap-x-*` set the space between them, by default 1em. Flex and grid containers have no columns, as in CSS. Columns inside of columns give an `UNSUPPORTED_CLASS` warning.",
+    ),
+    (
+        &[
+            "space-y-4",
+            "-space-x-2",
+            "space-x-reverse",
+            "divide-y",
+            "divide-dashed",
+            "divide-gray-200",
+        ],
+        "Apply to every child but the last, also to hidden ones, as in Tailwind CSS v4; a margin or border class of the child wins. Fragments, lists and components count with the nodes they render. `space-x-*` and `divide-x` follow the text direction. `divide-*` on a table draws lines between all of its rows, on a row between its cells. `space-*` has no effect there, and neither have any effect on a text without inline runs, an image or an SVG: a `NO_EFFECT` warning. Between inline runs, they give an `UNSUPPORTED_CLASS` warning.",
     ),
     (
         &[

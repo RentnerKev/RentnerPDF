@@ -86,7 +86,7 @@ page 3: 419.53 x 595.28
   text 28.35 133.45 w=91.04 noto sans 400 normal 8.00pt #000000 "building on the day they"
   text 28.35 145.45 w=31.90 noto sans 400 normal 8.00pt #000000 "come in."
   gradient 28.35 154.35 111.50x92.62 8seg linear [0.00 205.12 -205.12 0.00 84.09 155.85] #f0fdfa 0.000, #c6faef 0.500, #aff9ea 0.750, #96f7e4 1.000
-  path 28.35 154.35 111.50x92.62 16seg evenodd #00786f
+  path 28.35 154.35 111.50x92.62 16seg nonzero #00786f
   text 35.85 170.95 w=46.02 noto sans 700 normal 8.00pt #000000 "In numbers"
   text 35.85 182.95 w=75.15 noto sans 400 normal 8.00pt #000000 "The new warehouse"
   text 35.85 194.95 w=79.14 noto sans 400 normal 8.00pt #000000 "opened its doors this"
@@ -95,7 +95,7 @@ page 3: 419.53 x 595.28
   text 35.85 230.95 w=79.68 noto sans 400 normal 8.00pt #000000 "instead of seven, and"
   text 35.85 242.95 w=81.82 noto sans 400 normal 8.00pt #000000 "most orders leave the"
   gradient 154.02 49.35 111.50x115.50 8seg linear [0.00 205.12 -205.12 0.00 209.77 -41.78] #f0fdfa 0.000, #c6faef 0.500, #aff9ea 0.750, #96f7e4 1.000
-  path 154.02 49.35 111.50x115.50 16seg evenodd #00786f
+  path 154.02 49.35 111.50x115.50 16seg nonzero #00786f
   text 161.52 58.45 w=91.04 noto sans 400 normal 8.00pt #000000 "building on the day they"
   text 161.52 70.45 w=65.55 noto sans 400 normal 8.00pt #000000 "come in. The new"
   text 161.52 82.45 w=83.10 noto sans 400 normal 8.00pt #000000 "warehouse opened its"

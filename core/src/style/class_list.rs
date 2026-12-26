@@ -11,6 +11,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 
+use super::between::BetweenStyle;
 use super::candidate::{Base, CandidateError, parse_candidate};
 use super::computed::{Cascade, ComputedStyle, Origin};
 use super::decl::{Corner, Decl, Side, parse_font_variation_settings};
@@ -373,17 +374,40 @@ impl ClassList {
     /// Computes without memoization: normal class rules, then typed `style`
     /// declarations, then `!important` class rules.
     pub(crate) fn compute(&self, context: &NodeContext, inline: &[Decl]) -> ComputedStyle {
+        self.compute_child(None, context, inline)
+    }
+
+    /// [`compute`](Self::compute) for a child on which its parent sets
+    /// `between`. These rules have no specificity in Tailwind's CSS: every
+    /// rule of the child with the same importance comes after them.
+    pub(crate) fn compute_child(
+        &self,
+        between: Option<&BetweenStyle>,
+        context: &NodeContext,
+        inline: &[Decl],
+    ) -> ComputedStyle {
         let active = context.conditions();
         let direction = context.direction;
         let mut cascade = Cascade::default();
+        let from_parent = |important| {
+            between
+                .into_iter()
+                .flat_map(move |between| between.declarations(important))
+        };
+        for decl in from_parent(false) {
+            cascade.apply(&decl, Origin::Class, direction);
+        }
         for decl in self.matching(&self.normal, active) {
             cascade.apply(decl, Origin::Class, direction);
         }
         for decl in inline {
             cascade.apply(decl, Origin::Inline, direction);
         }
+        for decl in from_parent(true) {
+            cascade.apply(&decl, Origin::Important, direction);
+        }
         for decl in self.matching(&self.important, active) {
-            cascade.apply(decl, Origin::Class, direction);
+            cascade.apply(decl, Origin::Important, direction);
         }
         cascade.finish()
     }

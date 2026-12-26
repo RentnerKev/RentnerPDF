@@ -249,6 +249,21 @@ impl DataRows {
         self.columns
     }
 
+    /// How many rows the header, body and footer have.
+    fn section_lens(&self) -> [usize; 3] {
+        [
+            self.header.len() + usize::from(self.columns_header),
+            self.rows.saturating_add(self.body.len()),
+            self.footer.len() + usize::from(self.totals),
+        ]
+    }
+
+    /// How many rows [`iter`](Self::iter) has.
+    pub(crate) fn len(&self) -> usize {
+        let [header, body, footer] = self.section_lens();
+        body.saturating_add(header + footer)
+    }
+
     /// Whether element rows are mixed in.
     pub(crate) fn has_elements(&self) -> bool {
         !(self.header.is_empty() && self.body.is_empty() && self.footer.is_empty())
@@ -283,9 +298,7 @@ impl DataRows {
                 section_len: len,
             }
         };
-        let header_len = self.header.len() + usize::from(self.columns_header);
-        let body_len = self.rows.saturating_add(self.body.len());
-        let footer_len = self.footer.len() + usize::from(self.totals);
+        let [header_len, body_len, footer_len] = self.section_lens();
         header
             .enumerate()
             .map(place(Section::Header, header_len))

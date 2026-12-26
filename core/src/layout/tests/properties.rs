@@ -59,6 +59,8 @@ const VIEW_CLASSES: &[&str] = &[
     "bg-[#eee] mb-[5pt]",
     "py-[10pt]",
     "line-clamp-2 p-[2pt]",
+    "space-y-[6pt] space-x-[3pt]",
+    "divide-y-[2pt] divide-x",
 ];
 
 const BREAK_CLASSES: &[&str] = &[
@@ -94,7 +96,13 @@ const ROW_BREAKS: &[&str] = &[
     "break-after-left",
 ];
 
-const TABLE_CLASSES: &[&str] = &["", "gap-y-[2pt] gap-x-[3pt]", "border p-[2pt]", "mt-[6pt]"];
+const TABLE_CLASSES: &[&str] = &[
+    "",
+    "gap-y-[2pt] gap-x-[3pt]",
+    "border p-[2pt]",
+    "mt-[6pt]",
+    "divide-y-[2pt]",
+];
 
 #[derive(Debug, Clone)]
 struct RowSpec {

@@ -1,0 +1,404 @@
+space-divide: 6 pages
+
+page 1: 420.00 x 650.00
+  text 28.35 39.92 w=174.24 noto sans 700 normal 10.50pt #000000 "Space and lines between children"
+  text 28.35 64.45 w=41.89 noto sans 700 normal 8.00pt #000000 "A price list"
+  rect 28.35 71.85 363.31x0.75 #6a7282
+  rect 28.35 215.10 363.31x0.75 #6a7282
+  rect 28.35 107.10 363.31x0.75 #d1d5dc
+  text 28.35 86.20 w=22.91 noto sans 700 normal 8.00pt #000000 "Setup"
+  text 28.35 99.70 w=149.86 noto sans 400 normal 8.00pt #4a5565 "Installation on site, with a short training"
+  text 366.63 86.20 w=25.02 noto sans 400 normal 8.00pt #000000 "480.00"
+  rect 28.35 142.35 363.31x0.75 #d1d5dc
+  text 28.35 121.45 w=52.27 noto sans 700 normal 8.00pt #000000 "Maintenance"
+  text 28.35 134.95 w=131.20 noto sans 400 normal 8.00pt #4a5565 "Every quarter, with a written report"
+  text 371.21 121.45 w=20.45 noto sans 400 normal 8.00pt #000000 "95.00"
+  rect 28.35 177.60 363.31x0.75 #d1d5dc
+  text 28.35 156.70 w=29.46 noto sans 700 normal 8.00pt #000000 "Backup"
+  text 28.35 170.20 w=120.95 noto sans 400 normal 8.00pt #4a5565 "Every night, kept for ninety days"
+  text 371.21 156.70 w=20.45 noto sans 400 normal 8.00pt #000000 "29.00"
+  rect 28.35 196.35 363.31x0.75 #d1d5dc
+  text 28.35 190.45 w=63.44 noto sans 400 normal 8.00pt #000000 "Travel: as agreed"
+  text 28.35 209.20 w=60.47 noto sans 400 normal 8.00pt #000000 "Parts: as agreed"
+  text 28.35 236.95 w=29.25 noto sans 700 normal 8.00pt #000000 "Figures"
+  rect 118.05 244.35 1.50x33.00 #46ecd5
+  text 55.83 260.08 w=34.74 noto sans 700 normal 13.50pt #000000 "1,284"
+  text 60.22 274.45 w=25.96 noto sans 400 normal 8.00pt #000000 "Orders"
+  rect 209.25 244.35 1.50x33.00 #46ecd5
+  text 143.08 260.08 w=42.65 noto sans 700 normal 13.50pt #000000 "97.3 %"
+  text 149.29 274.45 w=30.22 noto sans 400 normal 8.00pt #000000 "On time"
+  rect 300.45 244.35 1.50x33.00 #46ecd5
+  text 245.98 260.08 w=19.24 noto sans 700 normal 13.50pt #000000 "4.8"
+  text 243.46 274.45 w=24.28 noto sans 400 normal 8.00pt #000000 "Rating"
+  text 339.08 260.08 w=15.44 noto sans 700 normal 13.50pt #000000 "12"
+  text 332.10 274.45 w=29.40 noto sans 400 normal 8.00pt #000000 "Returns"
+  text 28.35 298.45 w=76.50 noto sans 700 normal 8.00pt #000000 "Overlapping circles"
+  path 28.35 305.85 21.00x21.00 10seg nonzero #0084d1
+  path 28.35 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 36.56 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "1"
+  path 43.35 305.85 21.00x21.00 10seg nonzero #009689
+  path 43.35 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 51.56 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "2"
+  path 58.35 305.85 21.00x21.00 10seg nonzero #fd9a00
+  path 58.35 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 66.56 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "3"
+  path 73.35 305.85 21.00x21.00 10seg nonzero #ff2056
+  path 73.35 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 81.56 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "4"
+  path 88.35 305.85 21.00x21.00 10seg nonzero #7f22fe
+  path 88.35 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 96.56 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "5"
+  path 208.50 305.85 21.00x21.00 10seg nonzero #0084d1
+  path 208.50 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 216.71 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "1"
+  path 193.50 305.85 21.00x21.00 10seg nonzero #009689
+  path 193.50 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 201.71 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "2"
+  path 178.50 305.85 21.00x21.00 10seg nonzero #fd9a00
+  path 178.50 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 186.71 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "3"
+  path 163.50 305.85 21.00x21.00 10seg nonzero #ff2056
+  path 163.50 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 171.71 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "4"
+  path 148.50 305.85 21.00x21.00 10seg nonzero #7f22fe
+  path 148.50 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 156.71 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "5"
+  path 268.65 305.85 21.00x21.00 10seg nonzero #0084d1
+  path 268.65 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 276.87 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "1"
+  path 294.15 305.85 21.00x21.00 10seg nonzero #009689
+  path 294.15 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 302.37 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "2"
+  path 319.65 305.85 21.00x21.00 10seg nonzero #fd9a00
+  path 319.65 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 327.87 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "3"
+  path 345.15 305.85 21.00x21.00 10seg nonzero #ff2056
+  path 345.15 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 353.37 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "4"
+  path 370.65 305.85 21.00x21.00 10seg nonzero #7f22fe
+  path 370.65 305.85 21.00x21.00 20seg evenodd #ffffff
+  text 378.87 319.45 w=4.58 noto sans 700 normal 8.00pt #ffffff "5"
+  text 28.35 347.95 w=40.67 noto sans 700 normal 8.00pt #000000 "Variations"
+  rect 28.35 355.35 115.10x48.00 #f0f9ff
+  rect 28.35 355.35 115.10x12.00 #b8e6fe
+  text 31.35 364.45 w=14.30 noto sans 400 normal 8.00pt #000000 "one"
+  rect 28.35 373.35 115.10x12.00 #74d4ff
+  text 31.35 382.45 w=14.02 noto sans 400 normal 8.00pt #000000 "two"
+  rect 28.35 391.35 115.10x12.00 #00bcff
+  text 31.35 400.45 w=20.00 noto sans 400 normal 8.00pt #000000 "three"
+  rect 152.45 355.35 115.10x48.00 #f0f9ff
+  rect 152.45 361.35 115.10x12.00 #b8e6fe
+  text 155.45 370.45 w=14.30 noto sans 400 normal 8.00pt #000000 "one"
+  rect 152.45 379.35 115.10x12.00 #74d4ff
+  text 155.45 388.45 w=14.02 noto sans 400 normal 8.00pt #000000 "two"
+  rect 152.45 391.35 115.10x12.00 #00bcff
+  text 155.45 400.45 w=20.00 noto sans 400 normal 8.00pt #000000 "three"
+  rect 276.55 355.35 115.10x48.00 #f0f9ff
+  rect 276.55 355.35 115.10x15.00 #b8e6fe
+  path 276.55 355.35 115.10x15.00 12seg nonzero #ec003f
+  path 276.55 355.35 115.10x13.00 12seg nonzero #ec003f
+  text 279.55 364.45 w=14.30 noto sans 400 normal 8.00pt #000000 "one"
+  rect 276.55 370.35 115.10x15.00 #74d4ff
+  path 276.55 370.35 115.10x15.00 12seg nonzero #ec003f
+  path 276.55 370.35 115.10x13.00 12seg nonzero #ec003f
+  text 279.55 379.45 w=14.02 noto sans 400 normal 8.00pt #000000 "two"
+  rect 276.55 385.35 115.10x12.00 #00bcff
+  text 279.55 394.45 w=20.00 noto sans 400 normal 8.00pt #000000 "three"
+  rect 28.35 412.35 115.10x12.00 #f0f9ff
+  rect 28.35 412.35 21.80x12.00 #b8e6fe
+  stroke 49.39 412.35 0.00x12.00 2seg w=1.50 Butt #000000 dash [4.50 3.00] 0.000
+  text 31.35 421.45 w=14.30 noto sans 400 normal 8.00pt #000000 "one"
+  rect 59.14 412.35 21.52x12.00 #74d4ff
+  stroke 79.91 412.35 0.00x12.00 2seg w=1.50 Butt #000000 dash [4.50 3.00] 0.000
+  text 62.14 421.45 w=14.02 noto sans 400 normal 8.00pt #000000 "two"
+  rect 89.66 412.35 26.00x12.00 #00bcff
+  text 92.66 421.45 w=20.00 noto sans 400 normal 8.00pt #000000 "three"
+  rect 152.45 412.35 115.10x12.00 #f0f9ff
+  rect 245.76 412.35 21.80x12.00 #b8e6fe
+  stroke 246.51 412.35 0.00x12.00 2seg w=1.50 Butt #000000 dash [4.50 3.00] 0.000
+  text 250.26 421.45 w=14.30 noto sans 400 normal 8.00pt #000000 "one"
+  rect 215.24 412.35 21.52x12.00 #74d4ff
+  stroke 215.99 412.35 0.00x12.00 2seg w=1.50 Butt #000000 dash [4.50 3.00] 0.000
+  text 219.74 421.45 w=14.02 noto sans 400 normal 8.00pt #000000 "two"
+  rect 180.24 412.35 26.00x12.00 #00bcff
+  text 183.24 421.45 w=20.00 noto sans 400 normal 8.00pt #000000 "three"
+  rect 276.55 412.35 115.10x12.00 #f0f9ff
+  rect 368.36 412.35 23.30x12.00 #b8e6fe
+  rect 368.36 412.35 3.00x12.00 #fd9a00
+  text 374.36 421.45 w=14.30 noto sans 400 normal 8.00pt #000000 "one"
+  rect 336.34 412.35 23.02x12.00 #74d4ff
+  rect 336.34 412.35 3.00x12.00 #fd9a00
+  text 342.34 421.45 w=14.02 noto sans 400 normal 8.00pt #000000 "two"
+  rect 301.34 412.35 26.00x12.00 #00bcff
+  text 304.34 421.45 w=20.00 noto sans 400 normal 8.00pt #000000 "three"
+  rect 28.35 433.35 115.10x64.50 #f0f9ff
+  rect 28.35 433.35 115.10x12.75 #b8e6fe
+  rect 28.35 445.35 115.10x0.75 #ec003f
+  text 28.35 442.45 w=46.70 noto sans 400 normal 8.00pt #000000 "Space below"
+  rect 28.35 452.10 115.10x12.75 #74d4ff
+  rect 28.35 464.10 115.10x0.75 #ec003f
+  text 28.35 461.20 w=44.15 noto sans 400 normal 8.00pt #000000 "None, mb-0"
+  rect 28.35 464.85 115.10x15.00 #b8e6fe
+  rect 28.35 476.85 115.10x3.00 #009689
+  text 28.35 473.95 w=59.30 noto sans 400 normal 8.00pt #000000 "A line of its own"
+  rect 28.35 485.85 115.10x12.00 #74d4ff
+  text 28.35 494.95 w=45.63 noto sans 400 normal 8.00pt #000000 "The last one"
+  rect 152.45 433.35 115.10x64.50 #f0f9ff
+  rect 152.45 445.35 54.55x0.75 #6a7282
+  text 152.45 442.45 w=26.23 noto sans 400 normal 8.00pt #000000 "Entry a"
+  rect 152.45 461.10 54.55x0.75 #6a7282
+  text 152.45 458.20 w=26.66 noto sans 400 normal 8.00pt #000000 "Entry b"
+  rect 213.00 445.35 54.55x0.75 #6a7282
+  text 213.00 442.45 w=25.58 noto sans 400 normal 8.00pt #000000 "Entry c"
+  rect 213.00 461.10 54.55x0.75 #6a7282
+  text 213.00 458.20 w=26.66 noto sans 400 normal 8.00pt #000000 "Entry d"
+  text 213.00 473.95 w=26.26 noto sans 400 normal 8.00pt #000000 "Entry e"
+  rect 276.55 433.35 115.10x64.50 #f0f9ff
+  rect 276.55 464.85 57.55x0.75 #6a7282
+  rect 333.35 433.35 0.75x32.25 #6a7282
+  text 279.55 445.45 w=20.26 noto sans 400 normal 8.00pt #000000 "Cell a"
+  rect 334.10 464.85 57.55x0.75 #6a7282
+  rect 390.90 433.35 0.75x32.25 #6a7282
+  text 337.10 445.45 w=20.70 noto sans 400 normal 8.00pt #000000 "Cell b"
+  rect 276.55 497.10 57.55x0.75 #6a7282
+  rect 333.35 465.60 0.75x32.25 #6a7282
+  text 279.55 477.70 w=19.62 noto sans 400 normal 8.00pt #000000 "Cell c"
+  text 337.10 477.70 w=20.70 noto sans 400 normal 8.00pt #000000 "Cell d"
+  text 28.35 518.95 w=57.85 noto sans 700 normal 8.00pt #000000 "Rows and cells"
+  rect 28.35 526.35 363.31x0.75 #99a1af
+  rect 28.35 601.35 363.31x0.75 #99a1af
+  rect 28.35 526.35 0.75x75.75 #99a1af
+  rect 390.90 526.35 0.75x75.75 #99a1af
+  rect 29.10 527.10 361.81x18.75 #364153
+  rect 29.10 545.10 361.81x0.75 #99a1af
+  rect 180.90 527.10 0.75x18.00 #ffffff
+  text 35.10 539.20 w=23.78 noto sans 400 normal 8.00pt #ffffff "Article"
+  rect 333.46 527.10 0.75x18.00 #ffffff
+  text 187.65 539.20 w=29.18 noto sans 400 normal 8.00pt #ffffff "Storage"
+  text 364.67 539.20 w=20.23 noto sans 400 normal 8.00pt #ffffff "Stock"
+  rect 29.10 563.85 361.81x0.75 #99a1af
+  rect 180.90 545.85 0.75x18.00 #99a1af
+  text 35.10 557.95 w=18.82 noto sans 400 normal 8.00pt #000000 "Bolts"
+  rect 333.46 545.85 0.75x18.00 #99a1af
+  text 187.65 557.95 w=21.20 noto sans 400 normal 8.00pt #000000 "Hall 1"
+  text 366.60 557.95 w=18.30 noto sans 400 normal 8.00pt #000000 "1200"
+  rect 29.10 582.60 361.81x0.75 #99a1af
+  rect 333.46 564.60 0.75x18.00 #99a1af
+  text 35.10 576.70 w=63.01 noto sans 400 normal 8.00pt #000000 "Hinges, on order"
+  text 375.75 576.70 w=9.15 noto sans 400 normal 8.00pt #000000 "64"
+  text 35.10 595.45 w=19.70 noto sans 700 normal 8.00pt #000000 "Total"
+  text 366.60 595.45 w=18.30 noto sans 700 normal 8.00pt #000000 "1264"
+
+page 2: 420.00 x 230.00
+  text 28.35 39.92 w=68.10 noto sans 700 normal 10.50pt #000000 "Across pages"
+  rect 28.35 49.35 363.31x15.75 #e5e7eb
+  rect 28.35 64.35 363.31x0.75 #d1d5dc
+  rect 98.46 49.35 0.75x15.00 #ffffff
+  text 34.35 59.95 w=15.22 noto sans 700 normal 8.00pt #000000 "Day"
+  rect 305.86 49.35 0.75x15.00 #ffffff
+  text 105.21 59.95 w=16.77 noto sans 700 normal 8.00pt #000000 "Text"
+  text 353.45 59.95 w=32.21 noto sans 700 normal 8.00pt #000000 "Amount"
+  rect 28.35 80.10 363.31x0.75 #d1d5dc
+  stroke 98.84 65.10 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 75.70 w=40.90 noto sans 400 normal 8.00pt #000000 "01.03.2026"
+  stroke 306.24 65.10 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 75.70 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 358.55 75.70 w=27.10 noto sans 400 normal 8.00pt #000000 "12,50 €"
+  rect 28.35 95.85 363.31x0.75 #d1d5dc
+  stroke 98.84 80.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 91.45 w=40.90 noto sans 400 normal 8.00pt #000000 "02.03.2026"
+  stroke 306.24 80.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 91.45 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 358.55 91.45 w=27.10 noto sans 400 normal 8.00pt #000000 "19,85 €"
+  rect 28.35 111.60 363.31x0.75 #d1d5dc
+  stroke 98.84 96.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 107.20 w=40.90 noto sans 400 normal 8.00pt #000000 "03.03.2026"
+  stroke 306.24 96.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 107.20 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 358.55 107.20 w=27.10 noto sans 400 normal 8.00pt #000000 "27,20 €"
+  rect 28.35 127.35 363.31x0.75 #d1d5dc
+  stroke 98.84 112.35 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 122.95 w=40.90 noto sans 400 normal 8.00pt #000000 "04.03.2026"
+  stroke 306.24 112.35 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 122.95 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 358.55 122.95 w=27.10 noto sans 400 normal 8.00pt #000000 "34,55 €"
+  rect 28.35 143.10 363.31x0.75 #d1d5dc
+  stroke 98.84 128.10 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 138.70 w=40.90 noto sans 400 normal 8.00pt #000000 "05.03.2026"
+  stroke 306.24 128.10 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 138.70 w=104.78 noto sans 400 normal 8.00pt #000000 "Transfer for several invoices"
+  text 358.55 138.70 w=27.10 noto sans 400 normal 8.00pt #000000 "41,90 €"
+  rect 28.35 158.85 363.31x0.75 #d1d5dc
+  stroke 98.84 143.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 154.45 w=40.90 noto sans 400 normal 8.00pt #000000 "06.03.2026"
+  stroke 306.24 143.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 154.45 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 358.55 154.45 w=27.10 noto sans 400 normal 8.00pt #000000 "49,25 €"
+  rect 28.35 174.60 363.31x0.75 #d1d5dc
+  stroke 98.84 159.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 170.20 w=40.90 noto sans 400 normal 8.00pt #000000 "07.03.2026"
+  stroke 306.24 159.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 170.20 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 358.55 170.20 w=27.10 noto sans 400 normal 8.00pt #000000 "56,60 €"
+  rect 28.35 190.35 363.31x0.75 #d1d5dc
+  text 34.35 185.95 w=56.59 noto sans 400 italic 8.00pt #000000 "Carried forward"
+  text 355.08 185.95 w=30.58 noto sans 400 italic 8.00pt #000000 "241,85 €"
+
+page 3: 420.00 x 230.00
+  rect 28.35 28.35 363.31x15.75 #e5e7eb
+  rect 28.35 43.35 363.31x0.75 #d1d5dc
+  rect 98.46 28.35 0.75x15.00 #ffffff
+  text 34.35 38.95 w=15.22 noto sans 700 normal 8.00pt #000000 "Day"
+  rect 305.86 28.35 0.75x15.00 #ffffff
+  text 105.21 38.95 w=16.77 noto sans 700 normal 8.00pt #000000 "Text"
+  text 353.45 38.95 w=32.21 noto sans 700 normal 8.00pt #000000 "Amount"
+  rect 28.35 59.10 363.31x0.75 #d1d5dc
+  text 34.35 54.70 w=59.18 noto sans 400 italic 8.00pt #000000 "Brought forward"
+  text 355.08 54.70 w=30.58 noto sans 400 italic 8.00pt #000000 "241,85 €"
+  rect 28.35 74.85 363.31x0.75 #d1d5dc
+  stroke 98.84 59.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 70.45 w=40.90 noto sans 400 normal 8.00pt #000000 "08.03.2026"
+  stroke 306.24 59.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 70.45 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 358.55 70.45 w=27.10 noto sans 400 normal 8.00pt #000000 "63,95 €"
+  rect 28.35 90.60 363.31x0.75 #d1d5dc
+  stroke 98.84 75.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 86.20 w=40.90 noto sans 400 normal 8.00pt #000000 "09.03.2026"
+  stroke 306.24 75.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 86.20 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 358.55 86.20 w=27.10 noto sans 400 normal 8.00pt #000000 "71,30 €"
+  rect 28.35 106.35 363.31x0.75 #d1d5dc
+  stroke 98.84 91.35 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 101.95 w=40.90 noto sans 400 normal 8.00pt #000000 "10.03.2026"
+  stroke 306.24 91.35 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 101.95 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 358.55 101.95 w=27.10 noto sans 400 normal 8.00pt #000000 "78,65 €"
+  rect 28.35 122.10 363.31x0.75 #d1d5dc
+  stroke 98.84 107.10 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 117.70 w=40.90 noto sans 400 normal 8.00pt #000000 "11.03.2026"
+  stroke 306.24 107.10 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 117.70 w=104.78 noto sans 400 normal 8.00pt #000000 "Transfer for several invoices"
+  text 358.55 117.70 w=27.10 noto sans 400 normal 8.00pt #000000 "86,00 €"
+  rect 28.35 137.85 363.31x0.75 #d1d5dc
+  stroke 98.84 122.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 133.45 w=40.90 noto sans 400 normal 8.00pt #000000 "12.03.2026"
+  stroke 306.24 122.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 133.45 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 358.55 133.45 w=27.10 noto sans 400 normal 8.00pt #000000 "93,35 €"
+  rect 28.35 153.60 363.31x0.75 #d1d5dc
+  stroke 98.84 138.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 149.20 w=40.90 noto sans 400 normal 8.00pt #000000 "13.03.2026"
+  stroke 306.24 138.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 149.20 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 353.97 149.20 w=31.68 noto sans 400 normal 8.00pt #000000 "100,70 €"
+  rect 28.35 169.35 363.31x0.75 #d1d5dc
+  stroke 98.84 154.35 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 164.95 w=40.90 noto sans 400 normal 8.00pt #000000 "14.03.2026"
+  stroke 306.24 154.35 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 164.95 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 353.97 164.95 w=31.68 noto sans 400 normal 8.00pt #000000 "108,05 €"
+  rect 28.35 185.10 363.31x0.75 #d1d5dc
+  stroke 98.84 170.10 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 180.70 w=40.90 noto sans 400 normal 8.00pt #000000 "15.03.2026"
+  stroke 306.24 170.10 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 180.70 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 353.97 180.70 w=31.68 noto sans 400 normal 8.00pt #000000 "115,40 €"
+  rect 28.35 200.85 363.31x0.75 #d1d5dc
+  text 34.35 196.45 w=56.59 noto sans 400 italic 8.00pt #000000 "Carried forward"
+  text 355.08 196.45 w=30.58 noto sans 400 italic 8.00pt #000000 "959,25 €"
+
+page 4: 420.00 x 230.00
+  rect 28.35 28.35 363.31x15.75 #e5e7eb
+  rect 28.35 43.35 363.31x0.75 #d1d5dc
+  rect 98.46 28.35 0.75x15.00 #ffffff
+  text 34.35 38.95 w=15.22 noto sans 700 normal 8.00pt #000000 "Day"
+  rect 305.86 28.35 0.75x15.00 #ffffff
+  text 105.21 38.95 w=16.77 noto sans 700 normal 8.00pt #000000 "Text"
+  text 353.45 38.95 w=32.21 noto sans 700 normal 8.00pt #000000 "Amount"
+  rect 28.35 59.10 363.31x0.75 #d1d5dc
+  text 34.35 54.70 w=59.18 noto sans 400 italic 8.00pt #000000 "Brought forward"
+  text 355.08 54.70 w=30.58 noto sans 400 italic 8.00pt #000000 "959,25 €"
+  rect 28.35 74.85 363.31x0.75 #d1d5dc
+  stroke 98.84 59.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 70.45 w=40.90 noto sans 400 normal 8.00pt #000000 "16.03.2026"
+  stroke 306.24 59.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 70.45 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 353.97 70.45 w=31.68 noto sans 400 normal 8.00pt #000000 "122,75 €"
+  rect 28.35 90.60 363.31x0.75 #d1d5dc
+  stroke 98.84 75.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 86.20 w=40.90 noto sans 400 normal 8.00pt #000000 "17.03.2026"
+  stroke 306.24 75.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 86.20 w=104.78 noto sans 400 normal 8.00pt #000000 "Transfer for several invoices"
+  text 353.97 86.20 w=31.68 noto sans 400 normal 8.00pt #000000 "130,10 €"
+  rect 28.35 106.35 363.31x0.75 #d1d5dc
+  stroke 98.84 91.35 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 101.95 w=40.90 noto sans 400 normal 8.00pt #000000 "18.03.2026"
+  stroke 306.24 91.35 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 101.95 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 353.97 101.95 w=31.68 noto sans 400 normal 8.00pt #000000 "137,45 €"
+  rect 28.35 122.10 363.31x0.75 #d1d5dc
+  stroke 98.84 107.10 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 117.70 w=40.90 noto sans 400 normal 8.00pt #000000 "19.03.2026"
+  stroke 306.24 107.10 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 117.70 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 353.97 117.70 w=31.68 noto sans 400 normal 8.00pt #000000 "144,80 €"
+  rect 28.35 137.85 363.31x0.75 #d1d5dc
+  stroke 98.84 122.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 133.45 w=40.90 noto sans 400 normal 8.00pt #000000 "20.03.2026"
+  stroke 306.24 122.85 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 133.45 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 353.97 133.45 w=31.68 noto sans 400 normal 8.00pt #000000 "152,15 €"
+  rect 28.35 153.60 363.31x0.75 #d1d5dc
+  stroke 98.84 138.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 149.20 w=40.90 noto sans 400 normal 8.00pt #000000 "21.03.2026"
+  stroke 306.24 138.60 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 149.20 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 353.97 149.20 w=31.68 noto sans 400 normal 8.00pt #000000 "159,50 €"
+  rect 28.35 169.35 363.31x0.75 #d1d5dc
+  stroke 98.84 154.35 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 34.35 164.95 w=40.90 noto sans 400 normal 8.00pt #000000 "22.03.2026"
+  stroke 306.24 154.35 0.00x15.00 2seg w=0.75 Round #99a1af dash [0.01 1.49] 0.005
+  text 105.21 164.95 w=53.00 noto sans 400 normal 8.00pt #000000 "Card payment"
+  text 353.97 164.95 w=31.68 noto sans 400 normal 8.00pt #000000 "166,85 €"
+  text 34.35 180.70 w=19.70 noto sans 700 normal 8.00pt #000000 "Total"
+  text 347.01 180.70 w=38.64 noto sans 700 normal 8.00pt #000000 "1.972,85 €"
+
+page 5: 420.00 x 230.00
+  rect 28.35 40.35 363.31x0.75 #009689
+  text 28.35 37.45 w=98.12 noto sans 400 normal 8.00pt #000000 "01.03.2026: Card payment"
+  rect 28.35 57.60 363.31x0.75 #009689
+  text 28.35 54.70 w=98.12 noto sans 400 normal 8.00pt #000000 "02.03.2026: Card payment"
+  rect 28.35 74.85 363.31x0.75 #009689
+  text 28.35 71.95 w=98.12 noto sans 400 normal 8.00pt #000000 "03.03.2026: Card payment"
+  rect 28.35 92.10 363.31x0.75 #009689
+  text 28.35 89.20 w=98.12 noto sans 400 normal 8.00pt #000000 "04.03.2026: Card payment"
+  rect 28.35 109.35 363.31x0.75 #009689
+  text 28.35 106.45 w=149.90 noto sans 400 normal 8.00pt #000000 "05.03.2026: Transfer for several invoices"
+  rect 28.35 126.60 363.31x0.75 #009689
+  text 28.35 123.70 w=98.12 noto sans 400 normal 8.00pt #000000 "06.03.2026: Card payment"
+  rect 28.35 143.85 363.31x0.75 #009689
+  text 28.35 140.95 w=98.12 noto sans 400 normal 8.00pt #000000 "07.03.2026: Card payment"
+  rect 28.35 161.10 363.31x0.75 #009689
+  text 28.35 158.20 w=98.12 noto sans 400 normal 8.00pt #000000 "08.03.2026: Card payment"
+  rect 28.35 178.35 363.31x0.75 #009689
+  text 28.35 175.45 w=98.12 noto sans 400 normal 8.00pt #000000 "09.03.2026: Card payment"
+  rect 28.35 195.60 363.31x0.75 #009689
+  text 28.35 192.70 w=98.12 noto sans 400 normal 8.00pt #000000 "10.03.2026: Card payment"
+
+page 6: 420.00 x 230.00
+  rect 28.35 40.35 363.31x0.75 #009689
+  text 28.35 37.45 w=149.90 noto sans 400 normal 8.00pt #000000 "11.03.2026: Transfer for several invoices"
+  rect 28.35 57.60 363.31x0.75 #009689
+  text 28.35 54.70 w=98.12 noto sans 400 normal 8.00pt #000000 "12.03.2026: Card payment"
+  rect 28.35 74.85 363.31x0.75 #009689
+  text 28.35 71.95 w=98.12 noto sans 400 normal 8.00pt #000000 "13.03.2026: Card payment"
+  text 28.35 89.20 w=98.12 noto sans 400 normal 8.00pt #000000 "14.03.2026: Card payment"
+
+outline
+  "Space and lines between children" page 1 28.35 28.35
+    "A price list" page 1 28.35 55.35
+    "Figures" page 1 28.35 227.85
+    "Overlapping circles" page 1 28.35 289.35
+    "Variations" page 1 28.35 338.85
+    "Rows and cells" page 1 28.35 509.85
+  "Across pages" page 2 28.35 28.35

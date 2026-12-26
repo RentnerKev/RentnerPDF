@@ -9,7 +9,7 @@
     reason = "test code asserts invariants"
 )]
 
-use super::{BorderLine, Borders, Bounds, DOT, Radii, dashes, dots, rounded_path};
+use super::{BorderLine, Borders, Bounds, DOT, Radii, dashes, dots, reversed, rounded_path};
 use crate::display::{DisplayItem, Fill, FillRule, LineCap, Segment};
 use crate::style::Length;
 
@@ -194,6 +194,55 @@ fn each_line_style_paints_its_own_items() {
     }));
 }
 
+#[test]
+fn a_ring_with_an_open_side_has_edges_that_cancel_out() {
+    let radii = Radii([(6.0, 4.0), (0.0, 0.0), (5.0, 5.0), (9.0, 3.0)]);
+    // Without a width at the bottom, the edges coincide there.
+    for line in [BorderLine::Solid, BorderLine::Double] {
+        let items = borders(line, [6.0, 6.0, 0.0, 6.0], radii);
+        for item in &items {
+            let DisplayItem::Path(ring) = item else {
+                panic!("a ring")
+            };
+            assert_eq!(ring.rule, FillRule::NonZero);
+            // The first edge is clockwise, the second one is not.
+            let areas: Vec<f32> = ring
+                .path
+                .segments
+                .split_inclusive(|segment| *segment == Segment::Close)
+                .map(signed_area)
+                .collect();
+            assert_eq!(areas.len(), 2);
+            assert!(areas[0] > 0.0 && areas[1] < 0.0, "{areas:?}");
+            assert!(areas[0] > -areas[1], "{areas:?}");
+        }
+    }
+    let path = rounded_path(BOX, &radii).segments;
+    assert_ne!(reversed(&path), path);
+    assert_eq!(reversed(&reversed(&path)), path);
+}
+
+/// Twice the area of a subpath with straight lines between its points,
+/// positive in clockwise direction (`y` downwards).
+fn signed_area(subpath: &[Segment]) -> f32 {
+    let points: Vec<(f32, f32)> = subpath
+        .iter()
+        .filter_map(|segment| match *segment {
+            Segment::MoveTo(x, y)
+            | Segment::LineTo(x, y)
+            | Segment::QuadTo(.., x, y)
+            | Segment::CubicTo(.., x, y) => Some((x, y)),
+            Segment::Close => None,
+        })
+        .collect();
+    let next = points.iter().cycle().skip(1);
+    points
+        .iter()
+        .zip(next)
+        .map(|(from, to)| from.0 * to.1 - to.0 * from.1)
+        .sum()
+}
+
 /// Left, top, right and bottom of each closed outline of a ring.
 fn outlines(item: &DisplayItem) -> Vec<[f32; 4]> {
     let DisplayItem::Path(path) = item else {
@@ -222,7 +271,8 @@ fn outlines(item: &DisplayItem) -> Vec<[f32; 4]> {
 fn double_borders_keep_sides_thinner_than_3px_solid() {
     // 4px top and bottom, 1px left and right.
     let items = borders(BorderLine::Double, [3.0, 0.75, 3.0, 0.75], Radii::default());
-    assert_eq!(kinds(&items), ["ring", "ring"]);
+    // The inner ring is open at the thin sides, where its edges cancel out.
+    assert_eq!(kinds(&items), ["ring", "path"]);
     let (left, right) = (BOX.x, BOX.x + BOX.width);
     let (top, bottom) = (BOX.y, BOX.y + BOX.height);
     // The outer ring: the outer third of the wide sides, the whole width

@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use super::between::BetweenStyle;
 use super::color::Color;
 use super::decl::{
     Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Columns, Corner, Decl, Direction,
@@ -104,6 +105,8 @@ pub(crate) struct ComputedStyle {
     pub(crate) border_color: Edges<Color>,
     pub(crate) border_style: Option<BorderStyle>,
     pub(crate) border_radius: Corners<Length>,
+    /// What the node sets on its children. Boxed, since few boxes have it.
+    pub(crate) between: Option<Box<BetweenStyle>>,
     pub(crate) outline_width: Option<Length>,
     pub(crate) outline_color: Option<Color>,
     pub(crate) outline_style: Option<BorderStyle>,
@@ -204,6 +207,8 @@ impl ComputedStyle {
             Decl::BorderWidth(side, value) => self.border_width.set(*side, direction, *value),
             Decl::BorderColor(side, value) => self.border_color.set(*side, direction, *value),
             Decl::BorderStyle(value) => self.border_style = Some(*value),
+            // Needs its origin and goes through [`Cascade`] as well.
+            Decl::Between(_) => {}
             Decl::Radius(corner, value) => self.border_radius.set(*corner, direction, *value),
             Decl::OutlineWidth(value) => self.outline_width = Some(*value),
             Decl::OutlineColor(value) => self.outline_color = Some(*value),
@@ -314,6 +319,8 @@ impl ComputedStyle {
 pub(crate) enum Origin {
     Class,
     Inline,
+    /// An `!important` class.
+    Important,
 }
 
 /// Cascade state for one node. Tailwind v4 emits `text-sm` as
@@ -339,7 +346,7 @@ pub(crate) struct Cascade {
 
 impl Cascade {
     pub(crate) fn apply(&mut self, decl: &Decl, origin: Origin, direction: Direction) {
-        let from_class = origin == Origin::Class;
+        let from_class = origin != Origin::Inline;
         match decl {
             Decl::LineHeight(value) => {
                 if from_class {
@@ -377,6 +384,11 @@ impl Cascade {
                     None => self.declared_font_weight,
                 };
             }
+            Decl::Between(decl) => self
+                .style
+                .between
+                .get_or_insert_default()
+                .apply(*decl, origin == Origin::Important),
             other => self.style.apply(other, direction),
         }
     }

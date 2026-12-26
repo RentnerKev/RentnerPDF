@@ -25,9 +25,6 @@ const fn no_effect(prefix: &'static str) -> Unsupported {
 }
 
 pub(crate) const UNSUPPORTED: &[Unsupported] = &[
-    unsupported("space-x-", "use gap-x-* on a flex or grid container"),
-    unsupported("space-y-", "use gap-y-* on a flex or grid container"),
-    unsupported("divide-", "use border-* on the children"),
     unsupported("text-shadow", "text shadows are not supported"),
     unsupported("drop-shadow", "filters are not supported; use shadow-*"),
     unsupported("blur", "filters are not supported"),

@@ -67,6 +67,15 @@ pub(super) fn border(request: &Request<'_, '_>, sides: &'static [Side]) -> Resol
     invalid("not a border width or color")
 }
 
+/// The width of the lines between children.
+pub(super) fn divide_width(request: &Request<'_, '_>) -> Result<Length, UtilityError> {
+    match (line_width(request), request.value) {
+        (Some(width), _) => Ok(width),
+        (None, ValueSpec::None | ValueSpec::Named(_)) => invalid("not a line width"),
+        (None, _) => arbitrary_length(request),
+    }
+}
+
 pub(super) fn radius(request: &Request<'_, '_>) -> Result<Length, UtilityError> {
     match request.value {
         ValueSpec::None => Ok(request

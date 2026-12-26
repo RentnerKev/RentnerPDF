@@ -1,6 +1,7 @@
 //! Utilities without a value, such as `flex` and `italic`.
 
 use crate::ir::{OverflowWrap, WordBreak};
+use crate::style::between::BetweenDecl;
 use crate::style::decl::{
     Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Decl, Display, Distribute,
     FlexDirection, FlexWrap, FontStyle, GridLine, Hyphens, NumericVariant, ObjectFit,
@@ -8,7 +9,7 @@ use crate::style::decl::{
     TextTransform, TextWrapStyle, VerticalAlign,
 };
 use crate::style::shadow::{ShadowDecl, ShadowSide};
-use crate::style::transform::TransformDecl;
+use crate::style::transform::{Axis, TransformDecl};
 use crate::style::units::Length;
 use crate::text::{TextWrapMode, WhiteSpaceCollapse};
 
@@ -354,6 +355,42 @@ pub(crate) const STATIC: &[Static] = &[
     utility("border-double", &[Decl::BorderStyle(BorderStyle::Double)]),
     utility("border-hidden", &[Decl::BorderStyle(BorderStyle::Hidden)]),
     utility("border-none", &[Decl::BorderStyle(BorderStyle::None)]),
+    utility(
+        "space-x-reverse",
+        &[Decl::Between(BetweenDecl::SpaceReverse(Axis::X))],
+    ),
+    utility(
+        "space-y-reverse",
+        &[Decl::Between(BetweenDecl::SpaceReverse(Axis::Y))],
+    ),
+    utility(
+        "divide-x-reverse",
+        &[Decl::Between(BetweenDecl::DivideReverse(Axis::X))],
+    ),
+    utility(
+        "divide-y-reverse",
+        &[Decl::Between(BetweenDecl::DivideReverse(Axis::Y))],
+    ),
+    utility(
+        "divide-solid",
+        &[Decl::Between(BetweenDecl::DivideStyle(BorderStyle::Solid))],
+    ),
+    utility(
+        "divide-dashed",
+        &[Decl::Between(BetweenDecl::DivideStyle(BorderStyle::Dashed))],
+    ),
+    utility(
+        "divide-dotted",
+        &[Decl::Between(BetweenDecl::DivideStyle(BorderStyle::Dotted))],
+    ),
+    utility(
+        "divide-double",
+        &[Decl::Between(BetweenDecl::DivideStyle(BorderStyle::Double))],
+    ),
+    utility(
+        "divide-none",
+        &[Decl::Between(BetweenDecl::DivideStyle(BorderStyle::None))],
+    ),
     utility("outline-solid", &[Decl::OutlineStyle(BorderStyle::Solid)]),
     utility("outline-dashed", &[Decl::OutlineStyle(BorderStyle::Dashed)]),
     utility("outline-dotted", &[Decl::OutlineStyle(BorderStyle::Dotted)]),
