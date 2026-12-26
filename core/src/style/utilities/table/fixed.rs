@@ -1,11 +1,12 @@
 //! Utilities without a value, such as `flex` and `italic`.
 
 use crate::ir::{OverflowWrap, WordBreak};
+use crate::style::align::{Align, Alignment, Distribute};
 use crate::style::between::BetweenDecl;
 use crate::style::decl::{
-    Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Decl, Display, Distribute,
-    FlexDirection, FlexWrap, FontStyle, GridLine, Hyphens, NumericVariant, ObjectFit,
-    ObjectPosition, Overflow, Position, Size, TextAlign, TextDecorationLine, TextOverflow,
+    AspectRatio, BorderStyle, BreakBetween, BreakInside, Decl, Display, FlexDirection, FlexWrap,
+    FontStyle, GridLine, Hyphens, LengthOrAuto, NumericVariant, ObjectFit, ObjectPosition,
+    Overflow, Position, Size, TextAlign, TextDecorationLine, TextDecorationStyle, TextOverflow,
     TextTransform, TextWrapStyle, VerticalAlign,
 };
 use crate::style::shadow::{ShadowDecl, ShadowSide};
@@ -87,26 +88,210 @@ pub(crate) const STATIC: &[Static] = &[
             Decl::FlexBasis(AUTO),
         ],
     ),
-    utility("items-start", &[Decl::AlignItems(Align::Start)]),
-    utility("items-end", &[Decl::AlignItems(Align::End)]),
-    utility("items-center", &[Decl::AlignItems(Align::Center)]),
+    utility(
+        "items-start",
+        &[Decl::AlignItems(Align::At(Alignment::Start))],
+    ),
+    utility("items-end", &[Decl::AlignItems(Align::At(Alignment::End))]),
+    utility(
+        "items-end-safe",
+        &[Decl::AlignItems(Align::At(Alignment::SafeEnd))],
+    ),
+    utility(
+        "items-center",
+        &[Decl::AlignItems(Align::At(Alignment::Center))],
+    ),
+    utility(
+        "items-center-safe",
+        &[Decl::AlignItems(Align::At(Alignment::SafeCenter))],
+    ),
     utility("items-baseline", &[Decl::AlignItems(Align::Baseline)]),
     utility("items-stretch", &[Decl::AlignItems(Align::Stretch)]),
     utility("self-auto", &[Decl::AlignSelf(Align::Auto)]),
-    utility("self-start", &[Decl::AlignSelf(Align::Start)]),
-    utility("self-end", &[Decl::AlignSelf(Align::End)]),
-    utility("self-center", &[Decl::AlignSelf(Align::Center)]),
+    utility(
+        "self-start",
+        &[Decl::AlignSelf(Align::At(Alignment::Start))],
+    ),
+    utility("self-end", &[Decl::AlignSelf(Align::At(Alignment::End))]),
+    utility(
+        "self-end-safe",
+        &[Decl::AlignSelf(Align::At(Alignment::SafeEnd))],
+    ),
+    utility(
+        "self-center",
+        &[Decl::AlignSelf(Align::At(Alignment::Center))],
+    ),
+    utility(
+        "self-center-safe",
+        &[Decl::AlignSelf(Align::At(Alignment::SafeCenter))],
+    ),
     utility("self-baseline", &[Decl::AlignSelf(Align::Baseline)]),
     utility("self-stretch", &[Decl::AlignSelf(Align::Stretch)]),
+    utility("justify-items-normal", &[Decl::JustifyItems(Align::Auto)]),
+    utility(
+        "justify-items-start",
+        &[Decl::JustifyItems(Align::At(Alignment::BoxStart))],
+    ),
+    utility(
+        "justify-items-end",
+        &[Decl::JustifyItems(Align::At(Alignment::BoxEnd))],
+    ),
+    utility(
+        "justify-items-end-safe",
+        &[Decl::JustifyItems(Align::At(Alignment::SafeBoxEnd))],
+    ),
+    utility(
+        "justify-items-center",
+        &[Decl::JustifyItems(Align::At(Alignment::Center))],
+    ),
+    utility(
+        "justify-items-center-safe",
+        &[Decl::JustifyItems(Align::At(Alignment::SafeCenter))],
+    ),
+    utility(
+        "justify-items-stretch",
+        &[Decl::JustifyItems(Align::Stretch)],
+    ),
+    utility("justify-self-auto", &[Decl::JustifySelf(Align::Auto)]),
+    utility(
+        "justify-self-start",
+        &[Decl::JustifySelf(Align::At(Alignment::Start))],
+    ),
+    utility(
+        "justify-self-end",
+        &[Decl::JustifySelf(Align::At(Alignment::End))],
+    ),
+    utility(
+        "justify-self-end-safe",
+        &[Decl::JustifySelf(Align::At(Alignment::SafeEnd))],
+    ),
+    utility(
+        "justify-self-center",
+        &[Decl::JustifySelf(Align::At(Alignment::Center))],
+    ),
+    utility(
+        "justify-self-center-safe",
+        &[Decl::JustifySelf(Align::At(Alignment::SafeCenter))],
+    ),
+    utility("justify-self-stretch", &[Decl::JustifySelf(Align::Stretch)]),
+    utility(
+        "place-items-start",
+        &[
+            Decl::AlignItems(Align::At(Alignment::BoxStart)),
+            Decl::JustifyItems(Align::At(Alignment::BoxStart)),
+        ],
+    ),
+    utility(
+        "place-items-end",
+        &[
+            Decl::AlignItems(Align::At(Alignment::BoxEnd)),
+            Decl::JustifyItems(Align::At(Alignment::BoxEnd)),
+        ],
+    ),
+    utility(
+        "place-items-end-safe",
+        &[
+            Decl::AlignItems(Align::At(Alignment::SafeBoxEnd)),
+            Decl::JustifyItems(Align::At(Alignment::SafeBoxEnd)),
+        ],
+    ),
+    utility(
+        "place-items-center",
+        &[
+            Decl::AlignItems(Align::At(Alignment::Center)),
+            Decl::JustifyItems(Align::At(Alignment::Center)),
+        ],
+    ),
+    utility(
+        "place-items-center-safe",
+        &[
+            Decl::AlignItems(Align::At(Alignment::SafeCenter)),
+            Decl::JustifyItems(Align::At(Alignment::SafeCenter)),
+        ],
+    ),
+    utility(
+        "place-items-baseline",
+        &[
+            Decl::AlignItems(Align::Baseline),
+            Decl::JustifyItems(Align::Baseline),
+        ],
+    ),
+    utility(
+        "place-items-stretch",
+        &[
+            Decl::AlignItems(Align::Stretch),
+            Decl::JustifyItems(Align::Stretch),
+        ],
+    ),
+    utility(
+        "place-self-auto",
+        &[Decl::AlignSelf(Align::Auto), Decl::JustifySelf(Align::Auto)],
+    ),
+    utility(
+        "place-self-start",
+        &[
+            Decl::AlignSelf(Align::At(Alignment::BoxStart)),
+            Decl::JustifySelf(Align::At(Alignment::BoxStart)),
+        ],
+    ),
+    utility(
+        "place-self-end",
+        &[
+            Decl::AlignSelf(Align::At(Alignment::BoxEnd)),
+            Decl::JustifySelf(Align::At(Alignment::BoxEnd)),
+        ],
+    ),
+    utility(
+        "place-self-end-safe",
+        &[
+            Decl::AlignSelf(Align::At(Alignment::SafeBoxEnd)),
+            Decl::JustifySelf(Align::At(Alignment::SafeBoxEnd)),
+        ],
+    ),
+    utility(
+        "place-self-center",
+        &[
+            Decl::AlignSelf(Align::At(Alignment::Center)),
+            Decl::JustifySelf(Align::At(Alignment::Center)),
+        ],
+    ),
+    utility(
+        "place-self-center-safe",
+        &[
+            Decl::AlignSelf(Align::At(Alignment::SafeCenter)),
+            Decl::JustifySelf(Align::At(Alignment::SafeCenter)),
+        ],
+    ),
+    utility(
+        "place-self-stretch",
+        &[
+            Decl::AlignSelf(Align::Stretch),
+            Decl::JustifySelf(Align::Stretch),
+        ],
+    ),
     utility(
         "justify-normal",
         &[Decl::JustifyContent(Distribute::Normal)],
     ),
-    utility("justify-start", &[Decl::JustifyContent(Distribute::Start)]),
-    utility("justify-end", &[Decl::JustifyContent(Distribute::End)]),
+    utility(
+        "justify-start",
+        &[Decl::JustifyContent(Distribute::At(Alignment::Start))],
+    ),
+    utility(
+        "justify-end",
+        &[Decl::JustifyContent(Distribute::At(Alignment::End))],
+    ),
+    utility(
+        "justify-end-safe",
+        &[Decl::JustifyContent(Distribute::At(Alignment::SafeEnd))],
+    ),
     utility(
         "justify-center",
-        &[Decl::JustifyContent(Distribute::Center)],
+        &[Decl::JustifyContent(Distribute::At(Alignment::Center))],
+    ),
+    utility(
+        "justify-center-safe",
+        &[Decl::JustifyContent(Distribute::At(Alignment::SafeCenter))],
     ),
     utility(
         "justify-between",
@@ -125,9 +310,26 @@ pub(crate) const STATIC: &[Static] = &[
         &[Decl::JustifyContent(Distribute::Stretch)],
     ),
     utility("content-normal", &[Decl::AlignContent(Distribute::Normal)]),
-    utility("content-start", &[Decl::AlignContent(Distribute::Start)]),
-    utility("content-end", &[Decl::AlignContent(Distribute::End)]),
-    utility("content-center", &[Decl::AlignContent(Distribute::Center)]),
+    utility(
+        "content-start",
+        &[Decl::AlignContent(Distribute::At(Alignment::Start))],
+    ),
+    utility(
+        "content-end",
+        &[Decl::AlignContent(Distribute::At(Alignment::End))],
+    ),
+    utility(
+        "content-end-safe",
+        &[Decl::AlignContent(Distribute::At(Alignment::SafeEnd))],
+    ),
+    utility(
+        "content-center",
+        &[Decl::AlignContent(Distribute::At(Alignment::Center))],
+    ),
+    utility(
+        "content-center-safe",
+        &[Decl::AlignContent(Distribute::At(Alignment::SafeCenter))],
+    ),
     utility(
         "content-between",
         &[Decl::AlignContent(Distribute::SpaceBetween)],
@@ -143,6 +345,69 @@ pub(crate) const STATIC: &[Static] = &[
     utility(
         "content-stretch",
         &[Decl::AlignContent(Distribute::Stretch)],
+    ),
+    utility(
+        "place-content-start",
+        &[
+            Decl::AlignContent(Distribute::At(Alignment::BoxStart)),
+            Decl::JustifyContent(Distribute::At(Alignment::BoxStart)),
+        ],
+    ),
+    utility(
+        "place-content-end",
+        &[
+            Decl::AlignContent(Distribute::At(Alignment::BoxEnd)),
+            Decl::JustifyContent(Distribute::At(Alignment::BoxEnd)),
+        ],
+    ),
+    utility(
+        "place-content-end-safe",
+        &[
+            Decl::AlignContent(Distribute::At(Alignment::SafeBoxEnd)),
+            Decl::JustifyContent(Distribute::At(Alignment::SafeBoxEnd)),
+        ],
+    ),
+    utility(
+        "place-content-center",
+        &[
+            Decl::AlignContent(Distribute::At(Alignment::Center)),
+            Decl::JustifyContent(Distribute::At(Alignment::Center)),
+        ],
+    ),
+    utility(
+        "place-content-center-safe",
+        &[
+            Decl::AlignContent(Distribute::At(Alignment::SafeCenter)),
+            Decl::JustifyContent(Distribute::At(Alignment::SafeCenter)),
+        ],
+    ),
+    utility(
+        "place-content-between",
+        &[
+            Decl::AlignContent(Distribute::SpaceBetween),
+            Decl::JustifyContent(Distribute::SpaceBetween),
+        ],
+    ),
+    utility(
+        "place-content-around",
+        &[
+            Decl::AlignContent(Distribute::SpaceAround),
+            Decl::JustifyContent(Distribute::SpaceAround),
+        ],
+    ),
+    utility(
+        "place-content-evenly",
+        &[
+            Decl::AlignContent(Distribute::SpaceEvenly),
+            Decl::JustifyContent(Distribute::SpaceEvenly),
+        ],
+    ),
+    utility(
+        "place-content-stretch",
+        &[
+            Decl::AlignContent(Distribute::Stretch),
+            Decl::JustifyContent(Distribute::Stretch),
+        ],
     ),
     utility(
         "col-auto",
@@ -171,19 +436,52 @@ pub(crate) const STATIC: &[Static] = &[
     utility("not-italic", &[Decl::FontStyle(FontStyle::Normal)]),
     utility(
         "underline",
-        &[Decl::TextDecorationLine(TextDecorationLine::Underline)],
+        &[Decl::TextDecorationLine(Some(
+            TextDecorationLine::Underline,
+        ))],
     ),
     utility(
         "overline",
-        &[Decl::TextDecorationLine(TextDecorationLine::Overline)],
+        &[Decl::TextDecorationLine(Some(TextDecorationLine::Overline))],
     ),
     utility(
         "line-through",
-        &[Decl::TextDecorationLine(TextDecorationLine::LineThrough)],
+        &[Decl::TextDecorationLine(Some(
+            TextDecorationLine::LineThrough,
+        ))],
+    ),
+    utility("no-underline", &[Decl::TextDecorationLine(None)]),
+    utility(
+        "underline-offset-auto",
+        &[Decl::TextUnderlineOffset(LengthOrAuto::Auto)],
     ),
     utility(
-        "no-underline",
-        &[Decl::TextDecorationLine(TextDecorationLine::None)],
+        "decoration-solid",
+        &[Decl::TextDecorationStyle(TextDecorationStyle::Solid)],
+    ),
+    utility(
+        "decoration-double",
+        &[Decl::TextDecorationStyle(TextDecorationStyle::Double)],
+    ),
+    utility(
+        "decoration-dotted",
+        &[Decl::TextDecorationStyle(TextDecorationStyle::Dotted)],
+    ),
+    utility(
+        "decoration-dashed",
+        &[Decl::TextDecorationStyle(TextDecorationStyle::Dashed)],
+    ),
+    utility(
+        "decoration-wavy",
+        &[Decl::TextDecorationStyle(TextDecorationStyle::Wavy)],
+    ),
+    utility(
+        "decoration-auto",
+        &[Decl::TextDecorationThickness(LengthOrAuto::Auto)],
+    ),
+    utility(
+        "decoration-from-font",
+        &[Decl::TextDecorationThickness(LengthOrAuto::Auto)],
     ),
     utility(
         "uppercase",
@@ -346,6 +644,8 @@ pub(crate) const STATIC: &[Static] = &[
         &[Decl::NumericVariant(NumericVariant::StackedFractions)],
     ),
     utility("bg-none", &[Decl::BackgroundImage(None)]),
+    utility("visible", &[Decl::Visible(true)]),
+    utility("invisible", &[Decl::Visible(false)]),
     utility("overflow-visible", &[Decl::Overflow(Overflow::Visible)]),
     utility("overflow-hidden", &[Decl::Overflow(Overflow::Hidden)]),
     utility("overflow-clip", &[Decl::Overflow(Overflow::Clip)]),

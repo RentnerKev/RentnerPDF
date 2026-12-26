@@ -5,6 +5,7 @@
 // of data tables is committed as `fixtures/channel/<name>.<buffer>`. Every
 // corpus engine reads the corpus theme (`fixtures/themes/corpus.json`).
 import { Accessibility } from './documents/accessibility.tsx'
+import { AlignmentVisibility } from './documents/alignment-visibility.tsx'
 import { BoxShapes } from './documents/box-shapes.tsx'
 import { Columns } from './documents/columns.tsx'
 import { ContentLimits } from './documents/content-limits.tsx'
@@ -29,6 +30,7 @@ import { LineBreaking } from './documents/s6-line-breaking.tsx'
 import { Shadows } from './documents/shadows.tsx'
 import { SpaceDivide } from './documents/space-divide.tsx'
 import { Tables } from './documents/tables.tsx'
+import { TextDecorations } from './documents/text-decorations.tsx'
 import { Themes } from './documents/themes.tsx'
 import { Transforms } from './documents/transforms.tsx'
 import { Typography } from './documents/typography.tsx'
@@ -94,6 +96,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         element: <SpaceDivide />,
     },
     {
+        name: 'alignment-visibility',
+        covers: 'grid items in their columns and rows: containers and single items, images, right-to-left text; safe alignment of content that is too large; invisible words, links, headings, boxes, list items, cells and rows with visible ones in them',
+        element: <AlignmentVisibility />,
+    },
+    {
         name: 'facing-pages',
         covers: 'blank pages before left and right pages: headers, footers, backgrounds, mirrored margins, tables and page templates',
         element: <FacingPages />,
@@ -107,6 +114,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'text-indent',
         covers: 'first lines moved in and out: greedy, balanced, total-fit and justified lines, alignment, right-to-left text, percentages, inline boxes, cut lines and a paragraph across pages',
         element: <TextIndent />,
+    },
+    {
+        name: 'text-decorations',
+        covers: 'lines under, over and through texts: styles, thickness and distance, markers, nested and wrapping text, several sizes in one line, justified and right-to-left text, a cut line, a link and table cells',
+        element: <TextDecorations />,
     },
     {
         name: 'pagination',

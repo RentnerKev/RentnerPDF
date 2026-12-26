@@ -1,0 +1,370 @@
+alignment-visibility: 2 pages, PDF 1.7
+info
+  /Title "Alignment and invisible boxes"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Outlines
+    /Type /Outlines
+    /Count 2
+    /First
+      -
+        /Count -3
+        /Dest [page 1 /XYZ 28.346 451.654 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 28.346 424.654 0]
+            /Title "Items of a grid"
+          -
+            /Dest [page 1 /XYZ 28.346 211.654 0]
+            /Title "One by one"
+          -
+            /Dest [page 1 /XYZ 28.346 92.553 0]
+            /Title "Safe alignment"
+        /Title "Alignment"
+      -
+        /Count -5
+        /Dest [page 2 /XYZ 28.346 451.654 0]
+        /First
+          -
+            /Dest [page 2 /XYZ 28.346 424.654 0]
+            /Title "Words and links"
+          -
+            /Dest [page 2 /XYZ 28.346 342.154 0]
+            /Title "Boxes"
+          -
+            /Dest [page 2 /XYZ 28.346 270.154 0]
+            /Title "Items of a list"
+          -
+            /Dest [page 2 /XYZ 28.346 229.654 0]
+            /Title "For the pupils"
+          -
+            /Dest [page 2 /XYZ 28.346 133.654 0]
+            /Title "For the teacher"
+        /Title "Invisible boxes"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Alignment"
+          -
+            /Type /StructElem
+            /S /H2
+            /K [1]
+            /Pg page 1
+            /T "Items of a grid"
+          -
+            /Type /StructElem
+            /S /P
+            /K [2]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [3]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [4]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [5]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [6]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [7]
+            /Pg page 1
+          … 80 more items, FNV-1a 5344ea482f6fda98
+          -
+            /Type /StructElem
+            /S /H2
+            /K [28]
+            /Pg page 2
+            /T "For the teacher"
+          -
+            /Type /StructElem
+            /S /Table
+            /K
+              -
+                /Type /StructElem
+                /S /THead
+                /K
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TH
+                        /A
+                          -
+                            /O /Table
+                            /Scope /Column
+                        /K [29]
+                        /Pg page 2
+                      -
+                        /Type /StructElem
+                        /S /TH
+                        /A
+                          -
+                            /O /Table
+                            /Scope /Column
+                        /K [30]
+                        /Pg page 2
+                      -
+                        /Type /StructElem
+                        /S /TH
+                        /A
+                          -
+                            /O /Table
+                            /Scope /Column
+                        /K [31]
+                        /Pg page 2
+              -
+                /Type /StructElem
+                /S /TBody
+                /K
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [32]
+                        /Pg page 2
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [33]
+                        /Pg page 2
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [34]
+                        /Pg page 2
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [35]
+                        /Pg page 2
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [36]
+                        /Pg page 2
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [37]
+                        /Pg page 2
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [38]
+                        /Pg page 2
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [39]
+                        /Pg page 2
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [40]
+                        /Pg page 2
+        /Lang "en"
+    /ParentTree 5 entries
+    /ParentTreeNextKey 5
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 420 480]
+  /Resources
+    /Font
+      - @5
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f75653e2a379e
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 967 765]
+              /FontFile2 stream
+                data 4080 bytes, FNV-1a 376eaed97e0460e0
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [93 items, FNV-1a 40fcd7557b48fc72]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @6
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 70852caad943e3be
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 854 765]
+              /FontFile2 stream
+                data 5020 bytes, FNV-1a 8285dd8123b19f66
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [120 items, FNV-1a 586bdaf3db622be5]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 20
+        /Width 40
+        data 2400 bytes, FNV-1a e32722ace3b0bbbf
+  /StructParents 0
+  text
+    "Alignment"
+    "Items of a grid"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "onesecond"
+    "3four"
+    "One by one"
+    "startcenterendstretch"
+    "start"
+    "center"
+    "end"
+    "stretch"
+    "Safe alignment"
+    "too widetoo widetoo widetoo wide"
+page 2
+  /Type /Page
+  /Annots [@1 @2 @4]
+  /Contents content
+  /MediaBox [0 0 420 480]
+  /Resources
+    /Font
+      - @5
+      - @6
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 4
+  /Tabs /S
+  text
+    "Invisible boxes"
+    "Words and links"
+    "The answer is , which leaves a gap, and this word of a sentence."
+    "this link"
+    "Read  or the  final version."
+    "Boxes"
+    "VisibleVisible in an invisible box"
+    "Items of a list"
+    "•First•Third"
+    "For the pupils"
+    "QuestionAnswerPoints"
+    "Capital of France2"
+    "Seven times eight1"
+    "For the teacher"
+    "QuestionAnswerPoints"
+    "Capital of FranceParis2"
+    "Seven times eight561"
+    "A bonus questionAnd its answer3"

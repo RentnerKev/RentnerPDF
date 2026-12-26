@@ -13,7 +13,8 @@ use crate::ir::InlineRun;
 use crate::navigation::{self, ElementData, link_target};
 use crate::style::{Gradient, StyledInline, TextStyle, TextTransform};
 use crate::text::{
-    FontRegistry, Run, RunBoundary, ShapedText, StyledTextRun, TextWrapMode, Typesetter,
+    FontRegistry, Run, RunBoundary, ShapedParagraph, ShapedText, StyledTextRun, TextWrapMode,
+    Typesetter,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -55,10 +56,10 @@ pub(super) struct InlineLink {
 const MAX_LINK_LABEL_CHARS: usize = 1024;
 
 impl InlineTagNode {
-    pub(super) fn span(span: &InlineRun, parent: Option<u32>) -> Self {
+    /// The tag of `span`, which reads `text`.
+    pub(super) fn span(span: &InlineRun, text: &str, parent: Option<u32>) -> Self {
         let link = span.href.as_deref().and_then(|href| {
             let target = link_target(href)?;
-            let text = span.text.literal();
             let label = text.trim();
             let label = if label.is_empty() { href } else { label };
             let mut chars = label
@@ -106,6 +107,7 @@ pub(super) struct InlinePaint {
     /// The innermost of this span and the spans around it with an opacity
     /// below 1, as an index into [`InlineContent::styles`]; 0 without one.
     pub(super) group: usize,
+    pub(super) visible: bool,
 }
 
 /// A span's background and the band it fills on each line: the span's line
@@ -133,6 +135,7 @@ impl InlinePaint {
         &StyledInline {
             background,
             opacity,
+            visible,
             ..
         }: &StyledInline,
         gradient: Option<Arc<Gradient>>,
@@ -179,6 +182,7 @@ impl InlinePaint {
             decorations,
             opacity,
             group,
+            visible,
         }
     }
 }
@@ -201,7 +205,8 @@ pub(super) struct InlineContent {
 }
 
 impl InlineContent {
-    pub(super) fn new(root: &TextLeaf) -> Self {
+    /// The content of `root`; `visible` says whether its box is.
+    pub(super) fn new(root: &TextLeaf, visible: bool) -> Self {
         Self {
             tags: Vec::new(),
             styles: vec![InlinePaint {
@@ -213,10 +218,43 @@ impl InlineContent {
                 backgrounds: Arc::from([]),
                 opacity: 1.0,
                 group: 0,
+                visible,
             }],
             parts: Vec::new(),
             ellipsis: None,
         }
+    }
+
+    /// Whether any text can be visible.
+    pub(super) fn is_shown(&self) -> bool {
+        self.styles.iter().any(|style| style.visible)
+    }
+
+    /// The visible part of `text`, whose part `i` ends at byte `ends[i]`.
+    pub(super) fn visible_source(&self, text: &str, ends: &[usize]) -> String {
+        let mut start = 0;
+        let mut visible = String::with_capacity(text.len());
+        for (part, &end) in self.parts.iter().zip(ends) {
+            if self.styles[part.style].visible {
+                visible.push_str(text.get(start..end).unwrap_or_default());
+            }
+            start = end;
+        }
+        visible
+    }
+
+    /// The visible text of `paragraph`, which this content was shaped to.
+    pub(super) fn visible_text(&self, paragraph: &ShapedParagraph) -> String {
+        let mut visible = String::with_capacity(paragraph.text.len());
+        for run in paragraph.runs.iter() {
+            let part = run.inline().and_then(|index| self.part(index));
+            if part.is_some_and(|part| self.styles[part.style].visible) {
+                for cluster in paragraph.clusters.get(run.clusters.clone()).unwrap_or(&[]) {
+                    visible.push_str(paragraph.text.get(cluster.text()).unwrap_or_default());
+                }
+            }
+        }
+        visible
     }
 
     /// The part of a run with inline index `index`.

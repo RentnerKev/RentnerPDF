@@ -120,11 +120,11 @@ impl Builder<'_> {
         }
     }
 
-    pub(super) fn inline_parts<'s>(
+    pub(super) fn inline_parts(
         &mut self,
         content: &TextContent,
         output: &mut InlineContent,
-        styles: &mut impl Iterator<Item = &'s StyledInline>,
+        styles: &mut std::slice::Iter<'_, StyledInline>,
         segments: &mut Vec<Segment>,
         parent: InlineParent<'_>,
     ) -> Result<(), Error> {
@@ -146,7 +146,9 @@ impl Builder<'_> {
                     let style = styles.next().ok_or_else(|| {
                         Error::new(ErrorCode::Internal, "inline styles are out of step")
                     })?;
-                    let node = InlineTagNode::span(span, parent.tag);
+                    let inner = styles.clone().map(|style| style.visible);
+                    let text = span.text.visible_literal(style.visible, inner);
+                    let node = InlineTagNode::span(span, &text, parent.tag);
                     let is_link = node.kind == InlineTagKind::Link;
                     let has_element = node.element.is_some();
                     let tag = output.add_tag(node)?;

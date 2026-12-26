@@ -1,0 +1,231 @@
+text-decorations: 1 page
+
+page 1: 420.00 x 760.00
+  rect 28.35 42.92 70.19x1.50 #0084d1
+  text 28.35 39.92 w=70.19 noto sans 700 normal 10.50pt #000000 "Lines at texts"
+  text 28.35 64.45 w=23.62 noto sans 700 normal 8.00pt #000000 "Styles"
+  text 28.35 85.09 w=40.73 noto sans 400 normal 9.00pt #4a5565 "underline"
+  text 99.35 85.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  rect 99.35 85.99 34.46x0.45 #ec003f
+  rect 159.61 85.99 34.46x0.45 #ec003f
+  rect 159.61 87.19 34.46x0.45 #ec003f
+  text 159.61 85.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 220.09 86.21 34.01x0.00 2seg w=0.45 Round #ec003f dash [0.01 0.89] 0.005
+  text 219.87 85.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 280.13 86.21 34.46x0.00 2seg w=0.45 Butt #ec003f dash [1.35 1.02] 0.000
+  text 280.13 85.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 340.39 84.71 34.46x4.95 9seg w=0.45 Butt #ec003f
+  text 340.39 85.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  text 28.35 104.59 w=33.91 noto sans 400 normal 9.00pt #4a5565 "overline"
+  text 99.35 104.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  rect 99.35 94.97 34.46x0.45 #ec003f
+  rect 159.61 94.97 34.46x0.45 #ec003f
+  rect 159.61 93.77 34.46x0.45 #ec003f
+  text 159.61 104.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 220.09 95.19 34.01x0.00 2seg w=0.45 Round #ec003f dash [0.01 0.89] 0.005
+  text 219.87 104.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 280.13 95.19 34.46x0.00 2seg w=0.45 Butt #ec003f dash [1.35 1.02] 0.000
+  text 280.13 104.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 340.39 91.29 34.46x4.95 9seg w=0.45 Butt #ec003f
+  text 340.39 104.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  text 28.35 124.09 w=52.63 noto sans 400 normal 9.00pt #4a5565 "line-through"
+  text 99.35 124.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  rect 99.35 121.19 34.46x0.45 #ec003f
+  text 159.61 124.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  rect 159.61 121.19 34.46x0.45 #ec003f
+  rect 159.61 122.39 34.46x0.45 #ec003f
+  text 219.87 124.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 220.09 121.42 34.01x0.00 2seg w=0.45 Round #ec003f dash [0.01 0.89] 0.005
+  text 280.13 124.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 280.13 121.42 34.46x0.00 2seg w=0.45 Butt #ec003f dash [1.35 1.02] 0.000
+  text 340.39 124.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 340.39 118.94 34.46x4.95 9seg w=0.45 Butt #ec003f
+  text 28.35 143.59 w=35.35 noto sans 400 normal 9.00pt #4a5565 "2, under"
+  rect 99.35 144.49 34.46x1.50 #ec003f
+  text 99.35 143.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  rect 159.61 144.49 34.46x1.50 #ec003f
+  rect 159.61 146.74 34.46x1.50 #ec003f
+  text 159.61 143.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 220.62 145.24 32.96x0.00 2seg w=1.50 Round #ec003f dash [0.01 2.99] 0.005
+  text 219.87 143.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 280.13 145.24 34.46x0.00 2seg w=1.50 Butt #ec003f dash [4.50 5.49] 0.000
+  text 280.13 143.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 340.39 141.11 34.46x11.25 5seg w=1.50 Butt #ec003f
+  text 340.39 143.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  text 28.35 163.09 w=28.53 noto sans 400 normal 9.00pt #4a5565 "2, over"
+  rect 99.35 152.42 34.46x1.50 #ec003f
+  text 99.35 163.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  rect 159.61 152.42 34.46x1.50 #ec003f
+  rect 159.61 150.17 34.46x1.50 #ec003f
+  text 159.61 163.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 220.62 153.17 32.96x0.00 2seg w=1.50 Round #ec003f dash [0.01 2.99] 0.005
+  text 219.87 163.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 280.13 153.17 34.46x0.00 2seg w=1.50 Butt #ec003f dash [4.50 5.49] 0.000
+  text 280.13 163.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 340.39 144.54 34.46x11.25 5seg w=1.50 Butt #ec003f
+  text 340.39 163.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  text 28.35 182.59 w=44.35 noto sans 400 normal 9.00pt #4a5565 "2, through"
+  text 99.35 182.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  rect 99.35 179.17 34.46x1.50 #ec003f
+  text 159.61 182.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  rect 159.61 179.17 34.46x1.50 #ec003f
+  rect 159.61 181.42 34.46x1.50 #ec003f
+  text 219.87 182.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 220.62 179.92 32.96x0.00 2seg w=1.50 Round #ec003f dash [0.01 2.99] 0.005
+  text 280.13 182.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 280.13 179.92 34.46x0.00 2seg w=1.50 Butt #ec003f dash [4.50 5.49] 0.000
+  text 340.39 182.59 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 340.39 174.29 34.46x11.25 5seg w=1.50 Butt #ec003f
+  text 28.35 202.09 w=41.66 noto sans 400 normal 9.00pt #4a5565 "4, offset 4"
+  rect 99.35 205.09 34.46x3.00 #ec003f
+  text 99.35 202.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  rect 159.61 205.09 34.46x3.00 #ec003f
+  rect 159.61 208.84 34.46x3.00 #ec003f
+  text 159.61 202.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 221.37 206.59 31.46x0.00 2seg w=3.00 Round #ec003f dash [0.01 6.28] 0.005
+  text 219.87 202.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 280.13 206.59 34.46x0.00 2seg w=3.00 Butt #ec003f dash [6.00 3.49] 0.000
+  text 280.13 202.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  stroke 340.39 198.71 34.46x20.25 4seg w=3.00 Butt #ec003f
+  text 340.39 202.09 w=34.46 noto sans 400 normal 9.00pt #000000 "Haxgypj"
+  text 28.35 229.45 w=92.34 noto sans 700 normal 8.00pt #000000 "Thickness and distance"
+  rect 28.35 247.84 56.68x0.45 #000000
+  text 28.35 247.09 w=56.68 noto sans 400 normal 9.00pt #000000 "Offset of 1 px"
+  rect 153.45 253.09 56.68x0.45 #000000
+  text 153.45 247.09 w=56.68 noto sans 400 normal 9.00pt #000000 "Offset of 8 px"
+  rect 278.55 250.09 55.35x0.45 #000000
+  text 278.55 247.09 w=55.35 noto sans 400 normal 9.00pt #000000 "Offset of 3 pt"
+  rect 28.35 263.59 78.71x4.50 #74d4ff
+  text 28.35 266.59 w=78.71 noto sans 400 normal 9.00pt #000000 "A marker behind it"
+  rect 153.45 268.84 56.75x0.90 #000000
+  text 153.45 266.59 w=56.75 noto sans 400 normal 9.00pt #000000 "In proportion"
+  rect 278.55 267.49 69.22x0.25 #000000
+  text 278.55 266.59 w=69.22 noto sans 400 normal 9.00pt #000000 "As thin as it gets"
+  text 28.35 286.09 w=56.21 noto sans 400 normal 9.00pt #000000 "As in the font"
+  rect 28.35 286.99 56.21x0.45 #000000
+  text 153.45 286.09 w=50.50 noto sans 400 normal 9.00pt #000000 "Crossed out"
+  rect 153.45 282.67 50.50x1.50 #ec003f
+  rect 278.55 276.47 67.11x0.45 #009689
+  rect 278.55 275.27 67.11x0.45 #009689
+  text 278.55 286.09 w=67.11 noto sans 400 normal 9.00pt #000000 "Two lines above"
+  text 28.35 310.45 w=46.86 noto sans 700 normal 8.00pt #000000 "Nested text"
+  rect 73.25 327.75 38.40x0.40 #364153
+  rect 73.25 328.90 38.40x0.40 #364153
+  stroke 220.60 326.58 31.41x4.65 8seg w=0.40 Butt #ec003f
+  rect 293.73 325.45 33.07x6.00 #ffd230
+  text 28.35 326.95 w=44.90 noto sans 400 normal 8.00pt #000000 "The total of "
+  text 73.25 326.95 w=38.40 noto sans 400 normal 8.00pt #000000 "1,284.00 €"
+  text 111.65 326.95 w=35.47 noto sans 400 normal 8.00pt #000000 " replaces "
+  text 147.12 326.95 w=38.40 noto sans 400 normal 8.00pt #000000 "1,390.00 €"
+  text 185.52 326.95 w=35.08 noto sans 400 normal 8.00pt #000000 ", and the "
+  text 220.60 326.95 w=31.41 noto sans 400 normal 8.00pt #000000 "recieved"
+  text 252.01 326.95 w=41.72 noto sans 400 normal 8.00pt #000000 " amount is "
+  text 293.73 326.95 w=33.07 noto sans 700 normal 8.00pt #000000 "credited"
+  text 326.80 326.95 w=2.14 noto sans 400 normal 8.00pt #000000 "."
+  rect 147.12 323.82 38.40x1.50 #ec003f
+  stroke 28.35 353.84 338.21x0.00 2seg w=0.40 Butt #009689 dash [1.20 0.81] 0.000
+  text 28.35 350.64 w=77.26 noto sans 400 normal 8.00pt #000000 "One line runs under "
+  text 105.60 350.64 w=17.50 noto sans 700 normal 8.00pt #009689 "bold"
+  text 123.10 350.64 w=18.51 noto sans 400 normal 8.00pt #000000 " and "
+  text 141.61 350.64 w=36.58 noto sans 400 normal 13.00pt #000000 "larger"
+  text 178.19 350.64 w=29.33 noto sans 400 normal 8.00pt #000000 " words, "
+  text 207.52 350.64 w=92.08 noto sans 400 normal 8.00pt #000000 "even if they ask for none"
+  text 299.60 350.64 w=20.66 noto sans 400 normal 8.00pt #000000 ", and "
+  text 320.26 350.64 w=46.30 noto sans 400 normal 8.00pt #000000 "another one"
+  rect 320.26 348.06 46.30x0.40 #ec003f
+  stroke 28.35 367.65 54.67x0.00 2seg w=0.40 Butt #009689 dash [1.20 0.86] 0.000
+  text 28.35 364.45 w=52.53 noto sans 400 normal 8.00pt #000000 "through them"
+  text 80.87 364.45 w=2.14 noto sans 400 normal 8.00pt #000000 "."
+  rect 28.35 361.87 52.53x0.40 #ec003f
+  stroke 74.44 384.70 296.47x0.00 2seg w=1.50 Round #0084d1 dash [0.01 2.98] 0.005
+  text 28.35 382.45 w=45.34 noto sans 400 normal 8.00pt #000000 "More in the "
+  text 73.69 382.45 w=297.97 noto sans 400 normal 8.00pt #0084d1 "terms and conditions of the delivery, which this link wraps onto a second line to"
+  stroke 29.10 396.70 18.24x0.00 2seg w=1.50 Round #0084d1 dash [0.01 3.03] 0.005
+  text 28.35 394.45 w=19.74 noto sans 400 normal 8.00pt #0084d1 "show"
+  text 48.09 394.45 w=2.14 noto sans 400 normal 8.00pt #000000 "."
+  text 28.35 418.45 w=49.81 noto sans 700 normal 8.00pt #000000 "Several lines"
+  stroke 28.35 434.58 173.06x4.65 39seg w=0.40 Butt #0084d1
+  text 28.35 434.95 w=173.06 noto sans 400 normal 8.00pt #000000 "The parties agree on the delivery of the goods"
+  stroke 28.35 446.58 159.14x4.65 36seg w=0.40 Butt #0084d1
+  text 28.35 446.95 w=159.14 noto sans 400 normal 8.00pt #000000 "by the end of the month. A delay has to be"
+  stroke 28.35 458.58 165.69x4.65 38seg w=0.40 Butt #0084d1
+  text 28.35 458.95 w=165.69 noto sans 400 normal 8.00pt #000000 "announced in writing, with the reason and a"
+  stroke 28.35 470.58 36.62x4.65 9seg w=0.40 Butt #0084d1
+  text 28.35 470.95 w=36.62 noto sans 400 normal 8.00pt #000000 "new date."
+  stroke 216.75 436.50 174.15x0.00 2seg w=1.50 Round #009689 dash [0.01 2.99] 0.005
+  text 216.00 434.95 w=175.65 noto sans 400 normal 8.00pt #000000 "The parties agree on the delivery of the goods"
+  stroke 216.75 448.50 174.15x0.00 2seg w=1.50 Round #009689 dash [0.01 2.99] 0.005
+  text 216.00 446.95 w=175.65 noto sans 400 normal 8.00pt #000000 "by the end of the month. A delay has to be"
+  stroke 216.75 460.50 174.15x0.00 2seg w=1.50 Round #009689 dash [0.01 2.99] 0.005
+  text 216.00 458.95 w=175.65 noto sans 400 normal 8.00pt #000000 "announced in writing, with the reason and a"
+  stroke 216.75 472.50 35.12x0.00 2seg w=1.50 Round #009689 dash [0.01 2.92] 0.005
+  text 216.00 470.95 w=36.62 noto sans 400 normal 8.00pt #000000 "new date."
+  stroke 37.77 498.70 166.23x0.00 2seg w=1.50 Butt #ec003f dash [4.50 3.20] 0.000
+  text 184.25 494.95 w=19.75 noto sans hebrew 400 normal 8.00pt #000000 "הסכם"
+  text 182.17 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 174.51 494.95 w=7.66 noto sans hebrew 400 normal 8.00pt #000000 "זה"
+  text 172.43 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 156.23 494.95 w=16.20 noto sans hebrew 400 normal 8.00pt #000000 "נערך"
+  text 154.15 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 144.58 494.95 w=9.57 noto sans hebrew 400 normal 8.00pt #000000 "בין"
+  text 142.50 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 116.93 494.95 w=25.58 noto sans hebrew 400 normal 8.00pt #000000 "הצדדים"
+  text 114.85 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 100.11 494.95 w=14.74 noto sans hebrew 400 normal 8.00pt #000000 "ביום"
+  text 98.03 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 57.14 494.95 w=40.90 noto sans 400 normal 8.00pt #000000 "14.03.2026"
+  text 55.06 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 37.77 494.95 w=17.29 noto sans hebrew 400 normal 8.00pt #000000 "וכולל"
+  stroke 152.85 510.70 51.15x0.00 2seg w=1.50 Butt #ec003f dash [4.50 3.28] 0.000
+  text 193.46 506.95 w=10.54 noto sans hebrew 400 normal 8.00pt #000000 "את"
+  text 191.38 506.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 183.09 506.95 w=8.30 noto sans hebrew 400 normal 8.00pt #000000 "כל"
+  text 181.01 506.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 154.99 506.95 w=26.02 noto sans hebrew 400 normal 8.00pt #000000 "התנאים"
+  text 152.85 506.95 w=2.14 noto sans 400 normal 8.00pt #000000 "."
+  rect 244.79 486.40 40.90x0.40 #000000
+  rect 244.79 485.25 40.90x0.40 #000000
+  stroke 304.58 494.58 55.50x4.65 14seg w=0.40 Butt #ec003f
+  text 371.90 494.95 w=19.75 noto sans hebrew 400 normal 8.00pt #000000 "הסכם"
+  text 369.82 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 362.17 494.95 w=7.66 noto sans hebrew 400 normal 8.00pt #000000 "זה"
+  text 360.09 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 343.89 494.95 w=16.20 noto sans hebrew 400 normal 8.00pt #000000 "נערך"
+  text 341.81 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 332.24 494.95 w=9.57 noto sans hebrew 400 normal 8.00pt #000000 "בין"
+  text 330.16 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 304.58 494.95 w=25.58 noto sans hebrew 400 normal 8.00pt #000000 "הצדדים"
+  text 302.50 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 287.77 494.95 w=14.74 noto sans hebrew 400 normal 8.00pt #000000 "ביום"
+  text 285.69 494.95 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 244.79 494.95 w=40.90 noto sans 400 normal 8.00pt #000000 "14.03.2026"
+  clip 28.35 521.85 175.65x24.00 6seg
+  rect 28.35 531.75 175.56x0.40 #000000
+  rect 28.35 532.90 175.56x0.40 #000000
+  text 28.35 530.95 w=169.23 noto sans 400 normal 8.00pt #000000 "The parties agree on the delivery of the good"
+  text 197.58 530.95 w=6.33 noto sans 400 normal 8.00pt #000000 "…"
+  end clip
+  rect 268.28 532.45 71.10x3.00 #ffd230
+  text 268.28 530.95 w=71.10 noto sans 400 normal 8.00pt #000000 "Lines in the middle"
+  rect 276.89 544.45 53.87x3.00 #ffd230
+  text 276.89 542.95 w=53.87 noto sans 400 normal 8.00pt #000000 "of two lengths"
+  text 28.35 566.95 w=21.42 noto sans 700 normal 8.00pt #000000 "Sums"
+  text 34.35 586.45 w=24.26 noto sans 400 normal 8.00pt #000000 "Goods"
+  text 353.91 586.45 w=31.74 noto sans 400 normal 8.00pt #000000 "1,150.00"
+  text 34.35 604.45 w=26.62 noto sans 400 normal 8.00pt #000000 "Freight"
+  rect 360.63 607.45 25.02x0.40 #000000
+  text 360.63 604.45 w=25.02 noto sans 400 normal 8.00pt #000000 "134.00"
+  text 34.35 622.45 w=19.70 noto sans 700 normal 8.00pt #000000 "Total"
+  rect 353.67 625.45 31.98x0.40 #000000
+  rect 353.67 626.60 31.98x0.40 #000000
+  text 353.67 622.45 w=31.98 noto sans 700 normal 8.00pt #000000 "1,284.00"
+  link 73.69 373.35 297.97x12.00 -> https://example.com/terms
+  link 28.35 385.35 19.74x12.00 -> https://example.com/terms
+
+outline
+  "Lines at texts" page 1 28.35 28.35
+    "Styles" page 1 28.35 55.35
+    "Thickness and distance" page 1 28.35 220.35
+    "Nested text" page 1 28.35 301.35
+    "Several lines" page 1 28.35 409.35
+    "Sums" page 1 28.35 557.85

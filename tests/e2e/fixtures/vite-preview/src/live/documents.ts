@@ -297,6 +297,57 @@ function spaced() {
     ]
 }
 
+/** Styled lines, items of grids in all places and boxes that are not drawn. */
+function aligned(photo: Uint8Array) {
+    const lines = [
+        'underline decoration-double decoration-teal-600',
+        'underline decoration-dotted decoration-2 underline-offset-4',
+        'line-through decoration-dashed decoration-rose-600',
+        'overline decoration-4 decoration-sky-500/50',
+        'underline decoration-wavy decoration-red-600',
+    ]
+    const words = ['One', 'Two', 'Three', 'Four']
+    const boxes = words.map((word) =>
+        text({ className: 'bg-sky-100 px-2' }, word),
+    )
+    return [
+        ...lines.map((className) =>
+            text({ className: `mb-2 text-xl ${className}` }, [
+                'A line with ',
+                { t: 'span', className: 'text-3xl font-bold', text: 'larger' },
+                ' words',
+            ]),
+        ),
+        ...[
+            'justify-items-center',
+            'place-items-end',
+            'place-content-center-safe',
+            'justify-items-stretch',
+        ].map((className) =>
+            view(
+                {
+                    className: `mt-4 grid h-[20mm] grid-cols-[30mm_50mm] border ${className}`,
+                },
+                boxes,
+            ),
+        ),
+        view({ className: 'invisible mt-4 border bg-red-600 p-2 shadow-md' }, [
+            text('Not drawn'),
+            image({ src: photo, alt: 'Photo', className: 'h-[10mm] w-[15mm]' }),
+            text({ className: 'visible bg-amber-200' }, 'Drawn again'),
+        ]),
+        text({ className: 'mt-4' }, [
+            'A gap ',
+            {
+                t: 'span',
+                className: 'invisible underline',
+                text: 'of some words',
+            },
+            ' in a line',
+        ]),
+    ]
+}
+
 /** The documents that the preview and the PDF show side by side. */
 export const comparisons: Readonly<
     Record<string, (files: ComparisonFiles) => DocumentInput>
@@ -338,6 +389,10 @@ export const comparisons: Readonly<
         ]),
     spaced: () =>
         document({ lang: 'en' }, [page({ className: 'p-[15mm]' }, spaced())]),
+    aligned: ({ photo }) =>
+        document({ lang: 'en' }, [
+            page({ className: 'p-[15mm]' }, aligned(photo)),
+        ]),
     emoji: () =>
         document({ lang: 'en' }, [
             page({ className: 'p-[15mm]' }, [

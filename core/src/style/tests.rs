@@ -8,12 +8,14 @@
     reason = "test code asserts invariants"
 )]
 
+mod alignment;
 mod aspect_ratio;
 mod between;
 mod cascade;
 mod colors;
 mod columns;
 mod coverage;
+mod decorations;
 mod fonts;
 mod gradients;
 mod indent;

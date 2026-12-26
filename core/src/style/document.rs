@@ -33,6 +33,7 @@ use super::decl::{
     Direction, FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens, TextTransform,
     TextWrapStyle as SpecifiedTextWrapStyle,
 };
+use super::text_decoration::TextDecorations;
 use super::units::Length;
 use super::variant::NodeContext;
 use super::{ClassList, StyleSystem, inline};
@@ -117,23 +118,7 @@ pub(crate) struct StyledInline {
     pub(crate) text: TextStyleId,
     pub(crate) background: Option<Rgba>,
     pub(crate) opacity: f32,
-}
-
-/// The text decoration lines a text draws and their colors: its own and
-/// those its ancestors propagate to it (CSS Text Decoration 3, §2.1).
-/// A descendant cannot remove them (`no-underline` only stops its own);
-/// absolutely positioned boxes do not receive them.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(crate) struct TextDecorations {
-    pub(crate) underline: Option<Rgba>,
-    pub(crate) overline: Option<Rgba>,
-    pub(crate) line_through: Option<Rgba>,
-}
-
-impl TextDecorations {
-    pub(crate) fn is_empty(&self) -> bool {
-        self.underline.is_none() && self.overline.is_none() && self.line_through.is_none()
-    }
+    pub(crate) visible: bool,
 }
 
 /// Styles every page and content node of `document`.
@@ -186,6 +171,8 @@ pub(crate) fn style_document(
         orphans: DEFAULT_ORPHANS,
         numeric: NumericVariants::default(),
         decorations: TextDecorations::default(),
+        underline_offset: None,
+        visible: true,
         truncation: Truncation::default(),
         columns: ColumnRole::Outside,
         lang: document.meta.lang.as_deref().map(Arc::from),
@@ -541,6 +528,7 @@ impl Styler<'_> {
                 text: self.styles.text(&inherited)?,
                 background,
                 opacity,
+                visible: inherited.visible,
             });
             self.inline_styles(&span.text, path, &inherited, output)?;
         }

@@ -1,0 +1,379 @@
+alignment-visibility: 2 pages
+
+page 1: 420.00 x 480.00
+  text 28.35 39.92 w=54.88 noto sans 700 normal 10.50pt #000000 "Alignment"
+  text 28.35 63.31 w=51.09 noto sans 700 normal 7.00pt #000000 "Items of a grid"
+  rect 28.35 70.35 86.33x0.75 #d1d5dc
+  rect 28.35 111.60 86.33x0.75 #d1d5dc
+  rect 28.35 70.35 0.75x42.00 #d1d5dc
+  rect 113.92 70.35 0.75x42.00 #d1d5dc
+  rect 29.10 71.10 18.51x18.75 #b8e6fe
+  text 32.10 79.06 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 73.01 71.10 29.53x18.75 #74d4ff
+  text 76.01 79.06 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 29.10 92.85 10.00x18.75 #00bcff
+  text 32.10 100.81 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 73.01 92.85 19.86x18.75 #74d4ff
+  text 76.01 100.81 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 120.67 70.35 86.33x0.75 #d1d5dc
+  rect 120.67 111.60 86.33x0.75 #d1d5dc
+  rect 120.67 70.35 0.75x42.00 #d1d5dc
+  rect 206.25 70.35 0.75x42.00 #d1d5dc
+  rect 132.63 71.10 18.51x18.75 #b8e6fe
+  text 135.63 79.06 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 171.03 71.10 29.53x18.75 #74d4ff
+  text 174.03 79.06 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 136.88 92.85 10.00x18.75 #00bcff
+  text 139.88 100.81 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 175.86 92.85 19.86x18.75 #74d4ff
+  text 178.86 100.81 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 213.00 70.35 86.33x0.75 #d1d5dc
+  rect 213.00 111.60 86.33x0.75 #d1d5dc
+  rect 213.00 70.35 0.75x42.00 #d1d5dc
+  rect 298.58 70.35 0.75x42.00 #d1d5dc
+  rect 236.15 71.10 18.51x18.75 #b8e6fe
+  text 239.15 79.06 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 269.05 71.10 29.53x18.75 #74d4ff
+  text 272.05 79.06 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 244.66 92.85 10.00x18.75 #00bcff
+  text 247.66 100.81 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 278.72 92.85 19.86x18.75 #74d4ff
+  text 281.72 100.81 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 305.33 70.35 86.33x0.75 #d1d5dc
+  rect 305.33 111.60 86.33x0.75 #d1d5dc
+  rect 305.33 70.35 0.75x42.00 #d1d5dc
+  rect 390.90 70.35 0.75x42.00 #d1d5dc
+  rect 306.08 71.10 40.91x18.75 #b8e6fe
+  text 320.28 79.06 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 349.99 71.10 40.91x18.75 #74d4ff
+  text 358.68 79.06 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 306.08 92.85 40.91x18.75 #00bcff
+  text 324.53 100.81 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 349.99 92.85 40.91x18.75 #74d4ff
+  text 363.52 100.81 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 28.35 118.35 86.33x0.75 #d1d5dc
+  rect 28.35 159.60 86.33x0.75 #d1d5dc
+  rect 28.35 118.35 0.75x42.00 #d1d5dc
+  rect 113.92 118.35 0.75x42.00 #d1d5dc
+  rect 40.30 123.22 18.51x10.50 #b8e6fe
+  text 43.30 131.19 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 78.70 123.22 29.53x10.50 #74d4ff
+  text 81.70 131.19 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 44.55 144.97 10.00x10.50 #00bcff
+  text 47.55 152.94 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 83.54 144.97 19.86x10.50 #74d4ff
+  text 86.54 152.94 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 120.67 118.35 86.33x0.75 #d1d5dc
+  rect 120.67 159.60 86.33x0.75 #d1d5dc
+  rect 120.67 118.35 0.75x42.00 #d1d5dc
+  rect 206.25 118.35 0.75x42.00 #d1d5dc
+  rect 143.83 127.35 18.51x10.50 #b8e6fe
+  text 146.83 135.31 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 176.72 127.35 29.53x10.50 #74d4ff
+  text 179.72 135.31 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 152.33 149.10 10.00x10.50 #00bcff
+  text 155.33 157.06 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 186.39 149.10 19.86x10.50 #74d4ff
+  text 189.39 157.06 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 213.00 118.35 86.33x0.75 #d1d5dc
+  rect 213.00 159.60 86.33x0.75 #d1d5dc
+  rect 213.00 118.35 0.75x42.00 #d1d5dc
+  rect 298.58 118.35 0.75x42.00 #d1d5dc
+  rect 213.75 119.10 18.51x10.50 #b8e6fe
+  text 216.75 127.06 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 257.66 119.10 29.53x10.50 #74d4ff
+  text 260.66 127.06 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 213.75 140.85 10.00x10.50 #00bcff
+  text 216.75 148.81 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 257.66 140.85 19.86x10.50 #74d4ff
+  text 260.66 148.81 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 305.33 118.35 86.33x0.75 #d1d5dc
+  rect 305.33 159.60 86.33x0.75 #d1d5dc
+  rect 305.33 118.35 0.75x42.00 #d1d5dc
+  rect 390.90 118.35 0.75x42.00 #d1d5dc
+  rect 306.08 119.10 40.91x18.75 #b8e6fe
+  text 320.28 127.06 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 349.99 119.10 40.91x18.75 #74d4ff
+  text 358.68 127.06 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 306.08 140.85 40.91x18.75 #00bcff
+  text 324.53 148.81 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 349.99 140.85 40.91x18.75 #74d4ff
+  text 363.52 148.81 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 28.35 166.35 86.33x0.75 #d1d5dc
+  rect 28.35 207.60 86.33x0.75 #d1d5dc
+  rect 28.35 166.35 0.75x42.00 #d1d5dc
+  rect 113.92 166.35 0.75x42.00 #d1d5dc
+  rect 45.99 167.10 18.51x18.75 #b8e6fe
+  text 48.99 175.06 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 67.50 167.10 29.53x18.75 #74d4ff
+  text 70.50 175.06 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 45.99 188.85 18.51x18.75 #00bcff
+  text 53.24 196.81 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 67.50 188.85 29.53x18.75 #74d4ff
+  text 75.33 196.81 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 120.67 166.35 86.33x0.75 #d1d5dc
+  rect 120.67 207.60 86.33x0.75 #d1d5dc
+  rect 120.67 166.35 0.75x42.00 #d1d5dc
+  rect 206.25 166.35 0.75x42.00 #d1d5dc
+  rect 121.42 167.10 18.51x18.75 #b8e6fe
+  text 124.42 175.06 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 176.72 167.10 29.53x18.75 #74d4ff
+  text 179.72 175.06 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 121.42 188.85 18.51x18.75 #00bcff
+  text 128.68 196.81 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 176.72 188.85 29.53x18.75 #74d4ff
+  text 184.56 196.81 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 213.00 166.35 86.33x0.75 #d1d5dc
+  rect 213.00 207.60 86.33x0.75 #d1d5dc
+  rect 213.00 166.35 0.75x42.00 #d1d5dc
+  rect 298.58 166.35 0.75x42.00 #d1d5dc
+  rect 225.01 167.10 18.51x18.75 #b8e6fe
+  text 228.01 175.06 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 257.79 167.10 29.53x18.75 #74d4ff
+  text 260.79 175.06 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 225.01 188.85 18.51x18.75 #00bcff
+  text 232.27 196.81 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 257.79 188.85 29.53x18.75 #74d4ff
+  text 265.62 196.81 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 305.33 166.35 86.33x0.75 #d1d5dc
+  rect 305.33 207.60 86.33x0.75 #d1d5dc
+  rect 305.33 166.35 0.75x42.00 #d1d5dc
+  rect 390.90 166.35 0.75x42.00 #d1d5dc
+  rect 339.87 167.10 18.51x18.75 #b8e6fe
+  text 342.87 175.06 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 361.38 167.10 29.53x18.75 #74d4ff
+  text 364.38 175.06 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 339.87 188.85 18.51x18.75 #00bcff
+  text 347.12 196.81 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 361.38 188.85 29.53x18.75 #74d4ff
+  text 369.21 196.81 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 28.35 214.35 86.33x0.75 #d1d5dc
+  rect 28.35 255.60 86.33x0.75 #d1d5dc
+  rect 28.35 214.35 0.75x42.00 #d1d5dc
+  rect 113.92 214.35 0.75x42.00 #d1d5dc
+  rect 95.41 215.10 18.51x18.75 #b8e6fe
+  text 98.41 223.06 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 40.48 215.10 29.53x18.75 #74d4ff
+  text 43.48 223.06 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 103.92 236.85 10.00x18.75 #00bcff
+  text 106.92 244.81 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 50.15 236.85 19.86x18.75 #74d4ff
+  text 53.15 244.81 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  rect 120.67 214.35 86.33x0.75 #d1d5dc
+  rect 120.67 255.60 86.33x0.75 #d1d5dc
+  rect 120.67 214.35 0.75x42.00 #d1d5dc
+  rect 206.25 214.35 0.75x42.00 #d1d5dc
+  rect 165.34 223.35 18.51x10.50 #b8e6fe
+  text 168.34 231.31 w=12.51 noto sans 400 normal 7.00pt #000000 "one"
+  rect 121.42 223.35 29.53x10.50 #74d4ff
+  text 124.42 231.31 w=23.53 noto sans 400 normal 7.00pt #000000 "second"
+  rect 165.34 245.10 10.00x10.50 #00bcff
+  text 168.34 253.06 w=4.00 noto sans 400 normal 7.00pt #000000 "3"
+  rect 121.42 245.10 19.86x10.50 #74d4ff
+  text 124.42 253.06 w=13.86 noto sans 400 normal 7.00pt #000000 "four"
+  text 28.35 276.31 w=39.29 noto sans 700 normal 7.00pt #000000 "One by one"
+  rect 28.35 283.35 363.31x0.75 #d1d5dc
+  rect 28.35 374.70 363.31x0.75 #d1d5dc
+  rect 28.35 283.35 0.75x92.10 #d1d5dc
+  rect 390.90 283.35 0.75x92.10 #d1d5dc
+  rect 29.10 284.10 21.23x10.50 #b8e6fe
+  text 32.10 292.06 w=15.22 noto sans 400 normal 7.00pt #000000 "start"
+  rect 150.90 284.10 27.00x10.50 #b8e6fe
+  text 153.90 292.06 w=21.00 noto sans 400 normal 7.00pt #000000 "center"
+  rect 281.12 284.10 18.58x10.50 #b8e6fe
+  text 284.12 292.06 w=12.58 noto sans 400 normal 7.00pt #000000 "end"
+  rect 302.70 284.10 88.20x10.50 #b8e6fe
+  text 335.41 292.06 w=22.79 noto sans 400 normal 7.00pt #000000 "stretch"
+  rect 29.10 297.60 361.81x30.00 #f3f4f6
+  rect 29.10 297.60 21.23x10.50 #b8e6fe
+  text 32.10 305.56 w=15.22 noto sans 400 normal 7.00pt #000000 "start"
+  rect 150.90 307.35 27.00x10.50 #b8e6fe
+  text 153.90 315.31 w=21.00 noto sans 400 normal 7.00pt #000000 "center"
+  rect 281.12 317.10 18.58x10.50 #b8e6fe
+  text 284.12 325.06 w=12.58 noto sans 400 normal 7.00pt #000000 "end"
+  rect 302.70 297.60 88.20x30.00 #b8e6fe
+  text 335.41 305.56 w=22.79 noto sans 400 normal 7.00pt #000000 "stretch"
+  image 29.10 330.60 30.00x15.00 asset=0
+  image 149.40 330.60 30.00x15.00 asset=0
+  image 269.70 330.60 30.00x15.00 asset=0
+  image 302.70 330.60 88.20x44.10 asset=0
+  text 28.35 395.41 w=52.70 noto sans 700 normal 7.00pt #000000 "Safe alignment"
+  rect 43.76 408.45 60.00x0.75 #d1d5dc
+  rect 43.76 419.70 60.00x0.75 #d1d5dc
+  rect 43.76 408.45 0.75x12.00 #d1d5dc
+  rect 103.01 408.45 0.75x12.00 #d1d5dc
+  rect 37.76 409.20 72.00x10.50 #b8e6fe
+  text 59.57 417.16 w=28.38 noto sans 400 normal 7.00pt #000000 "too wide"
+  rect 134.59 408.45 60.00x0.75 #d1d5dc
+  rect 134.59 419.70 60.00x0.75 #d1d5dc
+  rect 134.59 408.45 0.75x12.00 #d1d5dc
+  rect 193.84 408.45 0.75x12.00 #d1d5dc
+  rect 135.34 409.20 72.00x10.50 #b8e6fe
+  text 157.15 417.16 w=28.38 noto sans 400 normal 7.00pt #000000 "too wide"
+  rect 225.41 408.45 60.00x0.75 #d1d5dc
+  rect 225.41 419.70 60.00x0.75 #d1d5dc
+  rect 225.41 408.45 0.75x12.00 #d1d5dc
+  rect 284.66 408.45 0.75x12.00 #d1d5dc
+  rect 212.66 409.20 72.00x10.50 #b8e6fe
+  text 234.47 417.16 w=28.38 noto sans 400 normal 7.00pt #000000 "too wide"
+  rect 316.24 408.45 60.00x0.75 #d1d5dc
+  rect 316.24 419.70 60.00x0.75 #d1d5dc
+  rect 316.24 408.45 0.75x12.00 #d1d5dc
+  rect 375.49 408.45 0.75x12.00 #d1d5dc
+  rect 316.99 409.20 72.00x10.50 #b8e6fe
+  text 338.80 417.16 w=28.38 noto sans 400 normal 7.00pt #000000 "too wide"
+
+page 2: 420.00 x 480.00
+  text 28.35 39.92 w=77.61 noto sans 700 normal 10.50pt #000000 "Invisible boxes"
+  text 28.35 64.45 w=63.22 noto sans 700 normal 8.00pt #000000 "Words and links"
+  text 28.35 80.95 w=53.41 noto sans 400 normal 8.00pt #000000 "The answer is "
+  text 116.21 80.95 w=95.49 noto sans 400 normal 8.00pt #000000 ", which leaves a gap, and "
+  text 229.71 80.95 w=35.00 noto sans 400 normal 8.00pt #000000 "this word"
+  text 286.98 80.95 w=54.45 noto sans 400 normal 8.00pt #000000 " of a sentence."
+  rect 229.71 81.75 35.00x0.40 #000000
+  text 75.94 95.95 w=29.15 noto sans 400 normal 8.00pt #000000 "this link"
+  text 28.35 110.95 w=20.98 noto sans 400 normal 8.00pt #000000 "Read "
+  text 81.94 110.95 w=12.30 noto sans 400 normal 8.00pt #000000 " or "
+  text 94.24 110.95 w=14.42 noto sans 400 normal 8.00pt #000000 "the "
+  text 134.26 110.95 w=48.03 noto sans 400 normal 8.00pt #000000 " final version"
+  text 182.29 110.95 w=2.14 noto sans 400 normal 8.00pt #000000 "."
+  rect 94.24 111.75 14.42x0.40 #000000
+  rect 134.26 111.75 48.03x0.40 #000000
+  text 28.35 146.95 w=23.42 noto sans 700 normal 8.00pt #000000 "Boxes"
+  path 26.85 152.85 120.10x46.50 10seg nonzero #000000
+  path 28.35 154.35 117.10x43.50 10seg nonzero #dff2fe
+  path 28.35 154.35 117.10x43.50 20seg evenodd #6a7282
+  text 35.10 170.20 w=24.26 noto sans 400 normal 8.00pt #000000 "Visible"
+  rect 281.30 161.10 103.60x18.00 #ffd230
+  text 284.30 173.20 w=93.38 noto sans 400 normal 8.00pt #000000 "Visible in an invisible box"
+  text 28.35 218.95 w=54.57 noto sans 700 normal 8.00pt #000000 "Items of a list"
+  text 28.35 235.45 w=3.01 noto sans 400 normal 8.00pt #000000 "•"
+  text 34.35 235.45 w=16.24 noto sans 400 normal 8.00pt #000000 "First"
+  text 270.55 235.45 w=3.01 noto sans 400 normal 8.00pt #000000 "•"
+  text 276.56 235.45 w=19.52 noto sans 400 normal 8.00pt #000000 "Third"
+  text 28.35 259.45 w=54.68 noto sans 700 normal 8.00pt #000000 "For the pupils"
+  rect 28.35 266.85 363.31x0.75 #99a1af
+  rect 28.35 333.60 363.31x0.75 #99a1af
+  rect 28.35 266.85 0.75x67.50 #99a1af
+  rect 390.90 266.85 0.75x67.50 #99a1af
+  rect 29.10 267.60 361.81x16.50 #e5e7eb
+  rect 29.10 267.60 145.47x0.75 #99a1af
+  rect 29.10 283.35 145.47x0.75 #99a1af
+  rect 29.10 267.60 0.75x16.50 #99a1af
+  rect 173.82 267.60 0.75x16.50 #99a1af
+  text 35.85 278.95 w=34.27 noto sans 400 normal 8.00pt #000000 "Question"
+  rect 174.57 267.60 145.47x0.75 #99a1af
+  rect 174.57 283.35 145.47x0.75 #99a1af
+  rect 174.57 267.60 0.75x16.50 #99a1af
+  rect 319.29 267.60 0.75x16.50 #99a1af
+  text 181.32 278.95 w=27.99 noto sans 400 normal 8.00pt #000000 "Answer"
+  rect 320.04 267.60 70.87x0.75 #99a1af
+  rect 320.04 283.35 70.87x0.75 #99a1af
+  rect 320.04 267.60 0.75x16.50 #99a1af
+  rect 390.15 267.60 0.75x16.50 #99a1af
+  text 326.79 278.95 w=23.41 noto sans 400 normal 8.00pt #000000 "Points"
+  rect 29.10 284.10 145.47x0.75 #99a1af
+  rect 29.10 299.85 145.47x0.75 #99a1af
+  rect 29.10 284.10 0.75x16.50 #99a1af
+  rect 173.82 284.10 0.75x16.50 #99a1af
+  text 35.85 295.45 w=62.80 noto sans 400 normal 8.00pt #000000 "Capital of France"
+  rect 320.04 284.10 70.87x0.75 #99a1af
+  rect 320.04 299.85 70.87x0.75 #99a1af
+  rect 320.04 284.10 0.75x16.50 #99a1af
+  rect 390.15 284.10 0.75x16.50 #99a1af
+  text 326.79 295.45 w=4.58 noto sans 400 normal 8.00pt #000000 "2"
+  rect 29.10 300.60 145.47x0.75 #99a1af
+  rect 29.10 316.35 145.47x0.75 #99a1af
+  rect 29.10 300.60 0.75x16.50 #99a1af
+  rect 173.82 300.60 0.75x16.50 #99a1af
+  text 35.85 311.95 w=66.53 noto sans 400 normal 8.00pt #000000 "Seven times eight"
+  rect 174.57 300.60 145.47x0.75 #99a1af
+  rect 174.57 316.35 145.47x0.75 #99a1af
+  rect 174.57 300.60 0.75x16.50 #99a1af
+  rect 319.29 300.60 0.75x16.50 #99a1af
+  rect 320.04 300.60 70.87x0.75 #99a1af
+  rect 320.04 316.35 70.87x0.75 #99a1af
+  rect 320.04 300.60 0.75x16.50 #99a1af
+  rect 390.15 300.60 0.75x16.50 #99a1af
+  text 326.79 311.95 w=4.58 noto sans 400 normal 8.00pt #000000 "1"
+  text 28.35 355.45 w=61.30 noto sans 700 normal 8.00pt #000000 "For the teacher"
+  rect 28.35 362.85 363.31x0.75 #99a1af
+  rect 28.35 429.60 363.31x0.75 #99a1af
+  rect 28.35 362.85 0.75x67.50 #99a1af
+  rect 390.90 362.85 0.75x67.50 #99a1af
+  rect 29.10 363.60 361.81x16.50 #e5e7eb
+  rect 29.10 363.60 145.47x0.75 #99a1af
+  rect 29.10 379.35 145.47x0.75 #99a1af
+  rect 29.10 363.60 0.75x16.50 #99a1af
+  rect 173.82 363.60 0.75x16.50 #99a1af
+  text 35.85 374.95 w=34.27 noto sans 400 normal 8.00pt #000000 "Question"
+  rect 174.57 363.60 145.47x0.75 #99a1af
+  rect 174.57 379.35 145.47x0.75 #99a1af
+  rect 174.57 363.60 0.75x16.50 #99a1af
+  rect 319.29 363.60 0.75x16.50 #99a1af
+  text 181.32 374.95 w=27.99 noto sans 400 normal 8.00pt #000000 "Answer"
+  rect 320.04 363.60 70.87x0.75 #99a1af
+  rect 320.04 379.35 70.87x0.75 #99a1af
+  rect 320.04 363.60 0.75x16.50 #99a1af
+  rect 390.15 363.60 0.75x16.50 #99a1af
+  text 326.79 374.95 w=23.41 noto sans 400 normal 8.00pt #000000 "Points"
+  rect 29.10 380.10 145.47x0.75 #99a1af
+  rect 29.10 395.85 145.47x0.75 #99a1af
+  rect 29.10 380.10 0.75x16.50 #99a1af
+  rect 173.82 380.10 0.75x16.50 #99a1af
+  text 35.85 391.45 w=62.80 noto sans 400 normal 8.00pt #000000 "Capital of France"
+  rect 174.57 380.10 145.47x0.75 #99a1af
+  rect 174.57 395.85 145.47x0.75 #99a1af
+  rect 174.57 380.10 0.75x16.50 #99a1af
+  rect 319.29 380.10 0.75x16.50 #99a1af
+  text 181.32 391.45 w=18.53 noto sans 400 normal 8.00pt #000000 "Paris"
+  rect 320.04 380.10 70.87x0.75 #99a1af
+  rect 320.04 395.85 70.87x0.75 #99a1af
+  rect 320.04 380.10 0.75x16.50 #99a1af
+  rect 390.15 380.10 0.75x16.50 #99a1af
+  text 326.79 391.45 w=4.58 noto sans 400 normal 8.00pt #000000 "2"
+  rect 29.10 396.60 145.47x0.75 #99a1af
+  rect 29.10 412.35 145.47x0.75 #99a1af
+  rect 29.10 396.60 0.75x16.50 #99a1af
+  rect 173.82 396.60 0.75x16.50 #99a1af
+  text 35.85 407.95 w=66.53 noto sans 400 normal 8.00pt #000000 "Seven times eight"
+  rect 174.57 396.60 145.47x0.75 #99a1af
+  rect 174.57 412.35 145.47x0.75 #99a1af
+  rect 174.57 396.60 0.75x16.50 #99a1af
+  rect 319.29 396.60 0.75x16.50 #99a1af
+  text 181.32 407.95 w=9.15 noto sans 400 normal 8.00pt #000000 "56"
+  rect 320.04 396.60 70.87x0.75 #99a1af
+  rect 320.04 412.35 70.87x0.75 #99a1af
+  rect 320.04 396.60 0.75x16.50 #99a1af
+  rect 390.15 396.60 0.75x16.50 #99a1af
+  text 326.79 407.95 w=4.58 noto sans 400 normal 8.00pt #000000 "1"
+  rect 29.10 413.10 145.47x0.75 #99a1af
+  rect 29.10 428.85 145.47x0.75 #99a1af
+  rect 29.10 413.10 0.75x16.50 #99a1af
+  rect 173.82 413.10 0.75x16.50 #99a1af
+  text 35.85 424.45 w=65.70 noto sans 400 normal 8.00pt #000000 "A bonus question"
+  rect 174.57 413.10 145.47x0.75 #99a1af
+  rect 174.57 428.85 145.47x0.75 #99a1af
+  rect 174.57 413.10 0.75x16.50 #99a1af
+  rect 319.29 413.10 0.75x16.50 #99a1af
+  text 181.32 424.45 w=55.29 noto sans 400 normal 8.00pt #000000 "And its answer"
+  rect 320.04 413.10 70.87x0.75 #99a1af
+  rect 320.04 428.85 70.87x0.75 #99a1af
+  rect 320.04 413.10 0.75x16.50 #99a1af
+  rect 390.15 413.10 0.75x16.50 #99a1af
+  text 326.79 424.45 w=4.58 noto sans 400 normal 8.00pt #000000 "3"
+  link 75.94 86.85 29.15x12.00 -> https://example.com/shown
+  link 94.24 101.85 14.42x12.00 -> https://example.com/final
+  link 134.26 101.85 48.03x12.00 -> https://example.com/final
+
+outline
+  "Alignment" page 1 28.35 28.35
+    "Items of a grid" page 1 28.35 55.35
+    "One by one" page 1 28.35 268.35
+    "Safe alignment" page 1 28.35 387.45
+  "Invisible boxes" page 2 28.35 28.35
+    "Words and links" page 2 28.35 55.35
+    "Boxes" page 2 28.35 137.85
+    "Items of a list" page 2 28.35 209.85
+    "For the pupils" page 2 28.35 250.35
+    "For the teacher" page 2 28.35 346.35

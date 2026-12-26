@@ -5,15 +5,18 @@ use std::cell::Cell;
 use std::sync::Arc;
 
 use super::pools::TextStyleId;
-use super::{LineHeight, TextDecorations, TextStyle};
+use super::{LineHeight, TextStyle};
 use crate::ir::{Dir, FontSynthesis, Node, OverflowWrap, RowChild, TableChild, WordBreak};
 use crate::style::color::Rgba;
 use crate::style::computed::ComputedStyle;
 use crate::style::decl::{
-    Direction, FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens,
+    Direction, FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens, LengthOrAuto,
     LineHeight as SpecifiedLineHeight, Overflow, Position, TextAlign as SpecifiedTextAlign,
-    TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle as SpecifiedTextWrapStyle,
+    TextDecorationLine, TextDecorationStyle, TextOverflow, TextTransform,
+    TextWrapStyle as SpecifiedTextWrapStyle,
 };
+use crate::style::text_decoration::{TextDecoration, TextDecorations};
+use crate::style::units::Length;
 use crate::text::{
     FontStyle, FontVariation, Hyphens, MAX_FONT_SIZE, NumericVariants, ParagraphStyle, TextAlign,
     TextDirection, TextIndent, TextWrapMode, TextWrapStyle, Truncation, WhiteSpaceCollapse,
@@ -22,6 +25,10 @@ use crate::text::{
 
 /// Tailwind's preflight sets `line-height: 1.5` on the root element.
 pub(super) const ROOT_LINE_HEIGHT: f32 = 1.5;
+
+/// The thinnest line at a text, in points. CSS makes it one device pixel,
+/// which paper has not.
+const HAIRLINE: f32 = 0.25;
 
 /// CSS initial values of `widows` and `orphans`.
 pub(super) const DEFAULT_WIDOWS: u16 = 2;
@@ -70,6 +77,10 @@ pub(super) struct Inherited {
     pub(super) orphans: u16,
     pub(super) numeric: NumericVariants,
     pub(super) decorations: TextDecorations,
+    /// `text-underline-offset` with the font size resolved; a percentage
+    /// takes that of each element with an underline.
+    pub(super) underline_offset: Option<Length>,
+    pub(super) visible: bool,
     /// How the text in this box is cut. Not inherited: only text directly
     /// in the box takes it ([`Inherited::text_child`]).
     pub(super) truncation: Truncation,
@@ -284,11 +295,8 @@ impl Inherited {
         let mut decorations = if reset_decorations {
             TextDecorations::default()
         } else {
-            self.decorations
+            self.decorations.clone()
         };
-        let line_color = style
-            .text_decoration_color
-            .map_or(color, |line| line.resolve(color));
         // CSS Text 4: the computed value is an absolute length and a
         // percentage of the font size; only `em` resolves here.
         let finite = |value: f32| if value.is_finite() { value } else { 0.0 };
@@ -307,11 +315,34 @@ impl Inherited {
                 points: finite(indent.pt + indent.em * font_size),
                 percent: finite(indent.percent),
             });
-        match style.text_decoration_line {
-            Some(TextDecorationLine::Underline) => decorations.underline = Some(line_color),
-            Some(TextDecorationLine::Overline) => decorations.overline = Some(line_color),
-            Some(TextDecorationLine::LineThrough) => decorations.line_through = Some(line_color),
-            Some(TextDecorationLine::None) | None => {}
+        let underline_offset = match style.text_underline_offset {
+            Some(LengthOrAuto::Length(offset)) => Some(Length {
+                pt: finite(offset.pt + offset.em * font_size),
+                em: 0.0,
+                percent: finite(offset.percent),
+            }),
+            Some(LengthOrAuto::Auto) => None,
+            None => self.underline_offset,
+        };
+        if let Some(Some(line)) = style.text_decoration_line {
+            let length = |length: Length| finite(length.resolve(font_size, font_size));
+            decorations = decorations.with(TextDecoration {
+                line,
+                color: style
+                    .text_decoration_color
+                    .map_or(color, |line| line.resolve(color)),
+                style: style
+                    .text_decoration_style
+                    .unwrap_or(TextDecorationStyle::Solid),
+                thickness: match style.text_decoration_thickness {
+                    Some(LengthOrAuto::Length(thickness)) => Some(length(thickness).max(HAIRLINE)),
+                    Some(LengthOrAuto::Auto) | None => None,
+                },
+                offset: underline_offset
+                    .filter(|_| line == TextDecorationLine::Underline)
+                    .map(length),
+                font_size,
+            });
         }
         Cow::Owned(Self {
             cached_text_style: Cell::new(None),
@@ -350,6 +381,8 @@ impl Inherited {
             // An element's own numeric utilities replace the inherited value.
             numeric: style.numeric.unwrap_or(self.numeric),
             decorations,
+            underline_offset,
+            visible: style.visible.unwrap_or(self.visible),
             truncation,
             columns,
             lang: new_lang.map_or_else(|| self.lang.clone(), |lang| Some(Arc::from(lang))),
@@ -508,7 +541,7 @@ impl Inherited {
             },
             color: self.color,
             text_transform: self.text_transform,
-            decorations: self.decorations,
+            decorations: self.decorations.clone(),
             truncation: self.truncation,
         }
     }

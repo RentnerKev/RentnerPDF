@@ -49,6 +49,8 @@ const TEXT_CLASSES: &[&str] = &[
     "text-balance text-center",
     "truncate",
     "line-clamp-3 text-justify hyphens-auto",
+    "underline decoration-wavy underline-offset-[3pt]",
+    "line-through decoration-double decoration-2 text-justify",
 ];
 
 const VIEW_CLASSES: &[&str] = &[
@@ -61,6 +63,8 @@ const VIEW_CLASSES: &[&str] = &[
     "line-clamp-2 p-[2pt]",
     "space-y-[6pt] space-x-[3pt]",
     "divide-y-[2pt] divide-x",
+    "place-items-center",
+    "place-items-end-safe place-content-center-safe",
 ];
 
 const BREAK_CLASSES: &[&str] = &[

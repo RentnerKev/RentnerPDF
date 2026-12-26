@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::display::Fill;
+use crate::display::{Fill, LinkTarget};
 use crate::layout::box_style::{BoxStyle, Display};
 use crate::layout::columns::UsedColumns;
 use crate::layout::flow::Flow;
@@ -274,6 +274,9 @@ pub(in crate::layout) struct BoxNode {
     /// Whether the box or a descendant sets markers or has text with
     /// placeholders, so the walk after pagination visits it.
     pub(in crate::layout) dynamic: bool,
+    /// `false` for `visibility: hidden`: nothing of the box is painted, but
+    /// what is in it can be visible.
+    pub(in crate::layout) visible: bool,
     /// Whether the box or one in it has an aspect ratio, hidden boxes and
     /// positioned ones inside aside: its width can depend on its height.
     pub(in crate::layout) holds_ratio: bool,
@@ -304,6 +307,11 @@ impl BoxNode {
 
     pub(in crate::layout) fn nav(&self) -> Option<&Navigation> {
         self.extras.as_ref()?.nav.as_deref()
+    }
+
+    /// Where the box links to, if it is visible.
+    pub(in crate::layout) fn link(&self) -> Option<&LinkTarget> {
+        self.nav().filter(|_| self.visible)?.link.as_ref()
     }
 
     pub(in crate::layout) fn tag(&self) -> Option<&BoxTag> {

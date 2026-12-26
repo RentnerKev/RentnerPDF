@@ -5,7 +5,8 @@ use std::ops::Range;
 use super::Painter;
 use super::inline::{InlineLine, InlinePiece};
 use super::shapes::Bounds;
-use crate::display::{ArtifactKind, LinkArea, Mark};
+use super::text_lines::{Layer, Stretch};
+use crate::display::LinkArea;
 use crate::error::{Error, ErrorCode};
 use crate::layout::fields::Facts;
 use crate::layout::inline::InlineContent;
@@ -90,7 +91,11 @@ impl Painter<'_, '_> {
         top: f32,
         range: Range<usize>,
     ) {
-        let layout = &self.tree.node(id).layout;
+        let node = self.tree.node(id);
+        if !(node.visible || leaf.inline.as_ref().is_some_and(|inline| inline.is_shown())) {
+            return;
+        }
+        let layout = &node.layout;
         let content_x = x + layout.border.left + layout.padding.left;
         let lines = &leaf.lines.lines;
         let Some(first_top) = lines.get(range.start).map(|line| line.top) else {
@@ -118,6 +123,7 @@ impl Painter<'_, '_> {
                     self.inline_line(id, inline, paragraph, (lines, line), (content_x, line_top))
                 }
                 None => {
+                    self.leaf_lines(leaf, line, content_x, baseline, Layer::BelowGlyphs);
                     if let Some(content) = content {
                         self.push_span(self.items.len(), content);
                     }
@@ -136,25 +142,25 @@ impl Painter<'_, '_> {
                     .get_or_insert_with(|| error.at(self.tree.path(id)));
                 return;
             }
-            // Decorations span the line's content without hanging spaces,
-            // over the glyphs, as browsers paint them. Like those of inline
-            // text, they are layout artifacts.
-            if leaf.inline.is_none()
-                && let Some(decorations) = leaf.decorations.as_deref()
-            {
-                self.mark(Mark::Artifact(
-                    self.artifact.unwrap_or(ArtifactKind::Layout),
-                ));
-                for decoration in decorations {
-                    self.rect(
-                        content_x + line.x,
-                        baseline + decoration.offset,
-                        line.width,
-                        decoration.thickness,
-                        decoration.fill,
-                    );
-                }
+            if leaf.inline.is_none() {
+                self.leaf_lines(leaf, line, content_x, baseline, Layer::AboveGlyphs);
             }
+        }
+    }
+
+    /// Paints the decoration lines in `layer` of a line of plain text. They
+    /// span its content without hanging spaces. Like those of inline text,
+    /// they are layout artifacts.
+    fn leaf_lines(&mut self, leaf: &TextLeaf, line: &Line, x: f32, baseline: f32, layer: Layer) {
+        let decorations = leaf.decorations.as_deref().unwrap_or(&[]);
+        let stretch = Stretch {
+            x: x + line.x,
+            width: line.width,
+            clusters: line.clusters.len(),
+        };
+        for decoration in decorations.iter().filter(|line| line.is_in(layer)) {
+            self.mark(self.layout_mark());
+            self.text_line(decoration, stretch, baseline);
         }
     }
 
@@ -202,6 +208,9 @@ impl Painter<'_, '_> {
                 continue;
             }
             self.span_backgrounds(&at, piece, 0);
+            if !inline.styles[part.style].visible {
+                continue;
+            }
             let x = at.left(fragment);
             match (link_fragment.take(), part.link) {
                 (Some((owner, mut bounds)), Some(next))
@@ -236,7 +245,9 @@ impl Painter<'_, '_> {
                 inline,
                 pieces
                     .iter()
-                    .filter(|piece| piece.fragment.width > 0.0)
+                    .filter(|piece| {
+                        piece.fragment.width > 0.0 && inline.styles[piece.part.style].visible
+                    })
                     .map(|piece| {
                         let fragment = piece.fragment;
                         (piece.part.element, at.left(fragment), fragment.width)

@@ -48,7 +48,7 @@ impl<'t> Builder<'t> {
                         col_span: span,
                     };
                     let node = self.tree.node(cell.id);
-                    if node.is_hidden() {
+                    if !self.tree.shows_anything(cell.id) {
                         kids.push(self.element(data_cell(place), None, None, Vec::new()));
                     } else {
                         let header = header_scope(node, row.section);
@@ -124,14 +124,14 @@ impl<'t> Builder<'t> {
     }
 }
 
-/// Prefix count of rows that contribute tags. Removing a hidden row also
-/// shortens the row spans that cross it.
+/// Prefix count of rows that contribute tags. Removing a hidden or invisible
+/// row also shortens the row spans that cross it.
 fn visible_rows(table: &TableBox, tree: &BoxTree) -> Vec<usize> {
     let mut visible = Vec::with_capacity(table.rows.len() + 1);
     visible.push(0);
     let mut count = 0;
     for row in &table.rows {
-        count += usize::from(!tree.node(row.id).is_hidden());
+        count += usize::from(tree.shows_anything(row.id));
         visible.push(count);
     }
     visible
@@ -158,7 +158,7 @@ fn needs_headers(table: &TableBox, tree: &BoxTree, visible: &[usize]) -> bool {
     let mut head_rows = 0;
     for (index, row) in table.rows.iter().enumerate() {
         let node = tree.node(row.id);
-        if node.is_hidden() || node.generated() == Some(".totals") {
+        if !tree.shows_anything(row.id) || node.generated() == Some(".totals") {
             continue;
         }
         if row.section == Section::Header {
@@ -167,7 +167,7 @@ fn needs_headers(table: &TableBox, tree: &BoxTree, visible: &[usize]) -> bool {
         if head_rows > 1
             || table.row_cells(row).iter().any(|cell| {
                 let until = (index + cell.place.row_span).min(table.rows.len());
-                !tree.node(cell.id).is_hidden()
+                tree.shows_anything(cell.id)
                     && (visible[until] - visible[index] > 1 || cell.place.col_span > 1)
             })
         {

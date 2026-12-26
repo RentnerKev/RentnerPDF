@@ -59,14 +59,40 @@ impl TextContent {
     }
 
     fn append_literal(&self, output: &mut String) {
+        self.append_visible(output, true, &mut std::iter::repeat(true));
+    }
+
+    /// [`literal`](Self::literal) without invisible text: `visible` tells
+    /// whether this text is visible, `spans` the same for the spans in it, in
+    /// document order.
+    pub(crate) fn visible_literal(
+        &self,
+        visible: bool,
+        mut spans: impl Iterator<Item = bool>,
+    ) -> String {
+        let mut literal = String::new();
+        self.append_visible(&mut literal, visible, &mut spans);
+        literal
+    }
+
+    fn append_visible(
+        &self,
+        output: &mut String,
+        visible: bool,
+        spans: &mut impl Iterator<Item = bool>,
+    ) {
         match self {
-            Self::Plain(text) => output.push_str(text),
+            Self::Plain(text) if visible => output.push_str(text),
+            Self::Plain(_) => {}
             Self::Parts(parts) => {
                 for part in parts {
                     match part {
-                        TextPart::Text(text) => output.push_str(text),
-                        TextPart::Field(_) => {}
-                        TextPart::Span(span) => span.text.append_literal(output),
+                        TextPart::Text(text) if visible => output.push_str(text),
+                        TextPart::Text(_) | TextPart::Field(_) => {}
+                        TextPart::Span(span) => {
+                            let visible = spans.next().unwrap_or(visible);
+                            span.text.append_visible(output, visible, spans);
+                        }
                     }
                 }
             }

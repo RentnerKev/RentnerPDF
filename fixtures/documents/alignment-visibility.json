@@ -1,0 +1,1100 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Alignment and invisible boxes",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": {
+                "width": 420,
+                "height": 480
+            },
+            "className": "p-[10mm] text-[7pt]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Alignment",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "Items of a grid",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "grid grid-cols-4 gap-2",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 justify-items-start",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 justify-items-center",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 justify-items-end",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 justify-items-stretch",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 place-items-center",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 place-items-end",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 place-items-baseline",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 place-items-stretch",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 grid-cols-[auto_auto] place-content-center",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 grid-cols-[auto_auto] place-content-between",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 grid-cols-[auto_auto] place-content-evenly",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 grid-cols-[auto_auto] place-content-end",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 justify-items-start",
+                            "dir": "rtl",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid h-14 grid-cols-2 grid-rows-2 gap-1 border border-gray-300 justify-items-end items-end",
+                            "dir": "rtl",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "one",
+                                    "className": "bg-sky-200 px-1 text-center "
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "second",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "3",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-400"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "bg-sky-200 px-1 text-center bg-sky-300"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "One by one",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "grid grid-cols-4 gap-1 border border-gray-300",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "start",
+                            "className": "bg-sky-200 px-1 text-center justify-self-start"
+                        },
+                        {
+                            "t": "text",
+                            "text": "center",
+                            "className": "bg-sky-200 px-1 text-center justify-self-center"
+                        },
+                        {
+                            "t": "text",
+                            "text": "end",
+                            "className": "bg-sky-200 px-1 text-center justify-self-end"
+                        },
+                        {
+                            "t": "text",
+                            "text": "stretch",
+                            "className": "bg-sky-200 px-1 text-center justify-self-stretch"
+                        },
+                        {
+                            "t": "view",
+                            "className": "col-span-4 grid h-10 grid-cols-4 justify-items-center gap-1 bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "start",
+                                    "className": "bg-sky-200 px-1 text-center place-self-start"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "center",
+                                    "className": "bg-sky-200 px-1 text-center place-self-center"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "end",
+                                    "className": "bg-sky-200 px-1 text-center place-self-end"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "stretch",
+                                    "className": "bg-sky-200 px-1 text-center place-self-stretch"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "image",
+                            "alt": "On the left",
+                            "className": "w-10",
+                            "asset": 0
+                        },
+                        {
+                            "t": "image",
+                            "alt": "In the middle",
+                            "className": "w-10 justify-self-center",
+                            "asset": 0
+                        },
+                        {
+                            "t": "image",
+                            "alt": "On the right",
+                            "className": "w-10 justify-self-end",
+                            "asset": 0
+                        },
+                        {
+                            "t": "image",
+                            "alt": "As wide as the column",
+                            "className": "justify-self-stretch",
+                            "asset": 0
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Safe alignment",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "flex justify-around py-2",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "w-20 border border-gray-300",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex justify-center",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "too wide",
+                                            "className": "bg-sky-200 px-1 text-center w-24 shrink-0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-20 border border-gray-300",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex justify-center-safe",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "too wide",
+                                            "className": "bg-sky-200 px-1 text-center w-24 shrink-0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-20 border border-gray-300",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex justify-end",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "too wide",
+                                            "className": "bg-sky-200 px-1 text-center w-24 shrink-0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-20 border border-gray-300",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex justify-end-safe",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "too wide",
+                                            "className": "bg-sky-200 px-1 text-center w-24 shrink-0"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": {
+                "width": 420,
+                "height": 480
+            },
+            "className": "p-[10mm] text-[8pt]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Invisible boxes",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "Words and links",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "space-y-1",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": [
+                                "The answer is ",
+                                {
+                                    "t": "span",
+                                    "text": "forty-two",
+                                    "className": "invisible"
+                                },
+                                ", which leaves a gap, and ",
+                                {
+                                    "t": "span",
+                                    "text": [
+                                        "only ",
+                                        {
+                                            "t": "span",
+                                            "text": "this word",
+                                            "className": "visible"
+                                        },
+                                        " is left"
+                                    ],
+                                    "className": "invisible bg-amber-300 underline"
+                                },
+                                " of a sentence."
+                            ]
+                        },
+                        {
+                            "t": "text",
+                            "text": [
+                                "Nothing but ",
+                                {
+                                    "t": "span",
+                                    "text": "this link",
+                                    "className": "visible",
+                                    "href": "https://example.com/shown"
+                                },
+                                " can be read here."
+                            ],
+                            "className": "invisible"
+                        },
+                        {
+                            "t": "text",
+                            "text": [
+                                "Read ",
+                                {
+                                    "t": "span",
+                                    "text": "the draft",
+                                    "className": "invisible underline",
+                                    "href": "https://example.com/draft"
+                                },
+                                " or ",
+                                {
+                                    "t": "span",
+                                    "text": [
+                                        "the ",
+                                        {
+                                            "t": "span",
+                                            "text": "almost",
+                                            "className": "invisible"
+                                        },
+                                        " final version"
+                                    ],
+                                    "className": "underline",
+                                    "href": "https://example.com/final"
+                                },
+                                "."
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "An invisible heading",
+                    "className": "invisible",
+                    "role": "h2"
+                },
+                {
+                    "t": "text",
+                    "text": "Boxes",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "flex gap-2",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex-1 rounded-md border border-gray-500 bg-sky-100 p-2 ring-2",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Visible"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "invisible flex-1 rounded-md border border-gray-500 bg-sky-100 p-2 shadow-md outline-2",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Invisible",
+                                    "role": "h3"
+                                },
+                                {
+                                    "t": "image",
+                                    "alt": "Not to be seen",
+                                    "className": "w-10",
+                                    "asset": 0
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "invisible flex-1 border border-gray-500 bg-sky-100 p-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "visible bg-amber-300 p-1",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Visible in an invisible box"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Not this one"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Items of a list",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "grid grid-cols-3",
+                    "role": "list",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex gap-1 ",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "•",
+                                    "role": "label"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "First"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex gap-1 invisible",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "•",
+                                    "role": "label"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Second"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex gap-1 ",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "•",
+                                    "role": "label"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Third"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "For the pupils",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "25mm"
+                        }
+                    ],
+                    "cellClassName": "border border-gray-400 px-2 py-0.5",
+                    "className": "border border-gray-400",
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "bg-gray-200",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Question"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Answer"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Points"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Capital of France"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "invisible",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Paris"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "2"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Seven times eight"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "56",
+                                            "className": "invisible"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "1"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "invisible",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "A bonus question"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "And its answer"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "3"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "For the teacher",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "25mm"
+                        }
+                    ],
+                    "cellClassName": "border border-gray-400 px-2 py-0.5",
+                    "className": "border border-gray-400",
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "bg-gray-200",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Question"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Answer"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Points"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Capital of France"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "visible",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Paris"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "2"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Seven times eight"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "56",
+                                            "className": "visible"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "1"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "visible",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "A bonus question"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "And its answer"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "3"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "tagged": true
+}

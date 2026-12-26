@@ -12,6 +12,7 @@ use crate::error::{Error, ErrorCode};
 use crate::ir::{OverflowWrap, WordBreak};
 use crate::style::computed::ComputedStyle;
 use crate::style::decl::Direction;
+use crate::style::text_decoration::DecorationKey;
 use crate::text::{FontVariation, NumericVariants, TextWrapMode, Truncation, WhiteSpaceCollapse};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -49,6 +50,8 @@ pub(crate) struct NodeStyle {
     pub(crate) orphans: u16,
     pub(crate) direction: Direction,
     pub(crate) columns: ColumnRole,
+    /// `false` for `visibility: hidden`: the box keeps its space.
+    pub(crate) visible: bool,
     pub(crate) text: Option<TextStyleId>,
     pub(crate) inline: Option<InlineStyleId>,
     pub(crate) table: Option<TableStyleId>,
@@ -113,7 +116,7 @@ struct TextKey {
     wrap: u8,
     numeric: NumericVariants,
     color: [u32; 4],
-    decorations: [Option<[u32; 4]>; 3],
+    decorations: Vec<DecorationKey>,
     truncation: Truncation,
 }
 
@@ -157,11 +160,7 @@ impl TextKey {
             wrap: style.text_wrap_style as u8,
             numeric: style.numeric,
             color: color_key(style.color),
-            decorations: [
-                style.decorations.underline.map(color_key),
-                style.decorations.overline.map(color_key),
-                style.decorations.line_through.map(color_key),
-            ],
+            decorations: style.decorations.key(),
             truncation: style.truncation,
         }
     }
@@ -250,6 +249,7 @@ impl StyleBuilder {
             orphans: inherited.orphans,
             direction: inherited.layout_direction(),
             columns: inherited.columns,
+            visible: inherited.visible,
             text: text.then(|| self.text(inherited)).transpose()?,
             inline: None,
             table: None,

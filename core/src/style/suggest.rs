@@ -85,7 +85,7 @@ fn value_keys(emit: Emit, theme: &Theme) -> Vec<&str> {
     match emit {
         Emit::Background
         | Emit::GradientStop(_)
-        | Emit::DecorationColor
+        | Emit::Decoration
         | Emit::Border(_)
         | Emit::Outline
         | Emit::Ring(_)

@@ -485,11 +485,11 @@ impl BoxTree {
     }
 }
 
-/// Leading offset and extra inter-item space for one alignment axis.
-fn distribute(mode: Distribute, free: f32, count: usize) -> (f32, f32) {
+/// Leading offset and extra inter-item space for one alignment axis, which
+/// `reversed` says runs against the box.
+fn distribute(mode: Distribute, free: f32, count: usize, reversed: bool) -> (f32, f32) {
     match mode {
-        Distribute::End => (free, 0.0),
-        Distribute::Center => (free / 2.0, 0.0),
+        Distribute::At(alignment) => (alignment.offset(free, reversed), 0.0),
         Distribute::SpaceBetween if count > 1 && free > 0.0 => (0.0, free / (count - 1) as f32),
         Distribute::SpaceAround if count > 0 && free > 0.0 => {
             let step = free / count as f32;
@@ -504,11 +504,10 @@ fn distribute(mode: Distribute, free: f32, count: usize) -> (f32, f32) {
     }
 }
 
-fn align_offset(mode: Align, free: f32) -> f32 {
+fn align_offset(mode: Align, free: f32, reversed: bool) -> f32 {
     match mode {
-        Align::End => free,
-        Align::Center => free / 2.0,
-        _ => 0.0,
+        Align::At(alignment) => alignment.offset(free, reversed),
+        Align::Auto | Align::Baseline | Align::Stretch => 0.0,
     }
 }
 

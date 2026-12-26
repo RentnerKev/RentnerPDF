@@ -4,7 +4,7 @@ This is the direction for 2027, as of 2026-12-23. It states intentions, not prom
 
 ## Next release
 
-- **v1.4.0:** render Tailwind's opacity, gradients, transforms, shadows, columns and space and lines between children in documents, the viewer and the live preview.
+- **v1.4.0:** render Tailwind's opacity, gradients, transforms, shadows, columns, space and lines between children, styled underlines, grid item alignment and invisible boxes in documents, the viewer and the live preview.
 
 ## Later in 2027
 

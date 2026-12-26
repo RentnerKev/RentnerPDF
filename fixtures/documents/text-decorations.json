@@ -1,0 +1,594 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Lines at texts",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": {
+                "width": 420,
+                "height": 760
+            },
+            "className": "p-[10mm] text-[8pt]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Lines at texts",
+                    "className": "text-sm font-bold underline decoration-sky-600 decoration-2 underline-offset-4",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "Styles",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "text-[9pt]",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex gap-3 py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "underline",
+                                    "className": "w-[62pt] text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-solid"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-double"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-dotted"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-dashed"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-wavy"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex gap-3 py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "overline",
+                                    "className": "w-[62pt] text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 overline decoration-solid"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 overline decoration-double"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 overline decoration-dotted"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 overline decoration-dashed"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 overline decoration-wavy"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex gap-3 py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "line-through",
+                                    "className": "w-[62pt] text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 line-through decoration-solid"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 line-through decoration-double"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 line-through decoration-dotted"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 line-through decoration-dashed"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 line-through decoration-wavy"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex gap-3 py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "2, under",
+                                    "className": "w-[62pt] text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-2 decoration-solid"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-2 decoration-double"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-2 decoration-dotted"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-2 decoration-dashed"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-2 decoration-wavy"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex gap-3 py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "2, over",
+                                    "className": "w-[62pt] text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 overline decoration-2 decoration-solid"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 overline decoration-2 decoration-double"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 overline decoration-2 decoration-dotted"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 overline decoration-2 decoration-dashed"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 overline decoration-2 decoration-wavy"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex gap-3 py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "2, through",
+                                    "className": "w-[62pt] text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 line-through decoration-2 decoration-solid"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 line-through decoration-2 decoration-double"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 line-through decoration-2 decoration-dotted"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 line-through decoration-2 decoration-dashed"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 line-through decoration-2 decoration-wavy"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex gap-3 py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "4, offset 4",
+                                    "className": "w-[62pt] text-gray-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-4 underline-offset-4 decoration-solid"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-4 underline-offset-4 decoration-double"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-4 underline-offset-4 decoration-dotted"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-4 underline-offset-4 decoration-dashed"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Haxgypj",
+                                    "className": "flex-1 decoration-rose-600 underline decoration-4 underline-offset-4 decoration-wavy"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Thickness and distance",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "grid grid-cols-3 gap-x-4 gap-y-2 text-[9pt]",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Offset of 1 px",
+                            "className": "underline underline-offset-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Offset of 8 px",
+                            "className": "underline underline-offset-8"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Offset of 3 pt",
+                            "className": "underline underline-offset-[3pt]"
+                        },
+                        {
+                            "t": "text",
+                            "text": "A marker behind it",
+                            "className": "underline decoration-sky-300 decoration-[0.5em] -underline-offset-4"
+                        },
+                        {
+                            "t": "text",
+                            "text": "In proportion",
+                            "className": "underline decoration-[10%] underline-offset-[25%]"
+                        },
+                        {
+                            "t": "text",
+                            "text": "As thin as it gets",
+                            "className": "underline decoration-0"
+                        },
+                        {
+                            "t": "text",
+                            "text": "As in the font",
+                            "className": "underline decoration-from-font underline-offset-auto"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Crossed out",
+                            "className": "line-through decoration-rose-600 decoration-[1.5pt]"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Two lines above",
+                            "className": "overline decoration-double decoration-teal-600"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Nested text",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "space-y-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": [
+                                "The total of ",
+                                {
+                                    "t": "span",
+                                    "text": "1,284.00 €",
+                                    "className": "underline decoration-double decoration-gray-700"
+                                },
+                                " replaces ",
+                                {
+                                    "t": "span",
+                                    "text": "1,390.00 €",
+                                    "className": "line-through decoration-rose-600 decoration-2"
+                                },
+                                ", and the ",
+                                {
+                                    "t": "span",
+                                    "text": "recieved",
+                                    "className": "underline decoration-wavy decoration-rose-600"
+                                },
+                                " amount is ",
+                                {
+                                    "t": "span",
+                                    "text": "credited",
+                                    "className": "font-bold underline decoration-amber-300 decoration-[6pt] -underline-offset-2"
+                                },
+                                "."
+                            ]
+                        },
+                        {
+                            "t": "text",
+                            "text": [
+                                "One line runs under ",
+                                {
+                                    "t": "span",
+                                    "text": "bold",
+                                    "className": "font-bold text-teal-600"
+                                },
+                                " and ",
+                                {
+                                    "t": "span",
+                                    "text": "larger",
+                                    "className": "text-[13pt]"
+                                },
+                                " words, ",
+                                {
+                                    "t": "span",
+                                    "text": "even if they ask for none",
+                                    "className": "no-underline"
+                                },
+                                ", and ",
+                                {
+                                    "t": "span",
+                                    "text": "another one through them",
+                                    "className": "line-through decoration-solid decoration-rose-600"
+                                },
+                                "."
+                            ],
+                            "className": "underline decoration-dashed decoration-teal-600 underline-offset-4"
+                        },
+                        {
+                            "t": "text",
+                            "text": [
+                                "More in the ",
+                                {
+                                    "t": "span",
+                                    "text": "terms and conditions of the delivery, which this link wraps onto a second line to show",
+                                    "className": "text-sky-600 underline decoration-dotted decoration-2 underline-offset-2",
+                                    "href": "https://example.com/terms"
+                                },
+                                "."
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Several lines",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "grid grid-cols-2 gap-4",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "The parties agree on the delivery of the goods by the end of the month. A delay has to be announced in writing, with the reason and a new date.",
+                            "className": "underline decoration-wavy decoration-sky-600"
+                        },
+                        {
+                            "t": "text",
+                            "text": "The parties agree on the delivery of the goods by the end of the month. A delay has to be announced in writing, with the reason and a new date.",
+                            "className": "text-justify underline decoration-dotted decoration-2 decoration-teal-600"
+                        },
+                        {
+                            "t": "view",
+                            "dir": "rtl",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "הסכם זה נערך בין הצדדים ביום 14.03.2026 וכולל את כל התנאים.",
+                                    "className": "underline decoration-dashed decoration-2 decoration-rose-600 underline-offset-4",
+                                    "lang": "he"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "dir": "rtl",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": [
+                                        "הסכם זה ",
+                                        {
+                                            "t": "span",
+                                            "text": "נערך בין הצדדים",
+                                            "className": "underline decoration-wavy decoration-rose-600"
+                                        },
+                                        " ביום ",
+                                        {
+                                            "t": "span",
+                                            "text": "14.03.2026",
+                                            "className": "overline decoration-double"
+                                        }
+                                    ],
+                                    "lang": "he"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "text",
+                            "text": "The parties agree on the delivery of the goods by the end of the month. A delay has to be announced in writing, with the reason and a new date.",
+                            "className": "truncate underline decoration-double"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Lines in the middle\nof two lengths",
+                            "className": "text-center underline decoration-4 decoration-amber-300"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Sums",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "30mm",
+                            "align": "right"
+                        }
+                    ],
+                    "cellClassName": "px-2 py-1",
+                    "children": [
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Goods"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "1,150.00"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Freight"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "underline underline-offset-4",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "134.00"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "footer": true,
+                            "className": "font-bold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Total"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "underline decoration-double underline-offset-4",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "1,284.00"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "tagged": true
+}

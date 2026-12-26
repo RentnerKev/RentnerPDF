@@ -42,6 +42,7 @@ mod scopes;
 mod shadow;
 mod shapes;
 mod text;
+mod text_lines;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
@@ -232,11 +233,12 @@ pub(super) fn paint(
             .gradient
             .as_ref()
             .is_some_and(|gradient| gradient.is_opaque());
-        if let Some(background) = template.background.filter(|_| !is_covered) {
+        let is_visible = tree.node(template.root).visible;
+        if let Some(background) = template.background.filter(|_| is_visible && !is_covered) {
             painter.mark(Mark::Artifact(ArtifactKind::Background));
             painter.rect(0.0, 0.0, template.width, template.height, background);
         }
-        if let Some(gradient) = &template.gradient {
+        if let Some(gradient) = template.gradient.as_ref().filter(|_| is_visible) {
             painter.mark(Mark::Artifact(ArtifactKind::Background));
             let sheet = Bounds {
                 x: 0.0,
@@ -256,6 +258,7 @@ pub(super) fn paint(
             .look
             .letterhead
             .and_then(|letterhead| tree.letterheads.get(letterhead))
+            .filter(|_| is_visible)
         {
             painter.mark(Mark::Artifact(ArtifactKind::Background));
             painter
@@ -491,7 +494,7 @@ impl Painter<'_, '_> {
         let Some(decoration) = node
             .decoration
             .as_deref()
-            .filter(|decoration| decoration.is_visible())
+            .filter(|decoration| node.visible && decoration.is_visible())
         else {
             return;
         };
@@ -700,8 +703,8 @@ impl Painter<'_, '_> {
                 let leaf = filled.as_ref().unwrap_or(leaf);
                 self.lines(id, leaf, x, top, 0..leaf.lines.lines.len());
             }
-            BoxKind::Image(leaf) => self.image(id, leaf, x, y),
-            BoxKind::Container => {}
+            BoxKind::Image(leaf) if node.visible => self.image(id, leaf, x, y),
+            BoxKind::Image(_) | BoxKind::Container => {}
             BoxKind::Table(table) => {
                 // Rows first, then cells, so cells spanning rows stay on top.
                 // A row that is a group comes with its cells.
