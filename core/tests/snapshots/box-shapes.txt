@@ -213,7 +213,7 @@ page 3: 220.00 x 120.00
   text 18.00 68.74 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 4 of a box across pages"
   text 18.00 82.24 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 5 of a box across pages"
   text 18.00 95.74 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 6 of a box across pages"
-  path 9.00 9.00 202.00x99.00 16seg evenodd #00786f
+  path 9.00 9.00 202.00x99.00 16seg nonzero #00786f
 
 page 4: 220.00 x 120.00
   text 18.00 22.24 w=118.49 noto sans 400 normal 9.00pt #000000 "Line 7 of a box across pages"
@@ -222,4 +222,4 @@ page 4: 220.00 x 120.00
   text 18.00 62.74 w=123.64 noto sans 400 normal 9.00pt #000000 "Line 10 of a box across pages"
   text 18.00 76.24 w=123.64 noto sans 400 normal 9.00pt #000000 "Line 11 of a box across pages"
   text 18.00 89.74 w=123.64 noto sans 400 normal 9.00pt #000000 "Line 12 of a box across pages"
-  path 9.00 12.00 202.00x90.00 16seg evenodd #00786f
+  path 9.00 12.00 202.00x90.00 16seg nonzero #00786f

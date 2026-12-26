@@ -290,6 +290,33 @@ pub(super) fn rounded_rect(segments: &mut Vec<Segment>, bounds: Bounds, radii: &
     segments.push(Segment::Close);
 }
 
+/// A closed subpath in the other direction.
+fn reversed(subpath: &[Segment]) -> Vec<Segment> {
+    let ends: Vec<(f32, f32)> = subpath
+        .iter()
+        .filter_map(|segment| match *segment {
+            Segment::MoveTo(x, y)
+            | Segment::LineTo(x, y)
+            | Segment::QuadTo(.., x, y)
+            | Segment::CubicTo(.., x, y) => Some((x, y)),
+            Segment::Close => None,
+        })
+        .collect();
+    let start = ends.last().map(|&(x, y)| Segment::MoveTo(x, y));
+    // Every part starts where the one before it ends.
+    let parts = subpath[1..ends.len()].iter().zip(&ends).rev();
+    let parts = parts.map(|(part, &(x, y))| match *part {
+        Segment::CubicTo(x1, y1, x2, y2, ..) => Segment::CubicTo(x2, y2, x1, y1, x, y),
+        Segment::QuadTo(x1, y1, ..) => Segment::QuadTo(x1, y1, x, y),
+        _ => Segment::LineTo(x, y),
+    });
+    start
+        .into_iter()
+        .chain(parts)
+        .chain([Segment::Close])
+        .collect()
+}
+
 /// The outline of `bounds` with corners `radii`.
 pub(super) fn rounded_path(bounds: Bounds, radii: &Radii) -> VectorPath {
     let mut segments = Vec::with_capacity(10);
@@ -550,14 +577,25 @@ impl Borders {
 
     /// Fills the ring between the edges `outer` and `inner` (insets from
     /// the border box) with each side's color.
+    ///
+    /// The edges coincide on sides without a border. Rasterizers that add
+    /// up the coverage of a pixel show a hairline there with the even-odd
+    /// rule, so the inner edge runs the other way and cancels the outer one.
     fn band(&self, items: &mut Vec<DisplayItem>, outer: [f32; 4], inner: [f32; 4]) {
         let Some((outer_bounds, outer_radii)) = self.edge(outer) else {
             return;
         };
         let mut segments = Vec::with_capacity(20);
         rounded_rect(&mut segments, outer_bounds, &outer_radii);
+        let mut rule = FillRule::EvenOdd;
         if let Some((inner_bounds, inner_radii)) = self.edge(inner) {
-            rounded_rect(&mut segments, inner_bounds, &inner_radii);
+            let inner_edge = rounded_path(inner_bounds, &inner_radii).segments;
+            if (0..4).any(|side| outer[side] == inner[side]) {
+                segments.extend(reversed(&inner_edge));
+                rule = FillRule::NonZero;
+            } else {
+                segments.extend(inner_edge);
+            }
         }
         let path = VectorPath { segments };
         let mut colors = (0..4)
@@ -567,11 +605,7 @@ impl Borders {
         if let Some(fill) = first
             && colors.all(|color| color == Some(fill))
         {
-            items.push(DisplayItem::Path(Box::new(FilledPath {
-                path,
-                rule: FillRule::EvenOdd,
-                fill,
-            })));
+            items.push(DisplayItem::Path(Box::new(FilledPath { path, rule, fill })));
             return;
         }
         for side in 0..4 {
@@ -581,7 +615,7 @@ impl Borders {
             items.push(DisplayItem::PushClip(self.side_area(side)));
             items.push(DisplayItem::Path(Box::new(FilledPath {
                 path: path.clone(),
-                rule: FillRule::EvenOdd,
+                rule,
                 fill,
             })));
             items.push(DisplayItem::PopClip);

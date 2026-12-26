@@ -265,6 +265,38 @@ function columns(photo: Uint8Array) {
     ]
 }
 
+/** Space and lines between the children of boxes and of a table. */
+function spaced() {
+    const words = ['One', 'Two', 'Three', 'Four']
+    const boxes = words.map((word) =>
+        text({ className: 'bg-sky-100 px-2' }, word),
+    )
+    return [
+        ...[
+            'space-y-2 divide-y-2 divide-teal-600',
+            'flex space-x-4 divide-x divide-dashed divide-rose-600',
+            'flex flex-row-reverse space-x-4 space-x-reverse divide-x-4 divide-x-reverse divide-double',
+            'grid grid-cols-2 divide-y divide-gray-400/50',
+        ].map((className) => view({ className: `mb-6 ${className}` }, boxes)),
+        view(
+            { className: 'mb-6 flex space-x-4 divide-x-2', dir: 'rtl' },
+            boxes,
+        ),
+        table(
+            {
+                className: 'divide-y divide-gray-400',
+                columns: [{ width: '1fr' }, { width: '30mm' }],
+            },
+            words.map((word) =>
+                row({ className: 'divide-x divide-dotted' }, [
+                    cell({ className: 'p-2' }, word),
+                    cell({ className: 'p-2' }, 'Cell'),
+                ]),
+            ),
+        ),
+    ]
+}
+
 /** The documents that the preview and the PDF show side by side. */
 export const comparisons: Readonly<
     Record<string, (files: ComparisonFiles) => DocumentInput>
@@ -304,6 +336,8 @@ export const comparisons: Readonly<
         document({ lang: 'en' }, [
             page({ className: 'p-[15mm]' }, columns(photo)),
         ]),
+    spaced: () =>
+        document({ lang: 'en' }, [page({ className: 'p-[15mm]' }, spaced())]),
     emoji: () =>
         document({ lang: 'en' }, [
             page({ className: 'p-[15mm]' }, [

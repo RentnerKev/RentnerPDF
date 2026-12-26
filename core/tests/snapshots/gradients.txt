@@ -52,7 +52,7 @@ page 1: 419.53 x 595.28
   text 212.77 337.45 w=92.33 noto sans 400 normal 8.00pt #000000 "gradient on the next line"
   text 305.09 337.45 w=42.68 noto sans 400 normal 8.00pt #000000 " of the text."
   gradient 28.35 355.35 362.84x211.59 8seg linear [0.00 231.09 -231.09 0.00 209.77 356.85] #cbfbf1 0.000, #e6f8dc 0.250, #fef3c6 0.500, #ffa1ad 1.000
-  path 28.35 355.35 362.84x211.59 16seg evenodd #005f5a
+  path 28.35 355.35 362.84x211.59 16seg nonzero #005f5a
   text 35.85 371.95 w=124.06 noto sans 400 normal 8.00pt #000000 "Line 1 of a box over a page break"
   text 35.85 386.95 w=124.06 noto sans 400 normal 8.00pt #000000 "Line 2 of a box over a page break"
   text 35.85 401.95 w=124.06 noto sans 400 normal 8.00pt #000000 "Line 3 of a box over a page break"
@@ -69,7 +69,7 @@ page 1: 419.53 x 595.28
 
 page 2: 419.53 x 595.28
   gradient 28.35 28.35 362.84x22.50 8seg linear [0.00 231.09 -231.09 0.00 209.77 -181.74] #cbfbf1 0.000, #e6f8dc 0.250, #fef3c6 0.500, #ffa1ad 1.000
-  path 28.35 28.35 362.84x22.50 16seg evenodd #005f5a
+  path 28.35 28.35 362.84x22.50 16seg nonzero #005f5a
   text 35.85 37.45 w=128.64 noto sans 400 normal 8.00pt #000000 "Line 14 of a box over a page break"
 
 page 3: 419.53 x 595.28

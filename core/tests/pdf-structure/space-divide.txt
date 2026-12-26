@@ -1,0 +1,406 @@
+space-divide: 6 pages, PDF 1.7
+info
+  /Title "Space and lines between children"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Outlines
+    /Type /Outlines
+    /Count 2
+    /First
+      -
+        /Count -5
+        /Dest [page 1 /XYZ 28.346 621.654 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 28.346 594.654 0]
+            /Title "A price list"
+          -
+            /Dest [page 1 /XYZ 28.346 422.154 0]
+            /Title "Figures"
+          -
+            /Dest [page 1 /XYZ 28.346 360.654 0]
+            /Title "Overlapping circles"
+          -
+            /Dest [page 1 /XYZ 28.346 311.154 0]
+            /Title "Variations"
+          -
+            /Dest [page 1 /XYZ 28.346 140.154 0]
+            /Title "Rows and cells"
+        /Title "Space and lines between children"
+      -
+        /Dest [page 2 /XYZ 28.346 201.654 0]
+        /Title "Across pages"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /IDTree
+      /Names
+        - "UTH72"
+        - @1
+          /Type /StructElem
+          /S /TH
+          /A
+            -
+              /O /Table
+              /Scope /Column
+          /ID "UTH72"
+          /K [71]
+          /Pg page 1
+        - "UTH73"
+        - @2
+          /Type /StructElem
+          /S /TH
+          /A
+            -
+              /O /Table
+              /Scope /Column
+          /ID "UTH73"
+          /K [72]
+          /Pg page 1
+        - "UTH74"
+        - @3
+          /Type /StructElem
+          /S /TH
+          /A
+            -
+              /O /Table
+              /Scope /Column
+          /ID "UTH74"
+          /K [73]
+          /Pg page 1
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Space and lines between children"
+          -
+            /Type /StructElem
+            /S /H2
+            /K [1]
+            /Pg page 1
+            /T "A price list"
+          -
+            /Type /StructElem
+            /S /P
+            /K [2]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [3]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [4]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [5]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [6]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [7]
+            /Pg page 1
+          … 78 more items, FNV-1a 78d4ae2b45535b3f
+          -
+            /Type /StructElem
+            /S /P
+            /K [2]
+            /Pg page 6
+          -
+            /Type /StructElem
+            /S /P
+            /K [3]
+            /Pg page 6
+        /Lang "en"
+    /ParentTree 6 entries
+    /ParentTreeNextKey 6
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 420 650]
+  /Resources
+    /Font
+      - @4
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 708536aad943f4bc
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 761]
+              /FontFile2 stream
+                data 5644 bytes, FNV-1a 919721565285c848
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [129 items, FNV-1a c5775e57cd4370f4]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @5
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 7654364f2e7c102d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 854 765]
+              /FontFile2 stream
+                data 5968 bytes, FNV-1a 52405cff86e196b3
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [132 items, FNV-1a f997ef9594a4de16]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 0
+  text
+    "Space and lines between children"
+    "A price list"
+    "Setup"
+    "Installation on site, with a short training"
+    "480.00"
+    "Maintenance"
+    "Every quarter, with a written report"
+    "95.00"
+    "Backup"
+    "Every night, kept for ninety days"
+    "29.00"
+    "Travel: as agreed"
+    "Parts: as agreed"
+    "Figures"
+    "1,284"
+    "Orders"
+    "97.3 %"
+    "On time"
+    "4.8"
+    "Rating"
+    "12"
+    "Returns"
+    "Overlapping circles"
+    "123451234512345"
+    "Variations"
+    "one"
+    "two"
+    "three"
+    "one"
+    "two"
+    "three"
+    "one"
+    "two"
+    "three"
+    "onetwothreeonetwothreeonetwothree"
+    "Space below"
+    "None, mb-0"
+    "A line of its own"
+    "The last one"
+    "Entry a"
+    "Entry b"
+    "Entry c"
+    "Entry d"
+    "Entry e"
+    "Cell aCell b"
+    "Cell cCell d"
+    "Rows and cells"
+    "ArticleStorageStock"
+    "BoltsHall 11200"
+    "Hinges, on order64"
+    "Total1264"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 420 230]
+  /Resources
+    /Font
+      - @4
+      - @6
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Italic
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Italic
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 3 bytes, FNV-1a f998341be47bae14
+              /CapHeight 714
+              /Descent -293
+              /Flags 131140
+              /FontBBox [-112 -240 761 765]
+              /FontFile2 stream
+                data 3852 bytes, FNV-1a 0223fcc35cbf604f
+              /FontName /SUBSET+NotoSans-Italic
+              /ItalicAngle -12
+              /StemV 95.4
+            /W [54 items, FNV-1a 7cd77c93e91f93d0]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @5
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 1
+  text
+    "Across pages"
+    "DayTextAmount"
+    "01.03.2026Card payment12,50 €"
+    "02.03.2026Card payment19,85 €"
+    "03.03.2026Card payment27,20 €"
+    "04.03.2026Card payment34,55 €"
+    "05.03.2026Transfer for several invoices41,90 €"
+    "06.03.2026Card payment49,25 €"
+    "07.03.2026Card payment56,60 €"
+    "Carried forward241,85 €"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 420 230]
+  /Resources
+    /Font
+      - @4
+      - @6
+      - @5
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 2
+  text
+    "DayTextAmount"
+    "Brought forward241,85 €"
+    "08.03.2026Card payment63,95 €"
+    "09.03.2026Card payment71,30 €"
+    "10.03.2026Card payment78,65 €"
+    "11.03.2026Transfer for several invoices86,00 €"
+    "12.03.2026Card payment93,35 €"
+    "13.03.2026Card payment100,70 €"
+    "14.03.2026Card payment108,05 €"
+    "15.03.2026Card payment115,40 €"
+    "Carried forward959,25 €"
+page 4
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 420 230]
+  /Resources
+    /Font
+      - @4
+      - @6
+      - @5
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 3
+  text
+    "DayTextAmount"
+    "Brought forward959,25 €"
+    "16.03.2026Card payment122,75 €"
+    "17.03.2026Transfer for several invoices130,10 €"
+    "18.03.2026Card payment137,45 €"
+    "19.03.2026Card payment144,80 €"
+    "20.03.2026Card payment152,15 €"
+    "21.03.2026Card payment159,50 €"
+    "22.03.2026Card payment166,85 €"
+    "Total1.972,85 €"
+page 5
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 420 230]
+  /Resources
+    /Font
+      - @5
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 4
+  text
+    "01.03.2026: Card payment"
+    "02.03.2026: Card payment"
+    "03.03.2026: Card payment"
+    "04.03.2026: Card payment"
+    "05.03.2026: Transfer for several invoices"
+    "06.03.2026: Card payment"
+    "07.03.2026: Card payment"
+    "08.03.2026: Card payment"
+    "09.03.2026: Card payment"
+    "10.03.2026: Card payment"
+page 6
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 420 230]
+  /Resources
+    /Font
+      - @5
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 5
+  text
+    "11.03.2026: Transfer for several invoices"
+    "12.03.2026: Card payment"
+    "13.03.2026: Card payment"
+    "14.03.2026: Card payment"

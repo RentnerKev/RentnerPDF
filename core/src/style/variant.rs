@@ -1,6 +1,7 @@
 //! Variants with a meaning on paper. Interactive and screen variants never match.
 
 use super::decl::Direction;
+use super::document::ComputedId;
 
 /// Bit set of node conditions a class depends on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -40,6 +41,8 @@ pub(crate) struct NodeContext {
     /// Zero-based index and sibling count; `None` for nodes without siblings context.
     pub(crate) sibling: Option<(usize, usize)>,
     pub(crate) direction: Direction,
+    /// The parent's style if its `space-*` or `divide-*` apply to the node.
+    pub(crate) between: Option<ComputedId>,
 }
 
 impl NodeContext {
@@ -47,6 +50,16 @@ impl NodeContext {
         Self {
             sibling: Some((index, count)),
             direction,
+            between: None,
+        }
+    }
+
+    /// The same position below a parent whose style `between` puts space or
+    /// lines between its children: they apply to every child but the last.
+    pub(crate) fn with_between(self, between: Option<ComputedId>, is_last: bool) -> Self {
+        Self {
+            between: between.filter(|_| !is_last),
+            ..self
         }
     }
 

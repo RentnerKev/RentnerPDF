@@ -36,7 +36,7 @@ fn unsupported_utilities_explain_alternatives() {
     let system = system();
     for (class, code) in [
         ("drop-shadow-md", WarningCode::UnsupportedClass),
-        ("space-x-4", WarningCode::UnsupportedClass),
+        ("place-items-center", WarningCode::UnsupportedClass),
         ("bg-cover", WarningCode::UnsupportedClass),
         ("fixed", WarningCode::UnsupportedClass),
         ("w-screen", WarningCode::UnsupportedClass),
@@ -49,7 +49,7 @@ fn unsupported_utilities_explain_alternatives() {
     ] {
         assert_eq!(issue(&system, class).code, code, "{class}");
     }
-    assert!(issue(&system, "space-y-2").message.contains("gap-y-"));
+    assert!(issue(&system, "sticky").message.contains("repeat-header"));
 }
 
 #[test]

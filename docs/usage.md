@@ -19,7 +19,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
 - [Engine](#engine): options, backends, cancellation, progress, batches, streams, fonts at run time, closing
 - [Components](#components): document, pages, boxes, text, page flow, columns
-- [Styling](#styling): `className`, `style`, opacity, gradients, shadows, transforms, themes, editor support
+- [Styling](#styling): `className`, `style`, space and lines between children, opacity, gradients, shadows, transforms, themes, editor support
 - [Tables](#tables): element tables and data tables
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
@@ -886,6 +886,31 @@ const box = (
     </View>
 )
 ```
+
+### Space and lines between children
+
+`space-x-*` and `space-y-*` put space between the children of a box, `divide-x` and `divide-y` lines. The classes are those of Tailwind CSS v4: steps of the theme, negative and arbitrary values (`-space-x-2`, `space-y-[3mm]`), widths, colors and styles of the lines (`divide-y-2`, `divide-gray-300`, `divide-dashed`), and `space-x-reverse` or `divide-y-reverse`, which move the space or the line to the other side of each child.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#space-divide -->
+
+```tsx
+const services = (
+    <View className="divide-y divide-gray-300">
+        {['Setup', 'Maintenance', 'Backup'].map((name) => (
+            <View key={name} className="space-y-1 py-2">
+                <Text className="font-bold">{name}</Text>
+                <Text>Price per month, plus VAT</Text>
+            </View>
+        ))}
+    </View>
+)
+```
+
+- They set the margin and the border of every child but the last, and a class or `style` of the child itself wins: `mb-0` on one child removes the space below it. Children are the elements that end up in the box: those that a component, a fragment or a list renders count one by one, also if they are `hidden`.
+- They work on `Page` and `View` with any layout (block, `flex`, `grid`, `columns-*`) and in table cells. Space and lines go on on the next page. `space-x-*` and `divide-x` follow the text direction.
+- On a `Table`, `divide-y` draws lines between its rows, on a `Row` (also with `rowClassName`, `headerClassName` and the `className` of `totals`) `divide-x` draws them between its cells. Header, body and footer rows count together, so one class on the table is enough; in HTML, each section needs its own.
+- Rows and cells have no margins. `space-*` on a `Table` or `Row` has no effect and gives a `NO_EFFECT` warning; use `gap-*` on the table instead.
+- On an element without children (an image, an SVG or a text), they have no effect either. Between inline texts of a `Text`, they are not supported and give an `UNSUPPORTED_CLASS` warning, an error in [strict mode](#strict-mode); put separate texts into a `View` with `flex`.
 
 ### Opacity
 

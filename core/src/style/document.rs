@@ -30,7 +30,7 @@ pub(crate) use table::{ColumnWidth, TableStyle};
 use super::color::Rgba;
 use super::computed::{Cascade, Origin};
 use super::decl::{
-    FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens, TextTransform,
+    Direction, FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens, TextTransform,
     TextWrapStyle as SpecifiedTextWrapStyle,
 };
 use super::units::Length;
@@ -235,7 +235,7 @@ pub(crate) fn style_document(
             .map(|color| color.resolve(inherited.color))
             .filter(|color| color.a > 0.0);
         let mut nodes = Vec::new();
-        styler.children(&page.children, path, &inherited, &mut nodes)?;
+        styler.children(&page.children, path, &inherited, style, &mut nodes)?;
         let mut regions = Vec::new();
         // Headers and footers are not in the columns of the page.
         let mut around_regions = Cow::Borrowed(inherited.as_ref());
@@ -284,6 +284,9 @@ pub(crate) fn style_document(
 struct LocalClassEntry {
     list: Arc<ClassList>,
     computed: Box<[Option<ComputedId>]>,
+    /// The styles below parents with `space-*` or `divide-*`: per style of
+    /// the parent, index of the context and direction.
+    between: HashMap<(ComputedId, usize, Direction), ComputedId>,
 }
 
 impl LocalClassEntry {
@@ -292,6 +295,9 @@ impl LocalClassEntry {
         context: &NodeContext,
         styles: &mut StyleBuilder,
     ) -> Result<ComputedId, Error> {
+        if let Some(parent) = context.between {
+            return self.resolve_child(parent, context, styles);
+        }
         let index = self.list.context_index(context);
         let cell = &mut self.computed[index];
         if let Some(id) = *cell {
@@ -300,6 +306,49 @@ impl LocalClassEntry {
         let id = styles.add_computed(self.list.resolve_at(context, index))?;
         *cell = Some(id);
         Ok(id)
+    }
+
+    /// The style of a child on which `parent` sets space or lines.
+    fn resolve_child(
+        &mut self,
+        parent: ComputedId,
+        context: &NodeContext,
+        styles: &mut StyleBuilder,
+    ) -> Result<ComputedId, Error> {
+        let key = (parent, self.list.context_index(context), context.direction);
+        if let Some(&id) = self.between.get(&key) {
+            return Ok(id);
+        }
+        let between = styles.pools.computed(parent).between.as_deref();
+        let computed = self.list.compute_child(between, context, &[]);
+        let id = styles.add_computed(Arc::new(computed))?;
+        self.between.insert(key, id);
+        Ok(id)
+    }
+}
+
+/// Nodes whose children take less from `space-*` and `divide-*` than those
+/// of a box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BetweenUse {
+    /// Without children, such as an image.
+    NoChildren,
+    /// The inline runs of a text.
+    InlineText,
+    /// Rows and cells have borders but no margins.
+    TableParts,
+}
+
+impl BetweenUse {
+    /// For a text with the content `text`.
+    fn of_text(text: &TextContent) -> Self {
+        let is_span = |part: &&TextPart| matches!(part, TextPart::Span(_));
+        match text {
+            TextContent::Parts(parts) if parts.iter().filter(is_span).count() > 1 => {
+                Self::InlineText
+            }
+            _ => Self::NoChildren,
+        }
     }
 }
 
@@ -321,15 +370,24 @@ impl Styler<'_> {
         children: &[Node],
         parent_path: &dyn Display,
         parent: &Inherited,
+        parent_style: ComputedId,
         nodes: &mut Vec<NodeStyle>,
     ) -> Result<(), Error> {
         let count = children.len();
+        let between = self.between(parent_style);
         for (index, child) in children.iter().enumerate() {
             let path = &format_args!("{parent_path}.children[{index}]");
-            let context = NodeContext::new(index, count, parent.layout_direction());
+            let context = NodeContext::new(index, count, parent.layout_direction())
+                .with_between(between, index + 1 == count);
             self.node_styles(child, path, &context, parent, nodes)?;
         }
         Ok(())
+    }
+
+    /// The style `parent` if it puts space or lines between its children.
+    fn between(&self, parent: ComputedId) -> Option<ComputedId> {
+        let computed = self.styles.pools.computed(parent);
+        computed.between.is_some().then_some(parent)
     }
 
     /// Styles `node` at `path` and its subtree, in pre-order. A node's own
@@ -360,7 +418,7 @@ impl Styler<'_> {
                     None,
                 );
                 nodes.push(self.styles.node(&inherited, style, false)?);
-                self.children(&view.children, path, &inherited, nodes)?;
+                self.children(&view.children, path, &inherited, style, nodes)?;
             }
             Node::Text(text) => {
                 let direction = parent.resolve_dir(text.dir, || {
@@ -382,6 +440,7 @@ impl Styler<'_> {
                 if inherited.hyphens == SpecifiedHyphens::Auto {
                     self.check_hyphenation(inherited.lang.as_deref(), path)?;
                 }
+                self.check_between(style, BetweenUse::of_text(&text.text), path)?;
                 let mut node = self.styles.node(&inherited, style, true)?;
                 let mut inline = Vec::new();
                 self.inline_styles(&text.text, path, &inherited, &mut inline)?;
@@ -403,6 +462,7 @@ impl Styler<'_> {
                     parent,
                     path,
                 )?;
+                self.check_between(style, BetweenUse::NoChildren, path)?;
                 let inherited = parent.child(self.styles.pools.computed(style));
                 nodes.push(self.styles.node(&inherited, style, false)?);
             }
@@ -416,6 +476,7 @@ impl Styler<'_> {
                     parent,
                     path,
                 )?;
+                self.check_between(style, BetweenUse::TableParts, path)?;
                 // Cells inherit the table's direction, not `auto` itself.
                 let inherited = parent.table_child(
                     self.styles.pools.computed(style),
@@ -427,7 +488,7 @@ impl Styler<'_> {
                 );
                 let index = nodes.len();
                 nodes.push(self.styles.node(&inherited, style, false)?);
-                let table_style = self.table(table, path, &inherited, nodes)?;
+                let table_style = self.table(table, path, &inherited, style, nodes)?;
                 if let Some(node) = nodes.get_mut(index) {
                     node.table = Some(self.styles.add_table(table_style)?);
                 }
@@ -464,6 +525,7 @@ impl Styler<'_> {
                 parent,
                 path,
             )?;
+            self.check_between(style, BetweenUse::of_text(&span.text), path)?;
             let computed = self.styles.pools.computed(style);
             let inherited = parent.span(computed, span.lang.as_deref());
             let background = computed
@@ -515,6 +577,35 @@ impl Styler<'_> {
         self.report(warning, "columns", path)
     }
 
+    /// Reports `space-*` and `divide-*` on a node with children of the kind
+    /// `children` if they do nothing there.
+    pub(super) fn check_between(
+        &mut self,
+        style: ComputedId,
+        children: BetweenUse,
+        path: &dyn Display,
+    ) -> Result<(), Error> {
+        let Some(between) = &self.styles.pools.computed(style).between else {
+            return Ok(());
+        };
+        let (code, message) = match children {
+            BetweenUse::InlineText => (
+                WarningCode::UnsupportedClass,
+                "`space-*` and `divide-*` do not apply to inline text; put separate texts into a `View` with `flex`",
+            ),
+            BetweenUse::NoChildren => (
+                WarningCode::NoEffect,
+                "`space-*` and `divide-*` have no effect here: there are no children to put space or lines between",
+            ),
+            BetweenUse::TableParts if between.has_space() => (
+                WarningCode::NoEffect,
+                "`space-*` has no effect in a table, whose rows and cells have no margins; use `gap-*` on the table",
+            ),
+            BetweenUse::TableParts => return Ok(()),
+        };
+        self.report(Warning::new(code, message), "between", path)
+    }
+
     /// The computed style of one node from its class list and typed style.
     fn computed_style(
         &mut self,
@@ -523,6 +614,8 @@ impl Styler<'_> {
         context: &NodeContext,
         path: &dyn Display,
     ) -> Result<ComputedId, Error> {
+        // What the parent sets goes through the cascade of a class list.
+        let class_name = class_name.or(context.between.map(|_| ""));
         if style.is_none() {
             let Some(name) = class_name else {
                 return Ok(UNSTYLED);
@@ -543,8 +636,12 @@ impl Styler<'_> {
             }
             if self.class_lists.len() < MAX_RENDER_CLASS_LISTS {
                 let computed = vec![None; list.memo_len()].into_boxed_slice();
-                self.class_lists
-                    .insert(name.into(), LocalClassEntry { list, computed });
+                let entry = LocalClassEntry {
+                    list,
+                    computed,
+                    between: HashMap::new(),
+                };
+                self.class_lists.insert(name.into(), entry);
                 None
             } else {
                 Some(list)
@@ -567,20 +664,24 @@ impl Styler<'_> {
             }
             None => Vec::new(),
         };
+        let between = context
+            .between
+            .and_then(|parent| self.styles.pools.computed(parent).between.as_deref());
         if let Some(list) = transient {
-            let computed = if inline.is_empty() {
+            let computed = if inline.is_empty() && between.is_none() {
                 list.resolve_at(context, list.context_index(context))
             } else {
-                Arc::new(list.compute(context, &inline))
+                Arc::new(list.compute_child(between, context, &inline))
             };
             return self.styles.add_computed(computed);
         }
         let class = class_name.and_then(|name| self.class_lists.get_mut(name));
         Ok(match (class, inline.is_empty()) {
             (Some(class), true) => class.resolve(context, &mut self.styles)?,
-            (Some(class), false) => self
-                .styles
-                .add_computed(Arc::new(class.list.compute(context, &inline)))?,
+            (Some(class), false) => {
+                let computed = class.list.compute_child(between, context, &inline);
+                self.styles.add_computed(Arc::new(computed))?
+            }
             (None, false) => {
                 let mut cascade = Cascade::default();
                 for decl in &inline {

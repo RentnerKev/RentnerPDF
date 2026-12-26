@@ -27,6 +27,7 @@ import { S6Fonts } from './documents/s6-fonts.tsx'
 import { LongTables } from './documents/long-tables.tsx'
 import { LineBreaking } from './documents/s6-line-breaking.tsx'
 import { Shadows } from './documents/shadows.tsx'
+import { SpaceDivide } from './documents/space-divide.tsx'
 import { Tables } from './documents/tables.tsx'
 import { Themes } from './documents/themes.tsx'
 import { Transforms } from './documents/transforms.tsx'
@@ -86,6 +87,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'columns',
         covers: 'columns: terms and conditions over several pages with balanced columns at the end, a newsletter with columns of a given width, a card, a link and a table with a repeated header that are split over columns, a picture, a heading and column breaks; in right-to-left text, in a grid, in a table cell and in the footer',
         element: <Columns />,
+    },
+    {
+        name: 'space-divide',
+        covers: 'space and lines between children: components, fragments and lists, negative and reversed space, line styles and colors, children with classes of their own, right-to-left text, grids, columns, element tables, and a list and a data table with running totals across pages',
+        element: <SpaceDivide />,
     },
     {
         name: 'facing-pages',

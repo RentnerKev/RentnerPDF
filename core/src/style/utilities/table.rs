@@ -70,6 +70,11 @@ pub(crate) enum Emit {
     Ring(ShadowSide),
     /// Width or color of the gap below a ring.
     RingOffset,
+    /// Margins between the children.
+    Space(Axis),
+    /// The width of the lines between the children.
+    DivideWidth(Axis),
+    DivideColor,
     Rotate,
     Scale(&'static [Axis]),
     Skew(&'static [Axis]),
@@ -193,6 +198,11 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("border-e", Emit::Border(END)),
     functional("border-bs", Emit::Border(TOP)),
     functional("border-be", Emit::Border(BOTTOM)),
+    signed("space-x", Emit::Space(Axis::X)),
+    signed("space-y", Emit::Space(Axis::Y)),
+    functional("divide-x", Emit::DivideWidth(Axis::X)),
+    functional("divide-y", Emit::DivideWidth(Axis::Y)),
+    functional("divide", Emit::DivideColor),
     functional("outline", Emit::Outline),
     signed("outline-offset", Emit::OutlineOffset),
     functional("decoration", Emit::DecorationColor),

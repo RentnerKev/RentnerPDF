@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use super::between::BetweenDecl;
 use super::color::Color;
 use super::gradient::{GradientImage, GradientStop, StopColor};
 use super::shadow::ShadowDecl;
@@ -441,6 +442,8 @@ pub(crate) enum Decl {
     BorderWidth(Side, Length),
     BorderColor(Side, Color),
     BorderStyle(BorderStyle),
+    /// Margins and borders between the children of the node.
+    Between(BetweenDecl),
     Radius(Corner, Length),
     OutlineWidth(Length),
     OutlineColor(Color),

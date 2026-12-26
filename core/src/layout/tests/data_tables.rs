@@ -34,6 +34,7 @@ struct ColumnSpec {
 struct DataSpec {
     columns: Vec<ColumnSpec>,
     rows: Vec<Vec<Datum>>,
+    class: Option<&'static str>,
     row_class: Option<&'static str>,
     header_class: Option<&'static str>,
     cell_class: Option<&'static str>,
@@ -77,6 +78,9 @@ impl DataSpec {
     }
 
     fn common(&self, table: &mut Value) {
+        if let Some(class) = self.class {
+            table["className"] = json!(class);
+        }
         if let Some(class) = self.cell_class {
             table["cellClassName"] = json!(class);
         }
@@ -398,6 +402,7 @@ fn ledger(rows: usize) -> DataSpec {
                 ]
             })
             .collect(),
+        class: None,
         row_class: Some("odd:bg-[#eee] border-b"),
         header_class: Some("font-bold border-b"),
         cell_class: Some("px-[2pt] py-[1pt]"),
@@ -875,7 +880,19 @@ const WORDS: &[&str] = &[
     "Kundennummer",
     "tax",
 ];
-const ROW_CLASSES: &[&str] = &["", "odd:bg-[#eee]", "py-[2pt] border-b", "even:text-[11pt]"];
+const ROW_CLASSES: &[&str] = &[
+    "",
+    "odd:bg-[#eee]",
+    "py-[2pt] border-b",
+    "even:text-[11pt]",
+    "divide-x-[2pt]",
+    "odd:divide-x divide-red-500",
+];
+const TABLE_CLASSES: &[&str] = &[
+    "divide-y-[2pt]",
+    "divide-y divide-y-reverse divide-x-2",
+    "border divide-y divide-dashed divide-red-500",
+];
 const COLUMN_CLASSES: &[&str] = &[
     "",
     "font-bold",
@@ -924,7 +941,10 @@ fn spec() -> impl Strategy<Value = DataSpec> {
             (
                 Just(columns),
                 prop::collection::vec(row, 0..30),
-                prop::option::of(prop::sample::select(ROW_CLASSES)),
+                (
+                    prop::option::of(prop::sample::select(TABLE_CLASSES)),
+                    prop::option::of(prop::sample::select(ROW_CLASSES)),
+                ),
                 any::<bool>(),
                 any::<bool>(),
                 any::<bool>(),
@@ -932,11 +952,20 @@ fn spec() -> impl Strategy<Value = DataSpec> {
             )
         })
         .prop_map(
-            |(columns, rows, row_class, totals_row, totals, repeat_header, repeat_footer)| {
+            |(
+                columns,
+                rows,
+                (class, row_class),
+                totals_row,
+                totals,
+                repeat_header,
+                repeat_footer,
+            )| {
                 let summed = columns.iter().any(|column| column.sum);
                 DataSpec {
                     columns,
                     rows,
+                    class,
                     row_class,
                     header_class: Some("font-bold"),
                     cell_class: Some("px-[2pt]"),

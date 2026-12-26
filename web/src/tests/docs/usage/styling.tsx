@@ -36,6 +36,19 @@ const box = (
 )
 // #endregion style
 
+// #region space-divide
+const services = (
+    <View className="divide-y divide-gray-300">
+        {['Setup', 'Maintenance', 'Backup'].map((name) => (
+            <View key={name} className="space-y-1 py-2">
+                <Text className="font-bold">{name}</Text>
+                <Text>Price per month, plus VAT</Text>
+            </View>
+        ))}
+    </View>
+)
+// #endregion space-divide
+
 // #region opacity
 const archived = (
     <View className="border border-gray-300 bg-white p-4 opacity-50">
@@ -206,6 +219,7 @@ const result = await engine.renderDetailed(
             <Text className="font-display text-brand">Brand colors</Text>
             <Badge overdue />
             {box}
+            {services}
             {archived}
             {banner}
             {card}

@@ -10,6 +10,7 @@
 //! Lengths follow the browser: `px` = 0.75 pt, `rem` = root font size
 //! (16 px = 12 pt by default); print units are valid everywhere.
 
+mod between;
 mod candidate;
 mod class_list;
 mod color;

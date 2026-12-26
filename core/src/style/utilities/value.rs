@@ -14,12 +14,13 @@ use super::gradient::{gradient, gradient_alias, gradient_stop};
 use super::shadow::{ring, ring_offset, shadow};
 use super::table::Emit;
 use super::transform::{origin, rotate, scale, skew, translate};
+use crate::style::between::BetweenDecl;
 use crate::style::candidate::{Modifier, ValueSpec};
 use crate::style::decl::{Corner, Decl, LengthOrAuto, Overflow, Side, Size};
 use crate::style::theme::Theme;
 use crate::style::units::Length;
 pub(super) use border::pixels;
-use border::{border, outline, radius};
+use border::{border, divide_width, outline, radius};
 pub(super) use color::{alpha_modifier, color};
 use columns::columns;
 pub(crate) use grid::parse_track_list;
@@ -118,6 +119,7 @@ fn accepts_modifier(request: &Request<'_, '_>) -> bool {
         | Emit::Shadow(_)
         | Emit::Ring(_)
         | Emit::RingOffset
+        | Emit::DivideColor
         | Emit::DecorationColor => true,
         Emit::Width
         | Emit::Height
@@ -195,6 +197,18 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         },
         Emit::Text => text(request),
         Emit::Border(sides) => border(request, sides),
+        Emit::Space(axis) => {
+            let length = request.sign(spacing(request)?);
+            Ok(vec![Decl::Between(BetweenDecl::Space(axis, length))])
+        }
+        Emit::DivideWidth(axis) => {
+            let width = divide_width(request)?;
+            Ok(vec![Decl::Between(BetweenDecl::DivideWidth(axis, width))])
+        }
+        Emit::DivideColor => match color(request)? {
+            Some(color) => Ok(vec![Decl::Between(BetweenDecl::DivideColor(color))]),
+            None => invalid("not a line style or a color"),
+        },
         Emit::Outline => outline(request),
         Emit::OutlineOffset => {
             let offset = match request.value {
