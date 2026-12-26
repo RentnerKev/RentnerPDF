@@ -3,12 +3,13 @@
 
 use std::borrow::Cow;
 
+use super::align::{Align, Alignment, Distribute};
 use super::color::{Color, parse_color};
 use super::decl::{
-    Align, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, Distribute,
-    FlexDirection, FlexWrap, FontStyle, GridTemplate, Hyphens, LengthOrAuto, LineHeight, ObjectFit,
-    ObjectPosition, Side, Size, TextAlign, TextDecorationLine, TextTransform, TextWrapStyle,
-    VerticalAlign, parse_font_stretch, parse_font_variation_settings,
+    BorderStyle, BreakBetween, BreakInside, Corner, Decl, Display, FlexDirection, FlexWrap,
+    FontStyle, GridTemplate, Hyphens, LengthOrAuto, LineHeight, ObjectFit, ObjectPosition, Side,
+    Size, TextAlign, TextDecorationLine, TextTransform, TextWrapStyle, VerticalAlign,
+    parse_font_stretch, parse_font_variation_settings,
 };
 use super::theme::{Theme, is_line_height_multiplier, parse_font_family, parse_line_height};
 use super::units::Length;
@@ -232,9 +233,9 @@ impl Builder<'_> {
         });
         self.single_property("alignItems", style.align_items, |_, align| {
             Ok(Decl::AlignItems(match align {
-                ir::AlignItems::Start | ir::AlignItems::FlexStart => Align::Start,
-                ir::AlignItems::End | ir::AlignItems::FlexEnd => Align::End,
-                ir::AlignItems::Center => Align::Center,
+                ir::AlignItems::Start | ir::AlignItems::FlexStart => Align::At(Alignment::Start),
+                ir::AlignItems::End | ir::AlignItems::FlexEnd => Align::At(Alignment::End),
+                ir::AlignItems::Center => Align::At(Alignment::Center),
                 ir::AlignItems::Baseline => Align::Baseline,
                 ir::AlignItems::Stretch => Align::Stretch,
             }))
@@ -242,9 +243,9 @@ impl Builder<'_> {
         self.single_property("alignSelf", style.align_self, |_, align| {
             Ok(Decl::AlignSelf(match align {
                 ir::AlignSelf::Auto => Align::Auto,
-                ir::AlignSelf::Start | ir::AlignSelf::FlexStart => Align::Start,
-                ir::AlignSelf::End | ir::AlignSelf::FlexEnd => Align::End,
-                ir::AlignSelf::Center => Align::Center,
+                ir::AlignSelf::Start | ir::AlignSelf::FlexStart => Align::At(Alignment::Start),
+                ir::AlignSelf::End | ir::AlignSelf::FlexEnd => Align::At(Alignment::End),
+                ir::AlignSelf::Center => Align::At(Alignment::Center),
                 ir::AlignSelf::Baseline => Align::Baseline,
                 ir::AlignSelf::Stretch => Align::Stretch,
             }))
@@ -252,9 +253,13 @@ impl Builder<'_> {
         self.single_property("justifyContent", style.justify_content, |_, justify| {
             Ok(Decl::JustifyContent(match justify {
                 ir::JustifyContent::Normal => Distribute::Normal,
-                ir::JustifyContent::Start | ir::JustifyContent::FlexStart => Distribute::Start,
-                ir::JustifyContent::End | ir::JustifyContent::FlexEnd => Distribute::End,
-                ir::JustifyContent::Center => Distribute::Center,
+                ir::JustifyContent::Start | ir::JustifyContent::FlexStart => {
+                    Distribute::At(Alignment::Start)
+                }
+                ir::JustifyContent::End | ir::JustifyContent::FlexEnd => {
+                    Distribute::At(Alignment::End)
+                }
+                ir::JustifyContent::Center => Distribute::At(Alignment::Center),
                 ir::JustifyContent::SpaceBetween => Distribute::SpaceBetween,
                 ir::JustifyContent::SpaceAround => Distribute::SpaceAround,
                 ir::JustifyContent::SpaceEvenly => Distribute::SpaceEvenly,
@@ -443,10 +448,10 @@ impl Builder<'_> {
         });
         self.single_property("textDecoration", style.text_decoration, |_, line| {
             Ok(Decl::TextDecorationLine(match line {
-                ir::TextDecoration::None => TextDecorationLine::None,
-                ir::TextDecoration::Underline => TextDecorationLine::Underline,
-                ir::TextDecoration::Overline => TextDecorationLine::Overline,
-                ir::TextDecoration::LineThrough => TextDecorationLine::LineThrough,
+                ir::TextDecoration::None => None,
+                ir::TextDecoration::Underline => Some(TextDecorationLine::Underline),
+                ir::TextDecoration::Overline => Some(TextDecorationLine::Overline),
+                ir::TextDecoration::LineThrough => Some(TextDecorationLine::LineThrough),
             }))
         });
         self.single_property("textTransform", style.text_transform, |_, transform| {

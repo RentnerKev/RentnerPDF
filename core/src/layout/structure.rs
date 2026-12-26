@@ -17,7 +17,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::pdf::tagging::ListNumbering;
 
-use super::inline::InlineTagKind;
+use super::fields::ResolvedText;
+use super::inline::{InlineContent, InlineTagKind};
 use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxNode, BoxTree};
 use crate::display::{ContentKey, Element, ElementKind, FigureBounds, Kid, LinkTarget, Structure};
@@ -136,14 +137,11 @@ pub(super) fn inline_key(id: BoxId, index: u32) -> ContentKey {
 pub(super) fn build(
     tree: &BoxTree,
     lang: Option<&str>,
-    final_fields: Vec<(BoxId, super::fields::ResolvedText)>,
+    final_fields: Vec<(BoxId, ResolvedText)>,
 ) -> Tagging {
     let mut builder = Builder {
         tree,
-        final_fields: final_fields
-            .into_iter()
-            .map(|(id, field)| (id, field.text))
-            .collect(),
+        final_fields: final_fields.into_iter().collect(),
         elements: Vec::new(),
         artifact: vec![false; tree.nodes.len()],
         links: HashMap::new(),
@@ -225,7 +223,7 @@ impl<'t> Scope<'t> {
 
 struct Builder<'t> {
     tree: &'t BoxTree,
-    final_fields: HashMap<BoxId, String>,
+    final_fields: HashMap<BoxId, ResolvedText>,
     elements: Vec<Element>,
     artifact: Vec<bool>,
     links: HashMap<BoxId, String>,
@@ -283,7 +281,7 @@ impl<'t> Builder<'t> {
     fn walk(&mut self, id: BoxId, scope: Scope<'t>, out: &mut Vec<Kid>) {
         let tree = self.tree;
         let node = tree.node(id);
-        if node.is_hidden() {
+        if !tree.shows_anything(id) {
             return;
         }
         let tag = node.tag();
@@ -296,7 +294,8 @@ impl<'t> Builder<'t> {
             lang: tag.and_then(|tag| tag.lang.as_deref()).or(scope.lang),
             ..scope
         };
-        if let Some(target) = node.nav().and_then(|nav| nav.link.as_ref()) {
+        // What is visible in an invisible link does not make it one.
+        if let Some(target) = node.link() {
             let alt = link_alt(self.tree, id, target, Some(&self.final_fields));
             self.links.insert(id, alt.clone());
             let mut kids = Vec::new();
@@ -645,13 +644,13 @@ impl<'t> Builder<'t> {
         let mut stack = vec![id];
         while let Some(current) = stack.pop() {
             let node = self.tree.node(current);
-            if node.is_hidden() {
+            if !self.tree.shows_anything(current) {
                 continue;
             }
             if let Some(flag) = self.artifact.get_mut(current.index()) {
                 *flag = true;
             }
-            if let Some(target) = node.nav().and_then(|nav| nav.link.as_ref()) {
+            if let Some(target) = node.link() {
                 let alt = link_alt(self.tree, current, target, Some(&self.final_fields));
                 self.links.insert(current, alt.clone());
                 let annotations = vec![Kid::Annotations(key(current))];
@@ -679,7 +678,7 @@ pub(super) fn link_alt(
     tree: &BoxTree,
     id: BoxId,
     target: &LinkTarget,
-    fields: Option<&HashMap<BoxId, String>>,
+    fields: Option<&HashMap<BoxId, ResolvedText>>,
 ) -> String {
     let text = text_of(tree, id, fields);
     if !text.is_empty() {
@@ -687,7 +686,8 @@ pub(super) fn link_alt(
     }
     let mut alts = Vec::new();
     collect(tree, id, &mut |_, node| {
-        if matches!(node.kind, BoxKind::Image(_))
+        if node.visible
+            && matches!(node.kind, BoxKind::Image(_))
             && let Some(alt) = node.tag().and_then(|tag| tag.alt.as_deref())
             && !alt.trim().is_empty()
         {
@@ -703,22 +703,37 @@ pub(super) fn link_alt(
     }
 }
 
-/// The text of box `id` and its descendants, with white space collapsed.
-fn text_of(tree: &BoxTree, id: BoxId, fields: Option<&HashMap<BoxId, String>>) -> String {
+/// The visible text of box `id` and its descendants, with white space
+/// collapsed.
+fn text_of(tree: &BoxTree, id: BoxId, fields: Option<&HashMap<BoxId, ResolvedText>>) -> String {
     let mut parts = Vec::new();
     collect(tree, id, &mut |id, node| {
         if let BoxKind::Text(leaf_index) = node.kind {
             let leaf = tree.text_at(leaf_index);
-            let text = fields
-                .and_then(|fields| fields.get(&id))
-                .unwrap_or(&leaf.shaped().paragraph.text);
-            parts.extend(text.split_whitespace());
+            let field = fields.and_then(|fields| fields.get(&id));
+            let paragraph = &leaf.shaped().paragraph;
+            let is_partly_visible =
+                |inline: &&InlineContent| inline.styles.iter().any(|style| !style.visible);
+            if let Some(inline) = leaf.inline.as_deref().filter(is_partly_visible) {
+                let ends = field.and_then(|field| Some((field, field.ends.as_deref()?)));
+                let text = match ends {
+                    Some((field, ends)) => inline.visible_source(&field.text, ends),
+                    None => inline.visible_text(paragraph),
+                };
+                parts.extend(
+                    text.split_whitespace()
+                        .map(|word| Cow::Owned(word.to_owned())),
+                );
+            } else if node.visible {
+                let text = field.map_or(&paragraph.text, |field| &field.text);
+                parts.extend(text.split_whitespace().map(Cow::Borrowed));
+            }
         }
     });
     parts.join(" ")
 }
 
-/// Visits visible boxes in document order.
+/// Visits the boxes in document order that are not hidden.
 fn collect<'t>(tree: &'t BoxTree, id: BoxId, visit: &mut impl FnMut(BoxId, &'t BoxNode)) {
     let node = tree.node(id);
     if node.is_hidden() {

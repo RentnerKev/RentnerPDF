@@ -11,6 +11,9 @@ struct Axes {
     row: bool,
     reverse: bool,
     cross_reverse: bool,
+    /// Whether `flex-*-reverse` turns the main axis and `flex-wrap-reverse`
+    /// the cross axis around.
+    flipped: [bool; 2],
 }
 
 impl Axes {
@@ -28,6 +31,7 @@ impl Axes {
             row,
             reverse: reverse ^ (row && rtl),
             cross_reverse: (style.flex_wrap == FlexWrap::WrapReverse) ^ (!row && rtl),
+            flipped: [reverse, style.flex_wrap == FlexWrap::WrapReverse],
         }
     }
 
@@ -233,6 +237,7 @@ impl BoxTree {
     ) -> LayoutOutput {
         let style = &frame.style;
         let axes = Axes::new(style);
+        let [main_flipped, cross_flipped] = axes.flipped;
         let children = self.node(id).children.clone();
         let mut parent = frame.inner();
         let width_mode = input
@@ -550,8 +555,12 @@ impl BoxTree {
         }
         let line_sum = lines.iter().map(|line| line.cross).sum::<f32>()
             + cross_gap * lines.len().saturating_sub(1) as f32;
-        let (mut line_start, between_lines) =
-            distribute(style.align_content, cross - line_sum, lines.len());
+        let (mut line_start, between_lines) = distribute(
+            style.align_content,
+            cross - line_sum,
+            lines.len(),
+            cross_flipped,
+        );
         for line in lines {
             let group = &mut items[line.range.clone()];
             let free = main
@@ -567,7 +576,8 @@ impl BoxTree {
                 0.0
             };
             let remaining = if auto_size > 0.0 { 0.0 } else { free };
-            let (leading, between) = distribute(style.justify_content, remaining, group.len());
+            let (leading, between) =
+                distribute(style.justify_content, remaining, group.len(), main_flipped);
             let mut cursor = if axes.reverse {
                 remaining - leading - between * group.len().saturating_sub(1) as f32
             } else {
@@ -621,7 +631,7 @@ impl BoxTree {
                         line.baseline - item.cross - before
                     }
                 } else {
-                    align_offset(item.align, space)
+                    align_offset(item.align, space, cross_flipped)
                 };
                 let cross_pos = line_start + before + offset;
                 let physical = axes.size(
@@ -652,8 +662,8 @@ impl BoxTree {
             let measured = self.compute_child_layout(child, query).size;
             let free_main = main - axes.main(measured);
             let free_cross = cross - axes.cross(measured);
-            let (start, _) = distribute(style.justify_content, free_main, 1);
-            let offset = align_offset(align, free_cross);
+            let (start, _) = distribute(style.justify_content, free_main, 1, main_flipped);
+            let offset = align_offset(align, free_cross, cross_flipped);
             let origin = axes.size(
                 if axes.reverse {
                     free_main - start

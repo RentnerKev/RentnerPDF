@@ -36,7 +36,7 @@ fn unsupported_utilities_explain_alternatives() {
     let system = system();
     for (class, code) in [
         ("drop-shadow-md", WarningCode::UnsupportedClass),
-        ("place-items-center", WarningCode::UnsupportedClass),
+        ("place-content-baseline", WarningCode::UnsupportedClass),
         ("bg-cover", WarningCode::UnsupportedClass),
         ("fixed", WarningCode::UnsupportedClass),
         ("w-screen", WarningCode::UnsupportedClass),

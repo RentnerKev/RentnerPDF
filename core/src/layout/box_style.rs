@@ -150,6 +150,9 @@ pub(super) struct BoxStyle {
     /// of a grid with an aspect ratio.
     pub align_items: Option<Align>,
     pub align_self: Align,
+    /// Along the row, for the items of a grid; `None` is `normal`.
+    pub justify_items: Option<Align>,
+    pub justify_self: Align,
     pub align_content: Distribute,
     pub justify_content: Distribute,
     pub grid_template_columns: std::sync::Arc<[Track]>,
@@ -164,6 +167,15 @@ impl BoxStyle {
             parent.align_items.unwrap_or(Align::Stretch)
         } else {
             self.align_self
+        }
+    }
+
+    /// Where an item of the grid `parent` is in its columns.
+    pub fn justify(&self, parent: &Self) -> Align {
+        if self.justify_self == Align::Auto {
+            parent.justify_items.unwrap_or(Align::Stretch)
+        } else {
+            self.justify_self
         }
     }
 
@@ -186,11 +198,36 @@ impl BoxStyle {
             && self.size.height.resolve(None).is_none()
     }
 
-    /// Whether a grid item is as wide as its content, instead of filling
-    /// the column or having a length.
-    pub fn fits_content_across(&self) -> bool {
-        let auto_margins = self.margin.left.is_auto() || self.margin.right.is_auto();
-        self.size.width.is_content() || self.size.width.is_auto() && auto_margins
+    /// Whether an item of the grid `parent` without a width fills its
+    /// columns.
+    pub fn fills_columns(&self, parent: &Self) -> bool {
+        self.justify(parent) == Align::Stretch
+            && !(self.margin.left.is_auto() || self.margin.right.is_auto())
+    }
+
+    /// Whether an item of the grid `parent` fills its columns because a class
+    /// asks for it: then an image does too, and an aspect ratio does not
+    /// change the width.
+    pub fn is_stretched_across(&self, parent: &Self) -> bool {
+        let is_asked_for = self.justify_self != Align::Auto || parent.justify_items.is_some();
+        is_asked_for && self.fills_columns(parent)
+    }
+
+    /// The width of an item that fills columns with room for `width`. Limits
+    /// of the height count through the aspect ratio, unless a class asks to
+    /// fill the columns.
+    pub fn width_in_columns(&self, parent: &Self, width: f32, area: Size<Option<f32>>) -> f32 {
+        if self.is_stretched_across(parent) {
+            width
+        } else {
+            self.transfer_height_limits(width, area)
+        }
+    }
+
+    /// Whether an item of the grid `parent` is as wide as its content,
+    /// instead of filling its columns or having a length.
+    pub fn fits_content_across(&self, parent: &Self) -> bool {
+        self.size.width.is_content() || self.size.width.is_auto() && !self.fills_columns(parent)
     }
 
     /// Whether the item stretches only because nothing else is asked for.
@@ -353,6 +390,8 @@ pub(super) fn convert(input: &StyleInput<'_>) -> BoxStyle {
         flex_basis: dimension(style.flex_basis),
         align_items: style.align_items.filter(|&value| value != Align::Auto),
         align_self: style.align_self.unwrap_or(Align::Auto),
+        justify_items: style.justify_items.filter(|&value| value != Align::Auto),
+        justify_self: style.justify_self.unwrap_or(Align::Auto),
         align_content: style.align_content.unwrap_or(Distribute::Normal),
         justify_content: style.justify_content.unwrap_or(Distribute::Normal),
         grid_template_columns: template(&style.grid_template_columns),

@@ -10,6 +10,7 @@
 //! Lengths follow the browser: `px` = 0.75 pt, `rem` = root font size
 //! (16 px = 12 pt by default); print units are valid everywhere.
 
+mod align;
 mod between;
 mod candidate;
 mod class_list;
@@ -22,6 +23,7 @@ mod inline;
 mod position;
 mod shadow;
 mod suggest;
+mod text_decoration;
 mod theme;
 mod transform;
 mod units;
@@ -33,22 +35,25 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::{BuildHasher, RandomState};
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
+pub(crate) use align::{Align, Distribute};
 pub(crate) use color::{Color, ColorKeyword, Rgba, lerp, parse_hex, parse_keyword};
 pub(crate) use computed::{ComputedStyle, Edges};
 pub(crate) use decl::{
-    Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Direction, Display, Distribute,
-    FlexDirection, FlexWrap, GridLine, GridTemplate, LengthOrAuto, ObjectFit, ObjectPosition,
-    Overflow, Position, Size, TextTransform, Track, TrackBreadth, VerticalAlign,
+    AspectRatio, BorderStyle, BreakBetween, BreakInside, Direction, Display, FlexDirection,
+    FlexWrap, GridLine, GridTemplate, LengthOrAuto, ObjectFit, ObjectPosition, Overflow, Position,
+    Size, TextDecorationLine, TextDecorationStyle, TextTransform, Track, TrackBreadth,
+    VerticalAlign,
 };
 pub(crate) use document::{
     ColumnRole, ColumnWidth, ComputedId, DocumentStyles, LineHeight, NodeStyle, PageStyle,
-    StylePools, StyledInline, TableStyle, TextDecorations, TextStyle, TextStyleId, style_document,
+    StylePools, StyledInline, TableStyle, TextStyle, TextStyleId, style_document,
 };
 pub(crate) use gradient::{Gradient, GradientShape, LinearDirection, RadialExtent, RadialSize};
 pub(crate) use shadow::BoxShadow;
+pub(crate) use text_decoration::{TextDecoration, TextDecorations};
 pub use theme::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub(crate) use transform::Transform;
-pub(crate) use units::Length;
+pub(crate) use units::{Length, PT_PER_PX};
 pub(crate) use values::{CssValueSyntax, font_families, split_top_level_with};
 pub(crate) use variant::NodeContext;
 

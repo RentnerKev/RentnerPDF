@@ -115,7 +115,7 @@ impl Painter<'_, '_> {
     /// Records the clickable area of this link or element fragment.
     pub(super) fn navigate(&mut self, id: BoxId, x: f32, y: f32, height: f32) {
         let node = self.tree.node(id);
-        let Some(nav) = node.nav() else {
+        let Some(nav) = node.nav().filter(|_| node.visible) else {
             return;
         };
         let area = Bounds {

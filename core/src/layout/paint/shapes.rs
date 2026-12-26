@@ -34,7 +34,7 @@ const MAX_RADIUS: f32 = 1.0e6;
 const THREE_PX: f32 = 2.25;
 
 /// Length of a dot's dash: round caps turn it into a circle.
-const DOT: f32 = 0.01;
+pub(super) const DOT: f32 = 0.01;
 
 /// A rectangle in page coordinates.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -796,7 +796,7 @@ impl Borders {
 /// The dash pattern of a dashed line `length` long and `width` wide: as
 /// many dashes as fit with at least the nominal gap, the first and last
 /// at the ends; `None` (solid) when only one fits.
-fn dashes(width: f32, length: f32) -> Option<(Vec<f32>, f32)> {
+pub(super) fn dashes(width: f32, length: f32) -> Option<(Vec<f32>, f32)> {
     let (dash, gap) = if width < THREE_PX {
         (3.0 * width, 2.0 * width)
     } else {
@@ -812,7 +812,7 @@ fn dashes(width: f32, length: f32) -> Option<(Vec<f32>, f32)> {
 
 /// The pattern of a dotted line: dots of the line's width, one width
 /// apart, the first and last at the ends.
-fn dots(width: f32, length: f32) -> Option<(Vec<f32>, f32)> {
+pub(super) fn dots(width: f32, length: f32) -> Option<(Vec<f32>, f32)> {
     let intervals = (length / (2.0 * width)).round().max(1.0);
     if !intervals.is_finite() || length.is_nan() || length <= 0.0 {
         return Some((vec![DOT, 2.0 * width], DOT / 2.0));

@@ -157,10 +157,11 @@ fn check_bookmark(fields: &Fields<'_>) -> Result<(), BookmarkProblem> {
     Ok(())
 }
 
-/// The outline entry of a node with a valid bookmark or heading role.
-fn outline_mark(fields: &Fields<'_>) -> Option<OutlineMark> {
+/// The outline entry of a node with a valid bookmark or heading role, whose
+/// text reads `text`.
+fn outline_mark(fields: &Fields<'_>, text: impl Fn(&TextContent) -> String) -> Option<OutlineMark> {
     check_bookmark(fields).ok()?;
-    let text_title = || fields.text.map(|text| title_text(&text.literal()));
+    let text_title = || fields.text.map(|content| title_text(&text(content)));
     let (title, level) = match (fields.bookmark, fields.heading) {
         (None, None) | (Some(BookmarkSetting::Off), _) => return None,
         (None, Some(level)) => (text_title(), level),
@@ -210,13 +211,14 @@ pub(crate) fn ascii_uri(uri: &Arc<str>) -> Arc<str> {
 }
 
 /// What layout keeps of a node's navigation fields; `None` for most nodes.
-/// The document was validated, so invalid fields are left out here.
-pub(crate) fn of(node: &Node) -> Option<Box<Navigation>> {
+/// The document was validated, so invalid fields are left out here. `text`
+/// gives what a text reads as.
+pub(crate) fn of(node: &Node, text: impl Fn(&TextContent) -> String) -> Option<Box<Navigation>> {
     let fields = fields(node);
     let navigation = Navigation {
         id: fields.id.map(str::to_owned),
         link: fields.href.and_then(link_target),
-        bookmark: outline_mark(&fields),
+        bookmark: outline_mark(&fields, text),
         element: element(fields.id, fields.dataset),
     };
     (navigation.link.is_some() || navigation.bookmark.is_some() || navigation.element.is_some())

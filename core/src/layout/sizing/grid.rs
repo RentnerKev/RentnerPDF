@@ -6,6 +6,7 @@ use super::frame::Frame;
 use super::*;
 use crate::layout::box_style::BoxStyle;
 use crate::layout::flow::EPSILON;
+use crate::layout::geometry::Rect;
 use crate::style::{GridLine, Track, TrackBreadth};
 
 #[derive(Clone, Copy)]
@@ -362,7 +363,7 @@ impl Tracks {
         }
         let used = self.runs.iter().map(|t| t.base * t.count).sum::<f32>() + gaps;
         let rest = definite.map_or(0.0, |v| v - used);
-        let (mut leading, mut extra) = distribute(alignment, rest, count as usize);
+        let (mut leading, mut extra) = distribute(alignment, rest, count as usize, false);
         let autos: f32 = self
             .runs
             .iter()
@@ -404,6 +405,11 @@ impl Tracks {
         let end = self.origins[self.index(start + span)];
         (origin, (end - self.gap - origin).max(0.0))
     }
+}
+
+/// The room for an item in columns with `width`.
+fn space_between(width: f32, margin: &Rect<f32>) -> AvailableSpace {
+    AvailableSpace::Definite((width - margin.horizontal_axis_sum()).max(0.0))
 }
 
 /// Whether an item with `style` stretches to the height of its row in `grid`.
@@ -504,17 +510,24 @@ impl BoxTree {
                 width: Some(width),
                 height: None,
             });
-            // Between automatic margins, an item is as wide as its content,
-            // and its aspect ratio makes the height follow.
-            let narrower = node.style.aspect_ratio.is_some() && node.style.fits_content_across();
+            if node.style.justify(style) != Align::Stretch {
+                query.available_space.width = space_between(width, &margin);
+            }
+            // Between automatic margins, or if it is aligned, an item is as
+            // wide as its content, and its aspect ratio makes the height
+            // follow.
+            let narrower = node.style.fits_content_across(style)
+                && (node.style.aspect_ratio.is_some()
+                    || node.style.justify(style) != Align::Stretch);
+            let keeps_width = matches!(node.kind, BoxKind::Image(_))
+                || node.style.width_follows_height(query.parent_size);
             if node.style.size.width.is_auto()
-                && !matches!(node.kind, BoxKind::Image(_))
                 && !narrower
-                && !node.style.width_follows_height(query.parent_size)
+                && (!keeps_width || node.style.is_stretched_across(style))
             {
                 let width = (width - margin.horizontal_axis_sum()).max(0.0);
                 query.known_dimensions.width =
-                    Some(node.style.transfer_height_limits(width, query.parent_size));
+                    Some(node.style.width_in_columns(style, width, query.parent_size));
             }
             let baseline = node.style.align(style) == Align::Baseline;
             let size = self.compute_child_layout(i.id, query).size;
@@ -687,6 +700,9 @@ impl BoxTree {
             let margin = properties.margin.resolve(area.width);
             let mut query = LayoutInput::new(area);
             query.run_mode = RunMode::PerformLayout;
+            if properties.justify(style) != Align::Stretch {
+                query.available_space.width = space_between(area_width, &margin);
+            }
             let has_ratio = properties.aspect_ratio.is_some();
             // An item with an aspect ratio fills the column and takes its
             // height from there. One that does not fill the column, or is
@@ -697,7 +713,7 @@ impl BoxTree {
                 && !replaced
                 && align == Align::Stretch
                 && !(auto.top || auto.bottom)
-                && !(by_default && !properties.fits_content_across());
+                && !(by_default && !properties.fits_content_across(style));
             if stretch {
                 let height = (area_height - margin.vertical_axis_sum()).max(0.0);
                 query.known_dimensions.height = Some(height);
@@ -719,14 +735,15 @@ impl BoxTree {
                     }
                 }
             }
+            let keeps_width =
+                replaced || has_ratio && stretch || properties.width_follows_height(area);
             if properties.size.width.is_auto()
-                && !replaced
-                && !(auto.left || auto.right)
-                && !(has_ratio && stretch)
-                && !properties.width_follows_height(area)
+                && properties.fills_columns(style)
+                && (!keeps_width || properties.is_stretched_across(style))
             {
                 let width = (area_width - margin.horizontal_axis_sum()).max(0.0);
-                query.known_dimensions.width = Some(properties.transfer_height_limits(width, area));
+                query.known_dimensions.width =
+                    Some(properties.width_in_columns(style, width, area));
             }
             let mut child = self.compute_child_layout(item.id, query);
             let free_x = area_width - child.size.width - margin.horizontal_axis_sum();
@@ -739,10 +756,9 @@ impl BoxTree {
             };
             let left = if auto.left || auto.right {
                 offset(auto.left, auto.right, free_x.max(0.0))
-            } else if rtl {
-                free_x
             } else {
-                0.0
+                let start = align_offset(properties.justify(style), free_x, false);
+                if rtl { free_x - start } else { start }
             };
             let top = if auto.top || auto.bottom {
                 offset(auto.top, auto.bottom, free_y.max(0.0))
@@ -751,7 +767,7 @@ impl BoxTree {
                     - margin.top
                     - child.size.height
             } else {
-                align_offset(align, free_y)
+                align_offset(align, free_y, false)
             };
             let x = if rtl {
                 columns.extent - x - area_width

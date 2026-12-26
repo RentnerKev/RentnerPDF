@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use super::align::{Align, Distribute};
 use super::between::BetweenDecl;
 use super::color::Color;
 use super::gradient::{GradientImage, GradientStop, StopColor};
@@ -154,30 +155,6 @@ pub(crate) enum FlexWrap {
     WrapReverse,
 }
 
-/// `align-items` / `align-self`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Align {
-    Auto,
-    Start,
-    End,
-    Center,
-    Baseline,
-    Stretch,
-}
-
-/// `justify-content` / `align-content`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Distribute {
-    Normal,
-    Start,
-    End,
-    Center,
-    SpaceBetween,
-    SpaceAround,
-    SpaceEvenly,
-    Stretch,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TextAlign {
     Left,
@@ -267,12 +244,21 @@ pub(crate) enum LineHeight {
     Length(Length),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// `text-decoration-line`, in paint order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum TextDecorationLine {
-    None,
     Underline,
     Overline,
     LineThrough,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum TextDecorationStyle {
+    Solid,
+    Double,
+    Dotted,
+    Dashed,
+    Wavy,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -456,6 +442,8 @@ pub(crate) enum Decl {
     GradientColor(GradientStop, Option<Box<StopColor>>),
     GradientPosition(GradientStop, Length),
     Opacity(f32),
+    /// `visibility`: `false` for `hidden`.
+    Visible(bool),
     /// `translate`, `rotate`, `scale`, `transform` and `transform-origin`.
     Shadow(ShadowDecl),
     Transform(TransformDecl),
@@ -466,6 +454,8 @@ pub(crate) enum Decl {
     FlexBasis(Size),
     AlignItems(Align),
     AlignSelf(Align),
+    JustifyItems(Align),
+    JustifySelf(Align),
     AlignContent(Distribute),
     JustifyContent(Distribute),
     RowGap(Length),
@@ -493,8 +483,13 @@ pub(crate) enum Decl {
     /// Emitted by every font-size utility (`text-sm`, `text-sm/6`, `text-[10pt]`).
     FontSizePairs(Box<FontSizePairs>),
     TextAlign(TextAlign),
-    TextDecorationLine(TextDecorationLine),
+    /// `None` for `none`.
+    TextDecorationLine(Option<TextDecorationLine>),
+    TextDecorationStyle(TextDecorationStyle),
     TextDecorationColor(Color),
+    /// `auto` and `from-font` both take the thickness from the font.
+    TextDecorationThickness(LengthOrAuto),
+    TextUnderlineOffset(LengthOrAuto),
     TextTransform(TextTransform),
     /// `white-space` sets this and [`TextWrapMode`](Self::TextWrapMode).
     WhiteSpaceCollapse(WhiteSpaceCollapse),

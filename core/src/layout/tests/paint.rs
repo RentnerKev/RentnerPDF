@@ -5,6 +5,7 @@
 
 use super::{lay_out, view};
 use crate::display::{ArtifactKind, DisplayItem, DisplayList, Mark, Segment};
+use crate::engine::FontSet;
 use crate::limits::Limits;
 use crate::parallel::Parallel;
 use crate::style::style_document;
@@ -273,11 +274,15 @@ fn decorations_reach_in_flow_descendants_with_the_decorating_color() {
 /// The display list of `json` as the writer gets it: tagged documents
 /// carry marks.
 pub(super) fn prepared(json: &str) -> DisplayList {
+    prepared_with(json, &super::FONTS)
+}
+
+pub(super) fn prepared_with(json: &str, fonts: &FontSet) -> DisplayList {
     let limits = Limits::default();
     let ir = crate::decode::decode(json.as_bytes(), &[] as &[&[u8]], &limits).expect("document");
-    let assets = super::load_assets(&ir, Vec::new(), &super::FONTS, &limits).expect("assets");
+    let assets = super::load_assets(&ir, Vec::new(), fonts, &limits).expect("assets");
     let (styles, _) = style_document(&ir, &super::STYLES, false).expect("styles");
-    let text = super::text_context(super::FONTS.registry(), &limits);
+    let text = super::text_context(fonts.registry(), &limits);
     crate::layout::layout(&ir, styles, text, Parallel::default(), &assets)
         .expect("layout")
         .display

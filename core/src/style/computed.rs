@@ -3,13 +3,15 @@
 
 use std::sync::Arc;
 
+use super::align::{Align, Distribute};
 use super::between::BetweenStyle;
 use super::color::Color;
 use super::decl::{
-    Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Columns, Corner, Decl, Direction,
-    Display, Distribute, FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens,
-    LengthOrAuto, LineHeight, NumericVariant, ObjectFit, ObjectPosition, Overflow, Position, Side,
-    Size, TextAlign, TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
+    AspectRatio, BorderStyle, BreakBetween, BreakInside, Columns, Corner, Decl, Direction, Display,
+    FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto, LineHeight,
+    NumericVariant, ObjectFit, ObjectPosition, Overflow, Position, Side, Size, TextAlign,
+    TextDecorationLine, TextDecorationStyle, TextOverflow, TextTransform, TextWrapStyle,
+    VerticalAlign,
 };
 use super::gradient::GradientStyle;
 use super::shadow::ShadowStyle;
@@ -115,6 +117,7 @@ pub(crate) struct ComputedStyle {
     /// Boxed, since few boxes have one.
     pub(crate) gradient: Option<Box<GradientStyle>>,
     pub(crate) opacity: Option<f32>,
+    pub(crate) visible: Option<bool>,
     /// Boxed, since few boxes have one.
     pub(crate) shadow: Option<Box<ShadowStyle>>,
     /// Boxed, since few boxes have one.
@@ -126,6 +129,8 @@ pub(crate) struct ComputedStyle {
     pub(crate) flex_basis: Option<Size>,
     pub(crate) align_items: Option<Align>,
     pub(crate) align_self: Option<Align>,
+    pub(crate) justify_items: Option<Align>,
+    pub(crate) justify_self: Option<Align>,
     pub(crate) align_content: Option<Distribute>,
     pub(crate) justify_content: Option<Distribute>,
     pub(crate) row_gap: Option<Length>,
@@ -149,8 +154,12 @@ pub(crate) struct ComputedStyle {
     pub(crate) letter_spacing: Option<Length>,
     pub(crate) text_indent: Option<Length>,
     pub(crate) text_align: Option<TextAlign>,
-    pub(crate) text_decoration_line: Option<TextDecorationLine>,
+    /// `text-decoration-line`; `Some(None)` is `none`.
+    pub(crate) text_decoration_line: Option<Option<TextDecorationLine>>,
+    pub(crate) text_decoration_style: Option<TextDecorationStyle>,
     pub(crate) text_decoration_color: Option<Color>,
+    pub(crate) text_decoration_thickness: Option<LengthOrAuto>,
+    pub(crate) text_underline_offset: Option<LengthOrAuto>,
     pub(crate) text_transform: Option<TextTransform>,
     pub(crate) white_space_collapse: Option<WhiteSpaceCollapse>,
     pub(crate) text_wrap_mode: Option<TextWrapMode>,
@@ -232,6 +241,7 @@ impl ComputedStyle {
                     .position = Some(*value);
             }
             Decl::Opacity(value) => self.opacity = Some(*value),
+            Decl::Visible(value) => self.visible = Some(*value),
             Decl::Shadow(value) => self.shadow.get_or_insert_default().apply(value),
             Decl::Transform(value) => self.transform.get_or_insert_default().apply(*value),
             Decl::FlexDirection(value) => self.flex_direction = Some(*value),
@@ -241,6 +251,8 @@ impl ComputedStyle {
             Decl::FlexBasis(value) => self.flex_basis = Some(*value),
             Decl::AlignItems(value) => self.align_items = Some(*value),
             Decl::AlignSelf(value) => self.align_self = Some(*value),
+            Decl::JustifyItems(value) => self.justify_items = Some(*value),
+            Decl::JustifySelf(value) => self.justify_self = Some(*value),
             Decl::AlignContent(value) => self.align_content = Some(*value),
             Decl::JustifyContent(value) => self.justify_content = Some(*value),
             Decl::RowGap(value) => self.row_gap = Some(*value),
@@ -268,7 +280,10 @@ impl ComputedStyle {
             Decl::FontSizePairs(_) => {}
             Decl::TextAlign(value) => self.text_align = Some(*value),
             Decl::TextDecorationLine(value) => self.text_decoration_line = Some(*value),
+            Decl::TextDecorationStyle(value) => self.text_decoration_style = Some(*value),
             Decl::TextDecorationColor(value) => self.text_decoration_color = Some(*value),
+            Decl::TextDecorationThickness(value) => self.text_decoration_thickness = Some(*value),
+            Decl::TextUnderlineOffset(value) => self.text_underline_offset = Some(*value),
             Decl::TextTransform(value) => self.text_transform = Some(*value),
             Decl::WhiteSpaceCollapse(value) => self.white_space_collapse = Some(*value),
             Decl::TextWrapMode(value) => self.text_wrap_mode = Some(*value),
@@ -409,6 +424,8 @@ impl Cascade {
             || style.text_indent.is_some()
             || style.text_align.is_some()
             || style.text_decoration_line.is_some()
+            || style.text_underline_offset.is_some()
+            || style.visible.is_some()
             || style.text_transform.is_some()
             || style.white_space_collapse.is_some()
             || style.text_wrap_mode.is_some()

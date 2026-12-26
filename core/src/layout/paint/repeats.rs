@@ -45,6 +45,7 @@ pub(in crate::layout) fn count_images(
                 continue;
             }
             if let BoxKind::Image(leaf) = &node.kind
+                && node.visible
                 && let Ok(index) = candidates.binary_search_by_key(&leaf.asset, |&(asset, _)| asset)
                 && candidates[index].1 < 2
                 && let Some((width, height)) = image_content_size(&node.layout)

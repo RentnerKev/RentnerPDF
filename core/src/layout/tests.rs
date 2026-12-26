@@ -9,11 +9,13 @@
     reason = "test code asserts invariants"
 )]
 
+mod alignment;
 mod aspect_ratio;
 mod blank_pages;
 mod columns;
 mod content_limits;
 mod data_tables;
+mod decorations;
 mod direction;
 mod gradients;
 mod indent;
@@ -33,6 +35,7 @@ mod tables;
 mod templates;
 mod transforms;
 mod truncation;
+mod visibility;
 
 use std::sync::LazyLock;
 

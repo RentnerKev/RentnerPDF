@@ -93,7 +93,12 @@ fn describe(emit: Emit) -> &'static str {
         Emit::DivideColor => "colors with `/opacity`",
         Emit::Outline => "bare (1px), integer px widths, arbitrary widths, colors with `/opacity`",
         Emit::OutlineOffset => "integer px, arbitrary lengths",
-        Emit::DecorationColor => "colors with `/opacity`",
+        Emit::Decoration => {
+            "integer px thickness, arbitrary lengths and percentages of the font size, colors with `/opacity`"
+        }
+        Emit::UnderlineOffset => {
+            "integer px, arbitrary lengths and percentages of the font size, negative values"
+        }
         Emit::Font => "`--font-weight-*`, `--font-*` families, arbitrary weight or family",
         Emit::FontStretch => {
             "keywords (`condensed`, …), 50%–200%, arbitrary; faces and the `wdth` axis"
@@ -316,7 +321,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 22] = [
+const NOTES: [(&[&str], &str); 25] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
         "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A grid item fills its column and is as tall as its ratio; with `mx-auto` or `w-fit` it is as tall as the row and as wide as its ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
@@ -374,8 +379,33 @@ const NOTES: [(&[&str], &str); 22] = [
             "overline",
             "line-through",
             "decoration-red-500",
+            "decoration-wavy",
+            "decoration-2",
+            "underline-offset-4",
         ],
-        "Drawn with the position and thickness the font specifies. The lines reach into descendants, except absolutely positioned ones; `no-underline` on a descendant does not remove them. Decoration style, thickness and offset are unsupported.",
+        "The font specifies the position and thickness unless classes do; `decoration-auto` and `decoration-from-font` both stand for that. The lines reach into descendants with the color, style and thickness of the element that sets them, except into absolutely positioned ones; `no-underline` on a descendant does not remove them. A line without a class for its style, thickness or distance follows the font size of each word. `underline-offset-*` is inherited and applies to the underlines set below it. Lines are not interrupted at descenders, and are at least 0.25 pt thick.",
+    ),
+    (
+        &[
+            "justify-items-center",
+            "justify-self-end",
+            "place-items-center",
+            "place-self-end",
+        ],
+        "Align items of a grid along the row, `place-*` also along the column; in flex containers, only the part along the cross axis applies, as in CSS. `justify-items-stretch` and `justify-self-stretch` also stretch images and boxes with an aspect ratio. Absolutely positioned children of a grid stay where their insets put them.",
+    ),
+    (
+        &[
+            "justify-center-safe",
+            "items-end-safe",
+            "self-center-safe",
+            "place-content-center-safe",
+        ],
+        "Content that is larger than its container starts at the start of the container instead of reaching over that edge.",
+    ),
+    (
+        &["invisible", "visible"],
+        "`invisible` keeps the space of a box or an inline text and draws nothing of it: its text, tags, links, bookmarks and images are not in the PDF. `visible` shows a descendant again. On a page, `invisible` includes the background and the letterhead; form fields stay.",
     ),
     (
         &["indent-4", "-indent-4"],

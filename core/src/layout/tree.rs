@@ -157,6 +157,24 @@ impl BoxTree {
         &self.texts[index as usize]
     }
 
+    /// Whether box `id` or something in it can be seen: not if it is hidden,
+    /// and not if it is invisible with all of its content.
+    pub(super) fn shows_anything(&self, id: BoxId) -> bool {
+        let node = self.node(id);
+        if node.is_hidden() || node.visible {
+            return !node.is_hidden();
+        }
+        let has_visible_span = self
+            .text(id)
+            .and_then(|leaf| leaf.inline.as_ref())
+            .is_some_and(|inline| inline.is_shown());
+        has_visible_span
+            || node
+                .children
+                .iter()
+                .any(|&child| self.shows_anything(child))
+    }
+
     /// The IR path of a node, for example `pages[0].children[2].children[1]`.
     /// Generated boxes and their descendants get the path of the IR node
     /// they come from with a suffix, for example `….runningTotals`.
@@ -286,6 +304,7 @@ struct PreparedBox {
     breaks: Breaks,
     decoration: Option<Rc<Decoration>>,
     font_size: f32,
+    visible: bool,
     relative: Option<[LengthOrAuto; 4]>,
 }
 

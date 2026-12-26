@@ -273,7 +273,9 @@ pub(super) fn navigation(
                     position,
                 });
             }
-            if let Some(mark) = &nav.bookmark {
+            if let Some(mark) = &nav.bookmark
+                && tree.shows_anything(id)
+            {
                 outline.push(OutlineEntry {
                     title: mark.title.clone(),
                     level: mark.level,

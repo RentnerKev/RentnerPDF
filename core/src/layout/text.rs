@@ -10,7 +10,10 @@ use super::inline::{InlineContent, InlineTagNode};
 use super::paint_style::fill;
 use crate::display::Fill;
 use crate::error::Error;
-use crate::style::{LineHeight, TextDecorations, TextStyle, TextTransform};
+use crate::style::{
+    LineHeight, TextDecoration, TextDecorationLine, TextDecorationStyle, TextDecorations,
+    TextStyle, TextTransform,
+};
 use crate::text::{
     Ellipsis, FontChain, FontRegistry, LineHeight as TextLineHeight, LineLayout, MeasuredLines,
     ParagraphStyle, ShapedText, TextWrapStyle, Truncation, Typesetter,
@@ -21,52 +24,109 @@ use crate::text::{
 const FALLBACK_UNDERLINE: (f32, f32) = (-0.1, 0.05);
 const FALLBACK_STRIKEOUT: (f32, f32) = (0.3, 0.05);
 
-/// A text decoration line: its top below the baseline (negative above),
-/// its thickness and color, in points.
+/// A line under, over or through a text: its top below the baseline
+/// (negative above), its thickness and color, in points.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct DecorationLine {
+    pub(super) line: TextDecorationLine,
+    pub(super) style: TextDecorationStyle,
     pub(super) offset: f32,
     pub(super) thickness: f32,
     pub(super) fill: Fill,
+    /// Whether only the font decides about its shape and place.
+    pub(super) plain: bool,
 }
 
-/// The decoration lines of a text in paint order (underline, overline,
-/// line-through), placed with the metrics of the paragraph's primary
-/// font, as browsers do; `None` without decorations.
+/// What a font says about lines at a text of a size: the top above the
+/// baseline and the thickness, in points.
+#[derive(Clone, Copy)]
+struct LineMetrics {
+    underline: (f32, f32),
+    strikeout: (f32, f32),
+    ascent: f32,
+}
+
+impl LineMetrics {
+    fn new(fonts: &FontRegistry, chain: &FontChain, size: f32) -> Self {
+        let face = chain.primary().and_then(|primary| fonts.face(primary.id));
+        let scale = |(top, thickness): (f32, f32)| (top * size, thickness * size);
+        Self {
+            underline: scale(
+                face.and_then(|face| face.underline)
+                    .unwrap_or(FALLBACK_UNDERLINE),
+            ),
+            strikeout: scale(
+                face.and_then(|face| face.strikeout)
+                    .unwrap_or(FALLBACK_STRIKEOUT),
+            ),
+            ascent: face.map_or(0.8, |face| face.ascent) * size,
+        }
+    }
+
+    /// The top and thickness of a line.
+    fn line(&self, line: TextDecorationLine) -> (f32, f32) {
+        match line {
+            TextDecorationLine::Underline => self.underline,
+            TextDecorationLine::Overline => (self.ascent, self.underline.1),
+            TextDecorationLine::LineThrough => self.strikeout,
+        }
+    }
+}
+
+/// The decoration lines of a text in paint order, placed with the metrics
+/// of the paragraph's primary font, as browsers do; `None` without any.
 pub(super) fn decoration_lines(
     decorations: &TextDecorations,
     style: &ParagraphStyle,
     fonts: &FontRegistry,
     chain: &FontChain,
 ) -> Option<Box<[DecorationLine]>> {
+    let decorations = decorations.as_slice();
     if decorations.is_empty() || style.font_size.is_nan() || style.font_size <= 0.0 {
         return None;
     }
-    let face = chain.primary().and_then(|primary| fonts.face(primary.id));
-    let size = style.font_size;
-    let underline = face
-        .and_then(|face| face.underline)
-        .unwrap_or(FALLBACK_UNDERLINE);
-    let strikeout = face
-        .and_then(|face| face.strikeout)
-        .unwrap_or(FALLBACK_STRIKEOUT);
-    let ascent = face.map_or(0.8, |face| face.ascent);
-    let line = |color: Option<crate::style::Rgba>, top: f32, thickness: f32| {
-        color.map(|color| DecorationLine {
-            offset: -top * size,
-            thickness: thickness * size,
-            fill: fill(color),
-        })
+    let own = LineMetrics::new(fonts, chain, style.font_size);
+    let line = |decoration: &TextDecoration| {
+        let plain = decoration.is_plain();
+        // The element that asks for a line decides about its thickness and
+        // the place of an underline, as in browsers. A plain line follows
+        // each word.
+        let asking = decoration.font.as_ref().map_or(own, |font| {
+            LineMetrics::new(fonts, &fonts.font_chain(&font.text_style()), font.size)
+        });
+        let place = if decoration.line == TextDecorationLine::Underline {
+            asking
+        } else {
+            own
+        };
+        let (top, font_thickness) = place.line(decoration.line);
+        let font_offset = -top;
+        let thickness = decoration
+            .thickness
+            .unwrap_or_else(|| asking.line(decoration.line).1);
+        let offset = match decoration.line {
+            _ if plain => font_offset,
+            // A thick line keeps away from the text.
+            TextDecorationLine::Underline => decoration.offset.unwrap_or_else(|| {
+                let distance = decoration
+                    .thickness
+                    .map_or(0.0, |thickness| thickness / 2.0);
+                font_offset.max(distance)
+            }),
+            // Its lower edge stays in place, or its middle.
+            TextDecorationLine::Overline => font_offset + font_thickness - thickness,
+            TextDecorationLine::LineThrough => font_offset + (font_thickness - thickness) / 2.0,
+        };
+        DecorationLine {
+            line: decoration.line,
+            style: decoration.style,
+            offset,
+            thickness,
+            fill: fill(decoration.color),
+            plain,
+        }
     };
-    let lines: Box<[DecorationLine]> = [
-        line(decorations.underline, underline.0, underline.1),
-        line(decorations.overline, ascent, underline.1),
-        line(decorations.line_through, strikeout.0, strikeout.1),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    Some(lines)
+    Some(decorations.iter().map(line).collect())
 }
 
 /// Lines may be this much (in points) wider than the box and still count as

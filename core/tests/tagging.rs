@@ -856,3 +856,53 @@ fn the_markup_path_reads_the_tagging_fields() {
         "Document{Lang=en}(Figure{Alt=Chart}(mc) Table(THead(TR(TH{Scope=Both}(mc)))))"
     );
 }
+
+#[test]
+fn invisible_content_has_no_tags() {
+    let pdf = render(&tagged(&[&page(
+        r#"{"t":"text","role":"h2","text":["Results ",{"t":"span","className":"invisible","text":"so far"}]},
+        {"t":"text","className":"invisible","text":"Gone"},
+        {"t":"view","role":"section","className":"invisible","children":[
+            {"t":"text","text":"Gone"},
+            {"t":"text","className":"visible","text":"Shown"}]},
+        {"t":"view","role":"list","children":[
+            {"t":"view","role":"listitem","children":[{"t":"text","text":"One"}]},
+            {"t":"view","role":"listitem","className":"invisible","children":[{"t":"text","text":"Two"}]}]},
+        {"t":"view","href":"https://example.com","className":"invisible","children":[{"t":"text","className":"visible","text":"No link"}]}"#,
+    )]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(H2{T=Results}(mc) Sect(P(mc)) L{ListNumbering=None}(LI(LBody(P(mc)))) P(mc))"
+    );
+    let figure = render_with_image(&tagged(&[&page(
+        r#"{"t":"image","asset":0,"alt":"Gone","className":"invisible"},{"t":"text","text":"Shown"}"#,
+    )]));
+    assert_eq!(outline(&figure), "Document{Lang=en}(P(mc))");
+    assert!(
+        !contains(&figure, "/Subtype/Image"),
+        "nor is it in the file"
+    );
+}
+
+#[test]
+fn invisible_cells_are_empty_and_invisible_rows_are_left_out() {
+    let cell = |class: &str, word: &str| {
+        format!(
+            r#"{{"t":"cell","className":"{class}","children":[{{"t":"text","text":"{word}"}}]}}"#
+        )
+    };
+    let row = |class: &str, second: &str| {
+        let cells = [cell("", "a"), cell(second, "b")].join(",");
+        format!(r#"{{"t":"row","className":"{class}","children":[{cells}]}}"#)
+    };
+    let table = |class: &str| {
+        let rows = [row("", "invisible"), row("invisible", ""), row("", "")].join(",");
+        let table = format!(r#"{{"t":"table","className":"{class}","children":[{rows}]}}"#);
+        outline(&render(&tagged(&[&page(&table)])))
+    };
+    assert_eq!(
+        table(""),
+        "Document{Lang=en}(Table(TBody(TR(TD(mc) TD) TR(TD(mc) TD(mc)))))"
+    );
+    assert_eq!(table("invisible"), "Document{Lang=en}");
+}

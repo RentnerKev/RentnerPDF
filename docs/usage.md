@@ -19,7 +19,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
 - [Engine](#engine): options, backends, cancellation, progress, batches, streams, fonts at run time, closing
 - [Components](#components): document, pages, boxes, text, page flow, columns
-- [Styling](#styling): `className`, `style`, space and lines between children, opacity, gradients, shadows, transforms, themes, editor support
+- [Styling](#styling): `className`, `style`, space and lines between children, underlines, alignment, invisible boxes, opacity, gradients, shadows, transforms, themes, editor support
 - [Tables](#tables): element tables and data tables
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
@@ -717,7 +717,7 @@ const layout = (
 
 ### Inline text
 
-Nest `Text` or `Link` inside a `Text` paragraph. Each run can set its font family, size, weight and style, text color, letter spacing, background color, decoration and [white space](#white-space) through `className` or typed `style`. The enclosing paragraph controls its width, alignment, line breaking rules and pagination. A link can wrap across lines with the rest of the paragraph.
+Nest `Text` or `Link` inside a `Text` paragraph. Each run can set its font family, size, weight and style, text color, letter spacing, background color, [decoration](#lines-under-over-and-through-text) and [white space](#white-space) through `className` or typed `style`. The enclosing paragraph controls its width, alignment, line breaking rules and pagination. A link can wrap across lines with the rest of the paragraph.
 
 Inline `Text` supports `role="span"` (the default), `"strong"`, `"em"` and `"code"` for tagged PDFs. Set the visual styles separately and use `lang` to mark a change in language. Keep block attributes such as `id`, `bookmark` and `dir` on the enclosing node. Import `Text` and `Link` from the same package entry.
 
@@ -912,6 +912,71 @@ const services = (
 - Rows and cells have no margins. `space-*` on a `Table` or `Row` has no effect and gives a `NO_EFFECT` warning; use `gap-*` on the table instead.
 - On an element without children (an image, an SVG or a text), they have no effect either. Between inline texts of a `Text`, they are not supported and give an `UNSUPPORTED_CLASS` warning, an error in [strict mode](#strict-mode); put separate texts into a `View` with `flex`.
 
+### Lines under, over and through text
+
+`underline`, `overline` and `line-through` draw lines, `decoration-*` sets their color, style and thickness, and `underline-offset-*` the distance of an underline from the text. The classes are those of Tailwind CSS v4: `decoration-double`, `decoration-dotted`, `decoration-dashed` and `decoration-wavy`, whole pixels (`decoration-2`), and negative and arbitrary values (`-underline-offset-1`, `decoration-[0.5mm]`, `underline-offset-[20%]`). They work on every element with text and on inline text.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#decorations -->
+
+```tsx
+const corrected = (
+    <Text>
+        The <Text className="line-through decoration-2">old</Text> price is{' '}
+        <Text className="underline decoration-double underline-offset-2">
+            240.00 EUR
+        </Text>
+        .
+    </Text>
+)
+```
+
+- Without a class for them, thickness and distance come from the font. `decoration-auto` and `decoration-from-font` both stand for that. Percentages take the font size of the element.
+- As in CSS, a line belongs to the element that sets it: it goes on through everything in it in the same color and style, and `no-underline` inside of it does not remove it. With a class for its style, thickness or distance, an underline is also equally thick and straight below words of other sizes and in other fonts; a plain `underline` follows the font of each word. `underline-offset-*` is inherited.
+- Lines are at least 0.25 pt thick, so that `decoration-0` is still a line; use `no-underline` for none. They are not interrupted at letters like g and y.
+
+### Aligning items
+
+`justify-*`, `items-*`, `content-*` and `self-*` align what is in `flex` and `grid` boxes. In a `grid`, `justify-items-*` and `justify-self-*` also align items along the row, and `place-items-*`, `place-self-*` and `place-content-*` set both directions with one class.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#alignment -->
+
+```tsx
+const signatures = (
+    <View className="grid h-[30mm] grid-cols-2 place-items-center">
+        <Text>Customer</Text>
+        <Text className="justify-self-end">Contractor</Text>
+    </View>
+)
+```
+
+- An item that is not stretched is as wide as its content, or as its `w-*` class says.
+- Content that is larger than its box reaches over both edges when it is centered, and over the first one when it is aligned to the end. The `-safe` classes (`justify-center-safe`, `items-end-safe`, `self-center-safe`, `place-content-center-safe`) keep the start of it inside of the box.
+- In a `grid`, these classes do not move an `absolute` child; use `top-*`, `left-*` and the like.
+- Alignment to the last baseline (`items-baseline-last`) is not supported.
+
+### Invisible boxes
+
+`invisible` keeps the space of a box and draws nothing of it: no background, border, shadow or image, and no text. `visible` on an element inside of it shows that element again. Both work on every element, also on inline text, table rows and cells.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#invisible -->
+
+```tsx
+function Exercise({ solved }: { solved: boolean }) {
+    return (
+        <Text>
+            Seven times eight is{' '}
+            <Text className={solved ? undefined : 'invisible'}>56</Text>.
+        </Text>
+    )
+}
+```
+
+- What is invisible is not in the PDF: nobody can select, search or copy its text, it has no tags, and it is left out of bookmarks and of the description of links. An invisible image is not embedded. An invisible link cannot be clicked; in inline text, words in it that are `visible` can.
+- A page looks the same with an `invisible` box as with an empty one of the same size, so the size of a gap can still tell something about the text. `hidden` removes the space too.
+- An `id` on an invisible box stays a target for links, and an invisible row still counts in [running totals](#tables).
+- On a `Page`, `invisible` hides the background, the letterhead and everything on it that is not `visible`. Form fields belong to the document and not to a box, so they stay.
+- `collapse` is not supported.
+
 ### Opacity
 
 `opacity-*` (`opacity-50`, `opacity-[0.35]`) or `style={{ opacity: 0.5 }}` fades a box with everything in it as one picture, as in CSS: parts that overlap do not show through each other, and nested opacities multiply. It works on `Page`, `View`, `Text`, inline text, `Image`, `Svg`, and on tables, rows and cells. A box that continues on the next page keeps its opacity there.
@@ -927,7 +992,7 @@ const archived = (
 ```
 
 - To fade one color only, use its alpha: `bg-black/10`, `text-gray-900/80`.
-- `opacity-0` hides content but keeps it in the document: it takes up space, its text can be selected, searched and copied, and screen readers read it. Leave content out of the document if nobody may see it.
+- `opacity-0` hides content but keeps it in the document: it takes up space, its text can be selected, searched and copied, and screen readers read it. Use [`invisible`](#invisible-boxes) or leave content out of the document if nobody may read it.
 - Opacity on a `Page` includes its background, letterhead, header and footer. Form fields never fade; PDF viewers draw them above the page.
 - An `absolute` box whose positioned ancestor lies outside of the faded box fades with the same opacity, but as a picture of its own.
 - PDF/A-1 forbids transparency, so opacity below 100 % fails there with `STANDARD_VIOLATION`. PDF/A-2 and later allow it.
@@ -2920,10 +2985,10 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 
 | Area          | Not supported in this release                                                                                                                                                                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Text          | Vertical text; `whitespace-break-spaces` (parsed, rendering planned); decoration styles, thickness and offset                                                                                                                                                                                         |
+| Text          | Vertical text; `whitespace-break-spaces` (parsed, rendering planned)                                                                                                                                                                                                                                  |
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
-| Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); columns inside of columns, lines between columns and boxes across them; baseline alignment in table cells                                                                                                                            |
+| Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); columns inside of columns, lines between columns and boxes across them; baseline alignment in table cells and to the last baseline; `collapse`                                                                                       |
 | Graphics      | 3D transforms; text shadows and filters; `transform-box` in SVG; background images, repeating gradients and gradient text                                                                                                                                                                             |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |

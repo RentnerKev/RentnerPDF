@@ -3,6 +3,7 @@
 //! every line, at its place in the source order.
 
 use super::shapes::{Bounds, Radii};
+use super::text_lines::Layer;
 use super::{Painter, gradient};
 use crate::display::{ArtifactKind, DisplayItem, Mark};
 use crate::error::Error;
@@ -107,7 +108,8 @@ impl Painter<'_, '_> {
         } = piece;
         let styles = &line.inline.styles;
         for background in styles[part.style].backgrounds.iter() {
-            if styles[background.owner].group != group {
+            let owner = &styles[background.owner];
+            if owner.group != group || !owner.visible {
                 continue;
             }
             // A span's own runs fill the band of their font; behind a
@@ -157,6 +159,9 @@ impl Painter<'_, '_> {
     ) -> Result<(), Error> {
         let inner_group =
             |piece: &InlinePiece<'_>| line.inline.inner_group(piece.part.style, group);
+        self.piece_lines(line, pieces, Layer::BelowGlyphs, |piece| {
+            inner_group(piece).is_some()
+        });
         let mark = self.content_mark(line.id);
         for pieces in pieces.chunk_by(|a, b| inner_group(a) == inner_group(b)) {
             if let Some(inner) = pieces.first().and_then(inner_group) {
@@ -164,6 +169,10 @@ impl Painter<'_, '_> {
                 continue;
             }
             for InlinePiece { fragment, part, .. } in pieces {
+                let style = &line.inline.styles[part.style];
+                if !style.visible {
+                    continue;
+                }
                 self.mark(match mark {
                     Mark::Content(_) => Mark::Content(inline_key(line.id, part.tag)),
                     artifact => artifact,
@@ -172,7 +181,7 @@ impl Painter<'_, '_> {
                     line.line,
                     fragment,
                     (line.x, line.baseline),
-                    line.inline.styles[part.style].fill,
+                    style.fill,
                     visible_end,
                     &mut self.glyphs,
                     &mut self.items,
@@ -180,18 +189,9 @@ impl Painter<'_, '_> {
             }
         }
         self.mark(self.layout_mark());
-        for piece in pieces.iter().filter(|piece| inner_group(piece).is_none()) {
-            let style = &line.inline.styles[piece.part.style];
-            for decoration in style.decorations.as_deref().unwrap_or(&[]) {
-                self.rect(
-                    line.left(piece.fragment),
-                    line.baseline + decoration.offset,
-                    piece.fragment.width,
-                    decoration.thickness,
-                    decoration.fill,
-                );
-            }
-        }
+        self.piece_lines(line, pieces, Layer::AboveGlyphs, |piece| {
+            inner_group(piece).is_some()
+        });
         Ok(())
     }
 

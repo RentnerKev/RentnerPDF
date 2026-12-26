@@ -3,6 +3,7 @@
 mod border;
 mod color;
 mod columns;
+mod decoration;
 mod grid;
 mod length;
 mod number;
@@ -23,6 +24,7 @@ pub(super) use border::pixels;
 use border::{border, divide_width, outline, radius};
 pub(super) use color::{alpha_modifier, color};
 use columns::columns;
+use decoration::{decoration, underline_offset};
 pub(crate) use grid::parse_track_list;
 use grid::{grid_line, grid_template, span};
 pub(crate) use length::parse_length;
@@ -120,7 +122,7 @@ fn accepts_modifier(request: &Request<'_, '_>) -> bool {
         | Emit::Ring(_)
         | Emit::RingOffset
         | Emit::DivideColor
-        | Emit::DecorationColor => true,
+        | Emit::Decoration => true,
         Emit::Width
         | Emit::Height
         | Emit::Size
@@ -186,15 +188,8 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         Emit::Gradient(kind) => gradient(request, kind),
         Emit::GradientAlias => gradient_alias(request),
         Emit::GradientStop(stop) => gradient_stop(request, stop),
-        Emit::DecorationColor => match (color(request)?, request.value) {
-            (Some(value), _) => Ok(vec![Decl::TextDecorationColor(value)]),
-            (None, ValueSpec::Named(name)) if !name.starts_with(|c: char| c.is_ascii_digit()) => {
-                invalid("not a theme color")
-            }
-            (None, _) => Err(UtilityError::Unsupported(
-                "decoration thickness and style are not supported yet".into(),
-            )),
-        },
+        Emit::Decoration => decoration(request),
+        Emit::UnderlineOffset => underline_offset(request),
         Emit::Text => text(request),
         Emit::Border(sides) => border(request, sides),
         Emit::Space(axis) => {

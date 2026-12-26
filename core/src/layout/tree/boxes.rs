@@ -9,7 +9,7 @@ use super::node::{BoxChildren, BoxExtras, BoxId, BoxKind, BoxNode, Breaks};
 use super::sharing::ShapeReuse;
 use super::{Builder, InlineParent, PendingPath, PendingText, PreparedBox, StyleKey};
 use crate::error::{Error, ErrorCode};
-use crate::ir::{MarkerSet, Node};
+use crate::ir::{MarkerSet, Node, TextContent};
 use crate::layout::box_style::{BoxStyle, Display, NodeRole, StyleInput, convert};
 use crate::layout::fields::{FieldText, ResolvedText, Segment};
 use crate::layout::flow::Flow;
@@ -65,7 +65,7 @@ impl Builder<'_> {
                     let mut leaf = self.text_leaf(text_style, lang);
                     let has_fields = text.text.has_fields();
                     let segments = if let Some(inline) = style.inline {
-                        let mut content = InlineContent::new(&leaf);
+                        let mut content = InlineContent::new(&leaf, style.visible);
                         let mut segments = Vec::new();
                         self.inline_parts(
                             &text.text,
@@ -185,7 +185,11 @@ impl Builder<'_> {
                 Node::Table(table) => self.table(parent, index, table, style, styles, lang)?,
             };
             let node = self.tree.node_mut(content.unwrap_or(id));
-            if let Some(nav) = navigation::of(child) {
+            let visible_text = |text: &TextContent| {
+                let spans = style.inline.map_or(&[][..], |id| self.pools.inline(id));
+                text.visible_literal(style.visible, spans.iter().map(|span| span.visible))
+            };
+            if let Some(nav) = navigation::of(child, visible_text) {
                 node.extras_mut().nav = Some(nav);
             }
             if self.tagged {
@@ -312,6 +316,7 @@ impl Builder<'_> {
             breaks: Breaks::from_style(style, computed),
             decoration,
             font_size: style.font_size,
+            visible: style.visible,
             relative,
         }
     }
@@ -344,6 +349,7 @@ impl Builder<'_> {
             layout: Layout::default(),
             flow: Flow::default(),
             dynamic: false,
+            visible: prepared.visible,
             holds_ratio: false,
             extras: prepared.relative.map(|relative| {
                 Box::new(BoxExtras {

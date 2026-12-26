@@ -42,7 +42,9 @@ pub(crate) enum Emit {
     /// Outline width or color.
     Outline,
     OutlineOffset,
-    DecorationColor,
+    /// Color or thickness of the lines at a text.
+    Decoration,
+    UnderlineOffset,
     /// Font weight or family.
     Font,
     /// `font-stretch` keyword or percentage.
@@ -205,7 +207,8 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("divide", Emit::DivideColor),
     functional("outline", Emit::Outline),
     signed("outline-offset", Emit::OutlineOffset),
-    functional("decoration", Emit::DecorationColor),
+    functional("decoration", Emit::Decoration),
+    signed("underline-offset", Emit::UnderlineOffset),
     functional("font", Emit::Font),
     functional("font-stretch", Emit::FontStretch),
     functional("leading", Emit::Leading),

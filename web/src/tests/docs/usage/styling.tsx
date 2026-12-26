@@ -49,6 +49,38 @@ const services = (
 )
 // #endregion space-divide
 
+// #region decorations
+const corrected = (
+    <Text>
+        The <Text className="line-through decoration-2">old</Text> price is{' '}
+        <Text className="underline decoration-double underline-offset-2">
+            240.00 EUR
+        </Text>
+        .
+    </Text>
+)
+// #endregion decorations
+
+// #region alignment
+const signatures = (
+    <View className="grid h-[30mm] grid-cols-2 place-items-center">
+        <Text>Customer</Text>
+        <Text className="justify-self-end">Contractor</Text>
+    </View>
+)
+// #endregion alignment
+
+// #region invisible
+function Exercise({ solved }: { solved: boolean }) {
+    return (
+        <Text>
+            Seven times eight is{' '}
+            <Text className={solved ? undefined : 'invisible'}>56</Text>.
+        </Text>
+    )
+}
+// #endregion invisible
+
 // #region opacity
 const archived = (
     <View className="border border-gray-300 bg-white p-4 opacity-50">
@@ -220,6 +252,9 @@ const result = await engine.renderDetailed(
             <Badge overdue />
             {box}
             {services}
+            {corrected}
+            {signatures}
+            <Exercise solved={false} />
             {archived}
             {banner}
             {card}
