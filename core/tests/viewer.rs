@@ -24,6 +24,8 @@ mod operators;
 mod paint;
 #[path = "common/raster.rs"]
 mod raster;
+#[path = "viewer/shadows.rs"]
+mod shadows;
 #[path = "viewer/transforms.rs"]
 mod transforms;
 

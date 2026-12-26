@@ -87,7 +87,10 @@ fn value_keys(emit: Emit, theme: &Theme) -> Vec<&str> {
         | Emit::GradientStop(_)
         | Emit::DecorationColor
         | Emit::Border(_)
-        | Emit::Outline => theme.color_keys().collect(),
+        | Emit::Outline
+        | Emit::Ring(_)
+        | Emit::RingOffset => theme.color_keys().collect(),
+        Emit::Shadow(side) => theme.shadow_keys(side).chain(theme.color_keys()).collect(),
         Emit::Text => theme.text_keys().chain(theme.color_keys()).collect(),
         Emit::Font => theme.font_keys().collect(),
         Emit::Rounded(_) => theme.radius_keys().collect(),

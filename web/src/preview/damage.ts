@@ -48,6 +48,7 @@ function sameOp(a: Op, b: Op): boolean {
             )
         case 'fill':
         case 'stroke':
+        case 'shadow':
         case 'clip':
             return b.op === a.op && sameList(a.source, b.source)
         case 'resource':
@@ -100,7 +101,10 @@ function extentOf(op: Op): Extent | undefined {
             bottom: Math.max(y, y + height),
         }
     }
-    return op.op === 'glyphs' || op.op === 'fill' || op.op === 'stroke'
+    return op.op === 'glyphs' ||
+        op.op === 'fill' ||
+        op.op === 'stroke' ||
+        op.op === 'shadow'
         ? op
         : undefined
 }
@@ -177,34 +181,6 @@ export function findDamage(
         if (band === undefined) return 'all'
         top = Math.min(top, band.top)
         bottom = Math.max(bottom, band.bottom)
-    }
-    return { top, bottom }
-}
-
-/**
- * The rows that show every shape in the band whole. Browsers antialias a shape
- * differently when the edge of the canvas or a clip cuts it. A box is no shape
- * unless it is turned.
- */
-export function uncutBand(ops: readonly Op[], band: Band): Band {
-    let { top, bottom } = band
-    const scopes = new Scopes()
-    for (const op of ops) {
-        const [, b, c] = scopes.matrix ?? identity
-        const isShape =
-            b !== 0 ||
-            c !== 0 ||
-            op.op === 'glyphs' ||
-            op.op === 'stroke' ||
-            ((op.op === 'fill' || op.op === 'clip') && !op.isBox)
-        const rows = scopes.rows(op.op === 'clip' ? op : extentOf(op))
-        scopes.add(op)
-        if (!isShape || rows === undefined) continue
-        // An empty clip has no rows.
-        if (rows.bottom >= band.top && rows.top <= band.bottom) {
-            top = Math.min(top, rows.top)
-            bottom = Math.max(bottom, rows.bottom)
-        }
     }
     return { top, bottom }
 }

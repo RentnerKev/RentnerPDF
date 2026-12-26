@@ -5,6 +5,7 @@ mod unsupported;
 
 use crate::style::decl::{Corner, Side};
 use crate::style::gradient::{GradientFunction, GradientStop};
+use crate::style::shadow::ShadowSide;
 use crate::style::transform::Axis;
 pub(crate) use fixed::STATIC;
 pub(crate) use unsupported::{UNSUPPORTED, Unsupported};
@@ -63,6 +64,12 @@ pub(crate) enum Emit {
     Shrink,
     Order,
     Opacity,
+    /// The shadows of a box or their color.
+    Shadow(ShadowSide),
+    /// Ring width or color.
+    Ring(ShadowSide),
+    /// Width or color of the gap below a ring.
+    RingOffset,
     Rotate,
     Scale(&'static [Axis]),
     Skew(&'static [Axis]),
@@ -239,6 +246,11 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("shrink", Emit::Shrink),
     signed("order", Emit::Order),
     functional("opacity", Emit::Opacity),
+    functional("shadow", Emit::Shadow(ShadowSide::Outer)),
+    functional("inset-shadow", Emit::Shadow(ShadowSide::Inset)),
+    functional("ring", Emit::Ring(ShadowSide::Outer)),
+    functional("inset-ring", Emit::Ring(ShadowSide::Inset)),
+    functional("ring-offset", Emit::RingOffset),
     signed("rotate", Emit::Rotate),
     signed("scale", Emit::Scale(BOTH_AXES)),
     signed("scale-x", Emit::Scale(X_AXIS)),

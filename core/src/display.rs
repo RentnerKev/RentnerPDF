@@ -17,6 +17,7 @@ pub(crate) use vector::{
 
 use crate::ir::{FontSynthesis, HeaderScope, PageNumberFormat};
 use crate::navigation::ElementData;
+use crate::shadow::BlurredBox;
 use crate::tagging::StandardRole;
 use crate::text::{FontInstance, ShapedGlyph};
 
@@ -269,6 +270,8 @@ pub(crate) enum DisplayItem {
     Path(Box<FilledPath>),
     /// A box filled with a gradient.
     Gradient(Box<GradientPath>),
+    /// A soft shadow around or inside of a box.
+    Shadow(Box<ShadowItem>),
     /// A stroked line: dashed and dotted borders.
     Stroke(Box<StrokedPath>),
     Image(Box<ImageItem>),
@@ -301,6 +304,26 @@ pub(crate) struct FilledPath {
 pub(crate) struct GradientPath {
     pub(crate) path: VectorPath,
     pub(crate) gradient: Arc<Gradient>,
+}
+
+/// A color faded by a blurred shape: as strong as the shape, or for inset
+/// shadows as strong as what the shape leaves.
+#[derive(Clone)]
+pub(crate) struct ShadowItem {
+    /// The top left corner of the shape on the page.
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) shape: BlurredBox,
+    /// Where the shadow is visible, relative to the shape (even-odd rule).
+    pub(crate) area: VectorPath,
+    /// Left, top, right and bottom of the area.
+    #[cfg_attr(
+        not(any(feature = "live-preview", feature = "viewer")),
+        allow(dead_code, reason = "only the preview and the viewer read them")
+    )]
+    pub(crate) bounds: [f32; 4],
+    pub(crate) inset: bool,
+    pub(crate) fill: Fill,
 }
 
 /// A path in page coordinates stroked with one color.

@@ -19,6 +19,7 @@ mod document;
 mod gradient;
 mod inline;
 mod position;
+mod shadow;
 mod suggest;
 mod theme;
 mod transform;
@@ -43,6 +44,7 @@ pub(crate) use document::{
     StyledInline, TableStyle, TextDecorations, TextStyle, TextStyleId, style_document,
 };
 pub(crate) use gradient::{Gradient, GradientShape, LinearDirection, RadialExtent, RadialSize};
+pub(crate) use shadow::BoxShadow;
 pub use theme::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub(crate) use transform::Transform;
 pub(crate) use units::Length;

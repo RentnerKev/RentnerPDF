@@ -244,6 +244,21 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
                         gradient(&item.gradient)
                     );
                 }
+                DisplayItem::Shadow(item) => {
+                    let shape = &item.shape;
+                    let [left, top, right, bottom] = item.bounds;
+                    let _ = writeln!(
+                        out,
+                        "  {}shadow {} of {:.2}×{:.2} at {:.2},{:.2} blur {:.2} in {left:.2},{top:.2} {right:.2},{bottom:.2}",
+                        if item.inset { "inset " } else { "" },
+                        color(item.fill),
+                        shape.width,
+                        shape.height,
+                        item.x,
+                        item.y,
+                        shape.deviation * 2.0,
+                    );
+                }
                 DisplayItem::Stroke(item) => {
                     let _ = write!(
                         out,

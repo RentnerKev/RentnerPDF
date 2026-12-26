@@ -33,12 +33,12 @@ use crate::pdf::mask::Mask;
 use crate::pdf::num::NormalizedF32;
 use crate::pdf::paint::{Fill, FillRule, InnerPaint, LineCap, Stroke};
 use crate::pdf::resource::{ResourceDictionaryBuilder, ResourceKind};
-use crate::pdf::serialize::Serializer;
-use crate::pdf::shading::ShadingFunction;
+use crate::pdf::serialize::{Cacheable, Serializer};
 use crate::pdf::stream::Stream;
 use crate::pdf::tagging::ContentTag;
 use crate::pdf::writer::{Content, Name, Ref};
 use crate::pdf::xobject::{GroupColorSpace, XObject};
+use crate::shadow::BlurredBox;
 
 /// The deepest `q` nesting that PDF/A allows.
 const MAX_Q_DEPTH: usize = 28;
@@ -542,7 +542,33 @@ impl ContentBuilder {
         );
     }
 
-    pub(crate) fn draw_shading(&mut self, ser: &mut Serializer, shading: &ShadingFunction) {
+    /// Fills a path as strong as a blurred box is there, or with `inverse` as strong as what
+    /// the box leaves.
+    pub(crate) fn draw_blurred(
+        &mut self,
+        ser: &mut Serializer,
+        path: &BezPath,
+        fill: &Fill,
+        shape: BlurredBox,
+        inverse: bool,
+    ) {
+        let Some(bounds) = bounds_of(&segments(path)) else {
+            return;
+        };
+        let mask = Mask::from_blur(shape, inverse, bounds, ser);
+        let state = ExtGState::new().mask(ser.register(mask));
+        self.uses_mask = true;
+        self.save_graphics_state();
+        self.graphics_states.combine(&state);
+        self.draw_path(path, Some(fill), None, ser);
+        self.restore_graphics_state();
+    }
+
+    pub(crate) fn draw_shading(
+        &mut self,
+        ser: &mut Serializer,
+        shading: &(impl Cacheable + Clone),
+    ) {
         self.apply_isolated_op(
             ser,
             |_| {},

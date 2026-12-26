@@ -168,6 +168,21 @@ fn gradients_fill_the_outline_of_their_box() {
 }
 
 #[test]
+fn soft_shadows_are_blurred_by_the_browser() {
+    let engine = engine(&[NOTO]);
+    let json = document(&[
+        r#"{"t":"view","className":"h-10 bg-white shadow-[0_0_8pt] inset-shadow-[0_0_4pt] ring-2"}"#,
+    ]);
+    let list = list(&engine, &json, &PreviewRequest::default());
+    let content = list.pages[0].content.as_ref().expect("a page");
+    // The shadow, the ring, the background and what is inside of the box.
+    assert_eq!(
+        content.ops,
+        [Op::Shadow(4.0), Op::Rect, Op::Rect, Op::Shadow(2.0)]
+    );
+}
+
+#[test]
 fn the_list_is_deterministic_and_holds_only_the_requested_pages() {
     let engine = engine(&[NOTO]);
     let json = document(&[

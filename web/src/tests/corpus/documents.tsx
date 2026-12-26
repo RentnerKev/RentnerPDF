@@ -25,6 +25,7 @@ import { S6ComplexScripts } from './documents/s6-complex-scripts.tsx'
 import { S6Fonts } from './documents/s6-fonts.tsx'
 import { LongTables } from './documents/long-tables.tsx'
 import { LineBreaking } from './documents/s6-line-breaking.tsx'
+import { Shadows } from './documents/shadows.tsx'
 import { Tables } from './documents/tables.tsx'
 import { Themes } from './documents/themes.tsx'
 import { Transforms } from './documents/transforms.tsx'
@@ -74,6 +75,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'transforms',
         covers: 'rotated, scaled, moved and skewed boxes with origins: nested ones, borders, corners, clips, outlines, opacity, gradients, positioned boxes, an image, a mirrored SVG, a link, table rows and cells, a box over a page break, a header and a stamp',
         element: <Transforms />,
+    },
+    {
+        name: 'shadows',
+        covers: 'shadows of every size, color and opacity, inset ones, arbitrary ones and rings with offsets: square, round, elliptical and transparent boxes, borders, gradients, opacity, transforms, clips, text, an image, a link, table cells, many equal cards, a box over a page break and one at the edge of the page',
+        element: <Shadows />,
     },
     {
         name: 'facing-pages',

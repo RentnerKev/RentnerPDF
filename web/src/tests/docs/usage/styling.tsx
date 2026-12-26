@@ -52,6 +52,14 @@ const banner = (
 )
 // #endregion gradients
 
+// #region shadows
+const card = (
+    <View className="rounded-lg bg-white p-4 shadow-md ring-1 ring-black/10">
+        <Text>Open amount: 1,240.00 EUR</Text>
+    </View>
+)
+// #endregion shadows
+
 // #region transforms
 const stamped = (
     <View className="relative border border-gray-300 p-4">
@@ -200,6 +208,7 @@ const result = await engine.renderDetailed(
             {box}
             {archived}
             {banner}
+            {card}
             {stamped}
             {rows}
             {contact}

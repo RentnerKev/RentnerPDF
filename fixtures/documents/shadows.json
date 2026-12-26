@@ -1,0 +1,815 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Shadows and rings",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[10mm] text-[8pt]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Shadows and rings",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Sizes",
+                            "className": "mb-2 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row flex-wrap gap-x-5 gap-y-4 px-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-2xs",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "shadow-2xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-xs",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "shadow-xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-sm",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "shadow-sm"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-md",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "shadow-md"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-lg",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "shadow-lg"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-xl",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "shadow-xl"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-2xl",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "shadow-2xl"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] bg-sky-100 inset-shadow-2xs",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "inset-shadow-2xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] bg-sky-100 inset-shadow-xs",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "inset-shadow-xs"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] bg-sky-100 inset-shadow-sm",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "inset-shadow-sm"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Colors, opacities and arbitrary shadows",
+                            "className": "mb-2 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row flex-wrap gap-x-5 gap-y-4 px-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-lg shadow-sky-500/50",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "sky/50"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-md/40",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "shadow-md/40"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-[0_2px_8px_rgb(0_0_0/0.2)]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "arbitrary"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-[4px_4px_#f59e0b,-4px_-4px_6px_-1px_#7c3aed]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "two"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-xl bg-rose-100 inset-shadow-[4px_2px_6px_2px_#be123c]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "inset"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-full border border-teal-800 shadow-[0_0_10px_4px_#0f766e]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "no fill"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-lg shadow-[3px_3px_#334155]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "sharp"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-t-2xl rounded-br-[20px] bg-linear-to-r from-red-100 to-amber-200 shadow-xl shadow-red-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "uneven"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-lg border-2 border-dashed border-sky-900 bg-sky-100 inset-shadow-[3px_-3px_#0369a1]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "sharp inset"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] h-4 bg-white shadow-[0_0_24px_#000]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "large blur"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Rings",
+                            "className": "mb-2 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row flex-wrap gap-x-5 gap-y-4 px-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white ring",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "ring"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white ring-2 ring-blue-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "blue"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] bg-white ring-4 ring-rose-500/40",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "rose/40"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white inset-ring-2 inset-ring-amber-500",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "inset-ring-2"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-lg bg-violet-600 text-white ring-2 ring-offset-2 ring-violet-600 ring-offset-violet-100",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "offset"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-full bg-emerald-50 ring-3 ring-inset ring-emerald-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "ring-inset"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-lg bg-sky-500 text-white ring-1 shadow-lg inset-ring-1 inset-shadow-sm inset-ring-white/60 ring-black/20",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "all of them"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Transforms, opacity, clips and content",
+                            "className": "mb-2 text-[9pt] font-bold text-teal-800",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row flex-wrap gap-x-5 gap-y-4 px-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white rotate-12 shadow-lg",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "rotate-12"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] bg-amber-200 scale-x-75 -skew-x-12 shadow-[4px_4px_6px_#000]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "skewed"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 p-1 text-[6pt] bg-lime-300 opacity-50 shadow-md shadow-black",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "opacity-50"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "h-9 w-14 overflow-hidden bg-gray-100 p-3",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-9 w-14 p-1 text-[6pt] rounded-md bg-white shadow-lg",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "shadow-lg"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "image",
+                                    "alt": "A photo with a shadow",
+                                    "className": "h-9 w-14 rounded-lg shadow-lg ring-1 ring-black/10",
+                                    "asset": 0
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-row items-start gap-5 px-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": [
+                                "A ",
+                                {
+                                    "t": "span",
+                                    "text": "paragraph",
+                                    "className": "font-bold"
+                                },
+                                " with a shadow"
+                            ],
+                            "className": "rounded-sm bg-yellow-100 px-2 py-1 shadow-sm"
+                        },
+                        {
+                            "t": "view",
+                            "className": "rounded-full bg-teal-700 px-3 py-1 shadow-md",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "A button",
+                                    "className": "text-white"
+                                }
+                            ],
+                            "href": "https://example.com/"
+                        },
+                        {
+                            "t": "table",
+                            "columns": [
+                                {
+                                    "width": "20mm"
+                                },
+                                {
+                                    "width": "15mm"
+                                }
+                            ],
+                            "cellClassName": "px-1 py-0.5 inset-ring-1 inset-ring-gray-300",
+                            "className": "rounded-sm shadow-md",
+                            "children": [
+                                {
+                                    "t": "row",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Consulting"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "120.00"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Travel"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "bg-rose-100 inset-shadow-xs",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "45.00"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-5 rounded-xl border border-gray-300 bg-white p-2 shadow-lg ring-2 inset-shadow-[0_0_8px_#0ea5e9] ring-orange-400",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Line 1 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 2 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 3 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 4 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 5 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 6 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 7 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 8 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 9 of a box over a page break",
+                            "className": "mb-1"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Line 10 of a box over a page break",
+                            "className": "mb-1"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-5 flex flex-row flex-wrap gap-3",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 1"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 2"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 3"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 4"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 5"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 6"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 7"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 8"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 9"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 10"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 11"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 12"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 13"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 14"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 15"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 16"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 17"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 18"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 19"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 20"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 21"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 22"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 23"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[25mm] rounded-lg bg-white p-1 shadow-sm",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Card 24"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "absolute right-0 bottom-0 h-20 w-20 rounded-tl-3xl bg-indigo-100 shadow-2xl shadow-indigo-900"
+                }
+            ]
+        }
+    ],
+    "tagged": true
+}

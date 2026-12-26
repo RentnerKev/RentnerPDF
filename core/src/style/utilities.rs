@@ -1,6 +1,7 @@
 //! Utility registry: static utilities by exact name, functional utilities by root.
 
 mod gradient;
+mod shadow;
 mod table;
 mod transform;
 mod value;

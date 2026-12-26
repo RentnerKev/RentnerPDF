@@ -151,6 +151,11 @@ pub mod luma {
             Self(255)
         }
 
+        /// Black with this share of white.
+        pub(crate) fn from_share(share: f32) -> Self {
+            Self((share.clamp(0.0, 1.0) * 255.0).round() as u8)
+        }
+
         pub(crate) const fn to_pdf_color(self) -> f32 {
             self.0 as f32 / 255.0
         }

@@ -17,6 +17,7 @@ use crate::text::{FontInstance, ShapedGlyph};
 use super::encode::{Encoder, Kind, Source, content_hash};
 use super::glyphs::text_box;
 use super::graphic;
+use super::shadow;
 use super::sink::{Sink, op};
 
 /// Glyph run flags.
@@ -197,6 +198,7 @@ impl<'e, 'a> PageWriter<'e, 'a> {
                     out.path(Some(&path));
                 }
             }
+            DisplayItem::Shadow(item) => shadow::write(out, item),
             DisplayItem::Stroke(item) => {
                 if let Some(path) = vector_path(&item.path) {
                     out.u8(op::STROKE);

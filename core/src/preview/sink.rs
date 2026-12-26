@@ -23,6 +23,7 @@ pub(super) mod op {
     pub(in crate::preview) const PICTURE: u8 = 13;
     /// An isolated group with a blend mode.
     pub(in crate::preview) const PUSH_LAYER: u8 = 14;
+    pub(in crate::preview) const SHADOW: u8 = 15;
 }
 
 #[derive(Default)]

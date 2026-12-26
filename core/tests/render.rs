@@ -127,18 +127,23 @@ fn engine_can_be_shared_across_threads() {
     }
 }
 
+/// The PDF of boxes with `classes`.
+fn boxes(classes: &[&str]) -> Vec<u8> {
+    let boxes: Vec<String> = classes
+        .iter()
+        .map(|class| format!(r#"{{"t":"view","className":"{class}"}}"#))
+        .collect();
+    let json = format!(
+        r#"{{"v":1,"pages":[{{"children":[{}]}}]}}"#,
+        boxes.join(",")
+    );
+    engine().render(json.as_bytes()).expect("render")
+}
+
 #[test]
 fn boxes_of_one_style_share_the_colors_of_their_gradient() {
     let count = |classes: &[&str], object: &str| {
-        let boxes: Vec<String> = classes
-            .iter()
-            .map(|class| format!(r#"{{"t":"view","className":"{class}"}}"#))
-            .collect();
-        let json = format!(
-            r#"{{"v":1,"pages":[{{"children":[{}]}}]}}"#,
-            boxes.join(",")
-        );
-        let pdf = engine().render(json.as_bytes()).expect("render");
+        let pdf = boxes(classes);
         assert!(!contains(&pdf, "/FunctionType 4"), "no PostScript");
         String::from_utf8_lossy(&pdf).matches(object).count()
     };
@@ -154,4 +159,32 @@ fn boxes_of_one_style_share_the_colors_of_their_gradient() {
         let other = format!("h-10 {class} from-red-500 to-green-500");
         assert_eq!(count(&[&sizes[0], &other], shading), 2, "{class}");
     }
+}
+
+#[test]
+fn boxes_of_one_size_share_their_shadow() {
+    let count = |classes: &[&str]| {
+        let pdf = boxes(classes);
+        let text = String::from_utf8_lossy(&pdf);
+        assert!(!text.contains("/Subtype/Image") && !text.contains("/Subtype /Image"));
+        let meshes = text.matches("/ShadingType 5").count();
+        assert_eq!(text.matches("/S/Luminosity").count(), meshes);
+        meshes
+    };
+    // The place, the color and the opacity do not matter.
+    let equal = [
+        "h-10 w-20 rounded shadow-[0_2px_8px_black]",
+        "mt-[3.3pt] ml-[7.7pt] h-10 w-20 rounded bg-white shadow-[4px_2px_8px_red]",
+        "ml-[70.1pt] h-10 w-20 rounded opacity-50 shadow-[0_2px_8px_black]/20",
+    ];
+    assert_eq!(count(&equal), 1);
+    assert_eq!(count(&[equal[0], "h-10 w-20 shadow-[0_2px_8px_black]"]), 2);
+    assert_eq!(count(&[equal[0], "h-10 w-20 rounded shadow-[0_0_9px]"]), 2);
+    let inset = "h-10 w-20 rounded inset-shadow-[0_2px_8px_black]";
+    assert_eq!(count(&[inset, inset]), 1);
+    // Rings and sharp shadows are plain shapes.
+    assert_eq!(
+        count(&["h-10 w-20 ring-2 inset-ring shadow-[4px_4px_black]"]),
+        0
+    );
 }

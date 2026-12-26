@@ -62,6 +62,9 @@ export interface Context {
     globalAlpha: number
     globalCompositeOperation: string
     imageSmoothingQuality: 'low' | 'medium' | 'high'
+    shadowColor: string
+    shadowBlur: number
+    shadowOffsetX: number
     lineWidth: number
     lineCap: LineCap
     lineJoin: LineJoin

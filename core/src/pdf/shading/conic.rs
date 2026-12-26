@@ -7,7 +7,7 @@
 //!
 //! The transform holds the size, so that all gradients with the same stops share one mesh.
 
-use super::{GradientProperties, padded_stops, stop_components};
+use super::{GradientProperties, padded_stops, quantize, stop_components};
 use crate::geometry::matrix::{Bounds, Matrix};
 use crate::math::{sin_cos_degrees, tan_degrees};
 use crate::pdf::color::MaybeDeviceColorSpace;
@@ -139,10 +139,4 @@ fn sector(start: f64, end: f64) -> [[f64; 2]; 12] {
         center,
         center,
     ]
-}
-
-/// `value` as a fraction of `range` in 16 bits.
-fn quantize(value: f64, [low, high]: [f32; 2]) -> [u8; 2] {
-    let share = (value - f64::from(low)) / f64::from(high - low);
-    ((share.clamp(0.0, 1.0) * f64::from(u16::MAX)).round() as u16).to_be_bytes()
 }
