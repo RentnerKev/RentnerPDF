@@ -35,6 +35,9 @@
 //!   the top and footer rows at the bottom of every page, running totals
 //!   add carried-forward and brought-forward rows, and the continuation
 //!   carries the next block and the sums so far.
+//! - A box with `columns` fills the columns of a page one after the other,
+//!   each like a small page (`columns`): the rules above apply to columns as
+//!   they do to pages.
 //! - Each page's content area is its template's content box minus the
 //!   space reserved for the page's header and footer (`template`). The last
 //!   page of a template takes the `last` variant: when its content does not
@@ -47,6 +50,7 @@ use super::flow::EPSILON;
 use super::template::{Area, PageLook, Place};
 use super::tree::{BoxId, BoxTree, Break, PageTemplate};
 
+mod columns;
 mod place;
 mod table;
 use crate::cancel::CancelToken;
@@ -121,11 +125,11 @@ pub(crate) struct Pagination {
     pub(crate) diagnostics: Vec<Diagnostic>,
 }
 
-/// Where a box continues on the next page.
+/// Where a box continues on the next page or in the next column.
 #[derive(Debug, Clone, PartialEq)]
 enum Cont {
-    /// A block flow or flex column: the next child and that child's own
-    /// continuation if it was split.
+    /// A block flow, flex column or box with columns: the next child and that
+    /// child's own continuation if it was split.
     Children {
         index: usize,
         child: Option<Box<Cont>>,
@@ -182,19 +186,7 @@ pub(super) fn paginate(
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<Pagination, Error> {
-    let mut paginator = Paginator {
-        tree,
-        page: 0,
-        top: 0.0,
-        bottom: 0.0,
-        y: 0.0,
-        placed: 0,
-        unforced_top: false,
-        forced_break: None,
-        shift: 0.0,
-        fragments: Vec::new(),
-        diagnostics: Vec::new(),
-    };
+    let mut paginator = Paginator::new(tree, ForcedBreaks::All);
     let mut pages: Vec<Page> = Vec::new();
     // The break before the next page, which may ask for a blank one.
     let mut break_before = Break::Auto;
@@ -204,7 +196,7 @@ pub(super) fn paginate(
         break_before = break_before.join(root.break_before);
         let mut cont = None;
         let mut first = true;
-        let mut after_forced_break = false;
+        let mut top = PageTop::Forced;
         loop {
             cancel.check()?;
             if !pages.is_empty() {
@@ -224,7 +216,6 @@ pub(super) fn paginate(
                 break_before = Break::Auto;
                 continue;
             }
-            let unforced_top = !first && !after_forced_break;
             let place = Place {
                 first,
                 last: false,
@@ -236,7 +227,7 @@ pub(super) fn paginate(
             // the template's last page.
             let start = variants.has_last().then(|| cont.clone());
             let mark = paginator.diagnostics.len();
-            let mut step = paginator.fill(number, template, area, unforced_top, cont.take());
+            let mut step = paginator.fill(number, template, area, top, cont.take());
             if let (Step::Done, Some(start)) = (&step, start) {
                 let last_look = variants.look(Place {
                     last: true,
@@ -247,7 +238,7 @@ pub(super) fn paginate(
                     (look, area) = (last_look, last_area);
                 } else {
                     paginator.undo(mark);
-                    step = paginator.fill(number, template, last_area, unforced_top, start.clone());
+                    step = paginator.fill(number, template, last_area, top, start.clone());
                     if matches!(step, Step::Done) {
                         (look, area) = (last_look, last_area);
                     } else {
@@ -258,13 +249,13 @@ pub(super) fn paginate(
                             top: area.top,
                             bottom: (area.top + last_area.height()).min(area.bottom),
                         };
-                        step = paginator.fill(number, template, limited, unforced_top, start);
+                        step = paginator.fill(number, template, limited, top, start);
                     }
                 }
             }
             let progressed = paginator.placed > 0;
             let forced_break = paginator.forced_break.take();
-            after_forced_break = forced_break.is_some();
+            top = PageTop::after(forced_break);
             break_before = forced_break.unwrap_or_default();
             let mut fragments = std::mem::take(&mut paginator.fragments);
             let shift = if place.odd {
@@ -377,43 +368,109 @@ fn same_area(a: Area, b: Area) -> bool {
     (a.top - b.top).abs() <= EPSILON && (a.bottom - b.bottom).abs() <= EPSILON
 }
 
+/// The forced breaks that apply.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ForcedBreaks {
+    All,
+    /// Those to the next column: the content stays on one page.
+    Columns,
+    /// None in the last column of such content.
+    None,
+}
+
+/// What comes before the top of a page or column, which decides about the
+/// spacing of the first box on it (CSS Fragmentation 3, §5.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PageTop {
+    /// The start of the content or a forced break: spacing is kept.
+    Forced,
+    /// A forced break to the next column: only the margin of the box itself
+    /// is kept.
+    ForcedColumn,
+    /// An unforced break: spacing is dropped.
+    Unforced,
+}
+
+impl PageTop {
+    fn after(forced_break: Option<Break>) -> Self {
+        match forced_break {
+            None => Self::Unforced,
+            Some(Break::Column) => Self::ForcedColumn,
+            Some(_) => Self::Forced,
+        }
+    }
+}
+
 struct Paginator<'t> {
     tree: &'t BoxTree,
     /// Index of the page being filled.
     page: usize,
-    /// The content area of the page.
+    /// How tall the content area of the page is.
+    page_height: f32,
+    /// The content area of the page, or the column of it being filled.
     top: f32,
     bottom: f32,
     y: f32,
     /// Lines and atomic boxes placed on the page; boxes that only started
     /// do not count, so "nothing placed yet" decides when to force content.
     placed: usize,
-    /// The page follows an unforced break: spacing at its top is dropped.
-    unforced_top: bool,
-    /// The forced break that ends the page, if one does.
+    /// How many of them were placed before the column being filled.
+    placed_before: usize,
+    /// The next page has taller columns than this one, since there is
+    /// content above them here.
+    has_taller_columns: bool,
+    /// What the page or column follows.
+    page_top: PageTop,
+    /// The forced break that ends the page or column, if one does.
     forced_break: Option<Break>,
+    forced_breaks: ForcedBreaks,
+    /// How often content was forced or split against a rule that keeps it
+    /// together, or a forced break had nowhere to go on.
+    broken_rules: usize,
     /// Vertical offset of enclosing relatively positioned boxes.
     shift: f32,
     fragments: Vec<Fragment>,
     diagnostics: Vec<Diagnostic>,
 }
 
-impl Paginator<'_> {
+impl<'t> Paginator<'t> {
+    fn new(tree: &'t BoxTree, forced_breaks: ForcedBreaks) -> Self {
+        Self {
+            tree,
+            page: 0,
+            page_height: 0.0,
+            top: 0.0,
+            bottom: 0.0,
+            y: 0.0,
+            placed: 0,
+            placed_before: 0,
+            has_taller_columns: false,
+            page_top: PageTop::Forced,
+            forced_break: None,
+            forced_breaks,
+            broken_rules: 0,
+            shift: 0.0,
+            fragments: Vec::new(),
+            diagnostics: Vec::new(),
+        }
+    }
+
     /// Fills page `page` with `template`'s content from `cont` within `area`.
     fn fill(
         &mut self,
         page: usize,
         template: &PageTemplate,
         area: Area,
-        unforced_top: bool,
+        page_top: PageTop,
         cont: Option<Cont>,
     ) -> Step {
         self.page = page;
+        self.page_height = area.bottom - area.top;
         self.top = area.top;
         self.bottom = area.bottom;
         self.y = area.top;
         self.placed = 0;
-        self.unforced_top = unforced_top;
+        self.page_top = page_top;
         self.forced_break = None;
         self.shift = 0.0;
         self.place(template.root, 0.0, cont, 0.0)
@@ -443,13 +500,46 @@ impl Paginator<'_> {
         self.placed = checkpoint.placed;
     }
 
-    /// Ends the page with a forced break. The cells of a split row can each
-    /// ask for one.
+    /// Ends the page or column with a forced break. The cells of a split row
+    /// can each ask for one.
     fn force_break(&mut self, rule: Break) {
         self.forced_break = Some(self.forced_break.map_or(rule, |other| other.join(rule)));
     }
 
+    /// Whether `rule` ends the page or column.
+    fn forces(&mut self, rule: Break) -> bool {
+        if self.forced_breaks == ForcedBreaks::None && rule == Break::Column {
+            self.broken_rules += 1;
+        }
+        self.would_force(rule)
+    }
+
+    /// [`Self::forces`] before anything is placed.
+    fn would_force(&self, rule: Break) -> bool {
+        match self.forced_breaks {
+            ForcedBreaks::All => rule.is_forced(),
+            ForcedBreaks::Columns => rule == Break::Column,
+            ForcedBreaks::None => false,
+        }
+    }
+
+    /// Whether content that does not fit may go on in the next column or on
+    /// the next page. The first content of a page has to be placed.
+    fn can_move(&self) -> bool {
+        self.placed > self.placed_before || self.has_taller_columns
+    }
+
+    /// Whether content `height` tall that may move fits there.
+    fn fits_next(&self, height: f32) -> bool {
+        self.placed > self.placed_before && height <= self.bottom - self.top + EPSILON
+            || self.has_taller_columns && height <= self.page_height + EPSILON
+    }
+
     fn note(&mut self, node: BoxId, reason: WrapReason) {
+        self.broken_rules += usize::from(matches!(
+            reason,
+            WrapReason::ForcedOversize | WrapReason::KeepTogetherTooTall
+        ));
         self.diagnostics.push(Diagnostic {
             page: self.page,
             node,
@@ -467,7 +557,7 @@ impl Paginator<'_> {
 
     /// Adds the space before a box unless it adjoins an unforced break.
     fn space(&mut self, spacing: f32) {
-        if !(self.unforced_top && self.at_page_top()) {
+        if !(self.page_top == PageTop::Unforced && self.at_page_top()) {
             self.y += spacing;
         }
     }

@@ -2,6 +2,7 @@
 
 mod border;
 mod color;
+mod columns;
 mod grid;
 mod length;
 mod number;
@@ -20,6 +21,7 @@ use crate::style::units::Length;
 pub(super) use border::pixels;
 use border::{border, outline, radius};
 pub(super) use color::{alpha_modifier, color};
+use columns::columns;
 pub(crate) use grid::parse_track_list;
 use grid::{grid_line, grid_template, span};
 pub(crate) use length::parse_length;
@@ -274,6 +276,7 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
                 Decl::LineClamp(Some(line_count(request)?)),
             ]),
         },
+        Emit::Columns => Ok(vec![Decl::Columns(columns(request)?)]),
     }
 }
 

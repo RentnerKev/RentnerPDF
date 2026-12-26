@@ -10,7 +10,9 @@
 //!    pipeline (min-content, max-content, height for a width). Headers and
 //!    footers are measured first; each page template is laid out once, at
 //!    its content width.
-//! 3. `flow`: how each sized box fragments (children, lines, bands, atomic).
+//!    Boxes with `columns` are laid out in the width of a column.
+//! 3. `flow`: how each sized box fragments (children, lines, bands, columns,
+//!    atomic).
 //! 4. `paginate`: the region protocol with continuation state from Spike A:
 //!    pages of each template are filled until its content is placed, with
 //!    keep and break rules and wrap diagnostics, in the content area its
@@ -27,6 +29,7 @@
 //!    every item as the content of a box or as an artifact.
 
 mod box_style;
+mod columns;
 mod fields;
 mod flow;
 mod geometry;

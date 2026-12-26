@@ -82,7 +82,7 @@ The fonts come from the engine: `createEngine({ fonts })` registers them once pe
 | `fontSize()`, `fillColor()`                                                  | `text-[10pt]`, `text-gray-700`                                                                                                            |
 | `text(s, { align, lineGap, paragraphGap, characterSpacing })`                | `text-right`, `text-justify`, `leading-*`, `mb-*`, `tracking-*`; `hyphens-auto` hyphenates with the text's `lang`                         |
 | `text(s, { continued: true })`, `link` or `underline` on part of a paragraph | Use nested `Text` and `Link` inside one paragraph ([inline text](usage.md#inline-text))                                                   |
-| `text(s, { columns, columnGap })`                                            | No equivalent (multi-column text flow is not supported yet); `grid grid-cols-2 gap-4` places boxes side by side                           |
+| `text(s, { columns, columnGap })`                                            | `columns-2 gap-[18pt]`; the columns go on on the next page and are balanced at the end ([columns](usage.md#columns))                      |
 | `text(s, { height, ellipsis })`                                              | `truncate` for one line, `line-clamp-3` for more ([truncated text](usage.md#truncated-text))                                              |
 
 ## Graphics

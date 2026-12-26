@@ -6,7 +6,7 @@ use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use std::num::NonZeroU32;
 use std::sync::{Arc, LazyLock};
 
-use super::inherited::{Inherited, InheritedLineHeight};
+use super::inherited::{ColumnRole, Inherited, InheritedLineHeight};
 use super::{Rgba, StyledInline, TableStyle, TextStyle};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{OverflowWrap, WordBreak};
@@ -29,7 +29,12 @@ pub(crate) struct TableStyleId(NonZeroU32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ColorId(u32);
 
-pub(super) const UNSTYLED: ComputedId = ComputedId(0);
+impl ComputedId {
+    /// The style of a node without classes and typed properties.
+    pub(crate) const UNSTYLED: Self = Self(0);
+}
+
+pub(super) const UNSTYLED: ComputedId = ComputedId::UNSTYLED;
 static DEFAULT_STYLE: LazyLock<Arc<ComputedStyle>> = LazyLock::new(Arc::default);
 
 /// The compact style record for a node in the flattened layout traversal.
@@ -43,6 +48,7 @@ pub(crate) struct NodeStyle {
     pub(crate) widows: u16,
     pub(crate) orphans: u16,
     pub(crate) direction: Direction,
+    pub(crate) columns: ColumnRole,
     pub(crate) text: Option<TextStyleId>,
     pub(crate) inline: Option<InlineStyleId>,
     pub(crate) table: Option<TableStyleId>,
@@ -243,6 +249,7 @@ impl StyleBuilder {
             widows: inherited.widows,
             orphans: inherited.orphans,
             direction: inherited.layout_direction(),
+            columns: inherited.columns,
             text: text.then(|| self.text(inherited)).transpose()?,
             inline: None,
             table: None,

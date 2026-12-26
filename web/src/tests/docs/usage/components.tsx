@@ -89,6 +89,21 @@ const flow = (
 )
 // #endregion flow
 
+// #region columns
+const terms = (
+    <View className="columns-2 gap-[6mm] text-justify text-[8pt] hyphens-auto">
+        <Text role="h2" className="font-bold keep-with-next">
+            1. Scope
+        </Text>
+        <Text className="mb-2">These terms apply to every order …</Text>
+        <Text role="h2" className="font-bold keep-with-next">
+            2. Prices
+        </Text>
+        <Text>Prices are net prices in euros …</Text>
+    </View>
+)
+// #endregion columns
+
 // #region document
 const pdf = await render(
     <Document
@@ -104,6 +119,7 @@ const pdf = await render(
         <Page size="A4" className="p-page">
             {layout}
             {flow}
+            {terms}
             {paymentNote}
         </Page>
     </Document>,

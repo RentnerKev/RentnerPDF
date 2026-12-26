@@ -100,6 +100,14 @@ pub(super) fn subtree_positions(
     let size = node.layout.size;
     let inside = tree.transform_inside(around, id, [at.x, at.y, size.width, size.height]);
     record_position(tree, id, at, size.height, inside, positions);
+    if let Some(fragments) = tree.whole_columns(id, at.page, at.x, at.y) {
+        fragment_positions(tree, at.page, &fragments, inside, positions);
+        hoisted_children(tree, id, at.x, at.y, |child, x, y| {
+            let page = at.page;
+            subtree_positions(tree, child, Position { page, x, y }, inside, positions);
+        });
+        return;
+    }
     painted_children(tree, id, at.x, at.y, |child, x, y| {
         let mut around = inside;
         if tree.has_transforms
@@ -113,6 +121,58 @@ pub(super) fn subtree_positions(
         let page = at.page;
         subtree_positions(tree, child, Position { page, x, y }, around, positions);
     });
+}
+
+/// [`subtree_positions`] for the fragments of a page, or of a box with
+/// columns.
+fn fragment_positions<'f>(
+    tree: &BoxTree,
+    page: usize,
+    fragments: impl IntoIterator<Item = &'f Fragment>,
+    outside: Option<Affine>,
+    positions: &mut BTreeMap<BoxId, Position>,
+) {
+    // The transformed boxes around the next fragment.
+    let mut transformed: Vec<(BoxId, Option<Affine>)> = Vec::new();
+    for fragment in fragments {
+        let (id, height) = (fragment.node, fragment.height);
+        let at = Position {
+            page,
+            x: fragment.x,
+            y: fragment.y,
+        };
+        while transformed
+            .last()
+            .is_some_and(|(outer, _)| !tree.is_inside(*outer, fragment))
+        {
+            transformed.pop();
+        }
+        let around = transformed
+            .last()
+            .map_or(outside, |(_, transform)| *transform);
+        match &fragment.kind {
+            FragmentKind::Box { first, .. } => {
+                let node = tree.node(id);
+                let border_box = [at.x, at.y, node.layout.size.width, height];
+                let inside = tree.transform_inside(around, id, border_box);
+                if node.style.transform.is_some() {
+                    transformed.push((id, inside));
+                }
+                if *first {
+                    record_position(tree, id, at, height, inside, positions);
+                }
+            }
+            FragmentKind::Lines { lines, .. } if lines.start == 0 => {
+                record_position(tree, id, at, height, around, positions);
+            }
+            FragmentKind::Atomic { .. }
+            | FragmentKind::Positioned
+            | FragmentKind::Totals { .. } => {
+                subtree_positions(tree, id, at, around, positions);
+            }
+            FragmentKind::Lines { .. } => {}
+        }
+    }
 }
 
 /// Records the top left corner of what is drawn of box `id` `height` tall.
@@ -194,47 +254,14 @@ pub(super) fn navigation(
     let mut placed = HashSet::new();
     for (page_index, page) in pagination.pages.iter().enumerate() {
         cancel.check()?;
-        // The transformed boxes around the next fragment.
-        let mut transformed: Vec<(BoxId, Option<Affine>)> = Vec::new();
-        for fragment in &page.fragments {
-            let (id, height) = (fragment.node, fragment.height);
-            let at = Position {
-                page: page_index,
-                x: fragment.x,
-                y: fragment.y,
-            };
-            while transformed
-                .last()
-                .is_some_and(|(outer, _)| !tree.is_inside(*outer, fragment))
-            {
-                transformed.pop();
-            }
-            let around = transformed.last().and_then(|(_, transform)| *transform);
-            match &fragment.kind {
-                FragmentKind::Box { first, .. } => {
-                    let node = tree.node(id);
-                    let border_box = [at.x, at.y, node.layout.size.width, height];
-                    let inside = tree.transform_inside(around, id, border_box);
-                    if node.style.transform.is_some() {
-                        transformed.push((id, inside));
-                    }
-                    if *first {
-                        record_position(tree, id, at, height, inside, &mut positions);
-                    }
-                }
-                FragmentKind::Lines { lines, .. } if lines.start == 0 => {
-                    record_position(tree, id, at, height, around, &mut positions);
-                }
-                FragmentKind::Atomic { .. }
-                | FragmentKind::Positioned
-                | FragmentKind::Totals { .. }
-                    if placed.insert(id) =>
-                {
-                    subtree_positions(tree, id, at, around, &mut positions);
-                }
-                _ => {}
-            }
-        }
+        let fragments = page.fragments.iter().filter(|fragment| {
+            // Once is enough for repeated table rows.
+            matches!(
+                fragment.kind,
+                FragmentKind::Box { .. } | FragmentKind::Lines { .. }
+            ) || placed.insert(fragment.node)
+        });
+        fragment_positions(tree, page_index, fragments, None, &mut positions);
     }
     let mut anchors = Vec::new();
     let mut outline = Vec::new();
@@ -259,7 +286,9 @@ pub(super) fn navigation(
 }
 
 /// Visits the roots and origins of the subtrees painted inside a whole
-/// box. Hoisted boxes are visited at their containing block.
+/// box. Hoisted boxes are visited at their containing block. The content of
+/// a box with columns comes in its order, but with the origins it has in a
+/// single column; see [`BoxTree::whole_columns`].
 pub(super) fn painted_children(
     tree: &BoxTree,
     id: BoxId,
@@ -299,7 +328,18 @@ pub(super) fn painted_children(
         }
         BoxKind::Text(_) | BoxKind::Image(_) => {}
     }
-    for &child in node.hoisted() {
+    hoisted_children(tree, id, x, y, visit);
+}
+
+/// Visits the hoisted boxes of a box with their origins.
+pub(super) fn hoisted_children(
+    tree: &BoxTree,
+    id: BoxId,
+    x: f32,
+    y: f32,
+    mut visit: impl FnMut(BoxId, f32, f32),
+) {
+    for &child in tree.node(id).hoisted() {
         let location = tree.node(child).layout.location;
         visit(child, x + location.x, y + location.y);
     }

@@ -20,7 +20,8 @@ use crate::layout::paint_style::Decoration;
 use crate::layout::structure::BoxTag;
 use crate::navigation;
 use crate::style::{
-    ComputedId, Gradient, LengthOrAuto, NodeStyle, ObjectFit, ObjectPosition, Position, Rgba,
+    ColumnRole, ComputedId, Gradient, LengthOrAuto, NodeStyle, ObjectFit, ObjectPosition, Position,
+    Rgba,
 };
 
 impl Builder<'_> {
@@ -33,6 +34,8 @@ impl Builder<'_> {
     ) -> Result<(), Error> {
         let mut ids = Vec::with_capacity(children.len());
         for (index, child) in children.iter().enumerate() {
+            // The box with the content of `child`, where that is not its own.
+            let mut content = None;
             let style = styles.next().ok_or_else(|| {
                 Error::new(ErrorCode::Internal, "styles and IR nodes are out of step")
             })?;
@@ -115,14 +118,14 @@ impl Builder<'_> {
                             ends: None,
                         })
                     };
-                    let leaf_index = self.tree.push_text(leaf)?;
-                    let id = self.push(
-                        style,
-                        NodeRole::Text,
-                        Some(parent),
-                        index,
-                        BoxKind::Text(leaf_index),
-                    )?;
+                    let kind = BoxKind::Text(self.tree.push_text(leaf)?);
+                    let (outer, id) = if style.columns == ColumnRole::Container {
+                        self.text_in_columns(style, parent, index, kind)?
+                    } else {
+                        let id = self.push(style, NodeRole::Text, Some(parent), index, kind)?;
+                        (id, id)
+                    };
+                    content = Some(id);
                     // The path of an error needs the node's place in the tree.
                     if let Some(initial) = initial {
                         self.pending.push(PendingText {
@@ -151,7 +154,7 @@ impl Builder<'_> {
                         self.tree.reference_fields.push(id);
                     }
                     self.markers(id, &text.markers, Some(&text.text));
-                    id
+                    outer
                 }
                 Node::Image(image) => {
                     let asset = self.assets.raster(image.asset).ok_or_else(|| {
@@ -181,7 +184,7 @@ impl Builder<'_> {
                 }
                 Node::Table(table) => self.table(parent, index, table, style, styles, lang)?,
             };
-            let node = self.tree.node_mut(id);
+            let node = self.tree.node_mut(content.unwrap_or(id));
             if let Some(nav) = navigation::of(child) {
                 node.extras_mut().nav = Some(nav);
             }
@@ -197,6 +200,35 @@ impl Builder<'_> {
         }
         parent_node.children = ids.into_iter().map(|(id, _)| id).collect();
         Ok(())
+    }
+
+    /// The boxes of text node `index` of `parent`, whose lines flow in
+    /// columns: one with the columns and the style of the node, and one with
+    /// its text, `kind`, that is all its content.
+    fn text_in_columns(
+        &mut self,
+        style: &NodeStyle,
+        parent: BoxId,
+        index: usize,
+        kind: BoxKind,
+    ) -> Result<(BoxId, BoxId), Error> {
+        let outer = self.push(
+            style,
+            NodeRole::Container,
+            Some(parent),
+            index,
+            BoxKind::Container,
+        )?;
+        let plain = NodeStyle {
+            computed: ComputedId::UNSTYLED,
+            columns: ColumnRole::Inside,
+            ..*style
+        };
+        let text = self.push(&plain, NodeRole::Text, Some(outer), index, kind)?;
+        // It stands for the same node of the document.
+        self.tree.node_mut(text).extras_mut().generated = Some("");
+        self.tree.node_mut(outer).children = std::iter::once(text).collect();
+        Ok((outer, text))
     }
 
     /// The box of image or SVG node `index` of `parent`, showing `asset` at
@@ -332,11 +364,13 @@ impl Builder<'_> {
     /// share the style, with the same value. Page roots are converted for
     /// themselves: their style carries the page size and is changed later.
     pub(super) fn box_style(&mut self, style: &NodeStyle, role: NodeRole) -> Rc<BoxStyle> {
+        let may_have_columns = style.columns == ColumnRole::Container;
         let input = StyleInput {
             style: self.pools.computed(style.computed),
             font_size: style.font_size,
             role,
             direction: style.direction,
+            may_have_columns,
         };
         let role_key = match role {
             NodeRole::Root { .. } => return Rc::new(convert(&input)),
@@ -351,6 +385,7 @@ impl Builder<'_> {
             font_size: style.font_size.to_bits(),
             role: role_key,
             direction: style.direction,
+            may_have_columns,
         };
         if let Some(shared) = self.box_styles.get(&key) {
             return Rc::clone(shared);

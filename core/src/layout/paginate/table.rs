@@ -123,12 +123,16 @@ impl Paginator<'_> {
             .flatten()
             .map(|height| height + gap)
             .sum::<f32>();
-        let page_empty = self.placed == 0;
+        let page_empty = !self.can_move();
         // The most a body block followed by `after` takes of a page it
         // starts: the table starts there with its top edges and header
         // when the block is its first, else repeats its header and the
         // brought-forward row above it.
-        let page = self.bottom - self.top;
+        let page = if self.has_taller_columns {
+            self.page_height
+        } else {
+            self.bottom - self.top
+        };
         let started = flow.head
             + table
                 .header
@@ -198,7 +202,7 @@ impl Paginator<'_> {
             if !placed.is_empty()
                 && let Some(previous) = index.checked_sub(1).and_then(|i| table.body.get(i))
                 && let rule = previous.break_after.join(block.break_before)
-                && rule.is_forced()
+                && self.forces(rule)
             {
                 self.force_break(rule);
                 break Some((index, None));
@@ -332,14 +336,22 @@ impl Paginator<'_> {
         let first = placed.first()?.index;
         self.note(row, WrapReason::DoesNotFit);
         let mut target = index;
-        // The first block of the page stays, so the page makes progress.
-        while target > first + 1 {
-            let (Some(previous), Some(block)) =
-                (table.body.get(target - 1), table.body.get(target))
-            else {
+        while target > first {
+            let (Some(previous), Some(block)) = (
+                target
+                    .checked_sub(1)
+                    .and_then(|before| table.body.get(before)),
+                table.body.get(target),
+            ) else {
                 break;
             };
             if previous.break_after.join(block.break_before) != Break::Avoid {
+                break;
+            }
+            if target == first + 1 {
+                // The first block of the page stays, so the page makes
+                // progress.
+                self.broken_rules += 1;
                 break;
             }
             target -= 1;
@@ -368,7 +380,7 @@ impl Paginator<'_> {
         let mut previous: Option<&RowBlock> = None;
         for block in rest {
             if let Some(previous) = previous {
-                if previous.break_after.join(block.break_before).is_forced() {
+                if self.would_force(previous.break_after.join(block.break_before)) {
                     return false;
                 }
                 height += table.gap;

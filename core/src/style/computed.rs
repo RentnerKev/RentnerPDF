@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use super::color::Color;
 use super::decl::{
-    Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Corner, Decl, Direction, Display,
-    Distribute, FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens, LengthOrAuto,
-    LineHeight, NumericVariant, ObjectFit, ObjectPosition, Overflow, Position, Side, Size,
-    TextAlign, TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
+    Align, AspectRatio, BorderStyle, BreakBetween, BreakInside, Columns, Corner, Decl, Direction,
+    Display, Distribute, FlexDirection, FlexWrap, FontStyle, GridLine, GridTemplate, Hyphens,
+    LengthOrAuto, LineHeight, NumericVariant, ObjectFit, ObjectPosition, Overflow, Position, Side,
+    Size, TextAlign, TextDecorationLine, TextOverflow, TextTransform, TextWrapStyle, VerticalAlign,
 };
 use super::gradient::GradientStyle;
 use super::shadow::ShadowStyle;
@@ -161,6 +161,7 @@ pub(crate) struct ComputedStyle {
     pub(crate) text_overflow: Option<TextOverflow>,
     /// `line-clamp`; `Some(None)` is `none`.
     pub(crate) line_clamp: Option<Option<u16>>,
+    pub(crate) columns: Option<Columns>,
     pub(crate) break_before: Option<BreakBetween>,
     pub(crate) break_after: Option<BreakBetween>,
     pub(crate) break_inside: Option<BreakInside>,
@@ -173,6 +174,17 @@ pub(crate) struct ComputedStyle {
 }
 
 impl ComputedStyle {
+    /// The columns that the content of a block box flows in. Flex and grid
+    /// containers have none, as in CSS.
+    pub(crate) fn block_columns(&self) -> Option<Columns> {
+        let is_block = !matches!(
+            self.display,
+            Some(Display::Flex | Display::InlineFlex | Display::Grid | Display::InlineGrid)
+        );
+        self.columns
+            .filter(|columns| is_block && *columns != Columns::default())
+    }
+
     /// Applies one declaration; a later call for the same property wins.
     /// Font-size pairs need cascade state and go through [`Cascade`].
     fn apply(&mut self, decl: &Decl, direction: Direction) {
@@ -282,6 +294,7 @@ impl ComputedStyle {
             Decl::Overflow(value) => self.overflow = Some(*value),
             Decl::TextOverflow(value) => self.text_overflow = Some(*value),
             Decl::LineClamp(value) => self.line_clamp = Some(*value),
+            Decl::Columns(value) => self.columns = Some(*value),
             Decl::BreakBefore(value) => self.break_before = Some(*value),
             Decl::BreakAfter(value) => self.break_after = Some(*value),
             Decl::BreakInside(value) => self.break_inside = Some(*value),

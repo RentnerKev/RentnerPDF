@@ -176,15 +176,7 @@ impl BoxTree {
                 if definite_height && !is_root {
                     return flow;
                 }
-                let mut children: Vec<BoxId> = node
-                    .children
-                    .iter()
-                    .copied()
-                    .filter(|child| {
-                        let child = self.node(*child);
-                        !child.is_hidden() && !child.is_out_of_flow()
-                    })
-                    .collect();
+                let mut children = self.flow_children(BoxId::from_index(index));
                 if children.is_empty() {
                     if !split_cell {
                         return flow;
@@ -216,9 +208,16 @@ impl BoxTree {
                         return flow;
                     };
                     let (first, last) = (self.node(*first), self.node(*last));
-                    flow.break_before = flow.break_before.join(first.flow.break_before);
-                    flow.break_after = flow.break_after.join(last.flow.break_after);
-                    let end = last.layout.location.y + last.layout.size.height;
+                    let mut edges = (first.flow.break_before, last.flow.break_after);
+                    if node.style.columns.is_some() {
+                        edges = (edges.0.outside_columns(), edges.1.outside_columns());
+                    }
+                    flow.break_before = flow.break_before.join(edges.0);
+                    flow.break_after = flow.break_after.join(edges.1);
+                    let end = match node.columns() {
+                        Some(columns) => head + columns.height,
+                        None => last.layout.location.y + last.layout.size.height,
+                    };
                     flow.mode = Mode::Children(children.into_boxed_slice());
                     end
                 } else {
@@ -238,6 +237,19 @@ impl BoxTree {
             flow.tail = (height - content_end).max(0.0);
         }
         flow
+    }
+
+    /// The visible children of `id` in normal flow, in layout order.
+    pub(super) fn flow_children(&self, id: BoxId) -> Vec<BoxId> {
+        self.node(id)
+            .children
+            .iter()
+            .copied()
+            .filter(|&child| {
+                let child = self.node(child);
+                !child.is_hidden() && !child.is_out_of_flow()
+            })
+            .collect()
     }
 
     /// Rows and cells of tables (generated ones included) are atomic: the
@@ -349,8 +361,10 @@ impl BoxTree {
         // With both `left` and `right`, the containing block's direction
         // picks the side that wins (CSS 2.2 §9.4.3).
         let rtl = self.node(parent).style.direction == Direction::Rtl;
+        let columns = self.node(parent).columns();
         let parent = &self.node(parent).layout;
-        let basis_width = parent.content_box_width();
+        let basis_width =
+            columns.map_or_else(|| parent.content_box_width(), |columns| columns.width);
         let basis_height = parent.content_box_height();
         let resolve = |side: LengthOrAuto, basis: f32| match side {
             LengthOrAuto::Auto => None,

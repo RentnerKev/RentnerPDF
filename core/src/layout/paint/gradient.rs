@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use super::shapes::{self, Bounds, Radii};
 use crate::display::{Affine, DisplayItem, Gradient, GradientKind, GradientPath, Spread, Stop};
-use crate::layout::paginate::{FragmentKind, Pagination};
+use crate::layout::paginate::{Fragment, FragmentKind, Pagination};
 use crate::layout::paint_style::fill;
 use crate::layout::tree::{BoxId, BoxTree};
 use crate::math::sin_cos_degrees;
@@ -410,43 +410,18 @@ fn clip(stops: Vec<PlacedStop>, from: f64, to: f64) -> Vec<PlacedStop> {
 /// The fragments of boxes with a gradient that are split over pages.
 pub(super) struct Slices<'a> {
     pagination: &'a Pagination,
-    /// Every page of such a box with the height of its fragment; collected
-    /// when the first one is painted.
-    fragments: Option<HashMap<BoxId, Vec<(usize, f32)>>>,
+    /// Collected when the first one is painted.
+    parts: Option<Parts>,
 }
 
-impl<'a> Slices<'a> {
-    pub(super) fn new(pagination: &'a Pagination) -> Self {
-        Self {
-            pagination,
-            fragments: None,
-        }
-    }
+/// The page, position and height of every fragment of split boxes with a
+/// gradient. Several can be on a page, in columns.
+#[derive(Default)]
+pub(super) struct Parts(HashMap<BoxId, Vec<(usize, [f32; 3])>>);
 
-    /// How far the fragment of `id` on `page` is from the top of its box,
-    /// and the height of the whole box.
-    pub(super) fn slice(&mut self, tree: &BoxTree, id: BoxId, page: usize) -> Option<(f32, f32)> {
-        let pagination = self.pagination;
-        let fragments = self
-            .fragments
-            .get_or_insert_with(|| collect(tree, pagination))
-            .get(&id)?;
-        let mut offset = None;
-        let mut height = 0.0;
-        for (index, fragment) in fragments {
-            if *index == page {
-                offset = Some(height);
-            }
-            height += fragment;
-        }
-        Some((offset?, height))
-    }
-}
-
-fn collect(tree: &BoxTree, pagination: &Pagination) -> HashMap<BoxId, Vec<(usize, f32)>> {
-    let mut slices: HashMap<BoxId, Vec<(usize, f32)>> = HashMap::new();
-    for (index, page) in pagination.pages.iter().enumerate() {
-        for fragment in &page.fragments {
+impl Parts {
+    pub(super) fn add(&mut self, tree: &BoxTree, page: usize, fragments: &[Fragment]) {
+        for fragment in fragments {
             let is_split = matches!(
                 fragment.kind,
                 FragmentKind::Box { first, last } if !(first && last)
@@ -458,12 +433,45 @@ fn collect(tree: &BoxTree, pagination: &Pagination) -> HashMap<BoxId, Vec<(usize
                     .is_some_and(|decoration| decoration.gradient.is_some())
             };
             if is_split && has_gradient() {
-                slices
+                self.0
                     .entry(fragment.node)
                     .or_default()
-                    .push((index, fragment.height));
+                    .push((page, [fragment.x, fragment.y, fragment.height]));
             }
         }
     }
-    slices
+
+    /// How far the fragment of `id` with the bounds `bounds` on `page` is
+    /// from the top of its box, and the height of the whole box.
+    pub(super) fn slice(&self, id: BoxId, page: usize, bounds: Bounds) -> Option<(f32, f32)> {
+        let mut offset = None;
+        let mut whole = 0.0;
+        for &(index, [x, y, height]) in self.0.get(&id)? {
+            if index == page && x == bounds.x && y == bounds.y {
+                offset = offset.or(Some(whole));
+            }
+            whole += height;
+        }
+        Some((offset?, whole))
+    }
+}
+
+impl<'a> Slices<'a> {
+    pub(super) fn new(pagination: &'a Pagination) -> Self {
+        Self {
+            pagination,
+            parts: None,
+        }
+    }
+
+    pub(super) fn parts(&mut self, tree: &BoxTree) -> &Parts {
+        let pagination = self.pagination;
+        self.parts.get_or_insert_with(|| {
+            let mut parts = Parts::default();
+            for (index, page) in pagination.pages.iter().enumerate() {
+                parts.add(tree, index, &page.fragments);
+            }
+            parts
+        })
+    }
 }

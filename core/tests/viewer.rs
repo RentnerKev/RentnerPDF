@@ -10,6 +10,8 @@ use rentnerpdf::viewer::{Document, Error, FieldType, Frame, LayoutDocument, Link
 
 #[path = "viewer/colors.rs"]
 mod colors;
+#[path = "viewer/columns.rs"]
+mod columns;
 #[path = "viewer/font_text.rs"]
 mod font_text;
 #[path = "viewer/gradients.rs"]

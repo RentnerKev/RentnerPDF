@@ -1,10 +1,14 @@
 //! Placing the boxes of a page: containers, lines, atomic boxes, flex and
 //! grid bands, and hoisted boxes.
 
-use super::{Cont, Finished, Fragment, FragmentKind, Paginator, Step};
+use super::columns::Content;
+use super::{Cont, Finished, Fragment, FragmentKind, PageTop, Paginator, Step};
 use crate::diagnostic::WrapReason;
+use crate::layout::box_style::Display;
 use crate::layout::flow::{Band, EPSILON, Mode};
+use crate::layout::geometry::Margins;
 use crate::layout::tree::{BoxId, Break};
+use crate::style::Overflow;
 
 impl Paginator<'_> {
     /// Absolutely positioned boxes go with the first fragment of their
@@ -63,11 +67,12 @@ impl Paginator<'_> {
         if cont.is_none() && node.breaks.avoid_inside && flow.mode != Mode::Atomic {
             let needed = flow.height + tail;
             if !self.fits(needed) {
-                if needed <= self.bottom - self.top + EPSILON && self.placed > 0 {
+                if self.fits_next(needed) {
                     self.note(id, WrapReason::KeepTogether);
                     return Step::Wrap;
                 }
-                // Taller than the space an empty page leaves for it: split.
+                // Taller than the space an empty page or column leaves for
+                // it: split.
                 self.note(id, WrapReason::KeepTogetherTooTall);
             }
         }
@@ -87,7 +92,7 @@ impl Paginator<'_> {
         let height = self.tree.node(id).flow.height;
         let fits = self.fits(height + tail);
         if !fits {
-            if self.placed > 0 {
+            if self.can_move() {
                 self.note(id, WrapReason::DoesNotFit);
                 return Step::Wrap;
             }
@@ -142,9 +147,10 @@ impl Paginator<'_> {
                     self.note(id, WrapReason::WidowsOrphans);
                 }
                 allowed
-            } else if self.placed == 0 {
+            } else if !self.can_move() {
                 // Nothing else is on the page: break the rules rather than
                 // make no progress.
+                self.broken_rules += 1;
                 if fit == 0 || fit == remaining {
                     self.note(id, WrapReason::ForcedOversize);
                 } else {
@@ -198,6 +204,25 @@ impl Paginator<'_> {
         child.location.y - previous_bottom
     }
 
+    /// The margin above box `id`, with those of its content that collapse
+    /// with it.
+    fn leading_margins(&self, id: BoxId) -> Margins {
+        let node = self.tree.node(id);
+        let margins = Margins::default().with(node.layout.margin.top);
+        match &node.flow.mode {
+            Mode::Children(children)
+                if node.style.display == Display::Block
+                    && node.style.overflow != Overflow::Hidden
+                    && node.flow.head == 0.0 =>
+            {
+                children
+                    .first()
+                    .map_or(margins, |&first| margins.merge(self.leading_margins(first)))
+            }
+            _ => margins,
+        }
+    }
+
     fn place_children(
         &mut self,
         id: BoxId,
@@ -206,40 +231,83 @@ impl Paginator<'_> {
         cont: Option<Cont>,
         tail: f32,
     ) -> Step {
-        let flow = &self.tree.node(id).flow;
-        let (mut index, mut child_cont, fresh) = match cont {
-            Some(Cont::Children { index, child }) => (index, child.map(|child| *child), false),
-            _ => (0, None, true),
-        };
+        let node = self.tree.node(id);
+        let flow = &node.flow;
+        let cont = cont.filter(|cont| matches!(cont, Cont::Children { .. }));
+        let fresh = cont.is_none();
         let top = self.y + self.shift;
         let box_index = self.open_box(id, x, fresh);
         if fresh {
             self.y += flow.head;
         }
+        let head = flow.head;
+        let step = match node.columns() {
+            Some(&columns) => {
+                let content = Content {
+                    children,
+                    columns,
+                    x,
+                    head,
+                };
+                self.place_columns(content, cont, flow.tail + tail)
+            }
+            None => self.place_flow(x, head, children, cont, flow.tail + tail),
+        };
+        match step {
+            Step::Done => {
+                self.y += flow.tail;
+                self.close_box(box_index, true);
+            }
+            Step::Split(_) => self.close_box(box_index, false),
+            Step::Wrap => return step,
+        }
+        if fresh {
+            self.place_hoisted(id, x, top);
+        }
+        step
+    }
+
+    /// Places `children` or their continuation one below the other in a box
+    /// with its left edge at `x`, whose content starts `head` below its top.
+    /// `tail` is the space below the last child, as in [`Self::place`].
+    pub(super) fn place_flow(
+        &mut self,
+        x: f32,
+        head: f32,
+        children: &[BoxId],
+        cont: Option<Cont>,
+        tail: f32,
+    ) -> Step {
+        let (mut index, mut child_cont, fresh) = match cont {
+            Some(Cont::Children { index, child }) => (index, child.map(|child| *child), false),
+            _ => (0, None, true),
+        };
         // Children finished in this call, so a break can move back over
         // `avoid` breaks before them.
         let mut finished: Vec<Finished> = Vec::new();
-        let step = loop {
+        loop {
             let Some(&child) = children.get(index) else {
-                self.y += flow.tail;
-                self.close_box(box_index, true);
-                break Step::Done;
+                return Step::Done;
             };
             let child_node = self.tree.node(child);
             let is_last = index + 1 == children.len();
-            let child_tail = if is_last { flow.tail + tail } else { 0.0 };
+            let child_tail = if is_last { tail } else { 0.0 };
             let child_fresh = child_cont.is_none();
             // Taken before the spacing, so a child that moves on leaves none behind.
             let checkpoint = self.checkpoint();
             if child_fresh {
-                if child_node.flow.break_before.is_forced() && self.placed > 0 {
+                if self.placed > self.placed_before && self.forces(child_node.flow.break_before) {
                     self.force_break(child_node.flow.break_before);
-                    self.close_box(box_index, false);
-                    break Step::Split(Cont::Children { index, child: None });
+                    return Step::Split(Cont::Children { index, child: None });
                 }
-                self.space(self.spacing(flow.head, children, index));
+                let is_after_column = self.page_top == PageTop::ForcedColumn && self.at_page_top();
+                self.space(if is_after_column {
+                    self.leading_margins(child).value()
+                } else {
+                    self.spacing(head, children, index)
+                });
             }
-            let was_empty = self.placed == 0;
+            let could_move = self.can_move();
             let resume = child_cont.clone();
             let child_x = x + child_node.layout.location.x;
             match self.place(child, child_x, child_cont.take(), child_tail) {
@@ -248,16 +316,15 @@ impl Paginator<'_> {
                         index,
                         checkpoint,
                         // Moving the first content of a page gains nothing.
-                        movable: child_fresh && !was_empty,
+                        movable: child_fresh && could_move,
                     });
                     let next = children.get(index + 1).map(|next| self.tree.node(*next));
                     if let Some(next) = next
                         && let rule = child_node.flow.break_after.join(next.flow.break_before)
-                        && rule.is_forced()
+                        && self.forces(rule)
                     {
                         self.force_break(rule);
-                        self.close_box(box_index, false);
-                        break Step::Split(Cont::Children {
+                        return Step::Split(Cont::Children {
                             index: index + 1,
                             child: None,
                         });
@@ -265,8 +332,7 @@ impl Paginator<'_> {
                     index += 1;
                 }
                 Step::Split(rest) => {
-                    self.close_box(box_index, false);
-                    break Step::Split(Cont::Children {
+                    return Step::Split(Cont::Children {
                         index,
                         child: Some(Box::new(rest)),
                     });
@@ -274,8 +340,7 @@ impl Paginator<'_> {
                 Step::Wrap if !child_fresh => {
                     // A continuation that cannot go on keeps its state.
                     self.retreat(checkpoint);
-                    self.close_box(box_index, false);
-                    break Step::Split(Cont::Children {
+                    return Step::Split(Cont::Children {
                         index,
                         child: resume.map(Box::new),
                     });
@@ -284,20 +349,15 @@ impl Paginator<'_> {
                     self.retreat(checkpoint);
                     let target = self.move_back(children, &finished, index);
                     if finished.iter().any(|done| done.index < target) || !fresh {
-                        self.close_box(box_index, false);
-                        break Step::Split(Cont::Children {
+                        return Step::Split(Cont::Children {
                             index: target,
                             child: None,
                         });
                     }
-                    break Step::Wrap;
+                    return Step::Wrap;
                 }
             }
-        };
-        if fresh && !matches!(step, Step::Wrap) {
-            self.place_hoisted(id, x, top);
         }
-        step
     }
 
     /// The first child for the next page when child `index` cannot start
@@ -313,7 +373,11 @@ impl Paginator<'_> {
                 .flow
                 .break_after
                 .join(self.tree.node(children[target]).flow.break_before);
-            if between != Break::Avoid || !previous.movable {
+            if between != Break::Avoid {
+                break;
+            }
+            if !previous.movable {
+                self.broken_rules += 1;
                 break;
             }
             target = previous.index;
@@ -357,7 +421,7 @@ impl Paginator<'_> {
             };
             let fits = self.fits(needed);
             if !fits {
-                if self.placed > 0 {
+                if self.can_move() {
                     self.note(
                         band.items.first().copied().unwrap_or(id),
                         WrapReason::DoesNotFit,

@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use crate::display::Fill;
 use crate::layout::box_style::{BoxStyle, Display};
+use crate::layout::columns::UsedColumns;
 use crate::layout::flow::Flow;
 use crate::layout::geometry::Layout;
 use crate::layout::image::ImageLeaf;
@@ -16,7 +17,8 @@ use crate::layout::table::TableBox;
 use crate::layout::template::{Numbering, Variants};
 use crate::navigation::Navigation;
 use crate::style::{
-    BreakBetween, BreakInside, ComputedStyle, Gradient, LengthOrAuto, NodeStyle, Position,
+    BreakBetween, BreakInside, ColumnRole, ComputedStyle, Gradient, LengthOrAuto, NodeStyle,
+    Position,
 };
 
 type MarkerAssignment = (usize, Arc<str>);
@@ -39,12 +41,14 @@ impl BoxId {
 }
 
 /// A break opportunity's rule between two siblings (CSS `break-before` /
-/// `break-after`), reduced to what paged media needs.
+/// `break-after`), reduced to what pages and columns need.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum Break {
     #[default]
     Auto,
     Avoid,
+    /// The content goes on in the next column.
+    Column,
     Page,
     /// A page break after which the content goes on with a left page, one
     /// with an even number in the document.
@@ -54,8 +58,10 @@ pub(crate) enum Break {
 }
 
 impl Break {
-    pub(super) fn from_style(value: Option<BreakBetween>) -> Self {
+    /// Only a box in a column can start the next one.
+    pub(super) fn from_style(value: Option<BreakBetween>, in_column: bool) -> Self {
         match value {
+            Some(BreakBetween::Column) if in_column => Self::Column,
             None | Some(BreakBetween::Auto | BreakBetween::Column) => Self::Auto,
             Some(BreakBetween::Avoid | BreakBetween::AvoidPage) => Self::Avoid,
             Some(BreakBetween::Page | BreakBetween::All) => Self::Page,
@@ -67,20 +73,30 @@ impl Break {
     /// What this rule and `later`, that of a box further on in the document,
     /// ask for at the same break opportunity: a forced break wins over
     /// `avoid`, which wins over `auto`. A break to a left or right page wins
-    /// over a plain one, and the later of two such breaks over the earlier
-    /// (CSS Fragmentation 3, §4.1).
+    /// over a plain one, that over a break to the next column, and the later
+    /// of two breaks to a left or right page over the earlier (CSS
+    /// Fragmentation 3, §4.1).
     pub(in crate::layout) fn join(self, later: Self) -> Self {
         match (self, later) {
             (_, Self::Left | Self::Right) => later,
             (Self::Left | Self::Right, _) => self,
             (Self::Page, _) | (_, Self::Page) => Self::Page,
+            (Self::Column, _) | (_, Self::Column) => Self::Column,
             (Self::Avoid, _) | (_, Self::Avoid) => Self::Avoid,
             (Self::Auto, Self::Auto) => Self::Auto,
         }
     }
 
     pub(in crate::layout) fn is_forced(self) -> bool {
-        matches!(self, Self::Page | Self::Left | Self::Right)
+        matches!(self, Self::Column | Self::Page | Self::Left | Self::Right)
+    }
+
+    /// What is left of this rule outside of the box with the columns.
+    pub(in crate::layout) fn outside_columns(self) -> Self {
+        match self {
+            Self::Column => Self::Auto,
+            rule => rule,
+        }
     }
 
     /// Whether the content after this break may go on with a page that has
@@ -89,7 +105,7 @@ impl Break {
         match self {
             Self::Left => !odd,
             Self::Right => odd,
-            Self::Auto | Self::Avoid | Self::Page => true,
+            Self::Auto | Self::Avoid | Self::Column | Self::Page => true,
         }
     }
 }
@@ -99,7 +115,8 @@ impl Break {
 pub(in crate::layout) struct Breaks {
     pub(in crate::layout) before: Break,
     pub(in crate::layout) after: Break,
-    /// `break-inside: avoid`: keep the box on one page if it fits on one.
+    /// `break-inside: avoid`: keep the box on one page, or in one column, if
+    /// it fits there.
     pub(in crate::layout) avoid_inside: bool,
     pub(in crate::layout) widows: u16,
     pub(in crate::layout) orphans: u16,
@@ -107,13 +124,15 @@ pub(in crate::layout) struct Breaks {
 
 impl Breaks {
     pub(super) fn from_style(style: &NodeStyle, computed: &ComputedStyle) -> Self {
+        let in_column = style.columns == ColumnRole::Inside;
         Self {
-            before: Break::from_style(computed.break_before),
-            after: Break::from_style(computed.break_after),
-            avoid_inside: matches!(
-                computed.break_inside,
-                Some(BreakInside::Avoid | BreakInside::AvoidPage)
-            ),
+            before: Break::from_style(computed.break_before, in_column),
+            after: Break::from_style(computed.break_after, in_column),
+            avoid_inside: match computed.break_inside {
+                Some(BreakInside::Avoid | BreakInside::AvoidPage) => true,
+                Some(BreakInside::AvoidColumn) => in_column,
+                Some(BreakInside::Auto) | None => false,
+            },
             widows: style.widows,
             orphans: style.orphans,
         }
@@ -272,6 +291,8 @@ pub(super) struct BoxExtras {
     /// the box's IR node; `None` for generated boxes and untagged documents.
     pub(super) tag: Option<Box<BoxTag>>,
     pub(super) relative: Option<Box<[LengthOrAuto; 4]>>,
+    /// The columns that the content flows in; set by sizing.
+    pub(super) columns: Option<Box<UsedColumns>>,
     /// IR path suffix used by generated boxes.
     pub(super) generated: Option<&'static str>,
 }
@@ -295,6 +316,16 @@ impl BoxNode {
 
     pub(in crate::layout) fn relative(&self) -> Option<&[LengthOrAuto; 4]> {
         self.extras.as_ref()?.relative.as_deref()
+    }
+
+    pub(in crate::layout) fn columns(&self) -> Option<&UsedColumns> {
+        self.extras.as_ref()?.columns.as_deref()
+    }
+
+    pub(in crate::layout) fn set_columns(&mut self, columns: Option<UsedColumns>) {
+        if columns.is_some() || self.extras.is_some() {
+            self.extras_mut().columns = columns.map(Box::new);
+        }
     }
 
     pub(in crate::layout) fn generated(&self) -> Option<&'static str> {

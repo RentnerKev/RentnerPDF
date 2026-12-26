@@ -11,6 +11,7 @@
 
 mod aspect_ratio;
 mod blank_pages;
+mod columns;
 mod content_limits;
 mod data_tables;
 mod direction;

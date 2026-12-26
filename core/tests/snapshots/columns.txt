@@ -1,0 +1,276 @@
+columns: 3 pages
+
+page 1: 420.00 x 298.00
+  rect 28.35 247.90 363.31x0.75 #99a1af
+  text 28.35 258.48 w=34.67 noto sans 400 normal 6.00pt #4a5565 "Example Ltd"
+  text 28.35 267.48 w=44.20 noto sans 400 normal 6.00pt #4a5565 "1 Sample Street"
+  text 151.45 258.48 w=54.11 noto sans 400 normal 6.00pt #4a5565 "info@example.com"
+  text 151.45 267.48 w=37.76 noto sans 400 normal 6.00pt #4a5565 "example.com"
+  text 274.55 258.48 w=39.85 noto sans 400 normal 6.00pt #4a5565 "Example Bank"
+  text 274.55 267.48 w=44.96 noto sans 400 normal 6.00pt #4a5565 "Account 000000"
+  text 28.35 39.92 w=111.94 noto sans 700 normal 10.50pt #000000 "Terms and conditions"
+  text 28.35 58.45 w=32.27 noto sans 700 normal 8.00pt #000000 "1. Scope"
+  text 28.35 73.45 w=173.15 noto sans 400 normal 8.00pt #000000 "These terms apply to every order of the cus\u{ad}"
+  text 28.35 85.45 w=173.15 noto sans 400 normal 8.00pt #000000 "tomer. Other terms do not become part of the"
+  text 28.35 97.45 w=173.15 noto sans 400 normal 8.00pt #000000 "contract, even if the supplier does not object"
+  text 28.35 109.45 w=31.78 noto sans 400 normal 8.00pt #000000 "to them."
+  text 28.35 124.45 w=173.15 noto sans 400 normal 8.00pt #000000 "Agreements for a single order take prece\u{ad}"
+  text 28.35 136.45 w=173.15 noto sans 400 normal 8.00pt #000000 "dence over these terms. They have to be"
+  text 28.35 148.45 w=61.18 noto sans 400 normal 8.00pt #000000 "made in writing."
+  text 28.35 166.45 w=87.63 noto sans 700 normal 8.00pt #000000 "2. Prices and payment"
+  text 28.35 181.45 w=173.15 noto sans 400 normal 8.00pt #000000 "Prices are net prices in euros, to which the"
+  text 28.35 193.45 w=173.15 noto sans 400 normal 8.00pt #000000 "value added tax of the day of delivery is"
+  text 28.35 205.45 w=173.15 noto sans 400 normal 8.00pt #000000 "added. Invoices are due within fourteen days"
+  text 28.35 217.45 w=71.92 noto sans 400 normal 8.00pt #000000 "without a discount."
+  text 218.50 58.45 w=173.15 noto sans 400 normal 8.00pt #000000 "The customer can only offset claims that are"
+  text 218.50 70.45 w=173.15 noto sans 400 normal 8.00pt #000000 "undisputed or have been established by a"
+  text 218.50 82.45 w=21.96 noto sans 400 normal 8.00pt #000000 "court."
+  text 218.50 100.45 w=41.80 noto sans 700 normal 8.00pt #000000 "3. Delivery"
+  text 218.50 115.45 w=173.15 noto sans 400 normal 8.00pt #000000 "Delivery dates are binding only if the supplier"
+  text 218.50 127.45 w=173.15 noto sans 400 normal 8.00pt #000000 "has confirmed them in writing. Partial deliver\u{ad}"
+  text 218.50 139.45 w=173.15 noto sans 400 normal 8.00pt #000000 "ies are possible as long as the customer can"
+  text 218.50 151.45 w=86.98 noto sans 400 normal 8.00pt #000000 "use them on their own."
+  text 218.50 166.45 w=173.15 noto sans 400 normal 8.00pt #000000 "If a delivery is late for reasons that the sup\u{ad}"
+  text 218.50 178.45 w=173.15 noto sans 400 normal 8.00pt #000000 "plier is not responsible for, the date moves by"
+  text 218.50 190.45 w=86.76 noto sans 400 normal 8.00pt #000000 "the length of the delay."
+  text 218.50 208.45 w=77.19 noto sans 700 normal 8.00pt #000000 "4. Retention of title"
+  text 218.50 223.45 w=173.15 noto sans 400 normal 8.00pt #000000 "Goods stay the property of the supplier until"
+  text 218.50 235.45 w=173.15 noto sans 400 normal 8.00pt #000000 "they are paid for in full. Until then, the cus\u{ad}"
+
+page 2: 420.00 x 298.00
+  rect 28.35 247.90 363.31x0.75 #99a1af
+  text 28.35 258.48 w=34.67 noto sans 400 normal 6.00pt #4a5565 "Example Ltd"
+  text 28.35 267.48 w=44.20 noto sans 400 normal 6.00pt #4a5565 "1 Sample Street"
+  text 151.45 258.48 w=54.11 noto sans 400 normal 6.00pt #4a5565 "info@example.com"
+  text 151.45 267.48 w=37.76 noto sans 400 normal 6.00pt #4a5565 "example.com"
+  text 274.55 258.48 w=39.85 noto sans 400 normal 6.00pt #4a5565 "Example Bank"
+  text 274.55 267.48 w=44.96 noto sans 400 normal 6.00pt #4a5565 "Account 000000"
+  text 28.35 37.45 w=173.15 noto sans 400 normal 8.00pt #000000 "tomer has to store them carefully and insure"
+  text 28.35 49.45 w=128.42 noto sans 400 normal 8.00pt #000000 "them against fire, water and theft."
+  text 28.35 67.45 w=39.02 noto sans 700 normal 8.00pt #000000 "5. Defects"
+  text 28.35 82.45 w=173.15 noto sans 400 normal 8.00pt #000000 "The customer checks the goods on arrival and"
+  text 28.35 94.45 w=173.15 noto sans 400 normal 8.00pt #000000 "reports visible defects within seven days. The"
+  text 28.35 106.45 w=173.15 noto sans 400 normal 8.00pt #000000 "supplier can choose between a repair and a"
+  text 28.35 118.45 w=49.45 noto sans 400 normal 8.00pt #000000 "replacement."
+  text 28.35 133.45 w=173.15 noto sans 400 normal 8.00pt #000000 "Claims for defects expire twelve months after"
+  text 28.35 145.45 w=173.15 noto sans 400 normal 8.00pt #000000 "the delivery, unless the law asks for a longer"
+  text 28.35 157.45 w=26.70 noto sans 400 normal 8.00pt #000000 "period."
+  text 218.50 37.45 w=40.82 noto sans 700 normal 8.00pt #000000 "6. Liability"
+  text 218.50 52.45 w=173.15 noto sans 400 normal 8.00pt #000000 "The supplier is liable without a limit for intent"
+  text 218.50 64.45 w=173.15 noto sans 400 normal 8.00pt #000000 "and gross negligence and for injuries to life,"
+  text 218.50 76.45 w=173.15 noto sans 400 normal 8.00pt #000000 "body or health. In all other cases, liability is"
+  text 218.50 88.45 w=173.15 noto sans 400 normal 8.00pt #000000 "limited to the damage that is typical for the"
+  text 218.50 100.45 w=33.02 noto sans 400 normal 8.00pt #000000 "contract."
+  text 218.50 118.45 w=71.04 noto sans 700 normal 8.00pt #000000 "7. Final provisions"
+  text 218.50 133.45 w=173.15 noto sans 400 normal 8.00pt #000000 "If a part of these terms is not valid, the other"
+  text 218.50 145.45 w=173.15 noto sans 400 normal 8.00pt #000000 "parts stay in force. The place of jurisdiction is"
+  text 218.50 157.45 w=87.74 noto sans 400 normal 8.00pt #000000 "the seat of the supplier."
+  rect 28.35 166.35 363.31x0.75 #99a1af
+  text 28.35 179.20 w=222.48 noto sans 400 normal 8.00pt #000000 "Below the balanced columns, the page is as wide as before."
+
+page 3: 419.53 x 595.28
+  rect 28.35 545.18 362.84x0.75 #99a1af
+  text 28.35 555.76 w=34.67 noto sans 400 normal 6.00pt #4a5565 "Example Ltd"
+  text 28.35 564.76 w=44.20 noto sans 400 normal 6.00pt #4a5565 "1 Sample Street"
+  text 151.29 555.76 w=54.11 noto sans 400 normal 6.00pt #4a5565 "info@example.com"
+  text 151.29 564.76 w=37.76 noto sans 400 normal 6.00pt #4a5565 "example.com"
+  text 274.24 555.76 w=39.85 noto sans 400 normal 6.00pt #4a5565 "Example Bank"
+  text 274.24 564.76 w=44.96 noto sans 400 normal 6.00pt #4a5565 "Account 000000"
+  text 28.35 39.92 w=58.33 noto sans 700 normal 10.50pt #000000 "Newsletter"
+  text 28.35 58.45 w=55.52 noto sans 700 normal 8.00pt #000000 "A shorter way"
+  text 28.35 73.45 w=105.88 noto sans 400 normal 8.00pt #000000 "The new warehouse opened"
+  text 28.35 85.45 w=99.10 noto sans 400 normal 8.00pt #000000 "its doors this spring. Every"
+  text 28.35 97.45 w=90.54 noto sans 400 normal 8.00pt #000000 "parcel now passes three"
+  text 28.35 109.45 w=95.10 noto sans 400 normal 8.00pt #000000 "stations instead of seven,"
+  text 28.35 121.45 w=98.25 noto sans 400 normal 8.00pt #000000 "and most orders leave the"
+  text 28.35 133.45 w=91.04 noto sans 400 normal 8.00pt #000000 "building on the day they"
+  text 28.35 145.45 w=31.90 noto sans 400 normal 8.00pt #000000 "come in."
+  gradient 28.35 154.35 111.50x92.62 8seg linear [0.00 205.12 -205.12 0.00 84.09 155.85] #f0fdfa 0.000, #c6faef 0.500, #aff9ea 0.750, #96f7e4 1.000
+  path 28.35 154.35 111.50x92.62 16seg evenodd #00786f
+  text 35.85 170.95 w=46.02 noto sans 700 normal 8.00pt #000000 "In numbers"
+  text 35.85 182.95 w=75.15 noto sans 400 normal 8.00pt #000000 "The new warehouse"
+  text 35.85 194.95 w=79.14 noto sans 400 normal 8.00pt #000000 "opened its doors this"
+  text 35.85 206.95 w=91.66 noto sans 400 normal 8.00pt #000000 "spring. Every parcel now"
+  text 35.85 218.95 w=79.35 noto sans 400 normal 8.00pt #000000 "passes three stations"
+  text 35.85 230.95 w=79.68 noto sans 400 normal 8.00pt #000000 "instead of seven, and"
+  text 35.85 242.95 w=81.82 noto sans 400 normal 8.00pt #000000 "most orders leave the"
+  gradient 154.02 49.35 111.50x115.50 8seg linear [0.00 205.12 -205.12 0.00 209.77 -41.78] #f0fdfa 0.000, #c6faef 0.500, #aff9ea 0.750, #96f7e4 1.000
+  path 154.02 49.35 111.50x115.50 16seg evenodd #00786f
+  text 161.52 58.45 w=91.04 noto sans 400 normal 8.00pt #000000 "building on the day they"
+  text 161.52 70.45 w=65.55 noto sans 400 normal 8.00pt #000000 "come in. The new"
+  text 161.52 82.45 w=83.10 noto sans 400 normal 8.00pt #000000 "warehouse opened its"
+  text 161.52 94.45 w=88.24 noto sans 400 normal 8.00pt #000000 "doors this spring. Every"
+  text 161.52 106.45 w=90.54 noto sans 400 normal 8.00pt #000000 "parcel now passes three"
+  text 161.52 118.45 w=95.10 noto sans 400 normal 8.00pt #000000 "stations instead of seven,"
+  text 161.52 130.45 w=83.82 noto sans 400 normal 8.00pt #000000 "and most orders leave"
+  text 161.52 142.45 w=87.12 noto sans 400 normal 8.00pt #000000 "the building on the day"
+  text 161.52 154.45 w=50.25 noto sans 400 normal 8.00pt #000000 "they come in."
+  clip 279.69 49.35 111.50x83.62 10seg
+  image 279.69 49.35 111.50x83.62 asset=0
+  end clip
+  text 279.69 148.07 w=105.88 noto sans 400 normal 8.00pt #000000 "The new warehouse opened"
+  text 279.69 160.07 w=99.10 noto sans 400 normal 8.00pt #000000 "its doors this spring. Every"
+  text 279.69 172.07 w=90.54 noto sans 400 normal 8.00pt #000000 "parcel now passes three"
+  text 279.69 184.07 w=95.10 noto sans 400 normal 8.00pt #000000 "stations instead of seven,"
+  text 279.69 196.07 w=98.25 noto sans 400 normal 8.00pt #000000 "and most orders leave the"
+  text 279.69 208.07 w=91.04 noto sans 400 normal 8.00pt #000000 "building on the day they"
+  text 279.69 220.07 w=33.98 noto sans 400 normal 8.00pt #000000 "come in. "
+  text 313.67 220.07 w=75.27 noto sans 400 normal 8.00pt #0069a8 "More about the way"
+  rect 313.67 220.87 75.27x0.40 #0069a8
+  text 279.69 232.07 w=104.00 noto sans 400 normal 8.00pt #0069a8 "of a parcel through the new"
+  rect 279.69 232.87 104.00x0.40 #0069a8
+  text 279.69 244.07 w=30.84 noto sans 400 normal 8.00pt #0069a8 "building"
+  text 310.53 244.07 w=2.14 noto sans 400 normal 8.00pt #000000 "."
+  rect 279.69 244.87 30.84x0.40 #0069a8
+  rect 28.35 255.97 111.50x12.00 #e5e7eb
+  text 31.35 265.07 w=16.81 noto sans 700 normal 8.00pt #000000 "Part"
+  text 114.88 265.07 w=21.97 noto sans 700 normal 8.00pt #000000 "Stock"
+  rect 28.35 279.97 111.50x0.75 #d1d5dc
+  text 31.35 277.07 w=18.82 noto sans 400 normal 8.00pt #000000 "Bolts"
+  text 118.54 277.07 w=18.30 noto sans 400 normal 8.00pt #000000 "1200"
+  rect 28.35 292.72 111.50x0.75 #d1d5dc
+  text 31.35 289.82 w=17.74 noto sans 400 normal 8.00pt #000000 "Nuts"
+  text 123.12 289.82 w=13.73 noto sans 400 normal 8.00pt #000000 "950"
+  rect 28.35 305.47 111.50x0.75 #d1d5dc
+  text 31.35 302.57 w=32.19 noto sans 400 normal 8.00pt #000000 "Washers"
+  text 118.54 302.57 w=18.30 noto sans 400 normal 8.00pt #000000 "4100"
+  rect 28.35 318.22 111.50x0.75 #d1d5dc
+  text 31.35 315.32 w=25.85 noto sans 400 normal 8.00pt #000000 "Screws"
+  text 123.12 315.32 w=13.73 noto sans 400 normal 8.00pt #000000 "880"
+  rect 28.35 330.97 111.50x0.75 #d1d5dc
+  text 31.35 328.07 w=26.20 noto sans 400 normal 8.00pt #000000 "Hinges"
+  text 127.69 328.07 w=9.15 noto sans 400 normal 8.00pt #000000 "64"
+  rect 154.02 255.97 111.50x12.00 #e5e7eb
+  text 157.02 265.07 w=16.81 noto sans 700 normal 8.00pt #000000 "Part"
+  text 240.55 265.07 w=21.97 noto sans 700 normal 8.00pt #000000 "Stock"
+  rect 154.02 279.97 111.50x0.75 #d1d5dc
+  text 157.02 277.07 w=32.18 noto sans 400 normal 8.00pt #000000 "Brackets"
+  text 248.79 277.07 w=13.73 noto sans 400 normal 8.00pt #000000 "310"
+  rect 154.02 292.72 111.50x0.75 #d1d5dc
+  text 157.02 289.82 w=30.82 noto sans 400 normal 8.00pt #000000 "Anchors"
+  text 248.79 289.82 w=13.73 noto sans 400 normal 8.00pt #000000 "725"
+  rect 154.02 305.47 111.50x0.75 #d1d5dc
+  text 157.02 302.57 w=22.34 noto sans 400 normal 8.00pt #000000 "Rivets"
+  text 244.21 302.57 w=18.30 noto sans 400 normal 8.00pt #000000 "2300"
+  rect 154.02 318.22 111.50x0.75 #d1d5dc
+  text 157.02 315.32 w=27.84 noto sans 400 normal 8.00pt #000000 "Clamps"
+  text 248.79 315.32 w=13.73 noto sans 400 normal 8.00pt #000000 "415"
+  rect 154.02 330.97 111.50x0.75 #d1d5dc
+  text 157.02 328.07 w=27.22 noto sans 400 normal 8.00pt #000000 "Dowels"
+  text 244.21 328.07 w=18.30 noto sans 400 normal 8.00pt #000000 "5600"
+  rect 279.69 255.97 111.50x12.00 #e5e7eb
+  text 282.69 265.07 w=16.81 noto sans 700 normal 8.00pt #000000 "Part"
+  text 366.22 265.07 w=21.97 noto sans 700 normal 8.00pt #000000 "Stock"
+  rect 279.69 279.97 111.50x0.75 #d1d5dc
+  text 282.69 277.07 w=28.38 noto sans 400 normal 8.00pt #000000 "Springs"
+  text 379.03 277.07 w=9.15 noto sans 400 normal 8.00pt #000000 "98"
+  rect 279.69 292.72 111.50x0.75 #d1d5dc
+  text 282.69 289.82 w=23.71 noto sans 400 normal 8.00pt #000000 "Hooks"
+  text 369.88 289.82 w=18.30 noto sans 400 normal 8.00pt #000000 "1340"
+  rect 279.69 305.47 111.50x0.75 #d1d5dc
+  text 282.69 302.57 w=25.33 noto sans 400 normal 8.00pt #000000 "Chains"
+  text 379.03 302.57 w=9.15 noto sans 400 normal 8.00pt #000000 "27"
+  rect 279.69 318.22 111.50x0.75 #d1d5dc
+  text 282.69 315.32 w=25.59 noto sans 400 normal 8.00pt #000000 "Rollers"
+  text 374.46 315.32 w=13.73 noto sans 400 normal 8.00pt #000000 "180"
+  rect 28.35 340.72 176.92x0.75 #99a1af
+  rect 28.35 410.47 176.92x0.75 #99a1af
+  rect 28.35 340.72 0.75x70.50 #99a1af
+  rect 204.52 340.72 0.75x70.50 #99a1af
+  text 33.60 355.07 w=75.15 noto sans 400 normal 8.00pt #000000 "The new warehouse"
+  text 33.60 367.07 w=79.14 noto sans 400 normal 8.00pt #000000 "opened its doors this"
+  text 33.60 379.07 w=73.66 noto sans 400 normal 8.00pt #000000 "spring. Every parcel"
+  text 33.60 391.07 w=65.49 noto sans 400 normal 8.00pt #000000 "now passes three"
+  text 33.60 403.07 w=69.18 noto sans 400 normal 8.00pt #000000 "stations instead of"
+  text 120.81 355.07 w=61.40 noto sans 400 normal 8.00pt #000000 "seven, and most"
+  text 120.81 367.07 w=60.70 noto sans 400 normal 8.00pt #000000 "orders leave the"
+  text 120.81 379.07 w=72.70 noto sans 400 normal 8.00pt #000000 "building on the day"
+  text 120.81 391.07 w=50.25 noto sans 400 normal 8.00pt #000000 "they come in."
+  rect 214.27 340.72 176.92x0.75 #99a1af
+  rect 214.27 410.47 176.92x0.75 #99a1af
+  rect 214.27 340.72 0.75x70.50 #99a1af
+  rect 390.43 340.72 0.75x70.50 #99a1af
+  text 368.12 355.07 w=17.82 noto sans hebrew 400 normal 8.00pt #000000 "שלום"
+  text 366.04 355.07 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 349.24 355.07 w=16.80 noto sans hebrew 400 normal 8.00pt #000000 "עולם"
+  text 347.09 355.07 w=2.14 noto sans 400 normal 8.00pt #000000 ","
+  text 345.01 355.07 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 334.95 355.07 w=10.06 noto sans hebrew 400 normal 8.00pt #000000 "זהו"
+  text 332.87 355.07 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 311.93 355.07 w=20.94 noto sans hebrew 400 normal 8.00pt #000000 "משפט"
+  text 369.93 367.07 w=16.01 noto sans hebrew 400 normal 8.00pt #000000 "ארוך"
+  text 367.85 367.07 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 345.51 367.07 w=22.34 noto sans hebrew 400 normal 8.00pt #000000 "מספיק"
+  text 343.43 367.07 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 332.61 367.07 w=10.82 noto sans hebrew 400 normal 8.00pt #000000 "כדי"
+  text 360.17 379.07 w=25.76 noto sans hebrew 400 normal 8.00pt #000000 "להישבר"
+  text 358.09 379.07 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 339.84 379.07 w=18.26 noto sans hebrew 400 normal 8.00pt #000000 "לכמה"
+  text 337.76 379.07 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 317.53 379.07 w=20.23 noto sans hebrew 400 normal 8.00pt #000000 "שורות"
+  text 369.11 391.07 w=16.82 noto sans hebrew 400 normal 8.00pt #000000 "בתוך"
+  text 367.03 391.07 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 337.36 391.07 w=29.67 noto sans hebrew 400 normal 8.00pt #000000 "העמודות"
+  text 335.28 391.07 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 313.74 391.07 w=21.54 noto sans hebrew 400 normal 8.00pt #000000 "הצרות"
+  text 366.72 403.07 w=19.22 noto sans hebrew 400 normal 8.00pt #000000 "האלה"
+  text 364.57 403.07 w=2.14 noto sans 400 normal 8.00pt #000000 ","
+  text 362.49 403.07 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 344.64 403.07 w=17.86 noto sans hebrew 400 normal 8.00pt #000000 "מימין"
+  text 342.56 403.07 w=2.08 noto sans 400 normal 8.00pt #000000 " "
+  text 317.93 403.07 w=24.63 noto sans hebrew 400 normal 8.00pt #000000 "לשמאל"
+  text 315.78 403.07 w=2.14 noto sans 400 normal 8.00pt #000000 "."
+  text 280.91 355.07 w=17.82 noto sans hebrew 400 normal 8.00pt #000000 "שלום"
+  text 278.83 355.07 w=2.08 noto sans 700 normal 8.00pt #000000 " "
+  text 262.03 355.07 w=16.80 noto sans hebrew 400 normal 8.00pt #000000 "עולם"
+  text 259.75 355.07 w=2.28 noto sans 700 normal 8.00pt #000000 ","
+  text 257.67 355.07 w=2.08 noto sans 700 normal 8.00pt #000000 " "
+  text 247.60 355.07 w=10.06 noto sans hebrew 400 normal 8.00pt #000000 "זהו"
+  text 245.52 355.07 w=2.08 noto sans 700 normal 8.00pt #000000 " "
+  text 224.58 355.07 w=20.94 noto sans hebrew 400 normal 8.00pt #000000 "משפט"
+  text 282.72 367.07 w=16.01 noto sans hebrew 400 normal 8.00pt #000000 "ארוך"
+  text 280.64 367.07 w=2.08 noto sans 700 normal 8.00pt #000000 " "
+  text 258.30 367.07 w=22.34 noto sans hebrew 400 normal 8.00pt #000000 "מספיק"
+  text 256.22 367.07 w=2.08 noto sans 700 normal 8.00pt #000000 " "
+  text 245.40 367.07 w=10.82 noto sans hebrew 400 normal 8.00pt #000000 "כדי"
+  text 272.96 379.07 w=25.76 noto sans hebrew 400 normal 8.00pt #000000 "להישבר"
+  text 270.88 379.07 w=2.08 noto sans 700 normal 8.00pt #000000 " "
+  text 252.63 379.07 w=18.26 noto sans hebrew 400 normal 8.00pt #000000 "לכמה"
+  text 250.55 379.07 w=2.08 noto sans 700 normal 8.00pt #000000 " "
+  text 230.32 379.07 w=20.23 noto sans hebrew 400 normal 8.00pt #000000 "שורות"
+  text 281.90 391.07 w=16.82 noto sans hebrew 400 normal 8.00pt #000000 "בתוך"
+  text 279.82 391.07 w=2.08 noto sans 700 normal 8.00pt #000000 " "
+  text 250.15 391.07 w=29.67 noto sans hebrew 400 normal 8.00pt #000000 "העמודות"
+  text 248.07 391.07 w=2.08 noto sans 700 normal 8.00pt #000000 " "
+  text 226.53 391.07 w=21.54 noto sans hebrew 400 normal 8.00pt #000000 "הצרות"
+  text 279.51 403.07 w=19.22 noto sans hebrew 400 normal 8.00pt #000000 "האלה"
+  text 277.23 403.07 w=2.28 noto sans 700 normal 8.00pt #000000 ","
+  text 275.15 403.07 w=2.08 noto sans 700 normal 8.00pt #000000 " "
+  text 257.29 403.07 w=17.86 noto sans hebrew 400 normal 8.00pt #000000 "מימין"
+  text 255.21 403.07 w=2.08 noto sans 700 normal 8.00pt #000000 " "
+  text 230.58 403.07 w=24.63 noto sans hebrew 400 normal 8.00pt #000000 "לשמאל"
+  text 228.33 403.07 w=2.25 noto sans 700 normal 8.00pt #000000 "."
+  rect 28.35 420.22 362.84x0.75 #99a1af
+  rect 28.35 453.97 362.84x0.75 #99a1af
+  rect 28.35 420.22 0.75x34.50 #99a1af
+  rect 390.43 420.22 0.75x34.50 #99a1af
+  text 32.85 440.57 w=30.94 noto sans 700 normal 8.00pt #000000 "In a cell"
+  text 103.71 434.57 w=69.34 noto sans 400 normal 8.00pt #000000 "One, then a break."
+  text 200.70 434.57 w=17.56 noto sans 400 normal 8.00pt #000000 "Two."
+  text 297.69 434.57 w=80.46 noto sans 400 normal 8.00pt #000000 "Three, with more text"
+  text 297.69 446.57 w=60.23 noto sans 400 normal 8.00pt #000000 "than the others."
+  link 313.67 210.97 75.27x12.00 -> https://example.com/warehouse
+  link 279.69 222.97 104.00x12.00 -> https://example.com/warehouse
+  link 279.69 234.97 30.84x12.00 -> https://example.com/warehouse
+
+outline
+  "Terms and conditions" page 1 28.35 28.35
+    "1. Scope" page 1 28.35 49.35
+    "2. Prices and payment" page 1 28.35 157.35
+    "3. Delivery" page 1 218.50 91.35
+    "4. Retention of title" page 1 218.50 199.35
+    "5. Defects" page 2 28.35 58.35
+    "6. Liability" page 2 218.50 28.35
+    "7. Final provisions" page 2 218.50 109.35
+  "Newsletter" page 3 28.35 28.35
+    "A shorter way" page 3 28.35 49.35

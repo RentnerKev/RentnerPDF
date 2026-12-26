@@ -11,6 +11,7 @@
 mod aspect_ratio;
 mod cascade;
 mod colors;
+mod columns;
 mod coverage;
 mod fonts;
 mod gradients;

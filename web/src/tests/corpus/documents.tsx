@@ -6,6 +6,7 @@
 // corpus engine reads the corpus theme (`fixtures/themes/corpus.json`).
 import { Accessibility } from './documents/accessibility.tsx'
 import { BoxShapes } from './documents/box-shapes.tsx'
+import { Columns } from './documents/columns.tsx'
 import { ContentLimits } from './documents/content-limits.tsx'
 import { DataTable } from './documents/data-table.tsx'
 import { Din5008Letter } from './documents/din5008-letter.tsx'
@@ -80,6 +81,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'shadows',
         covers: 'shadows of every size, color and opacity, inset ones, arbitrary ones and rings with offsets: square, round, elliptical and transparent boxes, borders, gradients, opacity, transforms, clips, text, an image, a link, table cells, many equal cards, a box over a page break and one at the edge of the page',
         element: <Shadows />,
+    },
+    {
+        name: 'columns',
+        covers: 'columns: terms and conditions over several pages with balanced columns at the end, a newsletter with columns of a given width, a card, a link and a table with a repeated header that are split over columns, a picture, a heading and column breaks; in right-to-left text, in a grid, in a table cell and in the footer',
+        element: <Columns />,
     },
     {
         name: 'facing-pages',
