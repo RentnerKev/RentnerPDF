@@ -42,6 +42,13 @@ const browser = globalThis as {
 
 const controls = 'a, button, input, select, textarea'
 
+function onPage(
+    { shape: _shape, ...element }: PageElement,
+    page: number,
+): PdfPreviewElement {
+    return { ...element, page }
+}
+
 /** The place on a page in points; the sheet can be turned. */
 function pagePoint(
     sheet: PageSheet,
@@ -127,7 +134,7 @@ export function usePageElements(
             const isSelecting = browser.getSelection?.()?.isCollapsed === false
             if (element === undefined || event.defaultPrevented || isSelecting)
                 return
-            report({ ...element, page: index })
+            report(onPage(element, index))
         }
         sheet.addEventListener('click', handlePointer)
         sheet.addEventListener('pointermove', handlePointer)
@@ -163,7 +170,7 @@ export function usePageElements(
             handleKey,
             handleFocus: setSelected,
             handleActivate: (element: PageElement) =>
-                onElement?.({ ...element, page: index }),
+                onElement?.(onPage(element, index)),
         },
         refs: { group },
     }

@@ -52,6 +52,17 @@ const banner = (
 )
 // #endregion gradients
 
+// #region transforms
+const stamped = (
+    <View className="relative border border-gray-300 p-4">
+        <Text>Quote 2026-014</Text>
+        <Text className="absolute top-3 right-4 -rotate-12 text-xl font-bold text-red-700">
+            Draft
+        </Text>
+    </View>
+)
+// #endregion transforms
+
 // #region variants
 const rows = ['Consulting', 'Travel', 'Hosting'].map((name) => (
     <Text key={name} className="px-2 py-1 odd:bg-gray-50 last:border-b">
@@ -189,6 +200,7 @@ const result = await engine.renderDetailed(
             {box}
             {archived}
             {banner}
+            {stamped}
             {rows}
             {contact}
             {releaseNote}

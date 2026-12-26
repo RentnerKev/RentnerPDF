@@ -5,7 +5,12 @@ pub(super) enum Op {
     Rect,
     Fill,
     Stroke,
-    Glyphs { text: String, ids: Vec<u32> },
+    Glyphs {
+        text: String,
+        ids: Vec<u32>,
+        /// The place of the text in a transform.
+        area: Option<[f32; 5]>,
+    },
     Push,
     Pop,
     Resource(usize),
@@ -22,6 +27,8 @@ pub(super) enum Link {
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Element {
     pub(super) rect: [f32; 4],
+    /// Of a turned element.
+    pub(super) shape: Option<[f32; 6]>,
     pub(super) id: Option<String>,
     pub(super) dataset: Vec<(String, String)>,
 }
@@ -76,7 +83,7 @@ pub(super) struct List {
 impl List {
     pub(super) fn read(bytes: &[u8]) -> Self {
         let mut reader = Reader(bytes);
-        assert_eq!(reader.take(6), b"RPDL\x01\0");
+        assert_eq!(reader.take(6), b"RPDL\x02\0");
         let sizes = reader.list(|reader| (reader.count(), reader.f32(), reader.f32()));
         let outline_hash = u64::from_le_bytes(reader.array());
         let outline = (reader.u8() == 1).then(|| {
@@ -150,10 +157,15 @@ impl Content {
                     }
                 }
             }),
-            elements: reader.list(|reader| Element {
-                rect: [reader.f32(), reader.f32(), reader.f32(), reader.f32()],
-                id: (reader.u8() == 1).then(|| reader.string()),
-                dataset: reader.list(|reader| (reader.string(), reader.string())),
+            elements: reader.list(|reader| {
+                let rect = std::array::from_fn(|_| reader.f32());
+                let flags = reader.u8();
+                Element {
+                    rect,
+                    id: (flags & 1 != 0).then(|| reader.string()),
+                    shape: (flags & 2 != 0).then(|| std::array::from_fn(|_| reader.f32())),
+                    dataset: reader.list(|reader| (reader.string(), reader.string())),
+                }
             }),
             fields: reader.list(|reader| {
                 reader.f32s(4);
@@ -335,6 +347,7 @@ impl<'a> Reader<'a> {
         self.count();
         let flags = self.u8();
         self.f32s(if flags & 4 == 0 { 2 } else { 3 });
+        let area = (flags & 8 != 0).then(|| std::array::from_fn(|_| self.f32()));
         self.take(4);
         let text = self.string();
         let ids = self.list(|reader| {
@@ -346,6 +359,6 @@ impl<'a> Reader<'a> {
             u32::try_from(id).expect("a glyph ID")
         });
         self.count();
-        Op::Glyphs { text, ids }
+        Op::Glyphs { text, ids, area }
     }
 }

@@ -19,7 +19,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
 - [Engine](#engine): options, backends, cancellation, progress, batches, streams, fonts at run time, closing
 - [Components](#components): document, pages, boxes, text, page flow
-- [Styling](#styling): `className`, `style`, opacity, themes, editor support
+- [Styling](#styling): `className`, `style`, opacity, gradients, transforms, themes, editor support
 - [Tables](#tables): element tables and data tables
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
@@ -897,6 +897,32 @@ const banner = (
 - A box that continues on the next page has one gradient over its whole height, and every page shows its part of it. Inline text on several lines has one gradient along all of them. A gradient on `Page` covers every sheet of its own.
 - PDF/A allows all three kinds. Transparent colors fail in PDF/A-1 with `STANDARD_VIOLATION`, like all transparency there.
 - Repeating gradients, color hints, gradient text (`bg-clip-text`) and background images are not supported.
+
+### Transforms
+
+`rotate-*`, `scale-*`, `translate-*` and `skew-*` turn, resize, move and slant a box with everything in it, around its center or the point of `origin-*`. The classes are those of Tailwind CSS v4 with their negative and arbitrary values: `-rotate-45`, `rotate-[12.5deg]`, `-scale-x-100`, `translate-x-1/2`, `origin-top-left`, `origin-[20%_4mm]`. They work on `View`, `Text`, `Link`, `Image`, `Svg`, and on tables, rows and cells. Transforms of nested boxes add up.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#transforms -->
+
+```tsx
+const stamped = (
+    <View className="relative border border-gray-300 p-4">
+        <Text>Quote 2026-014</Text>
+        <Text className="absolute top-3 right-4 -rotate-12 text-xl font-bold text-red-700">
+            Draft
+        </Text>
+    </View>
+)
+```
+
+- As in CSS, the layout uses the box as it is without its transform: the boxes around it do not move, lines and pages break as before, and a turned box may reach over its neighbors and the edge of the page.
+- A box that continues on the next page is transformed on every page around the origin of its part there. `break-inside-avoid` keeps it on one page.
+- Links, anchors, bookmarks and the elements of the [live preview](#live-preview) follow the box. The clickable area of a link in a PDF is the upright rectangle around the turned box. Text stays selectable and searchable, and tags keep the order of your elements.
+- An `absolute` box inside of a transformed one is placed in that box, as if it was `relative`.
+- For a stamp on every page, put it into an `absolute` box in the `header`. It takes up no space there.
+- `scale-0` hides a box and its links, but its text stays in the document, as with `opacity-0`.
+- Unlike in browsers, a transform does not bring a box to the front: boxes are painted in the order of your elements.
+- Form fields are not part of a box, so they do not turn. Transforms on `Page` and on inline text have no effect. 3D transforms and functions in `transform-[…]` are not supported.
 
 ### Themes
 
@@ -2821,7 +2847,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); baseline alignment in table cells                                                                                                                                                                                                    |
-| Graphics      | Shadows; transforms on boxes (`rotate-*`, `scale-*`; `transform` inside `Svg` markup works); 3D transforms and `transform-box` in SVG; background images, repeating gradients and gradient text                                                                                                       |
+| Graphics      | Shadows; 3D transforms; `transform-box` in SVG; background images, repeating gradients and gradient text                                                                                                                                                                                              |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                          |

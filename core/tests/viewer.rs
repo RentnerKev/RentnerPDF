@@ -24,6 +24,8 @@ mod operators;
 mod paint;
 #[path = "common/raster.rs"]
 mod raster;
+#[path = "viewer/transforms.rs"]
+mod transforms;
 
 fn make_pdf(pages: usize, page_box: &str, content: &str) -> Vec<u8> {
     make_pdf_with_objects(pages, page_box, content, &[])

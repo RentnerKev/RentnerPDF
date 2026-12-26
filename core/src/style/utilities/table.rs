@@ -5,6 +5,7 @@ mod unsupported;
 
 use crate::style::decl::{Corner, Side};
 use crate::style::gradient::{GradientFunction, GradientStop};
+use crate::style::transform::Axis;
 pub(crate) use fixed::STATIC;
 pub(crate) use unsupported::{UNSUPPORTED, Unsupported};
 
@@ -62,6 +63,11 @@ pub(crate) enum Emit {
     Shrink,
     Order,
     Opacity,
+    Rotate,
+    Scale(&'static [Axis]),
+    Skew(&'static [Axis]),
+    Translate(&'static [Axis]),
+    TransformOrigin,
     Widows,
     Orphans,
     LineClamp,
@@ -98,6 +104,10 @@ const BOTTOM: &[Side] = &[Side::Bottom];
 const LEFT: &[Side] = &[Side::Left];
 const START: &[Side] = &[Side::InlineStart];
 const END: &[Side] = &[Side::InlineEnd];
+
+const BOTH_AXES: &[Axis] = &[Axis::X, Axis::Y];
+const X_AXIS: &[Axis] = &[Axis::X];
+const Y_AXIS: &[Axis] = &[Axis::Y];
 
 pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("p", Emit::Padding(Side::ALL)),
@@ -229,6 +239,17 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("shrink", Emit::Shrink),
     signed("order", Emit::Order),
     functional("opacity", Emit::Opacity),
+    signed("rotate", Emit::Rotate),
+    signed("scale", Emit::Scale(BOTH_AXES)),
+    signed("scale-x", Emit::Scale(X_AXIS)),
+    signed("scale-y", Emit::Scale(Y_AXIS)),
+    signed("skew", Emit::Skew(BOTH_AXES)),
+    signed("skew-x", Emit::Skew(X_AXIS)),
+    signed("skew-y", Emit::Skew(Y_AXIS)),
+    signed("translate", Emit::Translate(BOTH_AXES)),
+    signed("translate-x", Emit::Translate(X_AXIS)),
+    signed("translate-y", Emit::Translate(Y_AXIS)),
+    functional("origin", Emit::TransformOrigin),
     functional("widows", Emit::Widows),
     functional("orphans", Emit::Orphans),
     functional("line-clamp", Emit::LineClamp),

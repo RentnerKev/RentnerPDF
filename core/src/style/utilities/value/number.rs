@@ -43,6 +43,16 @@ pub(super) fn signed_integer(request: &Request<'_, '_>, what: &str) -> Result<i3
         .map_or_else(|| invalid(format!("{what} out of range")), Ok)
 }
 
+/// `45` in `rotate-45`: a whole number as Tailwind takes it, without its sign.
+pub(in crate::style::utilities) fn whole_number(request: &Request<'_, '_>) -> Option<f32> {
+    match request.value {
+        ValueSpec::Named(name) if is_bare_number(name) => {
+            name.parse::<u32>().ok().map(|number| number as f32)
+        }
+        _ => None,
+    }
+}
+
 pub(super) fn number(request: &Request<'_, '_>) -> Result<f32, UtilityError> {
     let text = numeric_text(request)?;
     match parse_dimension(&text) {

@@ -226,11 +226,11 @@ fn previews_report_like_renders() {
     let pdf = engine
         .render_preview(
             RenderInput::new(json.as_bytes()).with_progress(sink),
-            "AQAB",
+            "AgAB",
         )
         .expect("a PDF");
     let plain = engine
-        .render_preview(RenderInput::new(json.as_bytes()), "AQAB")
+        .render_preview(RenderInput::new(json.as_bytes()), "AgAB")
         .expect("a PDF");
     assert!(pdf == plain, "the sink changed the PDF");
     let reports = snapshot(&recorded);

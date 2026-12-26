@@ -210,7 +210,7 @@ impl Painter<'_, '_> {
             self.span_backgrounds(line, piece, group);
         }
         self.inline_pieces(line, pieces, group, visible_end)?;
-        self.end_group();
+        self.end_group(DisplayItem::PopOpacity);
         Ok(())
     }
 }

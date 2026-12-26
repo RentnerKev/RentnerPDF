@@ -1,5 +1,5 @@
 use crate::display::{DisplayItem, LinkTarget, VectorOp};
-use crate::geometry::{Affine, Point, Rect, Vec2};
+use crate::geometry::{Affine, Rect, TurnedRect};
 use crate::text::{FontInstance, FontRegistry, ShapedGlyph};
 
 use super::super::content::outline::{self, OutlineNode};
@@ -53,8 +53,17 @@ impl LayoutDocument {
         let mut collector = Collector::default();
         let fonts = self.fonts.registry();
         collector.charge_layout(page.items.len())?;
+        let mut transform = Affine::IDENTITY;
+        let mut outer_transforms = Vec::new();
         for item in &page.items {
             match item {
+                DisplayItem::PushTransform(matrix) => {
+                    outer_transforms.push(transform);
+                    transform *= (*matrix).into();
+                }
+                DisplayItem::PopTransform => {
+                    transform = outer_transforms.pop().ok_or(Error::InvalidLayout)?;
+                }
                 DisplayItem::Glyphs(run) => {
                     let run = page.glyphs.get(run);
                     positioned_text(
@@ -64,16 +73,16 @@ impl LayoutDocument {
                         run.size,
                         (run.x, run.baseline),
                         (run.text, run.glyphs),
-                        Affine::IDENTITY,
+                        transform,
                     )?;
                 }
                 DisplayItem::Image(image) => {
                     if let Some(svg) = self.assets.svg(image.asset) {
                         let (sx, sy) = (image.width / svg.width, image.height / svg.height);
                         if sx.is_normal() && sy.is_normal() {
-                            let transform =
-                                Affine::translate((f64::from(image.x), f64::from(image.y)))
-                                    * Affine::scale_non_uniform(f64::from(sx), f64::from(sy));
+                            let transform = transform
+                                * Affine::translate((f64::from(image.x), f64::from(image.y)))
+                                * Affine::scale_non_uniform(f64::from(sx), f64::from(sy));
                             svg_text(&mut collector, fonts, &svg.drawing.ops, transform)?;
                         }
                     }
@@ -140,15 +149,15 @@ fn positioned_text(
         .iter()
         .map(|glyph| f64::from(glyph.advance))
         .sum::<f64>();
-    let [a, b, c, d, ..] = transform.as_coeffs();
-    let top = transform * Point::new(f64::from(x), f64::from(baseline - ascent * size));
-    let width = Vec2::new(a, b).hypot() * advance * f64::from(size);
-    let height = Vec2::new(c, d).hypot() * f64::from((ascent + descent) * size);
-    collector.text(
-        text.to_owned(),
-        Rect::new(top.x, top.y, top.x + width, top.y + height),
-        b.atan2(a).to_degrees(),
-    )
+    let (left, top) = (f64::from(x), f64::from(baseline - ascent * size));
+    let area = Rect::new(
+        left,
+        top,
+        left + advance * f64::from(size),
+        top + f64::from((ascent + descent) * size),
+    );
+    let TurnedRect { rect, degrees } = TurnedRect::new(area, transform);
+    collector.text(text.to_owned(), rect, degrees)
 }
 
 fn svg_text(
@@ -163,7 +172,7 @@ fn svg_text(
         match op {
             VectorOp::PushTransform(affine) => {
                 stack.push(transform);
-                transform *= Affine::new(affine.0.map(f64::from));
+                transform *= (*affine).into();
             }
             VectorOp::PushClip(_) | VectorOp::PushOpacity(_) => stack.push(transform),
             VectorOp::Pop => {

@@ -31,6 +31,10 @@ const style: StrokeStyle = {
     dashOffset: 0,
 }
 
+type Turn = readonly [a: number, b: number, c: number, d: number]
+/** A quarter to the right. */
+const quarter: Turn = [0, 1, -1, 0]
+
 /** A line of text between two rows. */
 function text(
     top: number,
@@ -49,6 +53,9 @@ function text(
         xs: [0, 6],
         ys: undefined,
         end: 12,
+        area: undefined,
+        left: -10,
+        right: 22,
         top,
         bottom: top + 10,
         ...changes,
@@ -67,6 +74,8 @@ function shape(top: number, bottom: number, source: number, isBox = false) {
         path: undefined as never,
         isBox,
         source: new Uint8Array([source]),
+        left: 0,
+        right: 100,
         top,
         bottom,
     }
@@ -101,10 +110,10 @@ function layer(opacity: number): Op {
         blend: 'normal',
     }
 }
-function transform(x: number): Op {
+function transform(x: number, turn: Turn = [1, 0, 0, 1]): Op {
     return {
         op: 'transform',
-        matrix: [1, 0, 0, 1, x, 0],
+        matrix: [...turn, x, 0],
     }
 }
 const pop: Op = { op: 'pop' }
@@ -144,6 +153,9 @@ function between(op: Op): Op[] {
 }
 function layered(op: Op): Op[] {
     return [layer(0.5), rect(0, 90), op, pop]
+}
+function transformed(turn: Turn, ...ops: Op[]): Op[] {
+    return [transform(0, turn), ...ops, pop]
 }
 function clipped(op: Op): Op[] {
     return [clip(0, 100, 1), op, pop]
@@ -227,11 +239,6 @@ describe('findDamage', () => {
     })
 
     test.each<[name: string, before: Op[], after: Op[]]>([
-        [
-            'inside a transform',
-            [transform(1), text(0)],
-            [transform(1), text(5)],
-        ],
         ['of a transform', [transform(1), text(0)], [transform(2), text(0)]],
         ['of an opacity', [layer(0.5), text(0)], [layer(0.6), text(0)]],
         [
@@ -242,6 +249,31 @@ describe('findDamage', () => {
         ],
     ])('a change %s repaints the page', (_name, before, after) => {
         expect(findDamage([...before, pop], [...after, pop])).toBe('all')
+    })
+
+    test('a change inside a transform damages the rows it is moved to', () => {
+        for (const [turn, band] of [
+            [[1, 0, 0, 1], { top: 20, bottom: 40 }],
+            [[-2, 0, 0, 2], { top: 40, bottom: 80 }],
+            // The rows are where the text starts and ends.
+            [quarter, { top: -10, bottom: 22 }],
+        ] as const)
+            expect(
+                findDamage(
+                    transformed(turn, text(20)),
+                    transformed(turn, text(30)),
+                ),
+            ).toEqual(band)
+    })
+
+    test('nested transforms apply from the inside out', () => {
+        const [before, after] = ['#000', '#111'].map((color) =>
+            transformed(
+                [1, 0, 0, 3],
+                ...transformed(quarter, ...clipped(rect(5, 10, color))),
+            ),
+        )
+        expect(findDamage(before, after!)).toEqual({ top: 0, bottom: 300 })
     })
 
     test('a change inside a layer keeps its rows', () => {
@@ -278,6 +310,30 @@ describe('uncutBand', () => {
         ]
         expect(uncutBand(ops, band)).toEqual(band)
     })
+
+    test('grows over what a transform moves into the band', () => {
+        const box = fill(0, 10, 1, true)
+        const large: Turn = [4, 0, 0, 4]
+        for (const [ops, expected] of [
+            // Turned boxes have slanted edges.
+            [transformed(quarter, box), { top: 0, bottom: 100 }],
+            [transformed(quarter, rect(0, 10)), { top: 0, bottom: 100 }],
+            [transformed(large, box, rect(0, 10)), band],
+            [transformed(large, text(5)), { top: 20, bottom: 60 }],
+            [transformed(large, text(20)), band],
+        ] as const)
+            expect(uncutBand([...ops, rect(0, 90)], band)).toEqual(expected)
+    })
+
+    test('an empty clip in a transform has no rows', () => {
+        const nothing = {
+            ...clip(Infinity, -Infinity, 1),
+            left: Infinity,
+            right: -Infinity,
+        } as Op
+        const ops = [transform(0, quarter), nothing, pop, pop]
+        expect(uncutBand(ops, band)).toEqual(band)
+    })
 })
 
 describe('opsInBand', () => {
@@ -287,12 +343,22 @@ describe('opsInBand', () => {
         expect(opsInBand(ops, { top: 20, bottom: 35 })).toEqual(inside)
     })
 
-    test('keeps scopes and everything that a scope moves', () => {
-        const ops = [clip(0, 5, 1), text(0), pop, transform(1), text(0), pop]
+    test('keeps scopes and what a transform moves into the band', () => {
+        const scopes = [clip(0, 5, 1), pop, transform(0, [6, 0, 0, 6]), pop]
+        const [open, close, enlarge, end] = scopes as [Op, Op, Op, Op]
+        const ops = [open, text(0), close, enlarge, text(0), text(20), end]
         expect(opsInBand(ops, { top: 50, bottom: 60 })).toEqual([
-            ops[0]!,
-            ...ops.slice(2),
+            open,
+            close,
+            enlarge,
+            text(0),
+            end,
         ])
+    })
+
+    test('keeps the content of a mask', () => {
+        const ops: Op[] = [{ op: 'mask', ops: [] }, text(0), pop]
+        expect(opsInBand(ops, { top: 50, bottom: 60 })).toEqual(ops)
     })
 })
 

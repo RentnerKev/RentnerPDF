@@ -106,6 +106,13 @@ fn describe(emit: Emit) -> &'static str {
         Emit::Grow | Emit::Shrink => "bare (1) or non-negative number",
         Emit::Order => "integer",
         Emit::Opacity => "0–100, arbitrary fraction or percent",
+        Emit::Rotate => "whole degrees, `--rotate-*`, arbitrary angles",
+        Emit::Scale(_) => "whole percentages, `--scale-*`, arbitrary factors and percentages",
+        Emit::Skew(_) => "whole degrees, `--skew-*`, arbitrary angles",
+        Emit::Translate(_) => {
+            "spacing scale, fractions and `full` of the box itself, `px`, arbitrary lengths"
+        }
+        Emit::TransformOrigin => "`center`, sides and corners, arbitrary positions",
         Emit::Widows | Emit::Orphans => "positive integer (RentnerPDF print utility)",
         Emit::LineClamp => "positive integer, `none`",
     }
@@ -296,7 +303,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 18] = [
+const NOTES: [(&[&str], &str); 19] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
         "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A grid item fills its column and is as tall as its ratio; with `mx-auto` or `w-fit` it is as tall as the row and as wide as its ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
@@ -327,6 +334,16 @@ const NOTES: [(&[&str], &str); 18] = [
             "outline-offset-2",
         ],
         "Drawn around the border box, over the content and the boxes after it, without taking up space. Rounded corners grow with the offset; a negative offset moves the outline into the box. `overflow-hidden` of a box around it clips the outline. `outline-none` and `outline-hidden` remove it. The page itself has no outline.",
+    ),
+    (
+        &[
+            "rotate-45",
+            "scale-50",
+            "translate-x-4",
+            "skew-x-6",
+            "origin-top-left",
+        ],
+        "Applied when the box is painted, as in CSS: the layout and the boxes around it stay the same, and links follow. A box split across pages is transformed on each page around the origin of its part there. Boxes keep their paint order. Pages and inline text have no transforms.",
     ),
     (
         &[

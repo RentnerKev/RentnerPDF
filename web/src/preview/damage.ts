@@ -1,6 +1,14 @@
 // Finds the part of a page that a revision changed, so that typing repaints a
 // few lines instead of the whole page.
-import type { Band, Op, RectTuple, Resource } from './Types/draw-list.types.ts'
+import { identity, multiply } from './matrix.ts'
+import type {
+    Band,
+    Extent,
+    Matrix,
+    Op,
+    RectTuple,
+    Resource,
+} from './Types/draw-list.types.ts'
 
 function sameList<T>(
     a: ArrayLike<T> | undefined,
@@ -80,12 +88,17 @@ export function resourceArea(
     ]
 }
 
-/** The extent of a drawing operation; scopes have none. */
-function bandOf(op: Op): Band | undefined {
+/** The extent of a drawing operation in its scope; scopes have none. */
+function extentOf(op: Op): Extent | undefined {
     if (op.op === 'rect' || op.op === 'resource') {
-        const [, y, , height] =
+        const [x, y, width, height] =
             op.op === 'rect' ? op.rect : resourceArea(op.resource, op.rect)
-        return { top: Math.min(y, y + height), bottom: Math.max(y, y + height) }
+        return {
+            left: Math.min(x, x + width),
+            right: Math.max(x, x + width),
+            top: Math.min(y, y + height),
+            bottom: Math.max(y, y + height),
+        }
     }
     return op.op === 'glyphs' || op.op === 'fill' || op.op === 'stroke'
         ? op
@@ -93,27 +106,44 @@ function bandOf(op: Op): Band | undefined {
 }
 
 /**
- * Follows the open scopes. Content of a transform or mask has no extent of its
- * own on the page. A layer blends its content where it is.
+ * Follows the open scopes and where they put their content on the page, which
+ * is unknown for a mask.
  */
 class Scopes {
-    readonly #moves: boolean[] = []
+    readonly #matrices: (Matrix | undefined)[] = []
 
     add(op: Op): void {
-        if (op.op === 'pop') this.#moves.pop()
-        else if (op.op === 'clip' || op.op === 'layer') this.#moves.push(false)
-        else if (op.op === 'transform' || op.op === 'mask')
-            this.#moves.push(true)
+        const matrix = this.matrix
+        if (op.op === 'pop') this.#matrices.pop()
+        else if (op.op === 'clip' || op.op === 'layer')
+            this.#matrices.push(matrix)
+        else if (op.op === 'transform')
+            this.#matrices.push(matrix && multiply(matrix, op.matrix))
+        else if (op.op === 'mask') this.#matrices.push(undefined)
     }
 
-    get movesContent(): boolean {
-        return this.#moves.includes(true)
+    get matrix(): Matrix | undefined {
+        return this.#matrices.length === 0 ? identity : this.#matrices.at(-1)
+    }
+
+    /** The rows of the page that something in the current scope covers. */
+    rows(extent: Extent | undefined): Band | undefined {
+        const matrix = this.matrix
+        if (matrix === identity || extent === undefined) return extent
+        if (matrix === undefined) return undefined
+        const [, b, , d, , f] = matrix
+        const { left, right, top, bottom } = extent
+        const edges = [left, right].flatMap((x) => [
+            b * x + d * top + f,
+            b * x + d * bottom + f,
+        ])
+        return { top: Math.min(...edges), bottom: Math.max(...edges) }
     }
 }
 
 /**
- * `undefined` when both pages look the same, and `'all'` when the change is in
- * a scope that moves its content.
+ * `undefined` when both pages look the same, and `'all'` when a scope changes
+ * or the rows of the change are unknown.
  */
 export function findDamage(
     before: readonly Op[] | undefined,
@@ -131,7 +161,6 @@ export function findDamage(
         start++
     }
     if (start === before.length && start === after.length) return undefined
-    if (scopes.movesContent) return 'all'
     let end = 0
     while (
         end < shared - start &&
@@ -144,7 +173,7 @@ export function findDamage(
         ...before.slice(start, before.length - end),
         ...after.slice(start, after.length - end),
     ]) {
-        const band = bandOf(changed)
+        const band = scopes.rows(extentOf(changed))
         if (band === undefined) return 'all'
         top = Math.min(top, band.top)
         bottom = Math.max(bottom, band.bottom)
@@ -154,20 +183,28 @@ export function findDamage(
 
 /**
  * The rows that show every shape in the band whole. Browsers antialias a shape
- * differently when the edge of the canvas or a clip cuts it.
+ * differently when the edge of the canvas or a clip cuts it. A box is no shape
+ * unless it is turned.
  */
 export function uncutBand(ops: readonly Op[], band: Band): Band {
     let { top, bottom } = band
+    const scopes = new Scopes()
     for (const op of ops) {
+        const [, b, c] = scopes.matrix ?? identity
         const isShape =
+            b !== 0 ||
+            c !== 0 ||
             op.op === 'glyphs' ||
             op.op === 'stroke' ||
             ((op.op === 'fill' || op.op === 'clip') && !op.isBox)
-        const extent = op.op === 'clip' ? op : bandOf(op)
-        if (!isShape || extent === undefined) continue
-        if (extent.bottom < band.top || extent.top > band.bottom) continue
-        top = Math.min(top, extent.top)
-        bottom = Math.max(bottom, extent.bottom)
+        const rows = scopes.rows(op.op === 'clip' ? op : extentOf(op))
+        scopes.add(op)
+        if (!isShape || rows === undefined) continue
+        // An empty clip has no rows.
+        if (rows.bottom >= band.top && rows.top <= band.bottom) {
+            top = Math.min(top, rows.top)
+            bottom = Math.max(bottom, rows.bottom)
+        }
     }
     return { top, bottom }
 }
@@ -177,7 +214,7 @@ export function opsInBand(ops: readonly Op[], { top, bottom }: Band): Op[] {
     const scopes = new Scopes()
     return ops.filter((op) => {
         scopes.add(op)
-        const band = scopes.movesContent ? undefined : bandOf(op)
+        const band = scopes.rows(extentOf(op))
         return band === undefined || (band.bottom >= top && band.top <= bottom)
     })
 }
@@ -205,7 +242,7 @@ export function layerBands(ops: readonly Op[]): ReadonlyMap<number, Band> {
             add(scope.band)
             continue
         }
-        const band = bandOf(op)
+        const band = extentOf(op)
         if (band !== undefined) add(band)
         else {
             const isKnown = op.op === 'clip' || op.op === 'layer'

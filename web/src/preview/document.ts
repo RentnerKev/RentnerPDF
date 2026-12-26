@@ -40,13 +40,13 @@ export function pageContent(page: PreviewPage): PdfPageContent {
     for (const op of page.ops) {
         if (op.op !== 'glyphs' || op.text.trim() === '') continue
         const x = op.xs[0] ?? op.end
-        text.push({
-            text: op.text,
+        const area = op.area ?? {
             x,
             y: op.baseline - op.face.ascent * op.size,
             width: op.end - x,
             height: (op.face.ascent + op.face.descent) * op.size,
-        })
+        }
+        text.push({ ...area, text: op.text })
     }
     const content: PdfPageContent = {
         text: [...text, ...page.texts],

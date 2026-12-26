@@ -545,8 +545,8 @@ impl Paginator<'_> {
 
     /// Places the rows of `block` at the current position: the rows'
     /// backgrounds and borders first, then their cells, so a cell spanning
-    /// rows paints over the rows below its first. A row with an opacity
-    /// comes with its cells, which are painted in its group.
+    /// rows paints over the rows below its first. A row with an opacity or
+    /// a transform comes with its cells, which are painted in its group.
     fn place_rows(&mut self, structure: &TableBox, block: &RowBlock, x: f32, forced: bool) {
         let rows = structure.rows.get(block.rows.clone()).unwrap_or(&[]);
         // Header and footer rows overflow a page that a forced block filled.
@@ -574,7 +574,7 @@ impl Paginator<'_> {
         };
         for row in rows {
             let row_node = self.tree.node(row.id);
-            if !row_node.is_hidden() && !row_node.has_opacity() {
+            if !row_node.is_hidden() && !row_node.is_group() {
                 self.fragments.push(row_box(row));
             }
         }
@@ -583,7 +583,7 @@ impl Paginator<'_> {
             if row_node.is_hidden() {
                 continue;
             }
-            if row_node.has_opacity() {
+            if row_node.is_group() {
                 self.fragments.push(row_box(row));
             }
             let row_x = x + row_node.layout.location.x;

@@ -67,6 +67,55 @@ describe('a live preview', () => {
         expect(elementAt(elements, 1, 700)).toBeUndefined()
     })
 
+    test('text and elements are where a transform puts them', async () => {
+        const { show } = start(remote)
+        const place = 'mt-[82pt] ml-[50pt] w-[200pt] h-[20pt] leading-[20pt]'
+        const live = await show(
+            document({ title: 'Stamp' }, [
+                page({ size: 'A4' }, [
+                    text({ id: 'below' }, 'Below'),
+                    text(
+                        { id: 'stamp', className: `${place} -rotate-45` },
+                        'Draft of the quote',
+                    ),
+                    text('Last'),
+                ]),
+            ]),
+        )
+        const content = await live.getPageContent(0)
+        expect(content.text.map((run) => run.text)).toEqual([
+            'Below',
+            'Draft of the quote',
+            'Last',
+        ])
+        const run = content.text[1]!
+        expect(run.angle).toBeCloseTo(-45, 3)
+        // The start of the line, below the center of the box at (150, 110).
+        expect(run.x).toBeGreaterThan(70)
+        expect(run.x).toBeLessThan(85)
+        expect(run.y).toBeGreaterThan(170)
+        expect(run.y).toBeLessThan(185)
+
+        const { elements } = live.page(0)!
+        const stamp = elements.find(({ id }) => id === 'stamp')!
+        expect(elementAt(elements, 150, 110)).toBe(stamp)
+        expect(elementAt(elements, 90, 170)).toBe(stamp)
+        // In the rectangle around the stamp, but beside it.
+        for (const [x, y] of [
+            [90, 50],
+            [210, 170],
+        ] as const) {
+            expect(x).toBeGreaterThan(stamp.x)
+            expect(x).toBeLessThan(stamp.x + stamp.width)
+            expect(y).toBeGreaterThan(stamp.y)
+            expect(y).toBeLessThan(stamp.y + stamp.height)
+            expect(elementAt(elements, x, y)).toBeUndefined()
+        }
+        expect(elementLabel(stamp, content, 'Element')).toBe(
+            'Draft of the quote',
+        )
+    })
+
     test('an element that continues reports the same id on every page', async () => {
         const { show } = start(remote)
         const dataset = { field: 'terms', lineId: '7' }

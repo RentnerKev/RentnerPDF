@@ -17,9 +17,9 @@ Every class Tailwind CSS IntelliSense suggests for Tailwind CSS 4.3.5 with `@ren
 
 | Status                    | Classes |
 | ------------------------- | ------- |
-| Rendered                  | 9920    |
+| Rendered                  | 10434   |
 | Parsed, rendering planned | 13      |
-| Unsupported, with advice  | 10778   |
+| Unsupported, with advice  | 10264   |
 | No effect on paper        | 2810    |
 
 ### By family
@@ -126,7 +126,7 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `opacity`      | 21       |        |             |           |
 | `order`        | 26       |        |             |           |
 | `ordinal`      | 1        |        |             |           |
-| `origin`       |          |        | 9           |           |
+| `origin`       | 9        |        |             |           |
 | `orphans`      | 4        |        |             |           |
 | `outline`      | 314      |        | 1           |           |
 | `overflow`     | 3        |        | 10          | 2         |
@@ -153,11 +153,11 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `resize`       |          |        |             | 4         |
 | `right`        | 127      |        |             |           |
 | `ring`         |          |        | 598         |           |
-| `rotate`       |          |        | 73          |           |
+| `rotate`       | 19       |        | 54          |           |
 | `rounded`      | 150      |        |             |           |
 | `row`          | 68       |        |             |           |
 | `saturate`     |          |        | 5           |           |
-| `scale`        |          |        | 90          |           |
+| `scale`        | 67       |        | 23          |           |
 | `scheme`       |          |        |             | 6         |
 | `scroll`       |          |        |             | 1190      |
 | `scrollbar`    |          |        |             | 592       |
@@ -167,7 +167,7 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `shadow`       |          |        | 304         |           |
 | `shrink`       | 2        |        |             |           |
 | `size`         | 67       |        | 6           |           |
-| `skew`         |          |        | 36          |           |
+| `skew`         | 36       |        |             |           |
 | `slashed`      | 1        |        |             |           |
 | `snap`         |          |        |             | 12        |
 | `space`        |          |        | 146         |           |
@@ -186,9 +186,9 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `top`          | 127      |        |             |           |
 | `touch`        |          |        |             | 10        |
 | `tracking`     | 12       |        |             |           |
-| `transform`    |          |        | 11          |           |
+| `transform`    | 4        |        | 7           |           |
 | `transition`   |          |        |             | 9         |
-| `translate`    |          |        | 452         |           |
+| `translate`    | 379      |        | 73          |           |
 | `truncate`     | 1        |        |             |           |
 | `underline`    | 1        |        | 11          |           |
 | `uppercase`    | 1        |        |             |           |
@@ -325,13 +325,24 @@ Families are the first part of the class name (`bg-red-500` → `bg`).
 | `shrink-*`         |          | bare (1) or non-negative number                                                                   | rendered |
 | `order-*`          | yes      | integer                                                                                           | rendered |
 | `opacity-*`        |          | 0–100, arbitrary fraction or percent                                                              | rendered |
+| `rotate-*`         | yes      | whole degrees, `--rotate-*`, arbitrary angles                                                     | rendered |
+| `scale-*`          | yes      | whole percentages, `--scale-*`, arbitrary factors and percentages                                 | rendered |
+| `scale-x-*`        | yes      | whole percentages, `--scale-*`, arbitrary factors and percentages                                 | rendered |
+| `scale-y-*`        | yes      | whole percentages, `--scale-*`, arbitrary factors and percentages                                 | rendered |
+| `skew-*`           | yes      | whole degrees, `--skew-*`, arbitrary angles                                                       | rendered |
+| `skew-x-*`         | yes      | whole degrees, `--skew-*`, arbitrary angles                                                       | rendered |
+| `skew-y-*`         | yes      | whole degrees, `--skew-*`, arbitrary angles                                                       | rendered |
+| `translate-*`      | yes      | spacing scale, fractions and `full` of the box itself, `px`, arbitrary lengths                    | rendered |
+| `translate-x-*`    | yes      | spacing scale, fractions and `full` of the box itself, `px`, arbitrary lengths                    | rendered |
+| `translate-y-*`    | yes      | spacing scale, fractions and `full` of the box itself, `px`, arbitrary lengths                    | rendered |
+| `origin-*`         |          | `center`, sides and corners, arbitrary positions                                                  | rendered |
 | `widows-*`         |          | positive integer (RentnerPDF print utility)                                                       | rendered |
 | `orphans-*`        |          | positive integer (RentnerPDF print utility)                                                       | rendered |
 | `line-clamp-*`     |          | positive integer, `none`                                                                          | rendered |
 
 ## Static utilities
 
-Rendered (150): `block`, `flex`, `grid`, `hidden`, `static`, `relative`, `absolute`, `aspect-auto`, `aspect-square`, `flex-row`, `flex-row-reverse`, `flex-col`, `flex-col-reverse`, `flex-wrap`, `flex-wrap-reverse`, `flex-nowrap`, `flex-auto`, `flex-initial`, `flex-none`, `items-start`, `items-end`, `items-center`, `items-baseline`, `items-stretch`, `self-auto`, `self-start`, `self-end`, `self-center`, `self-baseline`, `self-stretch`, `justify-normal`, `justify-start`, `justify-end`, `justify-center`, `justify-between`, `justify-around`, `justify-evenly`, `justify-stretch`, `content-normal`, `content-start`, `content-end`, `content-center`, `content-between`, `content-around`, `content-evenly`, `content-stretch`, `col-auto`, `row-auto`, `order-first`, `order-last`, `order-none`, `text-left`, `text-center`, `text-right`, `text-justify`, `text-start`, `text-end`, `italic`, `not-italic`, `underline`, `overline`, `line-through`, `no-underline`, `uppercase`, `lowercase`, `capitalize`, `normal-case`, `text-wrap`, `text-nowrap`, `text-balance`, `text-pretty`, `whitespace-normal`, `whitespace-nowrap`, `whitespace-pre`, `whitespace-pre-line`, `whitespace-pre-wrap`, `wrap-normal`, `wrap-break-word`, `wrap-anywhere`, `break-words`, `break-normal`, `break-all`, `break-keep`, `truncate`, `text-ellipsis`, `text-clip`, `hyphens-none`, `hyphens-manual`, `hyphens-auto`, `normal-nums`, `tabular-nums`, `proportional-nums`, `lining-nums`, `oldstyle-nums`, `ordinal`, `slashed-zero`, `diagonal-fractions`, `stacked-fractions`, `bg-none`, `overflow-visible`, `overflow-hidden`, `overflow-clip`, `border-solid`, `border-dashed`, `border-dotted`, `border-double`, `border-hidden`, `border-none`, `outline-solid`, `outline-dashed`, `outline-dotted`, `outline-double`, `outline-none`, `outline-hidden`, `break-before-auto`, `break-before-avoid`, `break-before-all`, `break-before-avoid-page`, `break-before-page`, `break-before-left`, `break-before-right`, `break-after-auto`, `break-after-avoid`, `break-after-all`, `break-after-avoid-page`, `break-after-page`, `break-after-left`, `break-after-right`, `break-inside-auto`, `break-inside-avoid`, `break-inside-avoid-page`, `object-contain`, `object-cover`, `object-fill`, `object-none`, `object-scale-down`, `object-center`, `object-top`, `object-bottom`, `object-left`, `object-right`, `object-top-left`, `object-top-right`, `object-bottom-left`, `object-bottom-right`, `align-top`, `align-middle`, `align-bottom`, `keep-with-next`, `repeat-header`
+Rendered (166): `block`, `flex`, `grid`, `hidden`, `static`, `relative`, `absolute`, `aspect-auto`, `aspect-square`, `flex-row`, `flex-row-reverse`, `flex-col`, `flex-col-reverse`, `flex-wrap`, `flex-wrap-reverse`, `flex-nowrap`, `flex-auto`, `flex-initial`, `flex-none`, `items-start`, `items-end`, `items-center`, `items-baseline`, `items-stretch`, `self-auto`, `self-start`, `self-end`, `self-center`, `self-baseline`, `self-stretch`, `justify-normal`, `justify-start`, `justify-end`, `justify-center`, `justify-between`, `justify-around`, `justify-evenly`, `justify-stretch`, `content-normal`, `content-start`, `content-end`, `content-center`, `content-between`, `content-around`, `content-evenly`, `content-stretch`, `col-auto`, `row-auto`, `order-first`, `order-last`, `order-none`, `text-left`, `text-center`, `text-right`, `text-justify`, `text-start`, `text-end`, `italic`, `not-italic`, `underline`, `overline`, `line-through`, `no-underline`, `uppercase`, `lowercase`, `capitalize`, `normal-case`, `text-wrap`, `text-nowrap`, `text-balance`, `text-pretty`, `whitespace-normal`, `whitespace-nowrap`, `whitespace-pre`, `whitespace-pre-line`, `whitespace-pre-wrap`, `wrap-normal`, `wrap-break-word`, `wrap-anywhere`, `break-words`, `break-normal`, `break-all`, `break-keep`, `truncate`, `text-ellipsis`, `text-clip`, `hyphens-none`, `hyphens-manual`, `hyphens-auto`, `normal-nums`, `tabular-nums`, `proportional-nums`, `lining-nums`, `oldstyle-nums`, `ordinal`, `slashed-zero`, `diagonal-fractions`, `stacked-fractions`, `bg-none`, `overflow-visible`, `overflow-hidden`, `overflow-clip`, `border-solid`, `border-dashed`, `border-dotted`, `border-double`, `border-hidden`, `border-none`, `outline-solid`, `outline-dashed`, `outline-dotted`, `outline-double`, `outline-none`, `outline-hidden`, `break-before-auto`, `break-before-avoid`, `break-before-all`, `break-before-avoid-page`, `break-before-page`, `break-before-left`, `break-before-right`, `break-after-auto`, `break-after-avoid`, `break-after-all`, `break-after-avoid-page`, `break-after-page`, `break-after-left`, `break-after-right`, `break-inside-auto`, `break-inside-avoid`, `break-inside-avoid-page`, `object-contain`, `object-cover`, `object-fill`, `object-none`, `object-scale-down`, `object-center`, `object-top`, `object-bottom`, `object-left`, `object-right`, `object-top-left`, `object-top-right`, `object-bottom-left`, `object-bottom-right`, `rotate-none`, `scale-none`, `translate-none`, `transform-none`, `transform`, `transform-cpu`, `transform-gpu`, `origin-center`, `origin-top`, `origin-top-right`, `origin-right`, `origin-bottom-right`, `origin-bottom`, `origin-bottom-left`, `origin-left`, `origin-top-left`, `align-top`, `align-middle`, `align-bottom`, `keep-with-next`, `repeat-header`
 
 Parsed, rendering planned (13): `inline`, `inline-block`, `inline-flex`, `inline-grid`, `whitespace-break-spaces`, `break-before-column`, `break-after-column`, `break-inside-avoid-column`, `align-baseline`, `align-text-top`, `align-text-bottom`, `align-sub`, `align-super`
 
@@ -352,11 +363,15 @@ These Tailwind utilities produce a warning with the advice below and are ignored
 | `inset-ring`           | `UNSUPPORTED_CLASS` | use border-\* (rings are box shadows)                                                                                       |
 | `blur`                 | `UNSUPPORTED_CLASS` | filters are not supported                                                                                                   |
 | `backdrop-`            | `UNSUPPORTED_CLASS` | filters are not supported                                                                                                   |
-| `rotate-`              | `UNSUPPORTED_CLASS` | transforms are not supported yet                                                                                            |
-| `scale-`               | `UNSUPPORTED_CLASS` | transforms are not supported yet                                                                                            |
-| `translate-`           | `UNSUPPORTED_CLASS` | transforms are not supported yet; use relative + top/left                                                                   |
-| `skew-`                | `UNSUPPORTED_CLASS` | transforms are not supported yet                                                                                            |
-| `transform`            | `UNSUPPORTED_CLASS` | transforms are not supported yet                                                                                            |
+| `rotate-x-`            | `UNSUPPORTED_CLASS` | 3D transforms are not supported                                                                                             |
+| `rotate-y-`            | `UNSUPPORTED_CLASS` | 3D transforms are not supported                                                                                             |
+| `rotate-z-`            | `UNSUPPORTED_CLASS` | 3D transforms are not supported; use rotate-\*                                                                              |
+| `scale-z-`             | `UNSUPPORTED_CLASS` | 3D transforms are not supported                                                                                             |
+| `scale-3d`             | `UNSUPPORTED_CLASS` | 3D transforms are not supported                                                                                             |
+| `translate-z-`         | `UNSUPPORTED_CLASS` | 3D transforms are not supported                                                                                             |
+| `translate-3d`         | `UNSUPPORTED_CLASS` | 3D transforms are not supported                                                                                             |
+| `transform-3d`         | `UNSUPPORTED_CLASS` | 3D transforms are not supported                                                                                             |
+| `transform-`           | `UNSUPPORTED_CLASS` | transform functions are not supported; use rotate-\*, scale-\*, skew-\* and translate-\*                                    |
 | `fixed`                | `UNSUPPORTED_CLASS` | use the Page header/footer props for content on every page                                                                  |
 | `sticky`               | `UNSUPPORTED_CLASS` | use repeat-header on tables                                                                                                 |
 | `float-`               | `UNSUPPORTED_CLASS` | floats are not supported; use flex                                                                                          |
@@ -398,9 +413,8 @@ These Tailwind utilities produce a warning with the advice below and are ignored
 | `mask-`                | `UNSUPPORTED_CLASS` | masks are not supported                                                                                                     |
 | `fill-`                | `UNSUPPORTED_CLASS` | set SVG paint in the SVG markup                                                                                             |
 | `stroke-`              | `UNSUPPORTED_CLASS` | set SVG paint in the SVG markup                                                                                             |
-| `perspective`          | `UNSUPPORTED_CLASS` | transforms are not supported yet                                                                                            |
-| `origin-`              | `UNSUPPORTED_CLASS` | transforms are not supported yet                                                                                            |
-| `backface-`            | `UNSUPPORTED_CLASS` | transforms are not supported yet                                                                                            |
+| `perspective`          | `UNSUPPORTED_CLASS` | 3D transforms are not supported                                                                                             |
+| `backface-`            | `UNSUPPORTED_CLASS` | 3D transforms are not supported                                                                                             |
 | `zoom-`                | `UNSUPPORTED_CLASS` | zoom is not supported; use print units                                                                                      |
 | `brightness-`          | `UNSUPPORTED_CLASS` | filters are not supported                                                                                                   |
 | `contrast-`            | `UNSUPPORTED_CLASS` | filters are not supported                                                                                                   |
@@ -487,6 +501,7 @@ What these classes do on paper where the status alone does not say it. Related c
 | `rounded`, `rounded-t`, `rounded-tl`, `rounded-s`, `rounded-ss`                                  | Round the background, the border and `overflow-hidden` clips; images are clipped to their rounded content box. Overlapping radii shrink as in CSS.                                                                                                                                                                                                                                                                                                                                                                                                |
 | `border-dashed`, `border-dotted`, `border-double`                                                | Dashes and dots fit each side evenly, as in browsers; `border-double` needs a width of at least 3px (2.25pt), thinner borders are solid.                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `outline`, `outline-dashed`, `outline-red-500`, `outline-offset-2`                               | Drawn around the border box, over the content and the boxes after it, without taking up space. Rounded corners grow with the offset; a negative offset moves the outline into the box. `overflow-hidden` of a box around it clips the outline. `outline-none` and `outline-hidden` remove it. The page itself has no outline.                                                                                                                                                                                                                     |
+| `rotate-45`, `scale-50`, `translate-x-4`, `skew-x-6`, `origin-top-left`                          | Applied when the box is painted, as in CSS: the layout and the boxes around it stay the same, and links follow. A box split across pages is transformed on each page around the origin of its part there. Boxes keep their paint order. Pages and inline text have no transforms.                                                                                                                                                                                                                                                                 |
 | `underline`, `overline`, `line-through`, `decoration-red-500`                                    | Drawn with the position and thickness the font specifies. The lines reach into descendants, except absolutely positioned ones; `no-underline` on a descendant does not remove them. Decoration style, thickness and offset are unsupported.                                                                                                                                                                                                                                                                                                       |
 | `indent-4`, `-indent-4`                                                                          | Moves the first line of each paragraph in or out from the side it starts at. Lines after a line feed and the part of a paragraph on the next page are not indented. Descendants inherit the indent; `indent-0` resets it. A percentage takes the width of the paragraph.                                                                                                                                                                                                                                                                          |
 | `tabular-nums`, `slashed-zero`, `diagonal-fractions`                                             | OpenType features (`tnum`, `zero`, `frac`, …). Utilities of different groups combine and `normal-nums` resets them; fonts without a feature keep their default figures.                                                                                                                                                                                                                                                                                                                                                                           |

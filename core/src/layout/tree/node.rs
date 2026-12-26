@@ -325,9 +325,10 @@ impl BoxNode {
         self.style.display == Display::None
     }
 
-    /// Whether the box is painted as a group with an opacity below 1.
-    pub(in crate::layout) fn has_opacity(&self) -> bool {
-        self.style.opacity < 1.0
+    /// Whether an opacity or a transform applies to the box together with
+    /// everything in it.
+    pub(in crate::layout) fn is_group(&self) -> bool {
+        self.style.opacity < 1.0 || self.style.transform.is_some()
     }
 
     pub(in crate::layout) fn text_index(&self) -> Option<u32> {

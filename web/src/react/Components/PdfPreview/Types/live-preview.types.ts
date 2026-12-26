@@ -3,7 +3,10 @@ import type { PreviewRender } from '../../../../preview/Types/session.types.ts'
 import type { PdfPageBox } from '../../../../viewer/core.ts'
 import type { PdfViewerProps } from '../../PdfViewer/Types/viewer.types.ts'
 
-/** A visible part of an element with an `id` or `data-*` attributes. */
+/**
+ * A visible part of an element with an `id` or `data-*` attributes. The box of
+ * a turned element is the rectangle around it.
+ */
 export interface PdfPreviewElement extends PdfPageBox {
     readonly id?: string
     /** The `data-*` attributes, named like in the DOM's `dataset`. */

@@ -233,6 +233,8 @@ pub(crate) struct ElementArea {
     pub(crate) y: f32,
     pub(crate) width: f32,
     pub(crate) height: f32,
+    /// Puts the unit square on a turned element inside of this area.
+    pub(crate) shape: Option<Affine>,
     pub(crate) element: Arc<ElementData>,
 }
 
@@ -280,6 +282,10 @@ pub(crate) enum DisplayItem {
     /// as one group with this opacity, below 1.
     PushOpacity(f32),
     PopOpacity,
+    /// The items up to the matching [`DisplayItem::PopTransform`] are
+    /// transformed; the matrix can be inverted.
+    PushTransform(Affine),
+    PopTransform,
 }
 
 /// A path in page coordinates filled with one color.

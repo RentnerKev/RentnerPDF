@@ -27,6 +27,7 @@ import { LongTables } from './documents/long-tables.tsx'
 import { LineBreaking } from './documents/s6-line-breaking.tsx'
 import { Tables } from './documents/tables.tsx'
 import { Themes } from './documents/themes.tsx'
+import { Transforms } from './documents/transforms.tsx'
 import { Typography } from './documents/typography.tsx'
 import { TextIndent } from './documents/text-indent.tsx'
 import { TextTruncation } from './documents/text-truncation.tsx'
@@ -68,6 +69,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'transparent-gradients',
         covers: 'gradients with transparent stops over background colors and next to a translucent border, in a faded box and in inline text',
         element: <TransparentGradients />,
+    },
+    {
+        name: 'transforms',
+        covers: 'rotated, scaled, moved and skewed boxes with origins: nested ones, borders, corners, clips, outlines, opacity, gradients, positioned boxes, an image, a mirrored SVG, a link, table rows and cells, a box over a page break, a header and a stamp',
+        element: <Transforms />,
     },
     {
         name: 'facing-pages',

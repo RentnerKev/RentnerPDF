@@ -530,13 +530,13 @@ fn previews_return_a_draw_list_or_the_pdf() {
         if op == 12 {
             fields = fields.flag(false);
         }
-        // The second request asks for version 1 and the PDF.
-        for (request, start) in [("", b"RPDL"), ("AQAB", b"%PDF")] {
+        // The second request asks for version 2 and the PDF.
+        for (request, start) in [("", b"RPDL"), ("AgAB", b"%PDF")] {
             let request = fields.clone().str(request);
             call(&mut runtime, op, engine, &request, &buffers).expect("a preview");
             assert!(runtime.result.part(1).starts_with(start), "{op}");
         }
-        call(&mut runtime, op, engine, &fields.str("AQAA"), &buffers).expect_err("a request");
+        call(&mut runtime, op, engine, &fields.str("AgAA"), &buffers).expect_err("a request");
     }
 }
 

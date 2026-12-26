@@ -3,11 +3,15 @@
 
 use std::sync::Arc;
 
+use super::scopes::ScopeKind;
 use super::shapes::Bounds;
 use super::{PagePaint, Painter};
+use crate::display::Affine as Matrix;
 use crate::display::{ArtifactKind, ElementArea, FigureBounds, LinkArea, Mark, MarkSpan};
 use crate::error::Error;
+use crate::geometry::Affine;
 use crate::layout::structure::{key, link_alt};
+use crate::layout::transform::bounding_box;
 use crate::layout::tree::BoxId;
 use crate::navigation::ElementData;
 
@@ -47,8 +51,18 @@ impl Painter<'_, '_> {
     }
 
     pub(super) fn figure_rect(&mut self, figure: usize, edges: [f32; 4]) {
+        let transform = self.transform();
         let Some(figures) = &mut self.figures else {
             return;
+        };
+        let edges = match transform {
+            Some(transform) => {
+                let [left, top, right, bottom] = edges;
+                let [x, y, width, height] =
+                    bounding_box(transform, [left, top, right - left, bottom - top]);
+                [x, y, x + width, y + height]
+            }
+            None => edges,
         };
         let [left, top, right, bottom] = edges;
         if !edges.iter().all(|edge| edge.is_finite()) || right <= left || bottom <= top {
@@ -153,21 +167,72 @@ impl Painter<'_, '_> {
                 y: bounds.y,
                 width: bounds.width,
                 height: bounds.height,
+                shape: self.transform().and_then(|matrix| turned(matrix, area)),
                 element: Arc::clone(element),
             });
         }
     }
 
-    pub(super) fn visible_link_area(&self, mut bounds: Bounds) -> Option<Bounds> {
-        for clip in self.scopes.iter().filter_map(|scope| scope.clip.as_ref()) {
-            let clip = clip.bounds?;
-            let right = (bounds.x + bounds.width).min(clip.x + clip.width);
-            let bottom = (bounds.y + bounds.height).min(clip.y + clip.height);
-            bounds.x = bounds.x.max(clip.x);
-            bounds.y = bounds.y.max(clip.y);
-            bounds.width = right - bounds.x;
-            bounds.height = bottom - bounds.y;
-        }
-        (bounds.width > 0.0 && bounds.height > 0.0).then_some(bounds)
+    /// The product of the open transforms.
+    fn transform(&self) -> Option<Affine> {
+        self.scopes
+            .iter()
+            .filter_map(|scope| match scope.kind {
+                ScopeKind::Transform(matrix) => Some(matrix),
+                _ => None,
+            })
+            .reduce(|outer, inner| outer * inner)
     }
+
+    /// The rectangle around what is visible of `bounds` where the painter
+    /// is: inside of the open clips and transforms.
+    pub(super) fn visible_link_area(&self, mut bounds: Bounds) -> Option<Bounds> {
+        let mut scopes = self.scopes.as_slice();
+        // What transforms `bounds` up to `scopes`, from the inside out.
+        let mut transform: Option<Affine> = None;
+        loop {
+            let innermost = scopes
+                .iter()
+                .rposition(|scope| matches!(scope.kind, ScopeKind::Transform(_)));
+            let (outside, inside) = scopes.split_at(innermost.map_or(0, |index| index + 1));
+            for scope in inside {
+                let clip = match &scope.kind {
+                    ScopeKind::Clip(clip) => clip.bounds?,
+                    ScopeKind::Hidden => return None,
+                    ScopeKind::Transform(_) | ScopeKind::Opacity => continue,
+                };
+                if let Some(transform) = transform.take() {
+                    bounds = bounds.transform(transform);
+                }
+                let right = (bounds.x + bounds.width).min(clip.x + clip.width);
+                let bottom = (bounds.y + bounds.height).min(clip.y + clip.height);
+                bounds.x = bounds.x.max(clip.x);
+                bounds.y = bounds.y.max(clip.y);
+                bounds.width = right - bounds.x;
+                bounds.height = bottom - bounds.y;
+            }
+            let is_visible = bounds.width > 0.0 && bounds.height > 0.0;
+            if !is_visible {
+                return None;
+            }
+            let Some((outermost, rest)) = outside.split_last() else {
+                break;
+            };
+            if let ScopeKind::Transform(matrix) = outermost.kind {
+                transform = Some(transform.map_or(matrix, |inner| matrix * inner));
+            }
+            scopes = rest;
+        }
+        Some(transform.map_or(bounds, |transform| bounds.transform(transform)))
+    }
+}
+
+/// The matrix that puts the unit square on `bounds` after `transform`, unless
+/// the result is as upright as before.
+fn turned(transform: Affine, bounds: Bounds) -> Option<Matrix> {
+    let [a, b, c, d, ..] = transform.as_coeffs();
+    let is_upright = b == 0.0 && c == 0.0 || a == 0.0 && d == 0.0;
+    let [x, y, width, height] = [bounds.x, bounds.y, bounds.width, bounds.height].map(f64::from);
+    let matrix = transform * Affine::translate((x, y)) * Affine::scale_non_uniform(width, height);
+    (!is_upright).then(|| Matrix(matrix.as_coeffs().map(|value| value as f32)))
 }

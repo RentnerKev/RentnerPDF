@@ -18,8 +18,10 @@ mod decl;
 mod document;
 mod gradient;
 mod inline;
+mod position;
 mod suggest;
 mod theme;
+mod transform;
 mod units;
 mod utilities;
 mod values;
@@ -42,6 +44,7 @@ pub(crate) use document::{
 };
 pub(crate) use gradient::{Gradient, GradientShape, LinearDirection, RadialExtent, RadialSize};
 pub use theme::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
+pub(crate) use transform::Transform;
 pub(crate) use units::Length;
 pub(crate) use values::{CssValueSyntax, font_families, split_top_level_with};
 pub(crate) use variant::NodeContext;

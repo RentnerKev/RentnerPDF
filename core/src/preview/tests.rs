@@ -103,6 +103,50 @@ fn a_faded_box_is_one_layer_around_its_content() {
 }
 
 #[test]
+fn a_transformed_box_says_where_its_text_and_elements_are() {
+    let engine = engine(&[NOTO]);
+    let boxed = |class: &str| {
+        let json = document(&[&format!(
+            r#"{{"t":"text","text":"out"}},{{"t":"text","id":"box","className":"absolute top-[40pt] left-[50pt] h-[20pt] w-[100pt] {class}","text":"in"}}"#
+        )]);
+        let list = list(&engine, &json, &PreviewRequest::default());
+        let content = list.pages[0].content.as_ref().expect("a page");
+        let areas: Vec<_> = content
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                Op::Glyphs { area, .. } => Some(*area),
+                _ => None,
+            })
+            .collect();
+        let pushes = content.ops.iter().filter(|op| **op == Op::Push).count();
+        (pushes, areas, content.elements[0].clone())
+    };
+    let (pushes, areas, element) = boxed("");
+    assert_eq!((pushes, areas.as_slice()), (0, &[None, None][..]));
+    assert_eq!(element.rect, [50.0, 40.0, 100.0, 20.0]);
+    assert_eq!(element.shape, None);
+
+    // The rectangle around a quarter turn is the element itself.
+    let (pushes, areas, element) = boxed("rotate-90");
+    assert_eq!((pushes, areas[0]), (1, None));
+    let [left, top, .., angle] = areas[1].expect("a place");
+    assert!((left - 110.0).abs() < 5.0 && top.abs() < 1e-3 && angle == 90.0);
+    assert_eq!(element.rect, [90.0, 0.0, 20.0, 100.0]);
+    assert_eq!(element.shape, None);
+
+    // Only the middle of the page is in the turned element.
+    let (.., element) = boxed("rotate-45");
+    let [a, b, c, d, e, f] = element.shape.expect("a shape");
+    let corners = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
+        .map(|(x, y)| (a * x + c * y + e, b * x + d * y + f));
+    let left = corners.iter().map(|(x, _)| *x).fold(f32::MAX, f32::min);
+    let top = corners.iter().map(|(_, y)| *y).fold(f32::MAX, f32::min);
+    assert!((left - element.rect[0]).abs() < 1e-3, "{element:?}");
+    assert!((top - element.rect[1]).abs() < 1e-3, "{element:?}");
+}
+
+#[test]
 fn gradients_fill_the_outline_of_their_box() {
     let engine = engine(&[NOTO]);
     let json = document(&[
@@ -415,11 +459,11 @@ fn another_version_and_the_pdf_flag_return_the_pdf() {
     let json = document(&[r#"{"t":"text","text":"a"}"#]);
     let render = |request: &str| engine.render_preview(RenderInput::new(json.as_bytes()), request);
     assert!(render("").expect("a list").starts_with(b"RPDL"));
-    // Version 1 with the flag, then a later version.
-    assert_eq!(PREVIEW_VERSION, 1);
-    for request in ["AQAB", "AgA"] {
+    // Version 2 with the flag, then an earlier and a later version.
+    assert_eq!(PREVIEW_VERSION, 2);
+    for request in ["AgAB", "AQA", "AwA"] {
         assert!(render(request).expect("a PDF").starts_with(b"%PDF"));
     }
-    let error = render("AQAA").expect_err("a truncated request");
+    let error = render("AgAA").expect_err("a truncated request");
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
 }

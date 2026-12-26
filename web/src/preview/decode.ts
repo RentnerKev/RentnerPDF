@@ -110,11 +110,6 @@ function readOutline(reader: ListReader): readonly PdfOutlineItem[] {
     return roots
 }
 
-function box(reader: ListReader) {
-    const [x, y, width, height] = reader.rect()
-    return { x, y, width, height }
-}
-
 function readPage(
     hash: string,
     data: Uint8Array<ArrayBuffer>,
@@ -142,7 +137,7 @@ function readPage(
         resources: new Map(named),
         bytes: data.byteLength,
         links: reader.list((): PdfPageLink => {
-            const area = box(reader)
+            const area = reader.box()
             return reader.u8() === 0
                 ? { ...area, href: reader.text() }
                 : {
@@ -153,15 +148,17 @@ function readPage(
                   }
         }),
         elements: reader.list((): PageElement => {
-            const area = box(reader)
-            const id = reader.u8() === 1 ? { id: reader.text() } : {}
+            const area = reader.box()
+            const flags = reader.u8()
+            const id = (flags & 1) === 0 ? {} : { id: reader.text() }
+            const shape = (flags & 2) === 0 ? {} : { shape: reader.matrix() }
             const dataset = Object.fromEntries(
                 reader.list(() => [datasetName(reader.text()), reader.text()]),
             )
-            return { ...area, ...id, dataset }
+            return { ...area, ...id, ...shape, dataset }
         }),
         fields: reader.list(() => {
-            const area = box(reader)
+            const area = reader.box()
             const name = reader.text()
             const label = reader.text()
             const isText = reader.u8() === 0
@@ -174,10 +171,10 @@ function readPage(
                 readOnly: true,
             } as const
         }),
-        texts: reader.list(() => {
-            const area = box(reader)
-            return { ...area, angle: reader.f32(), text: reader.text() }
-        }),
+        texts: reader.list(() => ({
+            ...reader.turnedBox(),
+            text: reader.text(),
+        })),
     }
 }
 

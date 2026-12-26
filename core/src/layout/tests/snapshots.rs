@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use crate::display::{
-    DisplayItem, DisplayList, Fill, FillRule, Gradient, GradientKind, LinkTarget, Segment,
+    Affine, DisplayItem, DisplayList, Fill, FillRule, Gradient, GradientKind, LinkTarget, Segment,
     VectorPath,
 };
 use crate::engine::FontSet;
@@ -268,6 +268,10 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
                     let _ = writeln!(out, "  opacity {opacity:.3}");
                 }
                 DisplayItem::PopOpacity => out.push_str("  end opacity\n"),
+                DisplayItem::PushTransform(Affine([a, b, c, d, e, f])) => {
+                    let _ = writeln!(out, "  transform {a:.4} {b:.4} {c:.4} {d:.4} {e:.2} {f:.2}");
+                }
+                DisplayItem::PopTransform => out.push_str("  end transform\n"),
                 DisplayItem::PdfPage(embedded) => {
                     let _ = writeln!(
                         out,
