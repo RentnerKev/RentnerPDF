@@ -317,6 +317,10 @@ pub(crate) struct ShadowItem {
     /// Where the shadow is visible, relative to the shape (even-odd rule).
     pub(crate) area: VectorPath,
     /// Left, top, right and bottom of the area.
+    #[cfg_attr(
+        not(any(feature = "live-preview", feature = "viewer")),
+        allow(dead_code, reason = "only the preview and the viewer read them")
+    )]
     pub(crate) bounds: [f32; 4],
     pub(crate) inset: bool,
     pub(crate) fill: Fill,
