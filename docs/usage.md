@@ -931,7 +931,7 @@ const corrected = (
 ```
 
 - Without a class for them, thickness and distance come from the font. `decoration-auto` and `decoration-from-font` both stand for that. Percentages take the font size of the element.
-- As in CSS, a line belongs to the element that sets it: it goes on through everything in it in the same color and style, and `no-underline` inside of it does not remove it. With a class for its style, thickness or distance, an underline is also equally thick and straight below words of other sizes; a plain `underline` follows the font size of each word. `underline-offset-*` is inherited.
+- As in CSS, a line belongs to the element that sets it: it goes on through everything in it in the same color and style, and `no-underline` inside of it does not remove it. With a class for its style, thickness or distance, an underline is also equally thick and straight below words of other sizes and in other fonts; a plain `underline` follows the font of each word. `underline-offset-*` is inherited.
 - Lines are at least 0.25 pt thick, so that `decoration-0` is still a line; use `no-underline` for none. They are not interrupted at letters like g and y.
 
 ### Aligning items

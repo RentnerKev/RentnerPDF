@@ -2,11 +2,13 @@
 //! of their own. The places and shapes are those of Chromium. Texts are 20 pt
 //! tall, so that the font puts an underline 2 pt below the baseline.
 
-use super::paint::prepared;
+use super::paint::{prepared, prepared_with};
 use super::{lay_out, view};
 use crate::display::{
     ArtifactKind, DisplayItem, DisplayPage, FilledRect, LineCap, Mark, Segment, StrokedPath,
 };
+use crate::engine::FontSet;
+use crate::test_support::font_registry;
 
 const PAGE: &str = r#"{"v":1,"pages":[{"size":{"width":400,"height":200},"children":["#;
 
@@ -263,6 +265,45 @@ fn a_nested_line_has_its_own_style() {
     };
     let expected = baseline(&page) + 6.0 + wave.width + 0.75;
     assert!((axis - expected).abs() < 0.01, "{axis}, {expected}");
+}
+
+#[test]
+fn a_line_goes_on_through_words_in_other_fonts() {
+    let fonts = FontSet::new(
+        0,
+        0,
+        font_registry([
+            "web/src/fonts/NotoSans-Regular.ttf",
+            "fixtures/fonts/OpenSans-Variable-Subset.ttf",
+        ]),
+    );
+    let page = |font: &str| {
+        let text = format!(
+            r#"{{"t":"text","className":"text-[20pt] underline decoration-dashed","text":["Sans ",{{"t":"span","className":"{font}","text":"Sans"}}," Sans"]}}"#
+        );
+        prepared_with(&format!("{PAGE}{text}]}}]}}"), &fonts)
+            .pages
+            .remove(0)
+    };
+    let (same, other) = (page(""), page("font-['Open_Sans']"));
+    let used: Vec<_> = other.glyph_runs().map(|run| run.font.id).collect();
+    assert!(used.iter().any(|font| *font != used[0]), "two fonts");
+    let (same, other) = (strokes(&same), strokes(&other));
+    assert_eq!((same.len(), other.len()), (1, 1));
+    assert_eq!(other[0].width, same[0].width);
+}
+
+#[test]
+fn a_line_of_another_size_does_not_replace_the_one_around_it() {
+    let nested = |size: &str| {
+        let page = page(&format!(
+            r#"{{"t":"text","className":"text-[20pt] underline decoration-dashed","text":["one ",{{"t":"span","className":"{size} underline decoration-dashed","text":"two"}}," three"]}}"#
+        ));
+        strokes(&page).len()
+    };
+    // The outer line goes on below the larger word, which has its own.
+    assert_eq!(nested("text-[40pt]"), 2);
+    assert_eq!(nested(""), 1, "one line in the same place");
 }
 
 #[test]

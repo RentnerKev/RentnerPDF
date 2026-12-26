@@ -15,7 +15,7 @@ use crate::style::decl::{
     TextDecorationLine, TextDecorationStyle, TextOverflow, TextTransform,
     TextWrapStyle as SpecifiedTextWrapStyle,
 };
-use crate::style::text_decoration::{TextDecoration, TextDecorations};
+use crate::style::text_decoration::{DecorationFont, TextDecoration, TextDecorations};
 use crate::style::units::Length;
 use crate::text::{
     FontStyle, FontVariation, Hyphens, MAX_FONT_SIZE, NumericVariants, ParagraphStyle, TextAlign,
@@ -324,9 +324,20 @@ impl Inherited {
             Some(LengthOrAuto::Auto) => None,
             None => self.underline_offset,
         };
+        let font_family = style
+            .font_family
+            .clone()
+            .or_else(|| self.font_family.clone());
+        let font_weight = style.font_weight.unwrap_or(self.font_weight);
+        let font_style = style.font_style.unwrap_or(self.font_style);
+        let font_stretch = style.font_stretch.unwrap_or(self.font_stretch);
+        let font_variations = style
+            .font_variation_settings
+            .clone()
+            .or_else(|| self.font_variations.clone());
         if let Some(Some(line)) = style.text_decoration_line {
             let length = |length: Length| finite(length.resolve(font_size, font_size));
-            decorations = decorations.with(TextDecoration {
+            let mut decoration = TextDecoration {
                 line,
                 color: style
                     .text_decoration_color
@@ -341,23 +352,28 @@ impl Inherited {
                 offset: underline_offset
                     .filter(|_| line == TextDecorationLine::Underline)
                     .map(length),
-                font_size,
-            });
+                font: None,
+            };
+            if decoration.takes_font() {
+                decoration.font = Some(DecorationFont {
+                    size: font_size,
+                    families: font_family.clone(),
+                    weight: font_weight,
+                    style: text_font_style(font_style),
+                    stretch: font_stretch,
+                    variations: font_variations.clone(),
+                });
+            }
+            decorations = decorations.with(decoration);
         }
         Cow::Owned(Self {
             cached_text_style: Cell::new(None),
-            font_family: style
-                .font_family
-                .clone()
-                .or_else(|| self.font_family.clone()),
-            font_weight: style.font_weight.unwrap_or(self.font_weight),
-            font_style: style.font_style.unwrap_or(self.font_style),
+            font_family,
+            font_weight,
+            font_style,
             font_synthesis: style.font_synthesis.unwrap_or(self.font_synthesis),
-            font_stretch: style.font_stretch.unwrap_or(self.font_stretch),
-            font_variations: style
-                .font_variation_settings
-                .clone()
-                .or_else(|| self.font_variations.clone()),
+            font_stretch,
+            font_variations,
             dir: direction,
             font_size,
             line_height,
@@ -484,10 +500,7 @@ impl Inherited {
                 .map(|family| family.to_string())
                 .collect(),
             font_weight: self.font_weight,
-            font_style: match self.font_style {
-                SpecifiedFontStyle::Normal => FontStyle::Normal,
-                SpecifiedFontStyle::Italic => FontStyle::Italic,
-            },
+            font_style: text_font_style(self.font_style),
             font_synthesis: self.font_synthesis,
             font_stretch: self.font_stretch,
             font_variations: self
@@ -544,5 +557,12 @@ impl Inherited {
             decorations: self.decorations.clone(),
             truncation: self.truncation,
         }
+    }
+}
+
+fn text_font_style(style: SpecifiedFontStyle) -> FontStyle {
+    match style {
+        SpecifiedFontStyle::Normal => FontStyle::Normal,
+        SpecifiedFontStyle::Italic => FontStyle::Italic,
     }
 }

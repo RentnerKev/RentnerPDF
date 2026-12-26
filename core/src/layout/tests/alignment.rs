@@ -82,6 +82,37 @@ fn items_without_a_width_are_as_wide_as_their_content() {
 }
 
 #[test]
+fn margins_leave_less_room_for_content_that_wraps() {
+    let words = vec![view("w-[18pt] h-[10pt]", &[]); 4];
+    let item = |class: &str, own: &str| {
+        let item = view(&format!("flex flex-wrap {own}"), &words);
+        items(&page(&view(&format!("{GRID} {class}"), &[item])))
+    };
+    assert_eq!(
+        item("", "justify-self-center mx-[10pt] self-start"),
+        [[10.0, 0.0, 40.0, 20.0]]
+    );
+    assert_eq!(
+        item("justify-items-end", "ml-[5pt] mr-[10pt] self-start"),
+        [[5.0, 0.0, 45.0, 20.0]]
+    );
+    // A percentage still takes the whole column.
+    assert_eq!(
+        item("justify-items-center", "mx-[10pt] w-1/2 self-start"),
+        [[15.0, 0.0, 30.0, 40.0]]
+    );
+    // The row is as high as the wrapped content.
+    let auto = view(
+        "grid w-[100pt] grid-cols-[60pt_40pt] justify-items-center",
+        &[
+            view("flex flex-wrap mx-[10pt]", &words),
+            view("w-[10pt]", &[]),
+        ],
+    );
+    assert_eq!(items(&page(&auto))[1][3], 20.0);
+}
+
+#[test]
 fn right_to_left_grids_start_on_the_right() {
     let grid = |class: &str| {
         let item = view("w-[20pt] h-[10pt]", &[]);
@@ -101,6 +132,29 @@ fn an_item_asked_to_stretch_ignores_its_aspect_ratio() {
         &format!("{GRID} justify-items-stretch"),
         &[item],
         &[[0.0, 0.0, 60.0, 10.0]],
+    );
+    // Limits of the height do not change the width through the ratio either.
+    for (class, height) in [
+        ("h-[10pt] max-h-[20pt]", 10.0),
+        ("max-h-[20pt] self-start", 20.0),
+        ("max-h-[20pt] self-stretch", 20.0),
+        ("h-[10pt] min-h-[80pt]", 80.0),
+    ] {
+        assert_items(
+            GRID,
+            &[&format!("aspect-square justify-self-stretch {class}")],
+            &[[0.0, 0.0, 60.0, height]],
+        );
+    }
+    assert_items(
+        GRID,
+        &["aspect-square justify-self-stretch h-[10pt] max-h-[20pt] max-w-[30pt]"],
+        &[[0.0, 0.0, 30.0, 10.0]],
+    );
+    assert_items(
+        GRID,
+        &["aspect-square max-h-[20pt]"],
+        &[[0.0, 0.0, 20.0, 20.0]],
     );
     assert_items(
         &format!("{GRID} justify-items-center"),

@@ -213,6 +213,17 @@ impl BoxStyle {
         is_asked_for && self.fills_columns(parent)
     }
 
+    /// The width of an item that fills columns with room for `width`. Limits
+    /// of the height count through the aspect ratio, unless a class asks to
+    /// fill the columns.
+    pub fn width_in_columns(&self, parent: &Self, width: f32, area: Size<Option<f32>>) -> f32 {
+        if self.is_stretched_across(parent) {
+            width
+        } else {
+            self.transfer_height_limits(width, area)
+        }
+    }
+
     /// Whether an item of the grid `parent` is as wide as its content,
     /// instead of filling its columns or having a length.
     pub fn fits_content_across(&self, parent: &Self) -> bool {

@@ -37,6 +37,42 @@ pub(super) struct DecorationLine {
     pub(super) plain: bool,
 }
 
+/// What a font says about lines at a text of a size: the top above the
+/// baseline and the thickness, in points.
+#[derive(Clone, Copy)]
+struct LineMetrics {
+    underline: (f32, f32),
+    strikeout: (f32, f32),
+    ascent: f32,
+}
+
+impl LineMetrics {
+    fn new(fonts: &FontRegistry, chain: &FontChain, size: f32) -> Self {
+        let face = chain.primary().and_then(|primary| fonts.face(primary.id));
+        let scale = |(top, thickness): (f32, f32)| (top * size, thickness * size);
+        Self {
+            underline: scale(
+                face.and_then(|face| face.underline)
+                    .unwrap_or(FALLBACK_UNDERLINE),
+            ),
+            strikeout: scale(
+                face.and_then(|face| face.strikeout)
+                    .unwrap_or(FALLBACK_STRIKEOUT),
+            ),
+            ascent: face.map_or(0.8, |face| face.ascent) * size,
+        }
+    }
+
+    /// The top and thickness of a line.
+    fn line(&self, line: TextDecorationLine) -> (f32, f32) {
+        match line {
+            TextDecorationLine::Underline => self.underline,
+            TextDecorationLine::Overline => (self.ascent, self.underline.1),
+            TextDecorationLine::LineThrough => self.strikeout,
+        }
+    }
+}
+
 /// The decoration lines of a text in paint order, placed with the metrics
 /// of the paragraph's primary font, as browsers do; `None` without any.
 pub(super) fn decoration_lines(
@@ -49,33 +85,25 @@ pub(super) fn decoration_lines(
     if decorations.is_empty() || style.font_size.is_nan() || style.font_size <= 0.0 {
         return None;
     }
-    let face = chain.primary().and_then(|primary| fonts.face(primary.id));
-    let size = style.font_size;
-    let underline = face
-        .and_then(|face| face.underline)
-        .unwrap_or(FALLBACK_UNDERLINE);
-    let strikeout = face
-        .and_then(|face| face.strikeout)
-        .unwrap_or(FALLBACK_STRIKEOUT);
-    let ascent = face.map_or(0.8, |face| face.ascent);
+    let own = LineMetrics::new(fonts, chain, style.font_size);
     let line = |decoration: &TextDecoration| {
-        let (top, thickness) = match decoration.line {
-            TextDecorationLine::Underline => underline,
-            TextDecorationLine::Overline => (ascent, underline.1),
-            TextDecorationLine::LineThrough => strikeout,
-        };
         let plain = decoration.is_plain();
         // The element that asks for a line decides about its thickness and
         // the place of an underline, as in browsers. A plain line follows
         // each word.
-        let basis = if plain { size } else { decoration.font_size };
+        let asking = decoration.font.as_ref().map_or(own, |font| {
+            LineMetrics::new(fonts, &fonts.font_chain(&font.text_style()), font.size)
+        });
         let place = if decoration.line == TextDecorationLine::Underline {
-            basis
+            asking
         } else {
-            size
+            own
         };
-        let (font_offset, font_thickness) = (-top * place, thickness * place);
-        let thickness = decoration.thickness.unwrap_or(thickness * basis);
+        let (top, font_thickness) = place.line(decoration.line);
+        let font_offset = -top;
+        let thickness = decoration
+            .thickness
+            .unwrap_or_else(|| asking.line(decoration.line).1);
         let offset = match decoration.line {
             _ if plain => font_offset,
             // A thick line keeps away from the text.
