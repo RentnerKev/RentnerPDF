@@ -57,7 +57,7 @@ use super::fields::Facts;
 use super::geometry::Layout;
 use super::image::ImageLeaf;
 use super::paginate::{Fragment, FragmentKind, Pagination};
-use super::placements::painted_children;
+use super::placements::{hoisted_children, painted_children};
 use super::regions::{PreparedRegion, RegionCache};
 use super::structure::Tagging;
 use super::text::TextLeaf;
@@ -128,6 +128,7 @@ pub(super) fn paint_subtree(
         scopes: Vec::new(),
         outlines: Vec::new(),
         slices: None,
+        column_parts: None,
     };
     painter.subtree(id, x, y);
     painter.draw_outlines(0);
@@ -219,6 +220,7 @@ pub(super) fn paint(
             scopes: Vec::new(),
             outlines: Vec::new(),
             slices: Some(&mut slices),
+            column_parts: None,
         };
         let faded = template.opacity < 1.0;
         if faded {
@@ -388,8 +390,10 @@ struct Painter<'t, 'f> {
     scopes: Vec<Scope>,
     /// Outlines still to be drawn, in the order of their boxes.
     outlines: Vec<PendingOutline>,
-    /// `None` for headers and footers, whose boxes are never split.
+    /// `None` for headers and footers, whose boxes are never split by pages.
     slices: Option<&'t mut Slices<'f>>,
+    /// The split boxes of the box with columns that is painted whole.
+    column_parts: Option<gradient::Parts>,
 }
 
 impl Painter<'_, '_> {
@@ -521,11 +525,17 @@ impl Painter<'_, '_> {
         }
         if let Some(gradient) = gradient {
             // The whole box, of which this fragment shows a slice.
-            let (offset, whole) = self
-                .slices
-                .as_deref_mut()
-                .filter(|_| !(first && last))
-                .and_then(|slices| slices.slice(self.tree, id, self.page))
+            let parts = if first && last {
+                None
+            } else if self.column_parts.is_some() {
+                self.column_parts.as_ref()
+            } else {
+                self.slices
+                    .as_deref_mut()
+                    .map(|slices| slices.parts(self.tree))
+            };
+            let (offset, whole) = parts
+                .and_then(|parts| parts.slice(id, self.page, bounds))
                 .unwrap_or((0.0, height));
             let border_box = Bounds {
                 y: y - offset,
@@ -631,6 +641,21 @@ impl Painter<'_, '_> {
         }
     }
 
+    /// The columns of box `id` painted whole at `x`, `y`; `false` without any.
+    fn columns(&mut self, id: BoxId, x: f32, y: f32) -> bool {
+        let Some(fragments) = self.tree.whole_columns(id, self.page, x, y) else {
+            return false;
+        };
+        let mut parts = gradient::Parts::default();
+        parts.add(self.tree, self.page, &fragments);
+        let outer = self.column_parts.replace(parts);
+        for fragment in &fragments {
+            self.fragment(fragment);
+        }
+        self.column_parts = outer;
+        true
+    }
+
     /// A whole box with its in-flow and positioned descendants; `x` and `y`
     /// are its border-box origin, including its own relative offset.
     fn subtree(&mut self, id: BoxId, x: f32, y: f32) {
@@ -692,6 +717,16 @@ impl Painter<'_, '_> {
             }
         }
         let own_scopes = self.scopes.len();
+        if self.columns(id, x, y) {
+            self.pop_scopes(own_scopes);
+            hoisted_children(self.tree, id, x, y, |child, child_x, child_y| {
+                self.draw_outlines(outlines);
+                self.draw_outline_of_clip(id);
+                self.subtree(child, child_x, child_y);
+            });
+            self.pop_scopes(outer_scopes);
+            return;
+        }
         let mut row_group = None;
         painted_children(self.tree, id, x, y, |child, child_x, child_y| {
             let row = self.row_group(id, child);

@@ -73,6 +73,8 @@ pub(super) struct Inherited {
     /// How the text in this box is cut. Not inherited: only text directly
     /// in the box takes it ([`Inherited::text_child`]).
     pub(super) truncation: Truncation,
+    /// Whether the node has columns or is in one.
+    pub(super) columns: ColumnRole,
     /// `lang` of the nearest node that sets one, or the document's; only
     /// checked against `hyphens: auto` here (layout passes it on itself).
     pub(super) lang: Option<Arc<str>>,
@@ -83,6 +85,35 @@ pub(super) enum InheritedLineHeight {
     Normal,
     Multiplier(f32),
     Points(f32),
+}
+
+/// What a node has to do with the columns of a box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ColumnRole {
+    /// Neither has columns nor is in one.
+    Outside,
+    /// The content of the node flows in columns.
+    Container,
+    /// In a column of a box around the node, where a node has none of its own.
+    Inside,
+}
+
+impl ColumnRole {
+    /// The role of a child whose content never flows in columns.
+    pub(super) fn child(self) -> Self {
+        match self {
+            Self::Outside => Self::Outside,
+            Self::Container | Self::Inside => Self::Inside,
+        }
+    }
+
+    /// The role of a child with the computed style `style`.
+    fn styled_child(self, style: &ComputedStyle) -> Self {
+        match self.child() {
+            Self::Outside if style.block_columns().is_some() => Self::Container,
+            role => role,
+        }
+    }
 }
 
 /// A node's direction from its own or an ancestor's `dir`.
@@ -140,9 +171,28 @@ fn own_truncation(style: &ComputedStyle) -> Option<Truncation> {
 }
 
 impl Inherited {
-    /// The child's inherited values after applying its computed style.
+    /// The inherited values of a child whose content never flows in columns
+    /// after applying its computed style.
     pub(super) fn child(&self, style: &ComputedStyle) -> Cow<'_, Self> {
-        self.child_with(style, None, None, None)
+        self.table_child(style, None, None)
+    }
+
+    /// [`child`](Self::child) for a table.
+    pub(super) fn table_child(
+        &self,
+        style: &ComputedStyle,
+        direction: Option<NodeDirection>,
+        lang: Option<&str>,
+    ) -> Cow<'_, Self> {
+        self.compute_child(
+            style,
+            direction,
+            lang,
+            None,
+            style.position == Some(Position::Absolute),
+            own_truncation(style).unwrap_or_default(),
+            self.columns.child(),
+        )
     }
 
     pub(super) fn child_with(
@@ -159,6 +209,7 @@ impl Inherited {
             column_align,
             style.position == Some(Position::Absolute),
             own_truncation(style).unwrap_or_default(),
+            self.columns.styled_child(style),
         )
     }
 
@@ -177,15 +228,25 @@ impl Inherited {
             None,
             style.position == Some(Position::Absolute),
             own_truncation(style).unwrap_or(self.truncation),
+            self.columns.styled_child(style),
         )
     }
 
     pub(super) fn span(&self, style: &ComputedStyle, lang: Option<&str>) -> Cow<'_, Self> {
         // The paragraph around the span decides where its lines end.
         let truncation = Truncation::default();
-        self.compute_child(style, Some(self.dir), lang, None, false, truncation)
+        self.compute_child(
+            style,
+            Some(self.dir),
+            lang,
+            None,
+            false,
+            truncation,
+            self.columns,
+        )
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn compute_child(
         &self,
         style: &ComputedStyle,
@@ -194,6 +255,7 @@ impl Inherited {
         column_align: Option<SpecifiedTextAlign>,
         reset_decorations: bool,
         truncation: Truncation,
+        columns: ColumnRole,
     ) -> Cow<'_, Self> {
         let direction = direction.unwrap_or(NodeDirection {
             auto: false,
@@ -206,6 +268,7 @@ impl Inherited {
             && new_lang.is_none()
             && text_align == self.text_align
             && truncation == self.truncation
+            && columns == self.columns
         {
             return Cow::Borrowed(self);
         }
@@ -288,6 +351,7 @@ impl Inherited {
             numeric: style.numeric.unwrap_or(self.numeric),
             decorations,
             truncation,
+            columns,
             lang: new_lang.map_or_else(|| self.lang.clone(), |lang| Some(Arc::from(lang))),
         })
     }

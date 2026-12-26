@@ -327,6 +327,14 @@ pub(crate) enum TextOverflow {
     Ellipsis,
 }
 
+/// `columns`: how many columns the content of a box flows in at most, and
+/// how wide they are at least; neither for `auto`.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct Columns {
+    pub(crate) count: Option<u16>,
+    pub(crate) width: Option<Length>,
+}
+
 /// `break-before` / `break-after` (CSS Fragmentation 3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BreakBetween {
@@ -498,6 +506,7 @@ pub(crate) enum Decl {
     TextOverflow(TextOverflow),
     /// `line-clamp`: the lines a text keeps; `None` for `none`.
     LineClamp(Option<u16>),
+    Columns(Columns),
     BreakBefore(BreakBetween),
     BreakAfter(BreakBetween),
     BreakInside(BreakInside),
@@ -531,11 +540,7 @@ impl Decl {
                 | VerticalAlign::TextBottom
                 | VerticalAlign::Sub
                 | VerticalAlign::Super,
-            )
-            // No multi-column layout.
-            | Self::BreakBefore(BreakBetween::Column)
-            | Self::BreakAfter(BreakBetween::Column)
-            | Self::BreakInside(BreakInside::AvoidColumn) => false,
+            ) => false,
             _ => true,
         }
     }

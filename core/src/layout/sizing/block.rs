@@ -3,6 +3,7 @@
 
 use super::frame::Frame;
 use super::*;
+use crate::layout::columns::UsedColumns;
 use crate::layout::geometry::Margins;
 
 impl BoxTree {
@@ -15,6 +16,7 @@ impl BoxTree {
         let children = self.node(id).children.clone();
         let inner = frame.inner();
         let inset = frame.inset;
+        let gap = |width: Option<f32>| frame.style.gap.width.resolve(width).unwrap_or(0.0).max(0.0);
         let width = match frame.known.width {
             Some(width) => width,
             None => {
@@ -35,7 +37,10 @@ impl BoxTree {
                                 + margin.horizontal_axis_sum(),
                         );
                     }
-                    widest
+                    match frame.style.columns {
+                        Some(columns) => columns.intrinsic(widest, width, gap(inner.width)),
+                        None => widest,
+                    }
                 };
                 let natural = match mode {
                     AvailableSpace::Definite(available) => {
@@ -52,7 +57,21 @@ impl BoxTree {
             return LayoutOutput::from_outer_size(Size { width, height: 0.0 });
         }
 
-        let content_width = width - inset.horizontal_axis_sum();
+        let mut content_width = width - inset.horizontal_axis_sum();
+        // Columns are filled and balanced with content that is laid out.
+        let mut columns = None;
+        if let Some(style) = frame.style.columns {
+            let rtl = frame.style.direction == Direction::Rtl;
+            let used = style.used(content_width.max(0.0), gap(Some(content_width)), rtl);
+            columns = Some(used).filter(|used| used.count > 1);
+            content_width = columns.map_or(content_width, |used| used.width);
+        }
+        let run_mode = if columns.is_some() {
+            RunMode::PerformLayout
+        } else {
+            input.run_mode
+        };
+        let place = run_mode == RunMode::PerformLayout;
         let parent = Size {
             width: Some(content_width),
             height: inner.height,
@@ -76,14 +95,18 @@ impl BoxTree {
                 continue;
             }
             if item.is_out_of_flow() {
-                if input.place() {
+                if place {
                     // Right to left, the static position is at the right
                     // content edge (CSS 2.1 §10.3.7).
                     let end = frame.style.direction == Direction::Rtl;
                     candidates.push(Candidate {
                         id: child,
                         origin: Point {
-                            x: if end { width - inset.right } else { inset.left },
+                            x: match (end, columns.is_some()) {
+                                (false, _) => inset.left,
+                                (true, false) => width - inset.right,
+                                (true, true) => inset.left + content_width,
+                            },
                             y: y + previous.value(),
                         },
                         end,
@@ -98,7 +121,7 @@ impl BoxTree {
             let margin = style.margin.resolve(parent.width);
             let available_width = content_width - margin.horizontal_axis_sum();
             let mut query = LayoutInput::new(parent);
-            query.run_mode = input.run_mode;
+            query.run_mode = run_mode;
             query.collapse = true;
             query.available_space.width = AvailableSpace::Definite(available_width);
             if block_fill {
@@ -121,7 +144,7 @@ impl BoxTree {
                 previous = end;
                 y = position_y + child_layout.size.height;
             }
-            if input.place() {
+            if place {
                 let free = available_width - child_layout.size.width;
                 let left_auto = style.margin.left.is_auto();
                 let right_auto = style.margin.right.is_auto();
@@ -164,13 +187,63 @@ impl BoxTree {
         if !collapse_bottom && !through {
             y += previous.value();
         }
+        if frame.style.columns.is_some() {
+            if let Some(columns) = &mut columns {
+                let total = y - inset.top;
+                let last = self.balance_columns(id, columns, inset.top, total);
+                // The margin of the last child makes the box taller only
+                // where it would not end up in the next column.
+                let end = (last + previous.value()).min(total / f32::from(columns.count));
+                y = inset.top + columns.height.max(end);
+                for candidate in &mut candidates {
+                    let origin = columns.position(candidate.origin.y - inset.top);
+                    candidate.origin.x += origin.x;
+                    candidate.origin.y = inset.top + origin.y;
+                }
+            }
+            self.node_mut(id).set_columns(columns);
+        }
         let height = frame.outer_height(y + inset.bottom);
         LayoutOutput {
             size: Size { width, height },
             before,
             after,
             through,
-            oof_candidates: candidates,
+            oof_candidates: if input.place() {
+                candidates
+            } else {
+                Vec::new()
+            },
         }
+    }
+
+    /// Sets the height of the `columns` of box `id`, whose children are laid
+    /// out below `head`, `total` points tall together; returns how far the
+    /// content reaches in the last one.
+    fn balance_columns(
+        &mut self,
+        id: BoxId,
+        columns: &mut UsedColumns,
+        head: f32,
+        total: f32,
+    ) -> f32 {
+        let content = id.index() + 1..self.subtree_end(id);
+        self.node_mut(id).set_columns(Some(*columns));
+        self.set_text_widths(content.clone());
+        self.compute_flows_in(content);
+        let (height, last) = self.balanced_height(id, *columns, head, total);
+        columns.height = height;
+        last
+    }
+
+    /// The index after the last box inside of box `id`.
+    fn subtree_end(&self, id: BoxId) -> usize {
+        let first = id.index() + 1;
+        let inside = self.nodes.get(first..).unwrap_or(&[]);
+        first
+            + inside
+                .iter()
+                .position(|node| node.parent.is_none_or(|parent| parent < id))
+                .unwrap_or(inside.len())
     }
 }

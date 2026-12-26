@@ -51,6 +51,7 @@ test.describe('the pages of the exported PDF', () => {
         'gradients',
         'transforms',
         'shadows',
+        'columns',
         'emoji',
         'letterhead',
         'fields',

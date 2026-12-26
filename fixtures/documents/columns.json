@@ -1,0 +1,747 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Columns",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": {
+                "width": 420,
+                "height": 298
+            },
+            "className": "p-[10mm] text-[8pt]",
+            "footer": {
+                "t": "view",
+                "className": "columns-3 border-t border-gray-400 pt-1 text-[6pt] text-gray-600",
+                "children": [
+                    {
+                        "t": "text",
+                        "text": "Example Ltd\n1 Sample Street"
+                    },
+                    {
+                        "t": "text",
+                        "text": "info@example.com\nexample.com",
+                        "className": "break-before-column"
+                    },
+                    {
+                        "t": "text",
+                        "text": "Example Bank\nAccount 000000",
+                        "className": "break-before-column"
+                    }
+                ]
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Terms and conditions",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2 columns-2 gap-[6mm]",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "mb-2",
+                            "role": "section",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "1. Scope",
+                                    "className": "font-bold keep-with-next",
+                                    "role": "h2"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "These terms apply to every order of the customer. Other terms do not become part of the contract, even if the supplier does not object to them.",
+                                    "className": "mt-1 text-justify hyphens-auto"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Agreements for a single order take precedence over these terms. They have to be made in writing.",
+                                    "className": "mt-1 text-justify hyphens-auto"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "mb-2",
+                            "role": "section",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "2. Prices and payment",
+                                    "className": "font-bold keep-with-next",
+                                    "role": "h2"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Prices are net prices in euros, to which the value added tax of the day of delivery is added. Invoices are due within fourteen days without a discount.",
+                                    "className": "mt-1 text-justify hyphens-auto"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "The customer can only offset claims that are undisputed or have been established by a court.",
+                                    "className": "mt-1 text-justify hyphens-auto"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "mb-2",
+                            "role": "section",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "3. Delivery",
+                                    "className": "font-bold keep-with-next",
+                                    "role": "h2"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Delivery dates are binding only if the supplier has confirmed them in writing. Partial deliveries are possible as long as the customer can use them on their own.",
+                                    "className": "mt-1 text-justify hyphens-auto"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "If a delivery is late for reasons that the supplier is not responsible for, the date moves by the length of the delay.",
+                                    "className": "mt-1 text-justify hyphens-auto"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "mb-2",
+                            "role": "section",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "4. Retention of title",
+                                    "className": "font-bold keep-with-next",
+                                    "role": "h2"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Goods stay the property of the supplier until they are paid for in full. Until then, the customer has to store them carefully and insure them against fire, water and theft.",
+                                    "className": "mt-1 text-justify hyphens-auto"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "mb-2",
+                            "role": "section",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "5. Defects",
+                                    "className": "font-bold keep-with-next",
+                                    "role": "h2"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "The customer checks the goods on arrival and reports visible defects within seven days. The supplier can choose between a repair and a replacement.",
+                                    "className": "mt-1 text-justify hyphens-auto"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Claims for defects expire twelve months after the delivery, unless the law asks for a longer period.",
+                                    "className": "mt-1 text-justify hyphens-auto"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "mb-2",
+                            "role": "section",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "6. Liability",
+                                    "className": "font-bold keep-with-next",
+                                    "role": "h2"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "The supplier is liable without a limit for intent and gross negligence and for injuries to life, body or health. In all other cases, liability is limited to the damage that is typical for the contract.",
+                                    "className": "mt-1 text-justify hyphens-auto"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "mb-2",
+                            "role": "section",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "7. Final provisions",
+                                    "className": "font-bold keep-with-next",
+                                    "role": "h2"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "If a part of these terms is not valid, the other parts stay in force. The place of jurisdiction is the seat of the supplier.",
+                                    "className": "mt-1 text-justify hyphens-auto"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Below the balanced columns, the page is as wide as before.",
+                    "className": "mt-2 border-t border-gray-400 pt-1"
+                }
+            ]
+        },
+        {
+            "size": "A5",
+            "className": "p-[10mm] text-[8pt]",
+            "footer": {
+                "t": "view",
+                "className": "columns-3 border-t border-gray-400 pt-1 text-[6pt] text-gray-600",
+                "children": [
+                    {
+                        "t": "text",
+                        "text": "Example Ltd\n1 Sample Street"
+                    },
+                    {
+                        "t": "text",
+                        "text": "info@example.com\nexample.com",
+                        "className": "break-before-column"
+                    },
+                    {
+                        "t": "text",
+                        "text": "Example Bank\nAccount 000000",
+                        "className": "break-before-column"
+                    }
+                ]
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Newsletter",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2 columns-[34mm] gap-[5mm]",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "A shorter way",
+                            "className": "font-bold keep-with-next",
+                            "role": "h2"
+                        },
+                        {
+                            "t": "text",
+                            "text": "The new warehouse opened its doors this spring. Every parcel now passes three stations instead of seven, and most orders leave the building on the day they come in.",
+                            "className": "mt-1"
+                        },
+                        {
+                            "t": "view",
+                            "className": "my-2 rounded-lg border-2 border-teal-700 bg-linear-to-b from-teal-50 to-teal-200 p-2",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "In numbers",
+                                    "className": "font-bold keep-with-next"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "The new warehouse opened its doors this spring. Every parcel now passes three stations instead of seven, and most orders leave the building on the day they come in. The new warehouse opened its doors this spring. Every parcel now passes three stations instead of seven, and most orders leave the building on the day they come in."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "image",
+                            "alt": "A picture between two paragraphs",
+                            "className": "mb-2 w-full rounded-md",
+                            "asset": 0
+                        },
+                        {
+                            "t": "text",
+                            "text": [
+                                "The new warehouse opened its doors this spring. Every parcel now passes three stations instead of seven, and most orders leave the building on the day they come in. ",
+                                {
+                                    "t": "span",
+                                    "text": "More about the way of a parcel through the new building",
+                                    "className": "text-sky-700 underline",
+                                    "href": "https://example.com/warehouse"
+                                },
+                                "."
+                            ],
+                            "className": "orphans-3 widows-3"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 columns-3 gap-[5mm]",
+                    "children": [
+                        {
+                            "t": "table",
+                            "columns": [
+                                {
+                                    "width": "1fr"
+                                },
+                                {
+                                    "width": "auto",
+                                    "align": "right"
+                                }
+                            ],
+                            "cellClassName": "px-1",
+                            "children": [
+                                {
+                                    "t": "row",
+                                    "header": true,
+                                    "className": "bg-gray-200 font-bold",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Part"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Stock"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Bolts"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1200"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Nuts"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "950"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Washers"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "4100"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Screws"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "880"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Hinges"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "64"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Brackets"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "310"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Anchors"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "725"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Rivets"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "2300"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Clamps"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "415"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Dowels"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "5600"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Springs"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "98"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Hooks"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "1340"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Chains"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "27"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-b border-gray-300",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Rollers"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "180"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 grid grid-cols-2 gap-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "The new warehouse opened its doors this spring. Every parcel now passes three stations instead of seven, and most orders leave the building on the day they come in.",
+                            "className": "columns-2 border border-gray-400 p-1.5"
+                        },
+                        {
+                            "t": "view",
+                            "className": "columns-2 border border-gray-400 p-1.5",
+                            "dir": "rtl",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "שלום עולם, זהו משפט ארוך מספיק כדי להישבר לכמה שורות בתוך העמודות הצרות האלה, מימין לשמאל.",
+                                    "lang": "he"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "שלום עולם, זהו משפט ארוך מספיק כדי להישבר לכמה שורות בתוך העמודות הצרות האלה, מימין לשמאל.",
+                                    "className": "mt-1 font-bold",
+                                    "lang": "he"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "25mm"
+                        },
+                        {
+                            "width": "1fr"
+                        }
+                    ],
+                    "className": "mt-3",
+                    "children": [
+                        {
+                            "t": "row",
+                            "className": "border border-gray-400",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5 align-middle font-bold",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "In a cell"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "columns-3 p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "One, then a break."
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Two.",
+                                            "className": "break-before-column"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Three, with more text than the others.",
+                                            "className": "break-before-column"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "tagged": true
+}

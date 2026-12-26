@@ -291,13 +291,14 @@ struct PreparedBox {
 
 /// The inputs of [`convert`](super::box_style::convert) besides page roots'
 /// sizes: the computed style ID, the font size that em resolves against, the
-/// role, and the direction.
+/// role, the direction, and whether the box may have columns.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct StyleKey {
     computed: ComputedId,
     font_size: u32,
     role: u8,
     direction: Direction,
+    may_have_columns: bool,
 }
 
 /// A text leaf waiting for its text to be shaped.

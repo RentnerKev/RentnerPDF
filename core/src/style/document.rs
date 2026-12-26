@@ -12,11 +12,13 @@ mod inherited;
 mod pools;
 mod table;
 
+use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
 use std::sync::Arc;
 
+pub(crate) use inherited::ColumnRole;
 use inherited::{
     DEFAULT_ORPHANS, DEFAULT_WIDOWS, Inherited, InheritedLineHeight, NodeDirection,
     ROOT_LINE_HEIGHT, auto_direction, table_auto_direction,
@@ -185,6 +187,7 @@ pub(crate) fn style_document(
         numeric: NumericVariants::default(),
         decorations: TextDecorations::default(),
         truncation: Truncation::default(),
+        columns: ColumnRole::Outside,
         lang: document.meta.lang.as_deref().map(Arc::from),
     };
     // The document's `dir` is the direction of every page.
@@ -208,7 +211,7 @@ pub(crate) fn style_document(
             path,
         )?;
         let computed = styler.styles.pools.computed(style);
-        let inherited = root.child(computed);
+        let inherited = root.child_with(computed, None, None, None);
         let (width, _) = page.dimensions();
         // Percentages refer to the page width, `em` to the page's font size.
         let side = |length: Option<Length>| {
@@ -234,6 +237,11 @@ pub(crate) fn style_document(
         let mut nodes = Vec::new();
         styler.children(&page.children, path, &inherited, &mut nodes)?;
         let mut regions = Vec::new();
+        // Headers and footers are not in the columns of the page.
+        let mut around_regions = Cow::Borrowed(inherited.as_ref());
+        if inherited.columns != ColumnRole::Outside {
+            around_regions.to_mut().columns = ColumnRole::Outside;
+        }
         for (slot, node) in page.regions() {
             let mut region_nodes = Vec::new();
             let context = NodeContext::new(0, 1, inherited.layout_direction());
@@ -241,11 +249,11 @@ pub(crate) fn style_document(
                 node,
                 &slot.display_path(index),
                 &context,
-                &inherited,
+                &around_regions,
                 &mut region_nodes,
             )?;
             regions.push(RegionStyle {
-                root: styler.styles.node(&inherited, UNSTYLED, false)?,
+                root: styler.styles.node(&around_regions, UNSTYLED, false)?,
                 nodes: region_nodes,
             });
         }
@@ -409,14 +417,13 @@ impl Styler<'_> {
                     path,
                 )?;
                 // Cells inherit the table's direction, not `auto` itself.
-                let inherited = parent.child_with(
+                let inherited = parent.table_child(
                     self.styles.pools.computed(style),
                     Some(NodeDirection {
                         auto: false,
                         ..direction
                     }),
                     table.lang.as_deref(),
-                    None,
                 );
                 let index = nodes.len();
                 nodes.push(self.styles.node(&inherited, style, false)?);
@@ -491,7 +498,21 @@ impl Styler<'_> {
     ) -> Result<ComputedId, Error> {
         let id = self.computed_style(class_name, style, context, path)?;
         self.check_text_size(parent, id, path)?;
+        if parent.columns != ColumnRole::Outside {
+            self.check_columns(id, path)?;
+        }
         Ok(id)
+    }
+
+    /// `UNSUPPORTED_CLASS` for columns of a node that is in a column.
+    fn check_columns(&mut self, style: ComputedId, path: &dyn Display) -> Result<(), Error> {
+        let computed = self.styles.pools.computed(style);
+        if computed.block_columns().is_none() {
+            return Ok(());
+        }
+        let message = "columns inside of columns are not supported; the content of this box stays in the column around it";
+        let warning = Warning::new(WarningCode::UnsupportedClass, message);
+        self.report(warning, "columns", path)
     }
 
     /// The computed style of one node from its class list and typed style.

@@ -29,6 +29,9 @@
 //!    page counts are the document's and the template's; the first and
 //!    last marker values of every page are those of the content that
 //!    starts on it, and a page without one carries the last value before.
+//!
+//! In columns, 1 to 6 hold as well; `avoid` breaks, widows, orphans and tables
+//! are only checked between pages.
 
 use std::collections::{HashMap, HashSet};
 
@@ -373,6 +376,10 @@ fn widows_and_orphans(laid: &Laid) -> Check {
             if before.len() >= orphans && after.len() >= widows {
                 continue;
             }
+            if before_page == after_page {
+                // The next column.
+                continue;
+            }
             let explained = laid.pagination.diagnostics.iter().any(|diagnostic| {
                 diagnostic.node == id
                     && (diagnostic.page == *before_page || diagnostic.page == *after_page)
@@ -453,6 +460,7 @@ fn breaks(laid: &Laid, units: &[Unit<'_>], inside_atomic: &HashSet<BoxId>) -> Ch
                 ),
                 Break::Avoid => ensure!(
                     previous_last.page == next_first.page
+                        || in_columns(laid, id)
                         || previous_first.order == 0
                         || previous_first.page != previous_last.page,
                     "{} keeps with {} but they are on pages {} and {}",
@@ -461,11 +469,24 @@ fn breaks(laid: &Laid, units: &[Unit<'_>], inside_atomic: &HashSet<BoxId>) -> Ch
                     previous_last.page,
                     next_first.page
                 ),
-                Break::Auto => {}
+                Break::Auto | Break::Column => {}
             }
         }
     }
     Ok(())
+}
+
+/// Whether box `id` has columns or is in one.
+fn in_columns(laid: &Laid, id: BoxId) -> bool {
+    let mut current = Some(id);
+    while let Some(id) = current {
+        let node = laid.tree.node(id);
+        if node.columns().is_some() {
+            return true;
+        }
+        current = node.parent;
+    }
+    false
 }
 
 /// Whether a forced break separates two boxes inside `id`; forced breaks
@@ -532,6 +553,10 @@ fn tables(laid: &Laid, inside_atomic: &HashSet<BoxId>) -> Check {
             continue;
         };
         if inside_atomic.contains(&id) || node.is_hidden() || flow.body.is_empty() {
+            continue;
+        }
+        if in_columns(laid, id) {
+            // Header and footer rows repeat in every column.
             continue;
         }
         table_rows(laid, table, flow, id)?;
@@ -664,7 +689,7 @@ fn table_rows(laid: &Laid, table: &TableBox, flow: &TableFlow, id: BoxId) -> Che
                 "{path}: row blocks {index} and {} keep together but are on pages {before_page} and {after_page}",
                 index + 1
             ),
-            Break::Auto => {}
+            Break::Auto | Break::Column => {}
         }
     }
     totals(laid, table, &body_pages, &path)

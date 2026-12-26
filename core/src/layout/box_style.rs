@@ -1,5 +1,6 @@
 //! Layout properties shared by boxes with the same computed style, role and font size.
 
+use super::columns::ColumnStyle;
 use super::geometry::{Rect, Size};
 use crate::style::{
     Align, AspectRatio, BorderStyle, ComputedStyle, Direction, Display as CssDisplay, Distribute,
@@ -27,6 +28,8 @@ pub(super) struct StyleInput<'a> {
     pub font_size: f32,
     pub role: NodeRole,
     pub direction: Direction,
+    /// Whether the content of the box may flow in columns.
+    pub may_have_columns: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -136,6 +139,8 @@ pub(super) struct BoxStyle {
     /// Whether the box is a row or a cell of a table.
     pub is_table_part: bool,
     pub gap: Size<Dimension>,
+    /// The columns of a block container; `None` for all other boxes.
+    pub columns: Option<ColumnStyle>,
     pub flex_direction: FlexDirection,
     pub flex_wrap: FlexWrap,
     pub flex_grow: f32,
@@ -340,6 +345,7 @@ pub(super) fn convert(input: &StyleInput<'_>) -> BoxStyle {
             width: style.column_gap.map_or(Dimension::ZERO, length),
             height: style.row_gap.map_or(Dimension::ZERO, length),
         },
+        columns: None,
         flex_direction: style.flex_direction.unwrap_or(FlexDirection::Row),
         flex_wrap: style.flex_wrap.unwrap_or(FlexWrap::NoWrap),
         flex_grow: style.flex_grow.unwrap_or(0.0).max(0.0),
@@ -360,6 +366,21 @@ pub(super) fn convert(input: &StyleInput<'_>) -> BoxStyle {
             style.grid_row_end.unwrap_or(GridLine::Auto),
         ],
     };
+    if input.may_have_columns
+        && matches!(out.display, Display::Block | Display::FlowRoot)
+        && let Some(columns) = style.block_columns()
+    {
+        out.columns = Some(ColumnStyle {
+            count: columns.count,
+            width: columns.width.and_then(|width| length(width).resolve(None)),
+        });
+        // Margins of the content stay inside.
+        out.display = Display::FlowRoot;
+        if style.column_gap.is_none() {
+            // `normal` is 1em between columns.
+            out.gap.width = Dimension::points(input.font_size);
+        }
+    }
     if input.role == NodeRole::Image && style.max_width.is_none() {
         out.max_size.width = Dimension::Length {
             points: 0.0,

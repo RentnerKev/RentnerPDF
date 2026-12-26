@@ -52,7 +52,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     unsupported("float-", "floats are not supported; use flex"),
     unsupported("clear-", "floats are not supported; use flex"),
     unsupported("z-", "stacking order follows document order"),
-    unsupported("columns-", "multi-column layout is not supported yet"),
     unsupported(
         "object-",
         "use object-contain, object-cover, object-fill, object-none, object-scale-down or a keyword position such as object-top-left",

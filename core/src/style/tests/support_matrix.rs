@@ -120,6 +120,7 @@ fn describe(emit: Emit) -> &'static str {
         Emit::TransformOrigin => "`center`, sides and corners, arbitrary positions",
         Emit::Widows | Emit::Orphans => "positive integer (RentnerPDF print utility)",
         Emit::LineClamp => "positive integer, `none`",
+        Emit::Columns => "number, `auto`, `--container-*` widths, arbitrary (`[60mm]`, `[2_60mm]`)",
     }
 }
 
@@ -308,7 +309,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 20] = [
+const NOTES: [(&[&str], &str); 21] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
         "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A grid item fills its column and is as tall as its ratio; with `mx-auto` or `w-fit` it is as tall as the row and as wide as its ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
@@ -418,12 +419,16 @@ const NOTES: [(&[&str], &str); 20] = [
         "Table cells align at the top; baseline alignment is planned.",
     ),
     (
+        &["columns-3", "columns-xs", "columns-auto"],
+        "The content of a box, a text, a table cell or a page fills the columns of a page from the first to the last and goes on in the first column of the next page; at its end, the columns are balanced. `gap-*` and `gap-x-*` set the space between them, by default 1em. Flex and grid containers have no columns, as in CSS. Columns inside of columns give an `UNSUPPORTED_CLASS` warning.",
+    ),
+    (
         &[
             "break-before-column",
             "break-after-column",
             "break-inside-avoid-column",
         ],
-        "Column breaks have no effect without a multi-column layout.",
+        "Apply in a box with `columns-*`. The other `break-*` classes, `widows-*` and `orphans-*` apply to its columns as they do to pages; after the last column, the content goes on on the next page.",
     ),
     (
         &[
@@ -475,7 +480,7 @@ fn matrix() -> String {
          RentnerPDF parses `className` with Tailwind CSS v4 semantics in Rust (D-08): units like the browser (`px` = 0.75 pt, `rem` = root font size), print units everywhere (`w-[42mm]`), arbitrary values and properties, `/opacity` and other modifiers, important (`p-4!`), negative values and \"last class wins\" per property, as with `tailwind-merge`. Theme tokens come from Tailwind's default theme, `@rentnerkev/pdf/tailwind.css` and the app theme (`themeFromCss()`, D-22).\n\n\
          Status of a class:\n\n\
          - **Rendered:** layout and paint apply it.\n\
-         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (`break-spaces`, text overflow, inline-level boxes, baseline alignment, column breaks; see Notes).\n\
+         - **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (`break-spaces`, text overflow, inline-level boxes, baseline alignment; see Notes).\n\
          - **Unsupported, with advice:** a `UNSUPPORTED_CLASS` warning names an alternative; `strict` makes it an error.\n\
          - **No effect on paper:** a `NO_EFFECT` warning; never an error.\n\n",
     );

@@ -40,8 +40,8 @@ pub(crate) use decl::{
     Overflow, Position, Size, TextTransform, Track, TrackBreadth, VerticalAlign,
 };
 pub(crate) use document::{
-    ColumnWidth, ComputedId, DocumentStyles, LineHeight, NodeStyle, PageStyle, StylePools,
-    StyledInline, TableStyle, TextDecorations, TextStyle, TextStyleId, style_document,
+    ColumnRole, ColumnWidth, ComputedId, DocumentStyles, LineHeight, NodeStyle, PageStyle,
+    StylePools, StyledInline, TableStyle, TextDecorations, TextStyle, TextStyleId, style_document,
 };
 pub(crate) use gradient::{Gradient, GradientShape, LinearDirection, RadialExtent, RadialSize};
 pub(crate) use shadow::BoxShadow;

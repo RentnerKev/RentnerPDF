@@ -238,6 +238,33 @@ function shadows(photo: Uint8Array) {
     ]
 }
 
+/** Columns with a box, a picture and a link that are split over them. */
+function columns(photo: Uint8Array) {
+    const words = 'Every parcel now passes three stations instead of seven. '
+    return [
+        view({ className: 'columns-3 gap-6' }, [
+            text({ className: 'text-justify' }, words.repeat(5)),
+            view(
+                {
+                    className:
+                        'my-3 rounded-lg border-2 border-teal-700 bg-linear-to-b from-teal-50 to-teal-300 p-3 shadow-md',
+                },
+                [text(words.repeat(6))],
+            ),
+            image({ src: photo, alt: 'Photo', className: 'mb-3 w-full' }),
+            text({ className: 'opacity-60' }, words.repeat(5)),
+            text({ className: 'break-before-column underline' }, words),
+        ]),
+        view({ className: 'grid grid-cols-2 gap-4 mt-6' }, [
+            text({ className: 'columns-2 bg-sky-100 p-2' }, words.repeat(3)),
+            text(
+                { className: 'columns-2 bg-amber-100 p-2', dir: 'rtl' },
+                words.repeat(3),
+            ),
+        ]),
+    ]
+}
+
 /** The documents that the preview and the PDF show side by side. */
 export const comparisons: Readonly<
     Record<string, (files: ComparisonFiles) => DocumentInput>
@@ -272,6 +299,10 @@ export const comparisons: Readonly<
     shadows: ({ photo }) =>
         document({ lang: 'en' }, [
             page({ className: 'p-[15mm]' }, shadows(photo)),
+        ]),
+    columns: ({ photo }) =>
+        document({ lang: 'en' }, [
+            page({ className: 'p-[15mm]' }, columns(photo)),
         ]),
     emoji: () =>
         document({ lang: 'en' }, [

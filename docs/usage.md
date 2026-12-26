@@ -18,7 +18,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Quick start](#quick-start)
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
 - [Engine](#engine): options, backends, cancellation, progress, batches, streams, fonts at run time, closing
-- [Components](#components): document, pages, boxes, text, page flow
+- [Components](#components): document, pages, boxes, text, page flow, columns
 - [Styling](#styling): `className`, `style`, opacity, gradients, shadows, transforms, themes, editor support
 - [Tables](#tables): element tables and data tables
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
@@ -664,6 +664,7 @@ const pdf = await render(
         <Page size="A4" className="p-page">
             {layout}
             {flow}
+            {terms}
             {paymentNote}
         </Page>
     </Document>,
@@ -791,6 +792,35 @@ For double-sided printing, right pages are those with an odd number in the docum
 - Breaks that meet add one blank page at most: a side wins over a plain page break, and of two sides the later one.
 - There is no blank page before the first page of the document and none after its last content.
 - On a `<Page>`, or on its first content, `break-before-right` applies to the page it starts with: `<Page className="break-before-right">` for chapters with their own template.
+
+### Columns
+
+`columns-*` lays out the content of a box in columns, for example for terms and conditions or a newsletter. The classes are those of Tailwind CSS v4: a number (`columns-2`), a width (`columns-xs`, `columns-[60mm]`), which gives as many columns as fit, or both (`columns-[3_50mm]`, at most three). `gap-*` or `gap-x-*` sets the space between them, by default 1em. They work on `View`, `Text`, `Cell`, `Page`, and in headers and footers.
+
+<!-- snippet: web/src/tests/docs/usage/components.tsx#columns -->
+
+```tsx
+const terms = (
+    <View className="columns-2 gap-[6mm] text-justify text-[8pt] hyphens-auto">
+        <Text role="h2" className="font-bold keep-with-next">
+            1. Scope
+        </Text>
+        <Text className="mb-2">These terms apply to every order …</Text>
+        <Text role="h2" className="font-bold keep-with-next">
+            2. Prices
+        </Text>
+        <Text>Prices are net prices in euros …</Text>
+    </View>
+)
+```
+
+- Content fills the columns of a page from the first to the last and goes on in the first column of the next page. Where it ends, the columns are balanced: they are about equally tall, and what follows the box starts below them.
+- `break-before-column` and `break-after-column` start the next column. All rules for [page flow](#page-flow) apply to columns as they do to pages: `<Keep>` and `break-inside-avoid`, `keep-with-next`, `widows-*` and `orphans-*`. Page breaks work in columns too.
+- Boxes, tables, links and long paragraphs go on in the next column, with their backgrounds, borders and repeated table headers. As on pages, flex rows, grid rows, images and boxes with a fixed height stay in one piece.
+- Tags, text selection and copied text follow the columns. In a right-to-left box, the first column is on the right.
+- Columns inside of columns are not supported: they give an `UNSUPPORTED_CLASS` warning, an error in [strict mode](#strict-mode), and the content stays in the column around it. As in CSS, `columns-*` has no effect on flex and grid containers, and none on `Table` and `Row`.
+- Two differences from browsers: balanced columns keep `widows-*` and `orphans-*`, even if that makes them taller. If the content does not fit into a box with a fixed height, the columns reach over its bottom edge instead of going on beside it.
+- Lines between columns (`column-rule`) and boxes across all columns (`column-span`) are not supported.
 
 ## Styling
 
@@ -2865,10 +2895,10 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 
 | Area          | Not supported in this release                                                                                                                                                                                                                                                                         |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Text          | Vertical text; multi-column text flow; `whitespace-break-spaces` (parsed, rendering planned); decoration styles, thickness and offset                                                                                                                                                                 |
+| Text          | Vertical text; `whitespace-break-spaces` (parsed, rendering planned); decoration styles, thickness and offset                                                                                                                                                                                         |
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
-| Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); baseline alignment in table cells                                                                                                                                                                                                    |
+| Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); columns inside of columns, lines between columns and boxes across them; baseline alignment in table cells                                                                                                                            |
 | Graphics      | 3D transforms; text shadows and filters; `transform-box` in SVG; background images, repeating gradients and gradient text                                                                                                                                                                             |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |

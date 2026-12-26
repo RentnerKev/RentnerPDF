@@ -1,5 +1,5 @@
 //! Property tests: random documents (nested views, flex rows and columns,
-//! grids, fixed-height boxes, paragraphs of 0–60 words (also justified,
+//! grids, boxes with `columns`, fixed-height boxes, paragraphs of 0–60 words (also justified,
 //! hyphenated, pretty and balanced), keep and break
 //! classes, tables with header and footer rows, row spans, row break
 //! classes, hidden rows and running totals, small pages, headers and footers with page
@@ -73,6 +73,8 @@ const BREAK_CLASSES: &[&str] = &[
     "break-inside-avoid",
     "keep-with-next",
     "break-before-avoid",
+    "break-before-column",
+    "break-after-column",
     "widows-3 orphans-3",
     "widows-1 orphans-1",
 ];
@@ -127,6 +129,8 @@ enum Layout {
     FlexRow,
     FlexWrap,
     Grid,
+    /// `columns-2`.
+    Columns,
     /// A box with an explicit height: atomic.
     Fixed,
 }
@@ -269,6 +273,7 @@ fn item() -> impl Strategy<Value = Item> {
                 2 => Just(Layout::FlexRow),
                 1 => Just(Layout::FlexWrap),
                 2 => Just(Layout::Grid),
+                2 => Just(Layout::Columns),
                 1 => Just(Layout::Fixed),
             ],
             prop::sample::select(VIEW_CLASSES),
@@ -346,6 +351,7 @@ fn item_json(item: &Item, breaks_apply: bool, out: &mut String) {
                 Layout::FlexRow => ("flex gap-[4pt]", false),
                 Layout::FlexWrap => ("flex flex-wrap gap-[2pt]", false),
                 Layout::Grid => ("grid grid-cols-3 gap-[3pt]", false),
+                Layout::Columns => ("columns-2 gap-[6pt]", breaks_apply),
                 Layout::Fixed => ("h-[60pt]", false),
             };
             out.push_str(&format!(

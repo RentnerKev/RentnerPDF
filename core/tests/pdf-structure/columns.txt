@@ -1,0 +1,556 @@
+columns: 3 pages, PDF 1.7
+info
+  /Title "Columns"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Outlines
+    /Type /Outlines
+    /Count 2
+    /First
+      -
+        /Count -7
+        /Dest [page 1 /XYZ 28.346 269.654 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 28.346 248.654 0]
+            /Title "1. Scope"
+          -
+            /Dest [page 1 /XYZ 28.346 140.654 0]
+            /Title "2. Prices and payment"
+          -
+            /Dest [page 1 /XYZ 218.504 206.654 0]
+            /Title "3. Delivery"
+          -
+            /Dest [page 1 /XYZ 218.504 98.654 0]
+            /Title "4. Retention of title"
+          -
+            /Dest [page 2 /XYZ 28.346 239.654 0]
+            /Title "5. Defects"
+          -
+            /Dest [page 2 /XYZ 218.504 269.654 0]
+            /Title "6. Liability"
+          -
+            /Dest [page 2 /XYZ 218.504 188.654 0]
+            /Title "7. Final provisions"
+        /Title "Terms and conditions"
+      -
+        /Count -1
+        /Dest [page 3 /XYZ 28.346 566.934 0]
+        /First
+          -
+            /Dest [page 3 /XYZ 28.346 545.934 0]
+            /Title "A shorter way"
+        /Title "Newsletter"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Terms and conditions"
+          -
+            /Type /StructElem
+            /S /Sect
+            /K
+              -
+                /Type /StructElem
+                /S /H2
+                /K [1]
+                /Pg page 1
+                /T "1. Scope"
+              -
+                /Type /StructElem
+                /S /P
+                /K [2]
+                /Pg page 1
+              -
+                /Type /StructElem
+                /S /P
+                /K [3]
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /Sect
+            /K
+              -
+                /Type /StructElem
+                /S /H2
+                /K [4]
+                /Pg page 1
+                /T "2. Prices and payment"
+              -
+                /Type /StructElem
+                /S /P
+                /K [5]
+                /Pg page 1
+              -
+                /Type /StructElem
+                /S /P
+                /K [6]
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /Sect
+            /K
+              -
+                /Type /StructElem
+                /S /H2
+                /K [7]
+                /Pg page 1
+                /T "3. Delivery"
+              -
+                /Type /StructElem
+                /S /P
+                /K [8]
+                /Pg page 1
+              -
+                /Type /StructElem
+                /S /P
+                /K [9]
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /Sect
+            /K
+              -
+                /Type /StructElem
+                /S /H2
+                /K [10]
+                /Pg page 1
+                /T "4. Retention of title"
+              -
+                /Type /StructElem
+                /S /P
+                /K
+                  - 11
+                  -
+                    /Type /MCR
+                    /MCID 0
+                    /Pg page 2
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /Sect
+            /K
+              -
+                /Type /StructElem
+                /S /H2
+                /K [1]
+                /Pg page 2
+                /T "5. Defects"
+              -
+                /Type /StructElem
+                /S /P
+                /K [2]
+                /Pg page 2
+              -
+                /Type /StructElem
+                /S /P
+                /K [3]
+                /Pg page 2
+          -
+            /Type /StructElem
+            /S /Sect
+            /K
+              -
+                /Type /StructElem
+                /S /H2
+                /K [4]
+                /Pg page 2
+                /T "6. Liability"
+              -
+                /Type /StructElem
+                /S /P
+                /K [5]
+                /Pg page 2
+          -
+            /Type /StructElem
+            /S /Sect
+            /K
+              -
+                /Type /StructElem
+                /S /H2
+                /K [6]
+                /Pg page 2
+                /T "7. Final provisions"
+              -
+                /Type /StructElem
+                /S /P
+                /K [7]
+                /Pg page 2
+          … 11 more items, FNV-1a cd829398132cbbee
+          -
+            /Type /StructElem
+            /S /P
+            /K [44]
+            /Lang "he"
+            /Pg page 3
+          -
+            /Type /StructElem
+            /S /Table
+            /K
+              -
+                /Type /StructElem
+                /S /TBody
+                /K
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [45]
+                        /Pg page 3
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [46 47 48]
+                        /Pg page 3
+        /Lang "en"
+    /ParentTree 6 entries
+    /ParentTreeNextKey 6
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 420 298]
+  /Resources
+    /Font
+      - @5
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 70854caad9441a1e
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 765]
+              /FontFile2 stream
+                data 4804 bytes, FNV-1a fee06530b019147a
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [123 items, FNV-1a 9217224f31899233]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @6
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 8 bytes, FNV-1a 8cf5138bfca37c58
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-55 -240 917 765]
+              /FontFile2 stream
+                data 6576 bytes, FNV-1a e732f51167d5f717
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [168 items, FNV-1a 0d319a3b5431f3ca]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 0
+  text
+    "Example Ltd"
+    "1 Sample Street"
+    "info@example.com"
+    "example.com"
+    "Example Bank"
+    "Account 000000"
+    "Terms and conditions"
+    "1. Scope"
+    "These terms apply to every order of the cus\u{ad}"
+    "tomer. Other terms do not become part of the"
+    "contract, even if the supplier does not object"
+    "to them."
+    "Agreements for a single order take prece\u{ad}"
+    "dence over these terms. They have to be"
+    "made in writing."
+    "2. Prices and payment"
+    "Prices are net prices in euros, to which the"
+    "value added tax of the day of delivery is"
+    "added. Invoices are due within fourteen days"
+    "without a discount."
+    "The customer can only offset claims that are"
+    "undisputed or have been established by a"
+    "court."
+    "3. Delivery"
+    "Delivery dates are binding only if the supplier"
+    "has confirmed them in writing. Partial deliver\u{ad}"
+    "ies are possible as long as the customer can"
+    "use them on their own."
+    "If a delivery is late for reasons that the sup\u{ad}"
+    "plier is not responsible for, the date moves by"
+    "the length of the delay."
+    "4. Retention of title"
+    "Goods stay the property of the supplier until"
+    "they are paid for in full. Until then, the cus\u{ad}"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 420 298]
+  /Resources
+    /Font
+      - @5
+      - @6
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 1
+  text
+    "Example Ltd"
+    "1 Sample Street"
+    "info@example.com"
+    "example.com"
+    "Example Bank"
+    "Account 000000"
+    "tomer has to store them carefully and insure"
+    "them against fire, water and theft."
+    "5. Defects"
+    "The customer checks the goods on arrival and"
+    "reports visible defects within seven days. The"
+    "supplier can choose between a repair and a"
+    "replacement."
+    "Claims for defects expire twelve months after"
+    "the delivery, unless the law asks for a longer"
+    "period."
+    "6. Liability"
+    "The supplier is liable without a limit for intent"
+    "and gross negligence and for injuries to life,"
+    "body or health. In all other cases, liability is"
+    "limited to the damage that is typical for the"
+    "contract."
+    "7. Final provisions"
+    "If a part of these terms is not valid, the other"
+    "parts stay in force. The place of jurisdiction is"
+    "the seat of the supplier."
+    "Below the balanced columns, the page is as wide as before."
+page 3
+  /Type /Page
+  /Annots [@1 @3 @4]
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @5
+      - @6
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansHebrew-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansHebrew-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068
+              /CIDSet stream
+                data 3 bytes, FNV-1a f998351be47bafc7
+              /CapHeight 714
+              /Descent -292
+              /Flags 131076
+              /FontBBox [34 -292 665 1068]
+              /FontFile2 stream
+                data 3368 bytes, FNV-1a 7ae1123c7a35c3b8
+              /FontName /SUBSET+NotoSansHebrew-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [69 items, FNV-1a d3241260116dbe67]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /Pattern
+      -
+        /Type /Pattern
+        /Matrix [0 -205.123 -205.123 0 209.765 637.056]
+        /PatternType 2
+        /Shading @7
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.5 0.75]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.941 0.992 0.98]
+                /C1 [0.776 0.98 0.937]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.776 0.98 0.937]
+                /C1 [0.686 0.976 0.918]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.686 0.976 0.918]
+                /C1 [0.588 0.969 0.894]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [0 -205.123 -205.123 0 84.095 439.434]
+        /PatternType 2
+        /Shading @7
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 24
+        /Width 32
+        encoded data [DctDecode] 1121 bytes, FNV-1a f47367cc62854632
+  /StructParents 5
+  /Tabs /S
+  text
+    "Example Ltd"
+    "1 Sample Street"
+    "info@example.com"
+    "example.com"
+    "Example Bank"
+    "Account 000000"
+    "Newsletter"
+    "A shorter way"
+    "The new warehouse opened"
+    "its doors this spring. Every"
+    "parcel now passes three"
+    "stations instead of seven,"
+    "and most orders leave the"
+    "building on the day they"
+    "come in."
+    "In numbers"
+    "The new warehouse"
+    "opened its doors this"
+    "spring. Every parcel now"
+    "passes three stations"
+    "instead of seven, and"
+    "most orders leave the"
+    "building on the day they"
+    "come in. The new"
+    "warehouse opened its"
+    "doors this spring. Every"
+    "parcel now passes three"
+    "stations instead of seven,"
+    "and most orders leave"
+    "the building on the day"
+    "they come in.The new warehouse openedits doors this spring. Every"
+    "parcel now passes three"
+    "stations instead of seven,"
+    "and most orders leave the"
+    "building on the day they"
+    "come in. More about the way"
+    "of a parcel through the new"
+    "building."
+    "PartStock"
+    "Bolts1200"
+    "Nuts950"
+    "Washers4100"
+    "Screws880"
+    "Hinges64"
+    "PartStock"
+    "Brackets310"
+    "Anchors725"
+    "Rivets2300"
+    "Clamps415"
+    "Dowels5600"
+    "PartStock"
+    "Springs98"
+    "Hooks1340"
+    "Chains27"
+    "Rollers180"
+    "The new warehouse"
+    "opened its doors this"
+    "spring. Every parcel"
+    "now passes three"
+    "stations instead of"
+    "seven, and most"
+    "orders leave the"
+    "building on the day"
+    "they come in."
+    "שלום עולם, זהו משפט"
+    "ארוך מספיק כדי"
+    "להישבר לכמה שורות"
+    "בתוך העמודות הצרות"
+    "האלה, מימין לשמאל."
+    "שלום עולם, זהו משפט"
+    "ארוך מספיק כדי"
+    "להישבר לכמה שורות"
+    "בתוך העמודות הצרות"
+    "האלה, מימין לשמאל."
+    "In a cellOne, then a break.Two.Three, with more textthan the others."
