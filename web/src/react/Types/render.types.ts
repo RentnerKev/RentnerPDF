@@ -28,9 +28,6 @@ export interface RenderToPdfOptions {
     /**
      * Receives the engine's progress once React has rendered the markup,
      * like `RenderOptions.onProgress`.
-     *
-     * @experimental Exempt from SemVer in 1.x until promoted, like
-     * `RenderProgress`.
      */
     readonly onProgress?: RenderOptions['onProgress']
 }

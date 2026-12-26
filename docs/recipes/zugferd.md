@@ -160,7 +160,7 @@ Use the native engine to render PDF/A on imported stationery. Its fonts must be 
 
 ## Uploaded invoices
 
-On a server, `getInvoiceFile()` returns the name and the original bytes of the XML in a Factur-X or ZUGFeRD PDF, or `undefined` for any other PDF. It finds the file [by its name](../usage.md#e-invoice-support), as the viewer does, and does not check the XML. It needs no fonts, so it also works in a [Cloudflare Worker](cloudflare-workers.md) without them. The function is experimental.
+On a server, `getInvoiceFile()` returns the name and the bytes of the XML in a Factur-X or ZUGFeRD PDF, or `undefined` for any other PDF. It finds the file [by its name](../usage.md#e-invoice-support), as the viewer does. It needs no fonts, so it also works in a [Cloudflare Worker](cloudflare-workers.md) without them.
 
 <!-- snippet: web/src/tests/docs/recipes/zugferd-upload.ts#upload -->
 
@@ -177,6 +177,11 @@ export async function readInvoiceXml(
 ```
 
 `engine.getInvoiceFile()` and the worker engine of `createWorkerEngine()` have the method too, with a `signal` option. A damaged or encrypted file rejects with `UNSUPPORTED_PDF`. The [limits](../usage.md#resource-limits) `maxAssetBytes` and `maxLetterheadParseBytes` apply to the size of the file and the work of reading its files.
+
+The result comes from the PDF as it is, so treat it like any other upload:
+
+- **The name** can be anything that ends in `.xml`, also with slashes. Do not use it as a path.
+- **The XML** is not checked. If its data is damaged, it is empty or differs from the original. Validate it before you use its amounts.
 
 The experimental `validateXmlInvoice()` checks such XML against the rules of its profile, as the [support table](../usage.md#e-invoice-support) lists them. Each finding names its rule, such as `BR-CO-10`, the business terms and the line, column and path in the XML, as [Validate invoice XML](../usage.md#validate-invoice-xml) describes.
 

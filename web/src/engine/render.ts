@@ -81,8 +81,8 @@ export async function mergePdfs(
 }
 
 /**
- * @experimental Reads the embedded invoice XML of a Factur-X or ZUGFeRD PDF
- * with the engine of {@link render}; see `Engine.getInvoiceFile`.
+ * Reads the embedded invoice XML of a Factur-X or ZUGFeRD PDF with the
+ * engine of {@link render}; see `Engine.getInvoiceFile`.
  */
 export async function getInvoiceFile(
     source: PdfSource,

@@ -4,19 +4,14 @@ import type { RenderResult } from './render-result.types.ts'
  * The stages of a render, in order: `read` (the document and its images,
  * SVGs, letterheads and attachments), `layout` (styles, text shaping, line
  * and page breaks), `write` (drawing the pages into the PDF), `finish`
- * (embedding fonts and images, writing the file) and `done`.
- *
- * @experimental Exempt from SemVer in 1.x until promoted, like
- * `RenderProgress`: stages may be added.
+ * (embedding fonts and images, writing the file) and `done`. A minor
+ * release may add stages before `done`, so give labels for them a fallback.
  */
 export type RenderStage = 'read' | 'layout' | 'write' | 'finish' | 'done'
 
 /**
  * Where a render is, as `RenderOptions.onProgress` receives it, for a
  * progress bar (`fraction`) or a label like "page 4 of 134".
- *
- * @experimental Exempt from SemVer in 1.x until promoted: the stages and
- * how `fraction` is estimated may change.
  */
 export interface RenderProgress {
     readonly stage: RenderStage
@@ -31,7 +26,8 @@ export interface RenderProgress {
     /**
      * An estimate of the share of the render that is done, from 0 to 1:
      * each stage has a fixed share, and within a stage the shaped text and
-     * the written pages count. It never decreases and is 1 when `done`.
+     * the written pages count. It never decreases and is 1 when `done`. How
+     * it is estimated may change in a minor release.
      */
     readonly fraction: number
 }
@@ -53,14 +49,15 @@ export interface RenderOptions {
      * Receives the render's progress once the engine works on the document
      * (components are evaluated before). Updates come at most every 100 ms
      * and with each new stage; a render that finishes within 100 ms only
-     * reports `done`. A render that succeeds always reports `done` before
-     * its promise settles; a failed or cancelled one stops reporting. The
+     * reports `done`. How often they come may change. A render that
+     * succeeds always reports `done` before its promise settles; a failed or
+     * cancelled one stops reporting. The
      * native engine reports on the event loop while it renders. A
      * WebAssembly render blocks its thread: on the page, the updates arrive
      * while the page cannot repaint, so use `createWorkerEngine()` for a
      * live progress bar. `renderSync` reports nothing. If the callback
      * throws, the render goes on without further updates and rejects with
-     * that error.
+     * that error. A promise it returns is not awaited.
      *
      * ```ts
      * await engine.render(<Report rows={rows} />, {
@@ -70,9 +67,6 @@ export interface RenderOptions {
      *     },
      * })
      * ```
-     *
-     * @experimental Exempt from SemVer in 1.x until promoted, like
-     * `RenderProgress`.
      */
     readonly onProgress?: (progress: RenderProgress) => void
 }
@@ -110,10 +104,8 @@ export interface BatchOptions {
     /**
      * Receives the progress of each document, with its position in the
      * input, like `RenderOptions.onProgress`; documents rendering at the
-     * same time report in turns.
-     *
-     * @experimental Exempt from SemVer in 1.x until promoted, like
-     * `RenderProgress`.
+     * same time report in turns. If it throws, the document it was called
+     * for fails with that error.
      */
     readonly onProgress?: (progress: BatchProgress) => void
 }

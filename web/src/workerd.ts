@@ -104,8 +104,8 @@ export async function mergePdfs(
 }
 
 /**
- * @experimental The root `getInvoiceFile()`, on an engine without fonts
- * like `exportPages()`.
+ * The root `getInvoiceFile()`, on an engine without fonts like
+ * `exportPages()`.
  */
 export async function getInvoiceFile(
     source: PdfSource,

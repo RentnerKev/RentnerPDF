@@ -220,9 +220,9 @@ function progressDone(updates: string, engine: string): string {
 }
 
 /**
- * Page export, merging and render progress with the engine in `engine`: a
- * PDF of two pages, its pages exported in another order and turned, and
- * merged with a page of the source into three pages.
+ * Page export, merging, render progress and streaming with the engine in
+ * `engine`: a PDF of two pages, its pages exported in another order and
+ * turned, and merged with a page of the source into three pages.
  */
 function pageWorkflows(engine: string): string[] {
     return [
@@ -231,6 +231,8 @@ function pageWorkflows(engine: string): string[] {
         'const updates = []',
         `const source = await ${engine}.render(twoPages, { onProgress: (update) => updates.push(update) })`,
         progressDone('updates', 'The engine'),
+        `const streamed = Buffer.from(await new Response(${engine}.renderToStream(twoPages)).arrayBuffer())`,
+        "if (Buffer.compare(streamed, source) !== 0) throw new Error('renderToStream() returned other bytes than render()')",
         `const exported = await ${engine}.exportPages(source, { pages: exportedPages })`,
         `const merged = await ${engine}.mergePdfs([exported, { pdf: source, pages: [1] }])`,
         '// Three pages: the third one exports, a fourth one does not exist.',

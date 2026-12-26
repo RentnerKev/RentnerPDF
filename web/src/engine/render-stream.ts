@@ -1,8 +1,9 @@
 // `Engine.renderToStream`: the PDF as a `ReadableStream` of chunks. The PDF
 // writer writes the whole document before it returns (D-11), so the render
-// finishes before the first chunk; the stream hands out the finished bytes
-// in chunks without copying them. Writing pages into the stream while they
-// are rendered is planned after 1.0.
+// finishes before the first chunk. Each chunk is a copy with a buffer of its
+// own: views of one buffer would break the rest of the stream once a reader
+// transfers a chunk to a worker, and would send the whole PDF with each
+// chunk that is cloned.
 import { abortedError, subscribeAbort } from './abort.ts'
 import type { PdfBytes } from './Types/render-result.types.ts'
 
@@ -43,7 +44,9 @@ export function pdfStream(
                 return
             }
             const end = Math.min(offset + CHUNK_BYTES, pdf.length)
-            stream.enqueue(pdf.subarray(offset, end))
+            // Not `slice`: the native engine returns a Buffer, whose `slice`
+            // is a view.
+            stream.enqueue(new Uint8Array(pdf.subarray(offset, end)))
             offset = end
             if (offset >= pdf.length) {
                 finish()

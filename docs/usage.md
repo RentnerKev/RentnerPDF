@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `renderPreview()` and `renderToPreview()`, `@rentnerkev/pdf/vite`, `renderToStream()`, the [e-invoice](#e-invoices) functions and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
+> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `renderPreview()` and `renderToPreview()`, `@rentnerkev/pdf/vite`, the [e-invoice](#e-invoices) functions except `getInvoiceFile()`, and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -462,8 +462,6 @@ const inTime = await engine.render(letter, {
 
 ### Progress
 
-**Experimental:** `onProgress` and `RenderProgress` are exempt from SemVer in 1.x until promoted; stages may be added and the estimate of `fraction` may change.
-
 `onProgress` receives where a render is, for a progress bar or a toast that says "45 %" or "page 4 of 134". `render()`, `renderDetailed()`, `renderPreview()`, `renderToStream()`, `renderToPdf()` and its siblings, and the worker engine take it; `renderMany()` takes one for the whole batch and adds each document's `index`. Each update is a frozen `RenderProgress`:
 
 | Field      | Meaning                                                                                                                                                                                          |
@@ -473,7 +471,9 @@ const inTime = await engine.render(letter, {
 | `pages`    | The page count, known from `write` on                                                                                                                                                            |
 | `fraction` | An estimate from 0 to 1 that never decreases and is 1 when `done`: each stage has a fixed share, measured on a 5,000-page report, and within a stage the shaped text and the written pages count |
 
-Progress starts when the engine works on the document; evaluating the components comes before. Updates come at most every 100 ms and with each new stage, so even a 5,000-page document does not flood the event loop: a 4,400-page report that takes 2.5 seconds on WebAssembly gets about 25 updates, and 0.8 seconds on the native engine about 7. A render that finishes within 100 ms, such as a few hundred pages on the native engine, reports only `done`. A render that succeeds always reports `done` before its promise settles; a failed or cancelled one stops reporting. If the callback throws, the render goes on without further updates and then rejects with that error. The PDF is the same with and without `onProgress`, and `renderSync()` reports nothing.
+Progress starts when the engine works on the document; evaluating the components comes before. Updates come at most every 100 ms and with each new stage, so even a 5,000-page document does not flood the event loop: a 4,400-page report that takes 2.5 seconds on WebAssembly gets about 25 updates, and 0.8 seconds on the native engine about 7. A render that finishes within 100 ms, such as a few hundred pages on the native engine, reports only `done`. A render that succeeds always reports `done` before its promise settles; a failed or cancelled one stops reporting. If the callback throws, the render goes on without further updates and then rejects with that error; in `renderMany()`, only the document it was called for fails. The PDF is the same with and without `onProgress`, and `renderSync()` reports nothing.
+
+`onProgress` is stable, but a minor release may add stages before `done`, estimate `fraction` in another way and report more or less often. Give labels for stages a fallback, as in the example below.
 
 The native engine reports on the event loop while it renders on its threads. The WebAssembly engine blocks the thread it renders on: on the page, the updates arrive while the page cannot repaint, which suits logging in a script but not a progress bar. Render with `createWorkerEngine()` instead: the worker posts the updates and the page shows them while the worker renders. `usePdf()` keeps the latest update in `state.progress` while `status` is `rendering`.
 
@@ -570,9 +570,7 @@ for await (const result of engine.renderMany(
 
 ### Streams
 
-**Experimental:** exempt from SemVer in 1.x until promoted; the chunks stay, but when they arrive may change.
-
-`renderToStream()` returns the PDF as a `ReadableStream` of 64 KiB chunks; cancelling the stream cancels the render. The engine writes the whole document before the first chunk, because the PDF writer keeps the document until it is finished; writing pages into the stream while they are rendered is planned after 1.0.
+`renderToStream()` returns the PDF as a `ReadableStream`, for example for the body of an HTTP response. The chunks together are the bytes that `render()` returns. Cancelling the stream cancels the render; servers such as `Bun.serve()` do that when a client closes the connection.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#stream -->
 
@@ -584,6 +582,9 @@ export function download(): Response {
     })
 }
 ```
+
+- **Errors:** a render that fails, or an engine that is closed, fails the stream and not the call. A response may have sent its status by then, and the client only sees a broken connection. Use `render()` where a failed render should answer with an error status.
+- **Chunks:** each has a buffer of its own, so it can be transferred to a worker. The size of the chunks and when they arrive are not part of the stable API. Today the engine writes the whole document first and then hands it out in chunks of 64 KiB. A later version may stream pages while it renders the others; then an error can follow after some chunks.
 
 ### Fonts later, and closing
 
@@ -1774,7 +1775,7 @@ const filed = (
 
 ## E-invoices
 
-RentnerPDF writes electronic invoices of EN 16931 and reads, validates and shows the ones you receive: Factur-X and ZUGFeRD as PDF/A-3 with their XML, and XRechnung and other invoices as XML in CII or UBL 2.1. The functions of this section are experimental and come from the root entry `@rentnerkev/pdf`. They read and validate with the Rust engine: the native addon in Node.js and Bun, and the WebAssembly module `rentnerpdf_invoice.wasm` elsewhere.
+RentnerPDF writes electronic invoices of EN 16931 and reads, validates and shows the ones you receive: Factur-X and ZUGFeRD as PDF/A-3 with their XML, and XRechnung and other invoices as XML in CII or UBL 2.1. The functions of this section come from the root entry `@rentnerkev/pdf` and are experimental, except `getInvoiceFile()`. They read and validate with the Rust engine: the native addon in Node.js and Bun, and the WebAssembly module `rentnerpdf_invoice.wasm` elsewhere.
 
 | Task                                       | API                                                                   | Guide                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
