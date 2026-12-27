@@ -18,7 +18,6 @@ import {
 } from '@rentnerkev/pdf'
 
 const stationery = await readFile('letterhead.pdf')
-const vat = { category: 'S', rate: '19' } as const
 
 const invoice = createInvoice({
     number: 'RE-2026-0042',
@@ -46,20 +45,19 @@ const invoice = createInvoice({
         },
     },
     buyerReference: 'PO-2026-118',
+    tax: { category: 'S', rate: 19 },
     lines: [
         {
             name: 'IT-Wartungsvertrag Dezember 2026',
-            quantity: '1',
+            quantity: 1,
             unitCode: 'C62',
-            unitPrice: '450.00',
-            tax: vat,
+            unitPrice: 450,
         },
         {
             name: 'Einrichtung Firewall',
-            quantity: '3',
+            quantity: 3,
             unitCode: 'HUR',
-            unitPrice: '85.00',
-            tax: vat,
+            unitPrice: 85,
         },
     ],
     payment: { iban: 'DE02120300000000202051' },
@@ -70,7 +68,6 @@ const document = (
     <Document
         title={`Rechnung ${invoice.number}`}
         lang="de-DE"
-        creationDate="2026-12-01T09:30:00+01:00"
         eInvoice={{ invoice, profile: 'EN 16931' }}
     >
         <Page

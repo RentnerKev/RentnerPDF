@@ -102,7 +102,9 @@ export type {
     Invoice,
     InvoiceAddress,
     InvoiceAllowance,
+    InvoiceAllowanceInput,
     InvoiceContact,
+    InvoiceDecimalInput,
     InvoiceElectronicAddress,
     InvoiceInput,
     InvoiceIssue,
@@ -113,6 +115,7 @@ export type {
     InvoiceProfile,
     InvoiceTax,
     InvoiceTaxCategory,
+    InvoiceTaxInput,
     InvoiceTaxSubtotal,
     InvoiceType,
     InvoiceValidationLoadOptions,
@@ -120,6 +123,7 @@ export type {
     InvoiceXmlFormat,
     InvoiceXmlOptions,
 } from './invoice/Types/invoice.types.ts'
+export type { InvoiceUnitCode } from './invoice/Types/unit-code.types.ts'
 export type {
     EInvoiceOptions,
     InvoiceAmountProps,

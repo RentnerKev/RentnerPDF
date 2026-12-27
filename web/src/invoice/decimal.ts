@@ -8,17 +8,43 @@ interface Decimal {
 
 const decimalPattern = /^(\d{1,24})(?:\.(\d{1,12}))?$/u
 
+/** Every decimal of up to 15 significant digits survives as a number. */
+const maximumNumberDigits = 15
+
+/**
+ * The shortest decimal form of a number without an exponent, or undefined for
+ * one that is negative, infinite or `NaN`.
+ */
+function numberText(value: number, path: string): string | undefined {
+    const match = /^(\d)(?:\.(\d+))?e([+-]\d+)$/u.exec(value.toExponential())
+    if (match === null) return undefined
+    const [, first = '', rest = '', exponent] = match
+    const digits = first + rest
+    if (digits.length > maximumNumberDigits) {
+        throw invoiceError(
+            'INVOICE_INPUT',
+            path,
+            `The number ${value} has more than ${maximumNumberDigits} significant digits, like the result of a floating-point calculation. Round it, for example with Number(value.toFixed(2)), or pass a decimal string`,
+        )
+    }
+    const scale = rest.length - Number(exponent)
+    if (scale <= 0) return digits + '0'.repeat(-scale)
+    return `${digits.slice(0, -scale) || '0'}.${digits.slice(-scale).padStart(scale, '0')}`
+}
+
 export function readDecimal(
     value: unknown,
     path: string,
     maximumScale = 12,
 ): Decimal {
-    const match = typeof value === 'string' ? decimalPattern.exec(value) : null
+    const source = typeof value === 'number' ? numberText(value, path) : value
+    const match =
+        typeof source === 'string' ? decimalPattern.exec(source) : null
     if (match === null) {
         throw invoiceError(
             'INVOICE_INPUT',
             path,
-            'Expected a non-negative decimal string with at most 24 integer and 12 fractional digits',
+            'Expected a non-negative number or decimal string with at most 24 integer and 12 fractional digits',
         )
     }
 

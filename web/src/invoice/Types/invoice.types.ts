@@ -2,6 +2,7 @@ import type { DocumentAttributes } from '../../components/Types/props.types.ts'
 import type { invoiceDocument } from '../document-symbol.ts'
 import type { InvoiceXmlCheck } from './generated-xml.types.ts'
 import type { PreparedInvoiceDocument } from './presentation.types.ts'
+import type { InvoiceUnitCode } from './unit-code.types.ts'
 
 /** @experimental Profile selected when the invoice is written. */
 export type InvoiceProfile = 'EN 16931' | 'XRECHNUNG'
@@ -44,13 +45,26 @@ export type InvoiceType = 'invoice' | 'credit-note'
 /** @experimental Standard, zero-rated, exempt or reverse-charge VAT. */
 export type InvoiceTaxCategory = 'S' | 'Z' | 'E' | 'AE'
 
+/**
+ * @experimental A decimal as a string or a number. A number counts with its
+ * shortest decimal form, so `85.1` is exactly 85.1. One with more than 15
+ * significant digits, such as `0.1 + 0.2`, fails.
+ */
+export type InvoiceDecimalInput = string | number
+
 /** @experimental */
-export interface InvoiceTax {
+export interface InvoiceTaxInput {
     readonly category: InvoiceTaxCategory
-    /** VAT percentage as a decimal string, for example '19' or '7.5'. */
-    readonly rate: string
+    /** VAT percentage, for example 19 or '7.5'. */
+    readonly rate: InvoiceDecimalInput
     readonly exemptionReason?: string
     readonly exemptionReasonCode?: string
+}
+
+/** @experimental */
+export interface InvoiceTax extends InvoiceTaxInput {
+    /** VAT percentage as a decimal string, for example '19' or '7.5'. */
+    readonly rate: string
 }
 
 /** @experimental */
@@ -94,19 +108,24 @@ export interface InvoiceLineInput {
     /** Defaults to the one-based line number. */
     readonly id?: string
     readonly name: string
-    readonly quantity: string
-    /** UN/ECE unit of measure, for example 'C62' for one. */
-    readonly unitCode: string
-    /** Net price per unit as a decimal string. */
-    readonly unitPrice: string
-    readonly tax: InvoiceTax
+    readonly quantity: InvoiceDecimalInput
+    /**
+     * UN/ECE unit of measure, for example 'C62' for one, 'HUR' for an hour,
+     * 'DAY' for a day or 'MON' for a month.
+     */
+    readonly unitCode: InvoiceUnitCode
+    /** Net price per unit. */
+    readonly unitPrice: InvoiceDecimalInput
+    /** Defaults to the `tax` of the invoice. */
+    readonly tax?: InvoiceTaxInput
 }
 
 /** @experimental */
-export interface InvoiceAllowance {
-    /** Net document-level allowance as a decimal string. */
-    readonly amount: string
-    readonly tax: InvoiceTax
+export interface InvoiceAllowanceInput {
+    /** Net document-level allowance. */
+    readonly amount: InvoiceDecimalInput
+    /** Defaults to the `tax` of the invoice. */
+    readonly tax?: InvoiceTaxInput
     readonly reason?: string
     readonly reasonCode?: string
 }
@@ -135,8 +154,10 @@ export interface InvoiceInput {
     readonly seller: InvoicePartyInput
     readonly buyer: Omit<InvoicePartyInput, 'taxRegistrationId'>
     readonly buyerReference?: string
+    /** VAT of every line and allowance without its own. */
+    readonly tax?: InvoiceTaxInput
     readonly lines: readonly InvoiceLineInput[]
-    readonly allowances?: readonly InvoiceAllowance[]
+    readonly allowances?: readonly InvoiceAllowanceInput[]
     readonly payment?: InvoicePaymentInput
     readonly paymentTerms?: string
     readonly notes?: readonly string[]
@@ -145,7 +166,18 @@ export interface InvoiceInput {
 /** @experimental */
 export interface InvoiceLine extends InvoiceLineInput {
     readonly id: string
+    readonly quantity: string
+    /** Net price per unit as a decimal string. */
+    readonly unitPrice: string
     readonly netAmount: string
+    readonly tax: InvoiceTax
+}
+
+/** @experimental */
+export interface InvoiceAllowance extends InvoiceAllowanceInput {
+    /** Net document-level allowance as a decimal string. */
+    readonly amount: string
+    readonly tax: InvoiceTax
 }
 
 /** @experimental */
@@ -175,6 +207,7 @@ export interface Invoice extends InvoiceInput {
         signal?: AbortSignal,
     ) => PreparedInvoiceDocument
     readonly type: InvoiceType
+    readonly tax?: InvoiceTax
     readonly lines: readonly InvoiceLine[]
     readonly allowances: readonly InvoiceAllowance[]
     readonly payment?: InvoicePaymentInput & { readonly meansCode: '30' | '58' }
