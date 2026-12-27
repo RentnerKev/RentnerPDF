@@ -33,6 +33,7 @@
 //! part, its bottom ones close its last. Vertical alignment applies only
 //! to whole rows.
 
+use std::collections::HashMap;
 use std::ops::Range;
 
 use super::{Checkpoint, Cont, Fragment, FragmentKind, Paginator, Step, WrapReason};
@@ -357,7 +358,13 @@ impl Paginator<'_> {
                     FragmentKind::Box { .. } | FragmentKind::Totals { .. }
                 )
         };
-        let mut placed = placed.iter().filter(is_row).peekable();
+        // Rows with an opacity or a transform come after others of their
+        // block, so the order of the fragments is not that of the rows.
+        let placed: HashMap<BoxId, &Fragment> = placed
+            .iter()
+            .filter(is_row)
+            .map(|fragment| (fragment.node, fragment))
+            .collect();
         let section =
             |block: &Option<RowBlock>| block.as_ref().map_or(0..0, |block| block.rows.clone());
         let blocks = table.body.get(blocks).unwrap_or(&[]);
@@ -371,10 +378,9 @@ impl Paginator<'_> {
             .chain(body)
             .chain(carried)
             .chain(section(&table.footer));
-        // In the order of their fragments; hidden rows have none.
+        // Hidden rows have no fragment.
         let rows = rows.filter_map(|row| {
-            let id = structure.row_box(row)?;
-            let fragment = placed.next_if(|fragment| fragment.node == id)?;
+            let fragment = placed.get(&structure.row_box(row)?)?;
             let (first, last) = match fragment.kind {
                 FragmentKind::Box { first, last } => (first, last),
                 _ => (true, true),

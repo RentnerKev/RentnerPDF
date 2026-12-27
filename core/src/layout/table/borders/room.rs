@@ -72,7 +72,9 @@ impl Widths {
     }
 
     /// Adds the lines between `row`, one of `section`, and the generated
-    /// rows that can be next to it. Only those rows take room for them.
+    /// rows that can be next to it. Only those rows take room for them:
+    /// otherwise, every row of the body would be taller for a line that is
+    /// next to at most two of them on a page.
     fn add_generated(
         &mut self,
         grid: &GridRows<'_>,
@@ -177,7 +179,9 @@ fn span_starts(table: &TableBox) -> Box<[usize]> {
 /// styles, and go on doing so.
 #[derive(Default)]
 struct Plain {
-    styles: HashMap<(*const BoxStyle, [u32; 4]), Rc<BoxStyle>>,
+    /// By style, the widths of the lines and whether it is that of a cell:
+    /// a row with the classes of its cells shares their style.
+    styles: HashMap<(*const BoxStyle, [u32; 4], bool), Rc<BoxStyle>>,
     decorations: HashMap<*const Decoration, Option<Rc<Decoration>>>,
 }
 
@@ -189,7 +193,7 @@ impl Plain {
             points: widths[side] / 2.0,
             fraction: 0.0,
         };
-        let key = (Rc::as_ptr(&node.style), widths.map(f32::to_bits));
+        let key = (Rc::as_ptr(&node.style), widths.map(f32::to_bits), is_cell);
         let style = self.styles.entry(key).or_insert_with(|| {
             let mut style = (*node.style).clone();
             style.border = Rect {

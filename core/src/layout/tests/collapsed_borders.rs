@@ -570,3 +570,52 @@ fn lines_are_part_of_the_group_of_a_table_with_opacity() {
         assert_eq!((areas(&list.pages[0]).len(), depth), (4, 0));
     }
 }
+
+#[test]
+fn lines_belong_to_the_table_and_not_to_a_faded_or_moved_cell() {
+    let line = "border-[2pt] border-[#ff0000]";
+    let rows = |row_class: &str, class: &str| {
+        [
+            row(row_class, &[cell(&format!("{line} {class}")), cell(line)]),
+            row("", &[cell(line), cell(line)]),
+        ]
+    };
+    let plain = lines(&table("", 2, &rows("", "")));
+    for class in ["opacity-0", "opacity-50", "scale-0", "translate-x-4"] {
+        for (row_class, class) in [(class, ""), ("", class)] {
+            let changed = lines(&table("", 2, &rows(row_class, class)));
+            assert_eq!(changed, plain, "row `{row_class}`, cell `{class}`");
+        }
+    }
+}
+
+#[test]
+fn faded_rows_next_to_others_keep_their_lines_on_pages() {
+    let line = "border-[2pt] border-[#ff0000]";
+    let pages = |class: &str| {
+        let joined = [
+            row(class, &[cell_with(line, r#","rowSpan":2"#), cell(line)]),
+            row("", &[cell(line)]),
+        ];
+        let rows: Vec<String> = (0..4).flat_map(|_| joined.clone()).collect();
+        let list = paint(100.0, &table("", 2, &rows));
+        list.pages.iter().map(areas).collect::<Vec<_>>()
+    };
+    let plain = pages("");
+    assert!(plain.len() > 1);
+    assert_eq!(pages("opacity-50"), plain);
+}
+
+#[test]
+fn rows_have_no_padding_even_with_the_classes_of_their_cells() {
+    let class = "h-[20pt] p-[6pt]";
+    let height = |row_class: &str| {
+        let rows = [
+            row(row_class, &[cell("p-[6pt]")]),
+            row("", &[cell("")]),
+            row("", &[cell("border-t-[2pt] border-[#ff0000]")]),
+        ];
+        lines(&table("", 1, &rows))
+    };
+    assert_eq!(height(class), height("h-[20pt]"));
+}

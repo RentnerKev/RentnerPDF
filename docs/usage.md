@@ -1389,6 +1389,7 @@ const grid = (
 - Where borders meet, one of them wins: the wider one, then `border-double` over solid, `border-dashed` and `border-dotted`, then that of a cell over that of a row over that of the table, then that of the first cell or row. `border-hidden` always wins and leaves no line there, whereas `border-none` lets the others win.
 - Rows have their own borders either way; with `border-collapse`, they share their lines with the cells. `divide-*` on the table or a row works like borders of its rows or cells.
 - The line lies in the middle: each cell keeps room for one half of it, and the table for the outer half. Gaps and the padding of the table and its rows do not apply, and `rounded-*` rounds only backgrounds.
+- The lines belong to the table. So `opacity-*`, `invisible` and transforms on a row or a cell do not change them, as in browsers; on the table, they do.
 - Where the table goes on on the next page, both pages have the whole line between the last row and the next one; browsers print only one half on each page. Repeated header and footer rows keep the lines of the table around them, and rows with running totals have lines like all others.
 - On other components, both classes give an `UNSUPPORTED_CLASS` warning.
 
