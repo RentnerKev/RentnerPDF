@@ -23,6 +23,7 @@ use super::shaper::{Direction, Language, ShapePlan, ShaperScratch};
 use super::analysis::{Analysis, ScriptTag};
 use super::fallback::Fallback;
 use super::fonts::{Face, FontChain, FontInstance, FontRegistry, FontSnapshot};
+use super::hyphenation::SOFT_HYPHEN;
 use super::model::{Run, ShapedParagraph, SmallOne};
 use super::run_cache::{RawGlyph, RunCache};
 use super::style::{NumericVariants, ParagraphStyle};
@@ -440,11 +441,14 @@ impl Shaper<'_> {
                 while grapheme_end < end && !analysis.grapheme_start[grapheme_end] {
                     grapheme_end += 1;
                 }
-                let font = fallback.select(
-                    &analysis.chars[grapheme..grapheme_end],
-                    run_font,
-                    &mut paragraph.missing,
-                );
+                let chars = &analysis.chars[grapheme..grapheme_end];
+                // In right-to-left text, the letters around a soft hyphen can
+                // join, so it stays in their run.
+                let font = if chars == [SOFT_HYPHEN] && level.is_multiple_of(2) {
+                    fallback.select_hyphen(run_font)
+                } else {
+                    fallback.select(chars, run_font, &mut paragraph.missing)
+                };
                 if let Some(current) = run_font
                     && current != font
                 {

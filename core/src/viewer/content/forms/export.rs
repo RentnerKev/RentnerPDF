@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 use std::io::Write as _;
 
 use crate::data::Data;
+use crate::fonts::webfont::{UnpackError, WebFont};
+use crate::limits::Limits;
 use crate::pdf::syntax::object::{Dict, ObjRef, Stream};
 use crate::viewer::write_pdf_name;
 
@@ -38,7 +40,10 @@ impl Document {
         let fallback = Some(Data::from(
             &include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf")[..],
         ));
-        let fonts = fonts.into_iter().map(Data::from).collect();
+        let fonts = fonts
+            .into_iter()
+            .map(supplied_font)
+            .collect::<Result<_, _>>()?;
         self.revised_pdf(|revision| {
             fill(
                 self,
@@ -50,6 +55,20 @@ impl Document {
             )
         })
     }
+}
+
+/// A font file of the application, unpacked if it is a web font.
+pub(in crate::viewer) fn supplied_font(data: Vec<u8>) -> Result<Data, Error> {
+    let Some(format) = WebFont::of(&data) else {
+        return Ok(data.into());
+    };
+    format
+        .unpack(&data, Limits::default().max_font_bytes)
+        .map(Data::from)
+        .map_err(|error| match error {
+            UnpackError::Damaged => Error::UnsupportedFont,
+            UnpackError::TooLarge(_) => Error::Limit,
+        })
 }
 
 /// Adds edited values, encoded as for [`Document::filled_pdf`].

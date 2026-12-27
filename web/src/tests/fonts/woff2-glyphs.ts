@@ -148,6 +148,23 @@ function writeComposite(streams: Streams, glyph: DataView): void {
 }
 
 /**
+ * The size of `glyf` that font tools write into WOFF2 files: they first move
+ * every glyph to a multiple of four bytes.
+ */
+export function alignedGlyphsSize(tables: FontTables): number {
+    const loca = view(table(tables, 'loca'))
+    const count = view(table(tables, 'maxp')).getUint16(4)
+    const long = view(table(tables, 'head')).getInt16(50) !== 0
+    function offsetOf(glyph: number): number {
+        return long ? loca.getUint32(glyph * 4) : loca.getUint16(glyph * 2) * 2
+    }
+    let size = 0
+    for (let glyph = 0; glyph < count; glyph += 1)
+        size += Math.ceil((offsetOf(glyph + 1) - offsetOf(glyph)) / 4) * 4
+    return size
+}
+
+/**
  * The WOFF2 form of `glyf`; `undefined` for glyphs with cubic curves, which
  * the form cannot store.
  */

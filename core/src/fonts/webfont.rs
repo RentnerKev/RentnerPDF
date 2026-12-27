@@ -49,15 +49,14 @@ impl WebFont {
             Self::Woff => {
                 let file = woff::File::read(data).ok_or(UnpackError::Damaged)?;
                 within(file.unpacked_size())?;
-                file.unpack()
+                file.unpack().ok_or(UnpackError::Damaged)?
             }
             Self::Woff2 => {
                 let file = woff2::File::read(data).ok_or(UnpackError::Damaged)?;
                 within(file.unpacked_size())?;
-                file.unpack(limit)
+                file.unpack(limit)?
             }
-        }
-        .ok_or(UnpackError::Damaged)?;
+        };
         // Tables that WOFF2 rebuilds can have another size than the file says.
         within(font.len() as u64)?;
         Ok(font)

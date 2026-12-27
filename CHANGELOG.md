@@ -12,7 +12,7 @@
 
 ### Fonts
 
-- `createEngine({ fonts })` and `registerFont()` take WOFF2 and WOFF files, static and variable, on the native and the WebAssembly engine and in the worker. The PDF is the same as with the uncompressed font, and `limits.maxFontBytes` also applies to the unpacked font. The package still has no dependencies; the WebAssembly engine grows by about 3 % ([guide](docs/usage.md#fonts-and-fallback)). [#500](https://github.com/RentnerKev/RentnerPDF/issues/500)
+- `createEngine({ fonts })` and `registerFont()` take WOFF2 and WOFF files, static and variable, on the native and the WebAssembly engine, in the worker and in the viewer, there also as `formFonts`. The PDF looks the same as with the uncompressed font, and `limits.maxFontBytes` also applies to the unpacked font. The package still has no dependencies; the WebAssembly engine grows by about 3 % ([guide](docs/usage.md#fonts-and-fallback)). [#500](https://github.com/RentnerKev/RentnerPDF/issues/500)
 - Several files of one family, weight and style work together, such as `latin` and `latin-ext` of Google Fonts: characters that the first file lacks come from the next one. Before, only the first file was used. [#500](https://github.com/RentnerKev/RentnerPDF/issues/500)
 
 ### Server
@@ -37,7 +37,7 @@
 
 ### Behavior changes
 
-- **Several files of one font:** if registered files have the same family, weight, width and style, characters that the first one lacks now come from the other files instead of the default family or another fallback font. [#500](https://github.com/RentnerKev/RentnerPDF/issues/500)
+- **Several files of one font:** if registered files have the same family, weight, width and style, characters that the first one lacks now come from the other files instead of the default family or another fallback font. A line that ends at a soft hyphen now shows a hyphen of the next font if its own font has none, as files for Cyrillic only. [#500](https://github.com/RentnerKev/RentnerPDF/issues/500)
 - **Layout as in browsers:** pages can look different where a picture has a fixed height, a grid item or a child of a `flex-col` box with margins is as wide as its content, or a row uses `items-baseline` or `self-baseline`. The section Layout above describes each case.
 - **Printed invoices:** the pages of PDFs with the experimental invoice components change. `<InvoiceTotals>` leaves out the total excluding VAT without allowances, the total VAT with one VAT rate and the total including VAT, which `allRows` brings back. `<InvoiceParty>` shows the country only if the seller and the buyer are in different countries. The cells of `<InvoiceLines>` and `<InvoiceTotals>` have the class `px-1` unless `cellClassName` replaces it. `renderXmlInvoice()` keeps every value and writes names beside the codes of units and countries, such as "3 hours (HUR)" and "Germany (DE)". [#506](https://github.com/RentnerKev/RentnerPDF/pull/506)
 - **Types of invoices:** in the experimental input types, `quantity`, `unitPrice`, `rate` and `amount` are now `string | number` and the `tax` of a line or an allowance is optional. `Invoice`, the result of `createInvoice()`, keeps decimal strings and the VAT of every line. Allowances of the input have the type `InvoiceAllowanceInput`. [#509](https://github.com/RentnerKev/RentnerPDF/pull/509)

@@ -24,6 +24,9 @@ impl<'a> File<'a> {
         let count = read::<u16>(data, 12)?;
         let mut cursor = Cursor::new(data);
         cursor.advance(HEADER_SIZE);
+        // Tables that share bytes are not allowed. A small file could else
+        // take as long as a large one.
+        let mut left = data.len();
         let tables = (0..count)
             .map(|_| {
                 let tag = *cursor.read_bytes(4)?.first_chunk()?;
@@ -32,6 +35,7 @@ impl<'a> File<'a> {
                 let size = cursor.read::<u32>()?;
                 let _checksum = cursor.read::<u32>()?;
                 let end = offset.checked_add(packed_size as usize)?;
+                left = left.checked_sub(packed_size as usize)?;
                 (packed_size <= size).then_some(Table {
                     tag,
                     packed: data.get(offset..end)?,

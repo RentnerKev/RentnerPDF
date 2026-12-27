@@ -506,6 +506,7 @@ test('shapes form text with the fonts of the application', async () => {
     }
     try {
         for (const [notes, font] of [
+            ['שלום עולם', 'fonts/web/NotoSansHebrew-Regular.woff2'],
             ['مرحبا بالعالم', 'fonts/NotoNaskhArabic-Regular.ttf'],
             ['हिन्दी', 'fonts/NotoSansDevanagari-Subset.ttf'],
             ['漢字', 'fonts/NotoSansCJKjp-Subset.otf'],

@@ -10,7 +10,7 @@ import {
     tagBytes,
     view,
 } from './sfnt.ts'
-import { packGlyphs, packMetrics } from './woff2-glyphs.ts'
+import { alignedGlyphsSize, packGlyphs, packMetrics } from './woff2-glyphs.ts'
 
 /** The tags that the table directory stores as an index. */
 const KNOWN_TAGS =
@@ -67,7 +67,13 @@ function storedTables(tables: FontTables, transform: boolean) {
             if (tag === 'glyf')
                 return glyphs === undefined
                     ? { tag, size, bytes, version: 3 }
-                    : { tag, size, bytes: glyphs, version: 0, packed: true }
+                    : {
+                          tag,
+                          size: alignedGlyphsSize(tables),
+                          bytes: glyphs,
+                          version: 0,
+                          packed: true,
+                      }
             if (tag === 'loca')
                 return glyphs === undefined
                     ? { tag, size, bytes, version: 3 }

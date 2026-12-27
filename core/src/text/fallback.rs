@@ -13,12 +13,15 @@
 //!   glyphs. SVG-only color fonts come last. They can supply outlines,
 //!   but the PDF writer has no renderer for their SVG glyphs.
 //! - A grapheme of only default-ignorable characters (joiners, variation
-//!   selectors) stays in the current run.
+//!   selectors) stays in the current run. A soft hyphen leaves it for a font
+//!   with a hyphen if the current font has none, such as the Cyrillic file
+//!   of a web font.
 //! - A grapheme no font covers takes the font that covers its base
 //!   character, else the primary font, and draws `.notdef` for what is
 //!   missing; those characters are reported (`MISSING_GLYPH`).
 
 use super::fonts::{FontInstance, FontRegistry, GlyphColor};
+use super::hyphenation::hyphen_character;
 use super::unicode::{self, is_default_ignorable};
 
 const ZERO_WIDTH_JOINER: char = '\u{200D}';
@@ -80,6 +83,17 @@ impl<'a> Fallback<'a> {
             }
         }
         None
+    }
+
+    /// The font of a soft hyphen after text in the font `current`: the first
+    /// of the chain with a hyphen, if that font has none.
+    pub(super) fn select_hyphen(&self, current: Option<usize>) -> usize {
+        let current = current.unwrap_or(0);
+        let has_hyphen = |instance: &FontInstance| hyphen_character(self.fonts, instance).is_some();
+        if self.chain.get(current).is_some_and(has_hyphen) {
+            return current;
+        }
+        self.chain.iter().position(has_hyphen).unwrap_or(current)
     }
 
     /// The index in the chain of the font that draws `grapheme`; `current`

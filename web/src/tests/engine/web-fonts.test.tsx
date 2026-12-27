@@ -1,5 +1,6 @@
 // WOFF2 and WOFF files as fonts: the PDFs are the same as with the fonts
-// that they pack, on every backend.
+// that they pack, on every backend. The WOFF2 files have the sizes that font
+// tools write, which move the glyphs before they pack them.
 import { describe, expect, test } from 'bun:test'
 import {
     createEngine,
@@ -116,6 +117,40 @@ for (const backend of backends) {
             const after = await engine.renderDetailed(sample(text))
             expect(after.warnings).toEqual([])
             await engine.close()
+        })
+
+        test('a soft hyphen takes its hyphen from the file that has one', async () => {
+            const isCyrillic = codeOf('\u0400\u045f')
+            const files = [
+                woff2(withCharacters(notoSans, isCyrillic)),
+                woff2(withCharacters(notoSans, (code) => !isCyrillic(code))),
+            ]
+            const text = 'перенос\u00adслова'
+            const narrow = (
+                <Document creationDate="2026-01-02T03:04:05Z">
+                    <Page>
+                        <Text className="w-[60pt]">{text}</Text>
+                    </Page>
+                </Document>
+            )
+            async function embedded(registered: Uint8Array[]) {
+                const engine = await createEngine({
+                    backend,
+                    defaultFont: false,
+                    fonts: registered,
+                })
+                try {
+                    const { pdf, warnings } =
+                        await engine.renderDetailed(narrow)
+                    expect(warnings).toEqual([])
+                    return pdfText(pdf).match(/\/FontFile2/g)
+                } finally {
+                    await engine.close()
+                }
+            }
+            // The letters come from the first file, the hyphen from the second.
+            expect(await embedded(files)).toHaveLength(2)
+            expect(await embedded(files.slice(0, 1))).toHaveLength(1)
         })
 
         test('damaged and oversized files fail with a clear error', async () => {

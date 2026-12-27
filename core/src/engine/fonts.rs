@@ -8,10 +8,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::error::Error;
-#[cfg(not(rentnerpdf_layout_viewer))]
-use crate::error::ErrorCode;
-#[cfg(not(rentnerpdf_layout_viewer))]
+use crate::error::{Error, ErrorCode};
 use crate::fonts::webfont::{UnpackError, WebFont};
 use crate::limits::Limits;
 use crate::text::{FaceInfo, FontRegistry};
@@ -101,7 +98,6 @@ impl fmt::Debug for FontSet {
 
 /// The font file in `data`, which a web font packs. The limit applies to the
 /// file and to the unpacked font; `index` names the font in errors.
-#[cfg(not(rentnerpdf_layout_viewer))]
 pub(super) fn unpack(limits: &Limits, data: Vec<u8>, index: usize) -> Result<Vec<u8>, Error> {
     limits.check_font_size(data.len(), index)?;
     let Some(format) = WebFont::of(&data) else {
@@ -122,11 +118,4 @@ pub(super) fn unpack(limits: &Limits, data: Vec<u8>, index: usize) -> Result<Vec
                 ),
             ),
         })
-}
-
-/// The viewer lays out with the fonts that the engine unpacked.
-#[cfg(rentnerpdf_layout_viewer)]
-pub(super) fn unpack(limits: &Limits, data: Vec<u8>, index: usize) -> Result<Vec<u8>, Error> {
-    limits.check_font_size(data.len(), index)?;
-    Ok(data)
 }

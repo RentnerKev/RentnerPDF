@@ -84,6 +84,7 @@ fn the_unpacked_size_is_limited() {
                 Err(UnpackError::TooLarge(_))
             ));
         }
+        // The size that a file says can be larger than the font.
         assert!(unpack(&data, size + 1024).is_ok());
     }
     // A table that says it has 4 GiB.
@@ -100,10 +101,30 @@ fn cut_files_are_damaged() {
     for (packed, _) in FONTS {
         let data = font(&format!("web/{packed}"));
         let step = data.len().div_ceil(500);
-        for end in (4..data.len() - 4).step_by(step) {
-            assert_eq!(unpack(&data[..end], 1 << 20), Err(UnpackError::Damaged));
+        for end in (12..data.len() - 4).step_by(step) {
+            let mut cut = data[..end].to_vec();
+            assert_eq!(unpack(&cut, 1 << 20), Err(UnpackError::Damaged));
+            // With the right length, the tables are what is missing.
+            cut[8..12].copy_from_slice(&(end as u32).to_be_bytes());
+            assert_eq!(unpack(&cut, 1 << 20), Err(UnpackError::Damaged));
         }
     }
+}
+
+/// A small WOFF file must not take as long as a large one.
+#[test]
+fn tables_cannot_share_their_bytes() {
+    let mut data = font("web/NotoSansHebrew-Regular.woff");
+    assert!(unpack(&data, 1 << 20).is_ok());
+    let largest = (0..usize::from(field::<u16>(&data, 12)))
+        .map(|index| 44 + index * 20)
+        .max_by_key(|&record| field::<u32>(&data, record + 8))
+        .expect("a table");
+    let place: Vec<u8> = data[largest + 4..largest + 16].to_vec();
+    for index in 0..usize::from(field::<u16>(&data, 12)) {
+        data[44 + index * 20 + 4..][..12].copy_from_slice(&place);
+    }
+    assert_eq!(unpack(&data, 1 << 24), Err(UnpackError::Damaged));
 }
 
 #[test]

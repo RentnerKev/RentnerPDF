@@ -45,6 +45,33 @@ test('a document source brings its own fonts for the pages and the download', as
     }
 })
 
+test('a document source takes web fonts', async () => {
+    const content = document({ lang: 'en' }, [
+        page({}, [text('Title'), text('שלום')]),
+    ])
+    const widths = await Promise.all(
+        [
+            'fonts/NotoSansHebrew-Regular.ttf',
+            'fonts/web/NotoSansHebrew-Regular.woff2',
+            'fonts/web/NotoSansHebrew-Regular.woff',
+        ].map(async (font) => {
+            const pdf = await openPdf({
+                document: content,
+                fonts: [fixture(font)],
+            })
+            try {
+                const { text: runs } = await pdf.getPageContent(0)
+                return runs.map((run) => [run.text, run.width])
+            } finally {
+                pdf.close()
+            }
+        }),
+    )
+    expect(widths[0]).toHaveLength(2)
+    expect(widths[1]).toEqual(widths[0])
+    expect(widths[2]).toEqual(widths[0])
+})
+
 test('a document source reports missing and broken fonts', async () => {
     const source = { document: document({}, [page({}, [text('Title')])]) }
     await expect(

@@ -54,13 +54,16 @@ fn decodes_blocks_that_are_not_packed() {
 }
 
 #[test]
-fn refuses_another_length_and_cut_or_longer_streams() {
+fn refuses_another_length_and_cut_streams() {
     for length in [0, 26, 28, usize::MAX] {
         assert_eq!(decompress(REPEATED, length), None, "{length}");
     }
     for end in 0..REPEATED.len() {
         assert_eq!(decompress(&REPEATED[..end], 27), None, "{end}");
     }
+    // Bytes after the end do not count, as in other decoders.
+    let longer = [REPEATED, &[0]].concat();
+    assert_eq!(decompress(&longer, 27), decompress(REPEATED, 27));
 }
 
 #[test]

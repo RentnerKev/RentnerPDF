@@ -3,6 +3,7 @@
 
 mod simple;
 
+use super::super::UnpackError;
 use super::numbers::short;
 use crate::fonts::sfnt::read::{Cursor, read};
 
@@ -44,11 +45,40 @@ impl Bits<'_> {
     }
 }
 
-/// Both tables. `size` is the size that `glyf` had in the font before it was
-/// packed; the rebuilt table must not have more than `limit` bytes.
-pub(super) fn unpack(data: &[u8], size: usize, limit: usize) -> Option<Glyphs> {
+/// The start of the table.
+struct Header<'a> {
+    glyphs: usize,
+    long_offsets: bool,
+    stored_boxes: Bits<'a>,
+    overlaps: Bits<'a>,
+}
+
+/// Both tables. `glyf` must not have more than `limit` bytes.
+///
+/// The glyphs start at even positions, as a subset in a PDF has them. The
+/// alignment of the original font is lost: packers change it first.
+pub(super) fn unpack(data: &[u8], limit: usize) -> Result<Glyphs, UnpackError> {
+    let (header, mut streams) = read_header(data).ok_or(UnpackError::Damaged)?;
+    let mut glyf = Vec::new();
+    let mut loca = Vec::new();
+    for glyph in 0..header.glyphs {
+        add_offset(&mut loca, glyf.len(), header.long_offsets)?;
+        let stored_box = header.stored_boxes.get(glyph);
+        streams
+            .glyph(&mut glyf, stored_box, header.overlaps.get(glyph))
+            .ok_or(UnpackError::Damaged)?;
+        glyf.resize(glyf.len().next_multiple_of(2), 0);
+        if glyf.len() > limit {
+            return Err(UnpackError::TooLarge(glyf.len() as u64));
+        }
+    }
+    add_offset(&mut loca, glyf.len(), header.long_offsets)?;
+    Ok(Glyphs { glyf, loca })
+}
+
+fn read_header(data: &[u8]) -> Option<(Header<'_>, Streams<'_>)> {
     let options = read::<u16>(data, 2)?;
-    let count = usize::from(read::<u16>(data, 4)?);
+    let glyphs = usize::from(read::<u16>(data, 4)?);
     let long_offsets = match read::<u16>(data, 6)? {
         0 => false,
         1 => true,
@@ -69,23 +99,29 @@ pub(super) fn unpack(data: &[u8], size: usize, limit: usize) -> Option<Glyphs> {
         boxes: Cursor::new(stream(5)?),
         instructions: Cursor::new(stream(6)?),
     };
-    let stored_boxes = Bits(streams.boxes.read_bytes(count.div_ceil(32) * 4)?);
-    let overlaps = if options & HAS_OVERLAP_BITS != 0 {
-        Bits(content.read_bytes(count.div_ceil(8))?)
-    } else {
-        Bits(&[])
+    let header = Header {
+        glyphs,
+        long_offsets,
+        stored_boxes: Bits(streams.boxes.read_bytes(glyphs.div_ceil(32) * 4)?),
+        overlaps: if options & HAS_OVERLAP_BITS != 0 {
+            Bits(content.read_bytes(glyphs.div_ceil(8))?)
+        } else {
+            Bits(&[])
+        },
     };
+    Some((header, streams))
+}
 
-    let mut glyf = Vec::new();
-    let mut ends = Vec::with_capacity(count);
-    for glyph in 0..count {
-        streams.glyph(&mut glyf, stored_boxes.get(glyph), overlaps.get(glyph))?;
-        if glyf.len() > limit {
-            return None;
-        }
-        ends.push(glyf.len());
+/// Appends an even position to `loca`.
+fn add_offset(loca: &mut Vec<u8>, position: usize, long: bool) -> Result<(), UnpackError> {
+    if long {
+        let offset = u32::try_from(position).map_err(|_| UnpackError::Damaged)?;
+        loca.extend(offset.to_be_bytes());
+    } else {
+        let offset = u16::try_from(position / 2).map_err(|_| UnpackError::Damaged)?;
+        loca.extend(offset.to_be_bytes());
     }
-    align(&glyf, &ends, size, limit, long_offsets)
+    Ok(())
 }
 
 impl<'a> Streams<'a> {
@@ -152,57 +188,4 @@ impl<'a> Streams<'a> {
         glyf.extend(self.instructions.read_bytes(usize::from(length))?);
         Some(())
     }
-}
-
-/// Aligns the glyphs, which end at `ends`, and writes their offsets. WOFF2
-/// does not store the alignment, but the size of the table tells it. Another
-/// size comes from glyphs that the font stored in a longer form; two bytes
-/// then suit both kinds of offsets.
-fn align(
-    glyphs: &[u8],
-    ends: &[usize],
-    size: usize,
-    limit: usize,
-    long_offsets: bool,
-) -> Option<Glyphs> {
-    let lengths = || {
-        let starts = std::iter::once(0).chain(ends.iter().copied());
-        starts.zip(ends).map(|(start, end)| end - start)
-    };
-    let aligned_size = |alignment: usize| -> usize {
-        lengths()
-            .map(|length| length.next_multiple_of(alignment))
-            .sum()
-    };
-    let alignments: &[usize] = if long_offsets { &[4, 2, 1] } else { &[4, 2] };
-    let alignment = alignments
-        .iter()
-        .copied()
-        .find(|&alignment| aligned_size(alignment) == size)
-        .unwrap_or(2);
-    let size = aligned_size(alignment);
-    if size > limit {
-        return None;
-    }
-
-    let mut glyf = Vec::with_capacity(size);
-    let mut loca = Vec::with_capacity((ends.len() + 1) * if long_offsets { 4 } else { 2 });
-    let mut offset = |position: usize| -> Option<()> {
-        if long_offsets {
-            loca.extend(u32::try_from(position).ok()?.to_be_bytes());
-        } else {
-            loca.extend(u16::try_from(position / 2).ok()?.to_be_bytes());
-        }
-        Some(())
-    };
-    let mut rest = glyphs;
-    offset(0)?;
-    for length in lengths() {
-        let (glyph, after) = rest.split_at_checked(length)?;
-        rest = after;
-        glyf.extend_from_slice(glyph);
-        glyf.resize(glyf.len().next_multiple_of(alignment), 0);
-        offset(glyf.len())?;
-    }
-    Some(Glyphs { glyf, loca })
 }

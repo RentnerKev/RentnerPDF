@@ -1,7 +1,8 @@
 use rentnerpdf::ir::OverflowWrap;
 use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle, TextWrapStyle};
 
-use crate::common::{engine, extract, line_text};
+use crate::common::{engine, engine_with, extract, line_text};
+use crate::fonts::noto_sans_for;
 use crate::support::layout;
 
 fn auto(language: &str, max_width: f32) -> ParagraphStyle {
@@ -246,6 +247,48 @@ fn soft_hyphens_break_with_a_hyphen_unless_hyphens_none() {
             .iter()
             .any(|cluster| cluster.break_before())
     );
+}
+
+/// The files of a split web font for Cyrillic have no hyphen.
+#[test]
+fn a_font_without_a_hyphen_takes_it_from_the_next_font() {
+    let cyrillic = noto_sans_for('\u{400}', '\u{45f}');
+    let latin = noto_sans_for(' ', '\u{ff}');
+    let style = ParagraphStyle {
+        max_width: 60.0,
+        ..ParagraphStyle::default()
+    };
+    let text = "перенос\u{AD}слова";
+    for fonts in [
+        vec![cyrillic.clone(), latin.clone()],
+        vec![latin, cyrillic.clone()],
+    ] {
+        let engine = engine_with(fonts, Vec::new());
+        let paragraph = engine.layout_paragraph(text, &style).expect("layout");
+        let lines = paragraph.lines();
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].is_hyphenated());
+        assert_eq!(line_text(&paragraph, &lines[0]), "перенос\u{AD}");
+        assert!(paragraph.missing_characters().is_empty());
+
+        let whole = |text: &str| {
+            let style = ParagraphStyle::default();
+            engine
+                .layout_paragraph(text, &style)
+                .expect("layout")
+                .width()
+        };
+        let expected = whole("перенос") + whole("-");
+        assert!((lines[0].width() - expected).abs() < 1e-3);
+        // Without a break, nothing changes.
+        assert!((whole(text) - whole("переносслова")).abs() < 1e-3);
+    }
+
+    // No font has a hyphen: the line still ends there.
+    let engine = engine_with(vec![cyrillic], Vec::new());
+    let paragraph = engine.layout_paragraph(text, &style).expect("layout");
+    assert_eq!(paragraph.lines().len(), 2);
+    assert!(!paragraph.lines()[0].is_hyphenated());
 }
 
 #[test]

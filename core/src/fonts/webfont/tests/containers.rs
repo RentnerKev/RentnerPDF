@@ -105,3 +105,60 @@ fn broken_directories_are_damaged() {
         );
     }
 }
+
+/// `glyf` with one glyph per entry of `glyphs`: a triangle or an empty glyph.
+fn packed_glyphs(glyphs: &[bool]) -> Vec<u8> {
+    let triangles = glyphs.iter().filter(|&&filled| filled).count();
+    let streams = [
+        glyphs
+            .iter()
+            .flat_map(|&filled| [0, u8::from(filled)])
+            .collect::<Vec<_>>(),
+        vec![3; triangles],
+        // Points on the curve, one to the right, one up, one to the left.
+        [11, 1, 10].repeat(triangles),
+        // The distances, then no instructions.
+        [100, 100, 100, 0].repeat(triangles),
+        Vec::new(),
+        vec![0; glyphs.len().div_ceil(32) * 4],
+        Vec::new(),
+    ];
+    let mut table = vec![0; 8];
+    table[4..6].copy_from_slice(&(glyphs.len() as u16).to_be_bytes());
+    for stream in &streams {
+        table.extend((stream.len() as u32).to_be_bytes());
+    }
+    [table, streams.concat()].concat()
+}
+
+/// A file whose directory says that `glyf` and `loca` have `size` bytes.
+fn glyphs_file(size: u8, glyphs: &[bool]) -> Vec<u8> {
+    let table = packed_glyphs(glyphs);
+    let (high, low) = ((table.len() >> 7) as u8, (table.len() & 0x7f) as u8);
+    let mut directory = vec![GLYF, size];
+    if high > 0 {
+        directory.push(0x80 | high);
+    }
+    directory.extend([low, LOCA, size, 0]);
+    file(b"\0\x01\0\0", 2, &directory, &table)
+}
+
+#[test]
+fn glyphs_start_at_even_positions_whatever_size_the_file_says() {
+    for size in [1, 44, 64] {
+        let file = glyphs_file(size, &[true, false, true]);
+        // Ten bytes, the end of the contour, no instructions, three flags
+        // and three distances, and one byte that fills the last pair.
+        let tables = unpacked_tables(&file);
+        assert_eq!(tables[0].0, *b"glyf");
+        assert_eq!(tables[0].1.len(), 40, "{size}");
+        assert_eq!(tables[1], (*b"loca", vec![0, 0, 0, 10, 0, 10, 0, 20]));
+    }
+}
+
+#[test]
+fn rebuilt_glyphs_beyond_the_limit_are_too_large() {
+    // The file says one byte, but each of its glyphs has twenty.
+    let file = glyphs_file(1, &[true; 1000]);
+    assert_eq!(unpack(&file, 1 << 14), Err(UnpackError::TooLarge(16_400)));
+}

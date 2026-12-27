@@ -8,6 +8,7 @@ mod numbers;
 
 use std::borrow::Cow;
 
+use super::UnpackError;
 use crate::brotli;
 use crate::fonts::sfnt::read::read;
 use crate::fonts::sfnt::write::FontTables;
@@ -39,11 +40,14 @@ impl<'a> File<'a> {
         font.max(self.directory.stream_size())
     }
 
-    /// The font file, or the first font of a collection. The stream and the
-    /// font must not take more than `limit` bytes each.
-    pub(super) fn unpack(&self, limit: usize) -> Option<Vec<u8>> {
-        let size = usize::try_from(self.directory.stream_size()).ok()?;
-        let data = brotli::decompress(self.stream, size)?;
+    /// The font file, or the first font of a collection. The stream, the
+    /// glyphs and the font are in memory together, with up to `limit` bytes
+    /// each.
+    pub(super) fn unpack(&self, limit: usize) -> Result<Vec<u8>, UnpackError> {
+        let data = usize::try_from(self.directory.stream_size())
+            .ok()
+            .and_then(|size| brotli::decompress(self.stream, size))
+            .ok_or(UnpackError::Damaged)?;
         let mut font = FontTables::default();
         let mut packed_metrics = None;
         for table in self.directory.tables() {
@@ -52,12 +56,12 @@ impl<'a> File<'a> {
                 continue;
             }
             if font.contains(&table.tag) {
-                return None;
+                return Err(UnpackError::Damaged);
             }
-            let bytes = data.get(table.range.clone())?;
+            let bytes = data.get(table.range.clone()).ok_or(UnpackError::Damaged)?;
             match (&table.tag, table.transformed) {
                 (b"glyf", true) => {
-                    let glyphs = glyf::unpack(bytes, table.size as usize, limit)?;
+                    let glyphs = glyf::unpack(bytes, limit)?;
                     font.add(b"glyf", glyphs.glyf).add(b"loca", glyphs.loca);
                 }
                 (b"hmtx", true) => packed_metrics = Some(bytes),
@@ -67,9 +71,9 @@ impl<'a> File<'a> {
             }
         }
         if let Some(packed) = packed_metrics {
-            let metrics = hmtx::unpack(packed, &font)?;
+            let metrics = hmtx::unpack(packed, &font).ok_or(UnpackError::Damaged)?;
             font.add(b"hmtx", Cow::Owned(metrics));
         }
-        font.finish()
+        font.finish().ok_or(UnpackError::Damaged)
     }
 }

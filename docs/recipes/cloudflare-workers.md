@@ -42,16 +42,21 @@ tsconfig = "tsconfig.json"
 
 [[rules]]
 type = "Data"
-globs = ["**/*.ttf"]
+globs = ["**/*.ttf", "**/*.woff2"]
 fallthrough = true
 ```
 
-The rule makes Wrangler import `.ttf` files as `ArrayBuffer`s. Wrangler's own rules already take `.wasm` files as compiled modules. The Worker needs no `nodejs_compat` flag. For TypeScript, declare the font imports (`src/fonts.d.ts`):
+The rule makes Wrangler import `.ttf` and `.woff2` files as `ArrayBuffer`s. Wrangler's own rules already take `.wasm` files as compiled modules. The Worker needs no `nodejs_compat` flag. For TypeScript, declare the font imports (`src/fonts.d.ts`):
 
 <!-- snippet: web/src/tests/docs/recipes/cloudflare-workers/fonts.d.ts#fonts -->
 
 ```ts
 declare module '*.ttf' {
+    const bytes: ArrayBuffer
+    export default bytes
+}
+
+declare module '*.woff2' {
     const bytes: ArrayBuffer
     export default bytes
 }
