@@ -248,7 +248,9 @@ export class PreviewSession<Input> implements PageSource {
     #pump(): void {
         const latest = this.#latest
         if (!this.#isConnected || latest === undefined) return
-        const isSerial = this.#isLocal || this.#showsPdf || this.#needsPdf
+        const isLocal =
+            this.#isLocal && this.#options.isRemote?.(latest.input) !== true
+        const isSerial = isLocal || this.#showsPdf || this.#needsPdf
         if (this.#jobs.size >= (isSerial ? 1 : MAX_REMOTE_JOBS)) return
         const isNew =
             latest !== this.#shown &&

@@ -203,6 +203,12 @@ export type {
     PdfResponseBody,
     PdfResponseOptions,
 } from './engine/Types/pdf-response.types.ts'
+export { previewResponse } from './engine/preview-response.ts'
+export type {
+    PreviewDocument,
+    PreviewHttpRequest,
+    PreviewResponseOptions,
+} from './engine/Types/preview-response.types.ts'
 export type {
     BackendChoice,
     BackendName,

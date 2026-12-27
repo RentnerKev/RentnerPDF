@@ -3,17 +3,8 @@
 // of its document, rendered by a server route or by the page's own worker.
 
 // #region live
-import { PdfPreview, type PreviewRenderOptions } from '@rentnerkev/pdf/react'
+import { PdfPreview } from '@rentnerkev/pdf/react'
 import type { Draft } from './invoice-document.ts'
-
-function fetchPreview(draft: Draft, { request, signal }: PreviewRenderOptions) {
-    return fetch('/api/invoice-preview', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ draft, request }),
-        signal,
-    })
-}
 
 // `input` is the data of the document. The pages follow every change of it.
 export function InvoiceEditorPreview({
@@ -26,7 +17,7 @@ export function InvoiceEditorPreview({
     return (
         <PdfPreview
             input={draft}
-            render={fetchPreview}
+            render="/api/invoice-preview"
             onElementClick={({ id }) => focusField(id)}
             toolbar
             className="h-full w-full"
@@ -35,6 +26,23 @@ export function InvoiceEditorPreview({
     )
 }
 // #endregion live
+
+// #region request
+import type { PreviewRenderOptions } from '@rentnerkev/pdf/react'
+
+// What the URL does, with an own header.
+export function fetchPreview(
+    draft: Draft,
+    { request, signal }: PreviewRenderOptions,
+) {
+    return fetch('/api/invoice-preview', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-tenant': 'example' },
+        body: JSON.stringify({ input: draft, request }),
+        signal,
+    })
+}
+// #endregion request
 
 // #region worker
 import { invoiceDocument } from './invoice-document.ts'

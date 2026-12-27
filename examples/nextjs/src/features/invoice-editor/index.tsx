@@ -7,7 +7,8 @@ import { useInvoiceEditorLogic } from './Hooks/useInvoiceEditorLogic'
 export function InvoiceEditor({
     render,
 }: {
-    render: PreviewRender<InvoiceDraft>
+    /** The URL of the preview route, or a function that renders. */
+    render: string | PreviewRender<InvoiceDraft>
 }) {
     const { state, handler, refs } = useInvoiceEditorLogic()
 

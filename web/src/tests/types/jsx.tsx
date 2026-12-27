@@ -7,6 +7,7 @@ import {
     type CellProps,
     type Component,
     createContext,
+    document,
     Document,
     type DocumentProps,
     type Engine,
@@ -27,6 +28,7 @@ import {
     type PdfElement,
     type PdfNode,
     pdfResponse,
+    previewResponse,
     renderToIr,
     renderToStream,
     Svg,
@@ -258,6 +260,31 @@ export async function answered(
         engine,
         timeoutMs: 10_000,
     })
+}
+
+export async function previewed(
+    request: Request,
+    engine: Engine,
+): Promise<Response> {
+    void previewResponse(request, () => invoice)
+    // The factories return documents, too, and data can come first.
+    void previewResponse(request, async () => document({}, []))
+    // @ts-expect-error -- the input is unknown until the route checks it.
+    void previewResponse(request, (input) => <Customer id={input.id} />)
+    // @ts-expect-error -- a function makes the document from the input.
+    void previewResponse(request, invoice)
+    // @ts-expect-error -- a preview has no file name.
+    void previewResponse(request, () => invoice, { filename: 'a.pdf' })
+    return previewResponse(
+        request,
+        (input) =>
+            typeof input === 'number' ? (
+                <Customer id={input} />
+            ) : (
+                new Response('Invalid customer', { status: 400 })
+            ),
+        { engine, timeoutMs: 10_000, headers: { 'x-own': 'yes' } },
+    )
 }
 
 const euros = numberFormat('de-DE', 'EUR')

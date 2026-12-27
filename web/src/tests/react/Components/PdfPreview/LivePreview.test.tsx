@@ -5,6 +5,7 @@ import {
     createEngine,
     document,
     page,
+    previewResponse,
     text,
     view,
     type DocumentInput,
@@ -25,6 +26,7 @@ import {
     type HostElement,
 } from '../../client-root.ts'
 import { markedGerman, unmarkedTexts } from '../../marked-language.ts'
+import { withPageDocument } from '../../page-document.ts'
 
 // React exposes act() in its development build.
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
@@ -40,6 +42,7 @@ afterAll(() => removeFakeCanvas())
 interface Form {
     readonly lines: readonly string[]
     readonly paid?: boolean
+    readonly due?: Date
 }
 
 /** One element per line and a checkbox in front of the page. */
@@ -332,6 +335,117 @@ clientTest('a failed render keeps the last pages', async () => {
         await update({ input: { lines: ['Again'] } })
         await until(() => container.textContent.includes('Again'))
         expect(errors).toHaveLength(1)
+    })
+})
+
+/** Answers requests as routes do, and remembers their URLs and inputs. */
+function serveRoutes() {
+    const requests: { url: string; input: unknown }[] = []
+    const fetchFile = globalThis.fetch
+    const fetched = spyOn(globalThis, 'fetch').mockImplementation(
+        Object.assign(
+            (target: string | URL | Request, init?: RequestInit) => {
+                const url = target as string
+                if (url.startsWith('blob:')) return fetchFile(url)
+                return previewResponse(
+                    new Request(`http://localhost${url}`, init),
+                    (input) => {
+                        requests.push({ url, input })
+                        return url === '/api/missing'
+                            ? new Response(null, { status: 404 })
+                            : formDocument(input as Form)
+                    },
+                    { engine },
+                )
+            },
+            { preconnect: fetch.preconnect },
+        ),
+    )
+    return { requests, [Symbol.dispose]: () => fetched.mockRestore() }
+}
+
+clientTest('a URL as render posts the input to its route', async () => {
+    using routes = serveRoutes()
+    const input = { lines: ['One', 'Two'], due: new Date(0) }
+    await withPreview({ input, render: '/api/form' }, async (preview) => {
+        const { container, errors, until, update } = preview
+        await until(() => isShown(preview))
+        expect(container.textContent).toContain('OneTwo')
+        const sent = { ...input, due: '1970-01-01T00:00:00.000Z' }
+        expect(routes.requests).toEqual([{ url: '/api/form', input: sent }])
+
+        // The same content does not render again, another route does.
+        await update({ input: { ...input, due: new Date(0) } })
+        await update({ render: '/api/missing' })
+        await until(() => errors.length > 0)
+        expect(errors).toEqual([
+            new Error('the preview request failed (HTTP 404)'),
+        ])
+        expect(container.textContent).toContain('OneTwo')
+        await update({ render: '/api/other' })
+        await until(() => routes.requests.length === 3)
+        expect(routes.requests.map(({ url }) => url)).toEqual([
+            '/api/form',
+            '/api/missing',
+            '/api/other',
+        ])
+
+        // So does a change from a route to a function.
+        await update({
+            render: (_form, options) =>
+                renderForm({ lines: ['Local'] }, options),
+        })
+        await until(() => container.textContent.includes('Local'))
+        expect(errors).toHaveLength(1)
+        expect(routes.requests).toHaveLength(3)
+    })
+})
+
+clientTest('another URL does not wait for the first one', async () => {
+    const signals: AbortSignal[] = []
+    const fetched = spyOn(globalThis, 'fetch').mockImplementation(
+        Object.assign(
+            (_target: string | URL | Request, init?: RequestInit) => {
+                signals.push(init!.signal!)
+                return new Promise<never>(() => undefined)
+            },
+            { preconnect: fetch.preconnect },
+        ),
+    )
+    await withPreview({ render: '/api/silent' }, async (preview) => {
+        await preview.until(() => signals.length === 1)
+        fetched.mockRestore()
+        using routes = serveRoutes()
+        await preview.update({ render: '/api/form' })
+        await preview.until(() => isShown(preview))
+        expect(routes.requests).toHaveLength(1)
+        expect(signals[0]!.aborted).toBeTrue()
+    })
+})
+
+clientTest('a URL never gets the input that a function rendered', async () => {
+    using routes = serveRoutes()
+    const inputs: Form[] = []
+    function render(form: Form, options: PreviewRenderOptions) {
+        inputs.push(form)
+        return renderForm(form, options)
+    }
+    const local = { lines: ['Local'] }
+    const props = { input: local, render, toolbar: true }
+    await withPreview(props, async (preview) => {
+        const { all, errors, get, until, update } = preview
+        await until(() => isShown(preview))
+        await until(() => all('Download PDF').length > 0)
+        const sent = { lines: ['Sent'] }
+        await update({ input: sent, render: '/api/missing' })
+        await until(() => errors.length > 0)
+        // The pages of the function are still there, and so is their PDF.
+        await withPageDocument(async ({ downloads }) => {
+            await fire(get('Download PDF'), 'click')
+            await until(() => downloads.length > 0)
+        })
+        expect(inputs).toEqual([local, local])
+        expect(routes.requests).toEqual([{ url: '/api/missing', input: sent }])
     })
 })
 

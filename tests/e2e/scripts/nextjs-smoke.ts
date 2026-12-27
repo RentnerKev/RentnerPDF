@@ -20,6 +20,7 @@ import { isMain } from '../../../scripts/lib/runtime.ts'
 import type { BrowserSelection } from './lib/Types/playwright.types.ts'
 import { hostTargetName } from '../../../scripts/package-targets.ts'
 import { checkPdf, clientLeaks } from './framework-smoke.ts'
+import { checkPreviewRoute } from './preview-route.ts'
 import { checkExample, type RunnableExample } from './runnable-example.ts'
 import { installFixture, stagePackages } from './staged-fixture.ts'
 import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
@@ -32,7 +33,9 @@ import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
 //   engine and the host's single native package, and runs on its own
 //   outside the project,
 // - the App Router route (own JSX runtime) and the Pages Router API route
-//   (React with hooks) answer with PDFs from both engines.
+//   (React with hooks) answer with PDFs from both engines,
+// - an App Router route answers a live preview: pages, refused bodies and
+//   browsers that leave.
 // Then it builds the example for React developers (examples/nextjs, #321)
 // with the same packages and runs the fixture's Playwright tests against
 // `next start`: the viewer and the live preview in client components, with
@@ -149,7 +152,7 @@ async function serveStandalone(
             PORT: String(port),
         },
         port,
-        async (origin) => {
+        async (origin, output) => {
             for (const route of routes)
                 for (const backend of ['native', 'wasm'] as const)
                     // eslint-disable-next-line no-await-in-loop -- one request at a time keeps the timings apart
@@ -159,6 +162,11 @@ async function serveStandalone(
                         `${label}: ${route.label} on ${backend}`,
                         backend,
                     )
+            await checkPreviewRoute(
+                `${origin}/api/preview`,
+                `${label}: previewResponse() in the App Router`,
+                output,
+            )
         },
     )
 }

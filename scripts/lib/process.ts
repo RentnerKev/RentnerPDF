@@ -1,5 +1,10 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import {
+    spawn,
+    type ChildProcess,
+    type ChildProcessByStdio,
+} from 'node:child_process'
 import { createServer } from 'node:net'
+import type { Readable } from 'node:stream'
 import { isRecord } from './runtime.ts'
 
 // Child processes of the consumer checks: commands that must succeed,
@@ -37,20 +42,25 @@ export function runCaptured(
             env,
             stdio: ['ignore', 'pipe', 'pipe'],
         })
-        let output = ''
-        function collect(chunk: Buffer, stream: NodeJS.WriteStream) {
-            output += chunk.toString()
-            stream.write(chunk)
-        }
-        child.stdout.on('data', (chunk: Buffer) =>
-            collect(chunk, process.stdout),
-        )
-        child.stderr.on('data', (chunk: Buffer) =>
-            collect(chunk, process.stderr),
-        )
+        const output = collectOutput(child)
         child.once('error', rejectRun)
-        child.once('close', (code) => resolveRun({ code, output }))
+        child.once('close', (code) => resolveRun({ code, output: output() }))
     })
+}
+
+/** Shows what a program writes; the function returns it all up to now. */
+function collectOutput({
+    stdout,
+    stderr,
+}: ChildProcessByStdio<null, Readable, Readable>): () => string {
+    let output = ''
+    function collect(chunk: Buffer, stream: NodeJS.WriteStream) {
+        output += chunk.toString()
+        stream.write(chunk)
+    }
+    stdout.on('data', (chunk: Buffer) => collect(chunk, process.stdout))
+    stderr.on('data', (chunk: Buffer) => collect(chunk, process.stderr))
+    return () => output
 }
 
 /** A free TCP port on the loopback interface. */
@@ -66,7 +76,7 @@ export function freePort(): Promise<number> {
     })
 }
 
-function delay(ms: number): Promise<void> {
+export function delay(ms: number): Promise<void> {
     return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
 }
 
@@ -106,8 +116,9 @@ export function stopProcess(child: ChildProcess): Promise<void> {
 }
 
 /**
- * Starts a server program with inherited output, waits up to two minutes
- * until it answers on `port`, runs `check` with its origin and stops it.
+ * Starts a server program and shows its output, waits up to two minutes
+ * until it answers on `port`, runs `check` with its origin and its output so
+ * far, and stops it.
  */
 export async function withServer(
     program: string,
@@ -115,13 +126,18 @@ export async function withServer(
     cwd: string,
     env: NodeJS.ProcessEnv,
     port: number,
-    check: (origin: string) => Promise<void>,
+    check: (origin: string, output: () => string) => Promise<void>,
 ): Promise<void> {
-    const child = spawn(program, [...args], { cwd, env, stdio: 'inherit' })
+    const child = spawn(program, [...args], {
+        cwd,
+        env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const output = collectOutput(child)
     try {
         const origin = `http://127.0.0.1:${port}`
         await waitForServer(`${origin}/`, child, 120_000)
-        await check(origin)
+        await check(origin, output)
     } finally {
         await stopProcess(child)
     }

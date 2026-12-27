@@ -248,6 +248,39 @@ export async function answered(
     })
 }
 
+export async function previewed(
+    request: Request,
+    engine: own.Engine,
+): Promise<Response> {
+    void react.previewResponse(request, async () => <react.Document />)
+    // @ts-expect-error -- the input is unknown until the route checks it.
+    void react.previewResponse(request, (input) => <p>{input.number}</p>)
+    return react.previewResponse(
+        request,
+        (input) =>
+            typeof input === 'string' ? (
+                <react.Document title={input} />
+            ) : (
+                new Response('Invalid invoice', { status: 400 })
+            ),
+        { engine, timeoutMs: 10_000 },
+    )
+}
+
+export const previews = [
+    <react.PdfPreview input={{ number: '1' }} render="/api/preview" />,
+    <react.PdfPreview
+        input={{ number: '1' }}
+        render={({ number }, { request, signal }) =>
+            fetch(`/api/preview/${number}?${request}`, { signal })
+        }
+    />,
+    // @ts-expect-error -- a URL is text, as in `fetch()` of a route.
+    <react.PdfPreview input={{}} render={new URL('https://example.com')} />,
+    // @ts-expect-error -- the route needs the data of the document.
+    <react.PdfPreview render="/api/preview" />,
+]
+
 export const wrongProps = (
     // @ts-expect-error -- the props are checked like in the own runtime.
     <react.Text className={1}>x</react.Text>

@@ -4,7 +4,7 @@ import { checkTimeout, deadline } from './abort.ts'
 import { arrayBufferBytes } from './array-buffer-bytes.ts'
 import { safeFileName, shortFileName } from './file-name.ts'
 import { getDefaultEngine } from './render.ts'
-import type { RenderInput } from './Types/engine.types.ts'
+import type { Engine, RenderInput } from './Types/engine.types.ts'
 import type {
     PdfRequestOptions,
     PdfResponseBody,
@@ -56,44 +56,54 @@ export function finishedPdfResponse(
             'pdfResponse() takes a PDF (its bytes or a stream), or a Request and the document to render',
         )
     const body = pdf instanceof Uint8Array ? arrayBufferBytes(pdf) : pdf
-    const headers = new Headers(options.headers)
-    if (!headers.has('content-type'))
-        headers.set('content-type', 'application/pdf')
-    if (!headers.has('content-disposition'))
-        headers.set('content-disposition', contentDisposition(options))
-    return new Response(body, { headers })
+    return new Response(body, {
+        headers: withDefaults(options.headers, {
+            'content-type': 'application/pdf',
+            'content-disposition': contentDisposition(options),
+        }),
+    })
+}
+
+/** An application's headers, and the `defaults` that it does not set. */
+export function withDefaults(
+    own: PdfResponseOptions['headers'],
+    defaults: Readonly<Record<string, string>>,
+): Headers {
+    const headers = new Headers(own)
+    for (const [name, value] of Object.entries(defaults))
+        if (!headers.has(name)) headers.set(name, value)
+    return headers
 }
 
 /**
- * The response to `request` with the PDF of `render`, which stops with the
- * request's signal: a client that left is no error of the server.
+ * The response of `respond`, which stops with the request's `signal`: a
+ * client that left is no error of the server.
  */
-export async function renderedPdfResponse(
+export async function respondTo(
     { signal }: Pick<Request, 'signal'>,
-    options: PdfRequestOptions | undefined,
-    render: (signal: AbortSignal) => Promise<PdfBytes>,
+    respond: (signal: AbortSignal) => Promise<Response>,
 ): Promise<Response> {
-    let pdf: PdfBytes
     try {
-        pdf = await render(signal)
+        return await respond(signal)
     } catch (error) {
         if (!signal.aborted) throw error
         return new Response(null, { status: CLIENT_CLOSED_REQUEST })
     }
-    return finishedPdfResponse(pdf, options)
 }
 
-async function renderWithin(
-    input: RenderInput,
-    { engine, timeoutMs }: PdfRequestOptions = {},
+/** Renders with the engine of `options`, or the default one, in their time. */
+export async function renderWithin(
+    { engine, timeoutMs }: Pick<PdfRequestOptions, 'engine' | 'timeoutMs'>,
     signal: AbortSignal,
+    render: (engine: Engine, signal: AbortSignal) => Promise<PdfBytes>,
 ): Promise<PdfBytes> {
     checkTimeout(timeoutMs)
     const limit = deadline(signal, timeoutMs)
     try {
-        return await (engine ?? (await getDefaultEngine())).render(input, {
-            signal: limit?.signal ?? signal,
-        })
+        return await render(
+            engine ?? (await getDefaultEngine()),
+            limit?.signal ?? signal,
+        )
     } finally {
         limit?.clear()
     }
@@ -125,11 +135,16 @@ export function pdfResponse(
 export function pdfResponse(
     source: PdfResponseBody | Pick<Request, 'signal'>,
     second?: RenderInput | PdfResponseOptions,
-    options?: PdfRequestOptions,
+    options: PdfRequestOptions = {},
 ): Response | Promise<Response> {
-    return isRequest(source)
-        ? renderedPdfResponse(source, options, (signal) =>
-              renderWithin(second as RenderInput, options, signal),
-          )
-        : finishedPdfResponse(source, second as PdfResponseOptions)
+    if (!isRequest(source))
+        return finishedPdfResponse(source, second as PdfResponseOptions)
+    return respondTo(source, async (client) =>
+        finishedPdfResponse(
+            await renderWithin(options, client, (engine, signal) =>
+                engine.render(second as RenderInput, { signal }),
+            ),
+            options,
+        ),
+    )
 }

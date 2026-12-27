@@ -15,12 +15,14 @@ const LivePreview = /* @__PURE__ */ onDemand<PdfLivePreviewProps<unknown>>(
  *
  * With `input` and `render`, the pages are drawn on a canvas and follow every
  * keystroke. They keep their scroll position and zoom, and their elements are
- * clickable. `render` calls `renderPreview` on your server or in a worker:
+ * clickable. `render` is the URL of a route that answers with
+ * `previewResponse()`, or a function that calls `renderPreview`, for example
+ * in a worker:
  *
  * ```tsx
  * <PdfPreview
  *     input={draft}
- *     render={fetchPreview}
+ *     render="/api/invoice-preview"
  *     onElementClick={({ id }) => focusField(id)}
  * />
  * ```

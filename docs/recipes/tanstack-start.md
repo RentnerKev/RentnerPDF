@@ -285,12 +285,9 @@ The code below comes from the [example app](../../examples/tanstack-start/README
 <!-- snippet: examples/tanstack-start/src/server/invoice-preview.ts -->
 
 ```ts
-import { createEngine, type Engine } from '@rentnerkev/pdf'
-import { z } from 'zod'
+import { createEngine, previewResponse, type Engine } from '@rentnerkev/pdf'
 import { invoiceDocument } from '../pdf/invoice-document.ts'
 import { invoiceDraft } from '../pdf/invoice-draft.ts'
-
-const previewBody = z.object({ draft: invoiceDraft, request: z.string() })
 
 // One engine per server process, shared by all requests.
 let engine: Promise<Engine> | undefined
@@ -299,19 +296,17 @@ function pdfEngine(): Promise<Engine> {
 }
 
 /** Lays out the pages of the posted draft that the preview asks for. */
-export async function invoicePreview(httpRequest: Request): Promise<Response> {
-    const json: unknown = await httpRequest.json().catch(() => undefined)
-    const body = previewBody.safeParse(json)
-    if (!body.success) return new Response('Invalid invoice', { status: 400 })
-
-    const { draft, request } = body.data
-    const pdf = await pdfEngine()
-    const preview = await pdf.renderPreview(invoiceDocument(draft), {
+export async function invoicePreview(request: Request): Promise<Response> {
+    return previewResponse(
         request,
-        signal: httpRequest.signal,
-    })
-    // A draft can hold personal data, so nothing may cache its pages.
-    return new Response(preview, { headers: { 'cache-control': 'no-store' } })
+        (input) => {
+            const draft = invoiceDraft.safeParse(input)
+            return draft.success
+                ? invoiceDocument(draft.data)
+                : new Response('Invalid invoice', { status: 400 })
+        },
+        { engine: await pdfEngine() },
+    )
 }
 ```
 
@@ -333,29 +328,9 @@ export const Route = createFileRoute('/api/invoice-preview')({
 })
 ```
 
-The client asks it for the pages:
+A page shows them with `<PdfPreview input={draft} render="/api/invoice-preview" toolbar />`. The server renders its `fallback`. The download in the toolbar gets the PDF from the same route, so both use `invoiceDocument()`. For own headers, pass a [function as `render`](../usage.md#live-preview).
 
-<!-- snippet: examples/tanstack-start/src/pdf/render-on-server.ts -->
-
-```ts
-import type { PreviewRenderOptions } from '@rentnerkev/pdf/react'
-import type { InvoiceDraft } from './invoice-draft.ts'
-
-/** The preview route lays out the pages. The browser loads no WebAssembly. */
-export function renderOnServer(
-    draft: InvoiceDraft,
-    { request, signal }: PreviewRenderOptions,
-) {
-    return fetch('/api/invoice-preview', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ draft, request }),
-        signal,
-    })
-}
-```
-
-A page shows them with `<PdfPreview input={draft} render={renderOnServer} toolbar />`. The server renders its `fallback`. The download in the toolbar gets the PDF from the same route, so both use `invoiceDocument()`.
+The preview cancels requests that it no longer needs, and `previewResponse()` stops their renders. TanStack Start itself (seen with 1.170.3) writes an `AbortError` to the log for every request that a browser cancels, whatever its route does.
 
 The route does the work of a PDF export and receives drafts that can hold personal data. The example lists [what to check before you go live](../../examples/tanstack-start/README.md#before-you-go-live).
 

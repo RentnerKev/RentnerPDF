@@ -22,6 +22,7 @@ import {
 import { isMain, isRecord } from '../../../scripts/lib/runtime.ts'
 import type { BrowserSelection } from './lib/Types/playwright.types.ts'
 import { hostTargetName } from '../../../scripts/package-targets.ts'
+import { checkPreviewRoute } from './preview-route.ts'
 import { checkExample, type RunnableExample } from './runnable-example.ts'
 import {
     installFixture,
@@ -39,7 +40,8 @@ import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
 //   page that evaluates components from the package root,
 // - the server output carries RentnerPDF, its host's native package, its
 //   fonts and the WebAssembly engine, as well as a single React,
-// - the relocated fixture renders a PDF with each engine,
+// - the relocated fixture renders a PDF with each engine, and its preview
+//   route answers pages, refused bodies and browsers that leave,
 // - with --dev, the Vite dev server renders the same route,
 // - in the fixture, the Vite plugin rejects a client page that renders
 //   with the engine,
@@ -271,7 +273,7 @@ async function serve(
     label: string,
     isFixture = false,
 ): Promise<void> {
-    await withServer(program, args, cwd, env, port, async (origin) => {
+    await withServer(program, args, cwd, env, port, async (origin, output) => {
         await checkPdf(`${origin}${options.route}`, options.pages, label)
         if (!isFixture) return
         await checkPdf(
@@ -284,6 +286,11 @@ async function serve(
             `${origin}/api/invoices/RE-2026-0042`,
             'RE-2026-0042.pdf',
             `${label}: pdfResponse()`,
+        )
+        await checkPreviewRoute(
+            `${origin}/api/preview`,
+            `${label}: previewResponse()`,
+            output,
         )
     })
 }

@@ -30,6 +30,7 @@ test('the workerd entry renders on the bundled module', () => {
         // Every root function that renders says the same without an engine.
         withoutEngine: [`TypeError: ${noDefaultEngine}`],
         answered: true,
+        previewed: true,
         invoiceView: true,
     })
 })

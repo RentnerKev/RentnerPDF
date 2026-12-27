@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `renderPreview()` and `renderToPreview()`, `@rentnerkev/pdf/vite`, the [e-invoice](#e-invoices) functions except `getInvoiceFile()`, and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
+> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `previewResponse()`, `renderPreview()` and `renderToPreview()`, `@rentnerkev/pdf/vite`, the [e-invoice](#e-invoices) functions except `getInvoiceFile()`, and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -2217,7 +2217,7 @@ const report = (
 
 `<PdfPreview>` from `@rentnerkev/pdf/react` shows a document while someone edits it: as a [live preview](#live-preview) with pages from your server or from the browser, or as [PDF files](#pdf-files-in-the-page) in the browser's own viewer. [`PdfViewer`](#pdf-viewer) shows finished PDFs. The [Next.js example](../examples/nextjs/README.md) and the [TanStack Start example](../examples/tanstack-start/README.md) are apps with both that you can run.
 
-**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()`, `<PdfPreview>`, `renderPreview()` and `renderToPreview()` are exempt from SemVer in 1.x until promoted. The worker functions are also exported from `@rentnerkev/pdf/worker`, which stays in 1.x as an alias of the root. `usePdf()` and `<PdfPreview>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
+**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()`, `<PdfPreview>`, `previewResponse()`, `renderPreview()` and `renderToPreview()` are exempt from SemVer in 1.x until promoted. The worker functions are also exported from `@rentnerkev/pdf/worker`, which stays in 1.x as an alias of the root. `usePdf()` and `<PdfPreview>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
 
 They are promoted to stable APIs in a minor release once the browser check in CI (Chromium and Firefox) has passed on `main` for a whole minor release in which the worker protocol (`rentnerpdf-worker/1`), the options and state of `usePdf()` and the props of `<PdfPreview>` did not change, and no open issue asks for an incompatible change to them.
 
@@ -2228,17 +2228,8 @@ They are promoted to stable APIs in a minor release once the browser check in CI
 <!-- snippet: web/src/tests/docs/usage/preview/live-preview.tsx#live -->
 
 ```tsx
-import { PdfPreview, type PreviewRenderOptions } from '@rentnerkev/pdf/react'
+import { PdfPreview } from '@rentnerkev/pdf/react'
 import type { Draft } from './invoice-document.ts'
-
-function fetchPreview(draft: Draft, { request, signal }: PreviewRenderOptions) {
-    return fetch('/api/invoice-preview', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ draft, request }),
-        signal,
-    })
-}
 
 // `input` is the data of the document. The pages follow every change of it.
 export function InvoiceEditorPreview({
@@ -2251,7 +2242,7 @@ export function InvoiceEditorPreview({
     return (
         <PdfPreview
             input={draft}
-            render={fetchPreview}
+            render="/api/invoice-preview"
             onElementClick={({ id }) => focusField(id)}
             toolbar
             className="h-full w-full"
@@ -2261,32 +2252,49 @@ export function InvoiceEditorPreview({
 }
 ```
 
-The route renders with the native engine, and the browser loads no WebAssembly:
+The route gets `input` and returns the document. It renders with the native engine, and the browser loads no WebAssembly:
 
 <!-- snippet: web/src/tests/docs/usage/preview/preview-route.ts -->
 
 ```ts
 // The route that the live preview calls, as a web standard handler.
-import { renderPreview } from '@rentnerkev/pdf'
-import { invoiceDocument, type Draft } from './invoice-document.ts'
+import { previewResponse } from '@rentnerkev/pdf'
+import { invoiceDocument, isDraft } from './invoice-document.ts'
 
-interface PreviewBody {
-    readonly draft: Draft
-    readonly request: string
-}
-
-// Check the session and the draft here, as in the route of the PDF.
-export async function POST(httpRequest: Request): Promise<Response> {
-    const { draft, request } = (await httpRequest.json()) as PreviewBody
-    const preview = await renderPreview(invoiceDocument(draft), {
-        request,
-        signal: httpRequest.signal,
-    })
-    return new Response(preview)
+// Check the session here, as in the route of the PDF.
+export function POST(request: Request): Promise<Response> {
+    return previewResponse(request, (input) =>
+        isDraft(input)
+            ? invoiceDocument(input)
+            : new Response('Invalid invoice', { status: 400 }),
+    )
 }
 ```
 
-With React components, return `renderToPreview(<Invoice {...draft} />, { request })` from `@rentnerkev/pdf/react` instead.
+With React components, take `previewResponse()` from `@rentnerkev/pdf/react` and return `<Invoice {...input} />`.
+
+`render` can also be a function, for example for own headers:
+
+<!-- snippet: web/src/tests/docs/usage/preview/live-preview.tsx#request -->
+
+```tsx
+import type { PreviewRenderOptions } from '@rentnerkev/pdf/react'
+
+// What the URL does, with an own header.
+export function fetchPreview(
+    draft: Draft,
+    { request, signal }: PreviewRenderOptions,
+) {
+    return fetch('/api/invoice-preview', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-tenant': 'example' },
+        body: JSON.stringify({ input: draft, request }),
+        signal,
+    })
+}
+```
+
+A server without a web standard `Request`, such as Express, reads this body itself, checks `input` and sends the bytes of `renderPreview(invoiceDocument(input), { request, signal })`, or with React components those of `renderToPreview()` from `@rentnerkev/pdf/react`.
 
 To render in the browser, use the worker engine of the [next section](#pdf-files-in-the-page):
 
@@ -2305,7 +2313,8 @@ export async function renderInWorker(
 ```
 
 - **Updates:** a change of `input` renders at once, without a delay. Up to three requests to a server overlap, a local engine gets one at a time, and the newest input always wins. The current pages stay visible until the next ones are drawn. After an error they stay too, and `onError` reports it; after three errors in a row, the next try waits until the input has not changed for a second.
-- **`input` and `render`:** everything the document shows belongs in `input`. Plain objects, arrays, dates and bytes are compared by their content, other objects by identity. A new `render` function alone does not render again.
+- **`input` and `render`:** everything the document shows belongs in `input`. Plain objects, arrays, dates and bytes are compared by their content, other objects by identity. Another URL renders again, another `render` function alone does not.
+- **JSON:** a URL gets `input` as JSON, so dates arrive as text such as `2026-12-01T00:00:00.000Z`. A value that JSON does not have, such as bytes, a `Map`, a `bigint` or `NaN`, is an error for `onError` that names its field. Pass a function to send it in your own way.
 - **Position:** the visible page, scroll position, zoom and search stay when the document changes. If the visible page disappears, the preview shows the last one that is left.
 - **Size of the answers:** `request` names the visible pages and the content the preview already has, so the engine sends only what changed. Pages of a long document follow when the reader scrolls to them.
 - **Clicks:** `onElementClick` reports elements with an `id`, a `dataset` or `data-*` attributes: their `id`, their `dataset` with values as text, the page and the box. An element that continues on another page can be chosen on both. The elements are also buttons for the keyboard and screen readers. `data-*` attributes never reach the PDF.
@@ -2315,8 +2324,9 @@ export async function renderInWorker(
 - **Form fields** appear with their values, but you cannot fill them in. A letterhead is a picture: its text cannot be selected or found.
 - **PDF instead of pages:** the component shows the PDF in an `<iframe>` when the engine has a version with another preview format, when it cannot draw a letterhead, or when the route returns a PDF.
 - **Standards:** the rules of PDF/A and PDF/UA are checked when you export the PDF, not in the preview.
+- **`previewResponse(request, document, options)`:** `document` gets `input` as `unknown`, so check it first. It can be `async`, and a `Response` that it returns is the answer. A body that is no request of a preview gets the status 400, one above 4 MiB gets 413. When the browser no longer needs an answer, the render stops, without an error for your log. A failed render rejects, so the framework answers with its error page. `options` takes `engine`, `timeoutMs` and own `headers`, as for [`pdfResponse()`](#pdf-responses).
 - **Your route** runs the same engine work as a PDF route. Protect it with the same session, validation and [resource limits](#resource-limits). Typing sends a request per change, so the route needs a higher rate limit than an export.
-- **Personal data:** the route receives every draft, also before the user saves it. Keep request bodies out of logs and caches. With the worker engine, the draft stays in the browser.
+- **Personal data:** the route receives every draft, also before the user saves it. `previewResponse()` answers with `cache-control: no-store` unless your `headers` say something else. It logs nothing, except [warnings](#warnings-in-the-console-and-onwarning) during development. A `Response` of your own goes out as it is, so set `cache-control: no-store` on one that repeats the draft. Keep request bodies out of your own logs and caches. With the worker engine, the draft stays in the browser.
 
 ### PDF viewer
 
@@ -2832,6 +2842,18 @@ import { document, page, text } from '@rentnerkev/pdf'
 export interface Draft {
     readonly number: string
     readonly customer: string
+}
+
+/** What a route checks first: the draft comes from the browser. */
+export function isDraft(input: unknown): input is Draft {
+    return (
+        typeof input === 'object' &&
+        input !== null &&
+        'number' in input &&
+        typeof input.number === 'string' &&
+        'customer' in input &&
+        typeof input.customer === 'string'
+    )
 }
 
 export function invoiceDocument(draft: Draft) {
