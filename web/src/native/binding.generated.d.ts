@@ -60,6 +60,8 @@ export declare class NativeEngine {
    * buffers image nodes reference by index.
    */
   renderSync(input: Uint8Array, assets?: Array<Uint8Array> | undefined | null): Buffer
+  /** Renders like `renderSync` and returns what `renderDetailed` returns. */
+  renderDetailedSync(input: Uint8Array, assets?: Array<Uint8Array> | undefined | null): NativeRenderResult
   /**
    * Renders React markup (`@rentnerkev/pdf/react`) on the calling
    * thread; `channel` says which assets hold the columnar channel.
@@ -83,11 +85,12 @@ export declare class NativeEngine {
   renderMarkupDetailed(markup: Uint8Array, assets?: Array<Uint8Array> | undefined | null, channel?: NativeDataChannel | undefined | null, cancel?: NativeCancelToken | undefined | null, progress?: NativeProgress | undefined | null): Promise<NativeRenderResult>
   /**
    * Renders what a live preview shows on the engine's render threads: the
-   * draw list of the pages `request` asks for, or the PDF.
+   * draw list of the pages `request` asks for, or the PDF, as the `pdf` of
+   * the result.
    */
-  renderPreview(input: Uint8Array, assets: Array<Uint8Array> | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null, progress?: NativeProgress | undefined | null): Promise<Buffer>
+  renderPreview(input: Uint8Array, assets: Array<Uint8Array> | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null, progress?: NativeProgress | undefined | null): Promise<NativeRenderResult>
   /** Renders React markup like `renderPreview`. */
-  renderMarkupPreview(markup: Uint8Array, assets: Array<Uint8Array> | undefined | null, channel: NativeDataChannel | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null, progress?: NativeProgress | undefined | null): Promise<Buffer>
+  renderMarkupPreview(markup: Uint8Array, assets: Array<Uint8Array> | undefined | null, channel: NativeDataChannel | undefined | null, request: string, cancel?: NativeCancelToken | undefined | null, progress?: NativeProgress | undefined | null): Promise<NativeRenderResult>
   /**
    * Writes a new PDF with pages of an existing one on the engine's render
    * threads. `pages` lists the first page, the last page and the rotation

@@ -395,6 +395,7 @@ impl Engine {
 
     /// Renders a document with assets borrowed for the duration of this call.
     /// The engine takes ownership only where an asset or cache entry needs it.
+    /// `diagnose_images` fills [`RenderOutput::image_diagnostics`].
     ///
     /// # Errors
     ///
@@ -405,15 +406,20 @@ impl Engine {
         format: InputFormat,
         channel: Option<DataChannel>,
         assets: &[&'a [u8]],
-    ) -> Result<Vec<u8>, Error> {
+        diagnose_images: bool,
+    ) -> Result<RenderOutput, Error> {
         let input = RenderInput {
             format,
             channel,
             ..RenderInput::new(document)
         };
         let assets = assets.iter().copied().map(Cow::Borrowed).collect();
-        self.render_input(input, assets, false, &crate::progress::NO_PROGRESS)
-            .map(|output| output.pdf)
+        self.render_input(
+            input,
+            assets,
+            diagnose_images,
+            &crate::progress::NO_PROGRESS,
+        )
     }
 
     /// Renders `input` and reports to `progress`, not to the input's sink:
@@ -430,8 +436,7 @@ impl Engine {
             assets,
             Purpose::Pdf,
             progress,
-            |mut output, text, parallel, assets, document, mut warnings| {
-                warnings.append(&mut output.warnings);
+            |mut output, text, parallel, assets, document, warnings| {
                 let page_count = output.page_count();
                 let diagnostics = std::mem::take(&mut output.diagnostics);
                 let mut image_diagnostics = Vec::new();
@@ -560,7 +565,7 @@ impl Engine {
             hyphenation: hyphenation.as_ref(),
             ..self.text_context(fonts.registry(), &cancel, progress)
         };
-        let output = prepare(&document, styles, text, parallel, &assets, purpose)?;
+        let mut output = prepare(&document, styles, text, parallel, &assets, purpose)?;
         if self.strict
             && let Some(missing) = output
                 .warnings
@@ -574,6 +579,7 @@ impl Engine {
             output.paint(text, |_, _| {})?;
             return Err(error);
         }
+        warnings.append(&mut output.warnings);
         finish(output, text, parallel, assets, document, warnings)
     }
 }

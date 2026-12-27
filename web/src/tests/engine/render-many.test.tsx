@@ -5,6 +5,7 @@ import { getEventListeners } from 'node:events'
 import { EngineLifecycle } from '../../engine/lifecycle.ts'
 import { internalsOf } from '../../engine/markup.ts'
 import { renderBatch } from '../../engine/render-many.ts'
+import { warningReporter } from '../../engine/warning-reporter.ts'
 import {
     type BatchResult,
     createEngine,
@@ -95,6 +96,7 @@ describe('renderMany', () => {
                 }
             },
             new EngineLifecycle(),
+            warningReporter(undefined),
         )
         expect(state.pulled).toBe(0)
         const first = batch.next()
@@ -137,6 +139,7 @@ describe('renderMany', () => {
                     imageDiagnostics: [],
                 }),
             new EngineLifecycle(),
+            warningReporter(undefined),
         )
         expect((await batch.next()).value).toMatchObject({ index: 0, ok: true })
         expect((await batch.next()).value).toMatchObject({ index: 1, ok: true })
@@ -171,6 +174,7 @@ describe('renderMany', () => {
                 )
             },
             new EngineLifecycle(),
+            warningReporter(undefined),
         )
         const first = batch.next()
         const cause = new Error('cancelled')
@@ -198,6 +202,7 @@ describe('renderMany', () => {
                     imageDiagnostics: [],
                 }),
             new EngineLifecycle(),
+            warningReporter(undefined),
         )
         expect(await collect(batch)).toMatchObject([{ index: 0, ok: true }])
     })
@@ -220,6 +225,7 @@ describe('renderMany', () => {
                     imageDiagnostics: [],
                 }),
             new EngineLifecycle(),
+            warningReporter(undefined),
         )
         expect((await batch.next()).value).toMatchObject({ index: 0, ok: true })
         await batch.return()

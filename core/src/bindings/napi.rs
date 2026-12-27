@@ -329,11 +329,11 @@ impl Job {
                     .map(Output::Detailed),
                 #[cfg(feature = "live-preview")]
                 OutputKind::Preview(request) => engine
-                    .render_preview(
+                    .render_preview_detailed(
                         input.with_assets(assets.map(Cow::into_owned).collect()),
                         &request,
                     )
-                    .map(Output::Pdf),
+                    .map(Output::Detailed),
             }
         });
         engine.buffers().give(shared);
@@ -415,7 +415,12 @@ impl NativeEngine {
         Ok(())
     }
 
-    fn render_sync<'js>(&self, env: &mut Env<'js>, input: Input<'js>) -> Result<Value<'js>> {
+    fn render_sync<'js>(
+        &self,
+        env: &mut Env<'js>,
+        input: Input<'js>,
+        detailed: bool,
+    ) -> Result<Value<'js>> {
         let initial = self.open()?;
         let input = input.prepare(env, initial.engine.limits())??;
         let open = self.open()?;
@@ -425,11 +430,16 @@ impl NativeEngine {
                 input.format.kind(),
                 input.format.channel(),
                 &input.assets,
+                detailed,
             )
         })?;
-        let pdf = env.buffer_copy(&output);
-        open.engine.buffers().give(output);
-        pdf
+        let result = if detailed {
+            render_result(env, &output)
+        } else {
+            env.buffer_copy(&output.pdf)
+        };
+        open.engine.buffers().give(output.pdf);
+        result
     }
 
     fn render_async<'js>(

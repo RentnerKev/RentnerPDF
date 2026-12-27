@@ -469,6 +469,32 @@ fn an_svg_image_is_a_graphic_with_selectable_text() {
 }
 
 #[test]
+fn previews_report_the_warnings_of_a_render() {
+    let engine = engine(&[NOTO]);
+    let json = document(&[
+        r#"{"t":"text","className":"pading-4 font-[Missing]","text":"a \u4e00"}"#,
+        r#"{"t":"text","className":"pading-4 font-[Missing]","text":"b"}"#,
+    ]);
+    let expected = engine.render_detailed(&json).expect("renders");
+    let codes: Vec<_> = expected
+        .warnings
+        .iter()
+        .map(|warning| warning.code().as_str())
+        .collect();
+    assert_eq!(
+        codes,
+        ["UNKNOWN_CLASS", "UNREGISTERED_FONT", "MISSING_GLYPH"]
+    );
+    for request in ["", "AgAB"] {
+        let preview = engine
+            .render_preview_detailed(RenderInput::new(json.as_bytes()), request)
+            .expect("a preview");
+        assert_eq!(preview.warnings, expected.warnings);
+        assert_eq!(preview.page_count, expected.page_count);
+    }
+}
+
+#[test]
 fn another_version_and_the_pdf_flag_return_the_pdf() {
     let engine = engine(&[NOTO]);
     let json = document(&[r#"{"t":"text","text":"a"}"#]);

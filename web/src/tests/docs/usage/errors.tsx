@@ -47,6 +47,16 @@ const { warnings } = await engine.renderDetailed(typo)
 //  { code: 'IGNORED_VARIANT', className: 'hover:underline', path, source, … }]
 // #endregion warnings
 
+// #region on-warning
+const log: string[] = []
+const logging = await createEngine({
+    onWarning: ({ code, message, path }) => {
+        log.push(`${code}: ${message} (${path})`)
+    },
+})
+await logging.render(typo)
+// #endregion on-warning
+
 // #region strict
 const strict = await createEngine({ strict: true })
 let strictCode = ''
@@ -80,4 +90,4 @@ const { diagnostics } = await engine.renderDetailed(
 //    message: '…', source: { fileName, lineNumber, columnNumber } }]
 // #endregion diagnostics
 
-export { diagnostics, report, strictCode, strictWarning, warnings }
+export { diagnostics, log, report, strictCode, strictWarning, warnings }

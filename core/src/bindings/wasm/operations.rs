@@ -4,7 +4,7 @@
 use crate::ir::DataChannel;
 use crate::{
     Engine, EngineOptions, Error, FontFallbackRule, InputFormat, InvoiceSearch, Limits, PageExport,
-    PageSelection, PdfMerge, ProgressSink, RenderInput, ThemeStylesheet,
+    PageSelection, PdfMerge, ProgressSink, RenderInput, RenderOutput, ThemeStylesheet,
 };
 
 use super::abi::{buffer_length, read_buffer, report_progress};
@@ -101,7 +101,11 @@ pub(super) fn render(
         return Ok(());
     }
 
-    let output = engine.render_detailed(input)?;
+    report(engine.render_detailed(input)?, result)
+}
+
+/// The PDF and what the render reports about it.
+fn report(output: RenderOutput, result: &mut ResultParts) -> Result<(), Error> {
     result.pdf = output.pdf;
     let out = &mut result.metadata;
     out.u32(u32::try_from(output.page_count).unwrap_or(u32::MAX))?;
@@ -130,8 +134,9 @@ pub(super) fn render(
     Ok(())
 }
 
-/// The draw list or PDF of a live preview, in the place of a PDF. The preview
-/// request follows the fields of a render.
+/// The draw list or PDF of a live preview, in the place of a PDF, with the
+/// report of a detailed render. The preview request follows the fields of a
+/// render.
 #[cfg(feature = "live-preview")]
 pub(super) fn render_preview(
     engine: &Engine,
@@ -144,8 +149,7 @@ pub(super) fn render_preview(
     let request = input.str()?;
     input.finish()?;
     let input = read_render_input(engine.limits(), &lengths, format, channel)?;
-    result.pdf = engine.render_preview(input, request)?;
-    Ok(())
+    report(engine.render_preview_detailed(input, request)?, result)
 }
 
 /// Exports pages of the PDF in buffer 0. The request lists the first page,
