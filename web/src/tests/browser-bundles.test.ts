@@ -560,7 +560,7 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     // frame of its own, also with the keyboard: +1,706 B, 35,753 bytes.
     // Function declarations: +424 B, 36,177 bytes. The English names of units
     // have plural forms and are shared with the invoice components (#503):
-    // +712 B, 36,889 bytes.
+    // +744 B, 36,921 bytes.
     expect(total(tab)).toBeLessThanOrEqual(36 * 1024 + 128)
     // What cleans its name, decodes and saves it comes with the first
     // embedded file: 1,955 bytes. The keys of its three texts (#426): +143 B,

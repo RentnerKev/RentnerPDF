@@ -1,7 +1,7 @@
 import type { DataTableAttributes } from '../components/Types/props.types.ts'
 import {
     displayName,
-    formatAccount,
+    formatIban,
     formatInvoiceDate,
     invoiceNumberFormats,
     invoiceRateFormat,
@@ -269,7 +269,7 @@ export function paymentLines(presentation: InvoicePresentation): string[] {
             ? undefined
             : label(labels.dueDate, formatInvoiceDate(locale, dueDate)),
         label(labels.accountName, payment?.accountName),
-        label('IBAN', payment && formatAccount(payment.iban)),
+        label('IBAN', payment && formatIban(payment.iban)),
         label('BIC', payment?.bic),
         label(labels.paymentReference, payment?.reference),
     ].filter(isString)

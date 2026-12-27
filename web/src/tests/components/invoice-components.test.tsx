@@ -601,10 +601,16 @@ test('the tables keep their columns apart until they get their own classes', () 
 })
 
 test('the payment terms show an IBAN in groups of four characters', () => {
-    const presentation = { invoice: createInvoice(input), locale: 'en' }
-    expect(paymentLines(presentation)).toContain(
-        'IBAN: DE02 1203 0000 0000 2020 51',
-    )
+    for (const [iban, shown] of [
+        ['DE02120300000000202051', 'DE02 1203 0000 0000 2020 51'],
+        ['DE02 1203 0000 0000 2020 51', 'DE02 1203 0000 0000 2020 51'],
+        ['de02120300000000202051', 'de02 1203 0000 0000 2020 51'],
+    ] as const) {
+        const invoice = createInvoice({ ...input, payment: { iban } })
+        expect(paymentLines({ invoice, locale: 'en' })).toContain(
+            `IBAN: ${shown}`,
+        )
+    }
 })
 
 test('own JSX and React take the options of the invoice components', async () => {

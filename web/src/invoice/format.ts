@@ -107,9 +107,14 @@ export function isIban(account: string): boolean {
     return ibanPattern.test(account)
 }
 
+/** An IBAN in groups of four characters. */
+export function formatIban(iban: string): string {
+    return iban.replace(/(.{4})(?=.)/g, '$1 ')
+}
+
 /** An account identifier, an IBAN in groups of four characters. */
 export function formatAccount(account: string): string {
-    return isIban(account) ? account.replace(/(.{4})(?=.)/g, '$1 ') : account
+    return isIban(account) ? formatIban(account) : account
 }
 
 /**
