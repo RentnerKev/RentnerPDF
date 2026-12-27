@@ -5,12 +5,14 @@ import {
     clientEngineUse,
     displayId,
 } from './client-bundle.ts'
+import { documentChanges } from './document-changes.ts'
 import {
     markEngineFiles,
     renderEngineFiles,
     servedEngineFile,
     workerEngineFiles,
 } from './engine-files.ts'
+import { pageModuleResolver } from './page-modules.ts'
 import type { RenderChunkContextLike } from './Types/engine-files.types.ts'
 import type { EnvironmentLike } from './Types/environment.types.ts'
 import type {
@@ -100,6 +102,10 @@ function isClient(
  * `vite dev`, and as assets of a client build whose pages or workers load
  * them. `createWorkerEngine({ worker })` needs no `assetBaseUrl` then.
  *
+ * In `vite dev`, an open page follows the changes of a PDF document, also of
+ * one that only the server renders: `<PdfViewer>` loads its URL again, and
+ * `<PdfPreview>` renders again. The page itself does not reload.
+ *
  * ```ts
  * import { rentnerPdf } from '@rentnerkev/pdf/vite'
  *
@@ -113,9 +119,13 @@ export function rentnerPdf(
     options: RentnerPdfViteOptions = {},
 ): RentnerPdfVitePlugin {
     let build = false
+    /** Whether open pages hear of changes. */
+    let hot = false
     let ssr = false
     let worker = false
     let root: string | undefined
+    const documents = documentChanges()
+    const resolvePageModule = pageModuleResolver()
     return {
         name: 'rentnerpdf',
         enforce: 'pre',
@@ -123,11 +133,13 @@ export function rentnerPdf(
         config: () => ({ worker: { plugins: () => [workerEngineFiles()] } }),
         configResolved(config) {
             build = config.command === 'build'
+            hot = !build && config.server?.hmr !== false
             ssr = Boolean(config.build?.ssr)
             worker = config.isWorker === true
             root = config.root
         },
-        configureServer({ config, middlewares }) {
+        configureServer({ config, environments, middlewares }) {
+            documents.connect(environments ?? {})
             middlewares.use((request, _response, next) => {
                 request.url =
                     servedEngineFile(request.url ?? '', config) ?? request.url
@@ -138,14 +150,23 @@ export function rentnerPdf(
             this: ResolveContextLike,
             source: string,
             importer: string | undefined,
-            resolveOptions?: { readonly ssr?: boolean },
+            resolveOptions?: {
+                readonly ssr?: boolean
+                readonly scan?: boolean
+            },
         ) {
+            const client = isClient(
+                this.environment,
+                resolveOptions?.ssr === true,
+            )
+            if (!build)
+                return hot && client && !resolveOptions?.scan
+                    ? resolvePageModule(this, source, importer)
+                    : null
             // Only builds: the dev server's dependency scan also visits
             // server-only files that the framework compiler strips later.
-            if (!build || !serverEntries.has(source)) return null
-            if (isClient(this.environment, resolveOptions?.ssr === true)) {
+            if (client && serverEntries.has(source))
                 this.error(serverEntryMessage(source, importer))
-            }
             return null
         },
         transform(
@@ -154,11 +175,21 @@ export function rentnerPdf(
             id: string,
             transformOptions?: { readonly ssr?: boolean },
         ) {
+            const client = isClient(
+                this.environment,
+                transformOptions?.ssr === true,
+            )
             // `vite dev` serves the package next to its files.
-            return build &&
-                isClient(this.environment, transformOptions?.ssr === true)
-                ? markEngineFiles(code, id)
-                : null
+            if (build) return client ? markEngineFiles(code, id) : null
+            if (!id.includes('/node_modules/'))
+                documents.read(code, id, client ? 'client' : 'server')
+            return null
+        },
+        hotUpdate({ modules }) {
+            documents.change(modules)
+            return isClient(this.environment, false)
+                ? documents.updates(modules)
+                : undefined
         },
         renderChunk(this: RenderChunkContextLike, code, chunk) {
             return isClient(this.environment, ssr)

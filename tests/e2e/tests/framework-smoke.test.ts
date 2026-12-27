@@ -80,7 +80,7 @@ test('rejects unknown presets, page counts and env pairs', () => {
     )
 })
 
-test('finds engine code and addons in client files', () => {
+test('finds engine code, addons and development code in client files', () => {
     expect(
         clientLeaks([
             { path: 'assets/index.js', text: 'twMerge("rentnerpdf-widows")' },
@@ -93,6 +93,7 @@ test('finds engine code and addons in client files', () => {
                 path: 'assets/f.js',
                 text: "require('@rentnerkev/pdf-linux-x64-gnu')",
             },
+            { path: 'assets/g.js', text: "on('rentnerpdf:document-change')" },
         ]),
     ).toEqual([
         'assets/a.js: NativeEngine',
@@ -100,6 +101,7 @@ test('finds engine code and addons in client files', () => {
         'assets/c.node: native addon',
         'assets/e.js: rentnerpdf.linux-x64-gnu.node',
         'assets/f.js: @rentnerkev/pdf-linux-x64-gnu',
+        'assets/g.js: rentnerpdf:document-change',
     ])
 })
 

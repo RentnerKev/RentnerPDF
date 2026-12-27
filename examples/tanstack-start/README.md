@@ -14,7 +14,7 @@ The editor's invoice is in [`invoice-document.ts`](src/pdf/invoice-document.ts).
 
 `/e-invoice` and `/xrechnung` open one invoice that RentnerPDF wrote twice: as a Factur-X PDF and as an XRechnung. The [e-invoice recipe](../../docs/recipes/invoice-viewer.md) explains what the viewer shows.
 
-[`vite.config.ts`](vite.config.ts) adds the plugin `rentnerPdf()`. It keeps the engine on the server, fails a build that puts it into a page, and serves the files the Web Worker loads at run time: the WebAssembly engine and the default fonts.
+[`vite.config.ts`](vite.config.ts) adds the plugin `rentnerPdf()`. It keeps the engine on the server, fails a build that puts it into a page, and serves the files the Web Worker loads at run time: the WebAssembly engine and the default fonts. In `bun run dev`, the open page follows every change of a PDF document.
 
 ## Run it
 

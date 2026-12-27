@@ -18,6 +18,10 @@ export interface PlaywrightRun {
     readonly project: string
     /** The Playwright projects to run, each as `--project=<name>`. */
     readonly projects: readonly string[]
+    /** The test file to run, such as `example.spec.ts`; all by default. */
+    readonly file?: string | undefined
+    /** How many tests run at a time; Playwright decides by default. */
+    readonly workers?: number | undefined
     readonly env: NodeJS.ProcessEnv
     /** Where to copy the test results, also when the tests fail. */
     readonly artifacts?: string | undefined

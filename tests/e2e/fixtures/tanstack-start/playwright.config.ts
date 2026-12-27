@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 // The TanStack Start example (examples/tanstack-start) in Chromium and
 // Firefox. The consumer check builds it with Nitro's node-server preset,
-// starts `.output/server/index.mjs` and passes its origin.
+// starts `.output/server/index.mjs` and passes its origin. The tests in
+// `document-changes.spec.ts` run on this app itself in `vite dev`.
 
 export default defineConfig({
     testDir: 'e2e',

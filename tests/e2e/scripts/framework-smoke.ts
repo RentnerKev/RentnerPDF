@@ -12,7 +12,12 @@ import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { flagValues } from '../../../scripts/lib/args.ts'
-import { parseBrowserSelection } from './lib/playwright.ts'
+import {
+    installBrowsers,
+    parseBrowserSelection,
+    playwrightBin,
+    runPlaywright,
+} from './lib/playwright.ts'
 import {
     freePort,
     run,
@@ -42,7 +47,8 @@ import { checkTracedPackage, megabytes, outputFiles } from './traced-package.ts'
 //   fonts and the WebAssembly engine, as well as a single React,
 // - the relocated fixture renders a PDF with each engine, and its preview
 //   route answers pages, refused bodies and browsers that leave,
-// - with --dev, the Vite dev server renders the same route,
+// - with --dev, the Vite dev server renders the same route, and with
+//   --example as well, an open page follows the changes of a PDF document,
 // - in the fixture, the Vite plugin rejects a client page that renders
 //   with the engine,
 // - and, with --example, the TanStack Start example
@@ -123,9 +129,11 @@ const engineMarkers: readonly RegExp[] = [
     // `Symbol.for('rentnerpdf.element')` keys belong in client code.
     nativeImport,
     /NotoSans/,
+    // The event of `vite dev` that open pages listen to.
+    /rentnerpdf:document-change/,
 ]
 
-/** Client files that contain part of the engine, with the marker found. */
+/** Client files with part of the engine or of `vite dev`, by the marker found. */
 export function clientLeaks(
     clientFiles: readonly { path: string; text: string }[],
 ): string[] {
@@ -293,6 +301,44 @@ async function serve(
             output,
         )
     })
+}
+
+/** The route of the fixture's page with a viewer and a live preview. */
+const documentsRoute = `import { createFileRoute } from '@tanstack/react-router'
+import { Documents } from '../components/documents.tsx'
+
+// Written by the consumer check for \`vite dev\`.
+export const Route = createFileRoute('/documents')({ component: Documents })
+`
+
+/**
+ * Runs the browser tests that change the fixture's modules while its page is
+ * open in `vite dev`. They share the files, so one test runs at a time.
+ */
+async function checkDocumentChanges(
+    dev: readonly string[],
+    project: string,
+    env: NodeJS.ProcessEnv,
+    port: number,
+    { artifacts, browsers }: BrowserSelection,
+): Promise<void> {
+    const route = join(project, 'src/routes/documents.tsx')
+    writeFileSync(route, documentsRoute)
+    try {
+        await withServer('bun', dev, project, env, port, (origin) =>
+            runPlaywright({
+                playwright: playwrightBin(project),
+                project,
+                projects: browsers,
+                file: 'document-changes.spec.ts',
+                workers: 1,
+                env: { ...env, EXAMPLE_URL: origin },
+                artifacts,
+            }),
+        )
+    } finally {
+        rmSync(route, { force: true })
+    }
 }
 
 /** Checks the contents of the relocated build. */
@@ -479,26 +525,24 @@ async function frameworkSmoke(options: FrameworkSmokeOptions): Promise<void> {
                 prepared.temporary,
             )
         }
+        if (options.example)
+            await installBrowsers(playwrightBin(project), options, project, env)
         if (options.dev) {
             const port = await freePort()
-            await serve(
-                'bun',
-                [
-                    '--bun',
-                    vite,
-                    'dev',
-                    '--host',
-                    '127.0.0.1',
-                    '--port',
-                    String(port),
-                    '--strictPort',
-                ],
-                project,
-                env,
-                port,
-                options,
-                'vite dev on bun',
-            )
+            const dev = [
+                '--bun',
+                vite,
+                'dev',
+                '--host',
+                '127.0.0.1',
+                '--port',
+                String(port),
+                '--strictPort',
+            ]
+            const label = 'vite dev on bun'
+            await serve('bun', dev, project, env, port, options, label)
+            if (options.example)
+                await checkDocumentChanges(dev, project, env, port, options)
         }
         // Only in the fixture's copy: an existing project stays unchanged.
         if (prepared.temporary) await checkClientGuard(project, vite, env)
