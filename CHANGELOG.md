@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.4.0
+
+Not released yet.
+
+### Layout
+
+- Grid items that are as wide as their content, for example with `w-fit` or `ml-auto`, leave room for their margins when the content wraps, as in browsers. An item with `w-fit mx-[10pt]` in a column of 60 pt is now 40 pt wide; before, it was 60 pt wide and stuck out of the column. Documents with such items look different, all others keep their output. [#491](https://github.com/RentnerKev/RentnerPDF/issues/491)
+
 ## v1.3.3
 
 [v1.3.2...v1.3.3](https://github.com/RentnerKev/RentnerPDF/compare/v1.3.2...v1.3.3)

@@ -407,9 +407,13 @@ impl Tracks {
     }
 }
 
-/// The room for an item in columns with `width`.
-fn space_between(width: f32, margin: &Rect<f32>) -> AvailableSpace {
-    AvailableSpace::Definite((width - margin.horizontal_axis_sum()).max(0.0))
+/// Asks an item for its size in `area`. If its content sets its width, that
+/// has the room between the margins.
+fn query_in(area: Size<Option<f32>>, margin: &Rect<f32>) -> LayoutInput {
+    let mut query = LayoutInput::new(area);
+    let space = query.available_space.width;
+    query.available_space.width = space.limited(margin.horizontal_axis_sum());
+    query
 }
 
 /// Whether an item with `style` stretches to the height of its row in `grid`.
@@ -506,13 +510,11 @@ impl BoxTree {
             let (_, width) = columns.area(i.x, i.column.span);
             let node = self.node(i.id);
             let margin = node.style.margin.resolve(Some(width));
-            let mut query = LayoutInput::new(Size {
+            let area = Size {
                 width: Some(width),
                 height: None,
-            });
-            if node.style.justify(style) != Align::Stretch {
-                query.available_space.width = space_between(width, &margin);
-            }
+            };
+            let mut query = query_in(area, &margin);
             // Between automatic margins, or if it is aligned, an item is as
             // wide as its content, and its aspect ratio makes the height
             // follow.
@@ -698,11 +700,8 @@ impl BoxTree {
                 height: Some(area_height),
             };
             let margin = properties.margin.resolve(area.width);
-            let mut query = LayoutInput::new(area);
+            let mut query = query_in(area, &margin);
             query.run_mode = RunMode::PerformLayout;
-            if properties.justify(style) != Align::Stretch {
-                query.available_space.width = space_between(area_width, &margin);
-            }
             let has_ratio = properties.aspect_ratio.is_some();
             // An item with an aspect ratio fills the column and takes its
             // height from there. One that does not fill the column, or is
