@@ -522,8 +522,8 @@ fn statistics_and_theme_warnings_belong_to_the_engine() {
 #[test]
 fn previews_return_a_draw_list_or_the_pdf() {
     let (mut runtime, engine) = runtime();
-    let json = document(r#"{"t":"text","text":"a"}"#);
-    let markup = "<rpdf-document><rpdf-page><rpdf-text>a</rpdf-text></rpdf-page></rpdf-document>";
+    let json = document(r#"{"t":"text","className":"pading-4","text":"a"}"#);
+    let markup = r#"<rpdf-document><rpdf-page><rpdf-text class="pading-4">a</rpdf-text></rpdf-page></rpdf-document>"#;
     for (op, source) in [(11, json.as_str()), (12, markup)] {
         let buffers = [source.as_bytes()];
         let mut fields = Request::lengths(&buffers);
@@ -535,6 +535,11 @@ fn previews_return_a_draw_list_or_the_pdf() {
             let request = fields.clone().str(request);
             call(&mut runtime, op, engine, &request, &buffers).expect("a preview");
             assert!(runtime.result.part(1).starts_with(start), "{op}");
+            // The page count and the warnings of a detailed render.
+            let mut report = Reader::new(runtime.result.part(0));
+            assert_eq!(report.u32().unwrap(), 1);
+            assert_eq!(report.u32().unwrap(), 1);
+            assert_eq!(report.str().unwrap(), "UNKNOWN_CLASS");
         }
         call(&mut runtime, op, engine, &fields.str("AgAA"), &buffers).expect_err("a request");
     }

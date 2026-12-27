@@ -131,13 +131,19 @@ callback!(Stats, 0, |env, args| {
 callback!(RenderSync, 2, |env, args| {
     let input = input(env, &args, false)?;
     env.unwrap::<NativeEngine>(args.this)?
-        .render_sync(env, input)
+        .render_sync(env, input, false)
+});
+
+callback!(RenderDetailedSync, 2, |env, args| {
+    let input = input(env, &args, false)?;
+    env.unwrap::<NativeEngine>(args.this)?
+        .render_sync(env, input, true)
 });
 
 callback!(RenderMarkupSync, 3, |env, args| {
     let input = input(env, &args, true)?;
     env.unwrap::<NativeEngine>(args.this)?
-        .render_sync(env, input)
+        .render_sync(env, input, false)
 });
 
 /// An optional progress callback.
@@ -383,6 +389,7 @@ pub(super) fn module<'js>(env: &Env<'js>, exports: Value<'js>) -> Result<Value<'
             Field::method(c"registerFont", RegisterFont),
             Field::method(c"render", Render),
             Field::method(c"renderDetailed", RenderDetailed),
+            Field::method(c"renderDetailedSync", RenderDetailedSync),
             Field::method(c"renderMarkup", RenderMarkup),
             Field::method(c"renderMarkupDetailed", RenderMarkupDetailed),
             Field::method(c"renderMarkupSync", RenderMarkupSync),

@@ -288,17 +288,23 @@ export function createWasmValues(
                 ),
             renderPreview: (input, assets, request, progress) =>
                 invoke(() =>
-                    engine.renderPreview(
-                        ...checkedBuffers(input, assets, progress),
-                        request,
+                    collectReport((report) =>
+                        engine.renderPreview(
+                            ...checkedBuffers(input, assets, progress),
+                            request,
+                            report,
+                        ),
                     ),
                 ),
             renderMarkupPreview: (markup, assets, channel, request, progress) =>
                 invoke(() =>
-                    engine.renderMarkupPreview(
-                        ...checkedBuffers(markup, assets, progress),
-                        channelIndices(channel),
-                        request,
+                    collectReport((report) =>
+                        engine.renderMarkupPreview(
+                            ...checkedBuffers(markup, assets, progress),
+                            channelIndices(channel),
+                            request,
+                            report,
+                        ),
                     ),
                 ),
             exportPages: (source, pages) =>

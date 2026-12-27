@@ -46,6 +46,8 @@ import type {
     RenderOptions,
     RenderProgress,
 } from './Types/render-options.types.ts'
+import type { PdfBytes, RenderResult } from './Types/render-result.types.ts'
+import { warningReporter } from './warning-reporter.ts'
 
 function rethrow(error: unknown, locate?: SourceLocator): never {
     throw toRentnerPdfError(error, locate)
@@ -60,6 +62,7 @@ export async function createEngine(
     options: EngineOptions = {},
 ): Promise<Engine> {
     const prepared = prepareEngineOptions(options)
+    const report = warningReporter(options.onWarning)
     rememberAssetBase(prepared.assetBaseUrl)
     const lifecycle = new EngineLifecycle()
     const loadingBackend = loadBackend(options.backend ?? 'auto', {
@@ -170,6 +173,75 @@ export async function createEngine(
     const render = renderInput(backend.render, arrayBufferBytes)
     const renderDetailed = renderInput(backend.renderDetailed, toDocumentResult)
 
+    async function renderPdf(
+        input: RenderInput,
+        { signal, onProgress, onWarning }: RenderOptions = {},
+    ): Promise<PdfBytes> {
+        const listener = report(onWarning)
+        if (listener === undefined) return render(input, signal, onProgress)
+        const { pdf, warnings } = await renderDetailed(
+            input,
+            signal,
+            onProgress,
+        )
+        listener(warnings)
+        return pdf
+    }
+
+    async function renderResult(
+        input: RenderInput,
+        { signal, onProgress, onWarning }: RenderOptions = {},
+    ): Promise<RenderResult> {
+        const listener = report(onWarning, true)
+        const result = await renderDetailed(input, signal, onProgress)
+        listener?.(result.warnings)
+        return result
+    }
+
+    function renderSync(
+        input: RenderInput,
+        { signal, onWarning }: RenderOptions = {},
+    ): PdfBytes {
+        lifecycle.assertOpen()
+        throwIfAborted(signal)
+        const listener = report(onWarning)
+        const evaluated = prepareSync(input)
+        function encoded<T>(run: (document: EncodedDocument) => T): T {
+            try {
+                return withEncodedDocument(
+                    evaluated.document,
+                    run,
+                    synchronousHandoff,
+                )
+            } catch (error) {
+                return rethrow(error, evaluated.locate)
+            }
+        }
+        if (listener === undefined) {
+            return arrayBufferBytes(encoded(backend.renderSync))
+        }
+        const { pdf, warnings } = toDocumentResult(
+            encoded(backend.renderDetailedSync),
+            evaluated,
+        )
+        listener(warnings)
+        return pdf
+    }
+
+    async function renderPreview(
+        input: RenderInput,
+        { signal, onProgress, onWarning, request = '' }: PreviewOptions = {},
+    ): Promise<PdfBytes> {
+        const listener = report(onWarning)
+        const { pdf, warnings } = await renderInput(
+            (document, call, progress) =>
+                backend.renderPreview(document, request, call, progress),
+            toDocumentResult,
+        )(input, signal, onProgress)
+        listener?.(warnings)
+        return localPreview(pdf)
+    }
+
     const batchThreads = backend.name === 'wasm' ? 0 : backend.threads
     function renderMany(
         documents: Iterable<RenderInput> | AsyncIterable<RenderInput>,
@@ -181,6 +253,7 @@ export async function createEngine(
             batchThreads,
             renderDetailed,
             lifecycle,
+            report,
         )
     }
 
@@ -255,47 +328,16 @@ export async function createEngine(
         version: backend.version,
         themeWarnings,
         threads: backend.threads,
-        render: (input, renderOptions?: RenderOptions) =>
-            render(input, renderOptions?.signal, renderOptions?.onProgress),
-        renderDetailed: (input, renderOptions?: RenderOptions) =>
-            renderDetailed(
-                input,
-                renderOptions?.signal,
-                renderOptions?.onProgress,
-            ),
-        renderSync: (input, renderOptions?: RenderOptions) => {
-            lifecycle.assertOpen()
-            throwIfAborted(renderOptions?.signal)
-            const { document, locate } = prepareSync(input)
-            try {
-                return arrayBufferBytes(
-                    withEncodedDocument(
-                        document,
-                        (encoded) => backend.renderSync(encoded),
-                        synchronousHandoff,
-                    ),
-                )
-            } catch (error) {
-                return rethrow(error, locate)
-            }
-        },
+        render: renderPdf,
+        renderDetailed: renderResult,
+        renderSync,
         // The overload with `stopOnError: true` narrows the results: the
         // batch throws instead of yielding a failure.
         renderMany: renderMany as Engine['renderMany'],
-        renderPreview: (input, previewOptions?: PreviewOptions) =>
-            renderInput(
-                (document, signal, progress) =>
-                    backend.renderPreview(
-                        document,
-                        previewOptions?.request ?? '',
-                        signal,
-                        progress,
-                    ),
-                localPreview,
-            )(input, previewOptions?.signal, previewOptions?.onProgress),
+        renderPreview,
         renderToStream: (input, renderOptions?: RenderOptions) =>
             pdfStream(
-                (signal) => render(input, signal, renderOptions?.onProgress),
+                (signal) => renderPdf(input, { ...renderOptions, signal }),
                 renderOptions?.signal,
             ),
         exportPages,
@@ -323,6 +365,6 @@ export async function createEngine(
     }
     // `@rentnerkev/pdf/react` renders markup through the same backend and
     // lifecycle.
-    registerBackend(engine, { backend, lifecycle, validate })
+    registerBackend(engine, { backend, lifecycle, validate, report })
     return engine
 }

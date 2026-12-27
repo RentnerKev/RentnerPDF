@@ -119,7 +119,11 @@ export interface Backend {
         signal?: AbortSignal,
         progress?: BackendProgress,
     ): Promise<BackendRenderResult>
-    renderSync(document: EncodedDocument): Uint8Array
+    renderSync(this: void, document: EncodedDocument): Uint8Array
+    renderDetailedSync(
+        this: void,
+        document: EncodedDocument,
+    ): BackendRenderResult
     renderMarkup(
         document: EncodedMarkup,
         signal?: AbortSignal,
@@ -131,8 +135,9 @@ export interface Backend {
         progress?: BackendProgress,
     ): Promise<BackendRenderResult>
     /**
-     * What a live preview shows: the draw list of the pages `request` asks
-     * for, or the PDF (`rentnerpdf::Engine::render_preview`).
+     * What a live preview shows, as the `pdf` of the result: the draw list
+     * of the pages `request` asks for, or the PDF
+     * (`rentnerpdf::Engine::render_preview_detailed`).
      */
     renderPreview(
         this: void,
@@ -140,13 +145,13 @@ export interface Backend {
         request: string,
         signal?: AbortSignal,
         progress?: BackendProgress,
-    ): Promise<Uint8Array>
+    ): Promise<BackendRenderResult>
     renderMarkupPreview(
         document: EncodedMarkup,
         request: string,
         signal?: AbortSignal,
         progress?: BackendProgress,
-    ): Promise<Uint8Array>
+    ): Promise<BackendRenderResult>
     /**
      * The PDF of the pages that `pages` lists as the first page, the last
      * page and the rotation of every entry.

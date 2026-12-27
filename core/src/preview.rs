@@ -28,7 +28,7 @@ use std::borrow::Cow;
 
 use crate::layout::Purpose;
 use crate::progress::Progress;
-use crate::{Engine, Error, RenderInput};
+use crate::{Engine, Error, RenderInput, RenderOutput};
 
 use encode::Encoder;
 pub use request::PreviewRequest;
@@ -51,29 +51,38 @@ impl Engine {
     /// and tags, which only an export checks, and
     /// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument) for a
     /// malformed request.
-    pub fn render_preview(
+    pub fn render_preview(&self, input: RenderInput<'_>, request: &str) -> Result<Vec<u8>, Error> {
+        self.render_preview_detailed(input, request)
+            .map(|output| output.pdf)
+    }
+
+    /// Renders like [`Engine::render_preview`] and also returns the page count
+    /// and the warnings. [`RenderOutput::pdf`] holds the draw list or the PDF.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Engine::render_preview`].
+    pub fn render_preview_detailed(
         &self,
         mut input: RenderInput<'_>,
         request: &str,
-    ) -> Result<Vec<u8>, Error> {
+    ) -> Result<RenderOutput, Error> {
         let request = request::from_text(request)?;
-        let Some(request) = PreviewRequest::decode(&request)? else {
-            return self.render(input);
-        };
+        let request = PreviewRequest::decode(&request)?;
         let sources = input.take_assets();
         // One progress for both layouts: the fallback's reports go on
         // where the draw list's stopped.
         let sink = input.progress_sink().cloned();
         let cancel = input.cancel_token().cloned();
         let progress = Progress::new(sink.as_ref(), cancel.as_ref());
-        match self.draw_list_with(input.without_assets(), &sources, &request, &progress)? {
-            Some(list) => Ok(list),
-            None => {
-                let assets = sources.into_iter().map(Cow::Owned).collect();
-                self.render_input(input, assets, false, &progress)
-                    .map(|output| output.pdf)
-            }
+        if let Some(request) = request
+            && let Some(output) =
+                self.draw_list_with(input.without_assets(), &sources, &request, &progress)?
+        {
+            return Ok(output);
         }
+        let assets = sources.into_iter().map(Cow::Owned).collect();
+        self.render_input(input, assets, false, &progress)
     }
 
     /// Lays out a document and returns the draw list of the requested pages.
@@ -92,6 +101,7 @@ impl Engine {
         let cancel = input.cancel_token().cloned();
         let progress = Progress::new(sink.as_ref(), cancel.as_ref());
         self.draw_list_with(input, assets, request, &progress)
+            .map(|output| output.map(|output| output.pdf))
     }
 
     /// [`Engine::draw_list`], reporting to `progress`: its stages up to the
@@ -103,7 +113,7 @@ impl Engine {
         assets: &[Vec<u8>],
         request: &PreviewRequest,
         progress: &Progress,
-    ) -> Result<Option<Vec<u8>>, Error> {
+    ) -> Result<Option<RenderOutput>, Error> {
         let borrowed = assets
             .iter()
             .map(|source| Cow::Borrowed(source.as_slice()))
@@ -113,7 +123,7 @@ impl Engine {
             borrowed,
             Purpose::Preview,
             progress,
-            |mut layout, text, _, loaded, document, _| {
+            |mut layout, text, _, loaded, document, warnings| {
                 let page_count = layout.page_count();
                 let pages = request.pages(page_count);
                 let fields = forms::Fields::new(&document.form_fields, &layout, text)?;
@@ -123,11 +133,16 @@ impl Engine {
                 layout.paint_pages(text, &pages, |index, page| {
                     encoder.page(index, page, &fields)
                 })?;
-                let list = encoder.finish(&outline);
-                if list.is_some() {
+                Ok(encoder.finish(&outline).map(|list| {
                     text.progress.done(page_count);
-                }
-                Ok(list)
+                    RenderOutput {
+                        pdf: list,
+                        page_count,
+                        warnings,
+                        diagnostics: Vec::new(),
+                        image_diagnostics: Vec::new(),
+                    }
+                }))
             },
         )
     }

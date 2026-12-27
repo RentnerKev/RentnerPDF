@@ -333,6 +333,10 @@ describe('usage snippets', () => {
             { code: 'UNKNOWN_CLASS', className: 'pading-4', suggestion: 'p-4' },
             { code: 'IGNORED_VARIANT', className: 'hover:underline' },
         ])
+        expect(exported<string[]>(module, 'log')).toEqual([
+            expect.stringMatching(/^UNKNOWN_CLASS: .*pages\[0\]/),
+            expect.stringMatching(/^IGNORED_VARIANT: .*pages\[0\]/),
+        ])
         expect(exported<string>(module, 'strictCode')).toBe('UNSUPPORTED_CLASS')
         expect(exported<string>(module, 'strictWarning')).toBe('UNKNOWN_CLASS')
         expect(exported<unknown[]>(module, 'diagnostics')).toMatchObject([

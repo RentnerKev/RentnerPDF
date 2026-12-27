@@ -13,6 +13,7 @@ import type {
     BackendDebugPath,
     BackendOptions,
     BackendProgress,
+    BackendRenderResult,
     EncodedDocument,
 } from '../Types/backend.types.ts'
 
@@ -63,6 +64,15 @@ function resetModule(binding: WasmBinding, trap: Error): unknown {
     }
     restarts.set(reset, restartsOf(binding) + 1)
     return undefined
+}
+
+/** A preview with its report, which the glue of builds before 1.4 lacks. */
+function previewResult(
+    result: BackendRenderResult | Uint8Array,
+): BackendRenderResult {
+    return result instanceof Uint8Array
+        ? { pdf: result, pageCount: 0, warnings: [], diagnostics: [] }
+        : result
 }
 
 /** Runtime errors and the stack overflow names used by browsers. */
@@ -286,6 +296,10 @@ export function createWasmBackend(
             )
         },
         renderSync,
+        renderDetailedSync: ({ ir, assets }) => {
+            checkSizes(ir, assets)
+            return guard((target) => target.renderDetailed(ir, assets))
+        },
         renderMarkup: async (
             { markup, assets, channel },
             _signal,
@@ -319,10 +333,11 @@ export function createWasmBackend(
         renderPreview: async ({ ir, assets }, request, _signal, progress) => {
             checkSizes(ir, assets)
             const report = throttled(progress)
-            return guard(
-                (target) =>
+            return guard((target) =>
+                previewResult(
                     target.renderPreview?.(ir, assets, request, report) ??
-                    target.render(ir, assets, report),
+                        target.renderDetailed(ir, assets, report),
+                ),
             )
         },
         renderMarkupPreview: async (
@@ -333,15 +348,22 @@ export function createWasmBackend(
         ) => {
             checkSizes(markup, assets)
             const report = throttled(progress)
-            return guard(
-                (target) =>
+            return guard((target) =>
+                previewResult(
                     target.renderMarkupPreview?.(
                         markup,
                         assets,
                         channel,
                         request,
                         report,
-                    ) ?? target.renderMarkup(markup, assets, channel, report),
+                    ) ??
+                        target.renderMarkupDetailed(
+                            markup,
+                            assets,
+                            channel,
+                            report,
+                        ),
+                ),
             )
         },
         exportPages: async (source, pages) =>

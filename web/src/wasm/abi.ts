@@ -482,13 +482,14 @@ export class Engine {
         lengths: Uint32Array | number[],
         buffers: WasmBufferSource,
         request: string,
+        report: WasmRenderReport,
     ): Uint8Array {
         return this.#render(
             Operation.RenderPreview,
             lengths,
             buffers,
             undefined,
-            undefined,
+            report,
             request,
         )
     }
@@ -498,13 +499,14 @@ export class Engine {
         buffers: WasmBufferSource,
         channel: Channel,
         request: string,
+        report: WasmRenderReport,
     ): Uint8Array {
         return this.#render(
             Operation.RenderMarkupPreview,
             lengths,
             buffers,
             channel,
-            undefined,
+            report,
             request,
         )
     }
@@ -536,8 +538,10 @@ export class Engine {
             buffers,
             (result) => {
                 const pdf = result(1).slice()
-                if (report !== undefined)
-                    reportRender(reportReader(result(0), report), report)
+                const metadata = result(0)
+                // The module of an older build reports nothing about previews.
+                if (report !== undefined && metadata.length > 0)
+                    reportRender(reportReader(metadata, report), report)
                 return pdf
             },
         )

@@ -233,6 +233,7 @@ export type {
     BatchProgress,
     BatchRendered,
     BatchResult,
+    BatchWarning,
     EngineStats,
     PreviewOptions,
     RenderOptions,
