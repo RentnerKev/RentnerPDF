@@ -16,6 +16,10 @@
 - `renderDetailed()` and `renderToStream()` exist next to `render()` in `@rentnerkev/pdf` and use its default engine. [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
 - A Cloudflare Worker that imports only `readXmlInvoice()` or `validateXmlInvoice()` keeps the bundled WebAssembly module of the reader. The bundler dropped it before, and the call failed with an invalid URL. [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
 
+### Browser
+
+- The Vite plugin `rentnerPdf()` serves the WebAssembly engine and the default fonts to pages and workers that render in the browser: in `vite dev` and as files of the build, with any `base`. `createWorkerEngine({ worker })` works without copied files and without `assetBaseUrl`, as in Next.js, and pages with `createInvoice()`, `readXmlInvoice()` or `validateXmlInvoice()` load their WebAssembly module the same way. Apps that render only on the server ship no more files. Apps that copy the files themselves can remove the copies and `assetBaseUrl`; both keep working ([guide](docs/usage.md#browser-assets)). [#517](https://github.com/RentnerKev/RentnerPDF/pull/517)
+
 ### E-invoices
 
 - The invoice components print what the reader of an invoice understands: "3 hours" or "3 Stunden" instead of "3 HUR", the totals without repeated amounts, the name of a country instead of its code, and an IBAN in groups of four characters. The invoice tab of the viewer uses the same names of units, now also with English plurals such as "2 units (C62)". The XML stays the same. `<InvoiceTotals allRows>` shows every total, and `<InvoiceParty heading={false}>` leaves out the heading "Seller" or "Buyer" ([guide](docs/recipes/zugferd.md#what-the-components-show)). [#506](https://github.com/RentnerKev/RentnerPDF/pull/506)

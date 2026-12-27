@@ -1,6 +1,6 @@
 import {
     copyFileSync,
-    existsSync,
+    cpSync,
     mkdirSync,
     readFileSync,
     readdirSync,
@@ -31,10 +31,11 @@ import { outputFiles } from './traced-package.ts'
 //   `@rentnerkev/pdf/node`),
 // - the production build with `usePdf()`, `<PdfPreview>` and
 //   `createWorkerEngine()` passes, its pages hold no engine code and its
-//   render worker does,
+//   render worker does, with the engine files that the Vite plugin adds,
 // - and the Playwright tests of the fixture pass in Chromium and Firefox
 //   against `vite preview`: the worker engine, the React preview, the
-//   viewer, and the live preview compared with the exported PDF.
+//   viewer, and the live preview compared with the exported PDF. The engine
+//   files are also tested with another `base`, in a build and in `vite dev`.
 
 interface BrowserSmokeOptions extends BrowserSelection {
     index: string
@@ -178,7 +179,24 @@ const viewerWasmBudgets = {
     rentnerpdf_viewer_writer: 1088 * 1024,
 } as const
 
-/** Checks the production build: engine code only in the render worker. */
+/**
+ * The files that the render engine and the invoice reader load at run time.
+ * The viewer uses some of them as well.
+ */
+export const engineFiles = [
+    ['rentnerpdf_wasm', 'js'],
+    ['rentnerpdf_wasm_bg', 'wasm'],
+    ['rentnerpdf_invoice', 'wasm'],
+    ['NotoSans-Regular', 'ttf'],
+    ['NotoSans-Bold', 'ttf'],
+    ['NotoSans-Italic', 'ttf'],
+    ['NotoSans-BoldItalic', 'ttf'],
+] as const
+
+/**
+ * Checks the production build: engine code only in the render worker, and
+ * every engine file once.
+ */
 export function checkBuild(dist: string): void {
     const nativeFiles = outputFiles(dist).flatMap(({ path }) => {
         const name = relative(dist, path).replaceAll('\\', '/')
@@ -205,11 +223,20 @@ export function checkBuild(dist: string): void {
         throw new Error(
             `Expected one render worker chunk, found ${workers.join(', ') || 'none'}`,
         )
+    for (const [name, extension] of engineFiles) {
+        const copies = files.filter((file) =>
+            new RegExp(`^${name}-[\\w-]+\\.${extension}$`).test(file),
+        )
+        if (copies.length !== 1)
+            throw new Error(
+                `Expected one copy of ${name}.${extension} in the build, found ${copies.join(', ') || 'none'}`,
+            )
+    }
+    const glue = scripts.find((name) => name.startsWith('rentnerpdf_wasm-'))!
+    const engineScripts = new Set([...workers, ...viewers, glue])
     const leaks = clientLeaks(
         scripts
-            .filter(
-                (name) => !workers.includes(name) && !viewers.includes(name),
-            )
+            .filter((name) => !engineScripts.has(name))
             .map((name) => ({
                 path: `assets/${name}`,
                 text: readFileSync(join(assets, name), 'utf8').replaceAll(
@@ -223,26 +250,10 @@ export function checkBuild(dist: string): void {
             `The page bundles hold the engine:\n${leaks.join('\n')}`,
         )
     const worker = readFileSync(join(assets, workers[0] ?? ''), 'utf8')
-    if (!worker.includes('rentnerpdf_wasm'))
+    if (!worker.includes(glue))
         throw new Error(
             'The render worker does not load the WebAssembly engine',
         )
-    const engineFiles = [
-        'rentnerpdf/wasm/pkg/rentnerpdf_wasm.js',
-        'rentnerpdf/wasm/pkg/rentnerpdf_wasm_bg.wasm',
-        'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
-        'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
-        'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
-        'rentnerpdf/wasm/pkg/rentnerpdf_viewer_images.wasm',
-        'rentnerpdf/wasm/pkg/rentnerpdf_viewer_security.wasm',
-        'rentnerpdf/wasm/pkg/rentnerpdf_viewer_writer.wasm',
-        'rentnerpdf/wasm/pkg/rentnerpdf_invoice.wasm',
-        'rentnerpdf/fonts/NotoSans-Regular.ttf',
-    ].filter((path) => !existsSync(join(dist, path)))
-    if (engineFiles.length > 0)
-        throw new Error(`The build lacks ${engineFiles.join(', ')}`)
-    // The viewer page uses the package defaults, while the worker API checks
-    // also exercise the explicit assetBaseUrl in rentnerpdf/ above.
     function bundled(module: string) {
         return files.find((name) =>
             new RegExp(`^${module}-[\\w-]+\\.wasm$`).test(name),
@@ -261,9 +272,7 @@ export function checkBuild(dist: string): void {
             )
     // The viewer's invoice tab loads the invoice reader on first use, from
     // the copy that the bundler emits for the viewer.
-    const invoiceWasm = bundled('rentnerpdf_invoice')
-    if (!invoiceWasm)
-        throw new Error('Expected the bundled WASM file of the invoice reader')
+    const invoiceWasm = bundled('rentnerpdf_invoice')!
     if (statSync(join(assets, invoiceWasm)).size > invoiceWasmBudget)
         throw new Error('The invoice module exceeds its 384 KiB WASM budget')
     const viewer = readFileSync(join(assets, viewers[0]!), 'utf8')
@@ -285,6 +294,7 @@ async function browserSmoke(options: BrowserSmokeOptions): Promise<void> {
     try {
         project = await installFixture(fixture, staged, [
             'dist',
+            'dist-app',
             'test-results',
             'playwright-report',
         ])
@@ -293,6 +303,15 @@ async function browserSmoke(options: BrowserSmokeOptions): Promise<void> {
             join(root, 'fixtures/fonts', emojiFont),
             join(project, 'public', emojiFont),
         )
+        // The directory of the checks with `assetBaseUrl`, copied as the
+        // usage guide describes it for other bundlers.
+        const installed = join(project, 'node_modules/@rentnerkev/pdf/dist')
+        for (const folder of ['wasm/pkg', 'fonts'])
+            cpSync(
+                join(installed, folder),
+                join(project, 'public/rentnerpdf', folder),
+                { recursive: true },
+            )
         const vite = join(project, 'node_modules/vite/bin/vite.js')
         const playwright = join(project, 'node_modules/@playwright/test/cli.js')
         await run(
@@ -304,13 +323,29 @@ async function browserSmoke(options: BrowserSmokeOptions): Promise<void> {
         await checkClientGuard(project, vite, env)
         await run('node', [vite, 'build'], project, env)
         checkBuild(join(project, 'dist'))
+        // The build that `e2e/servers.ts` serves under this base.
+        await run(
+            'node',
+            [vite, 'build', '--base', '/app/', '--outDir', 'dist-app'],
+            project,
+            env,
+        )
         await installBrowsers(playwright, options, project, env)
-        const port = await freePort()
+        const [preview, base, dev] = await Promise.all([
+            freePort(),
+            freePort(),
+            freePort(),
+        ])
         await runPlaywright({
             playwright,
             project,
             projects: options.browsers,
-            env: { ...env, PREVIEW_PORT: String(port) },
+            env: {
+                ...env,
+                PREVIEW_PORT: String(preview),
+                BASE_PORT: String(base),
+                DEV_PORT: String(dev),
+            },
             artifacts: options.artifacts,
         })
     } finally {

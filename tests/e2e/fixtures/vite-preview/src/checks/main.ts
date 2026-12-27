@@ -1,6 +1,10 @@
 // The worker checks page: each check runs the published package in this
 // browser and returns plain data for the Playwright tests in e2e/.
-import { createWorkerEngine, RentnerPdfError } from '@rentnerkev/pdf'
+import {
+    createWorkerEngine,
+    readXmlInvoice,
+    RentnerPdfError,
+} from '@rentnerkev/pdf'
 import { openPdf } from '@rentnerkev/pdf/viewer/core'
 import wasmUrl from '@rentnerkev/pdf/wasm-binary?url'
 import { ASSET_BASE_URL, createPdfEngine } from '../pdf/engine.ts'
@@ -13,7 +17,7 @@ import {
 import { viewerInvoice } from '../viewer/invoice.ts'
 import { containsColor, revisionColors } from '../viewer/markers.ts'
 import { featureChecks } from './features.ts'
-import { compareXmlInvoices } from './xml-invoices.ts'
+import { compareXmlInvoices, handWrittenCii } from './xml-invoices.ts'
 
 /** How a call settled, as data Playwright can read. */
 export type Outcome =
@@ -119,6 +123,30 @@ const checks = {
                 pageCount: result.pageCount,
                 warnings: result.warnings.map((warning) => warning.code),
             }
+        } finally {
+            await engine.close()
+        }
+    },
+
+    /** The files that the Vite plugin serves, without `assetBaseUrl`. */
+    async engineFiles() {
+        const engine = await createPdfEngine()
+        try {
+            return {
+                backend: engine.backend,
+                header: header(await engine.render(invoiceDocument(draft()))),
+                invoice: (await readXmlInvoice(handWrittenCii)).status,
+            }
+        } finally {
+            await engine.close()
+        }
+    },
+
+    /** The package's files in a directory of the app: `assetBaseUrl`. */
+    async assetDirectory() {
+        const engine = await createPdfEngine({ assetBaseUrl: ASSET_BASE_URL })
+        try {
+            return header(await engine.render(invoiceDocument(draft())))
         } finally {
             await engine.close()
         }

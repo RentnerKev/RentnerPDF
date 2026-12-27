@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
     checkBuild,
+    engineFiles,
     guardCases,
     guardHtml,
     parseBrowserOptions,
@@ -60,41 +61,29 @@ const viewerModules = [
     'rentnerpdf_viewer_writer-test.wasm',
 ]
 
+/** The names of the engine files in a build output. */
+const engineAssets = engineFiles.map(
+    ([name, extension]) => `${name}-test.${extension}`,
+)
+
 /** A build output with the given scripts and engine files. */
 function build(
     scripts: Record<string, string>,
-    engineFiles = true,
+    assets: readonly string[] = engineAssets,
 ): { dist: string; remove: () => void } {
     const dist = mkdtempSync(join(tmpdir(), 'rentnerpdf-dist-'))
     mkdirSync(join(dist, 'assets'))
     for (const [name, text] of Object.entries(scripts))
         writeFileSync(join(dist, 'assets', name), text)
-    if (engineFiles) {
-        mkdirSync(join(dist, 'rentnerpdf/wasm/pkg'), { recursive: true })
-        mkdirSync(join(dist, 'rentnerpdf/fonts'), { recursive: true })
-        for (const path of [
-            'rentnerpdf/wasm/pkg/rentnerpdf_wasm.js',
-            'rentnerpdf/wasm/pkg/rentnerpdf_wasm_bg.wasm',
-            'rentnerpdf/wasm/pkg/rentnerpdf_viewer.js',
-            'rentnerpdf/wasm/pkg/rentnerpdf_viewer.wasm',
-            'rentnerpdf/wasm/pkg/rentnerpdf_viewer_layout.wasm',
-            'rentnerpdf/wasm/pkg/rentnerpdf_viewer_images.wasm',
-            'rentnerpdf/wasm/pkg/rentnerpdf_viewer_security.wasm',
-            'rentnerpdf/wasm/pkg/rentnerpdf_viewer_writer.wasm',
-            'rentnerpdf/wasm/pkg/rentnerpdf_invoice.wasm',
-            'rentnerpdf/fonts/NotoSans-Regular.ttf',
-            ...viewerModules.map((name) => `assets/${name}`),
-            'assets/rentnerpdf_invoice-test.wasm',
-        ])
-            writeFileSync(join(dist, path), '')
-        writeFileSync(
-            join(dist, 'assets/rentnerpdf_viewer-worker.js'),
-            [
-                'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_invoice-test.wasm',
-                ...viewerModules,
-            ].join('; /assets/'),
-        )
-    }
+    for (const name of [...viewerModules, ...assets])
+        writeFileSync(join(dist, 'assets', name), '')
+    writeFileSync(
+        join(dist, 'assets/rentnerpdf_viewer-worker.js'),
+        [
+            'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_invoice-test.wasm',
+            ...viewerModules,
+        ].join('; /assets/'),
+    )
     return {
         dist,
         remove: () => rmSync(dist, { recursive: true, force: true }),
@@ -106,7 +95,7 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
         'index-a1.js': 'usePdf()',
         // `@rentnerkev/pdf/wasm-binary?url` for `wasmModule`.
         'checks-c3.js': 'const url = "/assets/rentnerpdf_wasm_bg-DEQ_z1b.wasm"',
-        'pdf.worker-b2.js': 'import("/rentnerpdf/wasm/pkg/rentnerpdf_wasm.js")',
+        'pdf.worker-b2.js': 'import("rentnerpdf_wasm-test.js")',
     })
     try {
         expect(() => checkBuild(output.dist)).not.toThrow()
@@ -131,7 +120,7 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
         expect(() => checkBuild(output.dist)).toThrow('384 KiB WASM budget')
         rmSync(invoiceReader)
         expect(() => checkBuild(output.dist)).toThrow(
-            'WASM file of the invoice reader',
+            'Expected one copy of rentnerpdf_invoice.wasm in the build, found none',
         )
         writeFileSync(invoiceReader, '')
         const worker = join(output.dist, 'assets/rentnerpdf_viewer-worker.js')
@@ -159,33 +148,41 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
     }
 })
 
-test('rejects engine code in a page, a worker without the engine and missing files', () => {
-    const cases: [Record<string, string>, boolean, string][] = [
+const worker = 'import("rentnerpdf_wasm-test.js")'
+
+test('rejects engine code in a page, a worker without the engine and missing or doubled files', () => {
+    const cases: [Record<string, string>, readonly string[], string][] = [
         [
             {
                 'index-a1.js': 'class NativeEngine {}',
-                'pdf.worker-b2.js': 'rentnerpdf_wasm',
+                'pdf.worker-b2.js': worker,
             },
-            true,
+            engineAssets,
             'assets/index-a1.js: NativeEngine',
         ],
-        [{ 'index-a1.js': 'usePdf()' }, true, 'one render worker chunk'],
+        [
+            { 'index-a1.js': 'usePdf()' },
+            engineAssets,
+            'one render worker chunk',
+        ],
         [
             { 'index-a1.js': 'usePdf()', 'pdf.worker-b2.js': 'serve()' },
-            true,
+            engineAssets,
             'does not load the WebAssembly engine',
         ],
         [
-            {
-                'index-a1.js': 'usePdf()',
-                'pdf.worker-b2.js': 'rentnerpdf_wasm',
-            },
-            false,
-            'lacks rentnerpdf/wasm/pkg/rentnerpdf_wasm.js',
+            { 'index-a1.js': 'usePdf()', 'pdf.worker-b2.js': worker },
+            engineAssets.slice(1),
+            'Expected one copy of rentnerpdf_wasm.js in the build, found none',
+        ],
+        [
+            { 'index-a1.js': 'usePdf()', 'pdf.worker-b2.js': worker },
+            [...engineAssets, 'NotoSans-Bold-copy.ttf'],
+            'Expected one copy of NotoSans-Bold.ttf in the build, found',
         ],
     ]
-    for (const [scripts, engineFiles, message] of cases) {
-        const output = build(scripts, engineFiles)
+    for (const [scripts, assets, message] of cases) {
+        const output = build(scripts, assets)
         try {
             expect(() => checkBuild(output.dist)).toThrow(message)
         } finally {
@@ -197,18 +194,18 @@ test('rejects engine code in a page, a worker without the engine and missing fil
 test('rejects native package imports and addon assets in the browser build', () => {
     const output = build({
         'index-a1.js': 'usePdf()',
-        'pdf.worker-b2.js': 'rentnerpdf_wasm',
+        'pdf.worker-b2.js': worker,
     })
     try {
-        const worker = join(output.dist, 'assets/pdf.worker-b2.js')
+        const script = join(output.dist, 'assets/pdf.worker-b2.js')
         writeFileSync(
-            worker,
-            'rentnerpdf_wasm; require("@rentnerkev/pdf-linux-x64-gnu")',
+            script,
+            `${worker}; require("@rentnerkev/pdf-linux-x64-gnu")`,
         )
         expect(() => checkBuild(output.dist)).toThrow('assets/pdf.worker-b2.js')
-        writeFileSync(worker, 'rentnerpdf_wasm')
-        writeFileSync(join(output.dist, 'rentnerpdf/addon.node'), '')
-        expect(() => checkBuild(output.dist)).toThrow('rentnerpdf/addon.node')
+        writeFileSync(script, worker)
+        writeFileSync(join(output.dist, 'addon.node'), '')
+        expect(() => checkBuild(output.dist)).toThrow('addon.node')
     } finally {
         output.remove()
     }

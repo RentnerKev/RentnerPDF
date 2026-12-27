@@ -4,7 +4,7 @@ import {
     type WorkerEngineOptions,
 } from '@rentnerkev/pdf'
 
-/** The directory `vite.config.ts` copies the engine files to. */
+/** Where the consumer check copies the package's files, for `assetBaseUrl`. */
 export const ASSET_BASE_URL = '/rentnerpdf/'
 
 /** A new worker running `pdf.worker.ts`. */
@@ -14,13 +14,15 @@ export function renderWorker(): Worker {
     })
 }
 
-/** A worker engine with its own worker; each call starts another one. */
+/**
+ * A worker engine with its own worker; each call starts another one. The
+ * engine files come from the Vite plugin.
+ */
 export function createPdfEngine(
     options: Omit<WorkerEngineOptions, 'worker'> = {},
 ): Promise<WorkerEngine> {
     return createWorkerEngine({
         worker: renderWorker(),
-        assetBaseUrl: ASSET_BASE_URL,
         ...options,
     })
 }

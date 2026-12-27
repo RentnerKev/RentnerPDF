@@ -6,7 +6,7 @@ An existing PDF and two e-invoices in the viewer, and an invoice editor whose pa
 | --------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `/viewer`       | `PdfViewer` opens `public/sample.pdf`                                             | [`routes/viewer.tsx`](src/routes/viewer.tsx)                                                                       |
 | `/editor`       | `PdfPreview` with pages from a server route, no WebAssembly in the browser        | [`render-on-server.ts`](src/pdf/render-on-server.ts), [`server/invoice-preview.ts`](src/server/invoice-preview.ts) |
-| `/editor/local` | The same editor with the WebAssembly engine in a Web Worker                       | [`render-in-browser.ts`](src/pdf/render-in-browser.ts), [`rentnerpdf-assets.ts`](rentnerpdf-assets.ts)             |
+| `/editor/local` | The same editor with the WebAssembly engine in a Web Worker                       | [`render-in-browser.ts`](src/pdf/render-in-browser.ts), [`pdf.worker.ts`](src/pdf/pdf.worker.ts)                   |
 | `/e-invoice`    | `PdfViewer` opens `public/invoice.pdf`, a Factur-X invoice, with its invoice data | [`features/invoice-viewer`](src/features/invoice-viewer/index.tsx)                                                 |
 | `/xrechnung`    | The same viewer in German with `public/xrechnung.xml`, an XRechnung without a PDF | [`routes/xrechnung.tsx`](src/routes/xrechnung.tsx)                                                                 |
 
@@ -14,11 +14,11 @@ The editor's invoice is in [`invoice-document.ts`](src/pdf/invoice-document.ts).
 
 `/e-invoice` and `/xrechnung` open one invoice that RentnerPDF wrote twice: as a Factur-X PDF and as an XRechnung. The [e-invoice recipe](../../docs/recipes/invoice-viewer.md) explains what the viewer shows.
 
-[`vite.config.ts`](vite.config.ts) adds two plugins: `rentnerPdf()` keeps the engine on the server and fails a build that puts it into a page, and `rentnerPdfAssets()` serves the files the Web Worker loads at run time, the WebAssembly engine and the default fonts. Vite does not copy them.
+[`vite.config.ts`](vite.config.ts) adds the plugin `rentnerPdf()`. It keeps the engine on the server, fails a build that puts it into a page, and serves the files the Web Worker loads at run time: the WebAssembly engine and the default fonts.
 
 ## Run it
 
-Needs Node.js 22.14 or later and `@rentnerkev/pdf` 1.3.2 or later.
+Needs Node.js 22.14 or later and `@rentnerkev/pdf` 1.4.0 or later.
 
 ```sh
 npx gitpick RentnerKev/RentnerPDF/tree/main/examples/tanstack-start pdf-example
