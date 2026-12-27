@@ -101,7 +101,8 @@ export interface DocumentAttributes {
      * Creation date written to the PDF: a `Date` (stored in UTC) or an ISO
      * 8601 string such as `2026-12-01` or `2026-12-01T09:30:00+01:00`.
      * Without it the PDF has no date, so the same input always gives the
-     * same bytes. PDF/A requires it.
+     * same bytes. PDF/A requires it. With `eInvoice` it defaults to midnight
+     * UTC of the invoice's `issueDate`.
      */
     readonly creationDate?: Date | string
     /**

@@ -37,6 +37,15 @@ export function isInvoiceProfile(profile: unknown): profile is InvoiceProfile {
     return profile === 'EN 16931' || profile === 'XRECHNUNG'
 }
 
+/** The input that sets the VAT of the line or allowance at `path`. */
+export function taxPath(
+    tax: InvoiceTax,
+    invoiceDefault: InvoiceTax | undefined,
+    path: string,
+): string {
+    return tax === invoiceDefault ? 'tax' : `${path}.tax`
+}
+
 type Report = (rule: string, path: string, message: string) => void
 
 function validateTax(
@@ -221,7 +230,8 @@ function collectIssues(
         )
     }
     for (const [index, { tax }] of invoice.lines.entries()) {
-        validateTax(invoice, tax, `lines[${index}].tax`, 'line', report)
+        const path = taxPath(tax, invoice.tax, `lines[${index}]`)
+        validateTax(invoice, tax, path, 'line', report)
     }
     for (const [index, allowance] of invoice.allowances.entries()) {
         const path = `allowances[${index}]`
@@ -235,7 +245,13 @@ function collectIssues(
                 'Specify a reason or reason code for the allowance',
             )
         }
-        validateTax(invoice, allowance.tax, `${path}.tax`, 'allowance', report)
+        validateTax(
+            invoice,
+            allowance.tax,
+            taxPath(allowance.tax, invoice.tax, path),
+            'allowance',
+            report,
+        )
     }
     for (const [index, { tax }] of invoice.taxBreakdown.entries()) {
         validateBreakdown(tax, `taxBreakdown[${index}].tax`, report)

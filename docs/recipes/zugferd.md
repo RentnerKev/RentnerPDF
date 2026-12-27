@@ -28,7 +28,6 @@ import {
 } from '@rentnerkev/pdf'
 
 const stationery = await readFile('letterhead.pdf')
-const vat = { category: 'S', rate: '19' } as const
 
 const invoice = createInvoice({
     number: 'RE-2026-0042',
@@ -56,20 +55,19 @@ const invoice = createInvoice({
         },
     },
     buyerReference: 'PO-2026-118',
+    tax: { category: 'S', rate: 19 },
     lines: [
         {
             name: 'IT-Wartungsvertrag Dezember 2026',
-            quantity: '1',
+            quantity: 1,
             unitCode: 'C62',
-            unitPrice: '450.00',
-            tax: vat,
+            unitPrice: 450,
         },
         {
             name: 'Einrichtung Firewall',
-            quantity: '3',
+            quantity: 3,
             unitCode: 'HUR',
-            unitPrice: '85.00',
-            tax: vat,
+            unitPrice: 85,
         },
     ],
     payment: { iban: 'DE02120300000000202051' },
@@ -80,7 +78,6 @@ const document = (
     <Document
         title={`Rechnung ${invoice.number}`}
         lang="de-DE"
-        creationDate="2026-12-01T09:30:00+01:00"
         eInvoice={{ invoice, profile: 'EN 16931' }}
     >
         <Page
@@ -115,6 +112,10 @@ const result = await engine.renderDetailed(document)
 await writeFile('RE-2026-0042.pdf', result.pdf)
 ```
 
+- `tax` is the VAT of every line and allowance that has none of its own. A line with another rate sets `tax` itself, such as `tax: { category: 'S', rate: 7 }`.
+- Quantities, prices, rates and allowances are numbers or decimal strings, as [Amounts and validation](#amounts-and-validation) describes.
+- `unitCode` is a code of UN/ECE Recommendation 20 or 21. The editor completes the common ones, such as `C62` for one, `H87` for a piece, `HUR` for an hour, `DAY` for a day and `MON` for a month.
+
 ## What the components show
 
 The components write their labels in German for a German `lang` of the document and in English for any other. Numbers, dates and the names of countries follow the language itself.
@@ -127,7 +128,7 @@ The components write their labels in German for a German `lang` of the document 
 
 ## Output options
 
-Set `eInvoice={{ invoice, profile: 'EN 16931' }}` on the JSX or React `Document`. It sets PDF/A-3b by default and preserves an explicit `standard="pdf-a-3u"`. It embeds `factur-x.xml` with the `Alternative` relationship and writes the Factur-X XMP metadata. Supply a `creationDate` for PDF/A.
+Set `eInvoice={{ invoice, profile: 'EN 16931' }}` on the JSX or React `Document`. It sets PDF/A-3b by default and preserves an explicit `standard="pdf-a-3u"`. It embeds `factur-x.xml` with the `Alternative` relationship and writes the Factur-X XMP metadata. PDF/A needs a creation date: it is midnight UTC of the `issueDate` unless `creationDate` on the `Document` sets another. The clock is never read, so the same invoice always gives the same bytes.
 
 Choose `profile: 'XRECHNUNG'` for a PDF/A-3 file containing `xrechnung.xml` in CII syntax. To generate standalone XML, call `invoiceToXml(invoice, { format })` with `'factur-x'`, `'xrechnung-cii'` or `'xrechnung-ubl'`. XRechnung needs a buyer reference, seller contact, electronic addresses for both parties and payment instructions.
 
@@ -137,7 +138,7 @@ The PDF viewer shows the data of such an invoice beside its pages, compares the 
 
 ## Amounts and validation
 
-- Supply non-negative decimal strings for quantities, unit prices, VAT rates and allowances. Use positive quantities and represent credits with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values and deduct document-level allowances before VAT.
+- Quantities, unit prices, VAT rates and allowances are non-negative numbers or decimal strings. A number counts with its shortest decimal form, so `85.1` is exactly 85.1, and the amounts are calculated from these decimals without rounding errors. A number with more than 15 significant digits fails, because it is usually the result of a calculation with rounding errors, such as `0.1 + 0.2`: round it, or pass a decimal string. Use positive quantities and represent credits with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values and deduct document-level allowances before VAT.
 - Use `S` for standard-rated VAT, `Z` for zero-rated VAT, `E` for exempt VAT and `AE` for reverse charge. Provide an exemption reason or reason code for `E`. Reverse-charge invoices need the seller's tax identifier and a buyer VAT or legal registration identifier.
 - `validateInvoice(invoice, { profile })` returns the violations of a basic set of rules on an `Invoice` object, each with the path of the input, such as `seller.vatId`, and a message. It runs synchronously in every runtime and loads nothing, so a form can show the issues while someone types. It keeps this set on purpose: the full rules check XML, name business terms and positions in the XML instead of input paths, and differ between CII and UBL.
 - `invoiceToXml()` and `eInvoice` on `Document` check the basic set first and then the XML they write with the full rules of `validateXmlInvoice()`: the schema structure, the syntax binding, EN 16931 with its code lists and, for XRechnung, the rules of XRechnung 3.0.2. Every sample invoice of the `Standards` workflow passes them. A broken rule throws or rejects with `INVOICE_INVALID`. `details.rule` names the first broken rule and `details.validation` the check that found it: `'basic'` with the input in `path`, or `'full'` with every finding of the XML in `details.findings`, a JSON array of `XmlInvoiceFinding` objects (rule, severity, business terms, message, line, column and path). Warnings do not fail an output.

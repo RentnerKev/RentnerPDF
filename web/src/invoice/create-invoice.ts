@@ -17,15 +17,17 @@ import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'
 import type {
     Invoice,
     InvoiceAllowance,
+    InvoiceAllowanceInput,
     InvoiceInput,
     InvoiceLine,
     InvoiceLineInput,
     InvoiceProfile,
     InvoiceTax,
+    InvoiceTaxInput,
     InvoiceTaxSubtotal,
 } from './Types/invoice.types.ts'
 import type { PreparedInvoiceDocument } from './Types/presentation.types.ts'
-import { invoiceError } from './validation.ts'
+import { invoiceError, taxPath } from './validation.ts'
 
 /**
  * The document method of every invoice. One shared function keeps equal
@@ -51,7 +53,7 @@ interface TaxGroup {
     taxableCents: bigint
 }
 
-function invoiceTax(value: InvoiceTax, path: string): InvoiceTax {
+function invoiceTax(value: InvoiceTaxInput, path: string): InvoiceTax {
     const tax = inputObject(value, path)
     const category = tax.category
     if (
@@ -80,6 +82,21 @@ function invoiceTax(value: InvoiceTax, path: string): InvoiceTax {
         exemptionReasonCode:
             reasonCode ?? (category === 'AE' ? 'VATEX-EU-AE' : undefined),
     })
+}
+
+/** The VAT of the line or allowance at `path`, or else that of the invoice. */
+function itemTax(
+    value: InvoiceTaxInput | undefined,
+    path: string,
+    invoiceDefault: InvoiceTax | undefined,
+): InvoiceTax {
+    if (value !== undefined) return invoiceTax(value, `${path}.tax`)
+    if (invoiceDefault !== undefined) return invoiceDefault
+    throw invoiceError(
+        'INVOICE_INPUT',
+        `${path}.tax`,
+        `No VAT for ${path}: set ${path}.tax, or tax of the invoice for every line and allowance without its own`,
+    )
 }
 
 /** Combine reasons from lines and allowances sharing the same VAT breakdown. */
@@ -144,6 +161,7 @@ function addToGroup(
 function readLine(
     value: InvoiceLineInput,
     index: number,
+    defaultTax: InvoiceTax | undefined,
 ): { line: InvoiceLine; cents: bigint } {
     const path = `lines[${index}]`
     const line = inputObject(value, path)
@@ -173,14 +191,15 @@ function readLine(
             ),
             unitPrice: price.text,
             netAmount: decimalAmount(cents),
-            tax: invoiceTax(line.tax, `${path}.tax`),
+            tax: itemTax(line.tax, path, defaultTax),
         }),
     }
 }
 
 function readAllowance(
-    value: InvoiceAllowance,
+    value: InvoiceAllowanceInput,
     index: number,
+    defaultTax: InvoiceTax | undefined,
 ): { allowance: InvoiceAllowance; cents: bigint } {
     const path = `allowances[${index}]`
     const allowance = inputObject(value, path)
@@ -190,7 +209,7 @@ function readAllowance(
         cents,
         allowance: Object.freeze({
             amount: decimalAmount(cents),
-            tax: invoiceTax(allowance.tax, `${path}.tax`),
+            tax: itemTax(allowance.tax, path, defaultTax),
             reason: optionalText(allowance.reason, `${path}.reason`),
             reasonCode: optionalText(
                 allowance.reasonCode,
@@ -229,12 +248,14 @@ export function createInvoice(source: InvoiceInput): Invoice {
     const buyer = invoiceParty(input.buyer, 'buyer')
     const payment =
         input.payment === undefined ? undefined : invoicePayment(input.payment)
+    const tax =
+        input.tax === undefined ? undefined : invoiceTax(input.tax, 'tax')
 
     const groups = new Map<string, TaxGroup>()
     const lineIds = new Set<string>()
     let lineNetAmount = 0n
     const lines = inputArray(input.lines, 'lines').map((value, index) => {
-        const { line, cents } = readLine(value, index)
+        const { line, cents } = readLine(value, index, tax)
         if (lineIds.has(line.id)) {
             throw invoiceError(
                 'INVOICE_INPUT',
@@ -243,7 +264,8 @@ export function createInvoice(source: InvoiceInput): Invoice {
             )
         }
         lineIds.add(line.id)
-        addToGroup(groups, line.tax, cents, `lines[${index}].tax`)
+        const path = taxPath(line.tax, tax, `lines[${index}]`)
+        addToGroup(groups, line.tax, cents, path)
         lineNetAmount += cents
         return line
     })
@@ -261,7 +283,7 @@ export function createInvoice(source: InvoiceInput): Invoice {
             ? []
             : inputArray(input.allowances, 'allowances')
     ).map((value, index) => {
-        const { allowance, cents } = readAllowance(value, index)
+        const { allowance, cents } = readAllowance(value, index, tax)
         const key = taxGroupKey(allowance.tax)
         if ((groups.get(key)?.taxableCents ?? 0n) < cents) {
             throw invoiceError(
@@ -270,15 +292,16 @@ export function createInvoice(source: InvoiceInput): Invoice {
                 'Allowance exceeds the net amount in its VAT breakdown',
             )
         }
-        addToGroup(groups, allowance.tax, -cents, `allowances[${index}].tax`)
+        const path = taxPath(allowance.tax, tax, `allowances[${index}]`)
+        addToGroup(groups, allowance.tax, -cents, path)
         allowanceTotal += cents
         return allowance
     })
 
     let taxTotal = 0n
     const taxBreakdown: InvoiceTaxSubtotal[] = []
-    for (const { tax, taxableCents } of groups.values()) {
-        const rate = readDecimal(tax.rate, 'taxBreakdown.tax.rate')
+    for (const { tax: groupTax, taxableCents } of groups.values()) {
+        const rate = readDecimal(groupTax.rate, 'taxBreakdown.tax.rate')
         const cents = roundDecimal(
             taxableCents * rate.units,
             100n * rate.divisor,
@@ -286,7 +309,7 @@ export function createInvoice(source: InvoiceInput): Invoice {
         taxTotal += cents
         taxBreakdown.push(
             Object.freeze({
-                tax,
+                tax: groupTax,
                 taxableAmount: decimalAmount(taxableCents),
                 taxAmount: decimalAmount(cents),
             }),
@@ -306,6 +329,7 @@ export function createInvoice(source: InvoiceInput): Invoice {
         seller,
         buyer,
         buyerReference: optionalText(input.buyerReference, 'buyerReference'),
+        tax,
         lines: Object.freeze(lines),
         allowances: Object.freeze(allowances),
         payment,

@@ -5,10 +5,12 @@
 ### E-invoices
 
 - The invoice components print what the reader of an invoice understands: "3 hours" or "3 Stunden" instead of "3 HUR", the totals without repeated amounts, the name of a country instead of its code, and an IBAN in groups of four characters. The invoice tab of the viewer uses the same names of units, now also with English plurals such as "2 units (C62)". The XML stays the same. `<InvoiceTotals allRows>` shows every total, and `<InvoiceParty heading={false}>` leaves out the heading "Seller" or "Buyer" ([guide](docs/recipes/zugferd.md#what-the-components-show)). [#506](https://github.com/RentnerKev/RentnerPDF/pull/506)
+- An invoice needs less input. `tax` on the invoice is the VAT of every line and allowance without its own. Quantities, prices, rates and allowances take numbers besides decimal strings, and `85.1` is exactly 85.1; the result of a floating-point calculation such as `0.1 + 0.2` fails with a message that suggests rounding it. A `Document` with `eInvoice` gets the issue date of the invoice, at midnight UTC, as its creation date unless it sets `creationDate`; it failed without one before. The editor completes the common codes of `unitCode`. Existing invoices give the same PDF and XML ([guide](docs/recipes/zugferd.md#the-invoice)). [#509](https://github.com/RentnerKev/RentnerPDF/pull/509)
 
 ### Behavior changes
 
 - **Printed invoices:** the pages of PDFs with the experimental invoice components change. `<InvoiceTotals>` leaves out the total excluding VAT without allowances, the total VAT with one VAT rate and the total including VAT, which `allRows` brings back. `<InvoiceParty>` shows the country only if the seller and the buyer are in different countries. The cells of `<InvoiceLines>` and `<InvoiceTotals>` have the class `px-1` unless `cellClassName` replaces it. `renderXmlInvoice()` keeps every value and writes names beside the codes of units and countries, such as "3 hours (HUR)" and "Germany (DE)". [#506](https://github.com/RentnerKev/RentnerPDF/pull/506)
+- **Types of invoices:** in the experimental input types, `quantity`, `unitPrice`, `rate` and `amount` are now `string | number` and the `tax` of a line or an allowance is optional. `Invoice`, the result of `createInvoice()`, keeps decimal strings and the VAT of every line. Allowances of the input have the type `InvoiceAllowanceInput`. [#509](https://github.com/RentnerKev/RentnerPDF/pull/509)
 
 ## v1.3.3
 
