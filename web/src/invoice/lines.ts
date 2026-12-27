@@ -48,13 +48,18 @@ function readLine(
     if (id !== '' && ids.has(id))
         report(`${path}.id`, 'Invoice line identifiers must be unique')
     ids.add(id)
-    if (!quantity || !price || !tax) return undefined
-    const cents = roundDecimal(
-        quantity.units * price.units * 100n,
-        quantity.divisor * price.divisor,
-    )
+    if (!tax) return undefined
+    const cents =
+        quantity && price
+            ? roundDecimal(
+                  quantity.units * price.units * 100n,
+                  quantity.divisor * price.divisor,
+              )
+            : 0n
+    // Also without an amount: its reasons may contradict those of others.
     const reasonPath = taxPath(tax.tax, invoiceTax.read?.tax, path)
     addToGroup(groups, tax, cents, reasonPath, report)
+    if (!quantity || !price) return undefined
     const line = Object.freeze({
         id,
         name,
@@ -104,19 +109,20 @@ function readAllowance(
         `${path}.reasonCode`,
         report,
     )
-    if (!amount || !tax) return undefined
-    const cents = (amount.units * 100n) / amount.divisor
-    // Without a wrong line, its amount is unknown.
-    if (linesComplete && netCentsOf(groups, tax.tax) < cents) {
+    if (!tax) return undefined
+    const cents = amount ? (amount.units * 100n) / amount.divisor : 0n
+    // The amount of a wrong line is unknown, so the sum says nothing then.
+    const tooHigh = linesComplete && netCentsOf(groups, tax.tax) < cents
+    if (tooHigh) {
         report(
             `${path}.amount`,
             'Allowance exceeds the net amount in its VAT breakdown',
         )
-        // The next allowance is not to blame for this one.
-        return undefined
     }
+    // The next allowance is not to blame for one that is too high.
     const reasonPath = taxPath(tax.tax, invoiceTax.read?.tax, path)
-    addToGroup(groups, tax, -cents, reasonPath, report)
+    addToGroup(groups, tax, tooHigh ? 0n : -cents, reasonPath, report)
+    if (!amount || tooHigh) return undefined
     const allowance = Object.freeze({
         amount: decimalAmount(cents),
         tax: tax.tax,

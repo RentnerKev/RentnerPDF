@@ -84,11 +84,11 @@ const commonCurrencies =
         ' ',
     )
 
-const currencySymbols: Readonly<Record<string, string>> = {
-    '€': 'EUR',
-    $: 'USD',
-    '£': 'GBP',
-}
+const currencySymbols = new Map([
+    ['€', 'EUR'],
+    ['$', 'USD'],
+    ['£', 'GBP'],
+])
 
 /** The code of the country or currency with this name, or in another case. */
 function namedCodeFor(
@@ -154,7 +154,8 @@ export function inputCurrency(
     const hint = suggestion(
         value,
         (text) =>
-            currencySymbols[comparable(text)] ?? namedCodeFor('currency', text),
+            currencySymbols.get(comparable(text)) ??
+            namedCodeFor('currency', text),
     )
     report(
         path,

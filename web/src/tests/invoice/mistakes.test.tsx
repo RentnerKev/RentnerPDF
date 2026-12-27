@@ -42,6 +42,11 @@ function countryInput(countryCode: string) {
     return { ...input, buyer: { ...input.buyer, address } }
 }
 
+/** A VAT that needs a reason. */
+function exempt(exemptionReason: string) {
+    return { category: 'E', rate: 0, exemptionReason }
+}
+
 /** The codes that the names of all codes of this type suggest. */
 function suggested(type: 'region' | 'currency', codes: string[]) {
     const names = new Intl.DisplayNames('en', {
@@ -164,6 +169,32 @@ describe('createInvoice', () => {
             'allowances[2].amount',
             'allowances[3].amount',
         ])
+    })
+
+    test('compares the reasons of a VAT also beside a wrong amount', () => {
+        const care = exempt('Care')
+        const { issues } = invoiceMistakes({
+            ...input,
+            lines: [
+                { ...line, tax: exempt('Education') },
+                { ...line, tax: care, quantity: 'two' },
+            ],
+            allowances: [{ amount: 'ten', tax: care, reason: 'Gift' }],
+        })
+        expect(issues.map(({ path }) => path)).toEqual([
+            'lines[1].quantity',
+            'lines[1].tax.exemptionReason',
+            'allowances[0].amount',
+            'allowances[0].tax.exemptionReason',
+        ])
+        const tooHigh = { amount: 1000, tax: care, reason: 'Gift' }
+        expect(
+            invoiceMistakes({
+                ...input,
+                lines: [{ ...line, tax: exempt('Education') }],
+                allowances: [tooHigh],
+            }).issues.map(({ path }) => path),
+        ).toEqual(['allowances[0].amount', 'allowances[0].tax.exemptionReason'])
     })
 
     test('rejects null where a value may be missing', () => {
@@ -306,6 +337,22 @@ describe('messages', () => {
             ...currencies.map(currencyInput),
         ])
             invoiceToXml(createInvoice(changed), { format: 'factur-x' })
+    })
+
+    test('a value that JavaScript objects inherit suggests nothing', () => {
+        for (const name of ['constructor', 'valueOf', '__proto__']) {
+            for (const { message } of [
+                invoiceMistakes(currencyInput(name)),
+                invoiceMistakes(countryInput(name)),
+                invoiceMistakes({
+                    ...input,
+                    lines: [{ ...line, unitCode: name }],
+                }),
+            ]) {
+                expect(message).toContain(`but got "${name}"`)
+                expect(message).not.toContain('Did you mean')
+            }
+        }
     })
 
     test('an unknown unit names common codes and the list of all', () => {
