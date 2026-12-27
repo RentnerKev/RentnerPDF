@@ -11,7 +11,9 @@ import type { SourceLocation } from '../../jsx/Types/element.types.ts'
  * (`Engine.themeWarnings`) marks a part of the app theme the engine could
  * not read; it never becomes an error. `MISSING_GLYPH` lists characters of
  * a text node no registered font covers (they draw as empty boxes); `strict`
- * makes it a `FONT_NOT_FOUND` error. `UNSUPPORTED_SVG_FEATURE` reports a
+ * makes it a `FONT_NOT_FOUND` error. `UNREGISTERED_FONT` is text whose
+ * `font-family` names no registered family, once per family; it uses the
+ * default family and stays a warning. `UNSUPPORTED_SVG_FEATURE` reports a
  * skipped SVG feature and becomes an `UNSUPPORTED_IMAGE` error in strict mode.
  * Strict-mode errors name the warning's code in `RentnerPdfError.warning`.
  */
@@ -25,6 +27,7 @@ export type RentnerPdfWarningCode =
     | 'UNKNOWN_ROLE'
     | 'MISSING_ALT_TEXT'
     | 'MISSING_GLYPH'
+    | 'UNREGISTERED_FONT'
     | 'UNSUPPORTED_SVG_FEATURE'
 
 /** A problem the engine worked around, for example an unknown class. */
@@ -40,7 +43,7 @@ export interface RenderWarning {
     readonly path?: string
     /** The class the warning is about, for example `pading-4`. */
     readonly className?: string
-    /** A replacement class, for example `p-4`. */
+    /** A replacement, for example the class `p-4` or the family `Inter`. */
     readonly suggestion?: string
     /** JSX source of the node (development JSX runtime only). */
     readonly source?: SourceLocation

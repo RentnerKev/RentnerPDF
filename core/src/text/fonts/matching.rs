@@ -257,7 +257,7 @@ impl FontRegistry {
 
     /// Family names match ASCII case-insensitively. A user family wins over a
     /// default family with the same key.
-    fn family(&self, key: &str) -> Option<&Family> {
+    pub(super) fn family(&self, key: &str) -> Option<&Family> {
         let mut candidates = self
             .families
             .iter()
@@ -275,13 +275,13 @@ impl FontRegistry {
     /// that name replaces a default one. Engines register user fonts before
     /// the bundled defaults, so this is the first user font's family, else
     /// the bundled family; fonts registered later never change it.
-    fn default_family(&self) -> Option<&Family> {
+    pub(super) fn default_family(&self) -> Option<&Family> {
         self.family(&self.families.first()?.key)
     }
 
     /// Families in registration order, without default families that a user
     /// family of the same name replaces.
-    fn visible_families(&self) -> impl Iterator<Item = &Family> {
+    pub(super) fn visible_families(&self) -> impl Iterator<Item = &Family> {
         self.families.iter().filter(|family| {
             family.origin == FontOrigin::User
                 || !self

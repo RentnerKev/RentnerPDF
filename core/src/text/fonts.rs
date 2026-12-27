@@ -8,11 +8,13 @@
 //! clone (which shares the parsed faces) can grow without touching the
 //! original: the engine swaps in a grown clone when a font is registered
 //! after creation. Matching faces to a style lives in [`matching`], variable
-//! font instances in [`variation`].
+//! font instances in [`variation`], and warnings about families without a font
+//! in [`unregistered`].
 
 mod checks;
 mod fallback_rules;
 mod matching;
+mod unregistered;
 mod variation;
 
 use std::ops::Range;

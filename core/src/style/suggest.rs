@@ -1,7 +1,12 @@
-//! "Did you mean" suggestions for unknown classes (only computed on failure).
+//! "Did you mean" suggestions for unknown classes and other names (only
+//! computed on failure).
 
 use super::theme::Theme;
 use super::utilities::{Emit, FUNCTIONAL, Registry, STATIC};
+
+/// Longer names get no suggestion, because comparing them takes time and
+/// memory for every pair of their letters.
+const MAX_COMPARED: usize = 64;
 
 #[derive(Default)]
 struct Distance {
@@ -22,7 +27,7 @@ impl Distance {
         self.right.clear();
         self.right.extend(right.chars());
         let Self { left, right, table } = self;
-        if left.len().abs_diff(right.len()) > limit {
+        if left.len() > MAX_COMPARED || left.len().abs_diff(right.len()) > limit {
             return None;
         }
         let width = right.len() + 1;
@@ -61,6 +66,24 @@ impl Distance {
         let result = at(table, left.len(), right.len());
         (result <= limit).then_some(result)
     }
+}
+
+/// The candidate closest to `name`, regardless of case.
+pub(crate) fn closest<'a>(
+    name: &str,
+    candidates: impl IntoIterator<Item = &'a str>,
+) -> Option<&'a str> {
+    let mut distance = Distance::default();
+    distance.set_left(&name.to_ascii_lowercase());
+    let limit = (distance.left.len() / 4).clamp(1, 3);
+    candidates
+        .into_iter()
+        .filter_map(|candidate| {
+            let score = distance.compare(&candidate.to_ascii_lowercase(), limit)?;
+            Some((score, candidate))
+        })
+        .min_by_key(|(score, _)| *score)
+        .map(|(_, candidate)| candidate)
 }
 
 /// CSS property names people type instead of Tailwind roots.
@@ -145,4 +168,18 @@ pub(crate) fn suggest(name: &str, registry: &Registry, theme: &Theme) -> Option<
         }
     }
     best.map(|(_, candidate)| candidate)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::closest;
+
+    #[test]
+    fn long_names_are_not_compared() {
+        for (length, expected) in [(64, true), (65, false), (16_000, false)] {
+            let candidate = "x".repeat(length + 1);
+            let found = closest(&"x".repeat(length), [candidate.as_str()]);
+            assert_eq!(found.is_some(), expected, "{length}");
+        }
+    }
 }
