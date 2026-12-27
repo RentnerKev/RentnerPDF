@@ -193,6 +193,15 @@ impl LayoutInput {
         }
     }
 
+    /// Asks a flex or grid item with `margin` for its size in `area`. If its
+    /// content sets its width, that has the room between the margins.
+    pub fn item(area: Size<Option<f32>>, margin: Rect<f32>) -> Self {
+        let mut query = Self::new(area);
+        let space = query.available_space.width;
+        query.available_space.width = space.limited(margin.horizontal_axis_sum());
+        query
+    }
+
     pub fn intrinsic(parent: Size<Option<f32>>, width: AvailableSpace) -> Self {
         Self {
             axis: RequestedAxis::Horizontal,
