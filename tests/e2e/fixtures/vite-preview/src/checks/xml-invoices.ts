@@ -91,7 +91,7 @@ const formats: readonly InvoiceXmlFormat[] = [
  * a processing instruction, CDATA, CRLF line ends and a redeclared default
  * namespace.
  */
-const handWrittenCii = [
+export const handWrittenCii = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<!-- Synthetic invoice -->',
     '<i:CrossIndustryInvoice xmlns:i="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:a="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:u="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">',
@@ -288,11 +288,10 @@ export async function compareXmlInvoices() {
                     : [],
         })
         // Bytes as a PDF holds them, decoded by the reader, which loads its
-        // WebAssembly module on the first call.
+        // WebAssembly module on the first call, here the one that the Vite
+        // plugin adds to the build.
         // eslint-disable-next-line no-await-in-loop -- one reading at a time
-        const reading = await readXmlInvoice(new TextEncoder().encode(xml), {
-            assetBaseUrl: ASSET_BASE_URL,
-        })
+        const reading = await readXmlInvoice(new TextEncoder().encode(xml))
         if (reading.status !== 'ready') {
             read.push({ name, status: reading.status })
             continue
@@ -315,9 +314,7 @@ export async function compareXmlInvoices() {
     const refusals = await Promise.all(
         [...malformed, ...wellFormed].map(async (xml) => ({
             xml,
-            reader: (
-                await readXmlInvoice(xml, { assetBaseUrl: ASSET_BASE_URL })
-            ).status,
+            reader: (await readXmlInvoice(xml)).status,
             domError: domError(xml),
         })),
     )

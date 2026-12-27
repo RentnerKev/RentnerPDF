@@ -82,6 +82,12 @@ test('a worker that fails to load rejects createWorkerEngine()', async ({
     expect(result.ok ? '' : result.message).toContain('render worker failed')
 })
 
+test('assetBaseUrl loads the engine from a directory of the app', async ({
+    page,
+}) => {
+    expect(await runCheck(page, 'assetDirectory')).toBe('%PDF-')
+})
+
 test('a wrong assetBaseUrl rejects createWorkerEngine()', async ({ page }) => {
     const result = await runCheck(page, 'missingAssets')
     expect(result).toMatchObject({ ok: false })

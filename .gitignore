@@ -34,6 +34,7 @@ tests/e2e/fixtures/*/.output/
 tests/e2e/fixtures/*/.nitro/
 tests/e2e/fixtures/*/.tanstack/
 tests/e2e/fixtures/*/src/routeTree.gen.ts
+tests/e2e/fixtures/*/dist-app/
 tests/e2e/fixtures/*/test-results/
 tests/e2e/fixtures/*/playwright-report/
 tools/text-oracle/target/

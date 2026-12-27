@@ -30,7 +30,7 @@ function slashes(path: string): string {
 }
 
 /** The package's compiled modules: the directory above this one. */
-const packageRoot = `${slashes(dirname(dirname(fileURLToPath(import.meta.url))))}/`
+export const packageRoot = `${slashes(dirname(dirname(fileURLToPath(import.meta.url))))}/`
 
 function comparable(path: string): string {
     return process.platform === 'win32' ? path.toLowerCase() : path

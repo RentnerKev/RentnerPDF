@@ -16,6 +16,12 @@ export function runCheck<Name extends keyof Checks>(
     )
 }
 
+/** Opens the checks page at `url` and waits for its checks. */
+export async function openChecks(page: Page, url: string): Promise<void> {
+    await page.goto(url)
+    await expect(page.locator('body')).toHaveAttribute('data-ready', 'true')
+}
+
 /**
  * Opens checks.html before each test of the file and fails a test whose
  * page threw.
@@ -26,8 +32,7 @@ export function openChecksPage(): void {
         const errors: string[] = []
         pageErrors.set(page, errors)
         page.on('pageerror', (error) => errors.push(error.message))
-        await page.goto('/checks.html')
-        await expect(page.locator('body')).toHaveAttribute('data-ready', 'true')
+        await openChecks(page, '/checks.html')
     })
     test.afterEach(({ page }) => {
         expect(pageErrors.get(page)).toEqual([])
