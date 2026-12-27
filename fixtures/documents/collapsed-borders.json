@@ -11,6 +11,12 @@
             "children": [
                 {
                     "t": "text",
+                    "text": "Collapsed borders",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
                     "text": "One line between cells",
                     "className": "mt-4 mb-1.5 font-bold keep-with-next",
                     "role": "h2"

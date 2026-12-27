@@ -143,6 +143,9 @@ export function CollapsedBorders(): PdfElement {
     return (
         <Document title="Collapsed borders" lang="en">
             <Page size="A5" className="p-[12mm] text-[9pt] leading-[12pt]">
+                <Text role="h1" className="text-sm font-bold">
+                    Collapsed borders
+                </Text>
                 <Heading>One line between cells</Heading>
                 <Order />
                 <Heading>Which border wins</Heading>

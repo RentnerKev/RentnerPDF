@@ -7,17 +7,22 @@ catalog
   /Lang "en"
   /Outlines
     /Type /Outlines
-    /Count 3
+    /Count 1
     /First
       -
-        /Dest [page 1 /XYZ 34.016 549.264 0]
-        /Title "One line between cells"
-      -
-        /Dest [page 1 /XYZ 34.016 441.264 0]
-        /Title "Which border wins"
-      -
-        /Dest [page 1 /XYZ 34.016 298.014 0]
-        /Title "Cells over rows and columns"
+        /Count -3
+        /Dest [page 1 /XYZ 34.016 561.264 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 34.016 534.264 0]
+            /Title "One line between cells"
+          -
+            /Dest [page 1 /XYZ 34.016 426.264 0]
+            /Title "Which border wins"
+          -
+            /Dest [page 1 /XYZ 34.016 283.014 0]
+            /Title "Cells over rows and columns"
+        /Title "Collapsed borders"
 page 1
   /Type /Page
   /Contents content
@@ -43,17 +48,17 @@ page 1
               /Type /FontDescriptor
               /Ascent 1069
               /CIDSet stream
-                data 5 bytes, FNV-1a ac3fdb08a1c000f7
+                data 5 bytes, FNV-1a ac3fdd08a1c0045d
               /CapHeight 714
               /Descent -293
               /Flags 131076
               /FontBBox [0 -240 967 761]
               /FontFile2 stream
-                data 4728 bytes, FNV-1a ff949c7b22df88a7
+                data 4836 bytes, FNV-1a a948be72f6328deb
               /FontName /SUBSET+NotoSans-Bold
               /ItalicAngle 0
               /StemV 168.6
-            /W [99 items, FNV-1a dc9757358211d30b]
+            /W [102 items, FNV-1a 9da5d56d2d8cb192]
         /Encoding /Identity-H
         /ToUnicode stream
           /Type /CMap
@@ -131,6 +136,7 @@ page 1
           cmap
     /ProcSet [/PDF /Text /ImageC /ImageB]
   text
+    "Collapsed borders"
     "One line between cells"
     "ItemHoursAmount"
     "Consulting81.200,00 €"

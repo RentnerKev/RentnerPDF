@@ -1,110 +1,111 @@
 collapsed-borders: 4 pages
 
 page 1: 419.53 x 595.28
-  text 34.02 55.51 w=101.12 noto sans 700 normal 9.00pt #000000 "One line between cells"
-  rect 34.77 63.27 350.00x19.50 #f3f4f6
-  text 41.52 76.51 w=19.79 noto sans 400 normal 9.00pt #000000 "Item"
-  text 278.98 76.51 w=25.70 noto sans 400 normal 9.00pt #000000 "Hours"
-  text 344.03 76.51 w=33.98 noto sans 400 normal 9.00pt #000000 "Amount"
-  text 41.52 96.01 w=45.56 noto sans 400 normal 9.00pt #000000 "Consulting"
-  text 299.54 96.01 w=5.15 noto sans 400 normal 9.00pt #000000 "8"
-  text 334.81 96.01 w=43.20 noto sans 400 normal 9.00pt #000000 "1.200,00 €"
-  text 41.52 114.76 w=182.34 noto sans 400 normal 9.00pt #000000 "Travel expenses, as a flat rate for both days"
-  text 342.37 114.76 w=35.64 noto sans 400 normal 9.00pt #000000 "145,50 €"
-  text 41.52 135.01 w=22.17 noto sans 700 normal 9.00pt #000000 "Total"
-  text 334.54 135.01 w=43.47 noto sans 700 normal 9.00pt #000000 "1.345,50 €"
-  rect 310.69 122.52 0.75x19.50 #99a1af
-  rect 34.02 101.52 351.50x0.75 #99a1af
-  rect 310.69 62.52 0.75x57.75 #99a1af
-  rect 259.66 62.52 0.75x57.75 #99a1af
-  rect 34.02 62.52 1.50x57.75 #364153
-  rect 34.02 122.52 1.50x19.50 #364153
-  rect 34.02 62.52 351.50x1.50 #364153
-  rect 384.01 62.52 1.50x57.75 #364153
-  rect 384.01 122.52 1.50x19.50 #364153
-  rect 34.02 140.52 351.50x1.50 #364153
-  rect 34.02 82.02 351.50x1.50 #364153
-  rect 34.02 120.27 351.50x0.75 #000000
-  rect 34.02 121.77 351.50x0.75 #000000
-  text 34.02 163.51 w=83.42 noto sans 700 normal 9.00pt #000000 "Which border wins"
-  text 40.77 183.76 w=25.02 noto sans 400 normal 9.00pt #000000 "Wider"
-  text 217.26 183.76 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
-  text 40.77 202.51 w=30.51 noto sans 400 normal 9.00pt #000000 "Double"
-  text 217.26 202.51 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
-  text 40.77 221.26 w=32.10 noto sans 400 normal 9.00pt #000000 "Dashed"
-  text 216.51 221.26 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
-  text 40.77 240.20 w=29.12 noto sans 400 normal 9.00pt #000000 "Dotted"
-  text 216.89 240.01 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
-  text 40.77 258.95 w=30.70 noto sans 400 normal 9.00pt #000000 "Hidden"
-  text 215.76 258.76 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
-  text 41.52 277.88 w=18.27 noto sans 400 normal 9.00pt #000000 "First"
-  text 216.51 278.26 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
-  rect 210.89 245.52 173.87x0.75 #d1d5dc
-  rect 34.77 226.77 173.87x0.75 #d1d5dc
-  rect 210.89 226.77 173.87x0.75 #d1d5dc
-  rect 34.77 208.02 173.50x0.75 #d1d5dc
-  rect 211.26 208.02 173.50x0.75 #d1d5dc
-  rect 34.77 170.52 350.00x0.75 #d1d5dc
-  rect 34.77 189.27 173.50x0.75 #d1d5dc
-  rect 211.26 189.27 173.50x0.75 #d1d5dc
-  stroke 209.76 208.77 0.00x18.00 2seg w=1.50 Butt #000000 dash [4.50 9.00] 0.000
-  rect 209.01 264.27 176.50x1.50 #e7000b
-  rect 384.01 264.27 1.50x21.00 #e7000b
-  rect 209.01 283.77 176.50x1.50 #e7000b
-  rect 34.02 265.02 1.50x20.25 #0084d1
-  rect 209.01 264.27 1.50x21.00 #0084d1
-  rect 34.02 283.77 176.50x1.50 #0084d1
-  stroke 209.76 227.89 0.00x17.25 2seg w=2.25 Round #009689 dash [0.01 4.30] 0.005
-  rect 208.26 170.52 3.00x18.75 #0084d1
-  rect 208.26 189.27 1.00x19.50 #000000
-  rect 210.26 189.27 1.00x19.50 #000000
-  text 34.02 306.76 w=126.76 noto sans 700 normal 9.00pt #000000 "Cells over rows and columns"
-  path 34.02 313.77 126.24x63.00 10seg nonzero #f3f4f6
-  text 43.02 337.51 w=39.87 noto sans 400 normal 9.00pt #000000 "Two rows"
-  text 96.39 327.76 w=55.62 noto sans 400 normal 9.00pt #000000 "Two columns"
-  text 96.39 347.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B2"
-  text 43.02 368.26 w=10.90 noto sans 400 normal 9.00pt #000000 "A3"
-  text 95.64 368.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B3"
-  rect 158.01 333.27 1.50x19.50 #00786f
-  rect 123.56 333.27 1.50x19.50 #00786f
-  rect 158.01 313.77 1.50x21.00 #00786f
-  rect 88.89 333.27 70.62x1.50 #e7000b
-  rect 34.02 313.77 125.49x1.50 #00786f
-  rect 88.89 313.77 1.50x39.00 #00786f
-  stroke 35.52 355.77 0.00x21.00 2seg w=3.00 Butt #e17100 dash [6.00 9.00] 0.000
-  stroke 37.02 354.27 53.37x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.47] 0.000
-  stroke 88.89 354.27 36.17x0.00 2seg w=3.00 Butt #e17100 dash [6.00 4.06] 0.000
-  stroke 123.56 354.27 36.70x0.00 2seg w=3.00 Butt #e17100 dash [6.00 4.23] 0.000
-  stroke 158.76 352.77 0.00x24.00 2seg w=3.00 Butt #e17100 dash [6.00 3.00] 0.000
-  stroke 34.02 375.27 55.62x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.92] 0.000
-  stroke 89.64 375.27 34.67x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.56] 0.000
-  stroke 124.31 375.27 35.95x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.98] 0.000
-  rect 34.02 313.77 3.00x42.00 #00786f
-  path 172.26 313.77 116.46x63.00 10seg nonzero #f3f4f6
-  text 264.45 337.51 w=15.26 noto sans hebrew 400 normal 9.00pt #000000 "שתי"
-  text 262.11 337.51 w=2.34 noto sans 400 normal 9.00pt #000000 " "
-  text 239.35 337.51 w=22.76 noto sans hebrew 400 normal 9.00pt #000000 "שורות"
-  text 210.58 327.76 w=15.26 noto sans hebrew 400 normal 9.00pt #000000 "שתי"
-  text 208.24 327.76 w=2.34 noto sans 400 normal 9.00pt #000000 " "
-  text 180.51 327.76 w=27.74 noto sans hebrew 400 normal 9.00pt #000000 "עמודות"
-  text 214.85 347.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B2"
-  text 268.81 368.26 w=10.90 noto sans 400 normal 9.00pt #000000 "A3"
-  text 215.60 368.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B3"
-  rect 173.01 333.27 1.50x19.50 #00786f
-  rect 202.33 333.27 1.50x19.50 #00786f
-  rect 173.01 313.77 115.71x1.50 #00786f
-  rect 173.01 313.77 1.50x21.00 #00786f
-  rect 173.01 333.27 60.34x1.50 #e7000b
-  rect 231.85 313.77 1.50x39.00 #00786f
-  stroke 287.21 355.77 0.00x21.00 2seg w=3.00 Butt #e17100 dash [6.00 9.00] 0.000
-  stroke 172.26 354.27 31.57x0.00 2seg w=3.00 Butt #e17100 dash [6.00 6.79] 0.000
-  stroke 202.33 354.27 31.02x0.00 2seg w=3.00 Butt #e17100 dash [6.00 6.51] 0.000
-  stroke 231.85 354.27 53.87x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.57] 0.000
-  stroke 173.76 352.77 0.00x24.00 2seg w=3.00 Butt #e17100 dash [6.00 3.00] 0.000
-  stroke 172.26 375.27 30.82x0.00 2seg w=3.00 Butt #e17100 dash [6.00 6.41] 0.000
-  stroke 203.08 375.27 29.52x0.00 2seg w=3.00 Butt #e17100 dash [6.00 5.76] 0.000
-  stroke 232.60 375.27 56.12x0.00 2seg w=3.00 Butt #e17100 dash [6.00 4.02] 0.000
-  rect 285.71 313.77 3.00x42.00 #00786f
+  text 34.02 45.59 w=93.94 noto sans 700 normal 10.50pt #000000 "Collapsed borders"
+  text 34.02 70.51 w=101.12 noto sans 700 normal 9.00pt #000000 "One line between cells"
+  rect 34.77 78.27 350.00x19.50 #f3f4f6
+  text 41.52 91.51 w=19.79 noto sans 400 normal 9.00pt #000000 "Item"
+  text 278.98 91.51 w=25.70 noto sans 400 normal 9.00pt #000000 "Hours"
+  text 344.03 91.51 w=33.98 noto sans 400 normal 9.00pt #000000 "Amount"
+  text 41.52 111.01 w=45.56 noto sans 400 normal 9.00pt #000000 "Consulting"
+  text 299.54 111.01 w=5.15 noto sans 400 normal 9.00pt #000000 "8"
+  text 334.81 111.01 w=43.20 noto sans 400 normal 9.00pt #000000 "1.200,00 €"
+  text 41.52 129.76 w=182.34 noto sans 400 normal 9.00pt #000000 "Travel expenses, as a flat rate for both days"
+  text 342.37 129.76 w=35.64 noto sans 400 normal 9.00pt #000000 "145,50 €"
+  text 41.52 150.01 w=22.17 noto sans 700 normal 9.00pt #000000 "Total"
+  text 334.54 150.01 w=43.47 noto sans 700 normal 9.00pt #000000 "1.345,50 €"
+  rect 310.69 137.52 0.75x19.50 #99a1af
+  rect 34.02 116.52 351.50x0.75 #99a1af
+  rect 310.69 77.52 0.75x57.75 #99a1af
+  rect 259.66 77.52 0.75x57.75 #99a1af
+  rect 34.02 77.52 1.50x57.75 #364153
+  rect 34.02 137.52 1.50x19.50 #364153
+  rect 34.02 77.52 351.50x1.50 #364153
+  rect 384.01 77.52 1.50x57.75 #364153
+  rect 384.01 137.52 1.50x19.50 #364153
+  rect 34.02 155.52 351.50x1.50 #364153
+  rect 34.02 97.02 351.50x1.50 #364153
+  rect 34.02 135.27 351.50x0.75 #000000
+  rect 34.02 136.77 351.50x0.75 #000000
+  text 34.02 178.51 w=83.42 noto sans 700 normal 9.00pt #000000 "Which border wins"
+  text 40.77 198.76 w=25.02 noto sans 400 normal 9.00pt #000000 "Wider"
+  text 217.26 198.76 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  text 40.77 217.51 w=30.51 noto sans 400 normal 9.00pt #000000 "Double"
+  text 217.26 217.51 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  text 40.77 236.26 w=32.10 noto sans 400 normal 9.00pt #000000 "Dashed"
+  text 216.51 236.26 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  text 40.77 255.20 w=29.12 noto sans 400 normal 9.00pt #000000 "Dotted"
+  text 216.89 255.01 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  text 40.77 273.95 w=30.70 noto sans 400 normal 9.00pt #000000 "Hidden"
+  text 215.76 273.76 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  text 41.52 292.88 w=18.27 noto sans 400 normal 9.00pt #000000 "First"
+  text 216.51 293.26 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  rect 210.89 260.52 173.87x0.75 #d1d5dc
+  rect 34.77 241.77 173.87x0.75 #d1d5dc
+  rect 210.89 241.77 173.87x0.75 #d1d5dc
+  rect 34.77 223.02 173.50x0.75 #d1d5dc
+  rect 211.26 223.02 173.50x0.75 #d1d5dc
+  rect 34.77 185.52 350.00x0.75 #d1d5dc
+  rect 34.77 204.27 173.50x0.75 #d1d5dc
+  rect 211.26 204.27 173.50x0.75 #d1d5dc
+  stroke 209.76 223.77 0.00x18.00 2seg w=1.50 Butt #000000 dash [4.50 9.00] 0.000
+  rect 209.01 279.27 176.50x1.50 #e7000b
+  rect 384.01 279.27 1.50x21.00 #e7000b
+  rect 209.01 298.77 176.50x1.50 #e7000b
+  rect 34.02 280.02 1.50x20.25 #0084d1
+  rect 209.01 279.27 1.50x21.00 #0084d1
+  rect 34.02 298.77 176.50x1.50 #0084d1
+  stroke 209.76 242.89 0.00x17.25 2seg w=2.25 Round #009689 dash [0.01 4.30] 0.005
+  rect 208.26 185.52 3.00x18.75 #0084d1
+  rect 208.26 204.27 1.00x19.50 #000000
+  rect 210.26 204.27 1.00x19.50 #000000
+  text 34.02 321.76 w=126.76 noto sans 700 normal 9.00pt #000000 "Cells over rows and columns"
+  path 34.02 328.77 126.24x63.00 10seg nonzero #f3f4f6
+  text 43.02 352.51 w=39.87 noto sans 400 normal 9.00pt #000000 "Two rows"
+  text 96.39 342.76 w=55.62 noto sans 400 normal 9.00pt #000000 "Two columns"
+  text 96.39 362.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B2"
+  text 43.02 383.26 w=10.90 noto sans 400 normal 9.00pt #000000 "A3"
+  text 95.64 383.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B3"
+  rect 158.01 348.27 1.50x19.50 #00786f
+  rect 123.56 348.27 1.50x19.50 #00786f
+  rect 158.01 328.77 1.50x21.00 #00786f
+  rect 88.89 348.27 70.62x1.50 #e7000b
+  rect 34.02 328.77 125.49x1.50 #00786f
+  rect 88.89 328.77 1.50x39.00 #00786f
+  stroke 35.52 370.77 0.00x21.00 2seg w=3.00 Butt #e17100 dash [6.00 9.00] 0.000
+  stroke 37.02 369.27 53.37x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.47] 0.000
+  stroke 88.89 369.27 36.17x0.00 2seg w=3.00 Butt #e17100 dash [6.00 4.06] 0.000
+  stroke 123.56 369.27 36.70x0.00 2seg w=3.00 Butt #e17100 dash [6.00 4.23] 0.000
+  stroke 158.76 367.77 0.00x24.00 2seg w=3.00 Butt #e17100 dash [6.00 3.00] 0.000
+  stroke 34.02 390.27 55.62x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.92] 0.000
+  stroke 89.64 390.27 34.67x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.56] 0.000
+  stroke 124.31 390.27 35.95x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.98] 0.000
+  rect 34.02 328.77 3.00x42.00 #00786f
+  path 172.26 328.77 116.46x63.00 10seg nonzero #f3f4f6
+  text 264.45 352.51 w=15.26 noto sans hebrew 400 normal 9.00pt #000000 "שתי"
+  text 262.11 352.51 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 239.35 352.51 w=22.76 noto sans hebrew 400 normal 9.00pt #000000 "שורות"
+  text 210.58 342.76 w=15.26 noto sans hebrew 400 normal 9.00pt #000000 "שתי"
+  text 208.24 342.76 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 180.51 342.76 w=27.74 noto sans hebrew 400 normal 9.00pt #000000 "עמודות"
+  text 214.85 362.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B2"
+  text 268.81 383.26 w=10.90 noto sans 400 normal 9.00pt #000000 "A3"
+  text 215.60 383.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B3"
+  rect 173.01 348.27 1.50x19.50 #00786f
+  rect 202.33 348.27 1.50x19.50 #00786f
+  rect 173.01 328.77 115.71x1.50 #00786f
+  rect 173.01 328.77 1.50x21.00 #00786f
+  rect 173.01 348.27 60.34x1.50 #e7000b
+  rect 231.85 328.77 1.50x39.00 #00786f
+  stroke 287.21 370.77 0.00x21.00 2seg w=3.00 Butt #e17100 dash [6.00 9.00] 0.000
+  stroke 172.26 369.27 31.57x0.00 2seg w=3.00 Butt #e17100 dash [6.00 6.79] 0.000
+  stroke 202.33 369.27 31.02x0.00 2seg w=3.00 Butt #e17100 dash [6.00 6.51] 0.000
+  stroke 231.85 369.27 53.87x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.57] 0.000
+  stroke 173.76 367.77 0.00x24.00 2seg w=3.00 Butt #e17100 dash [6.00 3.00] 0.000
+  stroke 172.26 390.27 30.82x0.00 2seg w=3.00 Butt #e17100 dash [6.00 6.41] 0.000
+  stroke 203.08 390.27 29.52x0.00 2seg w=3.00 Butt #e17100 dash [6.00 5.76] 0.000
+  stroke 232.60 390.27 56.12x0.00 2seg w=3.00 Butt #e17100 dash [6.00 4.02] 0.000
+  rect 285.71 328.77 3.00x42.00 #00786f
 
 page 2: 419.53 x 595.28
   rect 34.77 34.77 350.00x16.50 #e5e7eb
@@ -474,6 +475,7 @@ page 4: 419.53 x 595.28
   rect 34.02 68.89 351.50x0.75 #000000
 
 outline
-    "One line between cells" page 1 34.02 46.02
-    "Which border wins" page 1 34.02 154.02
-    "Cells over rows and columns" page 1 34.02 297.27
+  "Collapsed borders" page 1 34.02 34.02
+    "One line between cells" page 1 34.02 61.02
+    "Which border wins" page 1 34.02 169.02
+    "Cells over rows and columns" page 1 34.02 312.27
