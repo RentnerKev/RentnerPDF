@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { postPreview } from '../../../../preview/route.ts'
 import { PreviewSession } from '../../../../preview/session.ts'
 import type { PreviewSnapshot } from '../../../../preview/Types/session.types.ts'
 import { useLatest } from '../../../Hooks/useLatest.ts'
@@ -10,7 +11,7 @@ import type {
 import type { ViewerDocumentState } from '../../PdfViewer/Types/viewer.types.ts'
 import { useViewerErrors } from '../../../Hooks/useViewerErrors.ts'
 
-/** Renders `input` again whenever its content changes. */
+/** Renders again whenever the content of `input` or the route changes. */
 export function useLivePreview<Input>({
     input,
     render,
@@ -18,17 +19,23 @@ export function useLivePreview<Input>({
     onError,
     onElementClick,
 }: PdfLivePreviewProps<Input>) {
-    const [current, setCurrent] = useState(() => input)
+    const route = typeof render === 'string' ? render : undefined
+    const [current, setCurrent] = useState({ input, route })
     const [snapshot, setSnapshot] = useState<PreviewSnapshot>()
     const latest = useLatest({ render, assetBaseUrl, onElementClick })
     const handleError = useViewerErrors(onError)
-    if (!sameDocument(current, input)) setCurrent(() => input)
+    if (current.route !== route || !sameDocument(current.input, input))
+        setCurrent({ input, route })
 
     const [session] = useState(
         () =>
-            new PreviewSession<Input>({
-                render: (value, options) =>
-                    latest.current.render(value, options),
+            new PreviewSession<typeof current>({
+                render(shown, options) {
+                    const target = shown.route ?? latest.current.render
+                    return typeof target === 'string'
+                        ? postPreview(target, shown.input, options)
+                        : target(shown.input, options)
+                },
                 assetBaseUrl: () => latest.current.assetBaseUrl,
                 onChange: setSnapshot,
                 onError: handleError,

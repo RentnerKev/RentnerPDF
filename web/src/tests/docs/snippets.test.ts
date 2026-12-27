@@ -430,7 +430,7 @@ describe('live preview snippets', () => {
         const response = await post(
             new Request('https://example.com/api/invoice-preview', {
                 method: 'POST',
-                body: JSON.stringify({ draft, request: '' }),
+                body: JSON.stringify({ input: draft, request: '' }),
             }),
         )
         const bytes = new Uint8Array(await response.arrayBuffer())

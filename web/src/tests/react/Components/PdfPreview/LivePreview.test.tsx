@@ -5,6 +5,7 @@ import {
     createEngine,
     document,
     page,
+    previewResponse,
     text,
     view,
     type DocumentInput,
@@ -332,6 +333,67 @@ clientTest('a failed render keeps the last pages', async () => {
         await update({ input: { lines: ['Again'] } })
         await until(() => container.textContent.includes('Again'))
         expect(errors).toHaveLength(1)
+    })
+})
+
+/** Answers requests as routes do, and remembers their URLs and inputs. */
+function serveRoutes() {
+    const requests: { url: string; input: unknown }[] = []
+    const fetched = spyOn(globalThis, 'fetch').mockImplementation(
+        Object.assign(
+            (target: string | URL | Request, init?: RequestInit) => {
+                const url = target as string
+                return previewResponse(
+                    new Request(new URL(url, 'http://localhost'), init),
+                    (input) => {
+                        requests.push({ url, input })
+                        return url === '/api/missing'
+                            ? new Response(null, { status: 404 })
+                            : formDocument(input as Form)
+                    },
+                    { engine },
+                )
+            },
+            { preconnect: fetch.preconnect },
+        ),
+    )
+    return { requests, [Symbol.dispose]: () => fetched.mockRestore() }
+}
+
+clientTest('a URL as render posts the input to its route', async () => {
+    using routes = serveRoutes()
+    const input = { lines: ['One', 'Two'], due: new Date(0) }
+    await withPreview({ input, render: '/api/form' }, async (preview) => {
+        const { container, errors, until, update } = preview
+        await until(() => isShown(preview))
+        expect(container.textContent).toContain('OneTwo')
+        const sent = { ...input, due: '1970-01-01T00:00:00.000Z' }
+        expect(routes.requests).toEqual([{ url: '/api/form', input: sent }])
+
+        // The same content does not render again, another route does.
+        await update({ input: { ...input, due: new Date(0) } })
+        await update({ render: '/api/missing' })
+        await until(() => errors.length > 0)
+        expect(errors).toEqual([
+            new Error('the preview request failed (HTTP 404)'),
+        ])
+        expect(container.textContent).toContain('OneTwo')
+        await update({ render: '/api/other' })
+        await until(() => routes.requests.length === 3)
+        expect(routes.requests.map(({ url }) => url)).toEqual([
+            '/api/form',
+            '/api/missing',
+            '/api/other',
+        ])
+
+        // So does a change from a route to a function.
+        await update({
+            render: (_form, options) =>
+                renderForm({ lines: ['Local'] }, options),
+        })
+        await until(() => container.textContent.includes('Local'))
+        expect(errors).toHaveLength(1)
+        expect(routes.requests).toHaveLength(3)
     })
 })
 

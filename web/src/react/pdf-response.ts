@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import {
     finishedPdfResponse,
     isRequest,
-    renderedPdfResponse,
+    respondTo,
 } from '../engine/pdf-response.ts'
 import type {
     PdfRequestOptions,
@@ -10,6 +10,21 @@ import type {
     PdfResponseOptions,
 } from '../engine/Types/pdf-response.types.ts'
 import { renderToPdf } from './render.ts'
+import type { RenderToPdfOptions } from './Types/render.types.ts'
+
+/** Those of `options` that `renderToPdf()` and `renderToPreview()` take. */
+export function renderOptions({
+    engine,
+    timeoutMs,
+}: Pick<PdfRequestOptions, 'engine' | 'timeoutMs'>): Pick<
+    RenderToPdfOptions,
+    'engine' | 'timeoutMs'
+> {
+    return {
+        ...(engine && { engine }),
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    }
+}
 
 /**
  * The web `Response` with a PDF, like `pdfResponse()` of `@rentnerkev/pdf`:
@@ -41,12 +56,13 @@ export function pdfResponse(
 ): Response | Promise<Response> {
     if (!isRequest(source))
         return finishedPdfResponse(source, second as PdfResponseOptions)
-    const { engine, timeoutMs } = options
-    return renderedPdfResponse(source, options, (signal) =>
-        renderToPdf(second as ReactNode, {
-            signal,
-            ...(engine && { engine }),
-            ...(timeoutMs === undefined ? {} : { timeoutMs }),
-        }),
+    return respondTo(source, async (signal) =>
+        finishedPdfResponse(
+            await renderToPdf(second as ReactNode, {
+                ...renderOptions(options),
+                signal,
+            }),
+            options,
+        ),
     )
 }

@@ -1,9 +1,6 @@
-import { createEngine, type Engine } from '@rentnerkev/pdf'
-import { z } from 'zod'
+import { createEngine, previewResponse, type Engine } from '@rentnerkev/pdf'
 import { invoiceDocument } from '../pdf/invoice-document.ts'
 import { invoiceDraft } from '../pdf/invoice-draft.ts'
-
-const previewBody = z.object({ draft: invoiceDraft, request: z.string() })
 
 // One engine per server process, shared by all requests.
 let engine: Promise<Engine> | undefined
@@ -12,17 +9,15 @@ function pdfEngine(): Promise<Engine> {
 }
 
 /** Lays out the pages of the posted draft that the preview asks for. */
-export async function invoicePreview(httpRequest: Request): Promise<Response> {
-    const json: unknown = await httpRequest.json().catch(() => undefined)
-    const body = previewBody.safeParse(json)
-    if (!body.success) return new Response('Invalid invoice', { status: 400 })
-
-    const { draft, request } = body.data
-    const pdf = await pdfEngine()
-    const preview = await pdf.renderPreview(invoiceDocument(draft), {
+export async function invoicePreview(request: Request): Promise<Response> {
+    return previewResponse(
         request,
-        signal: httpRequest.signal,
-    })
-    // A draft can hold personal data, so nothing may cache its pages.
-    return new Response(preview, { headers: { 'cache-control': 'no-store' } })
+        (input) => {
+            const draft = invoiceDraft.safeParse(input)
+            return draft.success
+                ? invoiceDocument(draft.data)
+                : new Response('Invalid invoice', { status: 400 })
+        },
+        { engine: await pdfEngine() },
+    )
 }

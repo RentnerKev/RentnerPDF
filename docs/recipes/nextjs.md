@@ -121,12 +121,9 @@ The code below comes from the [example app](../../examples/nextjs/README.md), wh
 <!-- snippet: examples/nextjs/src/app/api/invoice-preview/route.ts -->
 
 ```ts
-import { createEngine, type Engine } from '@rentnerkev/pdf'
-import { z } from 'zod'
+import { createEngine, previewResponse, type Engine } from '@rentnerkev/pdf'
 import { invoiceDocument } from '@/pdf/invoice-document'
 import { invoiceDraft } from '@/pdf/invoice-draft'
-
-const previewBody = z.object({ draft: invoiceDraft, request: z.string() })
 
 // One engine per server process, shared by all requests.
 let engine: Promise<Engine> | undefined
@@ -135,45 +132,21 @@ function pdfEngine(): Promise<Engine> {
 }
 
 // In your app, check the session and limit the rate of requests here.
-export async function POST(httpRequest: Request): Promise<Response> {
-    const json: unknown = await httpRequest.json().catch(() => undefined)
-    const body = previewBody.safeParse(json)
-    if (!body.success) return new Response('Invalid invoice', { status: 400 })
-
-    const { draft, request } = body.data
-    const pdf = await pdfEngine()
-    const preview = await pdf.renderPreview(invoiceDocument(draft), {
+export async function POST(request: Request): Promise<Response> {
+    return previewResponse(
         request,
-        signal: httpRequest.signal,
-    })
-    // A draft can hold personal data, so nothing may cache its pages.
-    return new Response(preview, { headers: { 'cache-control': 'no-store' } })
+        (input) => {
+            const draft = invoiceDraft.safeParse(input)
+            return draft.success
+                ? invoiceDocument(draft.data)
+                : new Response('Invalid invoice', { status: 400 })
+        },
+        { engine: await pdfEngine() },
+    )
 }
 ```
 
-The client asks it for the pages:
-
-<!-- snippet: examples/nextjs/src/pdf/render-on-server.ts -->
-
-```ts
-import type { PreviewRenderOptions } from '@rentnerkev/pdf/react'
-import type { InvoiceDraft } from './invoice-draft'
-
-/** The preview route lays out the pages. The browser loads no WebAssembly. */
-export function renderOnServer(
-    draft: InvoiceDraft,
-    { request, signal }: PreviewRenderOptions,
-) {
-    return fetch('/api/invoice-preview', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ draft, request }),
-        signal,
-    })
-}
-```
-
-A client component (`'use client'`) shows them with `<PdfPreview input={draft} render={renderOnServer} toolbar />`. The server renders its `fallback`. The download in the toolbar gets the PDF from the same route, so both use `invoiceDocument()`.
+A client component (`'use client'`) shows them with `<PdfPreview input={draft} render="/api/invoice-preview" toolbar />`. The server renders its `fallback`. The download in the toolbar gets the PDF from the same route, so both use `invoiceDocument()`. For own headers, pass a [function as `render`](../usage.md#live-preview).
 
 The route does the work of a PDF export and receives drafts that can hold personal data. The example lists [what to check before you go live](../../examples/nextjs/README.md#before-you-go-live).
 

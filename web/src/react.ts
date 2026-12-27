@@ -49,6 +49,7 @@ export {
     renderToPreview,
 } from './react/render.ts'
 export { pdfResponse } from './react/pdf-response.ts'
+export { previewResponse } from './react/preview-response.ts'
 export { formatAmount, numberFormat } from './ir/number-format.ts'
 export { PdfPreview } from './react/Components/PdfPreview/PdfPreview.ts'
 export { PdfViewer } from './react/Components/PdfViewer/PdfViewer.tsx'

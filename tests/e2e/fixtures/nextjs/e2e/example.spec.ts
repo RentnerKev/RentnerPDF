@@ -134,7 +134,7 @@ test('the preview route rejects a draft above its limits', async ({
     function send(items: readonly object[]) {
         return request.post('/api/invoice-preview', {
             data: {
-                draft: { number: '1', customer: 'Example Ltd', items },
+                input: { number: '1', customer: 'Example Ltd', items },
                 request: '',
             },
         })

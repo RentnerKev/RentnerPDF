@@ -19,6 +19,7 @@
 ### Browser
 
 - The Vite plugin `rentnerPdf()` serves the WebAssembly engine and the default fonts to pages and workers that render in the browser: in `vite dev` and as files of the build, with any `base`. `createWorkerEngine({ worker })` works without copied files and without `assetBaseUrl`, as in Next.js, and pages with `createInvoice()`, `readXmlInvoice()` or `validateXmlInvoice()` load their WebAssembly module the same way. Apps that render only on the server ship no more files. Apps that copy the files themselves can remove the copies and `assetBaseUrl`; both keep working ([guide](docs/usage.md#browser-assets)). [#517](https://github.com/RentnerKev/RentnerPDF/pull/517)
+- `<PdfPreview input={draft} render="/api/invoice-preview" />` names the route, and `previewResponse(request, (input) => <Invoice {...input} />)` answers it. They replace the `fetch()` call, the parsing of its body and the headers that every live preview needed. The callback checks the input and can return a `Response` of its own; a cancelled request stops the render, and a draft is never cached. `previewResponse()` comes from `@rentnerkev/pdf` and `@rentnerkev/pdf/react`. A function as `render`, `renderPreview()` and `renderToPreview()` keep working ([guide](docs/usage.md#live-preview)). [#521](https://github.com/RentnerKev/RentnerPDF/pull/521)
 
 ### E-invoices
 

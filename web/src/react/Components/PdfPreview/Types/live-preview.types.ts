@@ -40,13 +40,19 @@ export interface PdfLivePreviewProps<Input> extends Pick<
      */
     readonly input: Input
     /**
-     * Returns the bytes of `renderPreview` for `input`, from your server or
-     * from an engine in the browser. Pass `request` on to it. Use `signal` to
-     * cancel your request. Another function alone does not render again, so
+     * The URL of the route that renders `input` with `previewResponse()`,
+     * such as `/api/invoice-preview`. It gets `input` as JSON, so dates
+     * arrive as text; bytes and other values that JSON does not have are an
+     * error.
+     *
+     * Or a function that returns the bytes of `renderPreview` for `input`,
+     * from an engine in the browser or from your own request, for example
+     * with own headers. Pass `request` on to `renderPreview`, and use `signal`
+     * to cancel your request. Another function alone does not render again, so
      * everything the document shows, its language for example, belongs in
      * `input`.
      */
-    readonly render: PreviewRender<Input>
+    readonly render: string | PreviewRender<Input>
     /** Called when an element with an `id` or `data-*` attributes is chosen. */
     readonly onElementClick?: (element: PdfPreviewElement) => void
     /** The viewer's toolbar, loaded on demand. Defaults to none. */

@@ -29,6 +29,7 @@ const {
     mergePdfs,
     page,
     pdfResponse,
+    previewResponse,
     render,
     renderDetailed,
     renderPreview,
@@ -71,6 +72,15 @@ const withoutEngine = await Promise.all(
 )
 const response = await pdfResponse(request, label, { engine })
 const answered = isPdf(await response.bytes())
+const preview = await previewResponse(
+    new Request(request.url, {
+        method: 'POST',
+        body: JSON.stringify({ input: {}, request: '' }),
+    }),
+    () => label,
+    { engine },
+)
+const previewed = (await preview.text()).startsWith('RPDL')
 const invoiceView = isPdf(await renderXmlInvoice(xml, { fileName, engine }))
 await engine.close()
 // The root functions on existing PDFs need no fonts: they run on the
@@ -95,6 +105,7 @@ console.log(
         merged: isPdf(merged),
         withoutEngine: [...new Set(withoutEngine)],
         answered,
+        previewed,
         invoiceView,
     }),
 )
