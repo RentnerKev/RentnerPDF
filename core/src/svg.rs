@@ -45,6 +45,7 @@ mod tree;
 mod tests;
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use crate::cancel::CancelToken;
@@ -88,6 +89,8 @@ pub(crate) struct Converted {
     pub(crate) aspect: AspectRatio,
     /// `UNSUPPORTED_SVG_FEATURE` messages, one per feature.
     pub(crate) warnings: Vec<String>,
+    /// Font families that text asks for and no registered font has.
+    pub(crate) unregistered_families: BTreeSet<String>,
     /// Approximate decoded bytes for the asset cache.
     pub(crate) cost: usize,
     /// Embedded raster pixels counted against the render's budget.
@@ -558,6 +561,7 @@ fn draw(
         converter.warn(warning);
     }
     let drawing = converter.root(root, width, height, view_box, aspect);
+    let unregistered_families = std::mem::take(&mut converter.unregistered_families);
     let (warnings, cost, pixels_left, instances) = converter.finish();
     let is_glyph = glyph.is_some();
     if let Some((_, remaining)) = glyph {
@@ -593,6 +597,7 @@ fn draw(
         height: height as f32,
         aspect,
         warnings,
+        unregistered_families,
         cost,
         pixels: remaining_pixels - pixels_left,
     })

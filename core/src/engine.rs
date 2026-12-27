@@ -565,7 +565,10 @@ impl Engine {
         };
         let output = prepare(&document, styles, text, parallel, &assets, purpose)?;
         if self.strict
-            && let Some(missing) = output.warnings.first()
+            && let Some(missing) = output
+                .warnings
+                .iter()
+                .find(|warning| warning.code().is_strict_error())
         {
             let mut error = Error::strict(missing.code(), missing.message());
             if let Some(path) = missing.path() {

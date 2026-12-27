@@ -11,6 +11,7 @@ mod common;
 
 use common::extract::lines;
 use common::{CorpusDocument, corpus_documents, documents_engine};
+use rentnerpdf::{Warning, WarningCode};
 
 /// The text of every text node in document order, from the IR JSON.
 fn texts(value: &serde_json::Value, out: &mut Vec<String>) {
@@ -84,7 +85,13 @@ fn s6_documents_round_trip_their_logical_text() {
         let output = engine
             .render_detailed(document.input())
             .unwrap_or_else(|error| panic!("{name}: {error}"));
-        assert!(output.warnings.is_empty(), "{name}: {:?}", output.warnings);
+        // `s6-fonts` asks for an unknown family to show the default one.
+        let warnings: Vec<_> = output.warnings.iter().map(Warning::code).collect();
+        let unregistered: &[_] = match name.as_str() {
+            "s6-fonts" => &[WarningCode::UnregisteredFont],
+            _ => &[],
+        };
+        assert_eq!(warnings, unregistered, "{name}: {:?}", output.warnings);
         let ir: serde_json::Value = serde_json::from_slice(&document.ir).expect("IR JSON");
         let mut expected = Vec::new();
         texts(&ir, &mut expected);

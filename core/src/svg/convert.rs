@@ -12,6 +12,7 @@ mod leaf;
 mod paint;
 mod style;
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -118,6 +119,7 @@ pub(super) struct Converter<'t, 'a, 'input> {
     /// budgets above.
     measuring: (u64, usize, usize),
     warnings: Vec<String>,
+    pub(super) unregistered_families: BTreeSet<String>,
     /// Containers on the current instance path, by node index.
     active: Vec<bool>,
     /// Geometry of `path`, `polyline` and `polygon`, which has no units.
@@ -152,6 +154,7 @@ impl<'t, 'a, 'input> Converter<'t, 'a, 'input> {
             text_bytes: context.limits.max_text_bytes,
             measuring: (budget, MAX_PATH_SEGMENTS, context.limits.max_text_bytes),
             warnings: Vec::new(),
+            unregistered_families: BTreeSet::new(),
             active: vec![false; tree.document.descendants().len()],
             paths: FxHashMap::default(),
             gradients: Gradients::default(),

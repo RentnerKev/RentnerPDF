@@ -38,6 +38,10 @@ pub enum WarningCode {
     /// turns it into a [`ErrorCode::FontNotFound`](crate::ErrorCode::FontNotFound)
     /// error.
     MissingGlyph,
+    /// Text whose `font-family` names no registered family; it uses the
+    /// default family. One warning per family and document. It stays a
+    /// warning in `strict` mode, because the text is still complete.
+    UnregisteredFont,
     /// An SVG uses something RentnerPDF's SVG converter does not draw
     /// (filters, masks, markers, patterns, `foreignObject`, animation, text
     /// on a path, external references, CSS beyond the subset); the rest of
@@ -62,6 +66,7 @@ impl WarningCode {
             Self::UnknownRole => "UNKNOWN_ROLE",
             Self::MissingAltText => "MISSING_ALT_TEXT",
             Self::MissingGlyph => "MISSING_GLYPH",
+            Self::UnregisteredFont => "UNREGISTERED_FONT",
             Self::UnsupportedSvgFeature => "UNSUPPORTED_SVG_FEATURE",
         }
     }
@@ -72,8 +77,8 @@ impl WarningCode {
     /// [`ErrorCode::InvalidDocument`](crate::ErrorCode::InvalidDocument),
     /// `MISSING_GLYPH` into [`ErrorCode::FontNotFound`](crate::ErrorCode::FontNotFound),
     /// `UNSUPPORTED_SVG_FEATURE` into [`ErrorCode::UnsupportedImage`](crate::ErrorCode::UnsupportedImage).
-    /// `IGNORED_VARIANT` and `NO_EFFECT` stay warnings, so components shared
-    /// with a web UI also render in strict mode.
+    /// `IGNORED_VARIANT`, `NO_EFFECT` and `UNREGISTERED_FONT` stay warnings, so
+    /// components shared with a web UI also render in strict mode.
     #[must_use]
     pub fn is_strict_error(self) -> bool {
         matches!(
@@ -154,7 +159,8 @@ impl Warning {
         self.class.as_deref()
     }
 
-    /// A replacement class, for example `p-4` for `pading-4`.
+    /// A replacement, for example the class `p-4` for `pading-4` or the family
+    /// `Inter` for `Intr`.
     #[must_use]
     pub fn suggestion(&self) -> Option<&str> {
         self.suggestion.as_deref()

@@ -377,6 +377,14 @@ impl BoxNode {
         }
     }
 
+    /// The asset an image or SVG box shows.
+    pub(in crate::layout) fn image_asset(&self) -> Option<u32> {
+        match &self.kind {
+            BoxKind::Image(image) => Some(image.asset),
+            BoxKind::Container | BoxKind::Text(_) | BoxKind::Table(_) => None,
+        }
+    }
+
     pub(in crate::layout) fn is_text(&self) -> bool {
         matches!(self.kind, BoxKind::Text(_))
     }

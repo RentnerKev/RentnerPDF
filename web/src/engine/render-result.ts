@@ -27,6 +27,7 @@ const warningCodes: ReadonlySet<string> =
         'UNKNOWN_ROLE',
         'MISSING_ALT_TEXT',
         'MISSING_GLYPH',
+        'UNREGISTERED_FONT',
         'UNSUPPORTED_SVG_FEATURE',
     ])
 

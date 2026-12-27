@@ -170,11 +170,19 @@ impl Converter<'_, '_, '_> {
             let typesetter = self.typesetter().ok_or_else(|| {
                 super::unsupported("text elements are not supported inside OpenType SVG glyphs")
             })?;
+            let unregistered = typesetter
+                .fonts()
+                .unregistered_family(&paragraph.font_family);
             let (shaped, line) = if vertical {
                 typesetter.shape_vertical_line(&piece.text, &paragraph)?
             } else {
                 typesetter.shape_line(&piece.text, &paragraph)?
             };
+            if let Some(family) = unregistered
+                && !self.unregistered_families.contains(family)
+            {
+                self.unregistered_families.insert(family.to_owned());
+            }
             let black = Fill {
                 r: 0.0,
                 g: 0.0,
