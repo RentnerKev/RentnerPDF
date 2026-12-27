@@ -7,6 +7,7 @@ import {
     type CellProps,
     type Component,
     createContext,
+    document,
     Document,
     type DocumentProps,
     type Engine,

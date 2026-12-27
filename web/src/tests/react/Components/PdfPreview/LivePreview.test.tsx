@@ -41,6 +41,7 @@ afterAll(() => removeFakeCanvas())
 interface Form {
     readonly lines: readonly string[]
     readonly paid?: boolean
+    readonly due?: Date
 }
 
 /** One element per line and a checkbox in front of the page. */
@@ -344,7 +345,7 @@ function serveRoutes() {
             (target: string | URL | Request, init?: RequestInit) => {
                 const url = target as string
                 return previewResponse(
-                    new Request(new URL(url, 'http://localhost'), init),
+                    new Request(`http://localhost${url}`, init),
                     (input) => {
                         requests.push({ url, input })
                         return url === '/api/missing'
