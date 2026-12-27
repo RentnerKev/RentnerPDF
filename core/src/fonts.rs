@@ -3,3 +3,4 @@
 pub mod pen;
 pub mod ps;
 pub mod sfnt;
+pub(crate) mod webfont;

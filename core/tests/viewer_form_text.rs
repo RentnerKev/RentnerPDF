@@ -59,6 +59,23 @@ fn fill(source: Vec<u8>, value: &str, fonts: &[&str]) -> Vec<u8> {
     try_fill(source, value, fonts).expect("a filled form")
 }
 
+#[test]
+fn web_fonts_fill_like_the_fonts_inside() {
+    let plain = fill(form(false), "שלום", &[HEBREW]);
+    for packed in [
+        "fonts/web/NotoSansHebrew-Regular.woff2",
+        "fonts/web/NotoSansHebrew-Regular.woff",
+    ] {
+        assert!(fill(form(false), "שלום", &[packed]) == plain, "{packed}");
+    }
+    let mut damaged = fixture("fonts/web/NotoSansHebrew-Regular.woff2");
+    damaged.pop();
+    let filled = Document::open(form(false))
+        .unwrap()
+        .filled_pdf_with_fonts(&edit("שלום"), vec![damaged]);
+    assert!(matches!(filled, Err(Error::UnsupportedFont)));
+}
+
 /// `text` on a page of its own, in the font size of the field.
 fn set_by_the_engine(text: &str, font: &str) -> Vec<u8> {
     let input = serde_json::json!({

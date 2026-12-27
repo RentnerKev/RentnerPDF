@@ -1,7 +1,9 @@
-//! Font files: first-party SFNT registration, OpenType shaping and
-//! subsetting a font while text is written must never panic or fail with
-//! an internal error (seeds: `fixtures/fonts`). Registration may refuse a
-//! font with `UNSUPPORTED_FONT` or `LIMIT_EXCEEDED`.
+//! Font files: unpacking WOFF2 and WOFF, first-party SFNT registration,
+//! OpenType shaping and subsetting a font while text is written must never
+//! panic or fail with an internal error (seeds: `fixtures/fonts`; the
+//! `-stored.woff2` one is not compressed, so changed bytes reach the tables).
+//! Registration may refuse a font with `UNSUPPORTED_FONT` or
+//! `LIMIT_EXCEEDED`.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;

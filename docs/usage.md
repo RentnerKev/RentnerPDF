@@ -356,7 +356,7 @@ export const engine = await createEngine({
 
 | Option                | Default  | Meaning                                                                                                                                                                                                           |
 | --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fonts`               | `[]`     | TrueType/OpenType files as bytes or as a base64 `data:` URL each. The first font's family is the default; every font is a fallback for missing characters; [`registerFont()`](#fonts-later-and-closing) adds more |
+| `fonts`               | `[]`     | TrueType/OpenType/WOFF2/WOFF files: bytes or base64 `data:` URLs. The first font's family is the default; every font is a fallback for missing characters; [`registerFont()`](#fonts-later-and-closing) adds more |
 | `defaultFont`         | `true`   | Registers the bundled Noto Sans (Regular, Bold, Italic, Bold Italic; Latin, Greek, Cyrillic)                                                                                                                      |
 | `theme`               | –        | App design tokens: `themeFromCss()`/`themeFromCssFile()` results, `{ '--token': value }` overrides, or a list ([themes](#themes))                                                                                 |
 | `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                                                                                                       |
@@ -608,7 +608,7 @@ export function letterPdf(request: Request): Promise<Response> {
 
 ### Fonts later, and closing
 
-`engine.registerFont(font)` adds a font while the engine runs, as bytes or a `data:` URL. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
+`engine.registerFont(font)` adds a font while the engine runs, as bytes or a `data:` URL. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say) or [more characters](#fonts-and-fallback), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
 
 `engine.close()` releases the engine: its memory, caches and threads, or the WebAssembly instance. From the call on, every method rejects with `ENGINE_CLOSED`; renders still in progress are cancelled and reject with `ABORTED` (native ones stop at their next page or paragraph), and the promise resolves once they have stopped. Engines support `using` and `await using`; the worker engine of `createWorkerEngine()` has the same `registerFont()` and `close()`.
 
@@ -1538,7 +1538,7 @@ const engine = await createEngine({ fonts: [brandFont] })
 const cover = <Image src={photo} alt="Green hills" />
 ```
 
-A file is a third larger in the code than on disk, so import large ones in server code only.
+A file is a third larger in the code than on disk, so import large ones in server code only, and prefer WOFF2 for fonts.
 
 <!-- snippet: web/src/tests/docs/usage/assets.tsx#links -->
 
@@ -1595,6 +1595,8 @@ const engine = await createEngine({
 })
 ```
 
+- **Files:** TrueType, OpenType, WOFF2 and WOFF files work on every backend, static and variable. The PDF looks the same as with the uncompressed font. Families whose characters are split into several files, such as `latin` and `latin-ext` of Google Fonts, need no settings: register the files you need. Files with the same family, weight, width and style complete each other in registration order.
+- **Names:** the family is the name in the file. Some web fonts name single weights as a family of their own, for example `Poppins SemiBold`; use `font-['Poppins_SemiBold']` for them.
 - **Fallback order:** the `font-family` stack (`font-['Inter',sans-serif]`), the default family (the first registered font's), every other registered font in registration order, then the bundled Noto Sans. Emoji (`😀`, `👍🏽`, `🇩🇪`, `1️⃣`, joined sequences) prefer color fonts and stay one glyph; other characters prefer fonts without color glyphs. Characters no font covers draw as empty boxes and produce a `MISSING_GLYPH` warning; `strict` makes it a `FONT_NOT_FOUND` error.
 - **Missing families:** text whose `font-family` names no registered family uses the default family and produces an `UNREGISTERED_FONT` warning, once per family and document. It names the family, the font used instead and the registered families, with a `suggestion` for a misspelled name. This applies to classes, `style`, theme tokens and SVG text. `font-serif` and `font-mono` need a font of their own too: register one and set `--font-serif` or `--font-mono` to its family. The default `font-sans` stands for the default family and does not warn.
 - **Faces:** a family's faces are separate files; `font-bold`, `italic` and `font-stretch-*` pick them by CSS font matching. Register the fonts you need. Set `style.fontSynthesis` to `'weight'`, `'style'` or `'weight style'` to synthesize a missing bold or italic face. The default is `'none'`.
@@ -2436,7 +2438,7 @@ Arabic letters join, marks stand at their place, and text from right to left sta
 
 - **Fonts in the PDF** are enough for these scripts if the whole font is embedded. Most files embed only the glyphs they show, which cannot set new text.
 - **A character without a font** rejects with `INCOMPLETE_RENDER` instead of leaving a gap in the file.
-- **Download size:** the file embeds only the glyphs it uses. The browser loads the text engine of the viewer, about 3 MB, when a value needs it for the first time.
+- **Download size:** the file embeds only the glyphs it uses. The browser loads the text engine of the viewer, about 3 MB, when a value or a WOFF2 or WOFF file in `formFonts` needs it for the first time.
 
 #### Control the viewer from your app
 
@@ -3124,7 +3126,7 @@ Document content, images, fonts, SVGs and letterheads may come from untrusted us
 | Estimated work of parsing and embedding letterheads                           | `maxLetterheadParseBytes` | 256 MiB       | Expensive object traversal and stream expansion         |
 | Elements of one SVG as it will be drawn¹                                      | `maxSvgElements`          | 200,000       | SVG bombs                                               |
 | UTF-8 bytes of one paragraph, table cell, or marker value                     | `maxTextBytes`            | 4 MiB         | Shaping memory, including resolved placeholders         |
-| Bytes of one font file, checked when the engine registers it                  | `maxFontBytes`            | 64 MiB        | Font memory; `createEngine()` or `registerFont()` fails |
+| Bytes of one font file, packed and unpacked, checked when it is registered    | `maxFontBytes`            | 64 MiB        | Font memory; `createEngine()` or `registerFont()` fails |
 
 ¹ The converter counts each expanded element instance, including `<use>` copies and referenced clip geometry. It also charges each style rule, each group of up to 32 path segments or dash entries and each group of up to 32 gradient stops per painted element. All text processed for one SVG shares `maxTextBytes`. Measuring the content of groups for `objectBoundingBox` clip paths has separate budgets of the same sizes, so clipped content is not counted twice.
 

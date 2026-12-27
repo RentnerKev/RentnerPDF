@@ -10,8 +10,9 @@ use crate::text::{DEFAULT_MAX_RUNS, FontFallbackRule};
 /// Options for [`Engine::new`](crate::Engine::new).
 #[derive(Debug, Clone, Default)]
 pub struct EngineOptions {
-    /// TrueType or OpenType font files. The first one's family is the default
-    /// family; every font serves as fallback for characters other fonts lack.
+    /// TrueType, OpenType, WOFF2 or WOFF font files. The first one's family is
+    /// the default family; every font serves as fallback for characters other
+    /// fonts lack.
     pub fonts: Vec<Vec<u8>>,
     /// Fonts for families that `fonts` does not define, such as the Noto Sans
     /// family bundled with the npm package (D-21). Their first family is the

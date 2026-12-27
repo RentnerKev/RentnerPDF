@@ -106,7 +106,7 @@ export function fakeBackend(
             if (new TextDecoder().decode(font) === 'not a font') {
                 throw engineError(
                     'UNSUPPORTED_FONT',
-                    'font 0 is not a valid TrueType or OpenType font',
+                    'font 0 is not a valid TrueType, OpenType, WOFF or WOFF2 font',
                 )
             }
             log.fonts.push(font)

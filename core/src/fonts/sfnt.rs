@@ -43,6 +43,7 @@ mod varc;
 #[cfg(test)]
 mod variation_tests;
 pub(crate) mod variations;
+pub(crate) mod write;
 
 use std::fmt::{self, Display, Formatter};
 
