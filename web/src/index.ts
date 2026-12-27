@@ -189,8 +189,16 @@ export {
     getInvoiceFile,
     mergePdfs,
     render,
+    renderDetailed,
     renderPreview,
+    renderToStream,
 } from './engine/render.ts'
+export { pdfResponse } from './engine/pdf-response.ts'
+export type {
+    PdfRequestOptions,
+    PdfResponseBody,
+    PdfResponseOptions,
+} from './engine/Types/pdf-response.types.ts'
 export type {
     BackendChoice,
     BackendName,
@@ -262,6 +270,7 @@ export {
     totalPages,
     view,
 } from './ir/factories.ts'
+export { formatAmount, numberFormat } from './ir/number-format.ts'
 /** IR types generated from the Rust engine (`ir.Document`, `ir.Node`, …). */
 export type * as ir from './ir/ir.generated.ts'
 // The IR types that component props use, so props can be typed without

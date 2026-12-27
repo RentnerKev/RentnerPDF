@@ -17,7 +17,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [IR versioning](#ir-versioning)
 - [Quick start](#quick-start)
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
-- [Engine](#engine): options, backends, cancellation, progress, batches, streams, fonts at run time, closing
+- [Engine](#engine): options, backends, cancellation, progress, batches, streams, HTTP responses, fonts at run time, closing
 - [Components](#components): document, pages, boxes, text, page flow, columns
 - [Styling](#styling): `className`, `style`, space and lines between children, underlines, alignment, invisible boxes, opacity, gradients, shadows, transforms, themes, editor support
 - [Tables](#tables): element tables and data tables
@@ -186,13 +186,13 @@ Apply the [quick-start compiler options](#quick-start) to the TypeScript project
 
 ```tsx
 import { createContext, use, useContext } from 'react'
-import { createEngine, type TableColumn } from '@rentnerkev/pdf'
+import { createEngine, numberFormat, type TableColumn } from '@rentnerkev/pdf'
 import {
     Document,
     Footer,
     Page,
     PageNumber,
-    renderToPdf,
+    pdfResponse,
     Table,
     Text,
     TotalPages,
@@ -219,12 +219,12 @@ const columns = [
         width: '30mm',
         align: 'right',
         sum: true,
-        format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
+        format: numberFormat('de-DE', 'EUR'),
     },
 ] satisfies TableColumn<Item>[]
 
 function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
-    const data = use(invoice) // renderToPdf waits for the data
+    const data = use(invoice) // the render waits for the data
     const accent = useContext(Accent)
     return (
         <Document title={`Invoice ${data.number}`} lang="en">
@@ -250,13 +250,11 @@ function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
 }
 
 // In a route handler or server function:
-export async function invoiceResponse(id: string): Promise<Response> {
-    const pdf = await renderToPdf(<Invoice invoice={loadInvoice(id)} />, {
+export async function answer(request: Request, id: string): Promise<Response> {
+    return pdfResponse(request, <Invoice invoice={loadInvoice(id)} />, {
         engine,
+        filename: `${id}.pdf`,
         timeoutMs: 10_000,
-    })
-    return new Response(pdf, {
-        headers: { 'content-type': 'application/pdf' },
     })
 }
 ```
@@ -415,7 +413,7 @@ const { pageCount, warnings, diagnostics } = await engine.renderDetailed(letter)
 const sameBytes: Uint8Array = engine.renderSync(letter)
 ```
 
-`render(element)` from `@rentnerkev/pdf` creates a default engine (bundled fonts, default options) on first use and reuses it; use your own engine for fonts, themes or `strict`.
+`render(element)`, `renderDetailed()` and `renderToStream()` from `@rentnerkev/pdf` create a default engine (bundled fonts, default options) on first use and reuse it; use your own engine for fonts, themes or `strict`.
 
 **Backends.** Both render the same input to the same bytes, except letterheads in documents with a `standard`: only the native engine draws them ([PDF/A](#pdfa-and-attachments)), the WebAssembly engine fails with `UNSUPPORTED_LETTERHEAD`. The native engine renders on its own threads, off the event loop: at most `threads` documents at once, further renders wait in order (`engine.stats().rendersQueued`). The WebAssembly engine renders on the calling thread: `render()` returns a promise but blocks the thread while it works. If its module crashes, the call rejects with `INTERNAL` (a bug in RentnerPDF) and the engine starts the module again for the next call; it registers the same font buffers again, so leave them unchanged.
 
@@ -573,16 +571,40 @@ for await (const result of engine.renderMany(
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#stream -->
 
 ```tsx
+import { pdfResponse } from '@rentnerkev/pdf'
+
 // The PDF as a stream of chunks, for example as a response body.
 export function download(): Response {
-    return new Response(engine.renderToStream(letter), {
-        headers: { 'content-type': 'application/pdf' },
+    return pdfResponse(engine.renderToStream(letter), {
+        filename: 'letter.pdf',
+        download: true,
     })
 }
 ```
 
 - **Errors:** a render that fails, or an engine that is closed, fails the stream and not the call. A response may have sent its status by then, and the client only sees a broken connection. Use `render()` where a failed render should answer with an error status.
 - **Chunks:** each has a buffer of its own, so it can be transferred to a worker. The size of the chunks and when they arrive are not part of the stable API. Today the engine writes the whole document first and then hands it out in chunks of 64 KiB. A later version may stream pages while it renders the others; then an error can follow after some chunks.
+
+### PDF responses
+
+`pdfResponse()` returns the web `Response` that route handlers of TanStack Start, Next.js, Hono, Bun and Cloudflare Workers answer with. It comes from `@rentnerkev/pdf` and `@rentnerkev/pdf/react`, where it renders React elements like `renderToPdf()`.
+
+<!-- snippet: web/src/tests/docs/usage/engine.tsx#response -->
+
+```tsx
+// In a route handler of TanStack Start, Next.js, Hono, Bun or a Worker:
+export function letterPdf(request: Request): Promise<Response> {
+    return pdfResponse(request, letter, {
+        engine,
+        filename: 'Letter to Müller & Söhne.pdf',
+        headers: { 'cache-control': 'no-store' },
+    })
+}
+```
+
+- **With a request**, it renders the document, and stops the render when the client leaves. Nobody reads that answer, so it is an empty one with the status 499 and no error for your log. A render that fails, or takes longer than `timeoutMs`, rejects before anything is sent, so the framework answers with its error page. Without `engine`, it uses the engine of `render()`; Cloudflare Workers need their own.
+- **With a finished PDF**, `pdfResponse(pdf, { filename })` takes its bytes or a stream.
+- `filename` is any text: umlauts and emoji arrive, and characters that no file name can have, such as `/`, `"` and line breaks, become `_`. The browser shows the PDF; `download: true` saves it as a file instead. Your own `headers` win over the ones that `pdfResponse()` sets, `content-type` and `content-disposition`.
 
 ### Fonts later, and closing
 
@@ -625,21 +647,21 @@ let closedCode = ''
 
 The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `Header`, `Footer`, `View`, `Text`, `Image`, `Svg`, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
 
-| Component                            | Props (besides `className`, `style`)                                                                                                                                                             | Children                                                 |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                                                               | `Page`s                                                  |
-| `Page`                               | `size` (`'A3'`, `'A4'`, `'A5'`, `'Letter'`, `'Legal'`, `{ width, height }` in pt), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                  |
-| `Header`, `Footer`                   | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                                                               | content                                                  |
-| `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                                                                         | content                                                  |
-| `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                                                                      | strings, numbers, inline `Text` and `Link`, placeholders |
-| `Image`                              | `src` (bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                                                         | –                                                        |
-| `Svg`                                | `src` (markup or bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                                               | –                                                        |
-| `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                                                                            | `Row`s, `Cell`s, content                                 |
-| `Link`                               | `href` or `src`; `View` props for block links                                                                                                                                                    | content or inline text                                   |
-| `Anchor`                             | `id`, `bookmark`                                                                                                                                                                                 | –                                                        |
-| `PageBreak`                          | –                                                                                                                                                                                                | –                                                        |
-| `Keep`                               | `withNext` and the `View` props                                                                                                                                                                  | content                                                  |
-| `PageNumber`, `TotalPages`, `Marker` | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                                                                  | –                                                        |
+| Component                            | Props (besides `className`, `style`)                                                                                                                | Children                                                 |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                  | `Page`s                                                  |
+| `Page`                               | `size` ([sizes](#document-and-page)), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                  |
+| `Header`, `Footer`                   | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                  | content                                                  |
+| `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                            | content                                                  |
+| `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                         | strings, numbers, inline `Text` and `Link`, placeholders |
+| `Image`                              | `src` (bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                            | –                                                        |
+| `Svg`                                | `src` (markup or bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                  | –                                                        |
+| `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                               | `Row`s, `Cell`s, content                                 |
+| `Link`                               | `href` or `src`; `View` props for block links                                                                                                       | content or inline text                                   |
+| `Anchor`                             | `id`, `bookmark`                                                                                                                                    | –                                                        |
+| `PageBreak`                          | –                                                                                                                                                   | –                                                        |
+| `Keep`                               | `withNext` and the `View` props                                                                                                                     | content                                                  |
+| `PageNumber`, `TotalPages`, `Marker` | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                     | –                                                        |
 
 "Content" is `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored.
 
@@ -684,12 +706,14 @@ const pages = (
         <Page size="A5" orientation="landscape" className="px-[15mm] py-[10mm]">
             <Text>A5 landscape</Text>
         </Page>
-        <Page size={{ width: 283.46, height: 425.2 }} className="p-4">
-            <Text>100 × 150 mm label (sizes in points)</Text>
+        <Page size={{ width: '100mm', height: '150mm' }} className="p-4">
+            <Text>100 × 150 mm label</Text>
         </Page>
     </>
 )
 ```
+
+`size` is `'A0'` to `'A6'`, `'B4'`, `'B5'`, `'Letter'`, `'Legal'`, `'Tabloid'` or `{ width, height }`, whose edges take `mm`, `cm`, `in`, `pt` and `px`, or points as a number. The default is `'A4'`.
 
 A `Page` is a template: its content flows onto as many pages as it needs. Page padding is the margin; its `<Header>` and `<Footer>` sit inside it ([templates](#page-templates-and-placeholders)).
 
@@ -1156,9 +1180,9 @@ export const twMerge = extendTailwindMerge<RentnerPdfClassGroupId>(
 <!-- snippet: web/src/tests/docs/usage/tables.tsx#element-table -->
 
 ```tsx
-import { Cell, Row, Table } from '@rentnerkev/pdf'
+import { Cell, numberFormat, Row, Table } from '@rentnerkev/pdf'
 
-const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+const euro = numberFormat('de-DE', 'EUR')
 
 const items = (
     <Table
@@ -1194,7 +1218,9 @@ const items = (
 ```
 
 - `columns[i]`: `width` (points, `'auto'` (default), `'1fr'`, `'30mm'`, `'25%'`, `'min-content'`, `'max-content'`), `align`, and for number columns `sum` and `format`.
-- `<Cell value={cents} />` shows an integer in minor units with the column's `format` (`{ minorUnits, decimal, group, prefix, suffix }`); keep money in cents, never floats.
+- `<Cell value={cents} />` shows an integer in minor units with the column's `format`; keep money in cents, never floats.
+- `numberFormat('de-DE', 'EUR')` is the `format` for amounts as a locale writes them, `1.234,56 €` here. It counts in the minor unit of the currency (ISO 4217): cents, but whole yen. For other numbers, write the format yourself: `{ minorUnits, decimal, group, prefix, suffix }`. A format groups the digits 0 to 9 by three, so `numberFormat()` throws a `RangeError` for locales that write amounts in another way, such as `en-IN`. Negative amounts start with the minus sign in every locale.
+- `formatAmount(cents, format)` writes the same text as the cells, for an amount outside a table.
 - `cellClassName` applies to every cell first. `colSpan` and `rowSpan` span cells; `align-top`/`align-middle`/`align-bottom` place cell content. A table breaks between rows and starts on the next page when its header and first row do not fit.
 - Rows stay whole by default. With `splitRows`, a body row taller than the space left on a page splits: its cells' content breaks like a block's and the row continues below the repeated header rows. Rows with `break-inside-avoid` stay whole when they fit on a page; rows joined by `rowSpan` never split.
 - `odd:`/`even:` count rows within their section, so `odd:bg-gray-50` stripes the body from its first row.

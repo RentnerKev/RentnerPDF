@@ -245,13 +245,13 @@ fn validate(
     for (index, page) in document.pages.iter().enumerate() {
         let path = &format_args!("pages[{index}]");
         if let PageSize::Custom(custom) = page.size
-            && !(PAGE_EDGE.contains(&custom.width) && PAGE_EDGE.contains(&custom.height))
+            && !(PAGE_EDGE.contains(&custom.width.0) && PAGE_EDGE.contains(&custom.height.0))
         {
             return Err(Error::new(
                 ErrorCode::InvalidDocument,
                 format!(
                     "page size {} × {} pt is outside 3–14400 pt",
-                    custom.width, custom.height
+                    custom.width.0, custom.height.0
                 ),
             )
             .at(format!("{path}.size")));

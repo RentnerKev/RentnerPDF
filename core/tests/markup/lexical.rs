@@ -145,8 +145,8 @@ fn unknown_duplicate_and_invalid_attributes_are_rejected() {
             "roman",
         ),
         (
-            r#"<rpdf-document><rpdf-page size="A6"></rpdf-page></rpdf-document>"#.to_owned(),
-            "A6",
+            r#"<rpdf-document><rpdf-page size="A9"></rpdf-page></rpdf-document>"#.to_owned(),
+            "A9",
         ),
         (
             r#"<rpdf-document><rpdf-page orientation="Landscape"></rpdf-page></rpdf-document>"#.to_owned(),

@@ -5,6 +5,7 @@
 import {
     Document,
     Footer,
+    numberFormat,
     Page,
     PageNumber,
     Table,
@@ -26,7 +27,7 @@ const columns = [
         width: '30mm',
         align: 'right',
         sum: true,
-        format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
+        format: numberFormat('de-DE', 'EUR'),
     },
 ] satisfies TableColumn<Item>[]
 

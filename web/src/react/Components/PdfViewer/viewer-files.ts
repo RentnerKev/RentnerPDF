@@ -1,4 +1,7 @@
+import { safeFileName } from '../../../engine/file-name.ts'
 import type { PdfSource } from '../../../viewer/core.ts'
+
+export { safeFileName }
 
 interface DownloadLink {
     href: string
@@ -36,11 +39,6 @@ const browser = globalThis as unknown as {
         createElement(tag: 'iframe'): PrintFrame
         body: { appendChild(child: PrintFrame | DownloadLink): void }
     }
-}
-
-/** A name that every system can save a file under. */
-export function safeFileName(name: string): string {
-    return name.replace(/[\\/:*?"<>|\p{Cc}]/gu, '_').trim()
 }
 
 /** The name to save a source under, with the extension of its kind. */

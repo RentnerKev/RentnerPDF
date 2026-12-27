@@ -246,7 +246,11 @@ export type TableRole = 'table' | 'presentation' | 'none' | 'artifact'
 export type CellRole = 'th' | 'td'
 
 export interface PageAttributes extends BoxAttributes {
-    /** `A3`, `A4`, `A5`, `Letter`, `Legal` or `{ width, height }` in points. */
+    /**
+     * A named size from `A0` to `A6`, `B4`, `B5`, `Letter`, `Legal` or
+     * `Tabloid`, or `{ width: '100mm', height: '62mm' }` in `mm`, `cm`, `in`,
+     * `pt` or `px`; numbers are points. Defaults to `A4`.
+     */
     readonly size?: PageSize
     readonly orientation?: Orientation
     /**

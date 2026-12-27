@@ -2,7 +2,7 @@
 // `src/pdf/invoice.tsx` of the TanStack Start recipe.
 
 // #region document
-import type { TableColumn } from '@rentnerkev/pdf'
+import { numberFormat, type TableColumn } from '@rentnerkev/pdf'
 import {
     Document,
     Footer,
@@ -19,7 +19,7 @@ import { cn } from '../lib/cn.ts'
 import type { Invoice, InvoiceItem } from './invoice-data.ts'
 import logo from './logo.svg?raw'
 
-const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+const euro = numberFormat('de-DE', 'EUR')
 
 const columns = [
     { key: 'position', header: 'Pos.', width: '12mm' },

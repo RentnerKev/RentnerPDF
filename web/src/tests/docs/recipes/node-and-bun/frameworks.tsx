@@ -2,6 +2,7 @@
 // recipe. The recipe was checked against the real frameworks locally. Here
 // `app` only collects the handlers so the test can call them, and `Reply` and
 // `Context` have the shape of the framework calls the handlers make.
+import { pdfResponse } from '@rentnerkev/pdf'
 import { engine } from './pdf/engine.ts'
 import { Invoice } from './pdf/invoice.tsx'
 
@@ -11,13 +12,9 @@ export interface Reply {
     send(body: Uint8Array): Reply
 }
 
-/** `c.body()` in Hono. */
+/** `c.req.raw` in Hono. */
 export interface Context {
-    body(
-        data: Uint8Array,
-        status: number,
-        headers: Record<string, string>,
-    ): Response
+    readonly req: { readonly raw: Request }
 }
 
 export type Handler = (context: Context, reply: Reply) => Promise<unknown>
@@ -44,8 +41,10 @@ app.get('/invoice.pdf', async (_request, reply) => {
 })
 
 // Hono (with @hono/node-server on Node.js; on Bun, export the app)
-app.get('/invoice.pdf', async (c) => {
-    const pdf = await engine.render(<Invoice number="RE-2026-0042" />)
-    return c.body(pdf, 200, { 'content-type': 'application/pdf' })
-})
+app.get('/invoice.pdf', (c) =>
+    pdfResponse(c.req.raw, <Invoice number="RE-2026-0042" />, {
+        engine,
+        filename: 'RE-2026-0042.pdf',
+    }),
+)
 // #endregion handlers
