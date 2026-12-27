@@ -435,9 +435,10 @@ export interface MarkerProps {
 
 export interface ImageAttributes extends BoxAttributes, NavigationAttributes {
     /**
-     * The image file as bytes: PNG, JPEG, GIF (first frame) or WebP. Read
-     * files or fetch URLs yourself; RentnerPDF never touches paths or the
-     * network.
+     * The image file as bytes or as a base64 `data:` URL, such as the one
+     * that Vite makes of `./photo.jpg?inline`: PNG, JPEG, GIF (first frame)
+     * or WebP. Read files or fetch URLs yourself; RentnerPDF never touches
+     * paths or the network.
      */
     readonly src: ImageSource
     /**
@@ -458,9 +459,10 @@ export interface ImageAttributes extends BoxAttributes, NavigationAttributes {
 
 export interface SvgAttributes extends BoxAttributes, NavigationAttributes {
     /**
-     * SVG markup as a string, or the bytes of an `.svg` file. RentnerPDF
-     * never loads files or URLs it references: raster images inside must be
-     * `data:` URLs, and text uses the engine's fonts.
+     * SVG markup as a string, the bytes of an `.svg` file, or a `data:` URL
+     * with either. RentnerPDF never loads files or URLs it references:
+     * raster images inside must be `data:` URLs, and text uses the engine's
+     * fonts.
      */
     readonly src: SvgSource
     /**

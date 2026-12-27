@@ -20,10 +20,16 @@ import type {
     ViewNode,
 } from '../ir.generated.ts'
 
-/** Image bytes: PNG, JPEG, GIF (first frame) or WebP. */
-export type ImageSource = Uint8Array | ArrayBuffer
+/**
+ * Image bytes: PNG, JPEG, GIF (first frame) or WebP. The string is a
+ * `data:` URL with them in base64; no other URL and no path is loaded.
+ */
+export type ImageSource = string | Uint8Array | ArrayBuffer
 
-/** SVG markup as a string, or the bytes of an `.svg` file (UTF-8). */
+/**
+ * SVG markup as a string, or the bytes of an `.svg` file (UTF-8). The string
+ * can also be a `data:` URL with them, in base64 or percent-encoded.
+ */
 export type SvgSource = string | Uint8Array | ArrayBuffer
 
 /** The bytes of a PDF file. */

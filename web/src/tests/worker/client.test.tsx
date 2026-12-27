@@ -914,9 +914,9 @@ describe('createWorkerEngine', () => {
         )
         expect(error).toBeInstanceOf(RentnerPdfError)
         expect(error).toMatchObject({ code: 'UNSUPPORTED_FONT' })
-        expect(
-            await settle(engine.registerFont('font.ttf' as never)),
-        ).toBeInstanceOf(TypeError)
+        expect(await settle(engine.registerFont('font.ttf'))).toBeInstanceOf(
+            TypeError,
+        )
         await engine.close()
     })
 })

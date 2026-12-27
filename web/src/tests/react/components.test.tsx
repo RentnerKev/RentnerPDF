@@ -477,11 +477,11 @@ describe('React components', () => {
         })
     })
 
-    test('src must be bytes', async () => {
+    test('src is no path', async () => {
         const error = await renderToMarkup(
             <Document>
                 <Page>
-                    <Image src={'logo.png' as unknown as Uint8Array} />
+                    <Image src="logo.png" />
                 </Page>
             </Document>,
         ).catch((caught: unknown) => caught)

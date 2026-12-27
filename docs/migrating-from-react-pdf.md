@@ -13,7 +13,7 @@ React projects keep React: import the components from `@rentnerkev/pdf/react` an
 | Line height       | The font's own line height                    | 1.5 (Tailwind's preflight); `leading-[normal]` restores the font's metrics                                                                    |
 | Default font      | Helvetica (standard font, not embedded)       | Noto Sans, embedded and subset                                                                                                                |
 | Hyphenation       | English hyphenation by default                | Off unless `hyphens-auto` is set; it uses the patterns of the text's `lang` (German, English, Spanish, French, Italian)                       |
-| Assets            | `src` paths and URLs, fetched while rendering | Bytes only: read or fetch files before rendering                                                                                              |
+| Assets            | `src` paths and URLs, fetched while rendering | Bytes or data URLs: read or fetch files before rendering                                                                                      |
 | Money             | Formatted strings                             | Formatted strings work; tables can also take integer cents and a `format`                                                                     |
 
 ## Components
@@ -74,7 +74,7 @@ const header = (
 
 ## Fonts
 
-`Font.register` is global; RentnerPDF registers fonts per engine, as bytes: in `createEngine({ fonts })`, or later with `engine.registerFont(bytes)`. A family's weights and styles are separate files; `font-bold` and `italic` pick them.
+`Font.register` is global; RentnerPDF registers fonts per engine, as bytes or data URLs: in `createEngine({ fonts })`, or later with `engine.registerFont(font)`. A family's weights and styles are separate files; `font-bold` and `italic` pick them.
 
 <!-- not-checked: React-PDF 4.9.2 -->
 

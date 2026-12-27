@@ -1,5 +1,6 @@
 // Font files as engines take them: `EngineOptions.fonts` and
-// `registerFont()` accept the same bytes as image sources.
+// `registerFont()` accept the same sources as images.
+import { brokenDataUrl, dataUrlBytes, isDataUrl } from './data-url.ts'
 import type { FontSource } from './Types/engine.types.ts'
 
 /**
@@ -9,8 +10,14 @@ import type { FontSource } from './Types/engine.types.ts'
 export function fontBytes(font: FontSource, name: string): Uint8Array {
     if (font instanceof Uint8Array) return font
     if (font instanceof ArrayBuffer) return new Uint8Array(font)
+    if (typeof font === 'string' && isDataUrl(font)) {
+        const bytes = dataUrlBytes(font)
+        if (bytes === undefined)
+            throw new TypeError(brokenDataUrl(name, 'data:font/ttf;base64,…'))
+        return bytes
+    }
     throw new TypeError(
-        `${name} must be the bytes of a TrueType or OpenType font (Uint8Array or ArrayBuffer); read the file first`,
+        `${name} must be the bytes of a TrueType or OpenType font (Uint8Array or ArrayBuffer) or a data URL with them; read the file first`,
     )
 }
 

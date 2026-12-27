@@ -58,10 +58,10 @@ export const View = /*#__PURE__*/ host<ViewProps<PdfNode>>('View')
 export const Text = /*#__PURE__*/ host<TextProps<PdfNode>>('Text')
 
 /**
- * A raster image from bytes (PNG, JPEG, GIF, WebP), sized like an HTML
- * `<img>` with Tailwind's preflight: natural size, at most the container's
- * width, aspect ratio kept; `object-contain`/`object-cover` fit it into a
- * box with both sizes set.
+ * A raster image (PNG, JPEG, GIF, WebP) from bytes or a `data:` URL, sized
+ * like an HTML `<img>` with Tailwind's preflight: natural size, at most the
+ * container's width, aspect ratio kept; `object-contain`/`object-cover` fit
+ * it into a box with both sizes set.
  */
 export const Image = /*#__PURE__*/ host<ImageProps>('Image')
 

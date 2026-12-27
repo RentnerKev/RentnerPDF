@@ -2,55 +2,84 @@
 // PDFs and attachments travel next to the document, which references them
 // by index. Both the IR encoder and the React path's per-render registry
 // collect them here.
-import type {
-    AttachmentSource,
-    ImageSource,
-    SvgSource,
-} from '../ir/Types/input.types.ts'
+import type { AttachmentSource, PdfSource } from '../ir/Types/input.types.ts'
 import { utf8Encoder } from './bytes.ts'
+import { brokenDataUrl, dataUrlBytes, isDataUrl } from './data-url.ts'
 
 /** Whether `value` is file bytes: a `Uint8Array` (or `Buffer`) or an `ArrayBuffer`. */
-export function isImageSource(value: unknown): value is ImageSource {
+export function isFileBytes(value: unknown): value is PdfSource {
     return value instanceof Uint8Array || value instanceof ArrayBuffer
 }
 
 /** Whether `value` is an attachment's content: bytes or a string. */
 export function isAttachmentSource(value: unknown): value is AttachmentSource {
-    return typeof value === 'string' || isImageSource(value)
-}
-
-/** Whether `value` is SVG markup (a string) or the bytes of an SVG file. */
-export function isSvgSource(value: unknown): value is SvgSource {
-    return typeof value === 'string' || isImageSource(value)
+    return typeof value === 'string' || isFileBytes(value)
 }
 
 /** The messages for an invalid `src`, shared by the IR encoder and the React path. */
 export const sourceMessages = {
-    image: 'image src must be the image bytes (Uint8Array or ArrayBuffer); read files or fetch URLs before rendering',
-    svg: 'svg src must be SVG markup (a string) or the bytes of an SVG file (Uint8Array or ArrayBuffer)',
+    image: 'image src must be the image bytes (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering',
+    svg: 'svg src must be SVG markup, the bytes of an SVG file (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering',
     letterhead:
         'letterhead src must be the bytes of a PDF file (Uint8Array or ArrayBuffer)',
     attachment:
         "attachment src must be the file's bytes (Uint8Array or ArrayBuffer) or a string",
 } as const
 
+/** How the content of a `data:` URL looks for each node. */
+const dataUrlExamples = {
+    image: 'data:image/png;base64,…',
+    svg: 'data:image/svg+xml;base64,…" or "data:image/svg+xml,%3Csvg…',
+} as const
+
 /**
- * Collects asset buffers; the same buffer object, or the same SVG string,
- * gets one index.
+ * Collects asset buffers; the same buffer object, or the same string of an
+ * image or SVG, gets one index.
  */
 export class Assets {
     readonly buffers: Uint8Array[] = []
-    readonly #indices = new Map<SvgSource, number>()
+    readonly #indices = new Map<unknown, number>()
     readonly #transfer?: ArrayBuffer[]
 
     constructor(transfer?: ArrayBuffer[]) {
         this.#transfer = transfer
     }
 
-    index(source: SvgSource): number {
+    /** The index of a file, such as the PDF of a letterhead. */
+    index(source: PdfSource): number {
+        return this.#once(source, () => this.#pushSource(source))
+    }
+
+    /**
+     * The index of the `src` of an image or SVG node: file bytes, a `data:`
+     * URL or SVG markup. `invalid` makes the error for anything else.
+     */
+    picture(
+        node: 'image' | 'svg',
+        source: unknown,
+        invalid: (message: string) => Error,
+    ): number {
+        if (isFileBytes(source)) return this.index(source)
+        if (typeof source === 'string') {
+            if (isDataUrl(source))
+                return this.#once(source, () => {
+                    const bytes = dataUrlBytes(source)
+                    if (bytes !== undefined) return this.pushOwned(bytes)
+                    throw invalid(
+                        brokenDataUrl(`${node} src`, dataUrlExamples[node]),
+                    )
+                })
+            // Anything else is a path or a URL, which nothing loads.
+            if (node === 'svg' && /^\s*</.test(source))
+                return this.#once(source, () => this.#pushSource(source))
+        }
+        throw invalid(sourceMessages[node])
+    }
+
+    #once(source: unknown, add: () => number): number {
         let index = this.#indices.get(source)
         if (index === undefined) {
-            index = this.#pushSource(source)
+            index = add()
             this.#indices.set(source, index)
         }
         return index
@@ -63,7 +92,7 @@ export class Assets {
         return this.buffers.length - 1
     }
 
-    #pushSource(source: SvgSource): number {
+    #pushSource(source: AttachmentSource): number {
         if (typeof source === 'string') {
             return this.pushOwned(utf8Encoder().encode(source))
         }

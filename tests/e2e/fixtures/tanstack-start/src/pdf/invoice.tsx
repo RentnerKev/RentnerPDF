@@ -4,6 +4,7 @@
 import { formatAmount, numberFormat, type TableColumn } from '@rentnerkev/pdf'
 import {
     Document,
+    Image,
     Page,
     PageNumber,
     Svg,
@@ -16,6 +17,7 @@ import { createContext, use, useContext } from 'react'
 import { cn } from '../lib/cn.ts'
 import type { Invoice, InvoiceItem } from './invoice-data.ts'
 import logo from './logo.svg?raw'
+import photo from './photo.jpg?inline'
 
 const euro = numberFormat('de-DE', 'EUR')
 
@@ -112,6 +114,11 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
                     rowClassName="odd:bg-brand-muted"
                     runningTotals="Übertrag"
                     totals="Nettobetrag"
+                />
+                <Image
+                    src={photo}
+                    alt="Farbmuster"
+                    className="absolute top-[45mm] right-[20mm] w-[35mm]"
                 />
                 <View className="mt-3 ml-auto flex w-[70mm] flex-col gap-1 text-[9pt] break-inside-avoid">
                     <Total label="Umsatzsteuer 19 %" cents={vat} />
