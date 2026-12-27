@@ -13,6 +13,7 @@ import type {
     DataChannel,
     DataColumn,
 } from '../engine/Types/channel.types.ts'
+import type { UnknownProperties } from '../components/Types/unknown-properties.types.ts'
 import type { InvoiceXmlCheck } from '../invoice/Types/generated-xml.types.ts'
 import type { TableColumn } from '../ir/ir.generated.ts'
 import type { AttachmentSource, PdfSource } from '../ir/Types/input.types.ts'
@@ -36,7 +37,9 @@ export class RenderRegistry {
     /** Attachment buffers by content, one per occurrence in the document. */
     readonly #attachments = new Map<AttachmentSource, number[]>()
     /** Owner stacks of elements by their `debug` id (development builds). */
-    readonly #stacks: string[] = []
+    readonly #stacks: (string | undefined)[] = []
+    /** Unknown properties by the `debug` id of their element. */
+    readonly unknown = new Map<string, UnknownProperties>()
     #finished = false
 
     /** How the render checks the XML of an invoice with the full rules. */
@@ -102,8 +105,8 @@ export class RenderRegistry {
         return encodeDataTable(data, columns, this.#cells, 'Table')
     }
 
-    /** Records an element's owner stack; returns its `debug` id. */
-    debugId(stack: string): string {
+    /** Records an element, with its owner stack if known; returns its `debug` id. */
+    debugId(stack?: string): string {
         this.#stacks.push(stack)
         return String(this.#stacks.length - 1)
     }

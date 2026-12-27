@@ -10,6 +10,7 @@ import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { hasNoChildren, regionVariant } from '../components/page-regions.ts'
 import { markReactComponent } from '../components/react-component.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
+import { unknownProperties } from '../components/unknown-properties.ts'
 import type { HostName } from '../components/Types/host.types.ts'
 import type {
     AnchorProps,
@@ -326,6 +327,24 @@ function useRenderRegistry(name: HostName): RenderRegistry {
     return registry
 }
 
+/**
+ * Records the unknown properties of the component that rendered `element`.
+ * The engine finds the element's path by its `debug` id.
+ */
+function checked(
+    name: HostName,
+    props: object,
+    element: ReactElement,
+    registry: RenderRegistry,
+): ReactElement {
+    const unknown = unknownProperties(name, props)
+    if (unknown === undefined) return element
+    const rendered = element as ReactElement<{ debug?: string }>
+    const { debug = registry.debugId() } = rendered.props
+    registry.unknown.set(debug, unknown)
+    return React.cloneElement(rendered, { debug })
+}
+
 /** Creates a component that renders markup with the render's registry. */
 function component<P extends object>(
     name: HostName,
@@ -333,7 +352,7 @@ function component<P extends object>(
 ): (props: P) => ReactElement {
     function Host(props: P): ReactElement {
         const registry = useRenderRegistry(name)
-        return render(props, registry)
+        return checked(name, props, render(props, registry), registry)
     }
     return markReactComponent(Host, name)
 }
@@ -506,18 +525,25 @@ function viewElement(
 }
 
 /** The page's slot with a view, or empty: these pages have no header or footer. */
-function regionElement(
+function regionComponent(
     name: 'Header' | 'Footer',
-    props: HeaderProps<ReactNode> | FooterProps<ReactNode>,
-    registry: RenderRegistry,
-): ReactElement {
-    const variant = regionVariant(name, props.on)
-    const region = name === 'Header' ? 'header' : 'footer'
-    return React.createElement(
-        'rpdf-slot',
-        { name: variant === undefined ? region : `${variant}.${region}` },
-        hasNoChildren(props.children) ? null : viewElement(props, registry),
-    )
+): (props: HeaderProps<ReactNode> | FooterProps<ReactNode>) => ReactElement {
+    function Region(
+        props: HeaderProps<ReactNode> | FooterProps<ReactNode>,
+    ): ReactElement {
+        const registry = useRenderRegistry(name)
+        const variant = regionVariant(name, props.on)
+        const region = name === 'Header' ? 'header' : 'footer'
+        return React.createElement(
+            'rpdf-slot',
+            { name: variant === undefined ? region : `${variant}.${region}` },
+            hasNoChildren(props.children)
+                ? null
+                : // The slot has no path of its own.
+                  checked(name, props, viewElement(props, registry), registry),
+        )
+    }
+    return markReactComponent(Region, name)
 }
 
 /**
@@ -526,19 +552,15 @@ function regionElement(
  * as the root of an own component; its place among the other children does
  * not matter.
  */
-export const Header = /*#__PURE__*/ component<HeaderProps<ReactNode>>(
-    'Header',
-    (props, registry) => regionElement('Header', props, registry),
-)
+export const Header: (props: HeaderProps<ReactNode>) => ReactElement =
+    /*#__PURE__*/ regionComponent('Header')
 
 /**
  * A box at the bottom of every page of its `Page`, for example with
  * `Page <PageNumber /> of <TotalPages />`; otherwise like `Header`.
  */
-export const Footer = /*#__PURE__*/ component<FooterProps<ReactNode>>(
-    'Footer',
-    (props, registry) => regionElement('Footer', props, registry),
-)
+export const Footer: (props: FooterProps<ReactNode>) => ReactElement =
+    /*#__PURE__*/ regionComponent('Footer')
 
 /** A generic box: block, flex or grid container. */
 export const View = /*#__PURE__*/ component<ViewProps<ReactNode>>(
@@ -546,12 +568,11 @@ export const View = /*#__PURE__*/ component<ViewProps<ReactNode>>(
     viewElement,
 )
 
-/** A paragraph of text, or an inline run inside a paragraph. */
-export const Text = /*#__PURE__*/ markReactComponent(function Text(
+function textElement(
     props: TextProps<ReactNode>,
+    registry: RenderRegistry,
+    inText: boolean,
 ): ReactElement {
-    const registry = useRenderRegistry('Text')
-    const inText = React.useContext(InlineTextContext)
     if (inText) {
         return element1(
             registry,
@@ -576,7 +597,14 @@ export const Text = /*#__PURE__*/ markReactComponent(function Text(
         )
     }
     return element1(registry, 'rpdf-text', text(props), content)
-}, 'Text')
+}
+
+/** A paragraph of text, or an inline run inside a paragraph. */
+export const Text = /*#__PURE__*/ component<TextProps<ReactNode>>(
+    'Text',
+    (props, registry) =>
+        textElement(props, registry, React.useContext(InlineTextContext)),
+)
 
 /**
  * A raster image (PNG, JPEG, GIF, WebP) from bytes or a `data:` URL, sized
@@ -608,20 +636,20 @@ export const Svg = /*#__PURE__*/ component<SvgProps>(
 )
 
 /** A clickable box, or a link that runs inline inside a paragraph. */
-export const Link = /*#__PURE__*/ markReactComponent(function Link(
-    props: LinkProps<ReactNode>,
-): ReactElement {
-    const registry = useRenderRegistry('Link')
-    const inText = React.useContext(InlineTextContext)
-    if (inText) {
-        const fields = {
-            ...inlineTextFields(props, 'Link'),
-            href: linkDestination(props),
+export const Link = /*#__PURE__*/ component<LinkProps<ReactNode>>(
+    'Link',
+    (props, registry) => {
+        const inText = React.useContext(InlineTextContext)
+        if (inText) {
+            const fields = {
+                ...inlineTextFields(props, 'Link'),
+                href: linkDestination(props),
+            }
+            return element1(registry, 'rpdf-span', fields, props.children)
         }
-        return element1(registry, 'rpdf-span', fields, props.children)
-    }
-    return element1(registry, 'rpdf-view', link(props), props.children)
-}, 'Link')
+        return element1(registry, 'rpdf-view', link(props), props.children)
+    },
+)
 
 /** An invisible link target: `<Anchor id="terms" />` is where `<Link href="#terms">` jumps. */
 export const Anchor = /*#__PURE__*/ component<AnchorProps>(

@@ -66,9 +66,12 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // 141,211 bytes. An error takes further mistakes of an invoice after its path
 // (#505): +29 B for both, 54,982 and 141,240 bytes. Messages for React elements,
 // components, promises and other values where an element belongs (#487): +553 B
-// for openPdf, 55,535 bytes, and +558 B for PdfViewer, 141,798 bytes.
-const viewerCoreBudget = 54 * 1024 + 512
-const viewerBudget = 139 * 1024
+// for openPdf, 55,535 bytes, and +558 B for PdfViewer, 141,798 bytes. The names
+// of the properties of every component and the check of each element for others
+// (#494): +2,329 B for openPdf, 57,864 bytes, and +2,390 B for PdfViewer,
+// 144,188 bytes.
+const viewerCoreBudget = 57 * 1024
+const viewerBudget = 141 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -177,7 +180,9 @@ const selections = [
             // Labels of `totals` and `runningTotals` (#496): +197 B, 42,610
             // bytes. `data:` URLs (#499): +950 B, 43,559 bytes. Messages for
             // values that are no document (#487): +581 B, 44,140 bytes.
-            budget: 43 * 1024 + 256,
+            // Warnings for unknown properties with a suggestion (#494):
+            // +3,791 B, 47,931 bytes.
+            budget: 47 * 1024,
             excluded: [...engineModules, 'worker/serve', 'invoice/'],
         },
         {
@@ -276,8 +281,10 @@ const selections = [
         // `Footer` inside a `Page` (#497): +1,488 B, 53,396 bytes. Labels
         // of `totals` and `runningTotals` (#496): +197 B, 53,593 bytes.
         // `data:` URLs (#499): +948 B, 54,541 bytes. Messages for values
-        // that are no document (#487): +575 B, 55,116 bytes.
-        budget: 54 * 1024,
+        // that are no document (#487): +575 B, 55,116 bytes. Warnings for
+        // unknown properties with a suggestion (#494): +3,739 B, 58,855
+        // bytes.
+        budget: 57 * 1024 + 512,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
