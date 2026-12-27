@@ -60,6 +60,18 @@ interface Deadline {
     clear(): void
 }
 
+/** Throws a `RangeError` for a `timeoutMs` that is no duration. */
+export function checkTimeout(timeoutMs: number | undefined): void {
+    if (
+        timeoutMs !== undefined &&
+        !(Number.isFinite(timeoutMs) && timeoutMs >= 0)
+    ) {
+        throw new RangeError(
+            `timeoutMs must be a non-negative number of milliseconds; got ${timeoutMs}`,
+        )
+    }
+}
+
 /** The longest delay setTimeout holds: 2^31 - 1 ms, about 24.8 days. */
 const maxDelayMs = 2_147_483_647
 

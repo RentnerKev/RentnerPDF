@@ -6,6 +6,14 @@
 
 - `<Header>` and `<Footer>` are written inside `<Page>`, also as the root of your own component such as `<ReportHeader />`. `on="first"`, `"last"`, `"odd"` or `"even"` limits them to those pages, and without children these pages have none. The props `header`, `footer`, `first`, `last`, `odd` and `even` of `<Page>` keep working ([guide](docs/usage.md#page-templates-and-placeholders)). [#507](https://github.com/RentnerKev/RentnerPDF/pull/507)
 - `totals="Total"` and `runningTotals="Subtotal"` label the totals row and both running-total rows of a `<Table>`. In the object of `runningTotals`, `label` names both rows, for example together with `className`; `carryForwardLabel` and `broughtForwardLabel` still name them one by one. A `sum` column that neither prop shows now gives a `NO_EFFECT` warning, which stays a warning with `strict` ([guide](docs/usage.md#tables)). [#511](https://github.com/RentnerKev/RentnerPDF/pull/511)
+- Page sizes take units: `size={{ width: '100mm', height: '62mm' }}`. `mm`, `cm`, `in`, `pt` and `px` work, and numbers stay points. New named sizes are `A0`, `A1`, `A2`, `A6`, `B4`, `B5` and `Tabloid` ([guide](docs/usage.md#document-and-page)). [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
+- `numberFormat('de-DE', 'EUR')` returns the `format` of a table column for amounts as a locale writes them, and `formatAmount(123456, format)` writes a single amount like the cells of the table ([guide](docs/usage.md#element-tables)). [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
+
+### Server
+
+- `pdfResponse(request, <Invoice />, { filename })` answers a route in one call: it renders the document, sets the headers for any file name and stops the render when the client leaves. `pdfResponse(pdf, { filename })` does the same for a finished PDF or a stream, and `download: true` saves the PDF as a file. It comes from `@rentnerkev/pdf` and `@rentnerkev/pdf/react` ([guide](docs/usage.md#pdf-responses)). [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
+- `renderDetailed()` and `renderToStream()` exist next to `render()` in `@rentnerkev/pdf` and use its default engine. [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
+- A Cloudflare Worker that imports only `readXmlInvoice()` or `validateXmlInvoice()` keeps the bundled WebAssembly module of the reader. The bundler dropped it before, and the call failed with an invalid URL. [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
 
 ### E-invoices
 

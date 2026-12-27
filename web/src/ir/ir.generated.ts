@@ -285,9 +285,9 @@ page?: number, };
 
 export type PageSize = NamedPageSize | CustomPageSize;
 
-export type NamedPageSize = "A3" | "A4" | "A5" | "Letter" | "Legal";
+export type NamedPageSize = "A0" | "A1" | "A2" | "A3" | "A4" | "A5" | "A6" | "B4" | "B5" | "Letter" | "Legal" | "Tabloid";
 
-export type CustomPageSize = { width: number, height: number, };
+export type CustomPageSize = { width: number | string, height: number | string, };
 
 export type Orientation = "portrait" | "landscape";
 

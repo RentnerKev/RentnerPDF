@@ -45,7 +45,7 @@ const sampleInvoice: Invoice = {
 
 // #region invoice
 import { readFile } from 'node:fs/promises'
-import { createEngine, type TableColumn } from '@rentnerkev/pdf'
+import { createEngine, numberFormat, type TableColumn } from '@rentnerkev/pdf'
 import {
     Cell,
     Document,
@@ -70,7 +70,7 @@ const engine = await createEngine({
 const logo = await readFile('logo.png')
 
 // Amounts stay integer cents; the engine writes them with the format.
-const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+const euro = numberFormat('de-DE', 'EUR')
 
 type Line = Item & { readonly amountCents: number }
 const columns = [

@@ -236,7 +236,15 @@ export const textWithoutContent = {
 
 export const unknownSize = {
     // @ts-expect-error -- page sizes are named sizes or explicit dimensions.
-    pages: [{ size: 'B5' }],
+    pages: [{ size: 'A9' }],
+} satisfies DocumentInput
+
+export const labelSizes = {
+    pages: [
+        { size: 'A6' },
+        { size: { width: '100mm', height: '62mm' } },
+        { size: { width: 288, height: '6in' } },
+    ],
 } satisfies DocumentInput
 
 export const styled = {

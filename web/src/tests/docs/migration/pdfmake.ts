@@ -99,9 +99,9 @@ const brochure = document({ title: 'Brochure', lang: 'en' }, [
 // #endregion content
 
 // #region table
-import { cell, row, table } from '@rentnerkev/pdf'
+import { cell, numberFormat, row, table } from '@rentnerkev/pdf'
 
-const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+const euro = numberFormat('de-DE', 'EUR')
 
 // table: { headerRows: 1, widths: ['*', 'auto', 80], body } with a zebra
 // fillColor layout → columns, a header row and row classes
@@ -152,14 +152,15 @@ const engine = await createEngine({
 
 // #region render
 import { writeFile } from 'node:fs/promises'
+import { pdfResponse } from '@rentnerkev/pdf'
 
 // createPdf(definition).getBuffer() → a Uint8Array
 const pdf = await engine.render(confirmation)
 await writeFile('order-confirmation.pdf', pdf)
 
 // getStream() → a ReadableStream, for example as a response body
-const response = new Response(engine.renderToStream(confirmation), {
-    headers: { 'content-type': 'application/pdf' },
+const response = pdfResponse(engine.renderToStream(confirmation), {
+    filename: 'order-confirmation.pdf',
 })
 
 // One createPdf() per document → renderMany() keeps every core busy

@@ -90,7 +90,7 @@ const flow = (
 
 // #region render
 import { writeFile } from 'node:fs/promises'
-import { Document, renderToPdf } from '@rentnerkev/pdf/react'
+import { Document, pdfResponse, renderToPdf } from '@rentnerkev/pdf/react'
 
 const doc = (
     <Document title="Invoice 2026-001">
@@ -106,9 +106,7 @@ const pdf = await renderToPdf(doc, { engine })
 await writeFile('invoice-2026-001.pdf', pdf)
 
 // renderToStream / pdf().toBlob() → wrap the bytes
-const response = new Response(pdf, {
-    headers: { 'content-type': 'application/pdf' },
-})
+const response = pdfResponse(pdf, { filename: 'invoice-2026-001.pdf' })
 const blob = new Blob([pdf], { type: 'application/pdf' })
 // #endregion render
 

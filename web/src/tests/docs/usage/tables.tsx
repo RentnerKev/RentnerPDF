@@ -2,9 +2,9 @@
 import { createEngine, Document, Page } from '@rentnerkev/pdf'
 
 // #region element-table
-import { Cell, Row, Table } from '@rentnerkev/pdf'
+import { Cell, numberFormat, Row, Table } from '@rentnerkev/pdf'
 
-const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+const euro = numberFormat('de-DE', 'EUR')
 
 const items = (
     <Table

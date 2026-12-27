@@ -235,6 +235,31 @@ export async function checkPdf(
     console.log(`ok: ${label} (${bytes.length} bytes, ${pages} pages)`)
 }
 
+/** Requests a route that answers with `pdfResponse(request, …)`. */
+export async function checkPdfResponse(
+    url: string,
+    filename: string,
+    label: string,
+): Promise<void> {
+    const response = await fetch(url, { signal: AbortSignal.timeout(120_000) })
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    const answer = {
+        status: response.status,
+        type: response.headers.get('content-type'),
+        disposition: response.headers.get('content-disposition'),
+        start: new TextDecoder().decode(bytes.subarray(0, 5)),
+    }
+    const expected = {
+        status: 200,
+        type: 'application/pdf',
+        disposition: `inline; filename="${filename}"`,
+        start: '%PDF-',
+    }
+    if (JSON.stringify(answer) !== JSON.stringify(expected))
+        throw new Error(`${label}: ${JSON.stringify(answer)}`)
+    console.log(`ok: ${label} (${bytes.length} bytes)`)
+}
+
 /** Starts a server process, checks the PDF route and stops it. */
 async function serve(
     program: string,
@@ -244,17 +269,22 @@ async function serve(
     port: number,
     options: FrameworkSmokeOptions,
     label: string,
-    checkWasm = false,
+    isFixture = false,
 ): Promise<void> {
     await withServer(program, args, cwd, env, port, async (origin) => {
         await checkPdf(`${origin}${options.route}`, options.pages, label)
-        if (checkWasm)
-            await checkPdf(
-                `${origin}${options.route}?backend=wasm`,
-                options.pages,
-                `${label} with WebAssembly`,
-                'wasm',
-            )
+        if (!isFixture) return
+        await checkPdf(
+            `${origin}${options.route}?backend=wasm`,
+            options.pages,
+            `${label} with WebAssembly`,
+            'wasm',
+        )
+        await checkPdfResponse(
+            `${origin}/api/invoices/RE-2026-0042`,
+            'RE-2026-0042.pdf',
+            `${label}: pdfResponse()`,
+        )
     })
 }
 

@@ -1,7 +1,7 @@
 // A DIN 5008 invoice letter with the React components: logo, address
 // field, a data table with running totals and a totals row, and
 // "Seite x von y" in the footer of every page.
-import type { TableColumn } from '@rentnerkev/pdf'
+import { formatAmount, numberFormat, type TableColumn } from '@rentnerkev/pdf'
 import {
     Document,
     Page,
@@ -17,7 +17,7 @@ import { cn } from '../lib/cn.ts'
 import type { Invoice, InvoiceItem } from './invoice-data.ts'
 import logo from './logo.svg?raw'
 
-const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+const euro = numberFormat('de-DE', 'EUR')
 
 const columns = [
     { key: 'position', header: 'Pos.', width: '12mm' },
@@ -43,10 +43,6 @@ const columns = [
 const Sender = createContext(
     'Beispiel GmbH · Musterstraße 1 · 12345 Musterstadt',
 )
-
-function formatCents(cents: number): string {
-    return `${(cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 })} €`
-}
 
 function Footer() {
     return (
@@ -76,7 +72,7 @@ function Total({
             )}
         >
             <Text>{label}</Text>
-            <Text>{formatCents(cents)}</Text>
+            <Text>{formatAmount(cents, euro)}</Text>
         </View>
     )
 }

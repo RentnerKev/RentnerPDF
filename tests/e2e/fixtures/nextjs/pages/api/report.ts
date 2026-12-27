@@ -14,9 +14,8 @@ export default async function handler(
         createElement(ReportDocument, { invoice: loadInvoice('RE-1001') }),
         { engine, timeoutMs: 10_000 },
     )
-    for (const [name, value] of Object.entries(
-        pdfHeaders(engine, result, 'report.pdf'),
-    ))
+    for (const [name, value] of Object.entries(pdfHeaders(engine, result)))
         response.setHeader(name, value)
+    response.setHeader('content-type', 'application/pdf')
     response.send(Buffer.from(result.pdf))
 }
