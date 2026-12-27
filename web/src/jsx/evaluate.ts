@@ -154,7 +154,7 @@ function evaluateSingle(
     throw invalid(
         typeof node === 'function'
             ? `Functions are not valid children; render ${describe(node)} as an element instead`
-            : `Found ${describe(node)} as a child; children are elements, strings or numbers`,
+            : `Expected an element, a string or a number as a child, found ${describe(node)}`,
         undefined,
     )
 }

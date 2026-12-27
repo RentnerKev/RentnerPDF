@@ -604,7 +604,7 @@ describe('invalid trees', () => {
                     <Page>{object as PdfNode}</Page>
                 </Document>,
             ),
-        ).toThrow('Found an object with keys {name} as a child')
+        ).toThrow('as a child, found an object with keys {name}')
         expect(() =>
             renderToIrSync(
                 <Document>

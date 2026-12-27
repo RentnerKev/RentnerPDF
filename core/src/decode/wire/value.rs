@@ -196,10 +196,9 @@ impl<'a> Reader<'a> {
         if self.utf8.is_none()
             && let Err(error) = std::str::from_utf8(&self.input[start..self.offset])
         {
-            return Err(ReadError::new(
-                "invalid unicode code point".into(),
+            return Err(ReadError::syntax(
+                "invalid unicode code point",
                 start + error.valid_up_to() + 1,
-                true,
             ));
         }
         Ok(())

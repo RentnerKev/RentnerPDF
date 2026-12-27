@@ -39,6 +39,12 @@ import type { DataColumn } from './Types/channel.types.ts'
 
 const regionSlots = ['header', 'footer'] as const
 
+/**
+ * A value that callers without type checks can leave out of a list. It is
+ * passed on as it is: the engine reports it with its path.
+ */
+type Unchecked<T> = T | null | undefined
+
 class DocumentEncoder {
     #assets: Assets | undefined
     #channel: ColumnarChannel | undefined
@@ -66,27 +72,25 @@ class DocumentEncoder {
     pages(pages: readonly PageInput[]): Page[] {
         const mapped: Page[] = []
         for (let index = 0; index < pages.length; index++) {
-            mapped.push(
-                this.#page(pages[index] as PageInput, `pages[${index}]`),
-            )
+            const page = pages[index] as Unchecked<PageInput>
+            mapped.push((page && this.#page(page, `pages[${index}]`)) as Page)
         }
         return mapped
     }
 
     #page(page: PageInput, root: string): Page {
-        const { letterhead, ...rest } = page
-        const result: Record<string, unknown> = rest
+        const result: Record<string, unknown> = { ...page }
         const children = this.#at(root, () => this.#nodes(page.children))
-        if (children !== undefined) result.children = children
-        if (letterhead !== undefined) {
+        if (children) result.children = children
+        if (page.letterhead) {
             result.letterhead = this.#letterhead(
-                letterhead,
+                page.letterhead,
                 `${root}.letterhead`,
             )
         }
         for (const slot of regionSlots) {
             const node = page[slot]
-            if (node !== undefined) {
+            if (node) {
                 result[slot] = this.#at(`${root}.${slot}`, () =>
                     this.#node(node),
                 )
@@ -94,7 +98,7 @@ class DocumentEncoder {
         }
         for (const key of pageVariantNames) {
             const variant = page[key]
-            if (variant !== undefined) {
+            if (variant) {
                 result[key] = this.#variant(variant, `${root}.${key}`)
             }
         }
@@ -160,9 +164,7 @@ class DocumentEncoder {
     }
 
     #nodes(nodes: readonly NodeInput[] | undefined): Node[] | undefined {
-        return nodes === undefined
-            ? undefined
-            : this.#list(nodes, (node) => this.#node(node))
+        return nodes && this.#list(nodes, (node) => this.#node(node))
     }
 
     #node(node: NodeInput): Node {
@@ -254,30 +256,31 @@ class DocumentEncoder {
     }
 
     #rows(rows: TableNodeInput['children']): TableChild[] | undefined {
-        if (rows === undefined) return undefined
-        return this.#list(rows, (row) => {
-            const cells =
-                row.children === undefined
-                    ? undefined
-                    : this.#list(row.children, (cell) => {
-                          const children = this.#nodes(cell.children)
-                          return children === cell.children
-                              ? (cell as RowChild)
-                              : { ...cell, children }
-                      })
-            return cells === row.children
-                ? (row as TableChild)
-                : { ...row, children: cells }
-        })
+        return (
+            rows &&
+            this.#list(rows, (row) => {
+                const cells =
+                    row.children &&
+                    this.#list(row.children, (cell) => {
+                        const children = this.#nodes(cell.children)
+                        return children === cell.children
+                            ? (cell as RowChild)
+                            : { ...cell, children }
+                    })
+                return cells === row.children
+                    ? (row as TableChild)
+                    : { ...row, children: cells }
+            })
+        )
     }
 
     #list<I, O>(items: readonly I[], map: (item: I) => O): O[] {
         let mapped: O[] | undefined
         const path = this.#path
         for (let index = 0; index < items.length; index++) {
-            const item = items[index] as I
+            const item = items[index] as Unchecked<I>
             path.push(index)
-            const result = map(item)
+            const result = (item && map(item)) as O
             path.pop()
             if (mapped === undefined && !Object.is(result, item)) {
                 mapped = items.slice(0, index) as unknown as O[]

@@ -22,11 +22,24 @@ export function quote(value: string): string {
     )
 }
 
+/**
+ * Names a value where something else is expected, for the end of a message:
+ * React elements and promises come with what to do about them.
+ */
 export function describe(value: unknown): string {
     if (isElement(value)) return `<${componentName(value.type)}>`
     if (typeof value === 'function') return `function ${componentName(value)}`
+    if (typeof value === 'string') return quote(value)
     if (typeof value === 'object' && value !== null) {
-        return `an object with keys {${Object.keys(value).join(', ')}}`
+        if ('$$typeof' in value) {
+            return 'a React element; set jsxImportSource to @rentnerkev/pdf, or use the components and renderToPdf() of @rentnerkev/pdf/react'
+        }
+        if (value instanceof Promise) return 'a promise; await it first'
+        // Module namespaces have no prototype and thus no constructor.
+        const type = value.constructor as { name: string } | undefined
+        return type === undefined || type.name === 'Object'
+            ? `an object with keys {${Object.keys(value).join(', ')}}`
+            : `an instance of ${type.name}`
     }
     return String(value)
 }
