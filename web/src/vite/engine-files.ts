@@ -103,7 +103,7 @@ function encodedPath(path: string): string {
 
 function decodedPath(url: string): string | undefined {
     try {
-        return decodeURIComponent(url.replace(/[?#].*$/, ''))
+        return decodeURIComponent(url.split(/[?#]/, 1)[0] ?? '')
     } catch {
         return undefined
     }
