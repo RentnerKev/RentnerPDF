@@ -214,6 +214,10 @@ fn column_items_sized_by_their_content_leave_room_for_their_margins() {
         // A negative margin makes room, also for a limit from the content.
         ("w-fit mr-[-12pt]", [0.0, 0.0, 72.0, 10.0]),
         ("w-max max-w-fit mr-[-12pt]", [0.0, 0.0, 72.0, 10.0]),
+        (
+            "w-[90pt] max-w-fit h-[5pt] min-h-fit mr-[-12pt]",
+            [0.0, 0.0, 72.0, 10.0],
+        ),
         // The margins leave less than one box needs.
         ("w-fit mx-[25pt]", [25.0, 0.0, 18.0, 40.0]),
         // Percentages of margins count against the box around the item.
@@ -235,7 +239,8 @@ fn a_column_aligns_items_between_their_margins() {
         ("items-start", "mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
         ("items-center", "mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
         ("items-end", "ml-[20pt] mr-[10pt]", [20.0, 0.0, 30.0, 40.0]),
-        // Items of a column that wraps do not know its width before.
+        // In a column that wraps, stretched items are measured without a
+        // width first.
         ("flex-wrap h-[90pt]", "mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
         (
             "flex-wrap h-[90pt] items-end",

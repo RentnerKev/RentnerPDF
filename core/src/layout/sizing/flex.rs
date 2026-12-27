@@ -333,8 +333,14 @@ impl BoxTree {
             let properties = Rc::clone(&node.style);
             let replaced = matches!(node.kind, BoxKind::Image(_));
             let mut bounds = Frame::new(&properties, LayoutInput::new(parent));
+            // In a row, the line sets the width of an item, not its content.
+            let in_box = if axes.row {
+                LayoutInput::new(parent)
+            } else {
+                LayoutInput::item(parent, bounds.margin)
+            };
             if properties.has_content_limits() {
-                self.resolve_content_widths(child, &mut bounds, LayoutInput::new(parent));
+                self.resolve_content_widths(child, &mut bounds, in_box);
             }
             let inset = if axes.row {
                 bounds.inset.horizontal_axis_sum()
@@ -364,12 +370,6 @@ impl BoxTree {
                 .flex_basis
                 .resolve(axes.main(parent))
                 .or(specified);
-            // The content sets the width of an item only in a column.
-            let in_box = if axes.row {
-                LayoutInput::new(parent)
-            } else {
-                LayoutInput::item(parent, bounds.margin)
-            };
             let mut query = in_box;
             if !axes.row && stretch {
                 query.known_dimensions.width = Some((width - margins[2] - margins[3]).max(0.0));
