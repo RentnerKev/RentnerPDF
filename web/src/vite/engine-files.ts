@@ -4,14 +4,15 @@
 // that imports a component from the package root. The plugin adds a file only
 // to a build whose output still holds the code that loads it.
 import { readFileSync } from 'node:fs'
-import { basename, posix } from 'node:path'
+import { posix } from 'node:path'
 import { defaultFontFiles } from '../engine/default-fonts.ts'
-import { packageRoot } from './client-bundle.ts'
+import { packageModulePath, packageRoot } from './client-bundle.ts'
 import type {
+    DevServerLike,
     EngineFilesPlugin,
     RenderChunkContextLike,
     RenderedChunkLike,
-    RenderedCodeLike,
+    TransformedCodeLike,
 } from './Types/engine-files.types.ts'
 
 /** The files by name, with their paths inside the installed package. */
@@ -26,22 +27,44 @@ const engineFiles: ReadonlyMap<string, string> = new Map([
     ),
 ])
 
-/** A URL of the package next to its modules, such as `'../fonts/NotoSans-Bold.ttf'`. */
-const packageUrl =
-    /(\bnew URL\(\s*(?:\/\*[^*]*\*\/\s*)?)(["'`])\.{1,2}\/[\w/]+\/([\w.-]+)\2/g
+/** A URL next to a module of the package, hidden from Vite. */
+const hiddenUrl =
+    /(\/\* @vite-ignore \*\/\s*)(['"])\.{1,2}\/[\w/]+\/([\w.-]+)\2/g
+
+/** Such a URL until the chunk that loads it is rendered. */
+const markedUrl = /(["'`])rentnerpdf-engine-file:([\w.-]+)\1/g
 
 /**
- * Emits the engine files that `code` loads and points their URLs to them,
- * relative to the chunk: they hold with every `base` and in workers.
+ * Marks the engine files that a module of the package loads. Modules of the
+ * app and of other packages stay as they are, whatever URLs they use.
+ */
+export function markEngineFiles(
+    code: string,
+    id: string,
+): TransformedCodeLike | null {
+    if (packageModulePath(id) === undefined) return null
+    const marked = code.replace(
+        hiddenUrl,
+        (match, start: string, _quote: string, name: string) =>
+            engineFiles.has(name)
+                ? `${start}'rentnerpdf-engine-file:${name}'`
+                : match,
+    )
+    return marked === code ? null : { code: marked, map: null }
+}
+
+/**
+ * Emits the marked files that are left in `code` and points their URLs to
+ * them, relative to the chunk: they hold with every `base` and in workers.
  */
 export function renderEngineFiles(
     context: RenderChunkContextLike,
     code: string,
     chunk: RenderedChunkLike,
-): RenderedCodeLike | null {
+): TransformedCodeLike | null {
     const rendered = code.replace(
-        packageUrl,
-        (match, start: string, _quote: string, name: string) => {
+        markedUrl,
+        (match, _quote: string, name: string) => {
             const file = engineFiles.get(name)
             if (file === undefined) return match
             const reference = context.emitFile({
@@ -53,7 +76,7 @@ export function renderEngineFiles(
                 posix.dirname(chunk.fileName),
                 context.getFileName(reference),
             )
-            return `${start}${JSON.stringify(encodeURI(url))}`
+            return JSON.stringify(encodeURI(url))
         },
     )
     return rendered === code ? null : { code: rendered, map: null }
@@ -66,22 +89,41 @@ export function renderEngineFiles(
 export function workerEngineFiles(): EngineFilesPlugin {
     return {
         name: 'rentnerpdf:engine-files',
+        enforce: 'pre',
+        transform: markEngineFiles,
         renderChunk(this: RenderChunkContextLike, code, chunk) {
             return renderEngineFiles(this, code, chunk)
         },
     }
 }
 
+function encodedPath(path: string): string {
+    return encodeURI(path).replace(/[?#]/g, encodeURIComponent)
+}
+
+function decodedPath(url: string): string | undefined {
+    try {
+        return decodeURIComponent(url.replace(/[?#].*$/, ''))
+    } catch {
+        return undefined
+    }
+}
+
 /**
- * The file of the installed package behind a request of `vite dev`. Vite
- * pre-bundles the package into `cacheDir`, where its URLs lead to nothing.
+ * The URL of the file in the installed package for a request of `vite dev`,
+ * or `undefined` for other requests. Vite pre-bundles the package into
+ * `cacheDir`, where its URLs lead to nothing.
  */
-export function prebundledEngineFile(
-    url: string | undefined,
-    cacheDir: string,
+export function servedEngineFile(
+    url: string,
+    { base, root, cacheDir }: DevServerLike['config'],
 ): string | undefined {
-    const path = url?.replace(/[?#].*$/, '')
-    return path?.includes(`/${basename(cacheDir)}/`)
-        ? engineFiles.get(basename(path))
-        : undefined
+    const files = `${posix.join(base, '@fs')}/`
+    const cache = cacheDir.startsWith(`${root}/`)
+        ? posix.join(base, cacheDir.slice(root.length))
+        : posix.join(files, cacheDir)
+    const path = decodedPath(url)
+    if (path === undefined || !path.startsWith(`${cache}/`)) return undefined
+    const file = engineFiles.get(posix.basename(path))
+    return file && encodedPath(posix.join(files, file))
 }

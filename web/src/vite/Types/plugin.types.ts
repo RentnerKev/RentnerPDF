@@ -6,7 +6,7 @@ import type {
     EngineFilesPlugin,
     RenderChunkContextLike,
     RenderedChunkLike,
-    RenderedCodeLike,
+    TransformedCodeLike,
 } from './engine-files.types.ts'
 import type { EnvironmentLike } from './environment.types.ts'
 
@@ -108,11 +108,17 @@ export interface RentnerPdfVitePlugin {
         importer: string | undefined,
         options?: { readonly ssr?: boolean },
     ): null
+    transform(
+        this: { readonly environment?: EnvironmentLike },
+        code: string,
+        id: string,
+        options?: { readonly ssr?: boolean },
+    ): TransformedCodeLike | null
     renderChunk(
         this: RenderChunkContextLike,
         code: string,
         chunk: RenderedChunkLike,
-    ): RenderedCodeLike | null
+    ): TransformedCodeLike | null
     generateBundle(
         this: BundleContextLike,
         options: unknown,

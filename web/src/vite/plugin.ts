@@ -1,13 +1,14 @@
 import { createRequire } from 'node:module'
-import { join, posix } from 'node:path'
+import { join } from 'node:path'
 import {
     clientEngineMessage,
     clientEngineUse,
     displayId,
 } from './client-bundle.ts'
 import {
-    prebundledEngineFile,
+    markEngineFiles,
     renderEngineFiles,
+    servedEngineFile,
     workerEngineFiles,
 } from './engine-files.ts'
 import type { RenderChunkContextLike } from './Types/engine-files.types.ts'
@@ -128,11 +129,8 @@ export function rentnerPdf(
         },
         configureServer({ config, middlewares }) {
             middlewares.use((request, _response, next) => {
-                const file = prebundledEngineFile(request.url, config.cacheDir)
-                if (file !== undefined)
-                    request.url = encodeURI(
-                        posix.join(config.base, '@fs', file),
-                    )
+                request.url =
+                    servedEngineFile(request.url ?? '', config) ?? request.url
                 next()
             })
         },
@@ -149,6 +147,18 @@ export function rentnerPdf(
                 this.error(serverEntryMessage(source, importer))
             }
             return null
+        },
+        transform(
+            this: { readonly environment?: EnvironmentLike },
+            code: string,
+            id: string,
+            transformOptions?: { readonly ssr?: boolean },
+        ) {
+            // `vite dev` serves the package next to its files.
+            return build &&
+                isClient(this.environment, transformOptions?.ssr === true)
+                ? markEngineFiles(code, id)
+                : null
         },
         renderChunk(this: RenderChunkContextLike, code, chunk) {
             return isClient(this.environment, ssr)
