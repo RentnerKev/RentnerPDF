@@ -311,7 +311,7 @@ fn demanding_levels() -> [String; 4] {
         ),
         nested(
             11,
-            "flex flex-col flex-wrap min-h-full p-2 m-1 border",
+            "flex flex-col flex-wrap min-h-full p-2 my-1 border",
             &[sized("flex-1 h-full")],
             &[sized("grow w-1/2 min-h-1/2")],
         ),

@@ -76,6 +76,8 @@ impl Axes {
 
 struct Item {
     id: BoxId,
+    /// Asks the item for its size in the box.
+    query: LayoutInput,
     basis: f32,
     min: f32,
     max: f32,
@@ -362,7 +364,13 @@ impl BoxTree {
                 .flex_basis
                 .resolve(axes.main(parent))
                 .or(specified);
-            let mut query = LayoutInput::new(parent);
+            // The content sets the width of an item only in a column.
+            let in_box = if axes.row {
+                LayoutInput::new(parent)
+            } else {
+                LayoutInput::item(parent, bounds.margin)
+            };
+            let mut query = in_box;
             if !axes.row && stretch {
                 query.known_dimensions.width = Some((width - margins[2] - margins[3]).max(0.0));
             }
@@ -458,6 +466,7 @@ impl BoxTree {
             };
             items.push(Item {
                 id: child,
+                query: in_box,
                 basis,
                 min,
                 max: maximum,
@@ -519,7 +528,7 @@ impl BoxTree {
                 main_gap * children.len().saturating_sub(1) as f32,
             );
             for item in children {
-                let mut measure = LayoutInput::new(parent);
+                let mut measure = item.query;
                 measure.known_dimensions = axes.size(Some(item.main), None);
                 if item.keeps_natural_height() {
                     measure.known_dimensions.height = None;
@@ -630,7 +639,7 @@ impl BoxTree {
                 } else {
                     item.cross
                 };
-                let mut query = LayoutInput::new(parent);
+                let mut query = item.query;
                 query.run_mode = input.run_mode;
                 query.known_dimensions = axes.size(Some(item.main), Some(natural));
                 if item.keeps_natural_height()
