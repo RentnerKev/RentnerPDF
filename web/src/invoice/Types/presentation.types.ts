@@ -19,13 +19,29 @@ export interface InvoiceComponentProps {
 
 /** Styling of the table of `InvoiceLines` or `InvoiceTotals`. @experimental */
 export interface InvoiceTableProps extends InvoiceComponentProps {
-    /** Classes every cell gets before its own, for example `px-1 py-0.5`. */
+    /**
+     * Classes every cell gets before its own, for example `px-2 py-1`.
+     * Defaults to `px-1`, which keeps the columns apart.
+     */
     readonly cellClassName?: string
+}
+
+/** Styling and rows of the table of `InvoiceTotals`. @experimental */
+export interface InvoiceTotalsProps extends InvoiceTableProps {
+    /**
+     * Shows every total. By default, a total that only repeats the row before
+     * it is left out: the total excluding VAT without allowances, the total
+     * VAT with one VAT rate and the total including VAT without a prepaid
+     * amount. The amount due is always there.
+     */
+    readonly allRows?: boolean
 }
 
 /** Selects the party whose name and address to show. @experimental */
 export interface InvoicePartyProps extends InvoiceComponentProps {
     readonly party: 'seller' | 'buyer'
+    /** `false` leaves out the first line, "Seller" or "Buyer". */
+    readonly heading?: boolean
 }
 
 /** Selects the computed amount to show. @experimental */

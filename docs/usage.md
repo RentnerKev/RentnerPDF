@@ -1837,7 +1837,7 @@ What the checks do not cover:
 
 ### Written invoices
 
-`createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice.
+`createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice and [what the components show](recipes/zugferd.md#what-the-components-show).
 
 Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule; `details.validation` is `'basic'` or `'full'` for the check that found it. Asynchronous outputs such as `render()` load the validation in every runtime; on the native engine it runs off the event loop on the engine's threads, without waiting for the queued renders: while all `threads` render, one more thread validates. Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until `loadInvoiceValidation({ assetBaseUrl })` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
 
@@ -2623,7 +2623,7 @@ The tab is off by default. `toolbar={{ invoice: true }}` adds it, and `sidebar="
 | None                                                                   | Reported                                                     |
 
 - The viewer finds the invoice file [by its name](#e-invoice-support), as `getInvoiceFile()` does.
-- The tab formats amounts, each in its own currency, quantities, rates and dates in the [language of the viewer](#language-of-the-viewer), English by default. It names codes beside their value, such as "Credit note (381)", "4 piece (H87)", "SEPA credit transfer (58)", "Standard rate (S)" or "Germany (DE)": document types, common UN/ECE Recommendation 20 units, payment means, VAT categories, countries and currencies. A code it does not know stays as it is.
+- The tab formats amounts, each in its own currency, quantities, rates and dates in the [language of the viewer](#language-of-the-viewer), English by default. It names codes beside their value, such as "Credit note (381)", "4 pieces (H87)", "SEPA credit transfer (58)", "Standard rate (S)" or "Germany (DE)": document types, common UN/ECE Recommendation 20 units, payment means, VAT categories, countries and currencies. A code it does not know stays as it is.
 - Each formatted value has the text of the XML as its tooltip. **Show original values** shows every value as the XML has it.
 - Line items, allowances and charges, the VAT breakdown and the totals are tables. The item name of a line with more data, such as a description, identifiers or allowances, is a button that opens it below the line.
 - The sidebar is wider while the tab is open. In a viewer that is narrower than about 560 pixels, such as on a phone, the tab covers the pages. A **Page** button of the comparison, the page controls and the search show the page in its place, and the sidebar button brings the tab back where it was.

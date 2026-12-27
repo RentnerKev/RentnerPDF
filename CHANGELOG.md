@@ -2,11 +2,17 @@
 
 ## v1.4.0
 
-Not released yet.
-
 ### Pages and tables
 
 - `<Header>` and `<Footer>` are written inside `<Page>`, also as the root of your own component such as `<ReportHeader />`. `on="first"`, `"last"`, `"odd"` or `"even"` limits them to those pages, and without children these pages have none. The props `header`, `footer`, `first`, `last`, `odd` and `even` of `<Page>` keep working ([guide](docs/usage.md#page-templates-and-placeholders)). [#507](https://github.com/RentnerKev/RentnerPDF/pull/507)
+
+### E-invoices
+
+- The invoice components print what the reader of an invoice understands: "3 hours" or "3 Stunden" instead of "3 HUR", the totals without repeated amounts, the name of a country instead of its code, and an IBAN in groups of four characters. The invoice tab of the viewer uses the same names of units, now also with English plurals such as "2 units (C62)". The XML stays the same. `<InvoiceTotals allRows>` shows every total, and `<InvoiceParty heading={false}>` leaves out the heading "Seller" or "Buyer" ([guide](docs/recipes/zugferd.md#what-the-components-show)). [#506](https://github.com/RentnerKev/RentnerPDF/pull/506)
+
+### Behavior changes
+
+- **Printed invoices:** the pages of PDFs with the experimental invoice components change. `<InvoiceTotals>` leaves out the total excluding VAT without allowances, the total VAT with one VAT rate and the total including VAT, which `allRows` brings back. `<InvoiceParty>` shows the country only if the seller and the buyer are in different countries. The cells of `<InvoiceLines>` and `<InvoiceTotals>` have the class `px-1` unless `cellClassName` replaces it. `renderXmlInvoice()` keeps every value and writes names beside the codes of units and countries, such as "3 hours (HUR)" and "Germany (DE)". [#506](https://github.com/RentnerKev/RentnerPDF/pull/506)
 
 ## v1.3.3
 

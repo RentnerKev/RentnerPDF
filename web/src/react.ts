@@ -41,6 +41,7 @@ export type {
     InvoiceDateProps,
     InvoicePartyProps,
     InvoiceTableProps,
+    InvoiceTotalsProps,
 } from './invoice/Types/presentation.types.ts'
 export {
     renderToPdf,
