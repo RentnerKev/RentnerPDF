@@ -1,12 +1,12 @@
 import type { DocumentAttributes } from '../components/Types/props.types.ts'
 import { invoiceDocument } from './document-symbol.ts'
+import { invoiceError } from './issues.ts'
 import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'
 import type {
     EInvoiceOptions,
     InvoicePresentation,
     PreparedInvoiceDocument,
 } from './Types/presentation.types.ts'
-import { invoiceError } from './validation.ts'
 
 /**
  * The attributes and invoice context of a document with `eInvoice`, whose

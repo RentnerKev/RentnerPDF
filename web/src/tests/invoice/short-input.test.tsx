@@ -212,14 +212,20 @@ describe('numbers', () => {
         )
     })
 
-    test.each([Number.NaN, Infinity, -Infinity, -1, -0.5, '-1', '1e3', '1,5'])(
-        '%p fails',
-        (value) => {
-            expect(quantityOf(value)).toBe(
-                'Expected a non-negative number or decimal string with at most 24 integer and 12 fractional digits (at lines[0].quantity)',
-            )
-        },
-    )
+    test.each([
+        [Number.NaN, 'NaN'],
+        [Infinity, 'Infinity'],
+        [-Infinity, '-Infinity'],
+        [-1, '-1'],
+        [-0.5, '-0.5'],
+        ['-1', '"-1"'],
+        ['1e3', '"1e3"'],
+        ['1,5', '"1,5". Use a point as the decimal separator'],
+    ])('%p fails', (value, shown) => {
+        expect(quantityOf(value)).toBe(
+            `Expected a non-negative number or decimal string with at most 24 integer and 12 fractional digits, such as 85.1 or "85.10", but got ${shown} (at lines[0].quantity)`,
+        )
+    })
 
     test('keep the limits of decimal strings', () => {
         expect(quantityOf(0)).toContain('Expected a positive quantity')

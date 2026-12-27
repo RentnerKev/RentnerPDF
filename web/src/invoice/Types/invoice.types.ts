@@ -134,6 +134,7 @@ export interface InvoiceAllowanceInput {
 export interface InvoicePaymentInput {
     /** Credit transfer (30) or SEPA credit transfer (58, the default). */
     readonly meansCode?: '30' | '58'
+    /** With or without spaces. Its length and check digits must be right. */
     readonly iban: string
     readonly accountName?: string
     readonly bic?: string

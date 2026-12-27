@@ -52,7 +52,7 @@ describe('S8 e-invoices', () => {
                 address: { line1: 'Placeholder Road 42', countryCode: 'DE' },
             },
             payment: {
-                iban: 'DE00000000000000000000',
+                iban: 'DE36000000000000000000',
                 bic: 'SAMPDEXXXXX',
                 reference: 'RE-2026-00042',
             },

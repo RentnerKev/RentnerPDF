@@ -1,5 +1,5 @@
-import { RentnerPdfError } from '../engine/errors.ts'
 import { invoiceDocument } from './document-symbol.ts'
+import { inputRule, invoiceErrors } from './issues.ts'
 import { invoiceProfileCache } from './profile-cache.ts'
 import type {
     Invoice,
@@ -8,29 +8,6 @@ import type {
     InvoiceTax,
     InvoiceValidationOptions,
 } from './Types/invoice.types.ts'
-
-export function invoiceError(
-    rule: string,
-    path: string,
-    message: string,
-): RentnerPdfError {
-    return new RentnerPdfError('INVOICE_INVALID', message, path, {
-        details: { rule },
-    })
-}
-
-/** A broken rule of the basic set that `validateInvoice()` reports. */
-function basicRuleError({
-    rule,
-    path,
-    message,
-}: InvoiceIssue): RentnerPdfError {
-    return rule === 'INVOICE_INPUT'
-        ? invoiceError(rule, path, message)
-        : new RentnerPdfError('INVOICE_INVALID', message, path, {
-              details: { rule, validation: 'basic' },
-          })
-}
 
 /** Whether `profile` is one of the supported e-invoice profiles. */
 export function isInvoiceProfile(profile: unknown): profile is InvoiceProfile {
@@ -170,7 +147,7 @@ function validationIssues(
     if (!isInvoiceProfile(profile)) {
         return [
             {
-                rule: 'INVOICE_INPUT',
+                rule: inputRule,
                 path: 'profile',
                 message: 'Expected the EN 16931 or XRECHNUNG profile',
             },
@@ -187,7 +164,7 @@ function validationIssues(
     ) {
         return [
             {
-                rule: 'INVOICE_INPUT',
+                rule: inputRule,
                 path: 'invoice',
                 message: 'Expected an invoice from createInvoice()',
             },
@@ -281,10 +258,16 @@ export function validateInvoice(
     )
 }
 
+/** Throws one error that names every basic rule the invoice breaks. */
 export function assertValidInvoice(
     invoice: Invoice,
     profile: InvoiceProfile,
 ): void {
-    const [issue] = validationIssues(invoice, profile)
-    if (issue !== undefined) throw basicRuleError(issue)
+    const issues = validationIssues(invoice, profile)
+    const [first] = issues
+    if (first === undefined) return
+    throw invoiceErrors(
+        issues,
+        first.rule === inputRule ? undefined : { validation: 'basic' },
+    )
 }

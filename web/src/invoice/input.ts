@@ -1,3 +1,10 @@
+// Reads the input of an invoice. Each function reports what is wrong and goes
+// on, so that `createInvoice()` can name every mistake at once: an object that
+// is none comes back as undefined, a wrong value as a placeholder that no
+// invoice gets.
+import { inputCountry } from './codes.ts'
+import { checkIban } from './iban.ts'
+import { expected } from './issues.ts'
 import type {
     Invoice,
     InvoiceAddress,
@@ -6,166 +13,210 @@ import type {
     InvoicePartyInput,
     InvoicePaymentInput,
 } from './Types/invoice.types.ts'
-import { invoiceError } from './validation.ts'
+import type { ReportMistake } from './Types/issue.types.ts'
 
 const xmlCharacters =
     /^[\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]+$/u
 
-export function inputObject<T>(value: T, path: string): T {
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-        throw invoiceError('INVOICE_INPUT', path, 'Expected an object')
-    }
-    return value
+export function inputObject<T>(
+    value: T,
+    path: string,
+    report: ReportMistake,
+): T | undefined {
+    if (value !== null && typeof value === 'object' && !Array.isArray(value))
+        return value
+    report(path, expected('an object', value))
+    return undefined
 }
 
-export function inputArray<T>(value: readonly T[], path: string): readonly T[] {
-    if (!Array.isArray(value)) {
-        throw invoiceError('INVOICE_INPUT', path, 'Expected an array')
-    }
-    return Array.from(value)
+export function inputArray<T>(
+    value: readonly T[],
+    path: string,
+    report: ReportMistake,
+): readonly T[] | undefined {
+    if (Array.isArray(value)) return Array.from(value)
+    report(path, expected('an array', value))
+    return undefined
 }
 
-export function inputText(value: unknown, path: string): string {
-    if (
-        typeof value !== 'string' ||
-        value.trim() === '' ||
-        !xmlCharacters.test(value)
-    ) {
-        throw invoiceError(
-            'INVOICE_INPUT',
-            path,
-            'Expected non-empty XML-safe text',
-        )
-    }
-    return value
-}
-
-export function optionalText(value: unknown, path: string): string | undefined {
-    return value === undefined ? undefined : inputText(value, path)
-}
-
-export function inputDate(value: unknown, path: string): string {
-    const date = inputText(value, path)
-    const parsed = new Date(`${date}T00:00:00.000Z`)
-    if (
-        !/^\d{4}-\d{2}-\d{2}$/u.test(date) ||
-        date.startsWith('0000-') ||
-        Number.isNaN(parsed.getTime()) ||
-        parsed.toISOString().slice(0, 10) !== date
-    ) {
-        throw invoiceError(
-            'INVOICE_INPUT',
-            path,
-            'Expected a calendar date in YYYY-MM-DD format',
-        )
-    }
-    return date
-}
-
-export function inputCode(
+export function inputText(
     value: unknown,
     path: string,
-    pattern: RegExp,
+    report: ReportMistake,
 ): string {
-    const code = inputText(value, path)
-    if (!pattern.test(code)) {
-        throw invoiceError('INVOICE_INPUT', path, 'Invalid code')
+    if (typeof value !== 'string' || value.trim() === '') {
+        report(path, expected('text', value))
+        return ''
     }
-    return code
+    if (!xmlCharacters.test(value)) {
+        report(
+            path,
+            'Expected text without characters that XML does not allow, such as control characters',
+        )
+    }
+    return value
 }
 
-function invoiceAddress(value: InvoiceAddress, path: string): InvoiceAddress {
-    const address = inputObject(value, path)
+export function optionalText(
+    value: unknown,
+    path: string,
+    report: ReportMistake,
+): string | undefined {
+    return value === undefined ? undefined : inputText(value, path, report)
+}
+
+export function inputDate(
+    value: unknown,
+    path: string,
+    report: ReportMistake,
+): string {
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(value)) {
+        const parsed = new Date(`${value}T00:00:00.000Z`)
+        if (
+            !value.startsWith('0000-') &&
+            !Number.isNaN(parsed.getTime()) &&
+            parsed.toISOString().slice(0, 10) === value
+        ) {
+            return value
+        }
+    }
+    report(
+        path,
+        expected(
+            'a calendar date in YYYY-MM-DD format, such as "2026-12-01"',
+            value,
+            value instanceof Date
+                ? 'Its day depends on the time zone, so write the day as text'
+                : '',
+        ),
+    )
+    return ''
+}
+
+export function optionalDate(
+    value: unknown,
+    path: string,
+    report: ReportMistake,
+): string | undefined {
+    return value === undefined ? undefined : inputDate(value, path, report)
+}
+
+function invoiceAddress(
+    value: InvoiceAddress,
+    path: string,
+    report: ReportMistake,
+): InvoiceAddress | undefined {
+    const address = inputObject(value, path, report)
+    if (address === undefined) return undefined
     return Object.freeze({
-        line1: optionalText(address.line1, `${path}.line1`),
-        line2: optionalText(address.line2, `${path}.line2`),
-        city: inputText(address.city, `${path}.city`),
-        postalCode: inputText(address.postalCode, `${path}.postalCode`),
-        countryCode: inputCode(
+        line1: optionalText(address.line1, `${path}.line1`, report),
+        line2: optionalText(address.line2, `${path}.line2`, report),
+        city: inputText(address.city, `${path}.city`, report),
+        postalCode: inputText(address.postalCode, `${path}.postalCode`, report),
+        countryCode: inputCountry(
             address.countryCode,
             `${path}.countryCode`,
-            /^[A-Z]{2}$/u,
+            report,
         ),
     })
 }
 
 function electronicAddress(
-    value: InvoiceElectronicAddress,
+    value: InvoiceElectronicAddress | undefined,
     path: string,
-): InvoiceElectronicAddress {
-    const address = inputObject(value, path)
+    report: ReportMistake,
+): InvoiceElectronicAddress | undefined {
+    if (value === undefined) return undefined
+    const address = inputObject(value, path, report)
+    if (address === undefined) return undefined
     return Object.freeze({
-        id: inputText(address.id, `${path}.id`),
-        scheme: inputText(address.scheme, `${path}.scheme`),
+        id: inputText(address.id, `${path}.id`, report),
+        scheme: inputText(address.scheme, `${path}.scheme`, report),
     })
 }
 
-function invoiceContact(value: InvoiceContact, path: string): InvoiceContact {
-    const contact = inputObject(value, path)
+function invoiceContact(
+    value: InvoiceContact | undefined,
+    path: string,
+    report: ReportMistake,
+): InvoiceContact | undefined {
+    if (value === undefined) return undefined
+    const contact = inputObject(value, path, report)
+    if (contact === undefined) return undefined
     return Object.freeze({
-        name: inputText(contact.name, `${path}.name`),
-        telephone: inputText(contact.telephone, `${path}.telephone`),
-        email: inputText(contact.email, `${path}.email`),
+        name: inputText(contact.name, `${path}.name`, report),
+        telephone: inputText(contact.telephone, `${path}.telephone`, report),
+        email: inputText(contact.email, `${path}.email`, report),
     })
 }
 
 export function invoiceParty(
     value: InvoicePartyInput,
     role: 'seller' | 'buyer',
-): InvoicePartyInput {
-    const party = inputObject(value, role)
+    report: ReportMistake,
+): InvoicePartyInput | undefined {
+    const party = inputObject(value, role, report)
+    if (party === undefined) return undefined
     const taxRegistrationId = optionalText(
         party.taxRegistrationId,
         `${role}.taxRegistrationId`,
+        report,
     )
     if (role === 'buyer' && taxRegistrationId !== undefined) {
-        throw invoiceError(
-            'INVOICE_INPUT',
+        report(
             'buyer.taxRegistrationId',
             'Only the seller can have a tax registration identifier',
         )
     }
-    return Object.freeze({
-        id: optionalText(party.id, `${role}.id`),
-        name: inputText(party.name, `${role}.name`),
-        address: invoiceAddress(party.address, `${role}.address`),
-        vatId: optionalText(party.vatId, `${role}.vatId`),
+    const id = optionalText(party.id, `${role}.id`, report)
+    const name = inputText(party.name, `${role}.name`, report)
+    const address = invoiceAddress(party.address, `${role}.address`, report)
+    const others = {
+        vatId: optionalText(party.vatId, `${role}.vatId`, report),
         taxRegistrationId,
         legalRegistrationId: optionalText(
             party.legalRegistrationId,
             `${role}.legalRegistrationId`,
+            report,
         ),
-        electronicAddress:
-            party.electronicAddress === undefined
-                ? undefined
-                : electronicAddress(
-                      party.electronicAddress,
-                      `${role}.electronicAddress`,
-                  ),
-        contact:
-            party.contact === undefined
-                ? undefined
-                : invoiceContact(party.contact, `${role}.contact`),
-    })
+        electronicAddress: electronicAddress(
+            party.electronicAddress,
+            `${role}.electronicAddress`,
+            report,
+        ),
+        contact: invoiceContact(party.contact, `${role}.contact`, report),
+    }
+    return address && Object.freeze({ id, name, address, ...others })
 }
 
 export function invoicePayment(
-    value: InvoicePaymentInput,
-): NonNullable<Invoice['payment']> {
-    const payment = inputObject(value, 'payment')
-    const meansCode = payment.meansCode
-    if (meansCode !== undefined && meansCode !== '30' && meansCode !== '58') {
-        throw invoiceError(
-            'INVOICE_INPUT',
+    value: InvoicePaymentInput | undefined,
+    report: ReportMistake,
+): Invoice['payment'] {
+    if (value === undefined) return undefined
+    const payment = inputObject(value, 'payment', report)
+    if (payment === undefined) return undefined
+    const { meansCode = '58' } = payment
+    if (meansCode !== '30' && meansCode !== '58') {
+        report(
             'payment.meansCode',
-            'Expected credit transfer code 30 or 58',
+            expected('credit transfer code "30" or "58"', meansCode),
         )
     }
+    const iban = inputText(payment.iban, 'payment.iban', report).replace(
+        /\s/gu,
+        '',
+    )
+    if (iban !== '') checkIban(iban, 'payment.iban', report)
     return Object.freeze({
-        meansCode: meansCode ?? '58',
-        iban: inputText(payment.iban, 'payment.iban').replace(/\s/gu, ''),
-        accountName: optionalText(payment.accountName, 'payment.accountName'),
-        bic: optionalText(payment.bic, 'payment.bic'),
-        reference: optionalText(payment.reference, 'payment.reference'),
+        meansCode,
+        iban,
+        accountName: optionalText(
+            payment.accountName,
+            'payment.accountName',
+            report,
+        ),
+        bic: optionalText(payment.bic, 'payment.bic', report),
+        reference: optionalText(payment.reference, 'payment.reference', report),
     })
 }

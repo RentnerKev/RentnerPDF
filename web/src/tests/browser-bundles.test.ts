@@ -61,8 +61,10 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // `Header` and `Footer` inside a `Page` (#497), which the evaluation of JSX
 // gives to the page: +1,488 B for openPdf, 53,808 bytes, and +1,522 B for
 // PdfViewer, 139,983 bytes. A plain label for `totals` and `runningTotals`
-// (#496): +197 B for both, 54,005 and 140,180 bytes.
-const viewerCoreBudget = 52 * 1024 + 768
+// (#496): +197 B for both, 54,005 and 140,180 bytes. An error takes further
+// mistakes of an invoice after its path (#505): +29 B for both, 54,034 and
+// 140,209 bytes.
+const viewerCoreBudget = 53 * 1024
 const viewerBudget = 137 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.

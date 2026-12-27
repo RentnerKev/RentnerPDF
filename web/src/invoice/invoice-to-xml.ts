@@ -1,5 +1,6 @@
 import { validatedInvoiceToCii } from './cii.ts'
 import { checkGeneratedXml } from './generated-xml-validation.ts'
+import { invoiceError } from './issues.ts'
 import type { GeneratedInvoiceXml } from './Types/generated-xml.types.ts'
 import type {
     Invoice,
@@ -7,7 +8,7 @@ import type {
     InvoiceXmlOptions,
 } from './Types/invoice.types.ts'
 import { invoiceToUbl } from './ubl.ts'
-import { assertValidInvoice, invoiceError } from './validation.ts'
+import { assertValidInvoice } from './validation.ts'
 
 /** The XML of `format` after the basic rules of the input. */
 function writtenXml(
