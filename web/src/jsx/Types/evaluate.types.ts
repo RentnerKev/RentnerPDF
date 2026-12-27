@@ -1,3 +1,4 @@
+import type { PageVariantName } from '../../components/Types/props.types.ts'
 import type { SourceLocator } from '../../engine/Types/errors.types.ts'
 import type { TextPart } from '../../ir/ir.generated.ts'
 import type {
@@ -36,6 +37,7 @@ export type Item =
           readonly value: { t: 'cell' } & CellNodeInput
           readonly element: PdfElement
       }
+    | RegionItem
     | {
           readonly kind: 'text-part'
           readonly value: Exclude<TextPart, string>
@@ -43,14 +45,26 @@ export type Item =
       }
     | { readonly kind: 'text'; readonly value: string }
 
-/** The evaluated header and footer props of a `Page`, before it is built. */
+/** A `Header` or `Footer`, which its `Page` takes like the prop. */
+export interface RegionItem {
+    readonly kind: 'region'
+    readonly value: {
+        readonly region: 'header' | 'footer'
+        readonly on: PageVariantName | undefined
+        /** Without children it has no node: the pages have no header. */
+        readonly node: NodeInput | undefined
+    }
+    readonly element: PdfElement
+}
+
+/** The evaluated headers and footers of a `Page`, before it is built. */
 export interface RegionItems {
     readonly header?: Item[]
     readonly footer?: Item[]
     /** Per variant: evaluated items, or `null` for a removed header or footer. */
     readonly variants: Partial<
         Record<
-            'first' | 'odd' | 'even' | 'last',
+            PageVariantName,
             {
                 readonly header?: Item[] | null
                 readonly footer?: Item[] | null

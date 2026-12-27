@@ -285,8 +285,9 @@ export interface PageVariantProps<TNode> {
 }
 
 /**
- * Headers, footers and their variants. A header sits at the top and a
- * footer at the bottom of every page's content box (inside the page
+ * Headers, footers and their variants as props; the components `Header`
+ * and `Footer` inside the `Page` do the same. A header sits at the top and
+ * a footer at the bottom of every page's content box (inside the page
  * padding); the content takes the space between them. A page takes each of
  * header, footer and letterhead from `last`, `first`, `odd`/`even`, then
  * the template itself, whichever sets it first.
@@ -726,13 +727,39 @@ export interface DocumentProps<TNode> extends DocumentAttributes {
 
 export interface PageProps<TNode>
     extends PageAttributes, PageRegionProps<TNode> {
-    /** Content elements such as `View`, `Text`, `Table`, `Link`, `Anchor` and `TocEntry`. */
+    /**
+     * Content elements such as `View`, `Text`, `Table`, `Link`, `Anchor` and
+     * `TocEntry`, and the page's `Header` and `Footer`.
+     */
     readonly children?: TNode
 }
 
 export interface ViewProps<TNode> extends ViewAttributes {
     /** Content elements such as `View`, `Text`, `Table`, `Link`, `Anchor` and `TocEntry`. */
     readonly children?: TNode
+}
+
+/** The pages a `Header` or `Footer` with `on` is for. */
+export type PageVariantName = 'first' | 'odd' | 'even' | 'last'
+
+export interface HeaderProps<TNode> extends ViewProps<TNode> {
+    /**
+     * Only for these pages: the first page of its `Page`, odd or even pages
+     * of the document, or the last page (where the content ends). Every
+     * page takes the header for `last`, `first`, `odd`/`even`, then the one
+     * without `on`. Without children, these pages have no header.
+     */
+    readonly on?: PageVariantName
+}
+
+export interface FooterProps<TNode> extends ViewProps<TNode> {
+    /**
+     * Only for these pages: the first page of its `Page`, odd or even pages
+     * of the document, or the last page (where the content ends). Every
+     * page takes the footer for `last`, `first`, `odd`/`even`, then the one
+     * without `on`. Without children, these pages have no footer.
+     */
+    readonly on?: PageVariantName
 }
 
 export interface TableProps<TNode> extends TableAttributes {

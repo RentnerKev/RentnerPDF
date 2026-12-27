@@ -189,6 +189,7 @@ import { createContext, use, useContext } from 'react'
 import { createEngine, type TableColumn } from '@rentnerkev/pdf'
 import {
     Document,
+    Footer,
     Page,
     PageNumber,
     renderToPdf,
@@ -227,15 +228,7 @@ function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
     const accent = useContext(Accent)
     return (
         <Document title={`Invoice ${data.number}`} lang="en">
-            <Page
-                size="A4"
-                className="p-page text-sm"
-                footer={
-                    <Text className="text-right text-xs">
-                        Page <PageNumber /> of <TotalPages />
-                    </Text>
-                }
-            >
+            <Page size="A4" className="p-page text-sm">
                 <Text role="h1" className={`mb-6 text-2xl ${accent}`}>
                     Invoice {data.number}
                 </Text>
@@ -246,6 +239,11 @@ function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
                     headerClassName="border-b font-bold"
                     totals={{ label: 'Total', className: 'font-bold' }}
                 />
+                <Footer className="mt-[6mm] text-right text-xs">
+                    <Text>
+                        Page <PageNumber /> of <TotalPages />
+                    </Text>
+                </Footer>
             </Page>
         </Document>
     )
@@ -625,12 +623,13 @@ let closedCode = ''
 
 ## Components
 
-The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `View`, `Text`, `Image`, `Svg`, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
+The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `Header`, `Footer`, `View`, `Text`, `Image`, `Svg`, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
 
 | Component                            | Props (besides `className`, `style`)                                                                                                                                                             | Children                                                 |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
 | `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                                                               | `Page`s                                                  |
 | `Page`                               | `size` (`'A3'`, `'A4'`, `'A5'`, `'Letter'`, `'Legal'`, `{ width, height }` in pt), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                  |
+| `Header`, `Footer`                   | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                                                               | content                                                  |
 | `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                                                                         | content                                                  |
 | `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                                                                      | strings, numbers, inline `Text` and `Link`, placeholders |
 | `Image`                              | `src` (bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                                                         | –                                                        |
@@ -692,7 +691,7 @@ const pages = (
 )
 ```
 
-A `Page` is a template: its content flows onto as many pages as it needs. Page padding is the margin; `header` and `footer` sit inside it ([templates](#page-templates-and-placeholders)).
+A `Page` is a template: its content flows onto as many pages as it needs. Page padding is the margin; its `<Header>` and `<Footer>` sit inside it ([templates](#page-templates-and-placeholders)).
 
 ### View and Text
 
@@ -1062,7 +1061,7 @@ const stamped = (
 - A box that continues on the next page is transformed on every page around the origin of its part there. `break-inside-avoid` keeps it on one page.
 - Links, anchors, bookmarks and the elements of the [live preview](#live-preview) follow the box. The clickable area of a link in a PDF is the upright rectangle around the turned box. Text stays selectable and searchable, and tags keep the order of your elements.
 - An `absolute` box inside of a transformed one is placed in that box, as if it was `relative`.
-- For a stamp on every page, put it into an `absolute` box in the `header`. It takes up no space there.
+- For a stamp on every page, put it into an `absolute` box in the `<Header>`. It takes up no space there.
 - `scale-0` hides a box and its links, but its text stays in the document, as with `opacity-0`.
 - Unlike in browsers, a transform does not bring a box to the front: boxes are painted in the order of your elements.
 - Form fields are not part of a box, so they do not turn. Transforms on `Page` and on inline text have no effect. 3D transforms and functions in `transform-[…]` are not supported.
@@ -1319,7 +1318,15 @@ const statement = (
 <!-- snippet: web/src/tests/docs/usage/templates.tsx#templates -->
 
 ```tsx
-import { Marker, Page, PageNumber, Text, TotalPages } from '@rentnerkev/pdf'
+import {
+    Footer,
+    Header,
+    Marker,
+    Page,
+    PageNumber,
+    Text,
+    TotalPages,
+} from '@rentnerkev/pdf'
 
 const stationery = await readFile('letterhead.pdf')
 
@@ -1328,36 +1335,55 @@ const report = (
         size="A4"
         className="px-[20mm] pt-[45mm] pb-[15mm]"
         letterhead={{ src: stationery }}
-        header={
-            <Text className="border-b pb-1 text-xs text-gray-500">
+        last={{ letterhead: null }}
+    >
+        <Header on="first" />
+        <Header className="mb-[8mm] border-b pb-1 text-xs text-gray-500">
+            <Text>
                 <Marker name="chapter" />
             </Text>
-        }
-        footer={
-            <Text className="text-right text-xs">
+        </Header>
+
+        {chapters}
+
+        <Footer className="mt-[6mm] text-right text-xs">
+            <Text>
                 Page <PageNumber /> of <TotalPages />
             </Text>
-        }
+        </Footer>
+        <Footer on="even" className="mt-[6mm] text-xs">
+            <Text>
+                Page <PageNumber />
+            </Text>
+        </Footer>
+    </Page>
+)
+```
+
+- `<Header>` and `<Footer>` repeat on every page the template creates, inside the page padding; the content takes the space between them. They take the props of `<View>`, so `mb-*` on the header and `mt-*` on the footer are the distance to the content.
+- They belong directly inside `<Page>`, also in a fragment or as the root of your own component such as `<ReportHeader />`. Their place among the other children does not matter.
+- `on="first"`, `"last"`, `"odd"` or `"even"` limits a header or footer to those pages. Without children, for example `<Header on="first" />`, these pages have none. A page takes its header and its footer from `last`, `first`, `odd`/`even`, then the one without `on`.
+- The `Page` props `first`, `odd`, `even` and `last` change the `letterhead` on those pages in the same order; `null` removes it.
+- `<PageNumber />`, `<TotalPages />` and `<Marker name />` go inside `Text` (or a `Cell`) and become real text after pagination. `marker="chapter"` on a `Text` sets the running marker (like CSS `string-set`), and so does `marker={{ name, value }}` on a `View`, `Image`, `Svg` or `Table` where the box starts; `<Marker select="first" | "last" | "start" | "first-except" />` shows it.
+- `mirrorMargins` mirrors the margins for double-sided printing: on even pages the left and right page padding swap places, so the wider inner (binding) margin is on the right. Headers, footers and content keep their width and move with it.
+- `letterhead={{ src: pdfBytes, page: 0 }}` draws a page of an existing PDF behind the content: company stationery without re-creating it. With a `standard`, the native engine draws the page again instead of embedding it, and the WebAssembly engine refuses it ([PDF/A](#pdfa-and-attachments)).
+
+The same as props of `<Page>`: `header`, `footer` and, for some pages, `first={{ header, footer }}` and so on, where `null` removes one. Write each header and footer once, as a component or as a prop. The [factories](#factories) use these options.
+
+<!-- snippet: web/src/tests/docs/usage/templates.tsx#region-props -->
+
+```tsx
+const letter = (
+    <Page
+        size="A4"
+        className="p-page"
+        header={<Text className="mb-[8mm]">Example Ltd</Text>}
         first={{ header: null }}
-        even={{
-            footer: (
-                <Text className="text-xs">
-                    Page <PageNumber />
-                </Text>
-            ),
-        }}
-        last={{ letterhead: null }}
     >
         {chapters}
     </Page>
 )
 ```
-
-- `header` and `footer` repeat on every page the template creates, inside the page padding; the content takes the space between them.
-- `first`, `odd`, `even` and `last` override `header`, `footer` or `letterhead` on those pages; `null` removes them. A page takes each from `last`, `first`, `odd`/`even`, then the template.
-- `<PageNumber />`, `<TotalPages />` and `<Marker name />` go inside `Text` (or a `Cell`) and become real text after pagination. `marker="chapter"` on a `Text` sets the running marker (like CSS `string-set`), and so does `marker={{ name, value }}` on a `View`, `Image`, `Svg` or `Table` where the box starts; `<Marker select="first" | "last" | "start" | "first-except" />` shows it.
-- `mirrorMargins` mirrors the margins for double-sided printing: on even pages the left and right page padding swap places, so the wider inner (binding) margin is on the right. Headers, footers and content keep their width and move with it.
-- `letterhead={{ src: pdfBytes, page: 0 }}` draws a page of an existing PDF behind the content: company stationery without re-creating it. With a `standard`, the native engine draws the page again instead of embedding it, and the WebAssembly engine refuses it ([PDF/A](#pdfa-and-attachments)).
 
 Every `Page` is a section. `numbering` restarts or restyles the page numbers (also as PDF page labels); `<TotalPages scope="section" />` counts the section's pages:
 
@@ -1369,27 +1395,23 @@ const preface = (
         size="A4"
         className="p-page"
         numbering={{ start: 1, format: 'lower-roman' }}
-        footer={
-            <Text className="text-center text-xs">
-                <PageNumber />
-            </Text>
-        }
     >
         <Text>Preface</Text>
+        <Footer className="text-center text-xs">
+            <Text>
+                <PageNumber />
+            </Text>
+        </Footer>
     </Page>
 )
 const body = (
-    <Page
-        size="A4"
-        className="p-page"
-        numbering={{ start: 1 }}
-        footer={
-            <Text className="text-center text-xs">
+    <Page size="A4" className="p-page" numbering={{ start: 1 }}>
+        {chapters}
+        <Footer className="text-center text-xs">
+            <Text>
                 <PageNumber /> / <TotalPages scope="section" />
             </Text>
-        }
-    >
-        {chapters}
+        </Footer>
     </Page>
 )
 ```
@@ -2039,6 +2061,7 @@ Errors have the codes of `exportPages()`. `error.path` names the file, such as `
 import {
     Cell,
     Document,
+    Footer,
     Image,
     Page,
     PageNumber,
@@ -2051,14 +2074,7 @@ import {
 
 const report = (
     <Document title="Annual report" lang="en" standard="pdf-ua-1">
-        <Page
-            className="p-page"
-            footer={
-                <Text className="text-xs">
-                    Page <PageNumber />
-                </Text>
-            }
-        >
+        <Page className="p-page">
             <Text role="h1">Annual report</Text>
             <Text>Revenue grew in every region.</Text>
             <Svg src={chart} alt="Bar chart: revenue rose each quarter" />
@@ -2080,6 +2096,11 @@ const report = (
                 </Row>
             </Table>
             <Text lang="de">Vielen Dank.</Text>
+            <Footer className="text-xs">
+                <Text>
+                    Page <PageNumber />
+                </Text>
+            </Footer>
         </Page>
     </Document>
 )

@@ -167,6 +167,18 @@ pub(super) fn slot_name(slot: RegionSlot) -> impl fmt::Display {
     })
 }
 
+/// The component that writes the slot, for messages: `<Header on="first">`.
+pub(super) fn slot_component(slot: RegionSlot) -> impl fmt::Display {
+    let component = match slot.kind {
+        RegionKind::Header => "Header",
+        RegionKind::Footer => "Footer",
+    };
+    fmt::from_fn(move |f| match slot.variant {
+        Some(variant) => write!(f, "<{component} on=\"{}\">", variant.name()),
+        None => write!(f, "<{component}>"),
+    })
+}
+
 /// A debug id from React's development build (`debug="17"`).
 pub(super) type Debug<'a> = Option<&'a str>;
 

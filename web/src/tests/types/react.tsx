@@ -42,6 +42,14 @@ export const documentProps: ReactProps<
     own.DocumentProps<ReactNode>
 > = true
 export const pageProps: ReactProps<'Page', own.PageProps<ReactNode>> = true
+export const headerProps: ReactProps<
+    'Header',
+    own.HeaderProps<ReactNode>
+> = true
+export const footerProps: ReactProps<
+    'Footer',
+    own.FooterProps<ReactNode>
+> = true
 export const viewProps: ReactProps<'View', own.ViewProps<ReactNode>> = true
 export const textProps: ReactProps<'Text', own.TextProps<ReactNode>> = true
 export const imageProps: ReactProps<'Image', own.ImageProps> = true
@@ -60,6 +68,8 @@ export const markerProps: ReactProps<'Marker', own.MarkerProps> = true
 
 export const sharedDocument: SharedProps<'Document'> = true
 export const sharedPage: SharedProps<'Page'> = true
+export const sharedHeader: SharedProps<'Header'> = true
+export const sharedFooter: SharedProps<'Footer'> = true
 export const sharedView: SharedProps<'View'> = true
 export const sharedText: SharedProps<'Text'> = true
 export const sharedImage: SharedProps<'Image'> = true
@@ -100,6 +110,8 @@ type OwnComponentName =
     | 'Anchor'
     | 'Cell'
     | 'Document'
+    | 'Footer'
+    | 'Header'
     | 'Image'
     | 'Keep'
     | 'Link'

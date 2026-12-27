@@ -15,6 +15,7 @@ import { createContext, use, useContext } from 'react'
 import { createEngine, type TableColumn } from '@rentnerkev/pdf'
 import {
     Document,
+    Footer,
     Page,
     PageNumber,
     renderToPdf,
@@ -53,15 +54,7 @@ function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
     const accent = useContext(Accent)
     return (
         <Document title={`Invoice ${data.number}`} lang="en">
-            <Page
-                size="A4"
-                className="p-page text-sm"
-                footer={
-                    <Text className="text-right text-xs">
-                        Page <PageNumber /> of <TotalPages />
-                    </Text>
-                }
-            >
+            <Page size="A4" className="p-page text-sm">
                 <Text role="h1" className={`mb-6 text-2xl ${accent}`}>
                     Invoice {data.number}
                 </Text>
@@ -72,6 +65,11 @@ function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
                     headerClassName="border-b font-bold"
                     totals={{ label: 'Total', className: 'font-bold' }}
                 />
+                <Footer className="mt-[6mm] text-right text-xs">
+                    <Text>
+                        Page <PageNumber /> of <TotalPages />
+                    </Text>
+                </Footer>
             </Page>
         </Document>
     )

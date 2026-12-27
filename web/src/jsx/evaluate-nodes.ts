@@ -1,14 +1,17 @@
 // Builds the IR node of a built-in component from its evaluated children.
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
+import { hasNoChildren, regionVariant } from '../components/page-regions.ts'
 import type { HostName } from '../components/Types/host.types.ts'
 import type {
     AnchorAttributes,
     DataTableAttributes,
+    HeaderProps,
     ImageAttributes,
     LinkAttributes,
     MarkerProps,
     PageAttributes,
     PageReferenceProps,
+    PageVariantName,
     PageVariantProps,
     SvgAttributes,
     TableAttributes,
@@ -53,6 +56,7 @@ import type {
     CustomCellItems,
     Evaluation,
     Item,
+    RegionItem,
     RegionItems,
 } from './Types/evaluate.types.ts'
 
@@ -138,6 +142,40 @@ function regionNode(
     return view({}, nodes)
 }
 
+/** How a `Header` or `Footer` is written, for messages: `<Header on="first">`. */
+function regionTag({ region, on }: RegionItem['value']): string {
+    const name = region === 'header' ? 'Header' : 'Footer'
+    return on === undefined ? `<${name}>` : `<${name} on="${on}">`
+}
+
+/** The page's header and footer props with its `Header`s and `Footer`s. */
+function withRegions(
+    props: RegionItems | undefined,
+    children: readonly RegionItem[],
+    parent: PdfElement,
+): RegionItems | undefined {
+    if (props === undefined || children.length === 0) return props
+    type Regions = { header?: Item[] | null; footer?: Item[] | null }
+    const { variants: given, ...template } = props
+    const variants: Partial<Record<PageVariantName, Regions>> = { ...given }
+    for (const { value, element } of children) {
+        const { region, on, node } = value
+        const target: Regions =
+            on === undefined ? template : { ...variants[on] }
+        if (target[region] !== undefined) {
+            const prop = on === undefined ? region : `${on}.${region}`
+            throw invalid(
+                `<Page> has two ${region}s for the same pages. Keep one ${regionTag(value)}, and leave out the prop \`${prop}\` of <Page>.`,
+                sourceOf(element) ?? sourceOf(parent),
+            )
+        }
+        target[region] =
+            node === undefined ? [] : [{ kind: 'node', value: node, element }]
+        if (on !== undefined) variants[on] = target
+    }
+    return { ...template, variants }
+}
+
 /** The page's header, footer and variants from their evaluated items. */
 function pageRegions(
     props: PageAttributes,
@@ -160,9 +198,8 @@ function pageRegions(
             attributes[key] = undefined
             continue
         }
-        const source = (props as Record<string, unknown>)[
-            key
-        ] as PageVariantProps<unknown>
+        const source = (props as Record<string, unknown>)[key] as
+            PageVariantProps<unknown> | undefined
         const variant: {
             header?: NodeInput | null
             footer?: NodeInput | null
@@ -175,7 +212,7 @@ function pageRegions(
             variant[slot] =
                 items === null ? null : (regionNode(items, parent) ?? null)
         }
-        if (source.letterhead !== undefined) {
+        if (source?.letterhead !== undefined) {
             variant.letterhead = source.letterhead
         }
         attributes[key] = variant
@@ -217,13 +254,40 @@ export function build(
             kind = 'document'
             value = document(props, collectChildren('page', items, element))
             break
-        case 'Page':
+        case 'Page': {
             kind = 'page'
+            const placed = items.filter((item) => item.kind === 'region')
             value = page(
-                pageRegions(props, regions, element),
-                collectChildren('node', items, element),
+                pageRegions(
+                    props,
+                    withRegions(regions, placed, element),
+                    element,
+                ),
+                collectChildren(
+                    'node',
+                    placed.length === 0
+                        ? items
+                        : items.filter((item) => item.kind !== 'region'),
+                    element,
+                ),
             )
             break
+        }
+        case 'Header':
+        case 'Footer': {
+            kind = 'region'
+            const { on, children } = props as HeaderProps<unknown>
+            const node = hasNoChildren(children)
+                ? undefined
+                : view(props, collectChildren('node', items, element))
+            value = {
+                region: name === 'Header' ? 'header' : 'footer',
+                on: regionVariant(name, on, sourceOf(element)),
+                node,
+            }
+            if (node !== undefined) recordSource(element, node, evaluation)
+            break
+        }
         case 'View':
             value = view(props, collectChildren('node', items, element))
             break
@@ -324,6 +388,12 @@ function misplaced(item: Item, parent: PdfElement): RentnerPdfError {
                     : `${describeItem(item)} must be inside a <Page>; found it directly inside <Document>`,
                 source,
             )
+        case 'region':
+            // A page takes its own: this one is in a prop such as `header`.
+            return invalid(
+                `${regionTag(item.value)} belongs directly inside <Page>; found it inside ${parentName === 'Page' ? 'a <Page> header or footer' : `<${parentName}>`}. Make it a child of <Page>; a fragment or a component of your own around it is fine.`,
+                source,
+            )
         case 'row':
             return invalid(
                 `<Row> must be a direct child of <Table>; found it inside <${parentName}>`,
@@ -403,6 +473,8 @@ function textOf(items: readonly Item[], parent: PdfElement): TextInput {
     for (const item of items) {
         if (item.kind === 'text' || item.kind === 'text-part') {
             parts.push(item.value)
+        } else if (item.kind === 'region') {
+            throw misplaced(item, parent)
         } else {
             throw invalid(
                 `<${componentName(parent.type)}> accepts strings, numbers, placeholders and inline <Text> or <Link> elements. Found ${describeItem(item)}.`,

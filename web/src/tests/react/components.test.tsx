@@ -10,6 +10,8 @@ import {
     Anchor,
     Cell,
     Document,
+    Footer,
+    Header,
     Image,
     Keep,
     Link,
@@ -55,6 +57,14 @@ function InlineLink() {
                 Bedingungen
             </Text>
         </Link>
+    )
+}
+
+function ReportHeader() {
+    return (
+        <Header className="border-b" data-part="header">
+            <Text>Report</Text>
+        </Header>
     )
 }
 
@@ -267,6 +277,28 @@ describe('React components', () => {
                 '<rpdf-slot name="first.header"></rpdf-slot>',
                 '<rpdf-slot name="last.footer"><rpdf-text>Thanks</rpdf-text></rpdf-slot>',
                 '<rpdf-text>Body</rpdf-text></rpdf-page></rpdf-document>',
+            ].join(''),
+        )
+    })
+
+    test('Header and Footer render as slots with a view', async () => {
+        expect(
+            await pageMarkup(
+                <>
+                    <ReportHeader />
+                    <Text>Body</Text>
+                    <Header on="first" className="border-b" />
+                    <Footer on="last" marker={{ name: 'end', value: 'yes' }}>
+                        <Text>Thanks</Text>
+                    </Footer>
+                </>,
+            ),
+        ).toBe(
+            [
+                '<rpdf-slot name="header"><rpdf-view class="border-b" dataset="{&quot;part&quot;:&quot;header&quot;}"><rpdf-text>Report</rpdf-text></rpdf-view></rpdf-slot>',
+                '<rpdf-text>Body</rpdf-text>',
+                '<rpdf-slot name="first.header"></rpdf-slot>',
+                '<rpdf-slot name="last.footer"><rpdf-view markers="[{&quot;name&quot;:&quot;end&quot;,&quot;value&quot;:&quot;yes&quot;}]"><rpdf-text>Thanks</rpdf-text></rpdf-view></rpdf-slot>',
             ].join(''),
         )
     })

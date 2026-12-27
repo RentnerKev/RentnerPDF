@@ -29,7 +29,7 @@ React projects keep React: import the components from `@rentnerkev/pdf/react` an
 | `Link` (`src`/`href`, `#id`)                                                                         | `Link` accepts `src` or `href` and wraps boxes or flows inline. Use `id` or `Anchor` as targets.   |
 | `bookmark` prop                                                                                      | `Text role="h1"` … `"h6"` are bookmarks automatically; `bookmark` adds, renames or removes         |
 | Tables built from `View` rows                                                                        | `Table`/`Row`/`Cell` or `<Table data columns>` with repeated headers and running totals            |
-| `Page layout` (experimental page chrome)                                                             | `Page header`/`footer` and `first`/`odd`/`even`/`last`                                             |
+| `Page layout` (experimental page chrome)                                                             | `Header`/`Footer`, also with `on="first"`, `"odd"`, `"even"` or `"last"`                           |
 
 ## Styles
 
@@ -133,19 +133,19 @@ const engine = await createEngine({
 <!-- snippet: web/src/tests/docs/migration/mapping.tsx#page-numbers -->
 
 ```tsx
-import { Page, PageNumber, TotalPages } from '@rentnerkev/pdf/react'
+import {
+    Footer,
+    Header,
+    Page,
+    PageNumber,
+    TotalPages,
+} from '@rentnerkev/pdf/react'
 
 const page = (
-    <Page
-        size="A4"
-        className="px-[57pt] pt-[42pt] pb-[28pt] text-[9pt]"
-        header={<Text className="text-right text-[7pt]">Muster GmbH</Text>}
-        footer={
-            <Text className="text-center text-[7pt]">
-                Page <PageNumber /> of <TotalPages />
-            </Text>
-        }
-    >
+    <Page size="A4" className="px-[57pt] pt-[42pt] pb-[28pt] text-[9pt]">
+        <Header className="text-right text-[7pt]">
+            <Text>Muster GmbH</Text>
+        </Header>
         {header}
         <Row zebra={false}>
             <Text>First row</Text>
@@ -153,12 +153,17 @@ const page = (
         <Row zebra>
             <Text>Second row</Text>
         </Row>
+        <Footer className="text-center text-[7pt]">
+            <Text>
+                Page <PageNumber /> of <TotalPages />
+            </Text>
+        </Footer>
     </Page>
 )
 ```
 
-- `header` and `footer` take space from the content box, so no `position: absolute` and no extra page padding is needed.
-- `first`, `odd`, `even` and `last` replace conditional `render` functions (`first={{ header: null }}`); `numbering` restarts or restyles numbers; `<TotalPages scope="section" />` counts a section; `<Marker>` shows running values such as the current chapter.
+- `<Header>` and `<Footer>` take space from the content box, so no `position: absolute` and no extra page padding is needed.
+- `on="first"`, `"odd"`, `"even"` and `"last"` replace conditional `render` functions (`<Header on="first" />` for no header on the first page); `numbering` restarts or restyles numbers; `<TotalPages scope="section" />` counts a section; `<Marker>` shows running values such as the current chapter.
 - `subPageNumber`/`subPageTotalPages` count the pages of one `Page` element: give it `numbering={{ start: 1 }}` and use `<PageNumber />` and `<TotalPages scope="section" />`.
 
 ## Page breaks
@@ -525,6 +530,7 @@ import { createEngine, type TableColumn } from '@rentnerkev/pdf'
 import {
     Cell,
     Document,
+    Footer,
     Image,
     Page,
     PageNumber,
@@ -580,14 +586,6 @@ function InvoiceDocument({ invoice }: { invoice: Invoice }) {
             <Page
                 size="A4"
                 className="px-[57pt] pt-[42pt] pb-[28pt] text-[9pt] leading-[normal]"
-                footer={
-                    <View className="flex justify-between text-[7pt] text-gray-500">
-                        <Text>{invoice.bank}</Text>
-                        <Text>
-                            Page <PageNumber /> of <TotalPages />
-                        </Text>
-                    </View>
-                }
             >
                 <View className="mb-[28pt] flex justify-between">
                     <Image src={logo} alt="Logo" className="w-[120pt]" />
@@ -647,6 +645,12 @@ function InvoiceDocument({ invoice }: { invoice: Invoice }) {
                         <Cell value={net + vat} />
                     </Row>
                 </Table>
+                <Footer className="flex justify-between text-[7pt] text-gray-500">
+                    <Text>{invoice.bank}</Text>
+                    <Text>
+                        Page <PageNumber /> of <TotalPages />
+                    </Text>
+                </Footer>
             </Page>
         </Document>
     )
@@ -662,7 +666,7 @@ What changed:
 - `StyleSheet` → classes; the style object and the `Cells` helper disappear.
 - The item table is a data table: rows stay data, cents stay integers and the column `format` writes them; zebra rows are `rowClassName="even:bg-gray-100"`, the header row repeats on further pages.
 - The totals are a two-column element table whose `value` cells use the same format.
-- The footer is `Page footer` with `PageNumber`/`TotalPages` instead of an absolutely positioned `fixed` view with a `render` function.
+- The footer is a `Footer` with `PageNumber`/`TotalPages` instead of an absolutely positioned `fixed` view with a `render` function.
 - Fonts and the logo are bytes, read once; the engine is created once and reused.
 
 S14 in [`benchmarks/`](../benchmarks/README.md) measures this invoice through RentnerPDF's authoring paths (the React path adds the cost of React's server rendering to the engine's); S1–S5 compare RentnerPDF with React-PDF and pdfmake. The [benchmark report](benchmarks.md) has the numbers.
