@@ -1,6 +1,7 @@
 // Builds the IR node of a built-in component from its evaluated children.
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { hasNoChildren, regionVariant } from '../components/page-regions.ts'
+import { markUnknown } from '../components/unknown-properties.ts'
 import type { HostName } from '../components/Types/host.types.ts'
 import type {
     AnchorAttributes,
@@ -22,6 +23,7 @@ import type {
 import type { RentnerPdfError } from '../engine/errors.ts'
 import {
     anchor,
+    box,
     cell,
     document,
     image,
@@ -233,6 +235,7 @@ export function buildInline(
         ...inlineTextFields(props, name, sourceOf(element)),
     }
     if (name === 'Link') value.href = linkDestination(props as LinkAttributes)
+    markUnknown(name, props, value)
     recordSource(element, value, evaluation)
     return { kind: 'text-part', value, element }
 }
@@ -279,7 +282,11 @@ export function build(
             const { on, children } = props as HeaderProps<unknown>
             const node = hasNoChildren(children)
                 ? undefined
-                : view(props, collectChildren('node', items, element))
+                : markUnknown(
+                      name,
+                      props,
+                      box(props, collectChildren('node', items, element)),
+                  )
             value = {
                 region: name === 'Header' ? 'header' : 'footer',
                 on: regionVariant(name, on, sourceOf(element)),
@@ -314,7 +321,7 @@ export function build(
             break
         case 'PageBreak':
             noChildren(items, element)
-            value = pageBreak()
+            value = markUnknown(name, props, pageBreak())
             break
         case 'Keep':
             value = keep(props, collectChildren('node', items, element))

@@ -1,5 +1,12 @@
-import { createElement, useContext, type ReactElement } from 'react'
+import {
+    cloneElement,
+    createElement,
+    useContext,
+    type ReactElement,
+} from 'react'
 import { markReactComponent } from '../components/react-component.ts'
+import type { ComponentName } from '../components/Types/unknown-properties.types.ts'
+import { forwardUnknown } from '../components/unknown-properties.ts'
 import { requireInvoice } from '../invoice/document.ts'
 import {
     amountText,
@@ -24,15 +31,20 @@ import type {
 import { Table, Text, View } from './components.ts'
 import { InvoiceContext } from './invoice-context.ts'
 
-function invoiceComponent<Props>(
-    name: string,
+function invoiceComponent<Props extends object>(
+    name: ComponentName,
     render: (
         presentation: InvoicePresentation,
         props: Props,
     ) => ReactElement | null,
 ): (props: Props) => ReactElement | null {
     function Component(props: Props): ReactElement | null {
-        return render(requireInvoice(useContext(InvoiceContext), name), props)
+        const element = render(
+            requireInvoice(useContext(InvoiceContext), name),
+            props,
+        )
+        const unknown = forwardUnknown(name, props)
+        return element && unknown ? cloneElement(element, unknown) : element
     }
     return markReactComponent(Component, name)
 }

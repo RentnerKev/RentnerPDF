@@ -3,6 +3,7 @@
 import { datasetOf } from '../components/dataset.ts'
 import { linkDestination } from '../components/inline-text.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
+import { markUnknown } from '../components/unknown-properties.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import type {
     AnchorAttributes,
@@ -292,7 +293,7 @@ export function document(
         }))
     }
     if (tagged !== undefined) result.tagged = tagged
-    return result
+    return markUnknown('Document', attributes, result)
 }
 
 /** An attachment with its date as ISO 8601. */
@@ -338,7 +339,7 @@ export function page(
         if (variant !== undefined) result[key] = variantOf(variant)
     }
     if (children.length > 0) result.children = [...children]
-    return result
+    return markUnknown('Page', attributes, result)
 }
 
 /** Copies shared styling, language, direction and accessibility fields onto an IR node. */
@@ -362,16 +363,24 @@ function copyAttrs(
     if (attributes.dir !== undefined) target.dir = attributes.dir
 }
 
-/** Builds a view node (a block, flex or grid box) with its children. */
-export function view(
-    attributes: ViewAttributes = {},
-    children: readonly NodeInput[] = [],
+/** The view node of every component that renders a box. */
+export function box(
+    attributes: ViewAttributes,
+    children: readonly NodeInput[],
 ): { t: 'view' } & ViewNodeInput {
     const result: { t: 'view' } & ViewNodeInput = { t: 'view' }
     copyAttrs(result, attributes)
     navigation(result, attributes)
     if (children.length > 0) result.children = [...children]
     return result
+}
+
+/** Builds a view node (a block, flex or grid box) with its children. */
+export function view(
+    attributes: ViewAttributes = {},
+    children: readonly NodeInput[] = [],
+): { t: 'view' } & ViewNodeInput {
+    return markUnknown('View', attributes, box(attributes, children))
 }
 
 /**
@@ -402,24 +411,30 @@ export function text(
     }
     copyAttrs(result, attributes)
     navigation(result, attributes)
-    return result
+    return markUnknown('Text', attributes, result)
 }
 
 /** The number of the page the text is on: `text(['Page ', pageNumber()])`. */
 export function pageNumber(attributes: PageNumberProps = {}): Placeholder {
-    return attributes.format === undefined
-        ? { t: 'pageNumber' }
-        : { t: 'pageNumber', format: attributes.format }
+    return markUnknown(
+        'PageNumber',
+        attributes,
+        attributes.format === undefined
+            ? { t: 'pageNumber' }
+            : { t: 'pageNumber', format: attributes.format },
+    )
 }
 
 /** The page number of a destination, for example `text(['See page ', pageReference({ target: 'terms' })])`. */
-export function pageReference({
-    target,
-    format,
-}: PageReferenceProps): Placeholder {
-    return format === undefined
-        ? { t: 'pageReference', target }
-        : { t: 'pageReference', target, format }
+export function pageReference(attributes: PageReferenceProps): Placeholder {
+    const { target, format } = attributes
+    return markUnknown(
+        'PageReference',
+        attributes,
+        format === undefined
+            ? { t: 'pageReference', target }
+            : { t: 'pageReference', target, format },
+    )
 }
 
 /** The number of pages of the document, or of the template (`scope: 'section'`). */
@@ -427,14 +442,19 @@ export function totalPages(attributes: TotalPagesProps = {}): Placeholder {
     const result: { t: 'totalPages' } & TotalPagesField = { t: 'totalPages' }
     if (attributes.scope !== undefined) result.scope = attributes.scope
     if (attributes.format !== undefined) result.format = attributes.format
-    return result
+    return markUnknown('TotalPages', attributes, result)
 }
 
 /** The value of running marker `name` on the page, for example the chapter. */
-export function marker({ name, select }: MarkerProps): Placeholder {
-    return select === undefined
-        ? { t: 'marker', name }
-        : { t: 'marker', name, select }
+export function marker(attributes: MarkerProps): Placeholder {
+    const { name, select } = attributes
+    return markUnknown(
+        'Marker',
+        attributes,
+        select === undefined
+            ? { t: 'marker', name }
+            : { t: 'marker', name, select },
+    )
 }
 
 function media<Kind extends 'image' | 'svg'>(
@@ -445,7 +465,7 @@ function media<Kind extends 'image' | 'svg'>(
     if (attributes.alt !== undefined) result.alt = attributes.alt
     copyAttrs(result, attributes)
     navigation(result, attributes)
-    return result
+    return markUnknown(t === 'image' ? 'Image' : 'Svg', attributes, result)
 }
 
 /**
@@ -477,7 +497,10 @@ export function link(
     attributes: LinkAttributes,
     children: readonly NodeInput[] = [],
 ): { t: 'view' } & ViewNodeInput {
-    return { ...view(attributes, children), href: linkDestination(attributes) }
+    return markUnknown('Link', attributes, {
+        ...box(attributes, children),
+        href: linkDestination(attributes),
+    })
 }
 
 /** A clickable contents row for a node with the given id. */
@@ -494,11 +517,11 @@ export function tocEntry(props: TocEntryProps) {
 }
 
 /** Builds an anchor: an empty view with `id`, the target of `#id` links. */
-export function anchor({
-    id,
-    bookmark,
-}: AnchorAttributes): { t: 'view' } & ViewNodeInput {
-    return bookmark === undefined ? view({ id }) : view({ id, bookmark })
+export function anchor(
+    attributes: AnchorAttributes,
+): { t: 'view' } & ViewNodeInput {
+    const { id, bookmark } = attributes
+    return markUnknown('Anchor', attributes, box({ id, bookmark }, []))
 }
 
 /**
@@ -515,13 +538,18 @@ export function pageBreak(): { t: 'view' } & ViewNodeInput {
  * first, so the group's own `className` can override them.
  */
 export function keep(
-    { withNext, className, ...attributes }: KeepAttributes = {},
+    attributes: KeepAttributes = {},
     children: readonly NodeInput[] = [],
 ): { t: 'view' } & ViewNodeInput {
+    const { withNext, className } = attributes
     const classes = ['break-inside-avoid']
     if (withNext === true) classes.push('break-after-avoid')
     if (className !== undefined && className !== '') classes.push(className)
-    return view({ ...attributes, className: classes.join(' ') }, children)
+    return markUnknown(
+        'Keep',
+        attributes,
+        box({ ...attributes, className: classes.join(' ') }, children),
+    )
 }
 
 /**
@@ -619,7 +647,7 @@ export function table(
     copyAttrs(result, attributes)
     navigation(result, attributes)
     if (rows.length > 0) result.children = [...rows]
-    return result
+    return markUnknown('Table', attributes, result)
 }
 
 /**
@@ -640,7 +668,7 @@ export function row(
     if (attributes.style !== undefined) result.style = attributes.style
     copyDataset(result, attributes)
     if (cells.length > 0) result.children = [...cells]
-    return result
+    return markUnknown('Row', attributes, result)
 }
 
 /**
@@ -671,5 +699,5 @@ export function cell(
     } else if (content.length > 0) {
         result.children = [...content]
     }
-    return result
+    return markUnknown('Cell', attributes, result)
 }

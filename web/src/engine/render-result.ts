@@ -28,6 +28,7 @@ const warningCodes: ReadonlySet<string> =
         'MISSING_ALT_TEXT',
         'MISSING_GLYPH',
         'UNREGISTERED_FONT',
+        'UNKNOWN_PROPERTY',
         'UNSUPPORTED_SVG_FEATURE',
     ])
 
@@ -114,19 +115,21 @@ function toImageDiagnostic(
 
 /**
  * Converts a binding's result; absent optional fields stay absent. `locate`
- * adds the JSX source of each warning's and diagnostic's node.
+ * adds the JSX source of each warning's and diagnostic's node. `found` are
+ * the warnings from before the engine.
  */
 export function toRenderResult(
     result: BackendRenderResult,
+    found: readonly RenderWarning[],
     locate?: SourceLocator,
 ): RenderResult {
     return {
         pdf: arrayBufferBytes(result.pdf),
         pageCount: result.pageCount,
-        warnings:
-            result.warnings.length === 0
-                ? (result.warnings as [])
-                : result.warnings.map((warning) => toWarning(warning, locate)),
+        warnings: [
+            ...found,
+            ...result.warnings.map((warning) => toWarning(warning, locate)),
+        ],
         diagnostics:
             result.diagnostics.length === 0
                 ? (result.diagnostics as [])

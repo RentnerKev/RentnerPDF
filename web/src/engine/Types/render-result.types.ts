@@ -1,7 +1,8 @@
 import type { SourceLocation } from '../../jsx/Types/element.types.ts'
 
 /**
- * Stable warning codes shared with the Rust engine (`rentnerpdf::WarningCode`).
+ * Stable warning codes, shared with the Rust engine (`rentnerpdf::WarningCode`)
+ * except for `UNKNOWN_PROPERTY`.
  * With `strict: true`, `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS`
  * become `UNSUPPORTED_CLASS` errors, and the tagged-PDF warnings
  * `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` become `INVALID_DOCUMENT` errors;
@@ -15,6 +16,8 @@ import type { SourceLocation } from '../../jsx/Types/element.types.ts'
  * `font-family` names no registered family, once per family; it uses the
  * default family and stays a warning. `UNSUPPORTED_SVG_FEATURE` reports a
  * skipped SVG feature and becomes an `UNSUPPORTED_IMAGE` error in strict mode.
+ * `UNKNOWN_PROPERTY` is a property that a component does not know, such as
+ * `language` instead of `lang`; it always stays a warning.
  * Strict-mode errors name the warning's code in `RentnerPdfError.warning`.
  */
 export type RentnerPdfWarningCode =
@@ -29,6 +32,7 @@ export type RentnerPdfWarningCode =
     | 'MISSING_GLYPH'
     | 'UNREGISTERED_FONT'
     | 'UNSUPPORTED_SVG_FEATURE'
+    | 'UNKNOWN_PROPERTY'
 
 /** A problem the engine worked around, for example an unknown class. */
 export interface RenderWarning {
@@ -43,7 +47,7 @@ export interface RenderWarning {
     readonly path?: string
     /** The class the warning is about, for example `pading-4`. */
     readonly className?: string
-    /** A replacement, for example the class `p-4` or the family `Inter`. */
+    /** A replacement, for example the class `p-4` or the property `lang`. */
     readonly suggestion?: string
     /** JSX source of the node (development JSX runtime only). */
     readonly source?: SourceLocation

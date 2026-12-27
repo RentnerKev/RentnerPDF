@@ -24,15 +24,15 @@ import {
 } from '../engine/page-export.ts'
 import { localPreview } from '../engine/preview.ts'
 import { progressReporter, withProgressEnd } from '../engine/progress.ts'
-import { toRenderResult } from '../engine/render-result.ts'
+import { toDocumentResult } from '../engine/property-warnings.ts'
 import type { RenderInput } from '../engine/Types/engine.types.ts'
 import type { InvoiceFile } from '../engine/Types/invoice-file.types.ts'
-import type { SourceLocator } from '../engine/Types/errors.types.ts'
 import type { RenderOptions } from '../engine/Types/render-options.types.ts'
 import type {
     PdfBytes,
     RenderResult,
 } from '../engine/Types/render-result.types.ts'
+import type { Evaluated } from '../jsx/Types/evaluate.types.ts'
 import { connectWorker } from './connection.ts'
 import type {
     WorkerConnection,
@@ -67,12 +67,9 @@ function readInvoice(reply: WorkerReply): InvoiceFile | undefined {
     return file && { name: file.name, xml: arrayBufferBytes(file.xml) }
 }
 
-function readResult(
-    reply: WorkerReply,
-    locate: SourceLocator | undefined,
-): RenderResult {
+function readResult(reply: WorkerReply, evaluated: Evaluated): RenderResult {
     if (reply.type !== 'renderedDetailed') throw unexpected(reply)
-    return toRenderResult(reply.result, locate)
+    return toDocumentResult(reply.result, evaluated)
 }
 
 /**
@@ -84,12 +81,13 @@ async function renderInWorker<T>(
     input: RenderInput,
     signal: AbortSignal | undefined,
     options: { readonly detailed: boolean; readonly preview?: string },
-    read: (reply: WorkerReply, locate: SourceLocator | undefined) => T,
+    read: (reply: WorkerReply, evaluated: Evaluated) => T,
     onProgress: RenderOptions['onProgress'],
 ): Promise<T> {
     throwIfAborted(signal)
     const reporter = progressReporter(onProgress, signal)
-    const { document, locate } = await prepareInput(input, signal)
+    const evaluated = await prepareInput(input, signal)
+    const { document, locate } = evaluated
     throwIfAborted(signal)
     try {
         const transfer: ArrayBuffer[] = []
@@ -111,7 +109,7 @@ async function renderInWorker<T>(
                     signal,
                     reporter?.report,
                 )
-                .then((reply) => read(reply, locate)),
+                .then((reply) => read(reply, evaluated)),
             reporter,
         )
         // The `done` reported here, for a worker that posts no progress,

@@ -25,6 +25,8 @@ import { isRendering, useContext } from '../jsx/context.ts'
 import type { PdfElement } from '../jsx/Types/element.types.ts'
 import { Table, Text, View } from './components.ts'
 import { InvoiceContext } from './invoice-context.ts'
+import type { ComponentName } from './Types/unknown-properties.types.ts'
+import { forwardUnknown } from './unknown-properties.ts'
 
 function useInvoiceContext(name: string): InvoicePresentation {
     // React (renderToPdf) calls these functions without the own runtime.
@@ -37,13 +39,15 @@ function useInvoiceContext(name: string): InvoicePresentation {
 }
 
 function textGroup(
-    className: string | undefined,
+    name: ComponentName,
+    props: InvoiceComponentProps,
     lines: readonly string[],
 ): PdfElement | null {
     return lines.length === 0
         ? null
         : jsx(View, {
-              className,
+              ...forwardUnknown(name, props),
+              className: props.className,
               children: lines.map((children) => jsx(Text, { children })),
           })
 }
@@ -51,17 +55,18 @@ function textGroup(
 /** Shows the seller or buyer and their address. @experimental */
 export function InvoiceParty(props: InvoicePartyProps): PdfElement | null {
     return textGroup(
-        props.className,
+        'InvoiceParty',
+        props,
         partyLines(useInvoiceContext('InvoiceParty'), props),
     )
 }
 
 /** Shows the invoice lines in a table with repeating headers. @experimental */
 export function InvoiceLines(props: InvoiceTableProps): PdfElement {
-    return jsx(
-        Table<InvoiceLineRow>,
-        lineTable(useInvoiceContext('InvoiceLines'), props),
-    )
+    return jsx(Table<InvoiceLineRow>, {
+        ...forwardUnknown('InvoiceLines', props),
+        ...lineTable(useInvoiceContext('InvoiceLines'), props),
+    })
 }
 
 /** The computed totals of an invoice. @experimental */
@@ -69,10 +74,10 @@ export type InvoiceTotals = ComputedInvoiceTotals
 
 /** Shows document totals and VAT breakdown from the computed invoice. @experimental */
 export function InvoiceTotals(props: InvoiceTotalsProps): PdfElement {
-    return jsx(
-        Table<InvoiceTotalRow>,
-        totalsTable(useInvoiceContext('InvoiceTotals'), props),
-    )
+    return jsx(Table<InvoiceTotalRow>, {
+        ...forwardUnknown('InvoiceTotals', props),
+        ...totalsTable(useInvoiceContext('InvoiceTotals'), props),
+    })
 }
 
 /** Shows payment terms, due date and available transfer details. @experimental */
@@ -80,7 +85,8 @@ export function InvoicePaymentTerms(
     props: InvoiceComponentProps,
 ): PdfElement | null {
     return textGroup(
-        props.className,
+        'InvoicePaymentTerms',
+        props,
         paymentLines(useInvoiceContext('InvoicePaymentTerms')),
     )
 }
@@ -88,7 +94,8 @@ export function InvoicePaymentTerms(
 /** Shows invoice notes, including those implied by the tax data. @experimental */
 export function InvoiceNotes(props: InvoiceComponentProps): PdfElement | null {
     return textGroup(
-        props.className,
+        'InvoiceNotes',
+        props,
         noteLines(useInvoiceContext('InvoiceNotes')),
     )
 }
@@ -96,6 +103,7 @@ export function InvoiceNotes(props: InvoiceComponentProps): PdfElement | null {
 /** Shows a computed amount in the invoice currency. @experimental */
 export function InvoiceAmount(props: InvoiceAmountProps): PdfElement {
     return jsx(Text, {
+        ...forwardUnknown('InvoiceAmount', props),
         className: props.className,
         children: amountText(useInvoiceContext('InvoiceAmount'), props),
     })
@@ -106,5 +114,9 @@ export function InvoiceDate(props: InvoiceDateProps): PdfElement | null {
     const children = dateText(useInvoiceContext('InvoiceDate'), props)
     return children === undefined
         ? null
-        : jsx(Text, { className: props.className, children })
+        : jsx(Text, {
+              ...forwardUnknown('InvoiceDate', props),
+              className: props.className,
+              children,
+          })
 }
