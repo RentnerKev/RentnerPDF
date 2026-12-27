@@ -5,7 +5,7 @@
 ### Pages and tables
 
 - `<Header>` and `<Footer>` are written inside `<Page>`, also as the root of your own component such as `<ReportHeader />`. `on="first"`, `"last"`, `"odd"` or `"even"` limits them to those pages, and without children these pages have none. The props `header`, `footer`, `first`, `last`, `odd` and `even` of `<Page>` keep working ([guide](docs/usage.md#page-templates-and-placeholders)). [#507](https://github.com/RentnerKev/RentnerPDF/pull/507)
-- `totals="Total"` and `runningTotals="Subtotal"` label the totals row and both running-total rows of a `<Table>`. In the object of `runningTotals`, `label` names both rows, for example together with `className`; `carryForwardLabel` and `broughtForwardLabel` still name them one by one. A `sum` column that neither prop shows now gives a `NO_EFFECT` warning, which stays a warning with `strict` ([guide](docs/usage.md#tables)). [#PR](https://github.com/RentnerKev/RentnerPDF/pull/PR)
+- `totals="Total"` and `runningTotals="Subtotal"` label the totals row and both running-total rows of a `<Table>`. In the object of `runningTotals`, `label` names both rows, for example together with `className`; `carryForwardLabel` and `broughtForwardLabel` still name them one by one. A `sum` column that neither prop shows now gives a `NO_EFFECT` warning, which stays a warning with `strict` ([guide](docs/usage.md#tables)). [#511](https://github.com/RentnerKev/RentnerPDF/pull/511)
 
 ### E-invoices
 
