@@ -36,10 +36,11 @@ export function describe(value: unknown): string {
         }
         if (value instanceof Promise) return 'a promise; await it first'
         // Module namespaces have no prototype and thus no constructor.
-        const type = value.constructor as { name: string } | undefined
-        return type === undefined || type.name === 'Object'
+        const type = value.constructor as { name?: string } | undefined | null
+        const name = type?.name ?? 'Object'
+        return name === 'Object'
             ? `an object with keys {${Object.keys(value).join(', ')}}`
-            : `an instance of ${type.name}`
+            : `an instance of ${name}`
     }
     return String(value)
 }

@@ -89,6 +89,11 @@ describe('values that are no document', () => {
         ],
         ['the data', { total: 5 }, 'an object with keys {total}'],
         [
+            'data with a field named constructor',
+            { constructor: null },
+            'an object with keys {constructor}',
+        ],
+        [
             'an element as the pages',
             { pages: <Page /> },
             'an object with keys {pages}',
