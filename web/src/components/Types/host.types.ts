@@ -2,6 +2,8 @@
 export type HostName =
     | 'Document'
     | 'Page'
+    | 'Header'
+    | 'Footer'
     | 'View'
     | 'Text'
     | 'Image'

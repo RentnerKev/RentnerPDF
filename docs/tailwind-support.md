@@ -377,7 +377,7 @@ These Tailwind utilities produce a warning with the advice below and are ignored
 | `translate-3d`           | `UNSUPPORTED_CLASS` | 3D transforms are not supported                                                                                             |
 | `transform-3d`           | `UNSUPPORTED_CLASS` | 3D transforms are not supported                                                                                             |
 | `transform-`             | `UNSUPPORTED_CLASS` | transform functions are not supported; use rotate-\*, scale-\*, skew-\* and translate-\*                                    |
-| `fixed`                  | `UNSUPPORTED_CLASS` | use the Page header/footer props for content on every page                                                                  |
+| `fixed`                  | `UNSUPPORTED_CLASS` | use Header and Footer inside the Page for content on every page                                                             |
 | `sticky`                 | `UNSUPPORTED_CLASS` | use repeat-header on tables                                                                                                 |
 | `float-`                 | `UNSUPPORTED_CLASS` | floats are not supported; use flex                                                                                          |
 | `clear-`                 | `UNSUPPORTED_CLASS` | floats are not supported; use flex                                                                                          |

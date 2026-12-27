@@ -4,6 +4,7 @@
 // column's number format; running totals carry them across page breaks.
 import {
     Document,
+    Footer,
     Page,
     PageNumber,
     Table,
@@ -61,15 +62,7 @@ const columns = [
 
 export default (
     <Document title="Journal 2026" lang="en">
-        <Page
-            size="A4"
-            className="px-[15mm] py-[12mm] text-[8pt]"
-            footer={
-                <Text className="mt-2 text-right text-gray-500">
-                    Page <PageNumber /> of <TotalPages />
-                </Text>
-            }
-        >
+        <Page size="A4" className="px-[15mm] py-[12mm] text-[8pt]">
             <Text role="h1" className="mb-2 text-[12pt] font-bold">
                 Journal 2026
             </Text>
@@ -86,6 +79,11 @@ export default (
                     className: 'bg-gray-50 font-semibold',
                 }}
             />
+            <Footer className="mt-2 text-right text-gray-500">
+                <Text>
+                    Page <PageNumber /> of <TotalPages />
+                </Text>
+            </Footer>
         </Page>
     </Document>
 )

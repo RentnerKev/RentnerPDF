@@ -2,6 +2,10 @@
 
 ## v1.4.0
 
+### Pages and tables
+
+- `<Header>` and `<Footer>` are written inside `<Page>`, also as the root of your own component such as `<ReportHeader />`. `on="first"`, `"last"`, `"odd"` or `"even"` limits them to those pages, and without children these pages have none. The props `header`, `footer`, `first`, `last`, `odd` and `even` of `<Page>` keep working ([guide](docs/usage.md#page-templates-and-placeholders)). [#507](https://github.com/RentnerKev/RentnerPDF/pull/507)
+
 ### E-invoices
 
 - The invoice components print what the reader of an invoice understands: "3 hours" or "3 Stunden" instead of "3 HUR", the totals without repeated amounts, the name of a country instead of its code, and an IBAN in groups of four characters. The invoice tab of the viewer uses the same names of units, now also with English plurals such as "2 units (C62)". The XML stays the same. `<InvoiceTotals allRows>` shows every total, and `<InvoiceParty heading={false}>` leaves out the heading "Seller" or "Buyer" ([guide](docs/recipes/zugferd.md#what-the-components-show)). [#506](https://github.com/RentnerKev/RentnerPDF/pull/506)

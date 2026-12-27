@@ -4,6 +4,8 @@
 // "Page x of y" in the footer. Headings with a role become bookmarks.
 import {
     Document,
+    Footer,
+    Header,
     Keep,
     Marker,
     Page,
@@ -66,20 +68,26 @@ function Chapter({
     )
 }
 
-const header = (
-    <View className="mb-4 flex justify-between border-b border-teal-700 pb-1 text-[8pt] text-gray-600">
-        <Text className="font-bold">Inspection report 2026</Text>
-        <Text>
-            <Marker name="chapter" />
-        </Text>
-    </View>
-)
+function ReportHeader() {
+    return (
+        <Header className="mb-4 flex justify-between border-b border-teal-700 pb-1 text-[8pt] text-gray-600">
+            <Text className="font-bold">Inspection report 2026</Text>
+            <Text>
+                <Marker name="chapter" />
+            </Text>
+        </Header>
+    )
+}
 
-const footer = (
-    <Text className="mt-4 text-right text-[8pt] text-gray-500">
-        Page <PageNumber /> of <TotalPages />
-    </Text>
-)
+function ReportFooter() {
+    return (
+        <Footer className="mt-4 text-right text-[8pt] text-gray-500">
+            <Text>
+                Page <PageNumber /> of <TotalPages />
+            </Text>
+        </Footer>
+    )
+}
 
 export default function Report() {
     return (
@@ -87,10 +95,9 @@ export default function Report() {
             <Page
                 size="A4"
                 className="px-[20mm] py-[15mm] text-[10pt] leading-[15pt] text-gray-900"
-                header={header}
-                footer={footer}
-                first={{ header: null }}
             >
+                <ReportHeader />
+                <Header on="first" />
                 <Text role="h1" className="mb-6 text-[20pt] font-bold">
                     Inspection report 2026
                 </Text>
@@ -103,6 +110,7 @@ export default function Report() {
                 <Chapter title="3 Findings" seed={21} />
                 <Chapter title="4 Recommendations" seed={31} />
                 <Chapter title="5 Schedule" seed={41} />
+                <ReportFooter />
             </Page>
         </Document>
     )

@@ -43,7 +43,7 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
     ),
     unsupported(
         "fixed",
-        "use the Page header/footer props for content on every page",
+        "use Header and Footer inside the Page for content on every page",
     ),
     unsupported("sticky", "use repeat-header on tables"),
     unsupported("float-", "floats are not supported; use flex"),

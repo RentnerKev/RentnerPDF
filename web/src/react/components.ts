@@ -7,6 +7,7 @@ import * as React from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { datasetOf } from '../components/dataset.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
+import { hasNoChildren, regionVariant } from '../components/page-regions.ts'
 import { markReactComponent } from '../components/react-component.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
 import type { HostName } from '../components/Types/host.types.ts'
@@ -17,6 +18,8 @@ import type {
     DataTableProps,
     DocumentAttributes,
     DocumentProps,
+    FooterProps,
+    HeaderProps,
     ImageProps,
     KeepProps,
     LinkProps,
@@ -286,18 +289,9 @@ function cellProps(
     return out
 }
 
-/** Whether children render nothing: nullish, booleans and blank strings. */
-function isEmpty(children: ReactNode): boolean {
-    if (children === null || children === undefined) return true
-    if (typeof children === 'boolean') return true
-    if (typeof children === 'string') return /^\s*$/.test(children)
-    if (Array.isArray(children)) return children.every(isEmpty)
-    return false
-}
-
 function describe(node: ReactNode): string {
     if (Array.isArray(node)) {
-        return describe(node.find((child: ReactNode) => !isEmpty(child)))
+        return describe(node.find((child: ReactNode) => !hasNoChildren(child)))
     }
     if (React.isValidElement(node)) {
         const { type } = node
@@ -318,7 +312,7 @@ function describe(node: ReactNode): string {
 /** `Image`, `Svg`, `Anchor`, `PageBreak` and the placeholders render no children. */
 function noChildren(name: HostName, props: object): void {
     const children = (props as { children?: ReactNode }).children
-    if (!isEmpty(children)) {
+    if (!hasNoChildren(children)) {
         throw invalid(`<${name}> has no children; found ${describe(children)}`)
     }
 }
@@ -438,9 +432,9 @@ export const Document = /*#__PURE__*/ component<DocumentProps<ReactNode>>(
 
 /**
  * A page template: size, orientation, page box styling (`p-page` for
- * margins), a `header` and `footer` on every page with `first`, `odd`,
- * `even` and `last` variants, and `numbering`. Content that does not fit
- * continues on further pages of the template.
+ * margins), a `Header` and `Footer` on every page, letterheads, `first`,
+ * `odd`, `even` and `last` variants, and `numbering`. Content that does not
+ * fit continues on further pages of the template.
  */
 export const Page = /*#__PURE__*/ component<PageProps<ReactNode>>(
     'Page',
@@ -497,20 +491,60 @@ export const Page = /*#__PURE__*/ component<PageProps<ReactNode>>(
     },
 )
 
+function viewElement(
+    props: ViewProps<ReactNode>,
+    registry: RenderRegistry,
+): ReactElement {
+    if (props.bookmark === undefined && props.marker === undefined) {
+        return rawElement1(
+            registry,
+            'rpdf-view',
+            simpleBoxProps(props),
+            props.children,
+        )
+    }
+    return element1(registry, 'rpdf-view', view(props), props.children)
+}
+
+/** The page's slot with a view, or empty: these pages have no header or footer. */
+function regionElement(
+    name: 'Header' | 'Footer',
+    props: HeaderProps<ReactNode> | FooterProps<ReactNode>,
+    registry: RenderRegistry,
+): ReactElement {
+    const variant = regionVariant(name, props.on)
+    const region = name === 'Header' ? 'header' : 'footer'
+    return React.createElement(
+        'rpdf-slot',
+        { name: variant === undefined ? region : `${variant}.${region}` },
+        hasNoChildren(props.children) ? null : viewElement(props, registry),
+    )
+}
+
+/**
+ * A box at the top of every page of its `Page`, or with `on` of its first,
+ * last, odd or even pages. It is a child of `Page`, also in a fragment or
+ * as the root of an own component; its place among the other children does
+ * not matter.
+ */
+export const Header = /*#__PURE__*/ component<HeaderProps<ReactNode>>(
+    'Header',
+    (props, registry) => regionElement('Header', props, registry),
+)
+
+/**
+ * A box at the bottom of every page of its `Page`, for example with
+ * `Page <PageNumber /> of <TotalPages />`; otherwise like `Header`.
+ */
+export const Footer = /*#__PURE__*/ component<FooterProps<ReactNode>>(
+    'Footer',
+    (props, registry) => regionElement('Footer', props, registry),
+)
+
 /** A generic box: block, flex or grid container. */
 export const View = /*#__PURE__*/ component<ViewProps<ReactNode>>(
     'View',
-    (props, registry) => {
-        if (props.bookmark === undefined && props.marker === undefined) {
-            return rawElement1(
-                registry,
-                'rpdf-view',
-                simpleBoxProps(props),
-                props.children,
-            )
-        }
-        return element1(registry, 'rpdf-view', view(props), props.children)
-    },
+    viewElement,
 )
 
 /** A paragraph of text, or an inline run inside a paragraph. */
@@ -641,7 +675,9 @@ function customCells(
                 React.createElement(
                     CellColumnContext.Provider,
                     { key: `${index}:${column}`, value: column },
-                    isEmpty(content) ? React.createElement(Cell) : content,
+                    hasNoChildren(content)
+                        ? React.createElement(Cell)
+                        : content,
                 ),
             )
         }

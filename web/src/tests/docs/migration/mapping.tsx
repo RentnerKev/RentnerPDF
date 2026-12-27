@@ -38,19 +38,19 @@ const engine = await createEngine({
 // #endregion fonts
 
 // #region page-numbers
-import { Page, PageNumber, TotalPages } from '@rentnerkev/pdf/react'
+import {
+    Footer,
+    Header,
+    Page,
+    PageNumber,
+    TotalPages,
+} from '@rentnerkev/pdf/react'
 
 const page = (
-    <Page
-        size="A4"
-        className="px-[57pt] pt-[42pt] pb-[28pt] text-[9pt]"
-        header={<Text className="text-right text-[7pt]">Muster GmbH</Text>}
-        footer={
-            <Text className="text-center text-[7pt]">
-                Page <PageNumber /> of <TotalPages />
-            </Text>
-        }
-    >
+    <Page size="A4" className="px-[57pt] pt-[42pt] pb-[28pt] text-[9pt]">
+        <Header className="text-right text-[7pt]">
+            <Text>Muster GmbH</Text>
+        </Header>
         {header}
         <Row zebra={false}>
             <Text>First row</Text>
@@ -58,6 +58,11 @@ const page = (
         <Row zebra>
             <Text>Second row</Text>
         </Row>
+        <Footer className="text-center text-[7pt]">
+            <Text>
+                Page <PageNumber /> of <TotalPages />
+            </Text>
+        </Footer>
     </Page>
 )
 // #endregion page-numbers

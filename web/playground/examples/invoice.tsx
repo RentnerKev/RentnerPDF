@@ -5,6 +5,7 @@
 import {
     Cell,
     Document,
+    Footer,
     Page,
     PageNumber,
     Row,
@@ -61,16 +62,6 @@ export default (
         <Page
             size="A4"
             className="pt-[15mm] pr-[20mm] pb-[12mm] pl-[25mm] text-[10pt] text-gray-900"
-            footer={
-                <View className="flex justify-between border-t border-gray-300 pt-1 text-[8pt] text-gray-500">
-                    <Text>
-                        Example Ltd · 1 Sample Street · 12345 Sample Town
-                    </Text>
-                    <Text>
-                        Page <PageNumber /> of <TotalPages />
-                    </Text>
-                </View>
-            }
         >
             <View className="mb-[12mm] flex items-start justify-between">
                 <Svg src={logo} alt="Example Ltd" className="w-[40mm]" />
@@ -140,6 +131,12 @@ export default (
                 Please transfer the total within 14 days. Thank you for your
                 order.
             </Text>
+            <Footer className="flex justify-between border-t border-gray-300 pt-1 text-[8pt] text-gray-500">
+                <Text>Example Ltd · 1 Sample Street · 12345 Sample Town</Text>
+                <Text>
+                    Page <PageNumber /> of <TotalPages />
+                </Text>
+            </Footer>
         </Page>
     </Document>
 )

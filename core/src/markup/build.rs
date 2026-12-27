@@ -342,7 +342,12 @@ impl<'a> Builder<'a> {
                     if *slots & bit != 0 {
                         return Err(Error::new(
                             ErrorCode::InvalidDocument,
-                            format!("the page has two `{}` slots", element::slot_name(name)),
+                            format!(
+                                "<Page> has two {}s for the same pages. Keep one {}, and leave out the prop `{}` of <Page>.",
+                                name.kind.name(),
+                                element::slot_component(name),
+                                element::slot_name(name)
+                            ),
                         )
                         .at(Self::path_of(&self.frames, Some(segment))));
                     }
@@ -450,10 +455,7 @@ impl<'a> Builder<'a> {
             ));
         }
         if kind == Kind::Slot && parent.kind != Kind::Page {
-            return misplaced(format!(
-                "<rpdf-slot> (a page's header or footer) must be a direct child of <rpdf-page>; found it inside {}",
-                parent.kind.component()
-            ));
+            return Err(self.misplaced_slot(parent.kind));
         }
         if kind == Kind::Row && parent.kind != Kind::Table {
             return misplaced(format!(
@@ -525,6 +527,24 @@ impl<'a> Builder<'a> {
                 kind.component()
             )),
         }
+    }
+
+    /// The error for a header or footer that is not a child of a page.
+    fn misplaced_slot(&self, parent: Kind) -> Error {
+        let slot = match element::slot(self.lexer.attributes()) {
+            Ok(slot) => slot,
+            Err(error) => return self.locate(error),
+        };
+        // `<Header>` renders its box as a view of its own.
+        let parent = match self.frames.as_slice() {
+            [.., outer, _] if parent == Kind::View && outer.kind == Kind::Slot => Kind::Slot,
+            _ => parent,
+        };
+        self.invalid(format!(
+            "{} belongs directly inside <Page>; found it inside {}. Make it a child of <Page>; a fragment or a component of your own around it is fine.",
+            element::slot_component(slot),
+            parent.component()
+        ))
     }
 
     // --- text -------------------------------------------------------------

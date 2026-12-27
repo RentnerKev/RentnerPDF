@@ -3,21 +3,20 @@
 const longText = 'Placeholder text. '.repeat(60)
 
 // #region letter
-import { Document, Page, Text } from '@rentnerkev/pdf'
+import { Document, Footer, Page, Text } from '@rentnerkev/pdf'
 
 // No coordinates and no cursor: boxes stack, and the footer repeats on
 // every page inside the page padding.
 const letter = (
     <Document title="Letter" author="Muster GmbH" lang="en">
-        <Page
-            size="A4"
-            className="p-[57pt]"
-            footer={<Text className="text-right">Muster GmbH</Text>}
-        >
+        <Page size="A4" className="p-[57pt]">
             <Text className="text-[16pt] font-bold">Dear Ms Musterfrau,</Text>
             <Text className="mt-[8pt] text-justify text-[10pt] leading-[1.4] text-gray-700">
                 {longText}
             </Text>
+            <Footer className="text-right">
+                <Text>Muster GmbH</Text>
+            </Footer>
         </Page>
     </Document>
 )
@@ -90,15 +89,7 @@ const columns = [
 // the footer knows the page count.
 const statement = (
     <Document title="Statement 2026-11" lang="en">
-        <Page
-            size="A4"
-            className="p-[57pt] text-[9pt] leading-[normal]"
-            footer={
-                <Text className="text-right text-[7pt] text-gray-500">
-                    Page <PageNumber /> of <TotalPages />
-                </Text>
-            }
-        >
+        <Page size="A4" className="p-[57pt] text-[9pt] leading-[normal]">
             <Image src={logo} alt="Logo" className="w-[120pt]" />
             <Text role="h1" className="mt-[12pt] text-[16pt] font-bold">
                 Statement 2026-11
@@ -113,6 +104,11 @@ const statement = (
                 headerClassName="font-bold"
                 rowClassName="even:bg-gray-100"
             />
+            <Footer className="text-right text-[7pt] text-gray-500">
+                <Text>
+                    Page <PageNumber /> of <TotalPages />
+                </Text>
+            </Footer>
         </Page>
     </Document>
 )

@@ -145,7 +145,31 @@ fn elements_must_be_where_the_components_allow_them() {
         ),
         (
             page(r#"<rpdf-view><rpdf-slot name="header"></rpdf-slot></rpdf-view>"#),
-            "<rpdf-slot>",
+            "<Header> belongs directly inside <Page>; found it inside <View>. Make it a child of <Page>",
+        ),
+        (
+            page(
+                r#"<rpdf-text><rpdf-slot name="last.footer"><rpdf-view></rpdf-view></rpdf-slot></rpdf-text>"#,
+            ),
+            "<Footer on=\"last\"> belongs directly inside <Page>; found it inside <Text>",
+        ),
+        (
+            page(
+                r#"<rpdf-slot name="header"><rpdf-view><rpdf-slot name="footer"></rpdf-slot></rpdf-view></rpdf-slot>"#,
+            ),
+            "<Footer> belongs directly inside <Page>; found it inside a <Page> header or footer",
+        ),
+        (
+            page(r#"<rpdf-slot name="header"><rpdf-slot name="header"></rpdf-slot></rpdf-slot>"#),
+            "<Header> belongs directly inside <Page>; found it inside a <Page> header or footer",
+        ),
+        (
+            r#"<rpdf-document><rpdf-slot name="header"></rpdf-slot></rpdf-document>"#.to_owned(),
+            "<Header> belongs directly inside <Page>; found it inside <Document>",
+        ),
+        (
+            page(r#"<rpdf-view><rpdf-slot name="aside"></rpdf-slot></rpdf-view>"#),
+            "\"aside\" is not a slot",
         ),
     ];
     for (markup, message) in cases {
@@ -342,7 +366,11 @@ fn slot_names_are_checked() {
         (r#"<rpdf-slot></rpdf-slot>"#, "needs the attribute `name`"),
         (
             r#"<rpdf-slot name="footer"></rpdf-slot><rpdf-slot name="footer"></rpdf-slot>"#,
-            "two `footer` slots",
+            "<Page> has two footers for the same pages. Keep one <Footer>, and leave out the prop `footer` of <Page>.",
+        ),
+        (
+            r#"<rpdf-slot name="first.header"></rpdf-slot><rpdf-text>x</rpdf-text><rpdf-slot name="first.header"></rpdf-slot>"#,
+            "<Page> has two headers for the same pages. Keep one <Header on=\"first\">, and leave out the prop `first.header` of <Page>.",
         ),
         (
             r#"<rpdf-slot name="header">x</rpdf-slot>"#,
