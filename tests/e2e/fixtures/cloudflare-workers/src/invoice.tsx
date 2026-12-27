@@ -3,6 +3,7 @@
 import {
     createContext,
     Document,
+    numberFormat,
     Page,
     PageNumber,
     Table,
@@ -13,7 +14,7 @@ import {
 } from '@rentnerkev/pdf'
 import { type InvoiceItem, loadInvoice } from './invoice-data.ts'
 
-const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+const euro = numberFormat('de-DE', 'EUR')
 
 const columns = [
     { key: 'position', header: 'Pos.', width: '12mm' },

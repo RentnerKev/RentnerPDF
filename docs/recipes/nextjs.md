@@ -41,6 +41,7 @@ import {
     document,
     page,
     pageNumber,
+    pdfResponse,
     text,
     totalPages,
     type Engine,
@@ -49,7 +50,7 @@ import {
 let engine: Promise<Engine> | undefined
 
 export async function GET(
-    _request: Request,
+    request: Request,
     { params }: { params: Promise<{ number: string }> },
 ): Promise<Response> {
     const { number } = await params
@@ -69,12 +70,14 @@ export async function GET(
         ),
     ])
     engine ??= createEngine()
-    const pdf = await (await engine).render(invoice)
-    return new Response(pdf, { headers: { 'content-type': 'application/pdf' } })
+    return pdfResponse(request, invoice, {
+        engine: await engine,
+        filename: `${number}.pdf`,
+    })
 }
 ```
 
-React PDF components that use no hooks or context can also render in a route handler with `renderToPdf()` from `@rentnerkev/pdf/react`.
+React PDF components that use no hooks or context can also render in a route handler with `pdfResponse()` from `@rentnerkev/pdf/react`.
 
 ## React with hooks: Pages Router API route
 

@@ -1,7 +1,12 @@
 // A Cloudflare Worker that renders PDFs. Wrangler resolves
 // `@rentnerkev/pdf` through its `workerd` export condition, which bundles
 // the WebAssembly engine; the fonts arrive as Data modules.
-import { createEngine, type Engine, renderXmlInvoice } from '@rentnerkev/pdf'
+import {
+    createEngine,
+    type Engine,
+    pdfResponse,
+    renderXmlInvoice,
+} from '@rentnerkev/pdf'
 import bold from '@rentnerkev/pdf/fonts/NotoSans-Bold.ttf'
 import regular from '@rentnerkev/pdf/fonts/NotoSans-Regular.ttf'
 import { generatedInvoice } from './generated-invoice.ts'
@@ -23,16 +28,24 @@ async function invoice(): Promise<Response> {
         signal: AbortSignal.timeout(10_000),
     })
     // The consumer check reads these headers.
-    return new Response(result.pdf, {
+    return pdfResponse(result.pdf, {
+        filename: 'RE-1001.pdf',
         headers: {
-            'content-type': 'application/pdf',
-            'content-disposition': 'inline; filename="RE-1001.pdf"',
             'x-pdf-backend': pdf.backend,
             'x-pdf-pages': String(result.pageCount),
             'x-pdf-warnings': String(
                 result.warnings.length + pdf.themeWarnings.length,
             ),
         },
+    })
+}
+
+/** The invoice as the plain answer to a request. */
+async function answer(request: Request): Promise<Response> {
+    return pdfResponse(request, <Invoice number="RE-1001" />, {
+        engine: await pdfEngine(),
+        filename: 'RE-1001.pdf',
+        timeoutMs: 10_000,
     })
 }
 
@@ -44,12 +57,7 @@ async function xmlInvoice(): Promise<Response> {
         engine: pdf,
         signal: AbortSignal.timeout(10_000),
     })
-    return new Response(bytes, {
-        headers: {
-            'content-type': 'application/pdf',
-            'x-pdf-backend': pdf.backend,
-        },
-    })
+    return pdfResponse(bytes, { headers: { 'x-pdf-backend': pdf.backend } })
 }
 
 /** createEngine() with the bundled fonts must say what to pass instead. */
@@ -70,6 +78,8 @@ export default {
         switch (new URL(request.url).pathname) {
             case '/invoice.pdf':
                 return invoice()
+            case '/answer.pdf':
+                return answer(request)
             case '/xml-invoice.pdf':
                 return xmlInvoice()
             case '/default-font':

@@ -1,5 +1,5 @@
 import { createEngine, themeFromCss, type Engine } from '@rentnerkev/pdf'
-import { renderToPdfDetailed } from '@rentnerkev/pdf/react'
+import { pdfResponse, renderToPdfDetailed } from '@rentnerkev/pdf/react'
 import { createElement } from 'react'
 import { InvoiceDocument } from '../pdf/invoice.tsx'
 import { loadInvoice } from '../pdf/invoice-data.ts'
@@ -23,21 +23,35 @@ function pdfEngine(backend: Backend): Promise<Engine> {
     return engine
 }
 
-/** Renders the invoice and answers with the PDF. */
+/** Answers a request with the PDF of the invoice. */
 export async function invoicePdfResponse(
+    request: Request,
     number: string,
-    backend: Backend = 'auto',
+): Promise<Response> {
+    return pdfResponse(
+        request,
+        createElement(InvoiceDocument, { invoice: loadInvoice(number) }),
+        {
+            engine: await pdfEngine('auto'),
+            filename: `${number}.pdf`,
+            timeoutMs: 10_000,
+        },
+    )
+}
+
+/** Answers with the PDF and what the consumer check reads about it. */
+export async function checkedInvoicePdf(
+    number: string,
+    backend: Backend,
 ): Promise<Response> {
     const current = await pdfEngine(backend)
     const result = await renderToPdfDetailed(
         createElement(InvoiceDocument, { invoice: loadInvoice(number) }),
         { engine: current, timeoutMs: 10_000 },
     )
-    return new Response(result.pdf, {
+    return pdfResponse(result.pdf, {
+        filename: `${number}.pdf`,
         headers: {
-            'content-type': 'application/pdf',
-            'content-disposition': `inline; filename="${number}.pdf"`,
-            // Read by the consumer check.
             'x-pdf-backend': current.backend,
             'x-pdf-pages': String(result.pageCount),
             'x-pdf-warnings': String(

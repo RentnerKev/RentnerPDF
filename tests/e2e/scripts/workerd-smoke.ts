@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib'
 import { flagValue } from '../../../scripts/lib/args.ts'
 import { freePort, run, withServer } from '../../../scripts/lib/process.ts'
 import { isMain } from '../../../scripts/lib/runtime.ts'
-import { checkPdf } from './framework-smoke.ts'
+import { checkPdf, checkPdfResponse } from './framework-smoke.ts'
 import { installFixture, stagePackages } from './staged-fixture.ts'
 import { megabytes, outputFiles, type OutputFile } from './traced-package.ts'
 
@@ -191,6 +191,11 @@ async function serveWorker(
                 2,
                 'Cloudflare Workers: invoice with Data module fonts',
                 'wasm',
+            )
+            await checkPdfResponse(
+                `${origin}/answer.pdf`,
+                'RE-1001.pdf',
+                'Cloudflare Workers: pdfResponse()',
             )
             await checkXmlInvoice(origin)
             await checkGeneratedInvoice(origin)

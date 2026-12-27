@@ -1,4 +1,5 @@
 import { createEngine } from './create-engine.ts'
+import { pdfStream } from './render-stream.ts'
 import type { PdfSource } from '../ir/Types/input.types.ts'
 import type { Engine, RenderInput } from './Types/engine.types.ts'
 import type {
@@ -14,16 +15,22 @@ import type {
     PreviewOptions,
     RenderOptions,
 } from './Types/render-options.types.ts'
-import type { PdfBytes } from './Types/render-result.types.ts'
+import type { PdfBytes, RenderResult } from './Types/render-result.types.ts'
 
+let createDefaultEngine: () => Promise<Engine> = createEngine
 let defaultEngine: Promise<Engine> | undefined
+
+/** Lets an entry create the default engine in its own way. */
+export function useDefaultEngine(create: () => Promise<Engine>): void {
+    createDefaultEngine = create
+}
 
 /**
  * The default engine, created on first use and reused: the bundled Noto Sans
  * fonts and default options. A failed creation is retried on the next call.
  */
 export function getDefaultEngine(): Promise<Engine> {
-    defaultEngine ??= createEngine().catch((error: unknown) => {
+    defaultEngine ??= createDefaultEngine().catch((error: unknown) => {
         defaultEngine = undefined
         throw error
     })
@@ -41,6 +48,32 @@ export async function render(
 ): Promise<PdfBytes> {
     const engine = await getDefaultEngine()
     return engine.render(input, options)
+}
+
+/**
+ * Renders with the engine of {@link render} and also returns the page count
+ * and the warnings; see `Engine.renderDetailed`.
+ */
+export async function renderDetailed(
+    input: RenderInput,
+    options?: RenderOptions,
+): Promise<RenderResult> {
+    const engine = await getDefaultEngine()
+    return engine.renderDetailed(input, options)
+}
+
+/**
+ * Renders with the engine of {@link render} and returns the PDF as a stream
+ * of chunks; see `Engine.renderToStream`.
+ */
+export function renderToStream(
+    input: RenderInput,
+    options?: RenderOptions,
+): ReadableStream<Uint8Array<ArrayBuffer>> {
+    return pdfStream(
+        (signal) => render(input, { ...options, signal }),
+        options?.signal,
+    )
 }
 
 /**

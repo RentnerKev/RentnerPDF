@@ -16,6 +16,7 @@ mod template;
 mod xmp;
 
 use crate::decode::wire::{ReadError, ReadJson, Reader, wire_keyword, wire_struct};
+use crate::style::absolute_points;
 
 pub use dataset::Dataset;
 pub use fields::{
@@ -307,7 +308,7 @@ impl Page {
     }
 }
 
-/// A named paper size or explicit dimensions in points (portrait).
+/// A named paper size or explicit dimensions (portrait).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PageSize {
     Named(NamedPageSize),
@@ -319,18 +320,11 @@ crate::typescript::union_type!(PageSize { Named, Custom });
 
 impl ReadJson for PageSize {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        let mut probe = *reader;
-        if let Ok(named) = probe.read() {
-            *reader = probe;
-            return Ok(Self::Named(named));
+        if reader.peek() == Some(b'{') {
+            reader.read().map(Self::Custom)
+        } else {
+            reader.read().map(Self::Named)
         }
-        let mut probe = *reader;
-        if let Ok(custom) = probe.read() {
-            *reader = probe;
-            return Ok(Self::Custom(custom));
-        }
-        reader.buffered_value()?;
-        Err(reader.value_error("data did not match any variant of untagged enum PageSize"))
     }
 }
 
@@ -346,26 +340,40 @@ impl PageSize {
     pub fn dimensions(self) -> (f32, f32) {
         match self {
             Self::Named(named) => named.dimensions(),
-            Self::Custom(custom) => (custom.width, custom.height),
+            Self::Custom(custom) => (custom.width.0, custom.height.0),
         }
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NamedPageSize {
+    A0,
+    A1,
+    A2,
     A3,
     A4,
     A5,
+    A6,
+    B4,
+    B5,
     Letter,
     Legal,
+    Tabloid,
 }
 
 wire_keyword!(NamedPageSize {
+    "A0" => A0,
+    "A1" => A1,
+    "A2" => A2,
     "A3" => A3,
     "A4" => A4,
     "A5" => A5,
+    "A6" => A6,
+    "B4" => B4,
+    "B5" => B5,
     "Letter" => Letter,
     "Legal" => Legal,
+    "Tabloid" => Tabloid,
 });
 
 impl NamedPageSize {
@@ -373,25 +381,58 @@ impl NamedPageSize {
     #[must_use]
     pub fn dimensions(self) -> (f32, f32) {
         match self {
+            Self::A0 => (2383.94, 3370.39),
+            Self::A1 => (1683.78, 2383.94),
+            Self::A2 => (1190.55, 1683.78),
             Self::A3 => (841.89, 1190.55),
             Self::A4 => (595.28, 841.89),
             Self::A5 => (419.53, 595.28),
+            Self::A6 => (297.64, 419.53),
+            Self::B4 => (708.66, 1000.63),
+            Self::B5 => (498.9, 708.66),
             Self::Letter => (612.0, 792.0),
             Self::Legal => (612.0, 1008.0),
+            Self::Tabloid => (792.0, 1224.0),
         }
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CustomPageSize {
-    pub width: f32,
-    pub height: f32,
+    pub width: PageEdge,
+    pub height: PageEdge,
 }
 
 wire_struct!(CustomPageSize {
     width: "width" => required,
     height: "height" => required,
 });
+
+/// The length of a page edge in points. The IR writes it as a number of
+/// points or as a length with an absolute unit, such as `"100mm"`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PageEdge(pub f32);
+
+#[cfg(feature = "typescript")]
+impl crate::typescript::TypeScript for PageEdge {
+    fn reference() -> String {
+        "number | string".to_owned()
+    }
+}
+
+impl ReadJson for PageEdge {
+    fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
+        if reader.peek() != Some(b'"') {
+            return reader.read().map(Self);
+        }
+        let text = reader.string()?;
+        absolute_points(&text).map(Self).ok_or_else(|| {
+            reader.value_error(format!(
+                "\"{text}\" is no page edge: use a number of points or a length such as \"100mm\" (mm, cm, in, pt or px)"
+            ))
+        })
+    }
+}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Orientation {

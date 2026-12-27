@@ -12,13 +12,13 @@ async function loadInvoice(id: string): Promise<InvoiceData> {
 
 // #region render
 import { createContext, use, useContext } from 'react'
-import { createEngine, type TableColumn } from '@rentnerkev/pdf'
+import { createEngine, numberFormat, type TableColumn } from '@rentnerkev/pdf'
 import {
     Document,
     Footer,
     Page,
     PageNumber,
-    renderToPdf,
+    pdfResponse,
     Table,
     Text,
     TotalPages,
@@ -45,12 +45,12 @@ const columns = [
         width: '30mm',
         align: 'right',
         sum: true,
-        format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
+        format: numberFormat('de-DE', 'EUR'),
     },
 ] satisfies TableColumn<Item>[]
 
 function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
-    const data = use(invoice) // renderToPdf waits for the data
+    const data = use(invoice) // the render waits for the data
     const accent = useContext(Accent)
     return (
         <Document title={`Invoice ${data.number}`} lang="en">
@@ -76,13 +76,11 @@ function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
 }
 
 // In a route handler or server function:
-export async function invoiceResponse(id: string): Promise<Response> {
-    const pdf = await renderToPdf(<Invoice invoice={loadInvoice(id)} />, {
+export async function answer(request: Request, id: string): Promise<Response> {
+    return pdfResponse(request, <Invoice invoice={loadInvoice(id)} />, {
         engine,
+        filename: `${id}.pdf`,
         timeoutMs: 10_000,
-    })
-    return new Response(pdf, {
-        headers: { 'content-type': 'application/pdf' },
     })
 }
 // #endregion render

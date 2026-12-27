@@ -164,6 +164,17 @@ impl Dimension {
     }
 }
 
+/// The points of a single dimension with an absolute unit, such as `42mm`.
+/// `None` for units that depend on a font, a theme or a box.
+pub(crate) fn absolute_points(text: &str) -> Option<f32> {
+    let dimension = parse_dimension(text)?;
+    if matches!(dimension.unit, Unit::Number | Unit::Rem) {
+        return None;
+    }
+    let length = dimension.to_length(&UnitContext::default())?;
+    length.is_absolute().then_some(length.pt)
+}
+
 /// Splits a leading CSS number from `text` and returns it with the rest.
 /// Rejects `inf`, `NaN` and other forms that Rust's float parser accepts but CSS does not.
 pub(crate) fn split_number(text: &str) -> Option<(f32, &str)> {

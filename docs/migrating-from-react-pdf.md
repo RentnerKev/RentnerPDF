@@ -214,7 +214,7 @@ const blob = await pdf(<Invoice />).toBlob()
 
 ```tsx
 import { writeFile } from 'node:fs/promises'
-import { Document, renderToPdf } from '@rentnerkev/pdf/react'
+import { Document, pdfResponse, renderToPdf } from '@rentnerkev/pdf/react'
 
 const doc = (
     <Document title="Invoice 2026-001">
@@ -230,14 +230,12 @@ const pdf = await renderToPdf(doc, { engine })
 await writeFile('invoice-2026-001.pdf', pdf)
 
 // renderToStream / pdf().toBlob() → wrap the bytes
-const response = new Response(pdf, {
-    headers: { 'content-type': 'application/pdf' },
-})
+const response = pdfResponse(pdf, { filename: 'invoice-2026-001.pdf' })
 const blob = new Blob([pdf], { type: 'application/pdf' })
 ```
 
 - Without React, `render()` or `engine.render()` from `@rentnerkev/pdf` return the same bytes.
-- `engine.renderToStream()` (own JSX runtime and factories) returns a `ReadableStream`; on the React path, wrap the bytes as above. Both write the whole PDF before the first chunk ([streams](usage.md#streams)).
+- In a route handler, `pdfResponse(request, doc, { engine, filename })` renders and answers in one call ([responses](usage.md#pdf-responses)). `engine.renderToStream()` (own JSX runtime and factories) returns a `ReadableStream`; on the React path, wrap the bytes as above. Both write the whole PDF before the first chunk ([streams](usage.md#streams)).
 - In the browser, see [Browser preview](#browser-preview) below.
 
 ## Browser preview
@@ -526,7 +524,7 @@ RentnerPDF (React path):
 
 ```tsx
 import { readFile } from 'node:fs/promises'
-import { createEngine, type TableColumn } from '@rentnerkev/pdf'
+import { createEngine, numberFormat, type TableColumn } from '@rentnerkev/pdf'
 import {
     Cell,
     Document,
@@ -551,7 +549,7 @@ const engine = await createEngine({
 const logo = await readFile('logo.png')
 
 // Amounts stay integer cents; the engine writes them with the format.
-const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+const euro = numberFormat('de-DE', 'EUR')
 
 type Line = Item & { readonly amountCents: number }
 const columns = [
