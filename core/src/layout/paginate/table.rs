@@ -33,9 +33,12 @@
 //! part, its bottom ones close its last. Vertical alignment applies only
 //! to whole rows.
 
+use std::collections::HashMap;
+use std::ops::Range;
+
 use super::{Checkpoint, Cont, Fragment, FragmentKind, Paginator, Step, WrapReason};
 use crate::layout::flow::{EPSILON, Mode};
-use crate::layout::table::{RowBlock, TableBox, TableFlow, TableRow};
+use crate::layout::table::{PlacedRow, RowBlock, TableBox, TableFlow, TableRow};
 use crate::layout::tree::{BoxId, BoxTree, Break};
 
 /// Where a cell of a row split across pages continues.
@@ -96,6 +99,7 @@ impl Paginator<'_> {
             ),
         };
         let gap = table.gap;
+        let [seam_above, seam_below] = table.seams;
         let header = table
             .header
             .as_ref()
@@ -110,14 +114,15 @@ impl Paginator<'_> {
         // row and the repeated footer where the table continues, the footer
         // and the bottom edges where it ends.
         let after_continue = table.totals.map_or(0.0, |(carried, _)| gap + carried)
-            + repeated_footer.map_or(0.0, |footer| gap + footer.height());
+            + repeated_footer.map_or(0.0, |footer| gap + footer.height())
+            + seam_below;
         let after_end = table
             .footer
             .as_ref()
             .map_or(0.0, |footer| gap + footer.height())
             + flow.tail
             + tail;
-        let head = if fresh { flow.head } else { 0.0 };
+        let head = if fresh { flow.head } else { seam_above };
         let leading = [header.map(RowBlock::height), brought]
             .into_iter()
             .flatten()
@@ -149,7 +154,8 @@ impl Paginator<'_> {
         .into_iter()
         .flatten()
         .map(|height| height + gap)
-        .sum::<f32>();
+        .sum::<f32>()
+            + seam_above;
         let room =
             |index: usize, after: f32| page - if index == 0 { started } else { repeated } - after;
 
@@ -298,6 +304,7 @@ impl Paginator<'_> {
                 }
                 self.y += flow.tail;
                 self.close_box(box_index, true);
+                self.place_table_lines(structure, table, box_index, start..index);
                 Step::Done
             }
             Some((next, row)) => {
@@ -309,7 +316,10 @@ impl Paginator<'_> {
                     self.y += gap;
                     self.place_rows(structure, footer, x, false);
                 }
+                self.y += seam_below;
                 self.close_box(box_index, false);
+                let end = next + usize::from(row.is_some());
+                self.place_table_lines(structure, table, box_index, start..end);
                 Step::Split(Cont::Table { next, sums, row })
             }
         };
@@ -319,6 +329,76 @@ impl Paginator<'_> {
             self.place_hoisted(id, x, top);
         }
         step
+    }
+
+    /// Places the lines of a table with collapsed borders around the rows
+    /// placed since its box, the fragment `table_box`. These are the
+    /// `blocks` of its body and those that repeat.
+    fn place_table_lines(
+        &mut self,
+        structure: &TableBox,
+        table: &TableFlow,
+        table_box: usize,
+        blocks: Range<usize>,
+    ) {
+        if structure.borders.is_none() {
+            return;
+        }
+        let Some((whole, placed)) = self
+            .fragments
+            .get(table_box..)
+            .and_then(<[Fragment]>::split_first)
+        else {
+            return;
+        };
+        let is_row = |fragment: &&Fragment| {
+            self.tree.node(fragment.node).parent == Some(whole.node)
+                && matches!(
+                    fragment.kind,
+                    FragmentKind::Box { .. } | FragmentKind::Totals { .. }
+                )
+        };
+        // Rows with an opacity or a transform come after others of their
+        // block, so the order of the fragments is not that of the rows.
+        let placed: HashMap<BoxId, &Fragment> = placed
+            .iter()
+            .filter(is_row)
+            .map(|fragment| (fragment.node, fragment))
+            .collect();
+        let section =
+            |block: &Option<RowBlock>| block.as_ref().map_or(0..0, |block| block.rows.clone());
+        let blocks = table.body.get(blocks).unwrap_or(&[]);
+        let body = match (blocks.first(), blocks.last()) {
+            (Some(first), Some(last)) => first.rows.start..last.rows.end,
+            _ => 0..0,
+        };
+        let [carried, brought] = structure.generated_rows();
+        let rows = section(&table.header)
+            .chain(brought)
+            .chain(body)
+            .chain(carried)
+            .chain(section(&table.footer));
+        // Hidden rows have no fragment.
+        let rows = rows.filter_map(|row| {
+            let fragment = placed.get(&structure.row_box(row)?)?;
+            let (first, last) = match fragment.kind {
+                FragmentKind::Box { first, last } => (first, last),
+                _ => (true, true),
+            };
+            let top = fragment.y - whole.y;
+            Some(PlacedRow {
+                row,
+                top,
+                bottom: top + fragment.height,
+                first,
+                last,
+            })
+        });
+        let lines = Fragment {
+            kind: FragmentKind::TableLines(rows.collect()),
+            ..whole.clone()
+        };
+        self.fragments.push(lines);
     }
 
     /// Where the page breaks when body block `index` does not fit: before

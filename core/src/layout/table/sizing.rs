@@ -373,6 +373,20 @@ impl Layout {
 
         // Final layout: rows relative to the table, cells relative to their row.
         table.row_gap = self.row_gap;
+        if let Some(borders) = &mut table.borders {
+            let mut edges = Vec::with_capacity(columns + 1);
+            edges.extend((0..columns).map(|col| insets.left + cell_x(col, 1)));
+            if self.rtl {
+                edges.reverse();
+            }
+            let last = if self.rtl {
+                0
+            } else {
+                columns.saturating_sub(1)
+            };
+            edges.push(edges.last().unwrap_or(&insets.left) + widths.get(last).unwrap_or(&0.0));
+            borders.edges = edges.into_boxed_slice();
+        }
         // Absolutely positioned boxes in cells that are no containing block
         // themselves, relative to the table.
         let mut candidates = Vec::new();

@@ -655,6 +655,8 @@ pub(crate) const STATIC: &[Static] = &[
     utility("border-double", &[Decl::BorderStyle(BorderStyle::Double)]),
     utility("border-hidden", &[Decl::BorderStyle(BorderStyle::Hidden)]),
     utility("border-none", &[Decl::BorderStyle(BorderStyle::None)]),
+    utility("border-collapse", &[Decl::BorderCollapse(true)]),
+    utility("border-separate", &[Decl::BorderCollapse(false)]),
     utility(
         "space-x-reverse",
         &[Decl::Between(BetweenDecl::SpaceReverse(Axis::X))],

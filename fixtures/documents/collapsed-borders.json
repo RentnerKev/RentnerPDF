@@ -1,0 +1,621 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Collapsed borders",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[12mm] text-[9pt] leading-[12pt]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Collapsed borders",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "One line between cells",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "18mm",
+                            "align": "right"
+                        },
+                        {
+                            "width": "26mm",
+                            "align": "right",
+                            "format": {
+                                "minorUnits": 2,
+                                "decimal": ",",
+                                "group": ".",
+                                "suffix": " €"
+                            }
+                        }
+                    ],
+                    "cellClassName": "border border-gray-400 px-2 py-1",
+                    "className": "border-collapse border-2 border-gray-700",
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "border-b-2 border-gray-700 bg-gray-100",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Hours"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Amount"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Consulting"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "8"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 120000
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Travel expenses, as a flat rate for both days"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell"
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 14550
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "footer": true,
+                            "className": "border-t-3 border-double font-bold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "colSpan": 2,
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Total"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "value": 134550
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Which border wins",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "1fr"
+                        }
+                    ],
+                    "cellClassName": "px-2 py-1",
+                    "className": "border-collapse",
+                    "children": [
+                        {
+                            "t": "row",
+                            "className": "border-y border-gray-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "border-r-4 border-sky-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Wider"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "border-l-2 border-red-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Next to it"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-y border-gray-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "border-r-4 border-sky-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Double"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "border-l-4 border-double",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Next to it"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-y border-gray-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "border-r-2 border-dotted",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Dashed"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "border-l-2 border-dashed",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Next to it"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-y border-gray-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "border-r-3 border-dotted border-teal-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Dotted"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Next to it"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-y border-gray-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "border-hidden",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Hidden"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "border-l-4 border-red-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Next to it"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-y border-gray-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "border-2 border-sky-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "First"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "border-2 border-red-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Next to it"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Cells over rows and columns",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "flex items-start gap-4",
+                    "children": [
+                        {
+                            "t": "table",
+                            "columns": [
+                                {
+                                    "width": "auto"
+                                },
+                                {
+                                    "width": "auto"
+                                },
+                                {
+                                    "width": "auto"
+                                }
+                            ],
+                            "cellClassName": "border-2 border-teal-700 px-2 py-1",
+                            "className": "border-collapse rounded-lg bg-gray-100",
+                            "dir": "ltr",
+                            "children": [
+                                {
+                                    "t": "row",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "rowSpan": 2,
+                                            "className": "border-s-4",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Two rows"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "colSpan": 2,
+                                            "className": "border-b-red-600",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Two columns"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "B2"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "invisible",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "C2"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-4 border-dashed border-amber-600",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "border-0",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "A3"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "border-0",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "B3"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "hidden",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "C3"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "table",
+                            "columns": [
+                                {
+                                    "width": "auto"
+                                },
+                                {
+                                    "width": "auto"
+                                },
+                                {
+                                    "width": "auto"
+                                }
+                            ],
+                            "cellClassName": "border-2 border-teal-700 px-2 py-1",
+                            "className": "border-collapse rounded-lg bg-gray-100",
+                            "dir": "rtl",
+                            "children": [
+                                {
+                                    "t": "row",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "rowSpan": 2,
+                                            "className": "border-s-4",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "שתי שורות"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "colSpan": 2,
+                                            "className": "border-b-red-600",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "שתי עמודות"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "B2"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "invisible",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "C2"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "className": "border-4 border-dashed border-amber-600",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "border-0",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "A3"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "border-0",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "B3"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "cell",
+                                            "className": "hidden",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "C3"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": "A5",
+            "className": "p-[12mm] text-[9pt] leading-[12pt]",
+            "children": [
+                {
+                    "t": "table",
+                    "headerClassName": "border-b-2 border-gray-700 bg-gray-200 font-bold",
+                    "totals": {
+                        "label": "Total",
+                        "className": "font-bold"
+                    },
+                    "cellClassName": "border border-gray-400 px-2 py-0.5 whitespace-pre-line",
+                    "runningTotals": {
+                        "carryForwardLabel": "Subtotal",
+                        "broughtForwardLabel": "Subtotal",
+                        "className": "border-y-3 border-double italic"
+                    },
+                    "className": "border-collapse border-2 border-gray-700",
+                    "rows": 70,
+                    "columns": [
+                        {
+                            "key": "day",
+                            "header": "Day",
+                            "width": "24mm",
+                            "text": {
+                                "at": 0,
+                                "len": 70
+                            }
+                        },
+                        {
+                            "key": "text",
+                            "header": "Text",
+                            "width": "1fr",
+                            "text": {
+                                "at": 70,
+                                "len": 70
+                            }
+                        },
+                        {
+                            "key": "cents",
+                            "header": "Amount",
+                            "width": "28mm",
+                            "align": "right",
+                            "format": {
+                                "minorUnits": 2,
+                                "decimal": ",",
+                                "group": ".",
+                                "suffix": " €"
+                            },
+                            "sum": true,
+                            "values": {
+                                "at": 0,
+                                "len": 70
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "channel": {
+        "text": 0,
+        "ends": 1,
+        "values": 2
+    }
+}

@@ -444,6 +444,7 @@ impl<'t> Walker<'t, '_> {
                 self.content_seen = true;
             }
             FragmentKind::Totals { .. } => self.content_seen = true,
+            FragmentKind::TableLines(_) => {}
         }
     }
 

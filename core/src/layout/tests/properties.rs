@@ -106,6 +106,8 @@ const TABLE_CLASSES: &[&str] = &[
     "border p-[2pt]",
     "mt-[6pt]",
     "divide-y-[2pt]",
+    "border-collapse border-[3pt] gap-y-[2pt] p-[2pt]",
+    "border-collapse divide-y-[2pt]",
 ];
 
 #[derive(Debug, Clone)]

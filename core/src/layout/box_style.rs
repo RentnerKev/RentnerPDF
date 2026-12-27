@@ -130,6 +130,10 @@ pub(super) struct BoxStyle {
     pub margin: Rect<Dimension>,
     pub padding: Rect<Dimension>,
     pub border: Rect<Dimension>,
+    /// `border-hidden`: no line where the borders of a table collapse.
+    pub hides_borders: bool,
+    /// Whether the box is a table with collapsed borders.
+    pub collapses_borders: bool,
     pub overflow: Overflow,
     /// The opacity of the box with everything in it, from 0 to 1; that of a
     /// page is in its template.
@@ -378,6 +382,8 @@ pub(super) fn convert(input: &StyleInput<'_>) -> BoxStyle {
         } else {
             lengths(&style.border_width)
         },
+        hides_borders: style.border_style == Some(BorderStyle::Hidden),
+        collapses_borders: input.role == NodeRole::Table && style.border_collapse == Some(true),
         overflow: style.overflow.unwrap_or(Overflow::Visible),
         opacity: if root {
             1.0

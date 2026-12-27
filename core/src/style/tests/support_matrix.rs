@@ -321,7 +321,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 25] = [
+const NOTES: [(&[&str], &str); 26] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
         "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A grid item fills its column and is as tall as its ratio; with `mx-auto` or `w-fit` it is as tall as the row and as wide as its ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
@@ -469,6 +469,10 @@ const NOTES: [(&[&str], &str); 25] = [
             "divide-gray-200",
         ],
         "Apply to every child but the last, also to hidden ones, as in Tailwind CSS v4; a margin or border class of the child wins. Fragments, lists and components count with the nodes they render. `space-x-*` and `divide-x` follow the text direction. `divide-*` on a table draws lines between all of its rows, on a row between its cells. `space-*` has no effect there, and neither have any effect on a text without inline runs, an image or an SVG: a `NO_EFFECT` warning. Between inline runs, they give an `UNSUPPORTED_CLASS` warning.",
+    ),
+    (
+        &["border-collapse", "border-separate"],
+        "Apply to a `Table`; on other elements, they give an `UNSUPPORTED_CLASS` warning. With `border-collapse`, neighbors share one line, and the CSS rules decide whose border it is: `border-hidden` leaves none, then the wider one wins, `border-double` over solid, dashed and dotted, and cells over rows over the table. Gaps and the padding of the table and its rows do not apply, and `rounded-*` rounds only backgrounds. `border-separate` is the default.",
     ),
     (
         &[

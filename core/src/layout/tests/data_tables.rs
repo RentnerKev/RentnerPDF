@@ -892,6 +892,7 @@ const TABLE_CLASSES: &[&str] = &[
     "divide-y-[2pt]",
     "divide-y divide-y-reverse divide-x-2",
     "border divide-y divide-dashed divide-red-500",
+    "border-collapse border-[3pt] divide-x divide-y-[2pt]",
 ];
 const COLUMN_CLASSES: &[&str] = &[
     "",

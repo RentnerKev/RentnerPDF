@@ -136,6 +136,29 @@ const statement = (
 )
 // #endregion data-table-rows
 
+// #region border-collapse
+const grid = (
+    <Table
+        columns={[{ width: '1fr' }, { width: '30mm', align: 'right' }]}
+        className="border-collapse border-2 border-gray-700"
+        cellClassName="border border-gray-400 px-2 py-1"
+    >
+        <Row header className="border-b-2 border-gray-700 font-bold">
+            <Cell>Item</Cell>
+            <Cell>Hours</Cell>
+        </Row>
+        <Row>
+            <Cell>Consulting</Cell>
+            <Cell>8</Cell>
+        </Row>
+        <Row>
+            <Cell>Support</Cell>
+            <Cell>3</Cell>
+        </Row>
+    </Table>
+)
+// #endregion border-collapse
+
 const engine = await createEngine()
 const result = await engine.renderDetailed(
     <Document>
@@ -143,6 +166,7 @@ const result = await engine.renderDetailed(
             {items}
             {ledger}
             {statement}
+            {grid}
         </Page>
     </Document>,
 )

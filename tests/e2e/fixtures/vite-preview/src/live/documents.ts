@@ -265,7 +265,7 @@ function columns(photo: Uint8Array) {
     ]
 }
 
-/** Space and lines between the children of boxes and of a table. */
+/** Space and lines between the children of boxes and the cells of tables. */
 function spaced() {
     const words = ['One', 'Two', 'Three', 'Four']
     const boxes = words.map((word) =>
@@ -291,6 +291,19 @@ function spaced() {
                 row({ className: 'divide-x divide-dotted' }, [
                     cell({ className: 'p-2' }, word),
                     cell({ className: 'p-2' }, 'Cell'),
+                ]),
+            ),
+        ),
+        table(
+            {
+                className: 'mt-6 border-collapse border-4 border-gray-700',
+                cellClassName: 'border border-gray-400 p-2',
+                columns: [{ width: '1fr' }, { width: '30mm' }],
+            },
+            ['', 'border-y-4 border-double', 'border-dashed'].map((className) =>
+                row({ className }, [
+                    cell({ className: 'border-e-4 border-teal-600' }, 'Wide'),
+                    cell({ className }, 'Cell'),
                 ]),
             ),
         ),

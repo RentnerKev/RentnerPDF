@@ -248,29 +248,37 @@ impl Painter<'_, '_> {
     /// that box is the innermost one, which does not apply to it: the clip
     /// ends for the outline and starts again.
     pub(super) fn draw_outline_of_clip(&mut self, id: BoxId) {
-        let Some(&Scope {
+        let Some(Scope {
             id: clip,
-            kind:
-                ScopeKind::Clip(OverflowClip {
-                    area: (bounds, first, last),
-                    ..
-                }),
+            kind: ScopeKind::Clip(_),
             outlines,
         }) = self.scopes.last()
         else {
             return;
         };
         let own = outlines.wrapping_sub(1);
-        if clip != id
-            || self
-                .outlines
-                .get(own)
-                .is_none_or(|outline| outline.id != id)
-        {
-            return;
+        let is_pending = |outline: &PendingOutline| outline.id == id;
+        if *clip == id && self.outlines.get(own).is_some_and(is_pending) {
+            self.outside_clip(id, |painter| painter.draw_outlines(own));
         }
+    }
+
+    /// Paints with `paint` outside of the overflow clip of box `id` if that
+    /// is the innermost scope: the clip ends before and starts again after.
+    pub(super) fn outside_clip(&mut self, id: BoxId, paint: impl FnOnce(&mut Self)) {
+        let area = match self.scopes.last() {
+            Some(Scope {
+                id: clip,
+                kind: ScopeKind::Clip(clipped),
+                ..
+            }) if *clip == id => Some(clipped.area),
+            _ => None,
+        };
+        let Some((bounds, first, last)) = area else {
+            return paint(self);
+        };
         self.pop_scope();
-        self.draw_outlines(own);
+        paint(self);
         self.push_overflow_clip(id, bounds, first, last);
     }
 
