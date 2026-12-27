@@ -1,23 +1,31 @@
-//! Writes the sfnt container for the tables in an embedded font subset.
+//! Writes a font file from its tables: the subsets that documents embed and
+//! the fonts unpacked from web fonts.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-use super::Error;
-
 #[derive(Default)]
-pub(super) struct FontTables<'a>(BTreeMap<[u8; 4], Cow<'a, [u8]>>);
+pub(crate) struct FontTables<'a>(BTreeMap<[u8; 4], Cow<'a, [u8]>>);
 
 impl<'a> FontTables<'a> {
-    pub(super) fn add(&mut self, tag: &[u8; 4], bytes: impl Into<Cow<'a, [u8]>>) -> &mut Self {
+    pub(crate) fn add(&mut self, tag: &[u8; 4], bytes: impl Into<Cow<'a, [u8]>>) -> &mut Self {
         self.0.insert(*tag, bytes.into());
         self
     }
 
-    pub(super) fn finish(self) -> Result<Vec<u8>, Error> {
+    pub(crate) fn contains(&self, tag: &[u8; 4]) -> bool {
+        self.0.contains_key(tag)
+    }
+
+    pub(crate) fn get(&self, tag: &[u8; 4]) -> Option<&[u8]> {
+        self.0.get(tag).map(|table| &**table)
+    }
+
+    /// The font file; `None` if the tables do not fit the fields of the format.
+    pub(crate) fn finish(self) -> Option<Vec<u8>> {
         // OpenType's recommended physical order for the tables emitted by the subsetter.
         // Unlisted tables follow in tag order. For CFF this includes hmtx.
-        let cff = self.0.contains_key(b"CFF ");
+        let cff = self.contains(b"CFF ") || self.contains(b"CFF2");
         let order: &[&[u8; 4]] = if cff {
             &[b"head", b"hhea", b"maxp", b"name", b"post", b"CFF "]
         } else {
@@ -26,10 +34,10 @@ impl<'a> FontTables<'a> {
                 b"name", b"post",
             ]
         };
-        let count = u16::try_from(self.0.len()).map_err(|_| Error::Size)?;
-        let record_bytes = count.checked_mul(16).ok_or(Error::Size)?;
+        let count = u16::try_from(self.0.len()).ok()?;
+        let record_bytes = count.checked_mul(16)?;
         let selector = count.max(1).ilog2() as u16;
-        let search_range = (1_u16 << selector).checked_mul(16).ok_or(Error::Size)?;
+        let search_range = (1_u16 << selector).checked_mul(16)?;
         let mut bytes = Vec::new();
         bytes.extend_from_slice(if cff { b"OTTO" } else { b"\0\x01\0\0" });
         for field in [
@@ -52,12 +60,11 @@ impl<'a> FontTables<'a> {
         let mut adjustment_offset = None;
         for (index, (tag, data)) in tables {
             let start = bytes.len();
-            let offset = u32::try_from(start).map_err(|_| Error::Size)?;
-            let length = u32::try_from(data.len()).map_err(|_| Error::Size)?;
+            let offset = u32::try_from(start).ok()?;
+            let length = u32::try_from(data.len()).ok()?;
             let end = offset
                 .checked_add(length)
-                .and_then(|n| n.checked_next_multiple_of(4))
-                .ok_or(Error::Size)?;
+                .and_then(|n| n.checked_next_multiple_of(4))?;
             bytes.extend_from_slice(&data);
             bytes.resize(end as usize, 0);
             if &tag == b"head" && length >= 12 {
@@ -77,7 +84,7 @@ impl<'a> FontTables<'a> {
             bytes[offset..offset + 4]
                 .copy_from_slice(&0xB1B0_AFBA_u32.wrapping_sub(sum).to_be_bytes());
         }
-        Ok(bytes)
+        Some(bytes)
     }
 }
 

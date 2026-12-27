@@ -122,7 +122,7 @@ export function instantiate<Exports extends ModuleExports>(
             decode: (...image) => decodeImage(exports as PdfExports, image),
         },
     })
-    if (exports.rpdf_viewer_abi_version?.() !== 7)
+    if (exports.rpdf_viewer_abi_version?.() !== 8)
         throw new Error('Incompatible RentnerPDF viewer WebAssembly interface')
     return exports as ModuleExports as Exports
 }

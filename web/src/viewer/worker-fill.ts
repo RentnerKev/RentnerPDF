@@ -95,8 +95,7 @@ export async function fill(
         fonts.length > 0 &&
         (status === formGlyphMissing || status === formShapingRequired)
     ) {
-        for (const font of await Promise.all(fonts.map(readBlob)))
-            addFont(font, true)
+        for (const font of await readFonts(fonts)) addFont(font, true)
         status = run()
     }
     if (status === formShapingRequired) {
@@ -109,6 +108,24 @@ export async function fill(
         writer,
         (data) => new Blob([data], { type: 'application/pdf' }),
     )
+}
+
+/** Whether the bytes are a WOFF2 or WOFF file: "wOF2" or "wOFF". */
+function isWebFont(font: Uint8Array): boolean {
+    return font[0] === 0x77 && font[1] === 0x4f && font[2] === 0x46
+}
+
+// Only the layout module can unpack web fonts.
+async function readFonts(fonts: readonly Blob[]): Promise<Uint8Array[]> {
+    const files = await Promise.all(fonts.map(readBlob))
+    if (!files.some(isWebFont)) return files
+    const layout = instantiate<LayoutExports>(await prepareModule('layout'))
+    return files.map((font) => {
+        if (!isWebFont(font)) return font
+        write(layout, font)
+        check(layout.rpdf_viewer_unpack_font())
+        return readContent(layout, copyBytes)
+    })
 }
 
 // Only the layout module has the text engine.

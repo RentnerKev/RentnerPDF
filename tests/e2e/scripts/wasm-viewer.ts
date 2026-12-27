@@ -69,6 +69,7 @@ assert.deepEqual(
         'add_font_fallback',
         'open_layout',
         'shape',
+        'unpack_font',
     ),
 )
 assert.deepEqual(
@@ -114,8 +115,8 @@ let decodes = 0
 const host = { images: { decode: () => (decodes++, 0) } }
 
 for (const [module, name, expected] of [
-    [layout, 'rpdf_viewer_abi_version', 7],
-    [writer, 'rpdf_viewer_abi_version', 7],
+    [layout, 'rpdf_viewer_abi_version', 8],
+    [writer, 'rpdf_viewer_abi_version', 8],
     [images, 'rpdf_images_abi_version', 1],
     [security, 'rpdf_security_abi_version', 1],
 ] as const) {
@@ -129,7 +130,7 @@ function call(name: string, ...args: number[]): number {
     return (operation as (...args: number[]) => number)(...args)
 }
 
-assert.equal(call('abi_version'), 7)
+assert.equal(call('abi_version'), 8)
 const pdf = readFileSync('fixtures/pdf/letterhead.pdf')
 const pointer = call('input', pdf.length)
 assert.ok(pointer > 0)

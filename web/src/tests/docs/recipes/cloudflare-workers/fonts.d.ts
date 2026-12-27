@@ -6,4 +6,9 @@ declare module '*.ttf' {
     const bytes: ArrayBuffer
     export default bytes
 }
+
+declare module '*.woff2' {
+    const bytes: ArrayBuffer
+    export default bytes
+}
 // #endregion fonts

@@ -9,6 +9,9 @@
 mod encode;
 mod inflate;
 
+pub(crate) use inflate::huffman::Huffman;
+pub(crate) use inflate::{Bits, Invalid};
+
 pub use encode::ZlibEncoder;
 pub use encode::zlib as encode_zlib;
 pub use inflate::{InflateError, raw as inflate_raw};

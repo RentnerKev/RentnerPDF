@@ -1,6 +1,6 @@
 //! Raw DEFLATE and the zlib wrapper (RFC 1951 and 1950).
 
-mod huffman;
+pub(crate) mod huffman;
 mod output;
 
 #[cfg(test)]
@@ -19,7 +19,8 @@ pub enum InflateError<E> {
     Output(E),
 }
 
-struct Invalid;
+/// A malformed stream, without the caller's own error.
+pub(crate) struct Invalid;
 
 impl<E> From<Invalid> for InflateError<E> {
     fn from(_: Invalid) -> Self {
@@ -187,7 +188,9 @@ fn coded_block<E, F: FnMut(&[u8]) -> Result<(), E>>(
     }
 }
 
-struct Bits<'a> {
+/// Reads bits from the lowest to the highest of each byte. The Brotli decoder
+/// of [`crate::brotli`] shares it.
+pub(crate) struct Bits<'a> {
     input: &'a [u8],
     next: usize,
     buffer: u64,
@@ -195,7 +198,7 @@ struct Bits<'a> {
 }
 
 impl<'a> Bits<'a> {
-    fn new(input: &'a [u8]) -> Self {
+    pub(crate) fn new(input: &'a [u8]) -> Self {
         Self {
             input,
             next: 0,
@@ -204,7 +207,7 @@ impl<'a> Bits<'a> {
         }
     }
 
-    fn read(&mut self, width: u8) -> Result<u16, Invalid> {
+    pub(crate) fn read(&mut self, width: u8) -> Result<u16, Invalid> {
         let value = self.peek(width).ok_or(Invalid)?;
         self.discard(width);
         Ok(value)
@@ -212,7 +215,7 @@ impl<'a> Bits<'a> {
 
     /// Fetches up to 16 low bits without consuming them. A short read still
     /// leaves the remaining bits available for a shorter Huffman code.
-    fn peek(&mut self, width: u8) -> Option<u16> {
+    pub(crate) fn peek(&mut self, width: u8) -> Option<u16> {
         if self.count < width {
             self.refill(width)?;
         }
@@ -243,9 +246,17 @@ impl<'a> Bits<'a> {
         self.count -= width;
     }
 
+    /// Moves to the next byte boundary over bits that must be zero.
+    pub(crate) fn align(&mut self) -> Result<(), Invalid> {
+        match self.read(self.count % 8)? {
+            0 => Ok(()),
+            _ => Err(Invalid),
+        }
+    }
+
     /// Discards padding and reads a byte-aligned prefix. Return whole bytes
     /// fetched by Huffman lookahead to the input before reading the prefix.
-    fn aligned(&mut self, length: usize) -> &'a [u8] {
+    pub(crate) fn aligned(&mut self, length: usize) -> &'a [u8] {
         let start = self.input.len() - self.remaining().len();
         let end = start.saturating_add(length).min(self.input.len());
         self.next = end;

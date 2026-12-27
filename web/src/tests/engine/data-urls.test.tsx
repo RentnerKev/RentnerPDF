@@ -326,14 +326,14 @@ describe('fonts', () => {
             createEngine({ fonts: [notoSans, './Brand.ttf'] }),
         ).rejects.toThrow(
             new TypeError(
-                'fonts[1] must be the bytes of a TrueType or OpenType font (Uint8Array or ArrayBuffer) or a data URL with them; read the file first',
+                'fonts[1] must be the bytes of a TrueType, OpenType, WOFF2 or WOFF font (Uint8Array or ArrayBuffer) or a data URL with them; read the file first',
             ),
         )
         await expect(
             engine('native').registerFont('data:font/ttf;base64,ab*d'),
         ).rejects.toThrow(
             new TypeError(
-                'font is a broken data URL; it must look like "data:font/ttf;base64,…", with valid content',
+                'font is a broken data URL; it must look like "data:font/woff2;base64,…", with valid content',
             ),
         )
     })

@@ -1,8 +1,9 @@
-//! Shapes form values with the text engine.
+//! Shapes form values with the text engine and unpacks web fonts for them.
 
 use crate::ErrorCode;
 use crate::cancel::CancelToken;
 use crate::display::Fill;
+use crate::fonts::webfont::{UnpackError, WebFont};
 use crate::ir::OverflowWrap;
 use crate::limits::Limits;
 use crate::text::{
@@ -19,6 +20,20 @@ const FILL: Fill = Fill {
     b: 0.0,
     opacity: 1.0,
 };
+
+/// A font file of the application, unpacked if it is a web font. The writer
+/// embeds the file in the PDF, so it needs the font inside.
+pub(in crate::viewer) fn unpacked_font(data: Vec<u8>) -> Result<Vec<u8>, Error> {
+    let Some(format) = WebFont::of(&data) else {
+        return Ok(data);
+    };
+    format
+        .unpack(&data, Limits::default().max_font_bytes)
+        .map_err(|error| match error {
+            UnpackError::Damaged => Error::UnsupportedFont,
+            UnpackError::TooLarge(_) => Error::Limit,
+        })
+}
 
 #[derive(Default)]
 pub(in crate::viewer) struct EngineShaper {

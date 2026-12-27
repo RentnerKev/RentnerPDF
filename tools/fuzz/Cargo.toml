@@ -2,7 +2,7 @@
 # each followed by a render with tight limits.
 #
 # - markup, ir_json: the React path's markup and the IR JSON
-# - svg, image, letterhead, font: asset and font bytes
+# - svg, image, letterhead, font: asset and font bytes, also of web fonts
 # - letterhead_redraw: letterhead PDFs through the PDF/A redraw's interpreter
 # - page_export: pages of a PDF copied into a new one, exported again and
 #   merged, and the engine's search for invoice XML
