@@ -78,10 +78,12 @@ fn the_unpacked_size_is_limited() {
     for (packed, _) in FONTS {
         let data = font(&format!("web/{packed}"));
         let size = unpack(&data, usize::MAX).expect("unpacks").len();
-        assert!(matches!(
-            unpack(&data, size / 2),
-            Err(UnpackError::TooLarge(_))
-        ));
+        for limit in [size / 2, size - 1] {
+            assert!(matches!(
+                unpack(&data, limit),
+                Err(UnpackError::TooLarge(_))
+            ));
+        }
         assert!(unpack(&data, size + 1024).is_ok());
     }
     // A table that says it has 4 GiB.
@@ -114,7 +116,7 @@ fn changed_bytes_never_give_more_than_the_limit() {
                 let mut data = data.clone();
                 data[index] ^= change;
                 if let Ok(font) = unpack(&data, LIMIT) {
-                    assert!(font.len() <= LIMIT + 1024);
+                    assert!(font.len() <= LIMIT);
                 }
             }
         }

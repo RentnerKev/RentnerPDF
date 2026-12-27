@@ -45,7 +45,7 @@ impl WebFont {
             Ok(size) if size <= limit => Ok(()),
             _ => Err(UnpackError::TooLarge(size)),
         };
-        match self {
+        let font = match self {
             Self::Woff => {
                 let file = woff::File::read(data).ok_or(UnpackError::Damaged)?;
                 within(file.unpacked_size())?;
@@ -57,7 +57,10 @@ impl WebFont {
                 file.unpack(limit)
             }
         }
-        .ok_or(UnpackError::Damaged)
+        .ok_or(UnpackError::Damaged)?;
+        // Tables that WOFF2 rebuilds can have another size than the file says.
+        within(font.len() as u64)?;
+        Ok(font)
     }
 }
 

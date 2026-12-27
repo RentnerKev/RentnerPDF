@@ -162,6 +162,9 @@ impl Decoder<'_> {
             )?,
         };
 
+        // Every command adds output or reads bits, also where all codes have
+        // one symbol: a distance without bits of its own only reaches the
+        // first words of the dictionary, which no transform cuts to nothing.
         while self.output.len() < end {
             let kind = commands.next(&mut self.bits)?;
             let command = command_codes[kind].symbol(&mut self.bits)?;
