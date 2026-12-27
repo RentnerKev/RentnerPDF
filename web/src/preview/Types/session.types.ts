@@ -33,6 +33,11 @@ export type PreviewSnapshot =
 
 export interface PreviewSessionOptions<Input> {
     readonly render: PreviewRender<Input>
+    /**
+     * Whether a server renders this input. The session finds out by the first
+     * answer otherwise, and has one request at a time until then.
+     */
+    readonly isRemote?: (input: Input) => boolean
     readonly onChange: (snapshot: PreviewSnapshot) => void
     readonly onError: (error: unknown) => void
     /** Where the viewer's files are when a letterhead needs them. */

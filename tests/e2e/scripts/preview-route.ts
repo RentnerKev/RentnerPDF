@@ -28,19 +28,24 @@ async function readAnswers(url: string): Promise<(number | string)[]> {
     return (await response.json()) as (number | string)[]
 }
 
-/** The answer after the first `count` ones, once the server has it. */
-async function answerAfter(
+/**
+ * The answers after the first `count` ones, once there are `expected` ones and
+ * none is open.
+ */
+async function answersAfter(
     url: string,
     count: number,
-): Promise<number | string | undefined> {
+    expected = 0,
+): Promise<(number | string)[]> {
+    let answers: (number | string)[] = []
     for (let attempt = 0; attempt < 50; attempt++) {
         // eslint-disable-next-line no-await-in-loop -- polls one server until it has answered
-        const answers = await readAnswers(url)
-        if (answers.length > count) return answers.at(-1)
+        answers = (await readAnswers(url)).slice(count)
+        if (answers.length >= expected && !answers.includes('open')) break
         // eslint-disable-next-line no-await-in-loop -- polls one server until it has answered
         await delay(100)
     }
-    return undefined
+    return answers
 }
 
 /** Closes the connection in the middle of the body. */
@@ -100,12 +105,12 @@ export async function checkPreviewRoute(
         () => problems.push('the cancelled request has an answer'),
         () => undefined,
     )
-    const answer = await answerAfter(url, cancelled.length)
+    const [answer] = await answersAfter(url, cancelled.length, 1)
     check('a cancelled request', answer, 499)
     // Not every server calls the route before it has the whole body.
     await postHalf(url)
     await delay(500)
-    for (const other of (await readAnswers(url)).slice(cancelled.length + 1))
+    for (const other of await answersAfter(url, cancelled.length + 1))
         check('a request with half a body', other, 499)
     // TanStack Start itself logs an `AbortError` for every cancelled request.
     const [error] = /RentnerPdfError|ABORTED/.exec(output().slice(length)) ?? []

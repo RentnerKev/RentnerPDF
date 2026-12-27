@@ -1,6 +1,6 @@
 // `previewResponse`: the route that `<PdfPreview render="/api/…">` calls, as
 // a web `Response` like that of `pdfResponse()`.
-import { raceAbort } from './abort.ts'
+import { raceAbort, subscribeAbort } from './abort.ts'
 import { concatBytes } from './bytes.ts'
 import { RentnerPdfError } from './errors.ts'
 import { renderWithin, respondTo, withDefaults } from './pdf-response.ts'
@@ -17,26 +17,34 @@ const MAX_BODY_MIB = 4
 const MAX_BODY_BYTES = MAX_BODY_MIB * 1024 * 1024
 
 /** The whole body, or `undefined` for one above the limit. */
-async function readBody({
-    body,
-    headers,
-}: PreviewHttpRequest): Promise<Uint8Array | undefined> {
+async function readBody(
+    { body, headers }: PreviewHttpRequest,
+    signal: AbortSignal,
+): Promise<Uint8Array | undefined> {
     if (Number(headers.get('content-length')) > MAX_BODY_BYTES) return undefined
     const chunks: Uint8Array[] = []
     if (body === null) return concatBytes(chunks)
     const reader = body.getReader()
-    let length = 0
-    for (;;) {
-        // eslint-disable-next-line no-await-in-loop -- The limit can stop the next read.
-        const { done, value } = await reader.read()
-        if (done) return concatBytes(chunks, length)
-        length += value.byteLength
-        if (length > MAX_BODY_BYTES) {
-            // The answer does not wait for the rest of the body.
-            void reader.cancel().catch(() => undefined)
-            return undefined
+    function stop(): void {
+        // The answer does not wait for the rest of the body.
+        void reader.cancel().catch(() => undefined)
+    }
+    const unsubscribe = subscribeAbort(signal, stop)
+    try {
+        let length = 0
+        for (;;) {
+            // eslint-disable-next-line no-await-in-loop -- The limit can stop the next read.
+            const { done, value } = await reader.read()
+            if (done) return concatBytes(chunks, length)
+            length += value.byteLength
+            if (length > MAX_BODY_BYTES) {
+                stop()
+                return undefined
+            }
+            chunks.push(value)
         }
-        chunks.push(value)
+    } finally {
+        unsubscribe()
     }
 }
 
@@ -110,7 +118,7 @@ export function respondWithPreview<Document>(
     }
 
     return respondTo(request, async (signal) => {
-        const bytes = await raceAbort(readBody(request), signal)
+        const bytes = await raceAbort(readBody(request, signal), signal)
         if (bytes === undefined)
             return refuse(
                 413,
@@ -150,7 +158,8 @@ export function respondWithPreview<Document>(
  * })
  * ```
  *
- * The answer has the header `cache-control: no-store`. A body that is no
+ * The answer has the header `cache-control: no-store`, unless `headers` or
+ * your own `Response` say something else. A body that is no
  * request of a preview gets status 400, one above 4 MiB gets 413. The render
  * stops when the browser no longer needs it; a failed render rejects, so the
  * framework answers it with its error page.

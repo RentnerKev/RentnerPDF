@@ -20,11 +20,15 @@ function isDraft(input: unknown): input is Draft {
     )
 }
 
-/** The status of every answer, or its error: the consumer check reads them. */
+/**
+ * The status of every answer, or its error, and `open` until there is one: the
+ * consumer check reads them.
+ */
 export const answers: (number | string)[] = []
 
 /** Lays out the pages of the invoice for a live preview. */
 export async function invoicePreview(request: Request): Promise<Response> {
+    const index = answers.push('open') - 1
     try {
         const response = await previewResponse(request, async (input) => {
             if (!isDraft(input))
@@ -35,10 +39,10 @@ export async function invoicePreview(request: Request): Promise<Response> {
                 invoice: loadInvoice(input.number),
             })
         })
-        answers.push(response.status)
+        answers[index] = response.status
         return response
     } catch (error) {
-        answers.push(String(error))
+        answers[index] = String(error)
         throw error
     }
 }

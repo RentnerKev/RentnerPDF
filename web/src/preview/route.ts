@@ -39,6 +39,9 @@ function carried(
     key: string,
     value: unknown,
 ): unknown {
+    // An object leaves out such a field, but a list would get a `null`.
+    if (value === undefined && Array.isArray(this))
+        throw new TypeError(`"${key}" is undefined`)
     const original = this[key]
     // A `Buffer` has a `toJSON()`, which lists its bytes.
     const type = ArrayBuffer.isView(original)

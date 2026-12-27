@@ -19,23 +19,30 @@ export function useLivePreview<Input>({
     onError,
     onElementClick,
 }: PdfLivePreviewProps<Input>) {
-    const route = typeof render === 'string' ? render : undefined
-    const [current, setCurrent] = useState({ input, route })
+    const [current, setCurrent] = useState({ input, render })
     const [snapshot, setSnapshot] = useState<PreviewSnapshot>()
     const latest = useLatest({ render, assetBaseUrl, onElementClick })
     const handleError = useViewerErrors(onError)
-    if (current.route !== route || !sameDocument(current.input, input))
-        setCurrent({ input, route })
+    // Another function does the same work, another URL does not.
+    const isOtherRoute =
+        current.render !== render &&
+        (typeof current.render === 'string' || typeof render === 'string')
+    if (isOtherRoute || !sameDocument(current.input, input))
+        setCurrent({ input, render })
 
     const [session] = useState(
         () =>
             new PreviewSession<typeof current>({
                 render(shown, options) {
-                    const target = shown.route ?? latest.current.render
-                    return typeof target === 'string'
-                        ? postPreview(target, shown.input, options)
-                        : target(shown.input, options)
+                    if (typeof shown.render === 'string')
+                        return postPreview(shown.render, shown.input, options)
+                    // The input of a function never goes to a later URL.
+                    const { render: newest } = latest.current
+                    const renderInput =
+                        typeof newest === 'string' ? shown.render : newest
+                    return renderInput(shown.input, options)
                 },
+                isRemote: (shown) => typeof shown.render === 'string',
                 assetBaseUrl: () => latest.current.assetBaseUrl,
                 onChange: setSnapshot,
                 onError: handleError,

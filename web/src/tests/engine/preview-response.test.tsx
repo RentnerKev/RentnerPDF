@@ -240,6 +240,26 @@ describe.each(entries)('previewResponse() of %s', (_entry, respond) => {
         expect(sent).toBeLessThan(maxBytes + 1024 * 1024)
     })
 
+    test('stops to read a body when its client leaves', async () => {
+        const client = new AbortController()
+        const { promise: cancelled, resolve: cancel } =
+            Promise.withResolvers<void>()
+        const body = new ReadableStream<Uint8Array>({
+            // The rest never arrives.
+            start: (controller) => controller.enqueue(new Uint8Array(8)),
+            cancel: () => cancel(),
+        })
+        const response = respond({
+            body,
+            headers: new Headers(),
+            signal: client.signal,
+        })
+        await Bun.sleep(1)
+        client.abort()
+        expect((await response).status).toBe(499)
+        await cancelled
+    })
+
     test('is empty for a client that left', async () => {
         const early = await respond(
             post({ input: 1, request: '' }, AbortSignal.abort()),

@@ -70,6 +70,7 @@ describe('an input that JSON cannot carry', () => {
     cycle.self = cycle
     test.each([
         ['it is undefined', undefined],
+        ['"1" is undefined', { items: ['a', undefined] }],
         ['"logo" is Uint8Array', { logo: new Uint8Array(3) }],
         ['"logo" is Uint8Array', { logo: Buffer.from('abc') }],
         ['"logo" is ArrayBuffer', { logo: new ArrayBuffer(3) }],
