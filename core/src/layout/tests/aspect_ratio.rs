@@ -229,6 +229,147 @@ fn limits_of_flex_items_apply_through_the_ratio() {
     assert_close(width, height);
 }
 
+/// The sizes are those of Chromium and Firefox. Six words of 18 × 10 pt need
+/// 20 pt in the column and 60 pt in a box of 30 pt.
+#[test]
+fn width_limits_of_column_items_limit_the_height_of_the_content() {
+    let words = |count| vec![view("w-[18pt] h-[10pt] shrink-0", &[]); count];
+    let item = |parent: &str, class: &str, count: usize| {
+        let class = format!("flex flex-wrap {class}");
+        size(&page(&view(parent, &[view(&class, &words(count))])), CHILD)
+    };
+    for own in ["", "self-start", "w-fit"] {
+        for (class, count, expected) in [
+            ("aspect-square max-w-[48pt]", 14, (48.0, 48.0)),
+            ("aspect-[2/1] max-w-[48pt]", 6, (48.0, 24.0)),
+            ("aspect-square max-w-1/2", 6, (30.0, 30.0)),
+            ("aspect-[2/1] max-w-fit", 14, (60.0, 30.0)),
+            // Content that fits, and a limit that is wide enough.
+            ("aspect-square max-w-[48pt]", 6, (48.0, 48.0)),
+            ("aspect-[1/2] max-w-[48pt]", 14, (48.0, 96.0)),
+        ] {
+            let actual = item("flex flex-col w-[60pt]", &format!("{class} {own}"), count);
+            assert!(
+                (actual.0 - expected.0).abs() < 0.01 && (actual.1 - expected.1).abs() < 0.01,
+                "{class} {own}, {count} words: {actual:?}"
+            );
+        }
+    }
+    for (parent, class, expected) in [
+        // Without a limit, the content makes the item taller.
+        ("flex flex-col w-[60pt]", "w-[30pt]", (30.0, 60.0)),
+        // A width of its own stays, and only the height follows the limit.
+        (
+            "flex flex-col w-[60pt]",
+            "w-[30pt] max-w-[48pt]",
+            (30.0, 48.0),
+        ),
+        (
+            "flex flex-col w-[60pt]",
+            "w-[30pt] min-w-[50pt]",
+            (50.0, 50.0),
+        ),
+        (
+            "flex flex-col w-[60pt] h-[20pt]",
+            "w-[30pt] max-w-[48pt]",
+            (30.0, 48.0),
+        ),
+        ("flex flex-col w-[60pt]", "w-[30pt] min-h-0", (30.0, 30.0)),
+        // Only the main axis of the item has this minimum.
+        (
+            "flex w-[60pt] items-start",
+            "w-[30pt] max-w-[48pt]",
+            (30.0, 60.0),
+        ),
+        ("w-[60pt]", "w-[30pt] max-w-[48pt]", (30.0, 60.0)),
+    ] {
+        let actual = item(parent, &format!("aspect-square {class}"), 6);
+        assert!(
+            (actual.0 - expected.0).abs() < 0.01 && (actual.1 - expected.1).abs() < 0.01,
+            "{parent} | {class}: {actual:?}"
+        );
+    }
+}
+
+/// `min-h-fit` and `max-h-fit` are the height from the ratio, as in Chromium.
+#[test]
+fn height_limits_from_the_content_follow_the_ratio() {
+    let words = |count| vec![view("w-[18pt] h-[10pt] shrink-0", &[]); count];
+    for parent in ["", "flex items-start", "flex flex-col", "grid"] {
+        for (class, count, expected) in [
+            ("w-[30pt] aspect-square max-h-fit", 2, (30.0, 30.0)),
+            ("w-[30pt] aspect-square max-h-fit", 6, (30.0, 30.0)),
+            ("w-[30pt] aspect-square min-h-fit", 6, (30.0, 30.0)),
+            ("w-[30pt] aspect-square h-[10pt] min-h-fit", 6, (30.0, 30.0)),
+            ("w-[30pt] aspect-square h-[90pt] max-h-min", 6, (30.0, 30.0)),
+            ("w-fit aspect-square max-h-fit", 2, (36.0, 36.0)),
+            ("w-fit aspect-[2/1] max-w-[48pt] max-h-max", 6, (48.0, 24.0)),
+            // As the height itself, the content still makes the box taller.
+            ("w-[30pt] aspect-square h-fit", 6, (30.0, 60.0)),
+        ] {
+            let class = format!("flex flex-wrap {class}");
+            let parent = format!("{parent} w-[60pt]");
+            let actual = size(&page(&view(&parent, &[view(&class, &words(count))])), CHILD);
+            assert!(
+                (actual.0 - expected.0).abs() < 0.01 && (actual.1 - expected.1).abs() < 0.01,
+                "{parent} | {class}, {count} words: {actual:?}"
+            );
+        }
+    }
+}
+
+/// The width that such a limit starts from is not the one that follows from
+/// the height of the item. The sizes are those of Chromium and Firefox.
+#[test]
+fn height_limits_from_the_content_ignore_the_height_of_a_column_item() {
+    let words = |count| vec![view("w-[18pt] h-[10pt] shrink-0", &[]); count];
+    let column = "flex flex-col w-[60pt] h-[40pt]";
+    let wrap = "flex flex-col flex-wrap content-start w-[60pt] h-[150pt]";
+    for (parent, class, count, expected) in [
+        // Two words are 36 wide, so 36 is the least height.
+        (column, "self-start h-[60pt] min-h-fit", 2, (40.0, 40.0)),
+        (column, "w-fit h-[60pt] min-h-fit", 2, (40.0, 40.0)),
+        (column, "max-w-fit h-[60pt] min-h-fit", 2, (40.0, 40.0)),
+        (column, "self-start h-[60pt] min-h-fit", 6, (60.0, 60.0)),
+        // An item of a column that wraps is as wide as its content.
+        (wrap, "", 2, (36.0, 36.0)),
+        (wrap, "max-h-fit", 2, (36.0, 36.0)),
+        (wrap, "min-w-[50pt]", 2, (50.0, 50.0)),
+        (wrap, "max-w-[48pt]", 6, (48.0, 48.0)),
+    ] {
+        let item = view(
+            &format!("flex flex-wrap aspect-square {class}"),
+            &words(count),
+        );
+        let actual = size(&page(&view(parent, &[item])), CHILD);
+        assert!(
+            (actual.0 - expected.0).abs() < 0.01 && (actual.1 - expected.1).abs() < 0.01,
+            "{parent} | {class}, {count} words: {actual:?}"
+        );
+    }
+}
+
+/// While the parent looks for its own width, a width in percent is
+/// automatic, and the limits of the height count through the ratio.
+#[test]
+fn height_limits_widen_the_parent_of_a_width_in_percent() {
+    for parent in ["w-fit", "flex w-fit", "flex flex-col w-fit"] {
+        for (class, width) in [
+            ("aspect-[2/1] w-full min-h-[25pt]", 50.0),
+            ("aspect-[2/1] w-full max-h-[10pt]", 20.0),
+            ("aspect-[2/1] w-full", 30.0),
+            ("w-full min-h-[25pt]", 30.0),
+        ] {
+            let laid = page(&view(parent, &[view(class, &[view("w-[30pt]", &[])])]));
+            let actual = size(&laid, PATH).0;
+            assert!(
+                (actual - width).abs() < 0.01,
+                "{parent} | {class}: {actual}"
+            );
+        }
+    }
+}
+
 #[test]
 fn grid_items_fill_the_column_and_keep_their_ratio() {
     let cells = [view("aspect-square", &[]), view("h-[150pt]", &[])];
@@ -640,9 +781,15 @@ fn a_box_with_its_ratio_stays_whole_and_a_taller_one_breaks() {
     let laid = page_of(90.0, &format!("{spacer},{}", boxed(12)));
     let node = laid.node("pages[0].children[1]");
     assert!(laid.pages_of(node).len() > 1);
-    // A limit that makes it shorter does not keep it together either.
-    let short = view("aspect-square w-full max-h-fit", &[text(10, "")]);
-    let laid = page_of(100.0, &short);
+    // A minimum that makes it taller does not keep it together either.
+    let tall = view("aspect-[2] w-full min-h-[180pt]", &[text(10, "")]);
+    let laid = page_of(100.0, &tall);
     assert_size(&laid, PATH, (200.0, 180.0));
     assert_eq!(laid.pages_of(laid.node(PATH)), [0, 1]);
+    // A maximum from the content keeps the ratio, and so the box together.
+    let kept = view("aspect-square w-20 max-h-fit", &[text(12, "")]);
+    let laid = page_of(90.0, &format!("{spacer},{kept}"));
+    let node = laid.node("pages[0].children[1]");
+    assert_size(&laid, "pages[0].children[1]", (60.0, 60.0));
+    assert_eq!(laid.pages_of(node), [1]);
 }

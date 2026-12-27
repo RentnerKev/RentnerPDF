@@ -121,6 +121,31 @@ impl Frame {
         }
     }
 
+    /// Fills in the minimum and maximum heights that are the height of the
+    /// content.
+    pub(super) fn limit_height_to_content(&mut self, height: f32) {
+        if self.style.min_size.height.is_content() {
+            self.min.height = Some(height);
+        }
+        if self.style.max_size.height.is_content() {
+            self.max.height = Some(height);
+        }
+        self.known.height = self.known.height.map(|height| self.clamp_height(height));
+    }
+
+    /// `height` within the heights that the minimum and maximum width have
+    /// through the aspect `ratio`.
+    pub(super) fn limit_height_through_ratio(&self, height: f32, ratio: f32) -> f32 {
+        let limit = |width: Option<f32>| {
+            width
+                .map(|width| width / ratio)
+                .filter(|height| height.is_finite())
+        };
+        height
+            .min(limit(self.max.width).unwrap_or(f32::INFINITY))
+            .max(limit(self.min.width).unwrap_or(0.0))
+    }
+
     pub(super) fn inner(&self) -> Size<Option<f32>> {
         Size {
             width: self
