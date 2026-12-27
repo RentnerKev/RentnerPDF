@@ -114,14 +114,14 @@ test('validates each profile against the same invoice', () => {
         expect(error).toMatchObject({
             code: 'INVOICE_INVALID',
             path: 'payment',
-            details: { rule: 'BR-DE-1' },
+            details: { rule: 'BR-DE-1', validation: 'basic' },
         })
     }
 })
 
 test('enforces input shape before computing an invoice', () => {
     expect(() => createInvoice({ ...input, issueDate: '2026-02-29' })).toThrow(
-        'Expected a calendar date in YYYY-MM-DD format (at issueDate)',
+        'Expected a calendar date in YYYY-MM-DD format, such as "2026-12-01", but got "2026-02-29" (at issueDate)',
     )
     expect(() => createInvoice({ ...input, lines: [] })).toThrow(
         RentnerPdfError,

@@ -10,6 +10,7 @@ import {
     type InvoiceProfile,
     type InvoiceTax,
 } from '../../index.ts'
+import { invoiceMistakes } from './invoice-mistakes.ts'
 
 const party = {
     name: 'Example Business',
@@ -173,7 +174,10 @@ describe('createInvoice', () => {
             'buyer.contact.email',
             { buyer: { ...party, contact: { name: 'A', telephone: '1' } } },
         ],
-        ['payment.meansCode', { payment: { meansCode: '10', iban: 'DE0' } }],
+        [
+            'payment.meansCode',
+            { payment: { meansCode: '10', iban: 'DE02120300000000202051' } },
+        ],
         ['lines', { lines: 'Service' }],
         ['lines[0].quantity', { lines: [{ ...line, quantity: '0' }] }],
         ['lines[0].unitPrice', { lines: [{ ...line, unitPrice: '1,50' }] }],
@@ -206,16 +210,14 @@ describe('createInvoice', () => {
             { allowances: [{ ...allowance, tax: { ...standard, rate: '7' } }] },
         ],
     ])('rejects a wrong %s', (path, changes) => {
-        function create() {
-            return createInvoice({ ...input, ...changes })
-        }
-        expect(create).toThrow(
-            expect.objectContaining({
-                code: 'INVOICE_INVALID',
-                path,
-                details: { rule: 'INVOICE_INPUT' },
-            }),
-        )
+        const error = invoiceMistakes({ ...input, ...changes })
+        expect(error).toMatchObject({
+            code: 'INVOICE_INVALID',
+            path,
+            details: { rule: 'INVOICE_INPUT' },
+        })
+        // Nothing else is wrong because of it.
+        expect(error.issues).toMatchObject([{ rule: 'INVOICE_INPUT', path }])
     })
 
     test('one VAT breakdown combines the reason and the code of its lines', () => {

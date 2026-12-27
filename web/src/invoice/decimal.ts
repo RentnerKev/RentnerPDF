@@ -1,10 +1,6 @@
-import { invoiceError } from './validation.ts'
-
-interface Decimal {
-    readonly units: bigint
-    readonly divisor: bigint
-    readonly text: string
-}
+import { expected } from './issues.ts'
+import type { ReportMistake } from './Types/issue.types.ts'
+import type { Decimal } from './Types/tax.types.ts'
 
 const decimalPattern = /^(\d{1,24})(?:\.(\d{1,12}))?$/u
 
@@ -12,52 +8,68 @@ const decimalPattern = /^(\d{1,24})(?:\.(\d{1,12}))?$/u
 const maximumNumberDigits = 15
 
 /**
- * The shortest decimal form of a number without an exponent, or undefined for
- * one that is negative, infinite or `NaN`.
+ * The digits of a number's shortest decimal form and how many of them are
+ * fractional, or undefined for one that is negative, infinite or `NaN`.
  */
-function numberText(value: number, path: string): string | undefined {
+function numberDigits(value: number) {
     const match = /^(\d)(?:\.(\d+))?e([+-]\d+)$/u.exec(value.toExponential())
     if (match === null) return undefined
     const [, first = '', rest = '', exponent] = match
-    const digits = first + rest
-    if (digits.length > maximumNumberDigits) {
-        throw invoiceError(
-            'INVOICE_INPUT',
-            path,
-            `The number ${value} has more than ${maximumNumberDigits} significant digits, like the result of a floating-point calculation. Round it, for example with Number(value.toFixed(2)), or pass a decimal string`,
-        )
-    }
-    const scale = rest.length - Number(exponent)
+    return { digits: first + rest, scale: rest.length - Number(exponent) }
+}
+
+/** The decimal string of digits, without an exponent. */
+function plainDecimal(digits: string, scale: number): string {
     if (scale <= 0) return digits + '0'.repeat(-scale)
     return `${digits.slice(0, -scale) || '0'}.${digits.slice(-scale).padStart(scale, '0')}`
 }
 
+function withoutLastZeros(digits: string): string {
+    let end = digits.length
+    while (digits[end - 1] === '0') end -= 1
+    return digits.slice(0, end)
+}
+
+/** A non-negative decimal, or undefined after reporting what is wrong. */
 export function readDecimal(
     value: unknown,
     path: string,
+    report: ReportMistake,
     maximumScale = 12,
-): Decimal {
-    const source = typeof value === 'number' ? numberText(value, path) : value
+): Decimal | undefined {
+    let source = value
+    if (typeof value === 'number') {
+        const number = numberDigits(value)
+        if (number && number.digits.length > maximumNumberDigits) {
+            report(
+                path,
+                `The number ${value} has more than ${maximumNumberDigits} significant digits, like the result of a floating-point calculation. Round it, for example with Number(value.toFixed(2)), or pass a decimal string`,
+            )
+            return undefined
+        }
+        source = number && plainDecimal(number.digits, number.scale)
+    }
     const match =
         typeof source === 'string' ? decimalPattern.exec(source) : null
     if (match === null) {
-        throw invoiceError(
-            'INVOICE_INPUT',
+        report(
             path,
-            'Expected a non-negative number or decimal string with at most 24 integer and 12 fractional digits',
+            expected(
+                'a non-negative number or decimal string with at most 24 integer and 12 fractional digits, such as 85.1 or "85.10"',
+                value,
+                typeof value === 'string' && value.includes(',')
+                    ? 'Use a point as the decimal separator'
+                    : '',
+            ),
         )
+        return undefined
     }
 
     const [, whole = '0', fraction = ''] = match
-    let precision = fraction.length
-    while (fraction[precision - 1] === '0') precision--
-    const significant = fraction.slice(0, precision)
+    const significant = withoutLastZeros(fraction)
     if (significant.length > maximumScale) {
-        throw invoiceError(
-            'INVOICE_INPUT',
-            path,
-            `Expected at most ${maximumScale} fractional digits`,
-        )
+        report(path, `Expected at most ${maximumScale} fractional digits`)
+        return undefined
     }
 
     const integer = BigInt(whole)

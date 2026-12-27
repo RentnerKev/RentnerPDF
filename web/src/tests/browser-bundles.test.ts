@@ -63,7 +63,8 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // PdfViewer, 139,983 bytes. A plain label for `totals` and `runningTotals`
 // (#496): +197 B for both, 54,005 and 140,180 bytes. `data:` URLs as pictures
 // and fonts (#499): +948 B for openPdf, 54,953 bytes, and +1,025 B for PdfViewer,
-// 141,211 bytes.
+// 141,211 bytes. An error takes further mistakes of an invoice after its path
+// (#505): +29 B for both, 54,982 and 141,240 bytes.
 const viewerCoreBudget = 53 * 1024 + 768
 const viewerBudget = 138 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without

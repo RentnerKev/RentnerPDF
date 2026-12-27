@@ -1,0 +1,183 @@
+// The codes of an invoice: what a wrong one should have been.
+import { displayName } from './format.ts'
+import { germanInvoiceTerms } from './german-terms.ts'
+import { expected } from './issues.ts'
+import type { ReportMistake } from './Types/issue.types.ts'
+import type { CommonUnitCode } from './Types/unit-code.types.ts'
+import type { UnitName } from './Types/unit-name.types.ts'
+import { unitCodeGroups } from './unit-codes.generated.ts'
+import { unitNames } from './unit-names.ts'
+
+/** Usual abbreviations of units in English and German, besides their names. */
+const unitAbbreviations: Readonly<Partial<Record<CommonUnitCode, string>>> = {
+    H87: 'pc pcs pce stk st stck stueck',
+    LS: 'flat pauschal psch',
+    SEC: 's sek',
+    HUR: 'h hr hrs std stdn',
+    DAY: 'd',
+    WEE: 'wk wo',
+    MON: 'mo mth',
+    ANN: 'yr',
+    GRM: 'g',
+    KGM: 'kg kilo kilos',
+    TNE: 't to',
+    MMT: 'mm millimeters',
+    CMT: 'cm centimeter centimeters',
+    MTR: 'm meters lfm',
+    KMT: 'km kilometers',
+    MTK: 'm2 qm sqm squaremeter squaremeters',
+    MTQ: 'm3 cbm cubicmeter cubicmeters',
+    MLT: 'ml milliliters',
+    LTR: 'l ltr liters',
+    P1: '%',
+}
+
+/** Text without its case, dots and spaces: `Std.` and `std` are the same. */
+function comparable(text: string): string {
+    return text
+        .normalize('NFKC')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}%€$£]/gu, '')
+}
+
+/** Whether UN/ECE Recommendation 20 or 21 has the code. */
+function isUnitCode(code: string): boolean {
+    if (!/^[A-Z\d]{1,3}$/u.test(code)) return false
+    const [start, third] = [code.slice(0, 2), code[2]]
+    const end = third === undefined ? '(?: |$)' : `[^ ]*${third}`
+    return new RegExp(`(?:^| )${start}${end}`, 'u').test(unitCodeGroups)
+}
+
+function namesOf(name: UnitName): readonly string[] {
+    return typeof name === 'string' ? [name] : Object.values(name)
+}
+
+/** The unit code that a name, an abbreviation or another case stands for. */
+function unitCodeFor(text: string): string | undefined {
+    const wanted = comparable(text)
+    const german: Readonly<Record<string, UnitName>> = germanInvoiceTerms.units
+    for (const [code, name] of Object.entries(unitNames)) {
+        const abbreviations = unitAbbreviations[code as CommonUnitCode]
+        const names = [
+            ...namesOf(name),
+            ...namesOf(german[code] ?? name),
+            ...(abbreviations?.split(' ') ?? []),
+        ]
+        if (names.some((candidate) => comparable(candidate) === wanted))
+            return code
+    }
+    const capital = text.trim().toUpperCase()
+    return isUnitCode(capital) ? capital : undefined
+}
+
+const letters = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ')
+
+/** Codes that `Intl` may name and the country list of EN 16931 lacks. */
+const otherRegions =
+    'AC AN BU CP CQ CS DD DG DY EA EU EZ FX HV IC NH NT QO RH SU TA TP UK UN VD XA XB XK YD YU ZR ZZ'.split(
+        ' ',
+    )
+
+/** The currencies to suggest: those of Europe and other common ones. */
+const commonCurrencies =
+    'EUR CHF GBP USD AED ALL AUD BAM BRL CAD CNY CZK DKK HKD HUF ILS INR ISK JPY KRW MDL MKD MXN NOK NZD PLN RON RSD SEK SGD THB TRY UAH ZAR'.split(
+        ' ',
+    )
+
+const currencySymbols = new Map([
+    ['€', 'EUR'],
+    ['$', 'USD'],
+    ['£', 'GBP'],
+])
+
+/** The code of the country or currency with this name, or in another case. */
+function namedCodeFor(
+    type: 'region' | 'currency',
+    text: string,
+): string | undefined {
+    const wanted = comparable(text)
+    const codes =
+        type === 'currency'
+            ? commonCurrencies
+            : letters
+                  .flatMap((first) => letters.map((second) => first + second))
+                  .filter(
+                      (code) =>
+                          !otherRegions.includes(code) &&
+                          displayName('en', type, code) !== undefined,
+                  )
+    return codes.find(
+        (code) =>
+            code.toLowerCase() === wanted ||
+            ['en', 'de'].some(
+                (locale) =>
+                    comparable(displayName(locale, type, code) ?? '') ===
+                    wanted,
+            ),
+    )
+}
+
+/** The question whether a wrong code was meant to be another one. */
+function suggestion(
+    value: unknown,
+    codeFor: (text: string) => string | undefined,
+): string {
+    if (typeof value !== 'string' || comparable(value) === '') return ''
+    const code = codeFor(value)
+    return code === undefined ? '' : `Did you mean "${code}"?`
+}
+
+export function inputUnitCode(
+    value: unknown,
+    path: string,
+    report: ReportMistake,
+): string {
+    if (typeof value === 'string' && isUnitCode(value)) return value
+    const hint = suggestion(value, unitCodeFor)
+    report(
+        path,
+        expected(
+            'a unit code of UN/ECE Recommendation 20 or 21',
+            value,
+            `${hint && `${hint} `}Common codes are "C62" (one), "H87" (piece), "HUR" (hour), "DAY" (day), "MON" (month), "KGM" (kilogram), "MTR" (metre) and "LS" (lump sum). All codes: https://docs.peppol.eu/poacc/billing/3.0/codelist/UNECERec20/`,
+        ),
+    )
+    return ''
+}
+
+export function inputCurrency(
+    value: unknown,
+    path: string,
+    report: ReportMistake,
+): string {
+    if (typeof value === 'string' && /^[A-Z]{3}$/u.test(value)) return value
+    const hint = suggestion(
+        value,
+        (text) =>
+            currencySymbols.get(comparable(text)) ??
+            namedCodeFor('currency', text),
+    )
+    report(
+        path,
+        expected('an ISO 4217 currency code, such as "EUR"', value, hint),
+    )
+    return ''
+}
+
+export function inputCountry(
+    value: unknown,
+    path: string,
+    report: ReportMistake,
+): string {
+    if (typeof value === 'string' && /^[A-Z]{2}$/u.test(value)) return value
+    const hint = suggestion(value, (text) => namedCodeFor('region', text))
+    report(
+        path,
+        expected(
+            'an ISO 3166-1 alpha-2 country code, such as "DE"',
+            value,
+            hint,
+        ),
+    )
+    return ''
+}

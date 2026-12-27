@@ -11,7 +11,9 @@ import type { RentnerPdfWarningCode } from './render-result.types.ts'
  * a business rule (`details.rule`; `details.validation` is `basic` for the
  * rules of the input and `full` for those of the written XML, with its
  * findings as JSON in `details.findings`), or invoice XML that
- * `renderXmlInvoice()` cannot read (`details.status`).
+ * `renderXmlInvoice()` cannot read (`details.status`). For wrong values and
+ * basic rules, `path` and `details.rule` are those of the first mistake, and
+ * `details.issues` lists all as the JSON of an `InvoiceIssue[]`.
  */
 export type RentnerPdfErrorCode =
     | 'INVALID_DOCUMENT'
@@ -37,6 +39,8 @@ export interface RentnerPdfErrorOptions extends ErrorOptions {
     warning?: RentnerPdfWarningCode
     /** Code-specific facts, such as the rule of an invalid e-invoice. */
     details?: Readonly<Record<string, string>>
+    /** Text of the message after the path, such as further mistakes. */
+    more?: string
 }
 
 /**
