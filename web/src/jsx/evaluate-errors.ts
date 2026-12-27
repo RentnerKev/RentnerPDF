@@ -35,10 +35,11 @@ export function describe(value: unknown): string {
             return 'a React element; set jsxImportSource to @rentnerkev/pdf, or use the components and renderToPdf() of @rentnerkev/pdf/react'
         }
         if (value instanceof Promise) return 'a promise; await it first'
-        // Module namespaces have no prototype and thus no constructor.
-        const type = value.constructor as { name?: string } | undefined | null
-        const name = type?.name ?? 'Object'
-        return name === 'Object'
+        // Module namespaces have no constructor, and in data the name can be
+        // a field with any value.
+        const type: unknown = value.constructor
+        const name: unknown = typeof type === 'function' ? type.name : ''
+        return typeof name !== 'string' || name === '' || name === 'Object'
             ? `an object with keys {${Object.keys(value).join(', ')}}`
             : `an instance of ${name}`
     }

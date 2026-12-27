@@ -94,6 +94,11 @@ describe('values that are no document', () => {
             'an object with keys {constructor}',
         ],
         [
+            'data whose constructor has a name that is no text',
+            { constructor: { name: { toString: null } } },
+            'an object with keys {constructor}',
+        ],
+        [
             'an element as the pages',
             { pages: <Page /> },
             'an object with keys {pages}',
