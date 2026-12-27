@@ -65,8 +65,8 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // and fonts (#499): +948 B for openPdf, 54,953 bytes, and +1,025 B for PdfViewer,
 // 141,211 bytes. An error takes further mistakes of an invoice after its path
 // (#505): +29 B for both, 54,982 and 141,240 bytes. Messages for React elements,
-// components, promises and other values where an element belongs (#487): +512 B
-// for openPdf, 55,494 bytes, and +517 B for PdfViewer, 141,757 bytes.
+// components, promises and other values where an element belongs (#487): +506 B
+// for openPdf, 55,488 bytes, and +511 B for PdfViewer, 141,751 bytes.
 const viewerCoreBudget = 54 * 1024 + 512
 const viewerBudget = 139 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
@@ -176,7 +176,7 @@ const selections = [
             // 1.4.0: `Header` and `Footer` (#497): +1,488 B, 42,413 bytes.
             // Labels of `totals` and `runningTotals` (#496): +197 B, 42,610
             // bytes. `data:` URLs (#499): +950 B, 43,559 bytes. Messages for
-            // values that are no document (#487): +540 B, 44,099 bytes.
+            // values that are no document (#487): +534 B, 44,093 bytes.
             budget: 43 * 1024 + 256,
             excluded: [...engineModules, 'worker/serve', 'invoice/'],
         },
@@ -276,7 +276,7 @@ const selections = [
         // `Footer` inside a `Page` (#497): +1,488 B, 53,396 bytes. Labels
         // of `totals` and `runningTotals` (#496): +197 B, 53,593 bytes.
         // `data:` URLs (#499): +948 B, 54,541 bytes. Messages for values
-        // that are no document (#487): +534 B, 55,075 bytes.
+        // that are no document (#487): +528 B, 55,069 bytes.
         budget: 54 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
