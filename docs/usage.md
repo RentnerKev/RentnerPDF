@@ -360,6 +360,7 @@ export const engine = await createEngine({
 | `defaultFont`         | `true`   | Registers the bundled Noto Sans (Regular, Bold, Italic, Bold Italic; Latin, Greek, Cyrillic)                                                                                                                      |
 | `theme`               | –        | App design tokens: `themeFromCss()`/`themeFromCssFile()` results, `{ '--token': value }` overrides, or a list ([themes](#themes))                                                                                 |
 | `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                                                                                                       |
+| `onWarning`           | –        | Receives the warnings of every render ([warnings](#warnings))                                                                                                                                                     |
 | `strict`              | `false`  | Class and value warnings become `UNSUPPORTED_CLASS` errors ([strict mode](#strict-mode))                                                                                                                          |
 | `cache.imageBytesMax` | 64 MiB   | Cache of decoded images, SVGs and letterhead PDFs, found by content; `0` disables it                                                                                                                              |
 | `cache.shapedRunsMax` | 16,384   | Cache of shaped text runs (labels, cells, short lines) from their second occurrence; `0` disables it                                                                                                              |
@@ -3007,7 +3008,7 @@ When the first render fails, the cause is often the JSX runtime or a value that 
 
 ### Warnings
 
-Problems the engine can work around are warnings in `renderDetailed()` (and `renderToPdfDetailed()`); `render()` ignores them. A problem that repeats is reported once, at its first node.
+Problems the engine can work around are warnings. `renderDetailed()`, `renderToPdfDetailed()` and `renderMany()` return them. During development, the other methods write them to the console, and [`onWarning`](#warnings-in-the-console-and-onwarning) receives them from every method. A problem that repeats is reported once, at its first node.
 
 <!-- snippet: web/src/tests/docs/usage/errors.tsx#warnings -->
 
@@ -3030,6 +3031,36 @@ const { warnings } = await engine.renderDetailed(typo)
 Each warning includes a `code`, a `message` and the node's `path`. Class warnings can also include `className` and a `suggestion`; warnings about fonts and properties a `suggestion`. The development JSX runtime can add the `source`. Warning codes include `UNKNOWN_CLASS` (with a `suggestion` if a close match exists), `INVALID_VALUE`, `UNSUPPORTED_CLASS`, `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH`, `UNREGISTERED_FONT` (a `font-family` without a registered font), `UNSUPPORTED_SVG_FEATURE` and `UNKNOWN_PROPERTY`. `engine.themeWarnings` uses `INVALID_THEME`. Tagged documents also use `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
 
 `UNKNOWN_PROPERTY` is a property that a component does not know, for example `language` instead of `lang` in a spread prop or in JavaScript, where the type checker does not see it. The message names the component, and a close match is the `suggestion`. An event handler such as `onClick` gives this warning too, because a PDF has no events. `key`, `ref`, `children`, `data-*` attributes and properties with the value `undefined` do not. A property that repeats, for example in every row of a table, is reported once, at its first element. It works for the components of both runtimes and for the factories.
+
+#### Warnings in the console and `onWarning`
+
+If `NODE_ENV` is `development`, as in the development servers of Vite, Next.js and TanStack Start, methods that do not return warnings write each one once per engine to the console, with its path and, if known, its source file and line:
+
+```text
+RentnerPDF UNKNOWN_CLASS: `pading-4`: unknown class; did you mean `p-4`? (at pages[0].children[0], src/letter.tsx:12:13)
+```
+
+With any other `NODE_ENV`, or without one, nothing is logged, because a warning can contain characters of the document. For a script that you start yourself, set `NODE_ENV=development`.
+
+`onWarning` takes the place of the console, also in production. It is an option of `createEngine()`, `createWorkerEngine()` and every render, and receives the same warnings that `renderDetailed()` returns:
+
+<!-- snippet: web/src/tests/docs/usage/errors.tsx#on-warning -->
+
+```tsx
+const log: string[] = []
+const logging = await createEngine({
+    onWarning: ({ code, message, path }) => {
+        log.push(`${code}: ${message} (${path})`)
+    },
+})
+await logging.render(typo)
+```
+
+- The callback of a render replaces that of the engine for this render. In `renderMany()` it also gets the `index` of the document.
+- It is called once the PDF is finished, before the promise settles or the stream starts.
+- If it throws, it gets no further warnings and the render fails with that error; in `renderMany()` only that document fails. So `onWarning: ({ message }) => { throw new Error(message) }` makes a test fail at the first warning.
+- `onWarning: () => {}` turns the output in the console off.
+- A preview does not check tags and PDF standards, so it leaves out `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
 
 ### Strict mode
 

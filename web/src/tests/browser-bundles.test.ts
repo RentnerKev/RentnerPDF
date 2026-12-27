@@ -181,8 +181,9 @@ const selections = [
             // bytes. `data:` URLs (#499): +950 B, 43,559 bytes. Messages for
             // values that are no document (#487): +581 B, 44,140 bytes.
             // Warnings for unknown properties with a suggestion (#494):
-            // +3,791 B, 47,931 bytes.
-            budget: 47 * 1024,
+            // +3,791 B, 47,931 bytes. `onWarning` and the warnings in the
+            // console during development (#488): +844 B, 48,774 bytes.
+            budget: 48 * 1024,
             excluded: [...engineModules, 'worker/serve', 'invoice/'],
         },
         {
@@ -283,8 +284,9 @@ const selections = [
         // `data:` URLs (#499): +948 B, 54,541 bytes. Messages for values
         // that are no document (#487): +575 B, 55,116 bytes. Warnings for
         // unknown properties with a suggestion (#494): +3,739 B, 58,855
-        // bytes.
-        budget: 57 * 1024 + 512,
+        // bytes. `onWarning` and the warnings in the console during
+        // development (#488): +1,385 B, 60,240 bytes.
+        budget: 59 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

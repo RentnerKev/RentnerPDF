@@ -122,14 +122,14 @@ export interface WasmEngine {
         assets: Uint8Array[],
         request: string,
         progress?: BackendProgress,
-    ): Uint8Array
+    ): BackendRenderResult
     renderMarkupPreview?(
         markup: Uint8Array,
         assets: Uint8Array[],
         channel: DataChannel | undefined,
         request: string,
         progress?: BackendProgress,
-    ): Uint8Array
+    ): BackendRenderResult
     exportPages(source: Uint8Array, pages: readonly number[]): Uint8Array
     mergePdfs(
         sources: readonly Uint8Array[],

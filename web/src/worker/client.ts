@@ -25,6 +25,7 @@ import {
 import { localPreview } from '../engine/preview.ts'
 import { progressReporter, withProgressEnd } from '../engine/progress.ts'
 import { toDocumentResult } from '../engine/property-warnings.ts'
+import { warningReporter } from '../engine/warning-reporter.ts'
 import type { RenderInput } from '../engine/Types/engine.types.ts'
 import type { InvoiceFile } from '../engine/Types/invoice-file.types.ts'
 import type { RenderOptions } from '../engine/Types/render-options.types.ts'
@@ -32,6 +33,7 @@ import type {
     PdfBytes,
     RenderResult,
 } from '../engine/Types/render-result.types.ts'
+import type { WarningReporter } from '../engine/Types/warning-reporter.types.ts'
 import type { Evaluated } from '../jsx/Types/evaluate.types.ts'
 import { connectWorker } from './connection.ts'
 import type {
@@ -148,7 +150,9 @@ export async function createWorkerEngine({
     let exportsPages: boolean
     let readsInvoices: boolean
     let themeWarnings: WorkerEngine['themeWarnings']
+    let report: WarningReporter
     try {
+        report = warningReporter(options.onWarning)
         const prepared = prepareEngineOptions(options)
         rememberAssetBase(prepared.assetBaseUrl)
         connection = connectWorker(worker)
@@ -240,44 +244,74 @@ export async function createWorkerEngine({
         )
     }
 
+    function renderResult(
+        input: RenderInput,
+        { signal, onProgress }: RenderOptions,
+        preview?: string,
+    ): Promise<RenderResult> {
+        return lifecycle.run(signal, (call) =>
+            renderInWorker(
+                connected,
+                input,
+                call,
+                {
+                    detailed: true,
+                    ...(preview === undefined ? {} : { preview }),
+                },
+                readResult,
+                onProgress,
+            ),
+        )
+    }
+
+    /** The PDF, or what a live preview shows for the request `preview`. */
+    async function renderPdf(
+        input: RenderInput,
+        renderOptions: RenderOptions,
+        preview?: string,
+    ): Promise<PdfBytes> {
+        const listener = report(renderOptions.onWarning)
+        if (listener === undefined) {
+            return lifecycle.run(renderOptions.signal, (call) =>
+                renderInWorker(
+                    connected,
+                    input,
+                    call,
+                    {
+                        detailed: false,
+                        ...(preview === undefined ? {} : { preview }),
+                    },
+                    readPdf,
+                    renderOptions.onProgress,
+                ),
+            )
+        }
+        const { pdf, warnings } = await renderResult(
+            input,
+            renderOptions,
+            preview,
+        )
+        listener(warnings)
+        return pdf
+    }
+
     return {
         backend: 'wasm',
         version,
         themeWarnings,
-        render: (input, renderOptions) =>
-            lifecycle.run(renderOptions?.signal, (signal) =>
-                renderInWorker(
-                    connected,
+        render: (input, renderOptions = {}) => renderPdf(input, renderOptions),
+        renderDetailed: async (input, renderOptions = {}) => {
+            const listener = report(renderOptions.onWarning, true)
+            const result = await renderResult(input, renderOptions)
+            listener?.(result.warnings)
+            return result
+        },
+        renderPreview: async (input, previewOptions = {}) =>
+            localPreview(
+                await renderPdf(
                     input,
-                    signal,
-                    { detailed: false },
-                    readPdf,
-                    renderOptions?.onProgress,
-                ),
-            ),
-        renderDetailed: (input, renderOptions) =>
-            lifecycle.run(renderOptions?.signal, (signal) =>
-                renderInWorker(
-                    connected,
-                    input,
-                    signal,
-                    { detailed: true },
-                    readResult,
-                    renderOptions?.onProgress,
-                ),
-            ),
-        renderPreview: (input, previewOptions) =>
-            lifecycle.run(previewOptions?.signal, (signal) =>
-                renderInWorker(
-                    connected,
-                    input,
-                    signal,
-                    {
-                        detailed: false,
-                        preview: previewOptions?.request ?? '',
-                    },
-                    (reply) => localPreview(readPdf(reply)),
-                    previewOptions?.onProgress,
+                    previewOptions,
+                    previewOptions.request ?? '',
                 ),
             ),
         exportPages: (source, { pages, signal }) =>

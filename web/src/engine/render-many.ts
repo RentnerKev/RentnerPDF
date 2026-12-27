@@ -9,6 +9,7 @@ import type {
     RenderProgress,
 } from './Types/render-options.types.ts'
 import type { RenderResult } from './Types/render-result.types.ts'
+import type { WarningReporter } from './Types/warning-reporter.types.ts'
 
 type BatchRender = (
     input: RenderInput,
@@ -23,13 +24,17 @@ export async function* renderBatch(
     threads: number,
     render: BatchRender,
     lifecycle: EngineLifecycle,
+    report: WarningReporter,
 ): AsyncGenerator<BatchResult, void, undefined> {
     const call = lifecycle.begin(options.signal)
     const { signal } = call
     try {
-        const { stopOnError = false, onProgress } = options
+        const { stopOnError = false, onProgress, onWarning } = options
         if (onProgress !== undefined && typeof onProgress !== 'function') {
             throw new TypeError('onProgress must be a function')
+        }
+        if (onWarning !== undefined && typeof onWarning !== 'function') {
+            throw new TypeError('onWarning must be a function')
         }
         const concurrency =
             options.concurrency ?? (threads === 0 ? 1 : threads * 2)
@@ -62,20 +67,20 @@ export async function* renderBatch(
             index: number,
         ): Promise<BatchResult> {
             try {
-                return {
-                    index,
-                    ok: true,
-                    ...(await render(
-                        input,
-                        controller.signal,
-                        onProgress &&
-                            ((progress) => {
-                                onProgress(
-                                    Object.freeze({ ...progress, index }),
-                                )
-                            }),
-                    )),
-                }
+                const result = await render(
+                    input,
+                    controller.signal,
+                    onProgress &&
+                        ((progress) => {
+                            onProgress(Object.freeze({ ...progress, index }))
+                        }),
+                )
+                report(
+                    onWarning &&
+                        ((warning) => onWarning({ ...warning, index })),
+                    true,
+                )?.(result.warnings)
+                return { index, ok: true, ...result }
             } catch (error) {
                 return { index, ok: false, error }
             }

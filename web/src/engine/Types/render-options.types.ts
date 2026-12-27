@@ -1,4 +1,4 @@
-import type { RenderResult } from './render-result.types.ts'
+import type { RenderResult, RenderWarning } from './render-result.types.ts'
 
 /**
  * The stages of a render, in order: `read` (the document and its images,
@@ -69,6 +69,20 @@ export interface RenderOptions {
      * ```
      */
     readonly onProgress?: (progress: RenderProgress) => void
+    /**
+     * Receives each warning that `renderDetailed()` returns, once the PDF is
+     * finished and before the promise settles. It replaces the `onWarning`
+     * of the engine for this render. If it throws, it gets no further
+     * warnings and the render rejects with that error. A promise it returns
+     * is not awaited.
+     *
+     * ```ts
+     * await engine.render(<Invoice invoice={invoice} />, {
+     *     onWarning: ({ code, message }) => log.warn(code, message),
+     * })
+     * ```
+     */
+    readonly onWarning?: (warning: RenderWarning) => void
 }
 
 /** Options of `renderPreview` and `Engine.renderPreview`. */
@@ -108,6 +122,18 @@ export interface BatchOptions {
      * for fails with that error.
      */
     readonly onProgress?: (progress: BatchProgress) => void
+    /**
+     * Receives the warnings of each document, with its position in the
+     * input, like `RenderOptions.onWarning`. If it throws, the document it
+     * was called for fails with that error.
+     */
+    readonly onWarning?: (warning: BatchWarning) => void
+}
+
+/** A warning of a document of a batch. */
+export interface BatchWarning extends RenderWarning {
+    /** Position of the document in the input, from 0. */
+    readonly index: number
 }
 
 /** The progress of a document of a batch. */

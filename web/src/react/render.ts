@@ -249,46 +249,31 @@ async function withEngine<T>(
     }
 }
 
-/**
- * Renders the element's markup with `render` on the engine and converts the
- * result with `convert`; engine errors get the element's owner stack.
- */
-function renderMarkupWith<T, R>(
-    element: ReactNode,
-    options: RenderToPdfOptions,
-    render: (
-        backend: Backend,
-        rendered: RenderedMarkup,
-        signal: AbortSignal,
-        progress: BackendProgress | undefined,
-    ) => Promise<T>,
-    convert: (result: T, rendered: RenderedMarkup, backend: Backend) => R,
-): Promise<R> {
-    return withEngine(
-        element,
-        options,
-        async ({ backend, lifecycle }, signal, rendered) => {
-            const reporter = progressReporter(options.onProgress, signal)
-            try {
-                // A callback that threw fails the render with its error.
-                const work = withProgressEnd(
-                    lifecycle.track(
-                        render(backend, rendered, signal, reporter?.report),
-                    ),
-                    reporter,
-                )
-                const result =
-                    signal === lifecycle.closeSignal
-                        ? await work
-                        : await raceAbort(work, signal)
-                throwIfAborted(signal)
-                return convert(result, rendered, backend)
-            } catch (error) {
-                throwIfAborted(signal)
-                throw engineError(error, rendered, backend)
-            }
-        },
-    )
+/** Runs `render` on the engine; its errors get the element's owner stack. */
+async function runMarkup<T>(
+    { backend, lifecycle }: EngineInternals,
+    { onProgress }: RenderToPdfOptions,
+    signal: AbortSignal,
+    rendered: RenderedMarkup,
+    render: (progress: BackendProgress | undefined) => Promise<T>,
+): Promise<T> {
+    const reporter = progressReporter(onProgress, signal)
+    try {
+        // A callback that threw fails the render with its error.
+        const work = withProgressEnd(
+            lifecycle.track(render(reporter?.report)),
+            reporter,
+        )
+        const result =
+            signal === lifecycle.closeSignal
+                ? await work
+                : await raceAbort(work, signal)
+        throwIfAborted(signal)
+        return result
+    } catch (error) {
+        throwIfAborted(signal)
+        throw engineError(error, rendered, backend)
+    }
 }
 
 /**
@@ -308,13 +293,55 @@ export async function renderToPdf(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<PdfBytes> {
-    return renderMarkupWith(
-        element,
+    return withEngine(element, options, async (engine, signal, rendered) => {
+        const listener = engine.report(options.onWarning)
+        if (listener === undefined) {
+            const pdf = await runMarkup(
+                engine,
+                options,
+                signal,
+                rendered,
+                (progress) =>
+                    engine.backend.renderMarkup(rendered, signal, progress),
+            )
+            return arrayBufferBytes(pdf)
+        }
+        const { pdf, warnings } = await runDetailed(
+            engine,
+            options,
+            signal,
+            rendered,
+        )
+        listener(warnings)
+        return pdf
+    })
+}
+
+/** Renders the markup and reads the result with its warnings. */
+async function runDetailed(
+    engine: EngineInternals,
+    options: RenderToPdfOptions,
+    signal: AbortSignal,
+    rendered: RenderedMarkup,
+    previewRequest?: string,
+): Promise<RenderResult> {
+    const { backend } = engine
+    const result = await runMarkup(
+        engine,
         options,
-        (backend, rendered, signal, progress) =>
-            backend.renderMarkup(rendered, signal, progress),
-        arrayBufferBytes,
+        signal,
+        rendered,
+        (progress) =>
+            previewRequest === undefined
+                ? backend.renderMarkupDetailed(rendered, signal, progress)
+                : backend.renderMarkupPreview(
+                      rendered,
+                      previewRequest,
+                      signal,
+                      progress,
+                  ),
     )
+    return toRenderResult(result, unknownPropertyWarnings(rendered, backend))
 }
 
 /**
@@ -325,14 +352,12 @@ export async function renderToPdfDetailed(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<RenderResult> {
-    return renderMarkupWith(
-        element,
-        options,
-        (backend, rendered, signal, progress) =>
-            backend.renderMarkupDetailed(rendered, signal, progress),
-        (result, rendered, backend) =>
-            toRenderResult(result, unknownPropertyWarnings(rendered, backend)),
-    )
+    return withEngine(element, options, async (engine, signal, rendered) => {
+        const listener = engine.report(options.onWarning, true)
+        const result = await runDetailed(engine, options, signal, rendered)
+        listener?.(result.warnings)
+        return result
+    })
 }
 
 /**
@@ -356,11 +381,16 @@ export async function renderToPreview(
     options: RenderToPreviewOptions = {},
 ): Promise<PdfBytes> {
     const { request = '' } = options
-    return renderMarkupWith(
-        element,
-        options,
-        (backend, rendered, signal, progress) =>
-            backend.renderMarkupPreview(rendered, request, signal, progress),
-        localPreview,
-    )
+    return withEngine(element, options, async (engine, signal, rendered) => {
+        const listener = engine.report(options.onWarning)
+        const { pdf, warnings } = await runDetailed(
+            engine,
+            options,
+            signal,
+            rendered,
+            request,
+        )
+        listener?.(warnings)
+        return localPreview(pdf)
+    })
 }

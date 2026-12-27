@@ -286,6 +286,10 @@ export function createWasmBackend(
             )
         },
         renderSync,
+        renderDetailedSync: ({ ir, assets }) => {
+            checkSizes(ir, assets)
+            return guard((target) => target.renderDetailed(ir, assets))
+        },
         renderMarkup: async (
             { markup, assets, channel },
             _signal,
@@ -322,7 +326,7 @@ export function createWasmBackend(
             return guard(
                 (target) =>
                     target.renderPreview?.(ir, assets, request, report) ??
-                    target.render(ir, assets, report),
+                    target.renderDetailed(ir, assets, report),
             )
         },
         renderMarkupPreview: async (
@@ -341,7 +345,13 @@ export function createWasmBackend(
                         channel,
                         request,
                         report,
-                    ) ?? target.renderMarkup(markup, assets, channel, report),
+                    ) ??
+                    target.renderMarkupDetailed(
+                        markup,
+                        assets,
+                        channel,
+                        report,
+                    ),
             )
         },
         exportPages: async (source, pages) =>

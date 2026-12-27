@@ -123,10 +123,9 @@ describe('the WebAssembly backend', () => {
                 ]
                 const drawn = await drawnPages(expected)
                 expect(drawn).toHaveLength(1)
-                expect(await Promise.all(lists.map(drawnPages))).toEqual([
-                    drawn,
-                    drawn,
-                ])
+                expect(
+                    await Promise.all(lists.map(({ pdf }) => drawnPages(pdf))),
+                ).toEqual([drawn, drawn])
             })
         } finally {
             removeFakeCanvas()
@@ -275,11 +274,11 @@ describe('glue of an older build', () => {
             request,
         )
         // It has no draw list, so the preview shows the PDF.
-        expect(preview).toBe(input)
+        expect(preview.pdf).toBe(input)
         const component = { markup: input, assets: [] }
-        expect(await backend.renderMarkupPreview(component, request)).toBe(
-            input,
-        )
+        expect(
+            await backend.renderMarkupPreview(component, request),
+        ).toMatchObject({ pdf: input })
         expect(await backend.renderMarkupDetailed(component)).toMatchObject({
             pdf: input,
         })

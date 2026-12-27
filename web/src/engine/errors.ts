@@ -38,7 +38,8 @@ export function errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error)
 }
 
-function location(
+/** Where a problem is: its IR path and its JSX source, as far as known. */
+export function location(
     path: string | undefined,
     source: SourceLocation | undefined,
 ): string | undefined {

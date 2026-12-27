@@ -30,6 +30,8 @@ export interface RenderToPdfOptions {
      * like `RenderOptions.onProgress`.
      */
     readonly onProgress?: RenderOptions['onProgress']
+    /** Receives the warnings of the render, like `RenderOptions.onWarning`. */
+    readonly onWarning?: RenderOptions['onWarning']
 }
 
 /** Options of `renderToPreview`. */

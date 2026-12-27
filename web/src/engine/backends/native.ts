@@ -91,6 +91,8 @@ export function createNativeBackend(
                 native.renderDetailed(ir, assets, token, progress),
         ),
         renderSync: ({ ir, assets }) => native.renderSync(ir, assets),
+        renderDetailedSync: ({ ir, assets }) =>
+            native.renderDetailedSync(ir, assets),
         renderMarkup: cancellable(
             ({ markup, assets, channel }: EncodedMarkup, token, progress) =>
                 native.renderMarkup(markup, assets, channel, token, progress),

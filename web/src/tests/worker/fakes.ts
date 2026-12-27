@@ -78,6 +78,7 @@ export function fakeBackend(
             (await renderDetailed(document, signal, progress)).pdf,
         renderDetailed,
         renderSync: unused,
+        renderDetailedSync: unused,
         renderMarkup: unused,
         renderMarkupDetailed: unused,
         markupDebugPaths: unused,

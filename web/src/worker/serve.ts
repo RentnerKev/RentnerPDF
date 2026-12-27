@@ -50,28 +50,21 @@ async function render(
     request: Extract<WorkerRequest, { readonly type: 'render' }>,
     progress: BackendProgress | undefined,
 ): Promise<{ reply: WorkerReply; transfer: ArrayBuffer[] }> {
-    if (!request.detailed) {
-        const { document, preview } = request
+    const { document, detailed, preview } = request
+    if (!detailed && preview === undefined) {
         const pdf = transferable(
-            await (preview === undefined
-                ? backend.render(document, undefined, progress)
-                : backend.renderPreview(
-                      document,
-                      preview,
-                      undefined,
-                      progress,
-                  )),
+            await backend.render(document, undefined, progress),
         )
         return { reply: { type: 'rendered', pdf }, transfer: [pdf.buffer] }
     }
-    const result = await backend.renderDetailed(
-        request.document,
-        undefined,
-        progress,
-    )
+    const result = await (preview === undefined
+        ? backend.renderDetailed(document, undefined, progress)
+        : backend.renderPreview(document, preview, undefined, progress))
     const pdf = transferable(result.pdf)
     return {
-        reply: { type: 'renderedDetailed', result: { ...result, pdf } },
+        reply: detailed
+            ? { type: 'renderedDetailed', result: { ...result, pdf } }
+            : { type: 'rendered', pdf },
         transfer: [pdf.buffer],
     }
 }

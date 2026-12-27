@@ -85,6 +85,13 @@ export interface EngineOptions {
      */
     strict?: boolean
     /**
+     * Receives the warnings of every render that sets no `onWarning` of its
+     * own, see `RenderOptions.onWarning`. Without any callback, methods that
+     * do not return the warnings log each one once to the console if
+     * `NODE_ENV` is `development`. `() => {}` turns that off.
+     */
+    onWarning?: (warning: RenderWarning) => void
+    /**
      * The app's design tokens on top of Tailwind's default theme (D-22):
      * `themeFromCss()` / `themeFromCssFile()` results, JS overrides such as
      * `{ '--color-brand': '#0f766e' }`, or a list of both. Override order:
