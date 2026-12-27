@@ -170,6 +170,33 @@ export const dataTableWithReusedColumns = (
     <react.Table data={[] as Item[]} columns={namedInvoiceColumns} />
 )
 
+const subtotal: react.RunningTotalsInput = {
+    label: 'Subtotal',
+    className: 'italic',
+}
+export const labeledDataTables = [
+    <react.Table
+        key="words"
+        data={[] as Item[]}
+        columns={invoiceColumns}
+        totals="Total"
+        runningTotals="Subtotal"
+    />,
+    <react.Table
+        key="object"
+        data={[] as Item[]}
+        columns={invoiceColumns}
+        runningTotals={subtotal}
+    />,
+    <react.Table
+        key="none"
+        data={[] as Item[]}
+        columns={invoiceColumns}
+        // @ts-expect-error -- the rows need a label.
+        runningTotals={{ className: 'italic' }}
+    />,
+]
+
 export function Invoice({
     invoice,
 }: {

@@ -181,11 +181,8 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
                     className="mt-[4.23mm] text-[9pt]"
                     headerClassName="border-b border-brand font-bold"
                     rowClassName="odd:bg-gray-50"
-                    runningTotals={{
-                        carryForwardLabel: 'Übertrag',
-                        broughtForwardLabel: 'Übertrag',
-                    }}
-                    totals={{ label: 'Nettobetrag' }}
+                    runningTotals="Übertrag"
+                    totals="Nettobetrag"
                 />
                 <Footer className="text-right text-[7pt] text-gray-600">
                     <Text>

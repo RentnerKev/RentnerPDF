@@ -400,6 +400,60 @@ fn class_warnings_name_the_column() {
 }
 
 #[test]
+fn sums_that_no_row_shows_warn_also_in_strict_mode() {
+    let strict = Engine::new(EngineOptions {
+        strict: true,
+        ..engine_options()
+    })
+    .expect("engine");
+    let warnings = |table: Value, buffers: Vec<Vec<u8>>| {
+        render(&strict, &document(table), buffers)
+            .expect("NO_EFFECT is no strict error")
+            .warnings
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+    let without = |fields: &[&str]| {
+        let (mut table, buffers) = ledger(3);
+        let object = table.as_object_mut().expect("table");
+        for field in fields {
+            object.remove(*field);
+        }
+        warnings(table, buffers)
+    };
+    let expected = "NO_EFFECT: `sum` has no effect: set `runningTotals` on the table, or `totals` if the table has `data`";
+
+    assert!(without(&[]).is_empty());
+    assert!(without(&["totals"]).is_empty());
+    assert!(without(&["runningTotals"]).is_empty());
+    assert_eq!(
+        without(&["totals", "runningTotals"]),
+        [format!(
+            "{expected} (at pages[0].children[1].columns[2].sum)"
+        )]
+    );
+
+    // Element tables, which take no `totals`; once for equal tables.
+    let elements = |sum: bool| {
+        json!({
+            "t": "table",
+            "columns": [{}, { "sum": sum }],
+            "children": [{ "t": "row", "children": [{ "t": "cell" }, { "t": "cell", "value": 5 }] }],
+        })
+    };
+    let (_, buffers) = ledger(0);
+    assert!(warnings(elements(false), buffers.clone()).is_empty());
+    let twice = json!({ "t": "view", "children": [elements(true), elements(true)] });
+    assert_eq!(
+        warnings(twice, buffers),
+        [format!(
+            "{expected} (at pages[0].children[1].children[0].columns[1].sum)"
+        )]
+    );
+}
+
+#[test]
 fn data_table_breaks_are_wrap_diagnostics() {
     let (table, buffers) = ledger(200);
     let output = render(&default_engine(), &document(table), buffers).expect("render");

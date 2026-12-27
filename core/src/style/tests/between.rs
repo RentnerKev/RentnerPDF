@@ -296,17 +296,17 @@ fn a_data_table_divides_its_generated_rows() {
         })
         .collect()
     };
-    let table = |extra: &str| {
+    let table = |sum: bool, extra: &str| {
         format!(
-            r#"{{"t":"table","className":"divide-y","rows":3,"columns":[{{"header":"a","values":{{"at":0,"len":3}},"sum":true}}]{extra}}}"#
+            r#"{{"t":"table","className":"divide-y","rows":3,"columns":[{{"header":"a","values":{{"at":0,"len":3}},"sum":{sum}}}]{extra}}}"#
         )
     };
     // The header, then the first, middle and last body row.
-    assert_eq!(lines(&table("")), [true, true, true, false]);
+    assert_eq!(lines(&table(false, "")), [true, true, true, false]);
     // The totals row is the last one, and the running totals stand before it.
     let totals = r#","totals":{"label":"b"},"runningTotals":{"carryForwardLabel":"c","broughtForwardLabel":"d"}"#;
     assert_eq!(
-        lines(&table(totals)),
+        lines(&table(true, totals)),
         [true, false, true, true, true, true, true]
     );
 }

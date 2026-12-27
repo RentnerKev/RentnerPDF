@@ -356,6 +356,54 @@ export const dataTable = (
 
 export const dataTableFactory = table({ data: items, columns: itemColumns })
 
+// One word labels the totals row and both running-total rows.
+export const labeledDataTables = [
+    <Table
+        data={items}
+        columns={itemColumns}
+        totals="Total"
+        runningTotals="Subtotal"
+    />,
+    <Table
+        data={items}
+        columns={itemColumns}
+        runningTotals={{ label: 'Subtotal', className: 'italic' }}
+    />,
+    <Table
+        data={items}
+        columns={itemColumns}
+        runningTotals={{ label: 'Subtotal', broughtForwardLabel: 'So far' }}
+    />,
+    table({
+        data: items,
+        columns: itemColumns,
+        totals: 'Total',
+        runningTotals: 'Subtotal',
+    }),
+    table({ columns: [{ sum: true }], runningTotals: { label: 'Subtotal' } }),
+]
+
+export const runningTotalsWithoutLabel = (
+    // @ts-expect-error -- the rows need a label.
+    <Table data={items} columns={itemColumns} runningTotals={{}} />
+)
+export const runningTotalsWithClasses = (
+    <Table
+        data={items}
+        columns={itemColumns}
+        // @ts-expect-error -- classes are no label.
+        runningTotals={{ className: 'italic' }}
+    />
+)
+export const runningTotalsWithOneLabel = (
+    <Table
+        data={items}
+        columns={itemColumns}
+        // @ts-expect-error -- `label`, or the labels of both rows.
+        runningTotals={{ carryForwardLabel: 'Subtotal' }}
+    />
+)
+
 type NamedItem = Item & { readonly name: 'Sample' }
 const namedItemColumns: readonly TableColumn<NamedItem>[] = itemColumns
 

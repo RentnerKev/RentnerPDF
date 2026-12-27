@@ -686,12 +686,13 @@ fn table_page(height: f32, rows: usize, table: &str) -> String {
             )
         })
         .collect();
+    let sum = table.contains("runningTotals");
     page(
         200.0,
         height,
         "text-[10pt] leading-[12pt]",
         &format!(
-            r#"{{"t":"table","columns":[{{"width":"1fr"}},{{"width":60,"sum":true,"align":"right","format":{{"minorUnits":2}}}}]{table},"children":[{{"t":"row","header":true,"className":"bg-[#0000ff]","children":[{{"t":"cell","children":[{{"t":"text","text":"Item"}}]}},{{"t":"cell","children":[{{"t":"text","text":"Amount"}}]}}]}},{}]}}"#,
+            r#"{{"t":"table","columns":[{{"width":"1fr"}},{{"width":60,"sum":{sum},"align":"right","format":{{"minorUnits":2}}}}]{table},"children":[{{"t":"row","header":true,"className":"bg-[#0000ff]","children":[{{"t":"cell","children":[{{"t":"text","text":"Item"}}]}},{{"t":"cell","children":[{{"t":"text","text":"Amount"}}]}}]}},{}]}}"#,
             body.join(",")
         ),
     )
