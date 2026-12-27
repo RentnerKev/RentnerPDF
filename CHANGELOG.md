@@ -39,6 +39,7 @@
 
 - The first render explains a wrong setup instead of failing with an internal `TypeError`. A React element passed to `render()` or another method of the engine, which happens without `jsxImportSource` or with the components of `@rentnerkev/pdf/react`, fails with `INVALID_DOCUMENT` and a message that names both fixes. A component instead of an element, a promise, `undefined` and other values name what was found and what is expected ([guide](docs/usage.md#setup-mistakes)). [#487](https://github.com/RentnerKev/RentnerPDF/issues/487)
 - A wrong value in a document says what is expected in words: `invalid value "A9", expected one of "A0", "A1", …` for a page size, and `expected a number of points or a CSS length such as "10mm"` instead of the name of an internal type. [#487](https://github.com/RentnerKev/RentnerPDF/issues/487)
+- Text with a font family that is not registered gives an `UNREGISTERED_FONT` warning, once per family. It names the family, the font used instead and the registered families, with a `suggestion` for a misspelled name. It covers classes, `style`, theme tokens and SVG text, also `font-serif` and `font-mono` without a font of their own, and stays a warning with `strict`. The PDFs stay the same ([guide](docs/usage.md#fonts-and-fallback)). [#501](https://github.com/RentnerKev/RentnerPDF/issues/501)
 
 ### Behavior changes
 
