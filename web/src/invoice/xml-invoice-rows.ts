@@ -3,6 +3,7 @@
 // `InvoiceNotes`, `InvoiceAmount` and `InvoiceDate` render, with the labels
 // of `invoiceLabels()`. A value of the XML has a line of its own or a labelled
 // one, as the components show the invoices of `createInvoice()`.
+import { isIban } from './format.ts'
 import type { InvoiceLabels } from './labels.ts'
 import type { InvoiceTotals } from './Types/invoice.types.ts'
 import type {
@@ -19,8 +20,6 @@ import type {
 import type { XmlInvoiceText } from './Types/xml-invoice-view.types.ts'
 import { addressLines } from './xml-invoice-details.ts'
 import { joined, present } from './xml-invoice-text.ts'
-
-const ibanPattern = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/
 
 /** `label: value`, or undefined without a value. */
 function labelled(label: string, value: string | undefined) {
@@ -101,9 +100,7 @@ function meansRows(
     labels: InvoiceLabels,
 ): readonly (string | undefined)[] {
     const account = text.account(means.creditTransfer?.accountId)
-    const iban = ibanPattern.test(
-        text.plain(means.creditTransfer?.accountId) ?? '',
-    )
+    const iban = isIban(text.plain(means.creditTransfer?.accountId) ?? '')
     return [
         labelled(
             labels.paymentMeans,

@@ -146,14 +146,15 @@ const cases: Readonly<Record<string, InvoiceInput>> = {
     },
 }
 
-export function eInvoiceSamples() {
+/** The sample invoices with a document in `lang`, which the workflow validates in English. */
+export function eInvoiceSamples(lang = 'en') {
     return Object.entries(cases).map(([name, input]) => {
         const invoice = createInvoice(input)
         const title = `${invoice.type === 'credit-note' ? 'Credit note' : 'Invoice'} ${invoice.number}`
         const document = (
             <Document
                 title={title}
-                lang="en"
+                lang={lang}
                 creationDate="2026-12-01T09:30:00+01:00"
                 eInvoice={{ invoice, profile: 'EN 16931' }}
             >

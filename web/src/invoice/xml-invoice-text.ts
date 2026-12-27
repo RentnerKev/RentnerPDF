@@ -2,6 +2,8 @@
 // language. The XML is not validated: a value that does not fit its format,
 // such as an amount that is no decimal number, is shown as the XML has it.
 import {
+    displayName,
+    formatAccount,
     formatInvoiceDate,
     invoiceNumberFormats,
     invoiceRateFormat,
@@ -18,10 +20,10 @@ import type {
     XmlInvoiceValue,
 } from './Types/xml-invoice.types.ts'
 import type { XmlInvoiceText } from './Types/xml-invoice-view.types.ts'
+import { unitName } from './unit-names.ts'
 
 const decimalPattern = /^[+-]?\d+(?:\.\d+)?$/
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
-const ibanPattern = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/
 const currencyPattern = /^[A-Z]{3}$/
 
 /** The values that exist. */
@@ -46,6 +48,11 @@ export function codeName(
     code: string,
 ): string | undefined {
     return Object.hasOwn(names, code) ? names[code] : undefined
+}
+
+/** A code with its name beside it, or alone without one. */
+function named(code: string, name: string | undefined): string {
+    return name === undefined ? code : `${name} (${code})`
 }
 
 /** A value as it is, or undefined for an absent or empty one. */
@@ -124,9 +131,16 @@ export function xmlInvoiceText(
         names: Readonly<Record<string, string>>,
     ) {
         const text = plain(value)
-        if (text === undefined) return undefined
-        const name = codeName(names, text)
-        return name === undefined ? text : `${name} (${text})`
+        return text === undefined
+            ? undefined
+            : named(text, codeName(names, text))
+    }
+
+    function country(value: XmlInvoiceValue | undefined) {
+        const text = plain(value)
+        return text === undefined
+            ? undefined
+            : named(text, displayName(locale, 'region', text))
     }
 
     function identifier(
@@ -142,9 +156,7 @@ export function xmlInvoiceText(
 
     function account(value: XmlInvoiceValue | undefined) {
         const text = plain(value)
-        return text !== undefined && ibanPattern.test(text)
-            ? text.replace(/(.{4})(?=.)/g, '$1 ')
-            : text
+        return text === undefined ? undefined : formatAccount(text)
     }
 
     function described(
@@ -159,10 +171,19 @@ export function xmlInvoiceText(
     }
 
     function quantity(value: XmlInvoiceQuantity | undefined) {
-        const number = decimal(value)
-        return number === undefined
-            ? undefined
-            : joined(' ', number, plain(value?.unitCode))
+        const number = plain(value)
+        if (number === undefined) return undefined
+        const unit = plain(value?.unitCode)
+        return joined(
+            ' ',
+            decimal(value),
+            unit === undefined
+                ? undefined
+                : named(
+                      unit,
+                      unitName(labels.language, labels.units, unit, number),
+                  ),
+        )
     }
 
     /** The net price per base quantity where that is not one. */
@@ -210,6 +231,7 @@ export function xmlInvoiceText(
         date,
         period,
         code,
+        country,
         identifier,
         account,
         described,

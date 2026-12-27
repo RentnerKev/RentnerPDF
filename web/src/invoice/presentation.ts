@@ -1,5 +1,7 @@
 import type { DataTableAttributes } from '../components/Types/props.types.ts'
 import {
+    displayName,
+    formatIban,
     formatInvoiceDate,
     invoiceNumberFormats,
     invoiceRateFormat,
@@ -15,7 +17,12 @@ import type {
     InvoicePartyProps,
     InvoicePresentation,
     InvoiceTotalRow,
+    InvoiceTotalsProps,
 } from './Types/presentation.types.ts'
+import { unitName } from './unit-names.ts'
+
+/** Keeps the columns of the tables apart. */
+const defaultCellClassName = 'px-1'
 
 function label(name: string, value: string | undefined): string | undefined {
     return value === undefined ? undefined : `${name}: ${value}`
@@ -89,31 +96,39 @@ export function cityLine(
 
 export function partyLines(
     presentation: InvoicePresentation,
-    props: InvoicePartyProps,
+    { party, heading = true }: InvoicePartyProps,
 ): string[] {
-    return 'rows' in presentation
-        ? [...presentation.rows[props.party]]
-        : invoicePartyLines(presentation, props)
+    const lines =
+        'rows' in presentation
+            ? presentation.rows[party]
+            : invoicePartyLines(presentation, party)
+    // The first line names the party.
+    return lines.slice(heading ? 0 : 1)
 }
 
 function invoicePartyLines(
     { invoice, locale }: InvoiceModelPresentation,
-    { party }: InvoicePartyProps,
+    party: InvoicePartyProps['party'],
 ): string[] {
     const labels = invoiceLabels(locale)
+    const { seller, buyer } = invoice
     const detail = invoice[party]
     const { address, contact } = detail
+    const isAbroad = seller.address.countryCode !== buyer.address.countryCode
     return [
         labels[party],
         detail.name,
         address.line1,
         address.line2,
         cityLine(address, locale),
-        address.countryCode,
+        isAbroad
+            ? (displayName(locale, 'region', address.countryCode) ??
+              address.countryCode)
+            : undefined,
         label(labels.vatId, detail.vatId),
         label(
             labels.taxRegistrationId,
-            party === 'seller' ? invoice.seller.taxRegistrationId : undefined,
+            party === 'seller' ? seller.taxRegistrationId : undefined,
         ),
         label(labels.legalRegistrationId, detail.legalRegistrationId),
         contact?.name,
@@ -135,7 +150,14 @@ function invoiceLineRows({
     return invoice.lines.map((line) => ({
         id: line.id,
         name: line.name,
-        quantity: `${decimal(line.quantity)} ${line.unitCode}`,
+        quantity: `${decimal(line.quantity)} ${
+            unitName(
+                labels.language,
+                labels.units,
+                line.unitCode,
+                line.quantity,
+            ) ?? line.unitCode
+        }`,
         unitPrice: money(line.unitPrice),
         tax:
             line.tax.category === 'S'
@@ -147,12 +169,12 @@ function invoiceLineRows({
 
 export function lineTable(
     presentation: InvoicePresentation,
-    { className, cellClassName }: InvoiceTableProps,
+    { className, cellClassName = defaultCellClassName }: InvoiceTableProps,
 ): DataTableAttributes<InvoiceLineRow, never> {
     const labels = invoiceLabels(presentation.locale)
     return {
         className,
-        ...(cellClassName === undefined ? {} : { cellClassName }),
+        cellClassName,
         headerClassName: 'font-bold',
         data:
             'rows' in presentation
@@ -171,15 +193,19 @@ export function lineTable(
 
 export function totalsTable(
     presentation: InvoicePresentation,
-    { className, cellClassName }: InvoiceTableProps,
+    {
+        className,
+        cellClassName = defaultCellClassName,
+        allRows = false,
+    }: InvoiceTotalsProps,
 ): DataTableAttributes<InvoiceTotalRow, never> {
     return {
         className,
-        ...(cellClassName === undefined ? {} : { cellClassName }),
+        cellClassName,
         data:
             'rows' in presentation
                 ? presentation.rows.totals
-                : invoiceTotalRows(presentation),
+                : invoiceTotalRows(presentation, allRows),
         columns: [
             { key: 'label', width: '1fr' },
             { key: 'amount', align: 'right' },
@@ -187,14 +213,20 @@ export function totalsTable(
     }
 }
 
-function invoiceTotalRows({
-    invoice,
-    locale,
-}: InvoiceModelPresentation): InvoiceTotalRow[] {
+/**
+ * The totals from the lines to the amount due. Unless `allRows`, a total
+ * without anything between it and the row before is left out, as it repeats
+ * that amount; of the total including VAT and the amount due, the latter
+ * stays.
+ */
+function invoiceTotalRows(
+    { invoice, locale }: InvoiceModelPresentation,
+    allRows: boolean,
+): InvoiceTotalRow[] {
     const labels = invoiceLabels(locale)
     const { decimal, money } = invoiceNumberFormats(locale, invoice.currency)
     const percent = invoiceRateFormat(locale, decimal)
-    const { totals } = invoice
+    const { allowances, taxBreakdown, totals } = invoice
     function amountRow(title: string, value: string): InvoiceTotalRow {
         return {
             label: title,
@@ -202,11 +234,13 @@ function invoiceTotalRows({
         }
     }
     const data = [amountRow(labels.lineNetAmount, totals.lineNetAmount)]
-    if (invoice.allowances.length > 0) {
+    if (allowances.length > 0) {
         data.push(amountRow(labels.allowanceTotal, totals.allowanceTotal))
     }
-    data.push(amountRow(labels.taxExclusive, totals.taxExclusive))
-    for (const subtotal of invoice.taxBreakdown) {
+    if (allRows || allowances.length > 0) {
+        data.push(amountRow(labels.taxExclusive, totals.taxExclusive))
+    }
+    for (const subtotal of taxBreakdown) {
         const { category, rate } = subtotal.tax
         const description =
             category === 'S'
@@ -214,11 +248,13 @@ function invoiceTotalRows({
                 : labels.taxCategories[category]
         data.push(amountRow(description, subtotal.taxAmount))
     }
-    data.push(
-        amountRow(labels.taxTotal, totals.taxTotal),
-        amountRow(labels.taxInclusive, totals.taxInclusive),
-        amountRow(labels.payableAmount, totals.payableAmount),
-    )
+    if (allRows || taxBreakdown.length > 1) {
+        data.push(amountRow(labels.taxTotal, totals.taxTotal))
+    }
+    if (allRows || totals.taxInclusive !== totals.payableAmount) {
+        data.push(amountRow(labels.taxInclusive, totals.taxInclusive))
+    }
+    data.push(amountRow(labels.payableAmount, totals.payableAmount))
     return data
 }
 
@@ -233,7 +269,7 @@ export function paymentLines(presentation: InvoicePresentation): string[] {
             ? undefined
             : label(labels.dueDate, formatInvoiceDate(locale, dueDate)),
         label(labels.accountName, payment?.accountName),
-        label('IBAN', payment?.iban),
+        label('IBAN', payment && formatIban(payment.iban)),
         label('BIC', payment?.bic),
         label(labels.paymentReference, payment?.reference),
     ].filter(isString)

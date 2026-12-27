@@ -19,6 +19,7 @@ import type {
     InvoicePresentation,
     InvoiceTableProps,
     InvoiceTotalRow,
+    InvoiceTotalsProps,
 } from '../invoice/Types/presentation.types.ts'
 import { Table, Text, View } from './components.ts'
 import { InvoiceContext } from './invoice-context.ts'
@@ -66,7 +67,7 @@ export const InvoiceLines = /*#__PURE__*/ invoiceComponent<InvoiceTableProps>(
 )
 
 /** Shows document totals and VAT breakdown from the computed invoice. @experimental */
-export const InvoiceTotals = /*#__PURE__*/ invoiceComponent<InvoiceTableProps>(
+export const InvoiceTotals = /*#__PURE__*/ invoiceComponent<InvoiceTotalsProps>(
     'InvoiceTotals',
     (presentation, props) =>
         createElement(Table<InvoiceTotalRow>, totalsTable(presentation, props)),
