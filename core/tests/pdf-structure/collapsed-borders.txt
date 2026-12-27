@@ -1,0 +1,299 @@
+collapsed-borders: 4 pages, PDF 1.7
+info
+  /Title "Collapsed borders"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 3
+    /First
+      -
+        /Dest [page 1 /XYZ 34.016 549.264 0]
+        /Title "One line between cells"
+      -
+        /Dest [page 1 /XYZ 34.016 441.264 0]
+        /Title "Which border wins"
+      -
+        /Dest [page 1 /XYZ 34.016 298.014 0]
+        /Title "Cells over rows and columns"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdb08a1c000f7
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 967 761]
+              /FontFile2 stream
+                data 4728 bytes, FNV-1a ff949c7b22df88a7
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [99 items, FNV-1a dc9757358211d30b]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 7654864f2e7c981d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 917 765]
+              /FontFile2 stream
+                data 5632 bytes, FNV-1a 60ed372016a0e5b7
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [129 items, FNV-1a 8c8b7043f616b6ed]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansHebrew-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansHebrew-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a9a2607b6f6e56a
+              /CapHeight 714
+              /Descent -292
+              /Flags 131076
+              /FontBBox [35 -292 665 1068]
+              /FontFile2 stream
+                data 2348 bytes, FNV-1a 2a958a00e4e46ffc
+              /FontName /SUBSET+NotoSansHebrew-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 500 1 1 295 2 2 685 3 3 730 4 4 301 5 5 523 6 6 542 7 7 660 8 8 593]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "One line between cells"
+    "ItemHoursAmount"
+    "Consulting81.200,00 €"
+    "Travel expenses, as a flat rate for both days145,50 €"
+    "Total1.345,50 €"
+    "Which border wins"
+    "WiderNext to it"
+    "DoubleNext to it"
+    "DashedNext to it"
+    "DottedNext to it"
+    "HiddenNext to it"
+    "FirstNext to it"
+    "Cells over rows and columns"
+    "Two rows"
+    "Two columns"
+    "B2"
+    "A3B3"
+    "שתי שורות"
+    "שתי עמודות"
+    "B2"
+    "A3B3"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+      - @3
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Italic
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Italic
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 3 bytes, FNV-1a f9982b1be47b9ec9
+              /CapHeight 714
+              /Descent -293
+              /Flags 131140
+              /FontBBox [-43 -129 605 760]
+              /FontFile2 stream
+                data 3264 bytes, FNV-1a a3a9e4ebf024b923
+              /FontName /SUBSET+NotoSans-Italic
+              /ItalicAngle -12
+              /StemV 95.4
+            /W [42 items, FNV-1a 858eb2d81f6d94ce]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "DayTextAmount"
+    "01.10.2026Booking10,00 €"
+    "02.10.2026Booking89,19 €"
+    "03.10.2026Booking168,38 €"
+    "04.10.2026Booking247,57 €"
+    "05.10.2026A booking with a textof two lines326,76 €"
+    "06.10.2026Booking405,95 €"
+    "07.10.2026Booking485,14 €"
+    "08.10.2026Booking64,33 €"
+    "09.10.2026Booking143,52 €"
+    "10.10.2026Booking222,71 €"
+    "11.10.2026Booking301,90 €"
+    "12.10.2026Booking381,09 €"
+    "13.10.2026Booking460,28 €"
+    "14.10.2026A booking with a textof two lines39,47 €"
+    "15.10.2026Booking118,66 €"
+    "16.10.2026Booking197,85 €"
+    "17.10.2026Booking277,04 €"
+    "18.10.2026Booking356,23 €"
+    "19.10.2026Booking435,42 €"
+    "20.10.2026Booking14,61 €"
+    "21.10.2026Booking93,80 €"
+    "22.10.2026Booking172,99 €"
+    "23.10.2026A booking with a textof two lines252,18 €"
+    "24.10.2026Booking331,37 €"
+    "25.10.2026Booking410,56 €"
+    "26.10.2026Booking489,75 €"
+    "27.10.2026Booking68,94 €"
+    "28.10.2026Booking148,13 €"
+    "Subtotal6.713,82 €"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+      - @3
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "DayTextAmount"
+    "Subtotal6.713,82 €"
+    "01.10.2026Booking227,32 €"
+    "02.10.2026Booking306,51 €"
+    "03.10.2026Booking385,70 €"
+    "04.10.2026A booking with a textof two lines464,89 €"
+    "05.10.2026Booking44,08 €"
+    "06.10.2026Booking123,27 €"
+    "07.10.2026Booking202,46 €"
+    "08.10.2026Booking281,65 €"
+    "09.10.2026Booking360,84 €"
+    "10.10.2026Booking440,03 €"
+    "11.10.2026Booking19,22 €"
+    "12.10.2026Booking98,41 €"
+    "13.10.2026A booking with a textof two lines177,60 €"
+    "14.10.2026Booking256,79 €"
+    "15.10.2026Booking335,98 €"
+    "16.10.2026Booking415,17 €"
+    "17.10.2026Booking494,36 €"
+    "18.10.2026Booking73,55 €"
+    "19.10.2026Booking152,74 €"
+    "20.10.2026Booking231,93 €"
+    "21.10.2026Booking311,12 €"
+    "22.10.2026A booking with a textof two lines390,31 €"
+    "23.10.2026Booking469,50 €"
+    "24.10.2026Booking48,69 €"
+    "25.10.2026Booking127,88 €"
+    "26.10.2026Booking207,07 €"
+    "27.10.2026Booking286,26 €"
+    "Subtotal13.647,15 €"
+page 4
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+      - @3
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "DayTextAmount"
+    "Subtotal13.647,15 €"
+    "28.10.2026Booking365,45 €"
+    "01.10.2026Booking444,64 €"
+    "02.10.2026Booking23,83 €"
+    "03.10.2026A booking with a textof two lines103,02 €"
+    "04.10.2026Booking182,21 €"
+    "05.10.2026Booking261,40 €"
+    "06.10.2026Booking340,59 €"
+    "07.10.2026Booking419,78 €"
+    "08.10.2026Booking498,97 €"
+    "09.10.2026Booking78,16 €"
+    "10.10.2026Booking157,35 €"
+    "11.10.2026Booking236,54 €"
+    "12.10.2026A booking with a textof two lines315,73 €"
+    "13.10.2026Booking394,92 €"
+    "14.10.2026Booking474,11 €"
+    "Total17.943,85 €"

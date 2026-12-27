@@ -8,6 +8,7 @@ import { Accessibility } from './documents/accessibility.tsx'
 import { AlignmentVisibility } from './documents/alignment-visibility.tsx'
 import { Baselines } from './documents/baselines.tsx'
 import { BoxShapes } from './documents/box-shapes.tsx'
+import { CollapsedBorders } from './documents/collapsed-borders.tsx'
 import { Columns } from './documents/columns.tsx'
 import { ContentLimits } from './documents/content-limits.tsx'
 import { DataTable } from './documents/data-table.tsx'
@@ -105,6 +106,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'baselines',
         covers: 'first baselines in flex and grid rows: texts of several sizes and line heights, boxes with padding, borders and boxes in them, an image, a table, wrapped, reversed and right-to-left rows, automatic margins, and a row that moves to the next page',
         element: <Baselines />,
+    },
+    {
+        name: 'collapsed-borders',
+        covers: 'tables with one line between their cells: conflicts of width, style and hidden borders, borders of rows and of the table, spanning, invisible and hidden cells, right-to-left text, a table in a flex row, and a data table over several pages with a repeated header and running totals',
+        element: <CollapsedBorders />,
     },
     {
         name: 'facing-pages',

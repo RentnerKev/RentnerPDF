@@ -456,7 +456,7 @@ impl Styler<'_> {
             Node::Table(table) => {
                 let direction = parent.resolve_dir(table.dir, || table_auto_direction(table));
                 let context = context.with_direction(direction.layout());
-                let style = self.node(
+                let style = self.table_node(
                     table.class_name.as_deref(),
                     table.style.as_deref(),
                     &context,
@@ -539,6 +539,24 @@ impl Styler<'_> {
     /// and typed style; reports their problems, including the font size
     /// and line height they resolve to below `parent`.
     fn node(
+        &mut self,
+        class_name: Option<&str>,
+        style: Option<&Style>,
+        context: &NodeContext,
+        parent: &Inherited,
+        path: &dyn Display,
+    ) -> Result<ComputedId, Error> {
+        let id = self.table_node(class_name, style, context, parent, path)?;
+        if self.styles.pools.computed(id).border_collapse.is_some() {
+            let message = "`border-collapse` and `border-separate` apply to a whole table; use them on the `Table`";
+            let warning = Warning::new(WarningCode::UnsupportedClass, message);
+            self.report(warning, "border-collapse", path)?;
+        }
+        Ok(id)
+    }
+
+    /// [`Self::node`] for a table, which has more classes.
+    fn table_node(
         &mut self,
         class_name: Option<&str>,
         style: Option<&Style>,

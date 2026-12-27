@@ -31,7 +31,7 @@ const MAX_RADIUS: f32 = 1.0e6;
 
 /// Three CSS pixels: thinner `double` borders stay solid, thinner dashed
 /// ones get longer dashes.
-const THREE_PX: f32 = 2.25;
+pub(super) const THREE_PX: f32 = 2.25;
 
 /// Length of a dot's dash: round caps turn it into a circle.
 pub(super) const DOT: f32 = 0.01;

@@ -47,6 +47,7 @@
 use std::ops::Range;
 
 use super::flow::EPSILON;
+use super::table::PlacedRow;
 use super::template::{Area, PageLook, Place};
 use super::tree::{BoxId, BoxTree, Break, PageTemplate};
 
@@ -97,6 +98,9 @@ pub(crate) enum FragmentKind {
         sums: Box<[i128]>,
         texts: Range<usize>,
     },
+    /// The lines of a table with collapsed borders (`node`) around the rows
+    /// it has on this page.
+    TableLines(Box<[PlacedRow]>),
 }
 
 pub(crate) struct Page {

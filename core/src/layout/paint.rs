@@ -41,6 +41,7 @@ mod repeats;
 mod scopes;
 mod shadow;
 mod shapes;
+mod table_lines;
 mod text;
 mod text_lines;
 
@@ -478,6 +479,11 @@ impl Painter<'_, '_> {
                 self.draw_outlines_below(fragment.node);
                 self.subtree(fragment.node, fragment.x, fragment.y);
             }
+            FragmentKind::TableLines(rows) => {
+                self.outside_clip(fragment.node, |painter| {
+                    painter.table_lines(fragment.node, fragment.x, fragment.y, rows);
+                });
+            }
             FragmentKind::Totals { texts, .. } => {
                 let texts = texts.clone();
                 self.as_artifact(ArtifactKind::Pagination, |painter| {
@@ -731,6 +737,8 @@ impl Painter<'_, '_> {
             return;
         }
         let mut row_group = None;
+        // Below the positioned boxes, if the table has any.
+        let mut lines = node.table().and_then(|table| self.tree.placed_rows(table));
         painted_children(self.tree, id, x, y, |child, child_x, child_y| {
             let row = self.row_group(id, child);
             if row != row_group {
@@ -740,12 +748,21 @@ impl Painter<'_, '_> {
                 }
                 row_group = row;
             }
+            if self.tree.node(child).is_out_of_flow()
+                && let Some(rows) = lines.take()
+            {
+                self.outside_clip(id, |painter| painter.table_lines(id, x, y, &rows));
+            }
             if has_hoisted && self.tree.node(child).is_out_of_flow() {
                 self.draw_outlines(outlines);
                 self.draw_outline_of_clip(id);
             }
             self.subtree(child, child_x, child_y);
         });
+        if let Some(rows) = lines {
+            self.pop_scopes(own_scopes);
+            self.outside_clip(id, |painter| painter.table_lines(id, x, y, &rows));
+        }
         self.pop_scopes(outer_scopes);
     }
 }

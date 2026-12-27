@@ -83,6 +83,7 @@ impl<'a> Builder<'a> {
                 styles,
                 lang,
             )?;
+            self.tree.collapse_borders(id);
             return Ok(id);
         }
         let grid = match table_style.grid.as_ref() {
@@ -147,7 +148,9 @@ impl<'a> Builder<'a> {
             has_hidden_cells: built.has_hidden_cells,
             has_row_span: built.has_row_span,
             row_gap: 0.0,
+            borders: None,
         }));
+        self.tree.collapse_borders(id);
         Ok(id)
     }
 

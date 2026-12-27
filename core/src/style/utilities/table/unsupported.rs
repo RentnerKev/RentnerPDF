@@ -62,8 +62,6 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
         "use align-top, align-middle, align-bottom or align-baseline",
     ),
     unsupported("table", "use the Table component"),
-    unsupported("border-collapse", "use the Table component"),
-    unsupported("border-separate", "use the Table component"),
     unsupported("border-spacing", "use the Table component"),
     unsupported("container", "use w-full or explicit print units"),
     unsupported("mix-blend-", "blend modes are not supported"),

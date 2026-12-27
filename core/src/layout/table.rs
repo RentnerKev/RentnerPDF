@@ -1,6 +1,6 @@
 //! Tables: what the box tree keeps per table, the table algorithm that
 //! sizes columns and rows (`sizing`), and how a sized table fragments
-//! (`flow`).
+//! (`flow`). `borders` finds the lines of a table with collapsed borders.
 //!
 //! A table box's children are its rows in visual order (header, body,
 //! footer); a row's children are its cells. Cells are block boxes laid out
@@ -9,12 +9,15 @@
 //! running totals are generated boxes outside the children: they take part
 //! in column sizing and are placed only where the table breaks.
 
+mod borders;
 mod flow;
 mod sizing;
 mod totals;
 
 use std::ops::Range;
 
+pub(crate) use borders::PlacedRow;
+pub(super) use borders::{CollapsedBorders, GridRows, Line, Neighbor};
 pub(crate) use flow::{RowBlock, TableFlow};
 pub(super) use sizing::compute_table_layout;
 pub(super) use totals::shape_totals;
@@ -44,6 +47,8 @@ pub(crate) struct TableBox {
     pub(super) has_row_span: bool,
     /// Space between rows, set by the table algorithm.
     pub(super) row_gap: f32,
+    /// `None` for separate borders, which each box draws itself.
+    pub(super) borders: Option<Box<CollapsedBorders>>,
 }
 
 impl TableBox {

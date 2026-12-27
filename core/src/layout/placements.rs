@@ -170,7 +170,7 @@ fn fragment_positions<'f>(
             | FragmentKind::Totals { .. } => {
                 subtree_positions(tree, id, at, around, positions);
             }
-            FragmentKind::Lines { .. } => {}
+            FragmentKind::Lines { .. } | FragmentKind::TableLines(_) => {}
         }
     }
 }
@@ -201,12 +201,13 @@ fn record_position(
 }
 
 impl BoxTree {
-    /// Whether `fragment` is content of box `outer`: its lines, or a
-    /// fragment of a descendant. An absolutely positioned box is inside the
-    /// boxes around its containing block, as CSS clips it.
+    /// Whether `fragment` is content of box `outer`: its lines, those of a
+    /// table included, or a fragment of a descendant. An absolutely
+    /// positioned box is inside the boxes around its containing block, as
+    /// CSS clips it.
     pub(super) fn is_inside(&self, outer: BoxId, fragment: &Fragment) -> bool {
         let mut current = match fragment.kind {
-            FragmentKind::Lines { .. } => Some(fragment.node),
+            FragmentKind::Lines { .. } | FragmentKind::TableLines(_) => Some(fragment.node),
             FragmentKind::Positioned => self.containing_block(fragment.node),
             FragmentKind::Box { .. }
             | FragmentKind::Atomic { .. }

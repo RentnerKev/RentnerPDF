@@ -36,6 +36,9 @@ pub(crate) struct TableFlow {
     pub(crate) repeat_footer: bool,
     /// Space between rows (and between a block and a generated row).
     pub(crate) gap: f32,
+    /// Space above and below the rows of a page where the table does not
+    /// start or end, for half of a collapsed border.
+    pub(crate) seams: [f32; 2],
     /// Heights of the carried-forward and brought-forward rows.
     pub(crate) totals: Option<(f32, f32)>,
 }
@@ -141,6 +144,10 @@ impl BoxTree {
             repeat_header: table.repeat_header,
             repeat_footer: table.repeat_footer,
             gap: table.row_gap,
+            seams: table
+                .borders
+                .as_ref()
+                .map_or([0.0; 2], |borders| borders.seams),
             totals,
         })
     }

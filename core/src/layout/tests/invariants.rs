@@ -293,7 +293,10 @@ fn completeness_and_order(laid: &Laid, units: &[Unit<'_>]) -> Check {
                     }
                 }
             }
-            FragmentKind::Box { .. } | FragmentKind::Positioned | FragmentKind::Totals { .. } => {}
+            FragmentKind::Box { .. }
+            | FragmentKind::Positioned
+            | FragmentKind::Totals { .. }
+            | FragmentKind::TableLines(_) => {}
         }
     }
     ensure!(
@@ -343,7 +346,9 @@ fn content_box(laid: &Laid) -> Check {
         for fragment in &page.fragments {
             let forced = match fragment.kind {
                 FragmentKind::Lines { forced, .. } | FragmentKind::Atomic { forced } => forced,
-                FragmentKind::Box { .. } | FragmentKind::Totals { .. } => page_forced,
+                FragmentKind::Box { .. }
+                | FragmentKind::Totals { .. }
+                | FragmentKind::TableLines(_) => page_forced,
                 FragmentKind::Positioned => true,
             };
             if forced {

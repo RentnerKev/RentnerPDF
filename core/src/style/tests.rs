@@ -11,6 +11,7 @@
 mod alignment;
 mod aspect_ratio;
 mod between;
+mod border_collapse;
 mod cascade;
 mod colors;
 mod columns;

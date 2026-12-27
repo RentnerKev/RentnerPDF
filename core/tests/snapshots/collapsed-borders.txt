@@ -1,0 +1,479 @@
+collapsed-borders: 4 pages
+
+page 1: 419.53 x 595.28
+  text 34.02 55.51 w=101.12 noto sans 700 normal 9.00pt #000000 "One line between cells"
+  rect 34.77 63.27 350.00x19.50 #f3f4f6
+  text 41.52 76.51 w=19.79 noto sans 400 normal 9.00pt #000000 "Item"
+  text 278.98 76.51 w=25.70 noto sans 400 normal 9.00pt #000000 "Hours"
+  text 344.03 76.51 w=33.98 noto sans 400 normal 9.00pt #000000 "Amount"
+  text 41.52 96.01 w=45.56 noto sans 400 normal 9.00pt #000000 "Consulting"
+  text 299.54 96.01 w=5.15 noto sans 400 normal 9.00pt #000000 "8"
+  text 334.81 96.01 w=43.20 noto sans 400 normal 9.00pt #000000 "1.200,00 €"
+  text 41.52 114.76 w=182.34 noto sans 400 normal 9.00pt #000000 "Travel expenses, as a flat rate for both days"
+  text 342.37 114.76 w=35.64 noto sans 400 normal 9.00pt #000000 "145,50 €"
+  text 41.52 135.01 w=22.17 noto sans 700 normal 9.00pt #000000 "Total"
+  text 334.54 135.01 w=43.47 noto sans 700 normal 9.00pt #000000 "1.345,50 €"
+  rect 310.69 122.52 0.75x19.50 #99a1af
+  rect 34.02 101.52 351.50x0.75 #99a1af
+  rect 310.69 62.52 0.75x57.75 #99a1af
+  rect 259.66 62.52 0.75x57.75 #99a1af
+  rect 34.02 62.52 1.50x57.75 #364153
+  rect 34.02 122.52 1.50x19.50 #364153
+  rect 34.02 62.52 351.50x1.50 #364153
+  rect 384.01 62.52 1.50x57.75 #364153
+  rect 384.01 122.52 1.50x19.50 #364153
+  rect 34.02 140.52 351.50x1.50 #364153
+  rect 34.02 82.02 351.50x1.50 #364153
+  rect 34.02 120.27 351.50x0.75 #000000
+  rect 34.02 121.77 351.50x0.75 #000000
+  text 34.02 163.51 w=83.42 noto sans 700 normal 9.00pt #000000 "Which border wins"
+  text 40.77 183.76 w=25.02 noto sans 400 normal 9.00pt #000000 "Wider"
+  text 217.26 183.76 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  text 40.77 202.51 w=30.51 noto sans 400 normal 9.00pt #000000 "Double"
+  text 217.26 202.51 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  text 40.77 221.26 w=32.10 noto sans 400 normal 9.00pt #000000 "Dashed"
+  text 216.51 221.26 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  text 40.77 240.20 w=29.12 noto sans 400 normal 9.00pt #000000 "Dotted"
+  text 216.89 240.01 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  text 40.77 258.95 w=30.70 noto sans 400 normal 9.00pt #000000 "Hidden"
+  text 215.76 258.76 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  text 41.52 277.88 w=18.27 noto sans 400 normal 9.00pt #000000 "First"
+  text 216.51 278.26 w=38.69 noto sans 400 normal 9.00pt #000000 "Next to it"
+  rect 210.89 245.52 173.87x0.75 #d1d5dc
+  rect 34.77 226.77 173.87x0.75 #d1d5dc
+  rect 210.89 226.77 173.87x0.75 #d1d5dc
+  rect 34.77 208.02 173.50x0.75 #d1d5dc
+  rect 211.26 208.02 173.50x0.75 #d1d5dc
+  rect 34.77 170.52 350.00x0.75 #d1d5dc
+  rect 34.77 189.27 173.50x0.75 #d1d5dc
+  rect 211.26 189.27 173.50x0.75 #d1d5dc
+  stroke 209.76 208.77 0.00x18.00 2seg w=1.50 Butt #000000 dash [4.50 9.00] 0.000
+  rect 209.01 264.27 176.50x1.50 #e7000b
+  rect 384.01 264.27 1.50x21.00 #e7000b
+  rect 209.01 283.77 176.50x1.50 #e7000b
+  rect 34.02 265.02 1.50x20.25 #0084d1
+  rect 209.01 264.27 1.50x21.00 #0084d1
+  rect 34.02 283.77 176.50x1.50 #0084d1
+  stroke 209.76 227.89 0.00x17.25 2seg w=2.25 Round #009689 dash [0.01 4.30] 0.005
+  rect 208.26 170.52 3.00x18.75 #0084d1
+  rect 208.26 189.27 1.00x19.50 #000000
+  rect 210.26 189.27 1.00x19.50 #000000
+  text 34.02 306.76 w=126.76 noto sans 700 normal 9.00pt #000000 "Cells over rows and columns"
+  path 34.02 313.77 126.24x63.00 10seg nonzero #f3f4f6
+  text 43.02 337.51 w=39.87 noto sans 400 normal 9.00pt #000000 "Two rows"
+  text 96.39 327.76 w=55.62 noto sans 400 normal 9.00pt #000000 "Two columns"
+  text 96.39 347.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B2"
+  text 43.02 368.26 w=10.90 noto sans 400 normal 9.00pt #000000 "A3"
+  text 95.64 368.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B3"
+  rect 158.01 333.27 1.50x19.50 #00786f
+  rect 123.56 333.27 1.50x19.50 #00786f
+  rect 158.01 313.77 1.50x21.00 #00786f
+  rect 88.89 333.27 70.62x1.50 #e7000b
+  rect 34.02 313.77 125.49x1.50 #00786f
+  rect 88.89 313.77 1.50x39.00 #00786f
+  stroke 35.52 355.77 0.00x21.00 2seg w=3.00 Butt #e17100 dash [6.00 9.00] 0.000
+  stroke 37.02 354.27 53.37x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.47] 0.000
+  stroke 88.89 354.27 36.17x0.00 2seg w=3.00 Butt #e17100 dash [6.00 4.06] 0.000
+  stroke 123.56 354.27 36.70x0.00 2seg w=3.00 Butt #e17100 dash [6.00 4.23] 0.000
+  stroke 158.76 352.77 0.00x24.00 2seg w=3.00 Butt #e17100 dash [6.00 3.00] 0.000
+  stroke 34.02 375.27 55.62x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.92] 0.000
+  stroke 89.64 375.27 34.67x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.56] 0.000
+  stroke 124.31 375.27 35.95x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.98] 0.000
+  rect 34.02 313.77 3.00x42.00 #00786f
+  path 172.26 313.77 116.46x63.00 10seg nonzero #f3f4f6
+  text 264.45 337.51 w=15.26 noto sans hebrew 400 normal 9.00pt #000000 "שתי"
+  text 262.11 337.51 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 239.35 337.51 w=22.76 noto sans hebrew 400 normal 9.00pt #000000 "שורות"
+  text 210.58 327.76 w=15.26 noto sans hebrew 400 normal 9.00pt #000000 "שתי"
+  text 208.24 327.76 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 180.51 327.76 w=27.74 noto sans hebrew 400 normal 9.00pt #000000 "עמודות"
+  text 214.85 347.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B2"
+  text 268.81 368.26 w=10.90 noto sans 400 normal 9.00pt #000000 "A3"
+  text 215.60 368.26 w=11.00 noto sans 400 normal 9.00pt #000000 "B3"
+  rect 173.01 333.27 1.50x19.50 #00786f
+  rect 202.33 333.27 1.50x19.50 #00786f
+  rect 173.01 313.77 115.71x1.50 #00786f
+  rect 173.01 313.77 1.50x21.00 #00786f
+  rect 173.01 333.27 60.34x1.50 #e7000b
+  rect 231.85 313.77 1.50x39.00 #00786f
+  stroke 287.21 355.77 0.00x21.00 2seg w=3.00 Butt #e17100 dash [6.00 9.00] 0.000
+  stroke 172.26 354.27 31.57x0.00 2seg w=3.00 Butt #e17100 dash [6.00 6.79] 0.000
+  stroke 202.33 354.27 31.02x0.00 2seg w=3.00 Butt #e17100 dash [6.00 6.51] 0.000
+  stroke 231.85 354.27 53.87x0.00 2seg w=3.00 Butt #e17100 dash [6.00 3.57] 0.000
+  stroke 173.76 352.77 0.00x24.00 2seg w=3.00 Butt #e17100 dash [6.00 3.00] 0.000
+  stroke 172.26 375.27 30.82x0.00 2seg w=3.00 Butt #e17100 dash [6.00 6.41] 0.000
+  stroke 203.08 375.27 29.52x0.00 2seg w=3.00 Butt #e17100 dash [6.00 5.76] 0.000
+  stroke 232.60 375.27 56.12x0.00 2seg w=3.00 Butt #e17100 dash [6.00 4.02] 0.000
+  rect 285.71 313.77 3.00x42.00 #00786f
+
+page 2: 419.53 x 595.28
+  rect 34.77 34.77 350.00x16.50 #e5e7eb
+  text 41.52 46.51 w=17.12 noto sans 700 normal 9.00pt #000000 "Day"
+  text 109.17 46.51 w=18.86 noto sans 700 normal 9.00pt #000000 "Text"
+  text 341.78 46.51 w=36.23 noto sans 700 normal 9.00pt #000000 "Amount"
+  text 41.52 63.01 w=46.01 noto sans 400 normal 9.00pt #000000 "01.10.2026"
+  text 109.17 63.01 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 63.01 w=30.49 noto sans 400 normal 9.00pt #000000 "10,00 €"
+  text 41.52 78.76 w=46.01 noto sans 400 normal 9.00pt #000000 "02.10.2026"
+  text 109.17 78.76 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 78.76 w=30.49 noto sans 400 normal 9.00pt #000000 "89,19 €"
+  text 41.52 94.51 w=46.01 noto sans 400 normal 9.00pt #000000 "03.10.2026"
+  text 109.17 94.51 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 94.51 w=35.64 noto sans 400 normal 9.00pt #000000 "168,38 €"
+  text 41.52 110.26 w=46.01 noto sans 400 normal 9.00pt #000000 "04.10.2026"
+  text 109.17 110.26 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 110.26 w=35.64 noto sans 400 normal 9.00pt #000000 "247,57 €"
+  text 41.52 132.01 w=46.01 noto sans 400 normal 9.00pt #000000 "05.10.2026"
+  text 109.17 126.01 w=89.17 noto sans 400 normal 9.00pt #000000 "A booking with a text"
+  text 109.17 138.01 w=48.58 noto sans 400 normal 9.00pt #000000 "of two lines"
+  text 342.37 132.01 w=35.64 noto sans 400 normal 9.00pt #000000 "326,76 €"
+  text 41.52 153.76 w=46.01 noto sans 400 normal 9.00pt #000000 "06.10.2026"
+  text 109.17 153.76 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 153.76 w=35.64 noto sans 400 normal 9.00pt #000000 "405,95 €"
+  text 41.52 169.51 w=46.01 noto sans 400 normal 9.00pt #000000 "07.10.2026"
+  text 109.17 169.51 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 169.51 w=35.64 noto sans 400 normal 9.00pt #000000 "485,14 €"
+  text 41.52 185.26 w=46.01 noto sans 400 normal 9.00pt #000000 "08.10.2026"
+  text 109.17 185.26 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 185.26 w=30.49 noto sans 400 normal 9.00pt #000000 "64,33 €"
+  text 41.52 201.01 w=46.01 noto sans 400 normal 9.00pt #000000 "09.10.2026"
+  text 109.17 201.01 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 201.01 w=35.64 noto sans 400 normal 9.00pt #000000 "143,52 €"
+  text 41.52 216.76 w=46.01 noto sans 400 normal 9.00pt #000000 "10.10.2026"
+  text 109.17 216.76 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 216.76 w=35.64 noto sans 400 normal 9.00pt #000000 "222,71 €"
+  text 41.52 232.51 w=46.01 noto sans 400 normal 9.00pt #000000 "11.10.2026"
+  text 109.17 232.51 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 232.51 w=35.64 noto sans 400 normal 9.00pt #000000 "301,90 €"
+  text 41.52 248.26 w=46.01 noto sans 400 normal 9.00pt #000000 "12.10.2026"
+  text 109.17 248.26 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 248.26 w=35.64 noto sans 400 normal 9.00pt #000000 "381,09 €"
+  text 41.52 264.01 w=46.01 noto sans 400 normal 9.00pt #000000 "13.10.2026"
+  text 109.17 264.01 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 264.01 w=35.64 noto sans 400 normal 9.00pt #000000 "460,28 €"
+  text 41.52 285.76 w=46.01 noto sans 400 normal 9.00pt #000000 "14.10.2026"
+  text 109.17 279.76 w=89.17 noto sans 400 normal 9.00pt #000000 "A booking with a text"
+  text 109.17 291.76 w=48.58 noto sans 400 normal 9.00pt #000000 "of two lines"
+  text 347.52 285.76 w=30.49 noto sans 400 normal 9.00pt #000000 "39,47 €"
+  text 41.52 307.51 w=46.01 noto sans 400 normal 9.00pt #000000 "15.10.2026"
+  text 109.17 307.51 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 307.51 w=35.64 noto sans 400 normal 9.00pt #000000 "118,66 €"
+  text 41.52 323.26 w=46.01 noto sans 400 normal 9.00pt #000000 "16.10.2026"
+  text 109.17 323.26 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 323.26 w=35.64 noto sans 400 normal 9.00pt #000000 "197,85 €"
+  text 41.52 339.01 w=46.01 noto sans 400 normal 9.00pt #000000 "17.10.2026"
+  text 109.17 339.01 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 339.01 w=35.64 noto sans 400 normal 9.00pt #000000 "277,04 €"
+  text 41.52 354.76 w=46.01 noto sans 400 normal 9.00pt #000000 "18.10.2026"
+  text 109.17 354.76 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 354.76 w=35.64 noto sans 400 normal 9.00pt #000000 "356,23 €"
+  text 41.52 370.51 w=46.01 noto sans 400 normal 9.00pt #000000 "19.10.2026"
+  text 109.17 370.51 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 370.51 w=35.64 noto sans 400 normal 9.00pt #000000 "435,42 €"
+  text 41.52 386.26 w=46.01 noto sans 400 normal 9.00pt #000000 "20.10.2026"
+  text 109.17 386.26 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 386.26 w=30.49 noto sans 400 normal 9.00pt #000000 "14,61 €"
+  text 41.52 402.01 w=46.01 noto sans 400 normal 9.00pt #000000 "21.10.2026"
+  text 109.17 402.01 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 402.01 w=30.49 noto sans 400 normal 9.00pt #000000 "93,80 €"
+  text 41.52 417.76 w=46.01 noto sans 400 normal 9.00pt #000000 "22.10.2026"
+  text 109.17 417.76 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 417.76 w=35.64 noto sans 400 normal 9.00pt #000000 "172,99 €"
+  text 41.52 439.51 w=46.01 noto sans 400 normal 9.00pt #000000 "23.10.2026"
+  text 109.17 433.51 w=89.17 noto sans 400 normal 9.00pt #000000 "A booking with a text"
+  text 109.17 445.51 w=48.58 noto sans 400 normal 9.00pt #000000 "of two lines"
+  text 342.37 439.51 w=35.64 noto sans 400 normal 9.00pt #000000 "252,18 €"
+  text 41.52 461.26 w=46.01 noto sans 400 normal 9.00pt #000000 "24.10.2026"
+  text 109.17 461.26 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 461.26 w=35.64 noto sans 400 normal 9.00pt #000000 "331,37 €"
+  text 41.52 477.01 w=46.01 noto sans 400 normal 9.00pt #000000 "25.10.2026"
+  text 109.17 477.01 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 477.01 w=35.64 noto sans 400 normal 9.00pt #000000 "410,56 €"
+  text 41.52 492.76 w=46.01 noto sans 400 normal 9.00pt #000000 "26.10.2026"
+  text 109.17 492.76 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 492.76 w=35.64 noto sans 400 normal 9.00pt #000000 "489,75 €"
+  text 41.52 508.51 w=46.01 noto sans 400 normal 9.00pt #000000 "27.10.2026"
+  text 109.17 508.51 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 508.51 w=30.49 noto sans 400 normal 9.00pt #000000 "68,94 €"
+  text 41.52 524.26 w=46.01 noto sans 400 normal 9.00pt #000000 "28.10.2026"
+  text 109.17 524.26 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 524.26 w=35.64 noto sans 400 normal 9.00pt #000000 "148,13 €"
+  text 41.52 540.76 w=33.44 noto sans 400 italic 9.00pt #000000 "Subtotal"
+  text 336.35 540.76 w=41.66 noto sans 400 italic 9.00pt #000000 "6.713,82 €"
+  rect 305.02 529.77 0.75x15.00 #99a1af
+  rect 34.02 512.52 351.50x0.75 #99a1af
+  rect 34.02 496.77 351.50x0.75 #99a1af
+  rect 34.02 481.02 351.50x0.75 #99a1af
+  rect 34.02 465.27 351.50x0.75 #99a1af
+  rect 34.02 449.52 351.50x0.75 #99a1af
+  rect 34.02 421.77 351.50x0.75 #99a1af
+  rect 34.02 406.02 351.50x0.75 #99a1af
+  rect 34.02 390.27 351.50x0.75 #99a1af
+  rect 34.02 374.52 351.50x0.75 #99a1af
+  rect 34.02 358.77 351.50x0.75 #99a1af
+  rect 34.02 343.02 351.50x0.75 #99a1af
+  rect 34.02 327.27 351.50x0.75 #99a1af
+  rect 34.02 311.52 351.50x0.75 #99a1af
+  rect 34.02 295.77 351.50x0.75 #99a1af
+  rect 34.02 268.02 351.50x0.75 #99a1af
+  rect 34.02 252.27 351.50x0.75 #99a1af
+  rect 34.02 236.52 351.50x0.75 #99a1af
+  rect 34.02 220.77 351.50x0.75 #99a1af
+  rect 34.02 205.02 351.50x0.75 #99a1af
+  rect 34.02 189.27 351.50x0.75 #99a1af
+  rect 34.02 173.52 351.50x0.75 #99a1af
+  rect 34.02 157.77 351.50x0.75 #99a1af
+  rect 34.02 142.02 351.50x0.75 #99a1af
+  rect 34.02 114.27 351.50x0.75 #99a1af
+  rect 34.02 98.52 351.50x0.75 #99a1af
+  rect 34.02 82.77 351.50x0.75 #99a1af
+  rect 34.02 67.02 351.50x0.75 #99a1af
+  rect 305.02 34.02 0.75x493.50 #99a1af
+  rect 102.42 34.02 0.75x493.50 #99a1af
+  rect 34.02 34.02 1.50x493.50 #364153
+  rect 34.02 529.77 1.50x15.00 #364153
+  rect 34.02 34.02 351.50x1.50 #364153
+  rect 384.01 34.02 1.50x493.50 #364153
+  rect 384.01 529.77 1.50x15.00 #364153
+  rect 34.02 50.52 351.50x1.50 #364153
+  rect 34.02 527.52 351.50x0.75 #000000
+  rect 34.02 529.02 351.50x0.75 #000000
+  rect 34.02 544.77 351.50x0.75 #000000
+  rect 34.02 546.27 351.50x0.75 #000000
+
+page 3: 419.53 x 595.28
+  rect 34.77 34.77 350.00x16.50 #e5e7eb
+  text 41.52 46.51 w=17.12 noto sans 700 normal 9.00pt #000000 "Day"
+  text 109.17 46.51 w=18.86 noto sans 700 normal 9.00pt #000000 "Text"
+  text 341.78 46.51 w=36.23 noto sans 700 normal 9.00pt #000000 "Amount"
+  text 41.52 63.38 w=33.44 noto sans 400 italic 9.00pt #000000 "Subtotal"
+  text 336.35 63.38 w=41.66 noto sans 400 italic 9.00pt #000000 "6.713,82 €"
+  text 41.52 79.88 w=46.01 noto sans 400 normal 9.00pt #000000 "01.10.2026"
+  text 109.17 79.88 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 79.88 w=35.64 noto sans 400 normal 9.00pt #000000 "227,32 €"
+  text 41.52 95.63 w=46.01 noto sans 400 normal 9.00pt #000000 "02.10.2026"
+  text 109.17 95.63 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 95.63 w=35.64 noto sans 400 normal 9.00pt #000000 "306,51 €"
+  text 41.52 111.38 w=46.01 noto sans 400 normal 9.00pt #000000 "03.10.2026"
+  text 109.17 111.38 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 111.38 w=35.64 noto sans 400 normal 9.00pt #000000 "385,70 €"
+  text 41.52 133.13 w=46.01 noto sans 400 normal 9.00pt #000000 "04.10.2026"
+  text 109.17 127.13 w=89.17 noto sans 400 normal 9.00pt #000000 "A booking with a text"
+  text 109.17 139.13 w=48.58 noto sans 400 normal 9.00pt #000000 "of two lines"
+  text 342.37 133.13 w=35.64 noto sans 400 normal 9.00pt #000000 "464,89 €"
+  text 41.52 154.88 w=46.01 noto sans 400 normal 9.00pt #000000 "05.10.2026"
+  text 109.17 154.88 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 154.88 w=30.49 noto sans 400 normal 9.00pt #000000 "44,08 €"
+  text 41.52 170.63 w=46.01 noto sans 400 normal 9.00pt #000000 "06.10.2026"
+  text 109.17 170.63 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 170.63 w=35.64 noto sans 400 normal 9.00pt #000000 "123,27 €"
+  text 41.52 186.38 w=46.01 noto sans 400 normal 9.00pt #000000 "07.10.2026"
+  text 109.17 186.38 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 186.38 w=35.64 noto sans 400 normal 9.00pt #000000 "202,46 €"
+  text 41.52 202.13 w=46.01 noto sans 400 normal 9.00pt #000000 "08.10.2026"
+  text 109.17 202.13 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 202.13 w=35.64 noto sans 400 normal 9.00pt #000000 "281,65 €"
+  text 41.52 217.88 w=46.01 noto sans 400 normal 9.00pt #000000 "09.10.2026"
+  text 109.17 217.88 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 217.88 w=35.64 noto sans 400 normal 9.00pt #000000 "360,84 €"
+  text 41.52 233.63 w=46.01 noto sans 400 normal 9.00pt #000000 "10.10.2026"
+  text 109.17 233.63 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 233.63 w=35.64 noto sans 400 normal 9.00pt #000000 "440,03 €"
+  text 41.52 249.38 w=46.01 noto sans 400 normal 9.00pt #000000 "11.10.2026"
+  text 109.17 249.38 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 249.38 w=30.49 noto sans 400 normal 9.00pt #000000 "19,22 €"
+  text 41.52 265.13 w=46.01 noto sans 400 normal 9.00pt #000000 "12.10.2026"
+  text 109.17 265.13 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 265.13 w=30.49 noto sans 400 normal 9.00pt #000000 "98,41 €"
+  text 41.52 286.88 w=46.01 noto sans 400 normal 9.00pt #000000 "13.10.2026"
+  text 109.17 280.88 w=89.17 noto sans 400 normal 9.00pt #000000 "A booking with a text"
+  text 109.17 292.88 w=48.58 noto sans 400 normal 9.00pt #000000 "of two lines"
+  text 342.37 286.88 w=35.64 noto sans 400 normal 9.00pt #000000 "177,60 €"
+  text 41.52 308.63 w=46.01 noto sans 400 normal 9.00pt #000000 "14.10.2026"
+  text 109.17 308.63 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 308.63 w=35.64 noto sans 400 normal 9.00pt #000000 "256,79 €"
+  text 41.52 324.38 w=46.01 noto sans 400 normal 9.00pt #000000 "15.10.2026"
+  text 109.17 324.38 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 324.38 w=35.64 noto sans 400 normal 9.00pt #000000 "335,98 €"
+  text 41.52 340.13 w=46.01 noto sans 400 normal 9.00pt #000000 "16.10.2026"
+  text 109.17 340.13 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 340.13 w=35.64 noto sans 400 normal 9.00pt #000000 "415,17 €"
+  text 41.52 355.88 w=46.01 noto sans 400 normal 9.00pt #000000 "17.10.2026"
+  text 109.17 355.88 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 355.88 w=35.64 noto sans 400 normal 9.00pt #000000 "494,36 €"
+  text 41.52 371.63 w=46.01 noto sans 400 normal 9.00pt #000000 "18.10.2026"
+  text 109.17 371.63 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 371.63 w=30.49 noto sans 400 normal 9.00pt #000000 "73,55 €"
+  text 41.52 387.38 w=46.01 noto sans 400 normal 9.00pt #000000 "19.10.2026"
+  text 109.17 387.38 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 387.38 w=35.64 noto sans 400 normal 9.00pt #000000 "152,74 €"
+  text 41.52 403.13 w=46.01 noto sans 400 normal 9.00pt #000000 "20.10.2026"
+  text 109.17 403.13 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 403.13 w=35.64 noto sans 400 normal 9.00pt #000000 "231,93 €"
+  text 41.52 418.88 w=46.01 noto sans 400 normal 9.00pt #000000 "21.10.2026"
+  text 109.17 418.88 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 418.88 w=35.64 noto sans 400 normal 9.00pt #000000 "311,12 €"
+  text 41.52 440.63 w=46.01 noto sans 400 normal 9.00pt #000000 "22.10.2026"
+  text 109.17 434.63 w=89.17 noto sans 400 normal 9.00pt #000000 "A booking with a text"
+  text 109.17 446.63 w=48.58 noto sans 400 normal 9.00pt #000000 "of two lines"
+  text 342.37 440.63 w=35.64 noto sans 400 normal 9.00pt #000000 "390,31 €"
+  text 41.52 462.38 w=46.01 noto sans 400 normal 9.00pt #000000 "23.10.2026"
+  text 109.17 462.38 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 462.38 w=35.64 noto sans 400 normal 9.00pt #000000 "469,50 €"
+  text 41.52 478.13 w=46.01 noto sans 400 normal 9.00pt #000000 "24.10.2026"
+  text 109.17 478.13 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 478.13 w=30.49 noto sans 400 normal 9.00pt #000000 "48,69 €"
+  text 41.52 493.88 w=46.01 noto sans 400 normal 9.00pt #000000 "25.10.2026"
+  text 109.17 493.88 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 493.88 w=35.64 noto sans 400 normal 9.00pt #000000 "127,88 €"
+  text 41.52 509.63 w=46.01 noto sans 400 normal 9.00pt #000000 "26.10.2026"
+  text 109.17 509.63 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 509.63 w=35.64 noto sans 400 normal 9.00pt #000000 "207,07 €"
+  text 41.52 525.38 w=46.01 noto sans 400 normal 9.00pt #000000 "27.10.2026"
+  text 109.17 525.38 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 525.38 w=35.64 noto sans 400 normal 9.00pt #000000 "286,26 €"
+  text 41.52 541.88 w=33.44 noto sans 400 italic 9.00pt #000000 "Subtotal"
+  text 331.39 541.88 w=46.62 noto sans 400 italic 9.00pt #000000 "13.647,15 €"
+  rect 305.02 52.39 0.75x15.00 #99a1af
+  rect 305.02 530.89 0.75x15.00 #99a1af
+  rect 34.02 513.64 351.50x0.75 #99a1af
+  rect 34.02 497.89 351.50x0.75 #99a1af
+  rect 34.02 482.14 351.50x0.75 #99a1af
+  rect 34.02 466.39 351.50x0.75 #99a1af
+  rect 34.02 450.64 351.50x0.75 #99a1af
+  rect 34.02 422.89 351.50x0.75 #99a1af
+  rect 34.02 407.14 351.50x0.75 #99a1af
+  rect 34.02 391.39 351.50x0.75 #99a1af
+  rect 34.02 375.64 351.50x0.75 #99a1af
+  rect 34.02 359.89 351.50x0.75 #99a1af
+  rect 34.02 344.14 351.50x0.75 #99a1af
+  rect 34.02 328.39 351.50x0.75 #99a1af
+  rect 34.02 312.64 351.50x0.75 #99a1af
+  rect 34.02 296.89 351.50x0.75 #99a1af
+  rect 34.02 269.14 351.50x0.75 #99a1af
+  rect 34.02 253.39 351.50x0.75 #99a1af
+  rect 34.02 237.64 351.50x0.75 #99a1af
+  rect 34.02 221.89 351.50x0.75 #99a1af
+  rect 34.02 206.14 351.50x0.75 #99a1af
+  rect 34.02 190.39 351.50x0.75 #99a1af
+  rect 34.02 174.64 351.50x0.75 #99a1af
+  rect 34.02 158.89 351.50x0.75 #99a1af
+  rect 34.02 143.14 351.50x0.75 #99a1af
+  rect 34.02 115.39 351.50x0.75 #99a1af
+  rect 34.02 99.64 351.50x0.75 #99a1af
+  rect 305.02 69.64 0.75x459.00 #99a1af
+  rect 102.42 69.64 0.75x459.00 #99a1af
+  rect 34.02 83.89 351.50x0.75 #99a1af
+  rect 305.02 34.02 0.75x16.12 #99a1af
+  rect 102.42 34.02 0.75x16.12 #99a1af
+  rect 34.02 34.02 1.50x16.12 #364153
+  rect 34.02 52.39 1.50x15.00 #364153
+  rect 34.02 69.64 1.50x459.00 #364153
+  rect 34.02 530.89 1.50x15.00 #364153
+  rect 34.02 34.02 351.50x1.50 #364153
+  rect 384.01 34.02 1.50x16.12 #364153
+  rect 384.01 52.39 1.50x15.00 #364153
+  rect 384.01 69.64 1.50x459.00 #364153
+  rect 384.01 530.89 1.50x15.00 #364153
+  rect 34.02 50.14 351.50x0.75 #000000
+  rect 34.02 51.64 351.50x0.75 #000000
+  rect 34.02 67.39 351.50x0.75 #000000
+  rect 34.02 68.89 351.50x0.75 #000000
+  rect 34.02 528.64 351.50x0.75 #000000
+  rect 34.02 530.14 351.50x0.75 #000000
+  rect 34.02 545.89 351.50x0.75 #000000
+  rect 34.02 547.39 351.50x0.75 #000000
+
+page 4: 419.53 x 595.28
+  rect 34.77 34.77 350.00x16.50 #e5e7eb
+  text 41.52 46.51 w=17.12 noto sans 700 normal 9.00pt #000000 "Day"
+  text 109.17 46.51 w=18.86 noto sans 700 normal 9.00pt #000000 "Text"
+  text 341.78 46.51 w=36.23 noto sans 700 normal 9.00pt #000000 "Amount"
+  text 41.52 63.38 w=33.44 noto sans 400 italic 9.00pt #000000 "Subtotal"
+  text 331.39 63.38 w=46.62 noto sans 400 italic 9.00pt #000000 "13.647,15 €"
+  text 41.52 79.88 w=46.01 noto sans 400 normal 9.00pt #000000 "28.10.2026"
+  text 109.17 79.88 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 79.88 w=35.64 noto sans 400 normal 9.00pt #000000 "365,45 €"
+  text 41.52 95.63 w=46.01 noto sans 400 normal 9.00pt #000000 "01.10.2026"
+  text 109.17 95.63 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 95.63 w=35.64 noto sans 400 normal 9.00pt #000000 "444,64 €"
+  text 41.52 111.38 w=46.01 noto sans 400 normal 9.00pt #000000 "02.10.2026"
+  text 109.17 111.38 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 111.38 w=30.49 noto sans 400 normal 9.00pt #000000 "23,83 €"
+  text 41.52 133.13 w=46.01 noto sans 400 normal 9.00pt #000000 "03.10.2026"
+  text 109.17 127.13 w=89.17 noto sans 400 normal 9.00pt #000000 "A booking with a text"
+  text 109.17 139.13 w=48.58 noto sans 400 normal 9.00pt #000000 "of two lines"
+  text 342.37 133.13 w=35.64 noto sans 400 normal 9.00pt #000000 "103,02 €"
+  text 41.52 154.88 w=46.01 noto sans 400 normal 9.00pt #000000 "04.10.2026"
+  text 109.17 154.88 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 154.88 w=35.64 noto sans 400 normal 9.00pt #000000 "182,21 €"
+  text 41.52 170.63 w=46.01 noto sans 400 normal 9.00pt #000000 "05.10.2026"
+  text 109.17 170.63 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 170.63 w=35.64 noto sans 400 normal 9.00pt #000000 "261,40 €"
+  text 41.52 186.38 w=46.01 noto sans 400 normal 9.00pt #000000 "06.10.2026"
+  text 109.17 186.38 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 186.38 w=35.64 noto sans 400 normal 9.00pt #000000 "340,59 €"
+  text 41.52 202.13 w=46.01 noto sans 400 normal 9.00pt #000000 "07.10.2026"
+  text 109.17 202.13 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 202.13 w=35.64 noto sans 400 normal 9.00pt #000000 "419,78 €"
+  text 41.52 217.88 w=46.01 noto sans 400 normal 9.00pt #000000 "08.10.2026"
+  text 109.17 217.88 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 217.88 w=35.64 noto sans 400 normal 9.00pt #000000 "498,97 €"
+  text 41.52 233.63 w=46.01 noto sans 400 normal 9.00pt #000000 "09.10.2026"
+  text 109.17 233.63 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 347.52 233.63 w=30.49 noto sans 400 normal 9.00pt #000000 "78,16 €"
+  text 41.52 249.38 w=46.01 noto sans 400 normal 9.00pt #000000 "10.10.2026"
+  text 109.17 249.38 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 249.38 w=35.64 noto sans 400 normal 9.00pt #000000 "157,35 €"
+  text 41.52 265.13 w=46.01 noto sans 400 normal 9.00pt #000000 "11.10.2026"
+  text 109.17 265.13 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 265.13 w=35.64 noto sans 400 normal 9.00pt #000000 "236,54 €"
+  text 41.52 286.88 w=46.01 noto sans 400 normal 9.00pt #000000 "12.10.2026"
+  text 109.17 280.88 w=89.17 noto sans 400 normal 9.00pt #000000 "A booking with a text"
+  text 109.17 292.88 w=48.58 noto sans 400 normal 9.00pt #000000 "of two lines"
+  text 342.37 286.88 w=35.64 noto sans 400 normal 9.00pt #000000 "315,73 €"
+  text 41.52 308.63 w=46.01 noto sans 400 normal 9.00pt #000000 "13.10.2026"
+  text 109.17 308.63 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 308.63 w=35.64 noto sans 400 normal 9.00pt #000000 "394,92 €"
+  text 41.52 324.38 w=46.01 noto sans 400 normal 9.00pt #000000 "14.10.2026"
+  text 109.17 324.38 w=34.97 noto sans 400 normal 9.00pt #000000 "Booking"
+  text 342.37 324.38 w=35.64 noto sans 400 normal 9.00pt #000000 "474,11 €"
+  text 41.52 340.13 w=22.17 noto sans 700 normal 9.00pt #000000 "Total"
+  text 329.40 340.13 w=48.62 noto sans 700 normal 9.00pt #000000 "17.943,85 €"
+  rect 305.02 52.39 0.75x15.00 #99a1af
+  rect 34.02 328.39 351.50x0.75 #99a1af
+  rect 34.02 312.64 351.50x0.75 #99a1af
+  rect 34.02 296.89 351.50x0.75 #99a1af
+  rect 34.02 269.14 351.50x0.75 #99a1af
+  rect 34.02 253.39 351.50x0.75 #99a1af
+  rect 34.02 237.64 351.50x0.75 #99a1af
+  rect 34.02 221.89 351.50x0.75 #99a1af
+  rect 34.02 206.14 351.50x0.75 #99a1af
+  rect 34.02 190.39 351.50x0.75 #99a1af
+  rect 34.02 174.64 351.50x0.75 #99a1af
+  rect 34.02 158.89 351.50x0.75 #99a1af
+  rect 34.02 143.14 351.50x0.75 #99a1af
+  rect 34.02 115.39 351.50x0.75 #99a1af
+  rect 34.02 99.64 351.50x0.75 #99a1af
+  rect 305.02 69.64 0.75x276.00 #99a1af
+  rect 102.42 69.64 0.75x259.50 #99a1af
+  rect 34.02 83.89 351.50x0.75 #99a1af
+  rect 305.02 34.02 0.75x16.12 #99a1af
+  rect 102.42 34.02 0.75x16.12 #99a1af
+  rect 34.02 34.02 1.50x16.12 #364153
+  rect 34.02 52.39 1.50x15.00 #364153
+  rect 34.02 69.64 1.50x276.00 #364153
+  rect 34.02 34.02 351.50x1.50 #364153
+  rect 384.01 34.02 1.50x16.12 #364153
+  rect 384.01 52.39 1.50x15.00 #364153
+  rect 384.01 69.64 1.50x276.00 #364153
+  rect 34.02 344.14 351.50x1.50 #364153
+  rect 34.02 50.14 351.50x0.75 #000000
+  rect 34.02 51.64 351.50x0.75 #000000
+  rect 34.02 67.39 351.50x0.75 #000000
+  rect 34.02 68.89 351.50x0.75 #000000
+
+outline
+    "One line between cells" page 1 34.02 46.02
+    "Which border wins" page 1 34.02 154.02
+    "Cells over rows and columns" page 1 34.02 297.27

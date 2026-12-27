@@ -511,6 +511,8 @@ pub(crate) enum Decl {
     Widows(u16),
     Orphans(u16),
     RepeatHeader(bool),
+    /// `border-collapse: collapse`, or `separate` if `false`.
+    BorderCollapse(bool),
     ObjectFit(ObjectFit),
     ObjectPosition(ObjectPosition),
     VerticalAlign(VerticalAlign),

@@ -247,6 +247,7 @@ impl<'a> Builder<'a> {
             has_hidden_cells: built.has_hidden_cells,
             has_row_span: built.has_row_span,
             row_gap: 0.0,
+            borders: None,
         }));
         Ok(())
     }

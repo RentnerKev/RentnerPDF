@@ -20,7 +20,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Engine](#engine): options, backends, cancellation, progress, batches, streams, HTTP responses, fonts at run time, closing
 - [Components](#components): document, pages, boxes, text, page flow, columns
 - [Styling](#styling): `className`, `style`, space and lines between children, underlines, alignment, invisible boxes, opacity, gradients, shadows, transforms, themes, editor support
-- [Tables](#tables): element tables and data tables
+- [Tables](#tables): element tables, data tables and one line between cells
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
 - [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, truncated text, hyphenation, justification
@@ -1356,6 +1356,41 @@ const statement = (
 - `header` rows go above the header row built from the columns, `footer` rows below the totals row, and body rows before the item of `data` at index `before` (after the last item without it). `odd:`/`even:` count body rows together with the data rows; their `value` cells add to the sums.
 - A column's `cell(row, index)` returns a `Cell` for every item of `data`; `null` or `undefined` keeps the plain cell. The cell gets the table's `cellClassName` and the column's `className` first; without children it shows the column's value. `colSpan`, `rowSpan` and `value` are not allowed. With the factories, `cell` returns `cell()` nodes.
 - Custom cells travel as elements, not as compact columns: for very long tables, prefer column classes where a cell needs no content of its own.
+
+### One line between cells
+
+Each cell has its own border, so two cells with `border` next to each other have two lines between them. With `border-collapse` on the `Table`, they share one, as in browsers. `border-separate` is the default.
+
+<!-- snippet: web/src/tests/docs/usage/tables.tsx#border-collapse -->
+
+```tsx
+const grid = (
+    <Table
+        columns={[{ width: '1fr' }, { width: '30mm', align: 'right' }]}
+        className="border-collapse border-2 border-gray-700"
+        cellClassName="border border-gray-400 px-2 py-1"
+    >
+        <Row header className="border-b-2 border-gray-700 font-bold">
+            <Cell>Item</Cell>
+            <Cell>Hours</Cell>
+        </Row>
+        <Row>
+            <Cell>Consulting</Cell>
+            <Cell>8</Cell>
+        </Row>
+        <Row>
+            <Cell>Support</Cell>
+            <Cell>3</Cell>
+        </Row>
+    </Table>
+)
+```
+
+- Where borders meet, one of them wins: the wider one, then `border-double` over solid, `border-dashed` and `border-dotted`, then that of a cell over that of a row over that of the table, then that of the first cell or row. `border-hidden` always wins and leaves no line there, whereas `border-none` lets the others win.
+- Rows have their own borders either way; with `border-collapse`, they share their lines with the cells. `divide-*` on the table or a row works like borders of its rows or cells.
+- The line lies in the middle: each cell keeps room for one half of it, and the table for the outer half. Gaps and the padding of the table and its rows do not apply, and `rounded-*` rounds only backgrounds.
+- Where the table goes on on the next page, both pages have the whole line between the last row and the next one; browsers print only one half on each page. Repeated header and footer rows keep the lines of the table around them, and rows with running totals have lines like all others.
+- On other components, both classes give an `UNSUPPORTED_CLASS` warning.
 
 ## Page templates and placeholders
 
