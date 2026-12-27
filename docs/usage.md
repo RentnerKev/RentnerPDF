@@ -31,7 +31,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Merge PDFs](#merge-pdfs): order, page selections, forms and bookmarks
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
 - [Browser preview](#browser-preview): [live preview](#live-preview) while editing, [PDF viewer](#pdf-viewer), Web Worker, `usePdf()`, [browser assets](#browser-assets)
-- [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics)
+- [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics): error codes, [setup mistakes](#setup-mistakes), warnings, strict mode
 - [Limits](#limits): resource limits and what is not supported yet
 - [Performance](#performance)
 - [Playground](#playground)
@@ -3010,6 +3010,21 @@ try {
 | `INTERNAL`               | A bug in RentnerPDF; please report it                                                                                                         |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`), or of the field for an unknown field or a value of the wrong type (`pages[0].children[2].className`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack. A [strict mode](#strict-mode) error names the warning it was made from in `error.warning`.
+
+### Setup mistakes
+
+When the first render fails, the cause is often the JSX runtime or a value that is no element. Except for the last one, these messages have the code `INVALID_DOCUMENT`:
+
+| The message contains                                                                         | Cause and fix                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Expected an element such as <Report /> …, found a React element`                            | Without `jsxImportSource`, JSX makes React elements. Set it to `@rentnerkev/pdf` and import the components from there ([own JSX runtime](#own-jsx-runtime)), or use the components and `renderToPdf()` of `@rentnerkev/pdf/react` ([React](#react)). |
+| `Expected an element, a string or a number as a child, found a React element`                | One file of the document, such as that of a component, still makes React elements. Set `jsxImportSource` for it as well.                                                                                                                             |
+| `Expected an element such as <Invoice /> …, found function Invoice`                          | The component itself was passed instead of an element: write `render(<Invoice />)` instead of `render(Invoice)`.                                                                                                                                     |
+| `Expected an element …, found a promise`                                                     | A function that returns a promise was called. Await it, or write it as an element: components can be `async`.                                                                                                                                        |
+| `Expected an element …, found undefined`, `found an instance of Uint8Array` or another value | The engine takes elements and the result of [`document()`](#factories). `undefined` often comes from a function without `return`.                                                                                                                    |
+| `<Text> from @rentnerkev/pdf/react renders only with renderToPdf()`                          | The own JSX runtime got a React component. Import the components from `@rentnerkev/pdf`.                                                                                                                                                             |
+| `invalid value "A9", expected one of "A0", "A1", …`                                          | A prop has a value that does not exist. The message lists the allowed values, here for the `size` of a [`Page`](#document-and-page).                                                                                                                 |
+| `Objects are not valid as a React child`                                                     | An error of React: `renderToPdf()` got an element of the own JSX runtime. Remove `jsxImportSource` for this file and import the components from `@rentnerkev/pdf/react`, or use the components and `render()` of `@rentnerkev/pdf`.                  |
 
 ### Warnings
 

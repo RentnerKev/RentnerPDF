@@ -309,7 +309,10 @@ fn ids_and_link_targets_are_validated_with_paths() {
     )]))
     .expect_err("bookmark: true");
     assert_eq!(error.code(), ErrorCode::InvalidDocument, "{error}");
-    assert!(error.message().contains("`false` or a bookmark"), "{error}");
+    assert!(
+        error.message().contains("expected false or a bookmark"),
+        "{error}"
+    );
     // Scheme names are case-insensitive.
     render(&document(&[page(
         r#"{"t":"view","href":"HTTPS://example.com"}"#,

@@ -746,7 +746,7 @@ describe('WebAssembly backend', () => {
                     ],
                 },
                 path: 'pages[0].children[0].children[0].children[0].colSpan',
-                message: 'invalid type',
+                message: 'invalid value "two", expected a whole number',
             },
             {
                 // The version comes first: a newer document names its
