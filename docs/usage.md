@@ -3060,7 +3060,7 @@ await logging.render(typo)
 - It is called once the PDF is finished, before the promise settles or the stream starts.
 - If it throws, it gets no further warnings and the render fails with that error; in `renderMany()` only that document fails. So `onWarning: ({ message }) => { throw new Error(message) }` makes a test fail at the first warning.
 - `onWarning: () => {}` turns the output in the console off.
-- A preview does not check tags and PDF standards, so it leaves out `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
+- A preview checks the tags only if it shows the PDF itself, so `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` can be missing there.
 
 ### Strict mode
 

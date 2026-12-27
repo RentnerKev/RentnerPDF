@@ -116,20 +116,23 @@ export interface WasmEngine {
         channel?: DataChannel,
         progress?: BackendProgress,
     ): BackendRenderResult
-    /** Absent in the glue of older builds, which render the PDF instead. */
+    /**
+     * Absent in the glue of older builds, which render the PDF instead.
+     * Builds before 1.4 return the preview without a report.
+     */
     renderPreview?(
         input: Uint8Array,
         assets: Uint8Array[],
         request: string,
         progress?: BackendProgress,
-    ): BackendRenderResult
+    ): BackendRenderResult | Uint8Array
     renderMarkupPreview?(
         markup: Uint8Array,
         assets: Uint8Array[],
         channel: DataChannel | undefined,
         request: string,
         progress?: BackendProgress,
-    ): BackendRenderResult
+    ): BackendRenderResult | Uint8Array
     exportPages(source: Uint8Array, pages: readonly number[]): Uint8Array
     mergePdfs(
         sources: readonly Uint8Array[],

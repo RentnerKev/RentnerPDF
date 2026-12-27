@@ -298,6 +298,40 @@ describe('glue of an older build', () => {
         expect(state.freed).toBe(1)
     })
 
+    test('returns previews without a report', async () => {
+        const { glue } = await olderGlue()
+        class Engine
+            extends (glue as unknown as { Engine: new () => object }).Engine
+        {
+            renderPreview(input: Uint8Array): Uint8Array {
+                return input
+            }
+            renderMarkupPreview(input: Uint8Array): Uint8Array {
+                return input
+            }
+        }
+        const backend = createWasmBackend(
+            { ...glue, Engine } as unknown as WasmBinding,
+            options,
+        )
+        const input = filled(10)
+        const expected = {
+            pdf: input,
+            pageCount: 0,
+            warnings: [],
+            diagnostics: [],
+        }
+        expect(
+            await backend.renderPreview({ ir: input, assets: [] }, request),
+        ).toEqual(expected)
+        expect(
+            await backend.renderMarkupPreview(
+                { markup: input, assets: [] },
+                request,
+            ),
+        ).toEqual(expected)
+    })
+
     test('releases the engine when a font is refused', async () => {
         const { glue, state } = await olderGlue()
         const large = { ...options, fonts: [filled(1_000_001)] }
