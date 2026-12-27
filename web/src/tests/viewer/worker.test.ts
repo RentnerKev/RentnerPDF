@@ -507,6 +507,8 @@ test('shapes form text with the fonts of the application', async () => {
     try {
         for (const [notes, font] of [
             ['שלום עולם', 'fonts/web/NotoSansHebrew-Regular.woff2'],
+            ['שלום', 'fonts/web/NotoSansHebrew-Regular.woff'],
+            ['汉字', 'fonts/web/NotoSansSC-Subset.woff2'],
             ['مرحبا بالعالم', 'fonts/NotoNaskhArabic-Regular.ttf'],
             ['हिन्दी', 'fonts/NotoSansDevanagari-Subset.ttf'],
             ['漢字', 'fonts/NotoSansCJKjp-Subset.otf'],
@@ -542,6 +544,13 @@ test('shapes form text with the fonts of the application', async () => {
             await failure({
                 formValues: { notes: 'مرحبا' },
                 formFonts: [Uint8Array.of(1, 2, 3)],
+            }),
+        ).toMatchObject({ code: 'UNSUPPORTED_FONT' })
+        const packed = fixture('fonts/web/NotoSansHebrew-Regular.woff2')
+        expect(
+            await failure({
+                formValues: { notes: 'שלום' },
+                formFonts: [packed.subarray(0, 4000)],
             }),
         ).toMatchObject({ code: 'UNSUPPORTED_FONT' })
         expect(

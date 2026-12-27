@@ -43,10 +43,7 @@ pub extern "C" fn rpdf_viewer_form_font(is_supplied: u32) -> u32 {
         if is_supplied == 0 {
             runtime.inputs.form_font = Some(input.into());
         } else {
-            match forms::export::supplied_font(input) {
-                Ok(font) => runtime.inputs.supplied_fonts.push(font),
-                Err(error) => return Status::from(error) as u32,
-            }
+            runtime.inputs.supplied_fonts.push(input.into());
         }
         Status::Ok as u32
     })

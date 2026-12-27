@@ -3,7 +3,10 @@
 
 use super::{RUNTIME, Runtime, Status};
 pub(super) use crate::viewer::LayoutDocument as Document;
-use crate::viewer::content::{relay, shaper::EngineShaper};
+use crate::viewer::content::{
+    relay,
+    shaper::{EngineShaper, unpacked_font},
+};
 use crate::viewer::{LayoutFonts, layout::MAX_LAYOUT_BUFFERS};
 
 #[derive(Default)]
@@ -110,6 +113,19 @@ pub extern "C" fn rpdf_viewer_open_layout() -> u32 {
             layout.fonts,
             layout.assets,
         ))
+    })
+}
+
+// The font inside a WOFF2 or WOFF file, for the writer, which takes only
+// fonts that are not packed.
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_unpack_font() -> u32 {
+    RUNTIME.with_borrow_mut(|runtime| {
+        runtime.content = Vec::new();
+        let Some(input) = runtime.input.take() else {
+            return Status::NoInput as u32;
+        };
+        runtime.set_content(unpacked_font(input))
     })
 }
 

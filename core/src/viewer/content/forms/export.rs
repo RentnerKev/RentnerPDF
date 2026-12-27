@@ -4,8 +4,6 @@ use std::collections::BTreeMap;
 use std::io::Write as _;
 
 use crate::data::Data;
-use crate::fonts::webfont::{UnpackError, WebFont};
-use crate::limits::Limits;
 use crate::pdf::syntax::object::{Dict, ObjRef, Stream};
 use crate::viewer::write_pdf_name;
 
@@ -13,7 +11,7 @@ use super::super::revision::{DictPatch, Patches, Revision, name_bytes, text};
 use super::fonts::Fonts;
 use super::shaped::Shape;
 #[cfg(not(target_arch = "wasm32"))]
-use super::shaper::EngineShaper;
+use super::shaper::{EngineShaper, unpacked_font};
 use super::{Document, Error, FieldType, MAX_REGION_BYTES, Reader, Update, Widget, appearance};
 
 const MAX_EDIT_BYTES: usize = 1024 * 1024;
@@ -42,7 +40,7 @@ impl Document {
         ));
         let fonts = fonts
             .into_iter()
-            .map(supplied_font)
+            .map(|font| unpacked_font(font).map(Data::from))
             .collect::<Result<_, _>>()?;
         self.revised_pdf(|revision| {
             fill(
@@ -55,20 +53,6 @@ impl Document {
             )
         })
     }
-}
-
-/// A font file of the application, unpacked if it is a web font.
-pub(in crate::viewer) fn supplied_font(data: Vec<u8>) -> Result<Data, Error> {
-    let Some(format) = WebFont::of(&data) else {
-        return Ok(data.into());
-    };
-    format
-        .unpack(&data, Limits::default().max_font_bytes)
-        .map(Data::from)
-        .map_err(|error| match error {
-            UnpackError::Damaged => Error::UnsupportedFont,
-            UnpackError::TooLarge(_) => Error::Limit,
-        })
 }
 
 /// Adds edited values, encoded as for [`Document::filled_pdf`].

@@ -2427,7 +2427,7 @@ Arabic letters join, marks stand at their place, and text from right to left sta
 
 - **Fonts in the PDF** are enough for these scripts if the whole font is embedded. Most files embed only the glyphs they show, which cannot set new text.
 - **A character without a font** rejects with `INCOMPLETE_RENDER` instead of leaving a gap in the file.
-- **Download size:** the file embeds only the glyphs it uses. The browser loads the text engine of the viewer, about 3 MB, when a value needs it for the first time.
+- **Download size:** the file embeds only the glyphs it uses. The browser loads the text engine of the viewer, about 3 MB, when a value or a WOFF2 or WOFF file in `formFonts` needs it for the first time.
 
 #### Control the viewer from your app
 

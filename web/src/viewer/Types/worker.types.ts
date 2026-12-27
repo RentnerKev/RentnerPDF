@@ -39,6 +39,7 @@ export interface LayoutExports extends ViewerExports {
     rpdf_viewer_add_font_fallback(): number
     rpdf_viewer_add_asset(): number
     rpdf_viewer_open_layout(): number
+    rpdf_viewer_unpack_font(): number
     rpdf_viewer_shape(): number
 }
 
