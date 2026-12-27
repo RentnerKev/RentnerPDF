@@ -456,6 +456,18 @@ impl BoxTree {
             let margin = margins.horizontal_axis_sum();
             let mut parent = inner;
             let mut height = None;
+            let mut smallest = smallest;
+            let node = self.node(i.id);
+            if matches!(node.kind, BoxKind::Image(_)) {
+                // The width of the columns is not known yet, so that of a
+                // picture in percent of them is automatic.
+                parent.width = None;
+                // Columns do not shrink a picture that asks for its whole
+                // width.
+                if node.style.size.width == Dimension::MaxContent {
+                    smallest = AvailableSpace::MaxContent;
+                }
+            }
             if self.takes_width_from_row(i.id, grid) {
                 let row = rows.map(|rows| rows.area(i.y, i.row.span).1);
                 parent.height = row.or(grid_height);

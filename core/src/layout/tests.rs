@@ -25,6 +25,7 @@ mod nesting;
 mod opacity;
 mod outline;
 mod paint;
+mod pictures;
 mod properties;
 mod references;
 mod scenarios;

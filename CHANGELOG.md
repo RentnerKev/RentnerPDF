@@ -16,6 +16,7 @@
 ### Layout
 
 - Grid items that are as wide as their content, for example with `w-fit` or `ml-auto`, leave room for their margins when the content wraps, as in browsers. An item with `w-fit mx-[10pt]` in a column of 60 pt is now 40 pt wide; before, it was 60 pt wide and stuck out of the column. Documents with such items look different, all others keep their output. [#491](https://github.com/RentnerKev/RentnerPDF/issues/491)
+- Pictures (`<Image>`, `<Svg>`) with a fixed height no longer make the columns around them too wide. Three `flex-1` columns with a picture of `w-full h-[170px]` are now equally wide, like without the height; before, each column was at least as wide as the picture in its natural ratio, and the row stuck out of the page. The same applies to grid tracks, table columns and `w-min` boxes around such pictures, and `w-min` pictures have their natural size instead of none. `min-w-fit` keeps the old width, and so does `max-w-none` on a picture without a width in percent. [#498](https://github.com/RentnerKev/RentnerPDF/issues/498)
 
 ### Behavior changes
 
