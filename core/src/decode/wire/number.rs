@@ -1,4 +1,6 @@
-use super::{ReadError, ReadJson, Reader};
+use std::fmt::Display;
+
+use super::{ReadError, ReadJson, Reader, invalid_value};
 
 #[derive(Clone, Copy)]
 pub(super) enum Number {
@@ -8,11 +10,11 @@ pub(super) enum Number {
 }
 
 impl Number {
-    pub(super) fn unexpected(self) -> String {
+    pub(super) fn text(self) -> String {
         match self {
-            Self::Unsigned(value) => format!("integer `{value}`"),
-            Self::Signed(value) => format!("integer `{value}`"),
-            Self::Float(value) => format!("floating point `{}`", float_text(value)),
+            Self::Unsigned(value) => value.to_string(),
+            Self::Signed(value) => value.to_string(),
+            Self::Float(value) => float_text(value),
         }
     }
 
@@ -119,7 +121,7 @@ impl Reader<'_> {
     fn typed_number(&mut self, expected: &str) -> Result<Number, ReadError> {
         match self.peek() {
             Some(b'-' | b'0'..=b'9') => self.number(),
-            _ => Err(self.invalid_type(expected)),
+            _ => Err(self.expected(expected)),
         }
     }
 }
@@ -290,20 +292,19 @@ fn digit_count(count: usize) -> i32 {
 
 #[cold]
 fn number_error(message: &str, offset: usize) -> ReadError {
-    ReadError::new(message.into(), offset, true)
+    ReadError::syntax(message, offset)
 }
 
+const INTEGER: &str = "a whole number";
+
+/// A fraction, or a whole number outside of the type's range.
 #[cold]
-fn invalid_number(reader: &Reader<'_>, number: Number, expected: &str) -> ReadError {
-    let kind = if matches!(number, Number::Float(_)) {
-        "type"
-    } else {
-        "value"
+fn invalid_integer(number: Number, range: &dyn Display) -> ReadError {
+    let expected = match number {
+        Number::Float(_) => INTEGER.to_owned(),
+        Number::Unsigned(_) | Number::Signed(_) => format!("{INTEGER} from {range}"),
     };
-    reader.error(format!(
-        "invalid {kind}: {}, expected {expected}",
-        number.unexpected()
-    ))
+    ReadError::new(invalid_value(&number.text(), &expected))
 }
 
 macro_rules! integer {
@@ -311,14 +312,15 @@ macro_rules! integer {
         impl ReadJson for $type {
             #[inline(never)]
             fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-                let expected = stringify!($type);
-                let number = reader.typed_number(expected)?;
+                let number = reader.typed_number(INTEGER)?;
                 let value = match number {
                     Number::Unsigned(value) => Self::try_from(value).ok(),
                     Number::Signed(value) => Self::try_from(value).ok(),
                     Number::Float(_) => None,
                 }
-                .ok_or_else(|| invalid_number(reader, number, expected))?;
+                .ok_or_else(|| {
+                    invalid_integer(number, &format_args!("{} to {}", Self::MIN, Self::MAX))
+                })?;
                 reader.end_scalar()?;
                 Ok(value)
             }
@@ -331,7 +333,7 @@ integer!(i32, i64, u8, u16, u32, u64, usize);
 impl ReadJson for f32 {
     #[inline(never)]
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        let number = reader.typed_number("f32")?;
+        let number = reader.typed_number("a number")?;
         reader.end_scalar()?;
         Ok(match number {
             Number::Unsigned(value) => value as f32,
@@ -344,7 +346,7 @@ impl ReadJson for f32 {
 impl ReadJson for f64 {
     #[inline(never)]
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        let number = reader.typed_number("f64")?;
+        let number = reader.typed_number("a number")?;
         reader.end_scalar()?;
         Ok(number.as_f64())
     }

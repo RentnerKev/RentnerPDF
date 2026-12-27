@@ -9,9 +9,8 @@ use super::values::{self, ValueError};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
     CellNode, CustomPageSize, Document, IR_VERSION, ImageNode, InlineRun, Letterhead, MarkerField,
-    Meta, NamedPageSize, Override, Page, PageNumberField, PageReferenceField, PageSize,
-    PageVariant, Placeholder, RowNode, SvgNode, TableNode, TextContent, TextNode, TotalPagesField,
-    ViewNode,
+    Meta, Override, Page, PageNumberField, PageReferenceField, PageSize, PageVariant, Placeholder,
+    RowNode, SvgNode, TableNode, TextContent, TextNode, TotalPagesField, ViewNode,
 };
 use crate::ir::{RegionKind, RegionSlot, VariantKind};
 
@@ -294,7 +293,7 @@ fn page_size(value: &str) -> Result<PageSize, ValueError> {
     if value.starts_with('{') {
         values::json::<CustomPageSize>(value).map(PageSize::Custom)
     } else {
-        values::keyword::<NamedPageSize>(value).map(PageSize::Named)
+        PageSize::named(&values::decode(value)?)
     }
 }
 

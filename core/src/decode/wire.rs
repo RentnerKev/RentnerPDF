@@ -7,8 +7,7 @@ mod value;
 
 use std::borrow::Cow;
 
-use number::Number;
-pub(crate) use string::write_quoted;
+pub(crate) use string::{quote, write_quoted};
 pub(crate) use value::BufferedValue;
 
 // The IR's JSON nesting limit includes the root container.
@@ -19,7 +18,30 @@ pub(crate) trait ReadJson: Sized {
 }
 
 pub(crate) trait Keyword: Sized {
-    fn from_keyword(name: &str) -> Result<Self, String>;
+    const NAMES: &'static [&'static str];
+
+    fn from_name(name: &str) -> Option<Self>;
+
+    /// Like `from_name`; the error lists the names.
+    fn from_keyword(name: &str) -> Result<Self, String> {
+        Self::from_name(name).ok_or_else(|| invalid_value(&quote(name), &one_of(Self::NAMES)))
+    }
+}
+
+/// The message for a value of the wrong type or outside of what a field
+/// takes. It ends up in front of the people who wrote the document, so
+/// `expected` describes the value in words, never by a Rust type.
+#[cold]
+#[inline(never)]
+pub(crate) fn invalid_value(found: &str, expected: &str) -> String {
+    format!("invalid value {found}, expected {expected}")
+}
+
+/// What a keyword takes, for messages: `one of "portrait", "landscape"`.
+#[cold]
+#[inline(never)]
+pub(crate) fn one_of(names: &[&str]) -> String {
+    format!("one of \"{}\"", names.join("\", \""))
 }
 
 pub(crate) fn from_slice<T: ReadJson>(input: &[u8]) -> Result<T, ReadError> {
@@ -38,28 +60,36 @@ enum PathLead {
 #[derive(Debug)]
 pub(crate) struct ReadError {
     message: String,
-    offset: usize,
-    syntax: bool,
+    /// Where the JSON itself is broken. An invalid value has a path instead.
+    syntax: Option<usize>,
     path: String,
     path_lead: Option<PathLead>,
-    skip_next: Option<PathLead>,
+    skip_index: bool,
 }
 
 impl ReadError {
-    fn new(message: String, offset: usize, syntax: bool) -> Self {
+    fn new(message: String) -> Self {
         Self {
             message,
-            offset,
-            syntax,
+            syntax: None,
             path: String::new(),
             path_lead: None,
-            skip_next: None,
+            skip_index: false,
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn syntax(message: &str, offset: usize) -> Self {
+        Self {
+            syntax: Some(offset),
+            ..Self::new(message.into())
         }
     }
 
     #[cold]
     fn recursion_limit(position: usize) -> Self {
-        Self::new("recursion limit exceeded".into(), position + 1, true)
+        Self::syntax("recursion limit exceeded", position + 1)
     }
 
     #[cold]
@@ -75,10 +105,10 @@ impl ReadError {
     }
 
     fn prepend(mut self, segment: &str, lead: PathLead) -> Self {
-        if self.skip_next.take() == Some(lead) {
+        if std::mem::take(&mut self.skip_index) && lead == PathLead::Index {
             return self;
         }
-        if !self.syntax {
+        if self.syntax.is_none() {
             let separator = if matches!(self.path_lead, Some(PathLead::Field)) {
                 "."
             } else {
@@ -90,20 +120,23 @@ impl ReadError {
         self
     }
     /// The legacy buffered sum types report payload errors at the aggregate.
-    pub(crate) fn at_aggregate(mut self, offset: usize, list: bool) -> Self {
-        self.offset = offset;
+    pub(crate) fn at_aggregate(mut self, list: bool) -> Self {
         self.path.clear();
         self.path_lead = None;
-        self.skip_next = list.then_some(PathLead::Index);
+        self.skip_index = list;
         self
     }
 
-    pub(super) fn path(&self) -> Option<&str> {
+    pub(crate) fn path(&self) -> Option<&str> {
         (!self.path.is_empty()).then_some(self.path.as_str())
     }
 
+    /// The message, for broken JSON with the line and column in `input`.
     pub(crate) fn message(&self, input: &[u8]) -> String {
-        let prefix = &input[..self.offset.min(input.len())];
+        let Some(offset) = self.syntax else {
+            return self.message.clone();
+        };
+        let prefix = &input[..offset.min(input.len())];
         let line = 1 + prefix.iter().filter(|&&byte| byte == b'\n').count();
         let column = prefix
             .iter()
@@ -195,26 +228,9 @@ impl<'a> Reader<'a> {
     }
 
     pub(crate) fn error(&self, message: impl Into<String>) -> ReadError {
-        ReadError::new(message.into(), self.offset, false)
+        ReadError::new(message.into())
     }
 
-    /// A custom validation error after a complete value uses the position of
-    /// the closing delimiter when the value was the last member.
-    #[cold]
-    #[inline(never)]
-    pub(crate) fn value_error(&self, message: impl Into<String>) -> ReadError {
-        let mut error = self.error(message);
-        let position = self.position();
-        error.skip_next = match self.input.get(position) {
-            Some(b'}') => Some(PathLead::Field),
-            Some(b']') => Some(PathLead::Index),
-            _ => None,
-        };
-        if error.skip_next.is_some() {
-            error.offset = position + 1;
-        }
-        error
-    }
     #[cold]
     #[inline(never)]
     fn syntax(&self, message: &'static str) -> ReadError {
@@ -239,88 +255,51 @@ impl<'a> Reader<'a> {
     #[inline(never)]
     fn syntax_here(&self, message: &'static str) -> ReadError {
         let offset = (self.position() + 1).min(self.input.len());
-        ReadError::new(message.into(), offset, true)
+        ReadError::syntax(message, offset)
     }
 
+    /// The error for a next value that is not what the field takes.
     #[cold]
     #[inline(never)]
     pub(crate) fn expected(&self, expected: &str) -> ReadError {
-        self.type_error(expected, false)
-    }
-
-    #[cold]
-    #[inline(never)]
-    fn invalid_type(&self, expected: &str) -> ReadError {
-        self.type_error(expected, true)
-    }
-
-    fn type_error(&self, expected: &str, detailed: bool) -> ReadError {
-        let start = self.position();
         let mut probe = *self;
-        match probe.found_type(detailed) {
-            Ok(actual) => ReadError::new(
-                format!("invalid type: {actual}, expected {expected}"),
-                probe.offset.max(start + usize::from(!detailed)),
-                false,
-            ),
+        match probe.found() {
+            Ok(found) => self.error(invalid_value(&found, expected)),
             Err(error) => error,
         }
     }
 
-    #[cold]
-    #[inline(never)]
-    fn found_type(&mut self, detailed: bool) -> Result<Cow<'static, str>, ReadError> {
-        let actual = match self.peek() {
-            Some(b'{') => "map",
-            Some(b'[') => "sequence",
-            Some(b'"') => {
-                let text = self.string()?;
-                if detailed {
-                    return Ok(Cow::Owned(format!("string {text:?}")));
-                }
-                "string"
-            }
+    /// The next value for messages: scalars as written, `{…}` or `[…]`.
+    fn found(&mut self) -> Result<Cow<'static, str>, ReadError> {
+        let found = match self.peek() {
+            Some(b'{') => "{…}",
+            Some(b'[') => "[…]",
+            Some(b'"') => return Ok(Cow::Owned(quote(&self.string()?))),
             Some(b't' | b'f') => {
-                let value = self.boolean()?;
-                if detailed {
-                    return Ok(Cow::Owned(format!("boolean `{value}`")));
+                if self.boolean()? {
+                    "true"
+                } else {
+                    "false"
                 }
-                self.end_scalar()?;
-                "boolean"
             }
             Some(b'n') => {
                 self.literal(b"null")?;
-                if detailed {
-                    "unit value"
-                } else {
-                    self.end_scalar()?;
-                    "null"
-                }
+                "null"
             }
-            Some(b'-' | b'0'..=b'9') => {
-                let number = self.number()?;
-                if detailed {
-                    return Ok(Cow::Owned(number.unexpected()));
-                }
-                self.end_scalar()?;
-                match number {
-                    Number::Float(_) => "floating point",
-                    Number::Unsigned(_) | Number::Signed(_) => "integer",
-                }
-            }
-            None if detailed => return Err(self.syntax("EOF while parsing a value")),
-            _ if detailed => return Err(self.syntax_here("expected value")),
-            _ => return Err(self.syntax("expected value")),
+            Some(b'-' | b'0'..=b'9') => return Ok(Cow::Owned(self.number()?.text())),
+            None => return Err(self.syntax("EOF while parsing a value")),
+            Some(_) => return Err(self.syntax("expected value")),
         };
-        Ok(Cow::Borrowed(actual))
+        self.end_scalar()?;
+        Ok(Cow::Borrowed(found))
     }
+
     /// Named and positional structs share the member loop and call the
     /// type-specific conversion only for a supplied field.
     #[inline(never)]
     pub(crate) fn structure(
         &mut self,
         names: &'static [&'static str],
-        type_name: &'static str,
         read: &mut dyn FnMut(&mut Self, StructMember<'a>) -> Result<(), ReadError>,
     ) -> Result<(), ReadError> {
         let (open, close) = if self.object_tail {
@@ -329,10 +308,10 @@ impl<'a> Reader<'a> {
             match self.peek() {
                 Some(b'{') => (b'{', b'}'),
                 Some(b'[') => (b'[', b']'),
-                _ => return Err(self.expected(&format!("struct {type_name}"))),
+                _ => return Err(self.expected("an object")),
             }
         };
-        self.container(open, close, "a struct", |reader| {
+        self.container(open, close, |reader| {
             let mut index = 0;
             loop {
                 let member = if open == b'{' {
@@ -345,10 +324,8 @@ impl<'a> Reader<'a> {
                         break;
                     }
                     let Some(&name) = names.get(index) else {
-                        return Err(reader.error(format!(
-                            "invalid length {}, expected struct {type_name}",
-                            index + 1
-                        )));
+                        return Err(reader
+                            .error(format!("too many values, expected at most {}", names.len())));
                     };
                     let member = StructMember {
                         name: Cow::Borrowed(name),
@@ -389,19 +366,19 @@ impl<'a> Reader<'a> {
         &mut self,
         read: impl FnOnce(&mut Self) -> Result<T, ReadError>,
     ) -> Result<T, ReadError> {
-        self.container(b'{', b'}', "a map", read)
+        self.container(b'{', b'}', read)
     }
 
     pub(crate) fn array<T>(
         &mut self,
         read: impl FnOnce(&mut Self) -> Result<T, ReadError>,
     ) -> Result<T, ReadError> {
-        self.container(b'[', b']', "a sequence", read)
+        self.container(b'[', b']', read)
     }
 
     pub(crate) fn open_object(&self) -> Result<Self, ReadError> {
         let mut probe = *self;
-        probe.enter(b'{', "a map")?;
+        probe.enter(b'{')?;
         Ok(probe)
     }
 
@@ -422,12 +399,11 @@ impl<'a> Reader<'a> {
         &mut self,
         open: u8,
         close: u8,
-        expected: &str,
         read: impl FnOnce(&mut Self) -> Result<T, ReadError>,
     ) -> Result<T, ReadError> {
         let first = self.first;
         if !std::mem::take(&mut self.object_tail) {
-            self.enter(open, expected)?;
+            self.enter(open)?;
         }
         let value = read(self);
         self.depth -= 1;
@@ -440,11 +416,11 @@ impl<'a> Reader<'a> {
         Ok(value)
     }
 
-    fn enter(&mut self, open: u8, expected: &str) -> Result<(), ReadError> {
+    fn enter(&mut self, open: u8) -> Result<(), ReadError> {
         self.skip_ws();
         let position = self.offset;
         if self.input.get(position) != Some(&open) {
-            return Err(self.expected(expected));
+            return Err(self.expected(if open == b'{' { "an object" } else { "a list" }));
         }
         if self.depth == MAX_CONTAINERS {
             return Err(ReadError::recursion_limit(position));
@@ -539,7 +515,7 @@ impl<'a> Reader<'a> {
 
     pub(crate) fn null(&mut self) -> Result<(), ReadError> {
         if self.peek() != Some(b'n') {
-            return Err(self.invalid_type("unit"));
+            return Err(self.expected("null"));
         }
         self.literal(b"null")?;
         self.end_scalar()
@@ -549,7 +525,7 @@ impl<'a> Reader<'a> {
         match self.peek() {
             Some(b't') => self.literal(b"true").map(|()| true),
             Some(b'f') => self.literal(b"false").map(|()| false),
-            _ => Err(self.invalid_type("a boolean")),
+            _ => Err(self.expected("a boolean")),
         }
     }
 
@@ -559,11 +535,7 @@ impl<'a> Reader<'a> {
             match self.input.get(self.offset) {
                 None => return Err(self.syntax_here("EOF while parsing a value")),
                 Some(&actual) if expected != actual => {
-                    return Err(ReadError::new(
-                        "expected ident".into(),
-                        self.offset + 1,
-                        true,
-                    ));
+                    return Err(ReadError::syntax("expected ident", self.offset + 1));
                 }
                 Some(_) => self.offset += 1,
             }
@@ -651,15 +623,23 @@ pub(crate) fn read_keyword<T: Keyword>(reader: &mut Reader<'_>) -> Result<T, Rea
         return reader.object(|reader| {
             let key = reader
                 .next_field()?
-                .ok_or_else(|| reader.error("expected a variant"))?;
+                .ok_or_else(|| reader.error(invalid_value("{}", &one_of(T::NAMES))))?;
             let value =
                 T::from_keyword(&key).map_err(|message| reader.error(message).field(&key))?;
             reader.null().map_err(|error| error.field(&key))?;
             if reader.next_field()?.is_some() {
-                return Err(reader.error("expected a map with a single key"));
+                return Err(reader.error("expected an object with a single key"));
             }
             Ok(value)
         });
+    }
+    read_name(reader)
+}
+
+/// A keyword as a string.
+pub(crate) fn read_name<T: Keyword>(reader: &mut Reader<'_>) -> Result<T, ReadError> {
+    if reader.peek() != Some(b'"') {
+        return Err(reader.expected(&one_of(T::NAMES)));
     }
     let name = reader.string()?;
     T::from_keyword(&name).map_err(|message| reader.error(message))
@@ -675,7 +655,7 @@ macro_rules! wire_struct {
             ) -> Result<Self, $crate::decode::wire::ReadError> {
                 const FIELDS: &[&str] = &[$($name),*];
                 $(let mut $field = None;)*
-                reader.structure(FIELDS, stringify!($type), &mut |reader, member| {
+                reader.structure(FIELDS, &mut |reader, member| {
                     match member.name() {
                         $($name => {
                             if $field.is_some() {
@@ -728,7 +708,7 @@ macro_rules! wire_field {
     ($reader:ident, optional) => {
         if $reader.peek() == Some(b'n') {
             $reader.null().and_then(|()| {
-                Err($reader.value_error("omit the optional IR field instead of passing null"))
+                Err($reader.error("omit the optional field instead of passing null"))
             })
         } else {
             $reader.read()
@@ -751,13 +731,12 @@ macro_rules! wire_default {
 macro_rules! wire_keyword {
     ($type:ident { $($name:literal => $variant:ident),+ $(,)? }) => {
         impl $crate::decode::wire::Keyword for $type {
-            fn from_keyword(name: &str) -> Result<Self, String> {
+            const NAMES: &'static [&'static str] = &[$($name),+];
+
+            fn from_name(name: &str) -> Option<Self> {
                 match name {
-                    $($name => Ok(Self::$variant),)+
-                    _ => Err(format!(
-                        "unknown variant `{name}`, expected one of {}",
-                        [$(concat!("`", $name, "`")),+].join(", ")
-                    )),
+                    $($name => Some(Self::$variant),)+
+                    _ => None,
                 }
             }
         }

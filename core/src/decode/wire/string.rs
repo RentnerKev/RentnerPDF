@@ -17,7 +17,7 @@ impl<'a> Reader<'a> {
         self.skip_ws();
         let start = self.offset;
         if self.input.get(start) != Some(&b'"') {
-            return Err(self.invalid_type("a string"));
+            return Err(self.expected("a string"));
         }
 
         let mut cursor = *self;
@@ -190,7 +190,21 @@ impl<'a> Reader<'a> {
 #[cold]
 #[inline(never)]
 fn string_error(message: &str, offset: usize) -> ReadError {
-    ReadError::new(message.into(), offset, true)
+    ReadError::syntax(message, offset)
+}
+
+/// A string for messages: JSON-quoted, at most 40 characters.
+pub(crate) fn quote(text: &str) -> String {
+    let shortened = if text.chars().count() > 40 {
+        let mut short: String = text.chars().take(37).collect();
+        short.push_str("...");
+        Cow::Owned(short)
+    } else {
+        Cow::Borrowed(text)
+    };
+    let mut quoted = String::with_capacity(shortened.len() + 2);
+    write_quoted(&mut quoted, &shortened);
+    quoted
 }
 
 pub(crate) fn write_quoted(out: &mut String, text: &str) {

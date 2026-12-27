@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, btree_map::Entry};
 
-use crate::decode::wire::{BufferedValue, Keyword, ReadError, ReadJson, Reader};
+use crate::decode::wire::{BufferedValue, Keyword, ReadError, ReadJson, Reader, read_name};
 
 pub(super) fn read<T, K: ReadJson>(
     reader: &mut Reader<'_>,
@@ -42,7 +42,7 @@ pub(super) fn read<T, K: ReadJson>(
     let mut text = String::new();
     BufferedValue::write_object(&fields, &mut text);
     let mut buffered = Reader::new(text.as_bytes());
-    payload(kind, &mut buffered).map_err(|error| error.at_aggregate(reader.position(), false))
+    payload(kind, &mut buffered).map_err(|error| error.at_aggregate(false))
 }
 
 /// Form fields and text placeholders were always buffered. Their tag is a
@@ -59,7 +59,7 @@ pub(super) fn read_buffered<T, K: Keyword>(
                 return Err(probe.error(format!("missing field `{tag}`")));
             }
             let position = probe.position();
-            let kind = string_kind(probe).map_err(|error| error.index(0))?;
+            let kind = read_name(probe).map_err(|error| error.index(0))?;
             while probe.next_item()? {
                 probe.skip_buffered()?;
             }
@@ -74,7 +74,7 @@ pub(super) fn read_buffered<T, K: Keyword>(
                         return Err(probe.error(format!("duplicate field `{tag}`")).field(tag));
                     }
                     let position = probe.position();
-                    let kind = string_kind(probe).map_err(|error| error.field(tag))?;
+                    let kind = read_name(probe).map_err(|error| error.field(tag))?;
                     found = Some((kind, position));
                 } else {
                     probe.skip_buffered()?;
@@ -86,10 +86,5 @@ pub(super) fn read_buffered<T, K: Keyword>(
     reader
         .without(position, |reader| payload(kind, reader))
         // Form field payload errors used to point at the enclosing formFields list.
-        .map_err(|error| error.at_aggregate(probe.position(), tag == "type"))
-}
-
-fn string_kind<K: Keyword>(reader: &mut Reader<'_>) -> Result<K, ReadError> {
-    let kind = reader.string()?;
-    K::from_keyword(&kind).map_err(|message| reader.error(message))
+        .map_err(|error| error.at_aggregate(tag == "type"))
 }

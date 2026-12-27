@@ -42,28 +42,40 @@ crate::typescript::union_type!(FontStretch { Percent, Css });
 
 impl ReadJson for StyleLength {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        Ok(match read_style_scalar(reader, "StyleLength")? {
-            StyleScalar::Number(value) => Self::Points(value),
-            StyleScalar::Css(value) => Self::Css(value),
-        })
+        Ok(
+            match read_style_scalar(
+                reader,
+                "a number of points or a CSS length such as \"10mm\"",
+            )? {
+                StyleScalar::Number(value) => Self::Points(value),
+                StyleScalar::Css(value) => Self::Css(value),
+            },
+        )
     }
 }
 
 impl ReadJson for LineHeight {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        Ok(match read_style_scalar(reader, "LineHeight")? {
-            StyleScalar::Number(value) => Self::Multiplier(value),
-            StyleScalar::Css(value) => Self::Css(value),
-        })
+        Ok(
+            match read_style_scalar(reader, "a number or a CSS length such as \"14pt\"")? {
+                StyleScalar::Number(value) => Self::Multiplier(value),
+                StyleScalar::Css(value) => Self::Css(value),
+            },
+        )
     }
 }
 
 impl ReadJson for FontStretch {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        Ok(match read_style_scalar(reader, "FontStretch")? {
-            StyleScalar::Number(value) => Self::Percent(value),
-            StyleScalar::Css(value) => Self::Css(value),
-        })
+        Ok(
+            match read_style_scalar(
+                reader,
+                "a percentage or a CSS keyword such as \"condensed\"",
+            )? {
+                StyleScalar::Number(value) => Self::Percent(value),
+                StyleScalar::Css(value) => Self::Css(value),
+            },
+        )
     }
 }
 
@@ -73,16 +85,11 @@ enum StyleScalar {
 }
 
 #[inline(never)]
-fn read_style_scalar(reader: &mut Reader<'_>, name: &str) -> Result<StyleScalar, ReadError> {
+fn read_style_scalar(reader: &mut Reader<'_>, expected: &str) -> Result<StyleScalar, ReadError> {
     match reader.peek() {
         Some(b'"') => reader.read().map(StyleScalar::Css),
         Some(b'-' | b'0'..=b'9') => reader.read().map(StyleScalar::Number),
-        _ => {
-            reader.skip()?;
-            Err(reader.error(format!(
-                "data did not match any variant of untagged enum {name}"
-            )))
-        }
+        _ => Err(reader.expected(expected)),
     }
 }
 
