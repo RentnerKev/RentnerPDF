@@ -17,7 +17,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [IR versioning](#ir-versioning)
 - [Quick start](#quick-start)
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
-- [Engine](#engine): options, backends, cancellation, progress, batches, streams, fonts at run time, closing
+- [Engine](#engine): options, backends, cancellation, progress, batches, streams, HTTP responses, fonts at run time, closing
 - [Components](#components): document, pages, boxes, text, page flow, columns
 - [Styling](#styling): `className`, `style`, space and lines between children, underlines, alignment, invisible boxes, opacity, gradients, shadows, transforms, themes, editor support
 - [Tables](#tables): element tables and data tables
@@ -186,13 +186,13 @@ Apply the [quick-start compiler options](#quick-start) to the TypeScript project
 
 ```tsx
 import { createContext, use, useContext } from 'react'
-import { createEngine, type TableColumn } from '@rentnerkev/pdf'
+import { createEngine, numberFormat, type TableColumn } from '@rentnerkev/pdf'
 import {
     Document,
     Footer,
     Page,
     PageNumber,
-    renderToPdf,
+    pdfResponse,
     Table,
     Text,
     TotalPages,
@@ -219,12 +219,12 @@ const columns = [
         width: '30mm',
         align: 'right',
         sum: true,
-        format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
+        format: numberFormat('de-DE', 'EUR'),
     },
 ] satisfies TableColumn<Item>[]
 
 function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
-    const data = use(invoice) // renderToPdf waits for the data
+    const data = use(invoice) // the render waits for the data
     const accent = useContext(Accent)
     return (
         <Document title={`Invoice ${data.number}`} lang="en">
@@ -250,13 +250,11 @@ function Invoice({ invoice }: { invoice: Promise<InvoiceData> }) {
 }
 
 // In a route handler or server function:
-export async function invoiceResponse(id: string): Promise<Response> {
-    const pdf = await renderToPdf(<Invoice invoice={loadInvoice(id)} />, {
+export async function answer(request: Request, id: string): Promise<Response> {
+    return pdfResponse(request, <Invoice invoice={loadInvoice(id)} />, {
         engine,
+        filename: `${id}.pdf`,
         timeoutMs: 10_000,
-    })
-    return new Response(pdf, {
-        headers: { 'content-type': 'application/pdf' },
     })
 }
 ```
@@ -358,7 +356,7 @@ export const engine = await createEngine({
 
 | Option                | Default  | Meaning                                                                                                                                                                                                           |
 | --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fonts`               | `[]`     | TrueType/OpenType files as bytes (`Uint8Array` or `ArrayBuffer`). The first font's family is the default; every font is a fallback for missing characters; [`registerFont()`](#fonts-later-and-closing) adds more |
+| `fonts`               | `[]`     | TrueType/OpenType files as bytes or as a base64 `data:` URL each. The first font's family is the default; every font is a fallback for missing characters; [`registerFont()`](#fonts-later-and-closing) adds more |
 | `defaultFont`         | `true`   | Registers the bundled Noto Sans (Regular, Bold, Italic, Bold Italic; Latin, Greek, Cyrillic)                                                                                                                      |
 | `theme`               | –        | App design tokens: `themeFromCss()`/`themeFromCssFile()` results, `{ '--token': value }` overrides, or a list ([themes](#themes))                                                                                 |
 | `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                                                                                                       |
@@ -415,7 +413,7 @@ const { pageCount, warnings, diagnostics } = await engine.renderDetailed(letter)
 const sameBytes: Uint8Array = engine.renderSync(letter)
 ```
 
-`render(element)` from `@rentnerkev/pdf` creates a default engine (bundled fonts, default options) on first use and reuses it; use your own engine for fonts, themes or `strict`.
+`render(element)`, `renderDetailed()` and `renderToStream()` from `@rentnerkev/pdf` create a default engine (bundled fonts, default options) on first use and reuse it; use your own engine for fonts, themes or `strict`.
 
 **Backends.** Both render the same input to the same bytes, except letterheads in documents with a `standard`: only the native engine draws them ([PDF/A](#pdfa-and-attachments)), the WebAssembly engine fails with `UNSUPPORTED_LETTERHEAD`. The native engine renders on its own threads, off the event loop: at most `threads` documents at once, further renders wait in order (`engine.stats().rendersQueued`). The WebAssembly engine renders on the calling thread: `render()` returns a promise but blocks the thread while it works. If its module crashes, the call rejects with `INTERNAL` (a bug in RentnerPDF) and the engine starts the module again for the next call; it registers the same font buffers again, so leave them unchanged.
 
@@ -573,10 +571,13 @@ for await (const result of engine.renderMany(
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#stream -->
 
 ```tsx
+import { pdfResponse } from '@rentnerkev/pdf'
+
 // The PDF as a stream of chunks, for example as a response body.
 export function download(): Response {
-    return new Response(engine.renderToStream(letter), {
-        headers: { 'content-type': 'application/pdf' },
+    return pdfResponse(engine.renderToStream(letter), {
+        filename: 'letter.pdf',
+        download: true,
     })
 }
 ```
@@ -584,9 +585,30 @@ export function download(): Response {
 - **Errors:** a render that fails, or an engine that is closed, fails the stream and not the call. A response may have sent its status by then, and the client only sees a broken connection. Use `render()` where a failed render should answer with an error status.
 - **Chunks:** each has a buffer of its own, so it can be transferred to a worker. The size of the chunks and when they arrive are not part of the stable API. Today the engine writes the whole document first and then hands it out in chunks of 64 KiB. A later version may stream pages while it renders the others; then an error can follow after some chunks.
 
+### PDF responses
+
+`pdfResponse()` returns the web `Response` that route handlers of TanStack Start, Next.js, Hono, Bun and Cloudflare Workers answer with. It comes from `@rentnerkev/pdf` and `@rentnerkev/pdf/react`, where it renders React elements like `renderToPdf()`.
+
+<!-- snippet: web/src/tests/docs/usage/engine.tsx#response -->
+
+```tsx
+// In a route handler of TanStack Start, Next.js, Hono, Bun or a Worker:
+export function letterPdf(request: Request): Promise<Response> {
+    return pdfResponse(request, letter, {
+        engine,
+        filename: 'Letter to Müller & Söhne.pdf',
+        headers: { 'cache-control': 'no-store' },
+    })
+}
+```
+
+- **With a request**, it renders the document, and stops the render when the client leaves. Nobody reads that answer, so it is an empty one with the status 499 and no error for your log. A render that fails, or takes longer than `timeoutMs`, rejects before anything is sent, so the framework answers with its error page. Without `engine`, it uses the engine of `render()`; Cloudflare Workers need their own.
+- **With a finished PDF**, `pdfResponse(pdf, { filename })` takes its bytes or a stream.
+- `filename` is any text: umlauts and emoji arrive, and characters that no file name can have, such as `/`, `"` and line breaks, become `_`. A very long name is shortened before its extension. The browser shows the PDF; `download: true` saves it as a file instead. Your own `headers` win over the ones that `pdfResponse()` sets, `content-type` and `content-disposition`.
+
 ### Fonts later, and closing
 
-`engine.registerFont(bytes)` adds a font while the engine runs. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
+`engine.registerFont(font)` adds a font while the engine runs, as bytes or a `data:` URL. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
 
 `engine.close()` releases the engine: its memory, caches and threads, or the WebAssembly instance. From the call on, every method rejects with `ENGINE_CLOSED`; renders still in progress are cancelled and reject with `ABORTED` (native ones stop at their next page or paragraph), and the promise resolves once they have stopped. Engines support `using` and `await using`; the worker engine of `createWorkerEngine()` has the same `registerFont()` and `close()`.
 
@@ -625,21 +647,21 @@ let closedCode = ''
 
 The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `Header`, `Footer`, `View`, `Text`, `Image`, `Svg`, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
 
-| Component                            | Props (besides `className`, `style`)                                                                                                                                                             | Children                                                 |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                                                               | `Page`s                                                  |
-| `Page`                               | `size` (`'A3'`, `'A4'`, `'A5'`, `'Letter'`, `'Legal'`, `{ width, height }` in pt), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                  |
-| `Header`, `Footer`                   | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                                                               | content                                                  |
-| `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                                                                         | content                                                  |
-| `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                                                                      | strings, numbers, inline `Text` and `Link`, placeholders |
-| `Image`                              | `src` (bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                                                         | –                                                        |
-| `Svg`                                | `src` (markup or bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                                               | –                                                        |
-| `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                                                                            | `Row`s, `Cell`s, content                                 |
-| `Link`                               | `href` or `src`; `View` props for block links                                                                                                                                                    | content or inline text                                   |
-| `Anchor`                             | `id`, `bookmark`                                                                                                                                                                                 | –                                                        |
-| `PageBreak`                          | –                                                                                                                                                                                                | –                                                        |
-| `Keep`                               | `withNext` and the `View` props                                                                                                                                                                  | content                                                  |
-| `PageNumber`, `TotalPages`, `Marker` | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                                                                  | –                                                        |
+| Component                            | Props (besides `className`, `style`)                                                                                                                | Children                                                 |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                  | `Page`s                                                  |
+| `Page`                               | `size` ([sizes](#document-and-page)), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                  |
+| `Header`, `Footer`                   | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                  | content                                                  |
+| `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                            | content                                                  |
+| `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                         | strings, numbers, inline `Text` and `Link`, placeholders |
+| `Image`                              | `src` (bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                             | –                                                        |
+| `Svg`                                | `src` (markup, bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                     | –                                                        |
+| `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                               | `Row`s, `Cell`s, content                                 |
+| `Link`                               | `href` or `src`; `View` props for block links                                                                                                       | content or inline text                                   |
+| `Anchor`                             | `id`, `bookmark`                                                                                                                                    | –                                                        |
+| `PageBreak`                          | –                                                                                                                                                   | –                                                        |
+| `Keep`                               | `withNext` and the `View` props                                                                                                                     | content                                                  |
+| `PageNumber`, `TotalPages`, `Marker` | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                     | –                                                        |
 
 "Content" is `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored.
 
@@ -671,7 +693,7 @@ const pdf = await render(
 )
 ```
 
-Without `creationDate` the PDF has no date, so the same input always gives the same bytes. The producer is always `RentnerPDF <version>`.
+Without `creationDate` the PDF has no date, so the same input always gives the same bytes; with [`eInvoice`](#written-invoices) it has the issue date of the invoice. The producer is always `RentnerPDF <version>`.
 
 <!-- snippet: web/src/tests/docs/usage/components.tsx#page -->
 
@@ -684,12 +706,14 @@ const pages = (
         <Page size="A5" orientation="landscape" className="px-[15mm] py-[10mm]">
             <Text>A5 landscape</Text>
         </Page>
-        <Page size={{ width: 283.46, height: 425.2 }} className="p-4">
-            <Text>100 × 150 mm label (sizes in points)</Text>
+        <Page size={{ width: '100mm', height: '150mm' }} className="p-4">
+            <Text>100 × 150 mm label</Text>
         </Page>
     </>
 )
 ```
+
+`size` is `'A0'` to `'A6'`, `'B4'`, `'B5'`, `'Letter'`, `'Legal'`, `'Tabloid'` or `{ width, height }`, whose edges take `mm`, `cm`, `in`, `pt` and `px`, or points as a number. The default is `'A4'`.
 
 A `Page` is a template: its content flows onto as many pages as it needs. Page padding is the margin; its `<Header>` and `<Footer>` sit inside it ([templates](#page-templates-and-placeholders)).
 
@@ -1173,9 +1197,9 @@ export const twMerge = extendTailwindMerge<RentnerPdfClassGroupId>(
 <!-- snippet: web/src/tests/docs/usage/tables.tsx#element-table -->
 
 ```tsx
-import { Cell, Row, Table } from '@rentnerkev/pdf'
+import { Cell, numberFormat, Row, Table } from '@rentnerkev/pdf'
 
-const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+const euro = numberFormat('de-DE', 'EUR')
 
 const items = (
     <Table
@@ -1211,7 +1235,9 @@ const items = (
 ```
 
 - `columns[i]`: `width` (points, `'auto'` (default), `'1fr'`, `'30mm'`, `'25%'`, `'min-content'`, `'max-content'`), `align`, and for number columns `sum` and `format`.
-- `<Cell value={cents} />` shows an integer in minor units with the column's `format` (`{ minorUnits, decimal, group, prefix, suffix }`); keep money in cents, never floats.
+- `<Cell value={cents} />` shows an integer in minor units with the column's `format`; keep money in cents, never floats.
+- `numberFormat('de-DE', 'EUR')` is the `format` for amounts as a locale writes them, `1.234,56 €` here. It counts in the minor unit of the currency (ISO 4217): cents, but whole yen. For other numbers, write the format yourself: `{ minorUnits, decimal, group, prefix, suffix }`. A format groups the digits 0 to 9 by three, so `numberFormat()` throws a `RangeError` for locales that write amounts in another way, such as `en-IN`. Negative amounts start with the minus sign in every locale.
+- `formatAmount(cents, format)` writes the same text as the cells, for an amount outside a table.
 - `cellClassName` applies to every cell first. `colSpan` and `rowSpan` span cells; `align-top`/`align-middle`/`align-bottom` place cell content. A table breaks between rows and starts on the next page when its header and first row do not fit.
 - Rows stay whole by default. With `splitRows`, a body row taller than the space left on a page splits: its cells' content breaks like a block's and the row continues below the repeated header rows. Rows with `break-inside-avoid` stay whole when they fit on a page; rows joined by `rowSpan` never split.
 - `odd:`/`even:` count rows within their section, so `odd:bg-gray-50` stripes the body from its first row.
@@ -1458,10 +1484,25 @@ const header = (
 )
 ```
 
-- `Image` takes the file's bytes (`Uint8Array`, `Buffer` or `ArrayBuffer`): PNG (with alpha), JPEG (embedded unchanged), GIF (first frame) and WebP. RentnerPDF never reads paths or URLs: read or fetch them yourself.
+- `Image` takes the file's bytes (`Uint8Array`, `Buffer` or `ArrayBuffer`) or a base64 `data:` URL: PNG (with alpha), JPEG (embedded unchanged), GIF (first frame) and WebP. RentnerPDF never reads paths or other URLs: read or fetch them yourself.
 - Sizing works like an HTML `<img>` with Tailwind's preflight: natural size (one image pixel per CSS pixel), at most the container width, aspect ratio kept. `aspect-*` classes replace the ratio of the image. With both sizes set, or with an `aspect-*` class, `object-contain`, `object-cover` and `object-*` positions fit it. A picture does not widen the flex and grid columns around it, not even with a fixed height. It does with `min-w-fit`, and with `max-w-none` or another maximum that is not a percentage, unless its width is one (`w-full`).
-- `Svg` takes markup or UTF-8 `.svg` bytes. Basic shapes, paths, gradients and clipping draw as vectors. `transform` works as an attribute and as CSS (`style="transform: rotate(45deg)"`, `<style>` rules), which replaces the attribute as in browsers; `transform-origin` defaults to `0 0` of the view box. Text uses the engine's fonts and stays selectable. Embedded PNG, JPEG, GIF and WebP images use `data:` URLs. Links (`<a>`) draw their content without a PDF link. A `<switch>` draws its first child that draws and whose `requiredExtensions` and `systemLanguage` pass; no extension is supported, so Illustrator's editing data is skipped without a warning. Filters, masks, patterns, animation, `foreignObject`, external references and the CSS `font` shorthand produce `UNSUPPORTED_SVG_FEATURE` warnings. Strict mode turns these into `UNSUPPORTED_IMAGE` errors.
-- The same buffer used twice is embedded once, and the engine cache decodes the same logo once across renders.
+- `Svg` takes markup, UTF-8 `.svg` bytes or a `data:` URL, in base64 or percent-encoded. Basic shapes, paths, gradients and clipping draw as vectors. `transform` works as an attribute and as CSS (`style="transform: rotate(45deg)"`, `<style>` rules), which replaces the attribute as in browsers; `transform-origin` defaults to `0 0` of the view box. Text uses the engine's fonts and stays selectable. Embedded PNG, JPEG, GIF and WebP images use `data:` URLs. Links (`<a>`) draw their content without a PDF link. A `<switch>` draws its first child that draws and whose `requiredExtensions` and `systemLanguage` pass; no extension is supported, so Illustrator's editing data is skipped without a warning. Filters, masks, patterns, animation, `foreignObject`, external references and the CSS `font` shorthand produce `UNSUPPORTED_SVG_FEATURE` warnings. Strict mode turns these into `UNSUPPORTED_IMAGE` errors.
+- The same buffer or `data:` URL used twice is embedded once, and the engine cache decodes the same logo once across renders.
+
+A bundler can put pictures and fonts into the code. The app then needs no `readFile` and no files next to the build. With Vite, `?inline` gives any file as a `data:` URL, and `?raw` gives an SVG as markup:
+
+<!-- snippet: web/src/tests/docs/usage/inline-assets.tsx#inline -->
+
+```tsx
+import { createEngine, Image } from '@rentnerkev/pdf'
+import brandFont from './Brand-Regular.ttf?inline'
+import photo from './photo.jpg?inline'
+
+const engine = await createEngine({ fonts: [brandFont] })
+const cover = <Image src={photo} alt="Green hills" />
+```
+
+A file is a third larger in the code than on disk, so import large ones in server code only.
 
 <!-- snippet: web/src/tests/docs/usage/assets.tsx#links -->
 
@@ -1855,9 +1896,9 @@ What the checks do not cover:
 
 ### Written invoices
 
-`createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice and [what the components show](recipes/zugferd.md#what-the-components-show).
+`createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. One `tax` holds for every line without its own, amounts are numbers or decimal strings, and the PDF gets the issue date as its creation date. The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice and [what the components show](recipes/zugferd.md#what-the-components-show).
 
-Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule; `details.validation` is `'basic'` or `'full'` for the check that found it. Asynchronous outputs such as `render()` load the validation in every runtime; on the native engine it runs off the event loop on the engine's threads, without waiting for the queued renders: while all `threads` render, one more thread validates. Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until `loadInvoiceValidation({ assetBaseUrl })` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
+Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule; `details.validation` is `'basic'` or `'full'` for the check that found it. Wrong values and broken basic rules are [all in one error](recipes/zugferd.md#mistakes-in-an-invoice), each with the path of the input. Asynchronous outputs such as `render()` load the validation in every runtime; on the native engine it runs off the event loop on the engine's threads, without waiting for the queued renders: while all `threads` render, one more thread validates. Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until `loadInvoiceValidation({ assetBaseUrl })` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
 
 ### Read invoice XML
 
@@ -2813,7 +2854,7 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 }
 ```
 
-- `createWorkerEngine({ worker, …options })` takes the engine options of `createEngine()` except `backend` and `threads` (fonts as bytes, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. `worker` is a `Worker` that calls `serveRenderWorker()`, or a `MessagePort`.
+- `createWorkerEngine({ worker, …options })` takes the engine options of `createEngine()` except `backend` and `threads` (`fonts`, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. `worker` is a `Worker` that calls `serveRenderWorker()`, or a `MessagePort`.
 - Components are evaluated on the page. The encoder transfers the buffers it creates to the worker, and the worker transfers the PDF buffer back. Caller-owned buffers are copied once the components are evaluated (fonts when `registerFont()` is called), so they stay usable on the page and later changes do not reach a render that waits for the worker. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `registerFont()` and `close()` work as on [`createEngine()`](#fonts-later-and-closing); `close()` also stops the worker.
 - `usePdf(document, { engine, debounceMs })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`, and while a render runs its [`progress`](#progress). The previous PDF stays visible while a newer one renders or fails. The hook revokes its object URL when the PDF is replaced and on unmount. Pass an object with `renderDetailed()`, a promise of one, or a factory as `engine`. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
 - `<PdfPreview>` with `document` and `engine` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF. The accessible name of the frame is "PDF preview" in every language: pass another one as `title`, such as `title={viewerGerman.previewTitle}`. What the frame shows comes from the browser, in the browser's language.
@@ -3019,7 +3060,7 @@ These fixed bounds also apply with `limits: 'unlimited'`.
 
 The letterhead preflight checks object nesting, cross-reference data, stream expansion and page tree work before opening the PDF. The engine checks each selected page's content before embedding it. It rejects encrypted and unreadable PDFs with `UNSUPPORTED_IMAGE`. Structural limits also apply when the preflight cannot bound an ambiguous object stream, such as a filter defined through an indirect reference.
 
-The engine never performs network or file I/O: images, fonts, SVGs and PDFs arrive as bytes, SVGs load nothing outside their markup, and links accept only `#id`, `http:`, `https:`, `mailto:` and `tel:`. [SECURITY.md](../SECURITY.md) explains how to report a vulnerability.
+The engine never performs network or file I/O: images, fonts, SVGs and PDFs arrive as bytes, all but the PDFs also as `data:` URLs, SVGs load nothing outside their markup, and links accept only `#id`, `http:`, `https:`, `mailto:` and `tel:`. [SECURITY.md](../SECURITY.md) explains how to report a vulnerability.
 
 ### Not supported yet
 
@@ -3063,7 +3104,7 @@ for await (const { pdf } of engine.renderMany(
 ```
 
 - **Large tables:** use `<Table data columns>` instead of thousands of `Row`/`Cell` elements, on both JSX paths.
-- **Images:** pass the same buffer for a repeated logo; the cache (`cache.imageBytesMax`) decodes it once per engine.
+- **Images:** pass the same buffer or `data:` URL for a repeated logo; the cache (`cache.imageBytesMax`) decodes it once per engine.
 - **React:** `NODE_ENV=production`; load data with `use()` before or during the render, not in effects. The own runtime adds less to a render than React (S14 in the [benchmarks](../benchmarks/README.md)).
 - **Repeated texts:** labels and table values that repeat are shaped once per engine (`cache.shapedRunsMax`); the gain is small, as shaping is a small part of a render.
 - **WebAssembly** blocks its thread while rendering; in browsers, render in a Web Worker ([browser preview](#browser-preview)).

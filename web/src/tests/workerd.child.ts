@@ -1,8 +1,10 @@
-// Run by workerd.test.ts in a process of its own, so the realm's
-// WebAssembly engine is not loaded yet: the first instantiation of the
-// bundled module fails once, and createEngine() is called again.
+// Run by workerd.test.ts in a process of its own: the entry changes the
+// default engine of its realm, whose WebAssembly engine is not loaded yet.
+// The first instantiation of the bundled module fails once, and
+// createEngine() is called again.
 import { readFileSync } from 'node:fs'
-import { notoSans } from './fixtures.ts'
+import { fixture, notoSans } from './fixtures.ts'
+import { settle } from './settle.ts'
 
 const module = readFileSync(
     new URL('../wasm/pkg/rentnerpdf_wasm_bg.wasm', import.meta.url),
@@ -26,6 +28,12 @@ const {
     getInvoiceFile,
     mergePdfs,
     page,
+    pdfResponse,
+    render,
+    renderDetailed,
+    renderPreview,
+    renderToStream,
+    renderXmlInvoice,
     text,
 } = await import('../workerd.ts')
 const options = { fonts: [notoSans], defaultFont: false }
@@ -45,6 +53,25 @@ const invoicePdf = await engine.render(
         [page({}, [text('Invoice')])],
     ),
 )
+// The root functions that render have no default engine in a Worker, but
+// take one where they have the option.
+const label = document({}, [page({}, [text('Hello')])])
+const request = new Request('http://localhost/label.pdf')
+const xml = fixture('zugferd/factur-x.xml')
+const fileName = 'factur-x.xml'
+const withoutEngine = await Promise.all(
+    [
+        render(label),
+        renderDetailed(label),
+        renderPreview(label),
+        new Response(renderToStream(label)).bytes(),
+        pdfResponse(request, label),
+        renderXmlInvoice(xml, { fileName }),
+    ].map(async (rendering) => String(await settle(rendering))),
+)
+const response = await pdfResponse(request, label, { engine })
+const answered = isPdf(await response.bytes())
+const invoiceView = isPdf(await renderXmlInvoice(xml, { fileName, engine }))
 await engine.close()
 // The root functions on existing PDFs need no fonts: they run on the
 // bundled module without any.
@@ -66,5 +93,8 @@ console.log(
         ],
         exported: isPdf(exported),
         merged: isPdf(merged),
+        withoutEngine: [...new Set(withoutEngine)],
+        answered,
+        invoiceView,
     }),
 )

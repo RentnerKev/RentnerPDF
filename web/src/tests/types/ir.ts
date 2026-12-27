@@ -73,9 +73,13 @@ export const imageWithoutBytes = {
     pages: [{ children: [{ t: 'image', asset: 0 }] }],
 } satisfies DocumentInput
 
-export const imageFromPath = {
-    // @ts-expect-error -- paths and URLs are not image sources.
-    pages: [{ children: [{ t: 'image', src: 'logo.png' }] }],
+export const imageFromDataUrl = {
+    pages: [{ children: [{ t: 'image', src: 'data:image/png;base64,' }] }],
+} satisfies DocumentInput
+
+export const imageFromUrl = {
+    // @ts-expect-error -- image sources are bytes or data URLs, not `URL`s.
+    pages: [{ children: [{ t: 'image', src: new URL('data:') }] }],
 } satisfies DocumentInput
 
 export const invalidObjectFit = {
@@ -236,7 +240,15 @@ export const textWithoutContent = {
 
 export const unknownSize = {
     // @ts-expect-error -- page sizes are named sizes or explicit dimensions.
-    pages: [{ size: 'B5' }],
+    pages: [{ size: 'A9' }],
+} satisfies DocumentInput
+
+export const labelSizes = {
+    pages: [
+        { size: 'A6' },
+        { size: { width: '100mm', height: '62mm' } },
+        { size: { width: 288, height: '6in' } },
+    ],
 } satisfies DocumentInput
 
 export const styled = {

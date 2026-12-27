@@ -8,6 +8,7 @@ import {
     createEngine,
     Document,
     Page,
+    pdfResponse,
     Text,
     type Engine,
 } from '@rentnerkev/pdf'
@@ -27,12 +28,12 @@ function Invoice({ number }: { number: string }) {
 }
 
 export default {
-    async fetch(): Promise<Response> {
+    async fetch(request: Request): Promise<Response> {
         // One engine per isolate, reused for every request.
         engine ??= createEngine({ defaultFont: false, fonts: [regular, bold] })
-        const pdf = await (await engine).render(<Invoice number="RE-1001" />)
-        return new Response(pdf, {
-            headers: { 'content-type': 'application/pdf' },
+        return pdfResponse(request, <Invoice number="RE-1001" />, {
+            engine: await engine,
+            filename: 'RE-1001.pdf',
         })
     },
 }

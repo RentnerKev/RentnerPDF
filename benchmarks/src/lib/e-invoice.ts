@@ -5,7 +5,8 @@ import type { InvoiceData } from '../scenarios/Types/scenario.types.ts'
 // invoice as the input of RentnerPDF's `createInvoice()`, for a Factur-X
 // XML of the profile EN 16931. Placeholder data only: the VAT IDs start
 // with 0 after the country code, which no German VAT ID does, and the IBAN
-// and BIC are the ones the footer prints.
+// and BIC are the ones the footer prints, an account of zeros with matching
+// check digits.
 
 const countryCodes: Readonly<Record<string, string>> = { Germany: 'DE' }
 

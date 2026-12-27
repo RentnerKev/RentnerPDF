@@ -53,7 +53,7 @@ pub(crate) use shadow::BoxShadow;
 pub(crate) use text_decoration::{TextDecoration, TextDecorations};
 pub use theme::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub(crate) use transform::Transform;
-pub(crate) use units::{Length, PT_PER_PX};
+pub(crate) use units::{Length, PT_PER_PX, absolute_points};
 pub(crate) use values::{CssValueSyntax, font_families, split_top_level_with};
 pub(crate) use variant::NodeContext;
 

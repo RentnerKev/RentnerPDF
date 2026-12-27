@@ -4,7 +4,7 @@ Verified with Wrangler 4.171.0 and its workerd: in CI on Linux with the fixture 
 
 ## How it works
 
-Wrangler resolves `@rentnerkev/pdf` through the `workerd` export condition. That entry has the same API as the root entry, but its `createEngine()` uses the WebAssembly engine bundled into the Worker: the glue as code, the `.wasm` file as a compiled module. A Worker has no file system, so it cannot read the bundled Noto Sans files. Import the fonts you need as Data modules and pass them with `defaultFont: false`. For the same reason the root `render()`, which renders with a default engine and the bundled fonts, rejects with a `TypeError` in a Worker: create an engine as below and call `engine.render()`. The root `getInvoiceFile()`, `exportPages()` and `mergePdfs()` work as they are: they read and write existing PDFs, which needs no fonts, so they use an engine without any.
+Wrangler resolves `@rentnerkev/pdf` through the `workerd` export condition. That entry has the same API as the root entry, but its `createEngine()` uses the WebAssembly engine bundled into the Worker: the glue as code, the `.wasm` file as a compiled module. A Worker has no file system, so it cannot read the bundled Noto Sans files. Import the fonts you need as Data modules and pass them with `defaultFont: false`. For the same reason a Worker has no default engine: `render()` and the other root functions that render a document reject with a `TypeError`. Create an engine as below and call its methods, or pass it as `engine` to `pdfResponse()` and `renderXmlInvoice()`. The root `getInvoiceFile()`, `exportPages()` and `mergePdfs()` work as they are: they read and write existing PDFs, which needs no fonts, so they use an engine without any.
 
 ## Install and configuration
 
@@ -68,6 +68,7 @@ import {
     createEngine,
     Document,
     Page,
+    pdfResponse,
     Text,
     type Engine,
 } from '@rentnerkev/pdf'
@@ -87,12 +88,12 @@ function Invoice({ number }: { number: string }) {
 }
 
 export default {
-    async fetch(): Promise<Response> {
+    async fetch(request: Request): Promise<Response> {
         // One engine per isolate, reused for every request.
         engine ??= createEngine({ defaultFont: false, fonts: [regular, bold] })
-        const pdf = await (await engine).render(<Invoice number="RE-1001" />)
-        return new Response(pdf, {
-            headers: { 'content-type': 'application/pdf' },
+        return pdfResponse(request, <Invoice number="RE-1001" />, {
+            engine: await engine,
+            filename: 'RE-1001.pdf',
         })
     },
 }

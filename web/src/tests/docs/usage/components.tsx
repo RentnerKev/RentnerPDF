@@ -19,8 +19,8 @@ const pages = (
         <Page size="A5" orientation="landscape" className="px-[15mm] py-[10mm]">
             <Text>A5 landscape</Text>
         </Page>
-        <Page size={{ width: 283.46, height: 425.2 }} className="p-4">
-            <Text>100 × 150 mm label (sizes in points)</Text>
+        <Page size={{ width: '100mm', height: '150mm' }} className="p-4">
+            <Text>100 × 150 mm label</Text>
         </Page>
     </>
 )

@@ -120,7 +120,7 @@ export function pdfEngine(): Promise<Engine> {
 <!-- snippet: web/src/tests/docs/recipes/tanstack-start/pdf/invoice.tsx#document -->
 
 ```tsx
-import type { TableColumn } from '@rentnerkev/pdf'
+import { numberFormat, type TableColumn } from '@rentnerkev/pdf'
 import {
     Document,
     Footer,
@@ -137,7 +137,7 @@ import { cn } from '../lib/cn.ts'
 import type { Invoice, InvoiceItem } from './invoice-data.ts'
 import logo from './logo.svg?raw'
 
-const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+const euro = numberFormat('de-DE', 'EUR')
 
 const columns = [
     { key: 'position', header: 'Pos.', width: '12mm' },
@@ -197,6 +197,19 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
 
 `Invoice`, `InvoiceItem` and `loadInvoice()` are the app's own types and data access. The fixture's [`invoice.tsx`](../../tests/e2e/fixtures/tanstack-start/src/pdf/invoice.tsx) is the complete, tested version (address field, VAT, totals, context).
 
+Vite puts the logo into the server bundle, because a path for `readFile` breaks when only `.output` is deployed. `?raw` gives an SVG as markup. For a photo or a font, `?inline` gives a `data:` URL, which `<Image src>` and `createEngine({ fonts })` take as it is:
+
+<!-- snippet: web/src/tests/docs/recipes/tanstack-start/pdf/team-photo.tsx#photo -->
+
+```tsx
+import { Image } from '@rentnerkev/pdf/react'
+import photo from './photo.jpg?inline'
+
+export function TeamPhoto() {
+    return <Image src={photo} alt="Unser Team" className="w-[35mm]" />
+}
+```
+
 ## Server route
 
 `src/server/invoice-pdf.ts` renders the document into a response:
@@ -204,23 +217,25 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
 <!-- snippet: web/src/tests/docs/recipes/tanstack-start/server/invoice-pdf.ts#response -->
 
 ```ts
-import { renderToPdf } from '@rentnerkev/pdf/react'
+import { pdfResponse } from '@rentnerkev/pdf/react'
 import { createElement } from 'react'
 import { loadInvoice } from '../pdf/invoice-data.ts'
 import { InvoiceDocument } from '../pdf/invoice.tsx'
 import { pdfEngine } from './pdf-engine.ts'
 
-export async function invoicePdfResponse(number: string): Promise<Response> {
-    const pdf = await renderToPdf(
+export async function invoicePdfResponse(
+    request: Request,
+    number: string,
+): Promise<Response> {
+    return pdfResponse(
+        request,
         createElement(InvoiceDocument, { invoice: loadInvoice(number) }),
-        { engine: await pdfEngine(), timeoutMs: 10_000 },
-    )
-    return new Response(pdf, {
-        headers: {
-            'content-type': 'application/pdf',
-            'content-disposition': `inline; filename="${number}.pdf"`,
+        {
+            engine: await pdfEngine(),
+            filename: `${number}.pdf`,
+            timeoutMs: 10_000,
         },
-    })
+    )
 }
 ```
 
@@ -235,7 +250,8 @@ import { invoicePdfResponse } from '../../../server/invoice-pdf.ts'
 export const Route = createFileRoute('/api/invoices/$number')({
     server: {
         handlers: {
-            GET: ({ params }) => invoicePdfResponse(params.number),
+            GET: ({ request, params }) =>
+                invoicePdfResponse(request, params.number),
         },
     },
 })
@@ -249,12 +265,13 @@ The same response from a server function the page calls (`createServerFn` handle
 
 ```ts
 import { createServerFn } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
 import { invoicePdfResponse } from './invoice-pdf.ts'
 
 /** The same PDF through a server function, called from the page. */
 export const getInvoicePdf = createServerFn({ method: 'GET' })
     .validator((number: string) => number)
-    .handler(({ data }) => invoicePdfResponse(data))
+    .handler(({ data }) => invoicePdfResponse(getRequest(), data))
 ```
 
 ## PDF viewer and live preview

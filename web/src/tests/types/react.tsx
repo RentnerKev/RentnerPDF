@@ -234,6 +234,20 @@ export const rendering: Promise<Uint8Array<ArrayBuffer>> = react.renderToPdf(
     { timeoutMs: 10_000, signal: AbortSignal.timeout(20_000) },
 )
 
+export async function answered(
+    request: Request,
+    engine: own.Engine,
+): Promise<Response> {
+    react.pdfResponse(await rendering, { download: true }) satisfies Response
+    // @ts-expect-error -- a request needs the document to render.
+    void react.pdfResponse(request)
+    return react.pdfResponse(request, <react.Document />, {
+        engine,
+        filename: 'invoice.pdf',
+        timeoutMs: 10_000,
+    })
+}
+
 export const wrongProps = (
     // @ts-expect-error -- the props are checked like in the own runtime.
     <react.Text className={1}>x</react.Text>

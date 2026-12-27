@@ -36,6 +36,7 @@ Add the configuration below to your project's `tsconfig.json`. Node.js uses it t
 import {
     Document,
     Footer,
+    numberFormat,
     Page,
     PageNumber,
     Table,
@@ -57,7 +58,7 @@ const columns = [
         width: '30mm',
         align: 'right',
         sum: true,
-        format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
+        format: numberFormat('de-DE', 'EUR'),
     },
 ] satisfies TableColumn<Item>[]
 
@@ -140,10 +141,12 @@ app.get('/invoice.pdf', async (_request, reply) => {
 })
 
 // Hono (with @hono/node-server on Node.js; on Bun, export the app)
-app.get('/invoice.pdf', async (c) => {
-    const pdf = await engine.render(<Invoice number="RE-2026-0042" />)
-    return c.body(pdf, 200, { 'content-type': 'application/pdf' })
-})
+app.get('/invoice.pdf', (c) =>
+    pdfResponse(c.req.raw, <Invoice number="RE-2026-0042" />, {
+        engine,
+        filename: 'RE-2026-0042.pdf',
+    }),
+)
 ```
 
 The [factories](../usage.md#factories) build the same documents from plain TypeScript.
@@ -155,19 +158,18 @@ Save this example as `src/server.tsx` and run `bun src/server.tsx`.
 <!-- snippet: web/src/tests/docs/recipes/node-and-bun/bun-server.tsx#server -->
 
 ```tsx
+import { pdfResponse } from '@rentnerkev/pdf'
 import { engine } from './pdf/engine.ts'
 import { Invoice } from './pdf/invoice.tsx'
 
 Bun.serve({
     port: 3000,
     routes: {
-        '/invoice.pdf': async () =>
-            new Response(
-                await engine.render(<Invoice number="RE-2026-0042" />),
-                {
-                    headers: { 'content-type': 'application/pdf' },
-                },
-            ),
+        '/invoice.pdf': (request) =>
+            pdfResponse(request, <Invoice number="RE-2026-0042" />, {
+                engine,
+                filename: 'RE-2026-0042.pdf',
+            }),
     },
 })
 ```

@@ -232,16 +232,40 @@ describe('usage snippets', () => {
             'usage/engine.tsx',
             'download',
         )
-        const body = new Uint8Array(await download().arrayBuffer())
+        const response = download()
+        expect(response.headers.get('content-disposition')).toBe(
+            'attachment; filename="letter.pdf"',
+        )
+        const body = new Uint8Array(await response.arrayBuffer())
         expect(body).toEqual(exported<PdfBytes>('usage/engine.tsx', 'pdf'))
     })
 
-    test('React route handler returns a PDF response', async () => {
-        const invoiceResponse = exported<(id: string) => Promise<Response>>(
-            'usage/react.tsx',
-            'invoiceResponse',
+    test('a request gets the PDF under its name', async () => {
+        const letterPdf = exported<(request: Request) => Promise<Response>>(
+            'usage/engine.tsx',
+            'letterPdf',
         )
-        const response = await invoiceResponse('2026-001')
+        const response = await letterPdf(new Request('http://localhost/'))
+        expect(Object.fromEntries(response.headers)).toEqual({
+            'cache-control': 'no-store',
+            'content-disposition':
+                'inline; filename="Letter to M_ller & S_hne.pdf"; ' +
+                "filename*=UTF-8''Letter%20to%20M%C3%BCller%20%26%20S%C3%B6hne.pdf",
+            'content-type': 'application/pdf',
+        })
+        expect(await response.bytes()).toEqual(
+            exported<PdfBytes>('usage/engine.tsx', 'pdf'),
+        )
+    })
+
+    test('React route handler returns a PDF response', async () => {
+        const answer = exported<
+            (request: Request, id: string) => Promise<Response>
+        >('usage/react.tsx', 'answer')
+        const response = await answer(
+            new Request('http://localhost/'),
+            '2026-001',
+        )
         expect(response.headers.get('content-type')).toBe('application/pdf')
         expect(isPdf(new Uint8Array(await response.arrayBuffer()))).toBe(true)
     })
@@ -636,13 +660,15 @@ describe('recipe snippets', () => {
             },
         }
         const context: Context = {
-            body: (data, status, headers) => {
-                bodies.push(data)
-                contentTypes.push(headers['content-type'] ?? '')
-                return new Response(null, { status })
-            },
+            req: { raw: new Request('http://localhost/invoice.pdf') },
         }
-        await Promise.all(handlers.map((handler) => handler(context, reply)))
+        const answers = await Promise.all(
+            handlers.map((handler) => handler(context, reply)),
+        )
+        // Hono's handler returns its answer instead of calling the reply.
+        const response = answers.at(-1) as Response
+        contentTypes.push(response.headers.get('content-type') ?? '')
+        bodies.push(await response.bytes())
         expect(contentTypes).toEqual(Array(3).fill('application/pdf'))
         const [first, ...others] = bodies
         if (first === undefined) throw new Error('no handler sent a body')

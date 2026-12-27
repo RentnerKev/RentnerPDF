@@ -101,7 +101,8 @@ export interface DocumentAttributes {
      * Creation date written to the PDF: a `Date` (stored in UTC) or an ISO
      * 8601 string such as `2026-12-01` or `2026-12-01T09:30:00+01:00`.
      * Without it the PDF has no date, so the same input always gives the
-     * same bytes. PDF/A requires it.
+     * same bytes. PDF/A requires it. With `eInvoice` it defaults to midnight
+     * UTC of the invoice's `issueDate`.
      */
     readonly creationDate?: Date | string
     /**
@@ -246,7 +247,11 @@ export type TableRole = 'table' | 'presentation' | 'none' | 'artifact'
 export type CellRole = 'th' | 'td'
 
 export interface PageAttributes extends BoxAttributes {
-    /** `A3`, `A4`, `A5`, `Letter`, `Legal` or `{ width, height }` in points. */
+    /**
+     * A named size from `A0` to `A6`, `B4`, `B5`, `Letter`, `Legal` or
+     * `Tabloid`, or `{ width: '100mm', height: '62mm' }` in `mm`, `cm`, `in`,
+     * `pt` or `px`; numbers are points. Defaults to `A4`.
+     */
     readonly size?: PageSize
     readonly orientation?: Orientation
     /**
@@ -430,9 +435,10 @@ export interface MarkerProps {
 
 export interface ImageAttributes extends BoxAttributes, NavigationAttributes {
     /**
-     * The image file as bytes: PNG, JPEG, GIF (first frame) or WebP. Read
-     * files or fetch URLs yourself; RentnerPDF never touches paths or the
-     * network.
+     * The image file as bytes or as a base64 `data:` URL, such as the one
+     * that Vite makes of `./photo.jpg?inline`: PNG, JPEG, GIF (first frame)
+     * or WebP. Read files or fetch URLs yourself; RentnerPDF never touches
+     * paths or the network.
      */
     readonly src: ImageSource
     /**
@@ -453,9 +459,10 @@ export interface ImageAttributes extends BoxAttributes, NavigationAttributes {
 
 export interface SvgAttributes extends BoxAttributes, NavigationAttributes {
     /**
-     * SVG markup as a string, or the bytes of an `.svg` file. RentnerPDF
-     * never loads files or URLs it references: raster images inside must be
-     * `data:` URLs, and text uses the engine's fonts.
+     * SVG markup as a string, the bytes of an `.svg` file, or a `data:` URL
+     * with either. RentnerPDF never loads files or URLs it references:
+     * raster images inside must be `data:` URLs, and text uses the engine's
+     * fonts.
      */
     readonly src: SvgSource
     /**

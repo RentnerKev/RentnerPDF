@@ -10,12 +10,14 @@ import {
     Document,
     type DocumentProps,
     type Engine,
+    formatAmount,
     Fragment,
     Image,
     Keep,
     type KeepProps,
     Link,
     Marker,
+    numberFormat,
     type NumberTableColumn,
     Page,
     PageBreak,
@@ -24,7 +26,9 @@ import {
     type PageVariantProps,
     type PdfElement,
     type PdfNode,
+    pdfResponse,
     renderToIr,
+    renderToStream,
     Svg,
     Row,
     type RowProps,
@@ -158,8 +162,11 @@ export const headerCell = <Cell header />
 // @ts-expect-error -- images need their bytes.
 export const imageWithoutSource = <Image alt="Logo" />
 
-// @ts-expect-error -- image sources are bytes, not paths or URLs.
-export const imageFromPath = <Image src="logo.png" />
+// What a bundler puts into the code is a `string` with a data URL.
+export const imageFromDataUrl = <Image src="data:image/png;base64," />
+
+// @ts-expect-error -- image sources are bytes or data URLs, not `URL`s.
+export const imageFromUrl = <Image src={new URL('data:')} />
 
 // @ts-expect-error -- an image has no children.
 export const imageWithChildren = <Image src={logo}>Caption</Image>
@@ -222,8 +229,42 @@ export const ir = renderToIr(<Customer id={1} />)
 export const heading: Component<{ children?: PdfNode }> = Heading
 export const asyncComponent: Component<{ id: number }> = Customer
 
+export const labelPage = <Page size={{ width: '100mm', height: '62mm' }} />
+export const namedPages = [<Page size="A6" />, <Page size="Tabloid" />]
+
 // @ts-expect-error -- unknown page size.
-export const wrongSize = <Page size="B5" />
+export const wrongSize = <Page size="A9" />
+
+// @ts-expect-error -- a page has two edges.
+export const oneEdge = <Page size={{ width: '100mm' }} />
+
+export async function answered(
+    request: Request,
+    engine: Engine,
+): Promise<Response> {
+    const file = { filename: 'invoice.pdf', download: true }
+    pdfResponse(await engine.render(invoice), file) satisfies Response
+    pdfResponse(renderToStream(invoice), {
+        headers: { 'cache-control': 'no-store' },
+    }) satisfies Response
+    // @ts-expect-error -- a finished PDF takes no engine.
+    void pdfResponse(await engine.render(invoice), { engine })
+    // @ts-expect-error -- the bytes, not their promise.
+    void pdfResponse(engine.render(invoice))
+    // @ts-expect-error -- a request needs the document to render.
+    void pdfResponse(request)
+    return pdfResponse(request, invoice, {
+        ...file,
+        engine,
+        timeoutMs: 10_000,
+    })
+}
+
+const euros = numberFormat('de-DE', 'EUR')
+export const amountTable = (
+    <Table columns={[{ width: '30mm', format: euros }]} />
+)
+export const amountText: string = formatAmount(1999, euros)
 
 // @ts-expect-error -- `orientation` is portrait or landscape.
 export const wrongOrientation = <Page orientation="sideways" />

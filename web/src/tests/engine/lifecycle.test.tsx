@@ -82,7 +82,7 @@ describe.each(backends)('registerFont on %s', (backend) => {
         )
         expect(invalid).toBeInstanceOf(RentnerPdfError)
         expect(invalid).toMatchObject({ code: 'UNSUPPORTED_FONT' })
-        expect(await settle(engine.registerFont('font.ttf' as never))).toEqual(
+        expect(await settle(engine.registerFont('font.ttf'))).toEqual(
             expect.any(TypeError),
         )
         await engine.close()

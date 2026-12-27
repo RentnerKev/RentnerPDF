@@ -1,10 +1,11 @@
 import type { DocumentAttributes } from '../components/Types/props.types.ts'
 import { validatedInvoiceToCii } from './cii.ts'
 import { checkGeneratedXml } from './generated-xml-validation.ts'
+import { invoiceError } from './issues.ts'
 import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'
 import type { Invoice, InvoiceProfile } from './Types/invoice.types.ts'
 import type { PreparedInvoiceDocument } from './Types/presentation.types.ts'
-import { invoiceError, isInvoiceProfile } from './validation.ts'
+import { isInvoiceProfile } from './validation.ts'
 
 const facturXName = 'factur-x.xml'
 const xRechnungName = 'xrechnung.xml'
@@ -24,7 +25,8 @@ function localeOf(lang: string | undefined): string {
 /**
  * Resolves automatic electronic invoice metadata and its child context
  * together, after the basic rules of the invoice and the full validation
- * of its XML (see `checkGeneratedXml`).
+ * of its XML (see `checkGeneratedXml`). PDF/A needs a creation date, which is
+ * the issue date of the invoice unless the document has its own.
  */
 export function invoiceDocumentAttributes(
     invoice: Invoice,
@@ -85,6 +87,8 @@ export function invoiceDocumentAttributes(
     return {
         attributes: {
             ...attributes,
+            creationDate:
+                attributes.creationDate ?? `${invoice.issueDate}T00:00:00Z`,
             standard: selected ?? 'pdf-a-3b',
             facturX: { conformanceLevel: profile, documentFileName: name },
             attachments: [

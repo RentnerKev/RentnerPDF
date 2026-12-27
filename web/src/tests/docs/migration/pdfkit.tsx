@@ -59,6 +59,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import {
     createEngine,
     Image,
+    numberFormat,
     PageNumber,
     Table,
     TotalPages,
@@ -81,7 +82,7 @@ const columns = [
         header: 'Amount',
         width: 120,
         align: 'right',
-        format: { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' },
+        format: numberFormat('de-DE', 'EUR'),
     },
 ] satisfies TableColumn<Booking>[]
 

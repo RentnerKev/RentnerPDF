@@ -102,7 +102,9 @@ export type {
     Invoice,
     InvoiceAddress,
     InvoiceAllowance,
+    InvoiceAllowanceInput,
     InvoiceContact,
+    InvoiceDecimalInput,
     InvoiceElectronicAddress,
     InvoiceInput,
     InvoiceIssue,
@@ -113,6 +115,7 @@ export type {
     InvoiceProfile,
     InvoiceTax,
     InvoiceTaxCategory,
+    InvoiceTaxInput,
     InvoiceTaxSubtotal,
     InvoiceType,
     InvoiceValidationLoadOptions,
@@ -120,6 +123,7 @@ export type {
     InvoiceXmlFormat,
     InvoiceXmlOptions,
 } from './invoice/Types/invoice.types.ts'
+export type { InvoiceUnitCode } from './invoice/Types/unit-code.types.ts'
 export type {
     EInvoiceOptions,
     InvoiceAmountProps,
@@ -189,8 +193,16 @@ export {
     getInvoiceFile,
     mergePdfs,
     render,
+    renderDetailed,
     renderPreview,
+    renderToStream,
 } from './engine/render.ts'
+export { pdfResponse } from './engine/pdf-response.ts'
+export type {
+    PdfRequestOptions,
+    PdfResponseBody,
+    PdfResponseOptions,
+} from './engine/Types/pdf-response.types.ts'
 export type {
     BackendChoice,
     BackendName,
@@ -262,6 +274,7 @@ export {
     totalPages,
     view,
 } from './ir/factories.ts'
+export { formatAmount, numberFormat } from './ir/number-format.ts'
 /** IR types generated from the Rust engine (`ir.Document`, `ir.Node`, …). */
 export type * as ir from './ir/ir.generated.ts'
 // The IR types that component props use, so props can be typed without

@@ -20,15 +20,12 @@ export function requestedBackend(value: unknown): Backend {
     return value === 'wasm' ? 'wasm' : 'native'
 }
 
-/** Response headers for a rendered PDF; the consumer check reads them. */
+/** What the consumer check reads about a rendered PDF, as headers. */
 export function pdfHeaders(
     engine: Engine,
     result: { pageCount: number; warnings: readonly unknown[] },
-    filename: string,
 ): Record<string, string> {
     return {
-        'content-type': 'application/pdf',
-        'content-disposition': `inline; filename="${filename}"`,
         'x-pdf-backend': engine.backend,
         'x-pdf-pages': String(result.pageCount),
         'x-pdf-warnings': String(

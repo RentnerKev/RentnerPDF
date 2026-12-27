@@ -267,7 +267,7 @@ fn v1_rejects_null_on_optional_fields_and_accepts_it_for_page_overrides() {
             "pages[0].header",
         ),
         (r#"{"v":1,"pages":[{"header":null}]}"#, "pages[0]"),
-        (r#"{"v":1,"pages":[{"size":"Bogus"}]}"#, "pages[0]"),
+        (r#"{"v":1,"pages":[{"size":"Bogus"}]}"#, "pages[0].size"),
     ] {
         assert_eq!(render_error(json).path(), Some(path));
     }
@@ -433,6 +433,77 @@ fn malformed_json_has_no_path() {
 fn custom_page_sizes_must_be_valid_pdf_boxes() {
     let error = render_error(r#"{"v":1,"pages":[{},{"size":{"width":2,"height":100}}]}"#);
     assert_error(&error, ErrorCode::InvalidDocument, "pages[1].size");
+    let error = render_error(r#"{"v":1,"pages":[{},{"size":{"width":"1mm","height":"100mm"}}]}"#);
+    assert_error(&error, ErrorCode::InvalidDocument, "pages[1].size");
+}
+
+#[test]
+fn page_sizes_have_names_points_and_units() {
+    let media_box = |size: &str| {
+        let pdf = engine()
+            .render(format!(r#"{{"v":1,"pages":[{{"size":{size}}}]}}"#).as_bytes())
+            .expect(size);
+        let text = String::from_utf8_lossy(&pdf).into_owned();
+        let start = text.find("/MediaBox").expect("a media box");
+        let end = start + text[start..].find(']').expect("the end of the media box");
+        text[start..end]
+            .split([' ', '['])
+            .filter_map(|part| part.parse::<f32>().ok())
+            .collect::<Vec<_>>()
+    };
+    let assert_size = |size: &str, (width, height): (f32, f32)| {
+        let found = media_box(size);
+        assert_eq!(found.len(), 4, "{size}: {found:?}");
+        assert!(
+            (found[2] - width).abs() < 0.01 && (found[3] - height).abs() < 0.01,
+            "{size}: {found:?}"
+        );
+    };
+    let mm = |value: f32| value * 72.0 / 25.4;
+    for (name, width, height) in [
+        ("A0", 841.0, 1189.0),
+        ("A1", 594.0, 841.0),
+        ("A2", 420.0, 594.0),
+        ("A3", 297.0, 420.0),
+        ("A4", 210.0, 297.0),
+        ("A5", 148.0, 210.0),
+        ("A6", 105.0, 148.0),
+        ("B4", 250.0, 353.0),
+        ("B5", 176.0, 250.0),
+        ("Letter", 215.9, 279.4),
+        ("Legal", 215.9, 355.6),
+        ("Tabloid", 279.4, 431.8),
+    ] {
+        assert_size(&format!("\"{name}\""), (mm(width), mm(height)));
+    }
+    for (size, points) in [
+        (
+            r#"{"width":"100mm","height":"62mm"}"#,
+            (mm(100.0), mm(62.0)),
+        ),
+        (r#"{"width":"10cm","height":200}"#, (mm(100.0), 200.0)),
+        (r#"{"width":"4in","height":"6IN"}"#, (288.0, 432.0)),
+        (r#"{"width":"96px","height":" 80.5pt "}"#, (72.0, 80.5)),
+    ] {
+        assert_size(size, points);
+    }
+    for (edge, message) in [
+        ("\"10%\"", "\"10%\" is no page edge"),
+        ("\"5rem\"", "\"5rem\" is no page edge"),
+        ("\"100\"", "such as \"100mm\""),
+        ("\"100 millimeters\"", "is no page edge"),
+        ("\"\"", "is no page edge"),
+        ("true", "expected"),
+    ] {
+        let error = render_error(&format!(
+            r#"{{"v":1,"pages":[{{"size":{{"width":{edge},"height":100}}}}]}}"#
+        ));
+        assert_error(&error, ErrorCode::InvalidDocument, "pages[0].size.width");
+        assert!(error.message().contains(message), "{error}");
+    }
+    let error = render_error(r#"{"v":1,"pages":[{"size":"a4"}]}"#);
+    assert_eq!(error.code(), ErrorCode::InvalidDocument);
+    assert!(error.message().contains("`Tabloid`"), "{error}");
 }
 
 #[test]

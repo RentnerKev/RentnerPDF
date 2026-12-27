@@ -13,7 +13,7 @@ export const sampleInvoice: InvoiceData = {
         city: '12345 Sample City',
         country: 'Germany',
         bankLine:
-            'Sample Bank · IBAN DE00 0000 0000 0000 0000 00 · BIC SAMPDEXXXXX',
+            'Sample Bank · IBAN DE36 0000 0000 0000 0000 00 · BIC SAMPDEXXXXX',
     },
     customer: {
         name: 'Customer Company AG',

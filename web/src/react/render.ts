@@ -4,7 +4,12 @@
 // including errors that plain server rendering would hide behind a Suspense
 // fallback, so no PDF with a "Loading…" text ever ships.
 import { createElement, type ErrorInfo, type ReactNode } from 'react'
-import { deadline, raceAbort, throwIfAborted } from '../engine/abort.ts'
+import {
+    checkTimeout,
+    deadline,
+    raceAbort,
+    throwIfAborted,
+} from '../engine/abort.ts'
 import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import {
     defineComponentStack,
@@ -64,17 +69,6 @@ function toError(error: unknown, stack?: string): unknown {
         converted,
         stack ?? (typeof existing === 'string' ? existing : undefined),
     )
-}
-
-function checkTimeout(timeoutMs: number | undefined): void {
-    if (
-        timeoutMs !== undefined &&
-        !(Number.isFinite(timeoutMs) && timeoutMs >= 0)
-    ) {
-        throw new RangeError(
-            `timeoutMs must be a non-negative number of milliseconds; got ${timeoutMs}`,
-        )
-    }
 }
 
 /**

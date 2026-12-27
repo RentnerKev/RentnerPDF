@@ -1,5 +1,5 @@
-import { RentnerPdfError } from '../engine/errors.ts'
 import { invoiceDocument } from './document-symbol.ts'
+import { inputRule, invoiceErrors } from './issues.ts'
 import { invoiceProfileCache } from './profile-cache.ts'
 import type {
     Invoice,
@@ -9,32 +9,18 @@ import type {
     InvoiceValidationOptions,
 } from './Types/invoice.types.ts'
 
-export function invoiceError(
-    rule: string,
-    path: string,
-    message: string,
-): RentnerPdfError {
-    return new RentnerPdfError('INVOICE_INVALID', message, path, {
-        details: { rule },
-    })
-}
-
-/** A broken rule of the basic set that `validateInvoice()` reports. */
-function basicRuleError({
-    rule,
-    path,
-    message,
-}: InvoiceIssue): RentnerPdfError {
-    return rule === 'INVOICE_INPUT'
-        ? invoiceError(rule, path, message)
-        : new RentnerPdfError('INVOICE_INVALID', message, path, {
-              details: { rule, validation: 'basic' },
-          })
-}
-
 /** Whether `profile` is one of the supported e-invoice profiles. */
 export function isInvoiceProfile(profile: unknown): profile is InvoiceProfile {
     return profile === 'EN 16931' || profile === 'XRECHNUNG'
+}
+
+/** The input that sets the VAT of the line or allowance at `path`. */
+export function taxPath(
+    tax: InvoiceTax,
+    invoiceDefault: InvoiceTax | undefined,
+    path: string,
+): string {
+    return tax === invoiceDefault ? 'tax' : `${path}.tax`
 }
 
 type Report = (rule: string, path: string, message: string) => void
@@ -161,7 +147,7 @@ function validationIssues(
     if (!isInvoiceProfile(profile)) {
         return [
             {
-                rule: 'INVOICE_INPUT',
+                rule: inputRule,
                 path: 'profile',
                 message: 'Expected the EN 16931 or XRECHNUNG profile',
             },
@@ -178,7 +164,7 @@ function validationIssues(
     ) {
         return [
             {
-                rule: 'INVOICE_INPUT',
+                rule: inputRule,
                 path: 'invoice',
                 message: 'Expected an invoice from createInvoice()',
             },
@@ -221,7 +207,8 @@ function collectIssues(
         )
     }
     for (const [index, { tax }] of invoice.lines.entries()) {
-        validateTax(invoice, tax, `lines[${index}].tax`, 'line', report)
+        const path = taxPath(tax, invoice.tax, `lines[${index}]`)
+        validateTax(invoice, tax, path, 'line', report)
     }
     for (const [index, allowance] of invoice.allowances.entries()) {
         const path = `allowances[${index}]`
@@ -235,7 +222,13 @@ function collectIssues(
                 'Specify a reason or reason code for the allowance',
             )
         }
-        validateTax(invoice, allowance.tax, `${path}.tax`, 'allowance', report)
+        validateTax(
+            invoice,
+            allowance.tax,
+            taxPath(allowance.tax, invoice.tax, path),
+            'allowance',
+            report,
+        )
     }
     for (const [index, { tax }] of invoice.taxBreakdown.entries()) {
         validateBreakdown(tax, `taxBreakdown[${index}].tax`, report)
@@ -265,10 +258,16 @@ export function validateInvoice(
     )
 }
 
+/** Throws one error that names every basic rule the invoice breaks. */
 export function assertValidInvoice(
     invoice: Invoice,
     profile: InvoiceProfile,
 ): void {
-    const [issue] = validationIssues(invoice, profile)
-    if (issue !== undefined) throw basicRuleError(issue)
+    const issues = validationIssues(invoice, profile)
+    const [first] = issues
+    if (first === undefined) return
+    throw invoiceErrors(
+        issues,
+        first.rule === inputRule ? undefined : { validation: 'basic' },
+    )
 }

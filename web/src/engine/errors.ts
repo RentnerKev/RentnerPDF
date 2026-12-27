@@ -78,7 +78,8 @@ export class RentnerPdfError extends Error {
         options?: RentnerPdfErrorOptions,
     ) {
         const at = location(path, options?.source)
-        super(at === undefined ? message : `${message} (at ${at})`, options)
+        const text = at === undefined ? message : `${message} (at ${at})`
+        super(options?.more ? `${text}\n${options.more}` : text, options)
         if (options?.source !== undefined) {
             Object.defineProperty(this, 'source', {
                 value: options.source,

@@ -4,7 +4,8 @@ import { invoicePdfResponse } from '../../../server/invoice-pdf.ts'
 export const Route = createFileRoute('/api/invoices/$number')({
     server: {
         handlers: {
-            GET: ({ params }) => invoicePdfResponse(params.number),
+            GET: ({ request, params }) =>
+                invoicePdfResponse(request, params.number),
         },
     },
 })

@@ -2,7 +2,9 @@
 // EN 16931 that the validation of electronic invoices checks (BR-CL), from
 // the genericode files of the European Commission. The ZIP of the files is
 // pinned with its SHA-256 checksum and downloaded into the tools directory
-// of the standards checks unless it is there. Run with `--check` to compare.
+// of the standards checks unless it is there. The unit codes also go to
+// web/src/invoice/unit-codes.generated.ts, for `createInvoice()`. Run with
+// `--check` to compare.
 //
 //     bun --no-env-file scripts/generate-invoice-code-lists.ts [--check] [--tools <dir>]
 import { spawnSync } from 'node:child_process'
@@ -14,6 +16,7 @@ import {
     installTool,
     type Tool,
 } from './standards/tools.ts'
+import { unitCodesModule } from './standards/unit-codes.ts'
 import { writeOrCheck } from './unicode-data-generator.ts'
 
 const source =
@@ -487,6 +490,8 @@ function vatexCode(code: string) {
     return code.slice('VATEX-'.length)
 }
 
+const unitCodes = codesOf('Unit')
+
 const tables = [
     table(
         'DOCUMENT_TYPES',
@@ -535,7 +540,7 @@ const tables = [
     table(
         'UNITS',
         'UN/ECE Recommendations 20 and 21, units of measure',
-        codesOf('Unit'),
+        unitCodes,
     ),
     table('EAS', 'Electronic address schemes', codesOf('EAS')),
     joined(
@@ -594,6 +599,12 @@ writeOrCheck(
     formatted.stdout.replace(/\r\n/g, '\n'),
     values.check,
     'core/src/invoice/validate/codes/lists.rs is out of date: run bun scripts/generate-invoice-code-lists.ts',
+)
+writeOrCheck(
+    new URL('../web/src/invoice/unit-codes.generated.ts', import.meta.url),
+    unitCodesModule(unitCodes, current),
+    values.check,
+    'web/src/invoice/unit-codes.generated.ts is out of date: run bun scripts/generate-invoice-code-lists.ts',
 )
 console.log(
     `Code lists ${current.version} and ${xrechnung.version}: ${tableBytes} bytes of tables`,

@@ -1,9 +1,10 @@
 // A DIN 5008 invoice letter with the React components: logo, address
 // field, a data table with running totals and a totals row, and
 // "Seite x von y" in the footer of every page.
-import type { TableColumn } from '@rentnerkev/pdf'
+import { formatAmount, numberFormat, type TableColumn } from '@rentnerkev/pdf'
 import {
     Document,
+    Image,
     Page,
     PageNumber,
     Svg,
@@ -16,8 +17,9 @@ import { createContext, use, useContext } from 'react'
 import { cn } from '../lib/cn.ts'
 import type { Invoice, InvoiceItem } from './invoice-data.ts'
 import logo from './logo.svg?raw'
+import photo from './photo.jpg?inline'
 
-const euro = { minorUnits: 2, decimal: ',', group: '.', suffix: ' €' }
+const euro = numberFormat('de-DE', 'EUR')
 
 const columns = [
     { key: 'position', header: 'Pos.', width: '12mm' },
@@ -43,10 +45,6 @@ const columns = [
 const Sender = createContext(
     'Beispiel GmbH · Musterstraße 1 · 12345 Musterstadt',
 )
-
-function formatCents(cents: number): string {
-    return `${(cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 })} €`
-}
 
 function Footer() {
     return (
@@ -76,7 +74,7 @@ function Total({
             )}
         >
             <Text>{label}</Text>
-            <Text>{formatCents(cents)}</Text>
+            <Text>{formatAmount(cents, euro)}</Text>
         </View>
     )
 }
@@ -116,6 +114,11 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
                     rowClassName="odd:bg-brand-muted"
                     runningTotals="Übertrag"
                     totals="Nettobetrag"
+                />
+                <Image
+                    src={photo}
+                    alt="Farbmuster"
+                    className="absolute top-[45mm] right-[20mm] w-[35mm]"
                 />
                 <View className="mt-3 ml-auto flex w-[70mm] flex-col gap-1 text-[9pt] break-inside-avoid">
                     <Total label="Umsatzsteuer 19 %" cents={vat} />

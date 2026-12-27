@@ -118,13 +118,27 @@ for await (const result of engine.renderMany(
 // #endregion many
 
 // #region stream
+import { pdfResponse } from '@rentnerkev/pdf'
+
 // The PDF as a stream of chunks, for example as a response body.
 export function download(): Response {
-    return new Response(engine.renderToStream(letter), {
-        headers: { 'content-type': 'application/pdf' },
+    return pdfResponse(engine.renderToStream(letter), {
+        filename: 'letter.pdf',
+        download: true,
     })
 }
 // #endregion stream
+
+// #region response
+// In a route handler of TanStack Start, Next.js, Hono, Bun or a Worker:
+export function letterPdf(request: Request): Promise<Response> {
+    return pdfResponse(request, letter, {
+        engine,
+        filename: 'Letter to Müller & Söhne.pdf',
+        headers: { 'cache-control': 'no-store' },
+    })
+}
+// #endregion response
 
 // #region lifecycle
 // Fonts can come later, for example a font uploaded by a tenant: renders

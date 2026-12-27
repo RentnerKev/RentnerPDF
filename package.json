@@ -12,7 +12,8 @@
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
     "sideEffects": [
-        "./dist/tailwind.css"
+        "./dist/tailwind.css",
+        "./dist/workerd.js"
     ],
     "files": [
         "dist",
