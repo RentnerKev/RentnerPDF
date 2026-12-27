@@ -13,6 +13,7 @@
 
 - `pdfResponse(request, <Invoice />, { filename })` answers a route in one call: it renders the document, sets the headers for any file name and stops the render when the client leaves. `pdfResponse(pdf, { filename })` does the same for a finished PDF or a stream, and `download: true` saves the PDF as a file. It comes from `@rentnerkev/pdf` and `@rentnerkev/pdf/react` ([guide](docs/usage.md#pdf-responses)). [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
 - `renderDetailed()` and `renderToStream()` exist next to `render()` in `@rentnerkev/pdf` and use its default engine. [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
+- A Cloudflare Worker that imports only `readXmlInvoice()` or `validateXmlInvoice()` keeps the bundled WebAssembly module of the reader. The bundler dropped it before, and the call failed with an invalid URL. [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
 
 ### E-invoices
 

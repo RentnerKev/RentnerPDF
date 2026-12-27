@@ -604,7 +604,7 @@ export function letterPdf(request: Request): Promise<Response> {
 
 - **With a request**, it renders the document, and stops the render when the client leaves. Nobody reads that answer, so it is an empty one with the status 499 and no error for your log. A render that fails, or takes longer than `timeoutMs`, rejects before anything is sent, so the framework answers with its error page. Without `engine`, it uses the engine of `render()`; Cloudflare Workers need their own.
 - **With a finished PDF**, `pdfResponse(pdf, { filename })` takes its bytes or a stream.
-- `filename` is any text: umlauts and emoji arrive, and characters that no file name can have, such as `/`, `"` and line breaks, become `_`. The browser shows the PDF; `download: true` saves it as a file instead. Your own `headers` win over the ones that `pdfResponse()` sets, `content-type` and `content-disposition`.
+- `filename` is any text: umlauts and emoji arrive, and characters that no file name can have, such as `/`, `"` and line breaks, become `_`. A very long name is shortened before its extension. The browser shows the PDF; `download: true` saves it as a file instead. Your own `headers` win over the ones that `pdfResponse()` sets, `content-type` and `content-disposition`.
 
 ### Fonts later, and closing
 

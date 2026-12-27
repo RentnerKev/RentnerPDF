@@ -108,6 +108,18 @@ describe('a finished PDF', () => {
         )
     })
 
+    test('shortens a long name before its extension', () => {
+        const header = disposition({ filename: `${'日'.repeat(2_000)}.pdf` })
+        // 196 bytes are left beside `.pdf`: 65 characters of three bytes.
+        expect(decodeURIComponent(header!.split("''")[1]!)).toBe(
+            `${'日'.repeat(65)}.pdf`,
+        )
+        const longest = `${'a'.repeat(196)}.pdf`
+        expect(disposition({ filename: longest })).toBe(
+            `inline; filename="${longest}"`,
+        )
+    })
+
     test('ignores an empty name', () => {
         expect(disposition({ filename: '' })).toBe('inline')
         expect(disposition({ filename: '  ', download: true })).toBe(

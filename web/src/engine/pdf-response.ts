@@ -2,7 +2,7 @@
 // TanStack Start, Next.js, Hono, Bun and Workers return.
 import { checkTimeout, deadline } from './abort.ts'
 import { arrayBufferBytes } from './array-buffer-bytes.ts'
-import { safeFileName } from './file-name.ts'
+import { safeFileName, shortFileName } from './file-name.ts'
 import { getDefaultEngine } from './render.ts'
 import type { RenderInput } from './Types/engine.types.ts'
 import type {
@@ -32,7 +32,7 @@ function contentDisposition({
     download = false,
 }: PdfResponseOptions): string {
     const type = download ? 'attachment' : 'inline'
-    const name = safeFileName(filename)
+    const name = shortFileName(safeFileName(filename))
     if (name === '') return type
     // A header holds ASCII only. `filename*` has the whole name, `filename`
     // is for clients that do not know it.

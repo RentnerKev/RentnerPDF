@@ -19,6 +19,9 @@ function join(parts: readonly Intl.NumberFormatPart[]): string {
     return parts.map(({ value }) => value).join('')
 }
 
+/** The most decimal places that the engine writes. */
+const maxMinorUnits = 18
+
 /** Long enough to show how a locale groups the digits of large amounts. */
 const sample = 123_456_789_012
 
@@ -29,10 +32,10 @@ const sample = 123_456_789_012
  *
  * Values are in the currency's minor unit (ISO 4217): cents for euros, yen
  * for yen. The rest comes from the runtime's `Intl`. Negative amounts start
- * with the minus sign. Throws a `RangeError` for a locale or a currency that
- * `Intl` does not know, and for one whose amounts a `NumberFormat` cannot
- * express: other digits than 0 to 9, or groups of other than three digits as
- * in India.
+ * with the minus sign. Throws a `RangeError` for a locale that `Intl` does
+ * not know, for a `currency` that is not three letters, and for amounts that
+ * a `NumberFormat` cannot express: other digits than 0 to 9, or groups of
+ * other than three digits as in India.
  */
 export function numberFormat(locale: string, currency: string): NumberFormat {
     const digits =
@@ -92,6 +95,15 @@ export function formatAmount(amount: number, format: NumberFormat): string {
         prefix = '',
         suffix = '',
     } = format
+    if (
+        !Number.isInteger(minorUnits) ||
+        minorUnits < 0 ||
+        minorUnits > maxMinorUnits
+    ) {
+        throw new RangeError(
+            `minorUnits must be an integer from 0 to ${maxMinorUnits}; got ${minorUnits}`,
+        )
+    }
     const digits = String(Math.abs(amount)).padStart(minorUnits + 1, '0')
     const end = digits.length - minorUnits
     const integer = digits

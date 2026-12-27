@@ -6,6 +6,9 @@ import { expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
+const noDefaultEngine =
+    'In Cloudflare Workers, there is no default engine: a Worker cannot read the bundled fonts. Create one with createEngine({ fonts, defaultFont: false }) and call its methods, or pass it as the option engine'
+
 test('the workerd entry renders on the bundled module', () => {
     const run = spawnSync(
         process.execPath,
@@ -25,10 +28,45 @@ test('the workerd entry renders on the bundled module', () => {
         exported: true,
         merged: true,
         // Every root function that renders says the same without an engine.
-        withoutEngine: [
-            'TypeError: In Cloudflare Workers, there is no default engine: a Worker cannot read the bundled fonts. Create one with createEngine({ fonts, defaultFont: false }) and call its methods, or pass it as the option engine',
-        ],
+        withoutEngine: [`TypeError: ${noDefaultEngine}`],
         answered: true,
         invoiceView: true,
     })
 })
+
+// These come from the root API. A bundler that finds no use of the entry's
+// own functions drops the entry with its setup, unless `sideEffects` of the
+// package names it.
+test.each(['render', 'pdfResponse', 'readXmlInvoice'])(
+    'a bundled Worker that only uses %s() keeps the setup of the entry',
+    async (symbol) => {
+        const entry = fileURLToPath(
+            new URL('../../../dist/workerd.js', import.meta.url),
+        )
+        const build = await Bun.build({
+            entrypoints: ['worker.ts'],
+            external: ['*?module'],
+            plugins: [
+                {
+                    name: 'worker',
+                    setup(builder) {
+                        builder.onResolve(
+                            { filter: /^worker\.ts$/ },
+                            ({ path }) => ({ path, namespace: 'worker' }),
+                        )
+                        builder.onLoad(
+                            { filter: /.*/, namespace: 'worker' },
+                            () => ({
+                                contents: `export { ${symbol} } from ${JSON.stringify(entry)}`,
+                                loader: 'ts',
+                            }),
+                        )
+                    },
+                },
+            ],
+        })
+        const code = await build.outputs[0]?.text()
+        expect(code).toContain(noDefaultEngine)
+        expect(code).toMatch(/^useBundledInvoiceWasm\(/m)
+    },
+)

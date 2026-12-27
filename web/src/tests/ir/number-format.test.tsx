@@ -205,6 +205,17 @@ describe('formatAmount', () => {
         }
     })
 
+    test('refuses decimal places that a table refuses', () => {
+        for (const minorUnits of [2.5, -1, 19, Number.NaN]) {
+            expect(() => formatAmount(1, { minorUnits })).toThrow(
+                `minorUnits must be an integer from 0 to 18; got ${minorUnits}`,
+            )
+        }
+        expect(formatAmount(-1, { minorUnits: 18 })).toBe(
+            '-0.000000000000000001',
+        )
+    })
+
     test('comes with the React entry too', () => {
         expect(react.formatAmount).toBe(formatAmount)
         expect(react.numberFormat).toBe(numberFormat)

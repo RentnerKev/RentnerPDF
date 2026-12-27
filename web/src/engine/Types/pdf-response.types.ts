@@ -9,7 +9,8 @@ export interface PdfResponseOptions {
     /**
      * The name the browser shows and saves the PDF under, such as
      * `Invoice RE-1001.pdf`. Any text works: characters that a file name
-     * cannot have, such as `/`, `"` and line breaks, become `_`.
+     * cannot have, such as `/`, `"` and line breaks, become `_`, and a very
+     * long name is shortened before its extension.
      */
     readonly filename?: string
     /**
