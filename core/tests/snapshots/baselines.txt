@@ -1,0 +1,127 @@
+baselines: 2 pages
+
+page 1: 420.00 x 440.00
+  text 28.35 39.92 w=49.44 noto sans 700 normal 10.50pt #000000 "Baselines"
+  text 28.35 64.45 w=82.83 noto sans 700 normal 8.00pt #000000 "Texts of several sizes"
+  rect 28.35 71.85 117.10x0.75 #d1d5dc
+  rect 28.35 113.10 117.10x0.75 #d1d5dc
+  rect 28.35 71.85 0.75x42.00 #d1d5dc
+  rect 144.70 71.85 0.75x42.00 #d1d5dc
+  text 29.10 94.83 w=18.22 noto sans 400 normal 8.00pt #000000 "from"
+  text 50.31 94.83 w=38.61 noto sans 700 normal 22.50pt #000000 "480"
+  text 91.92 94.83 w=33.85 noto sans 400 normal 9.00pt #000000 "EUR per"
+  text 91.92 106.83 w=28.23 noto sans 400 normal 9.00pt #000000 "month"
+  rect 151.45 71.85 117.10x0.75 #d1d5dc
+  rect 151.45 113.10 117.10x0.75 #d1d5dc
+  rect 151.45 71.85 0.75x42.00 #d1d5dc
+  rect 267.80 71.85 0.75x42.00 #d1d5dc
+  text 152.20 94.83 w=18.22 noto sans 400 normal 8.00pt #000000 "from"
+  text 173.41 94.83 w=38.61 noto sans 700 normal 22.50pt #000000 "480"
+  text 215.02 94.83 w=33.85 noto sans 400 normal 9.00pt #000000 "EUR per"
+  text 215.02 106.83 w=28.23 noto sans 400 normal 9.00pt #000000 "month"
+  rect 274.55 71.85 117.10x0.75 #d1d5dc
+  rect 274.55 113.10 117.10x0.75 #d1d5dc
+  rect 274.55 71.85 0.75x42.00 #d1d5dc
+  rect 390.90 71.85 0.75x42.00 #d1d5dc
+  text 372.69 94.83 w=18.22 noto sans 400 normal 8.00pt #000000 "from"
+  text 331.08 94.83 w=38.61 noto sans 700 normal 22.50pt #000000 "480"
+  text 275.30 94.83 w=33.85 noto sans 400 normal 9.00pt #000000 "EUR per"
+  text 275.30 106.83 w=28.23 noto sans 400 normal 9.00pt #000000 "month"
+  rect 28.35 146.85 363.31x0.75 #d1d5dc
+  text 28.35 139.17 w=25.96 noto sans 400 normal 8.00pt #000000 "Orders"
+  text 353.31 139.17 w=38.34 noto sans 400 normal 15.00pt #000000 "1,284"
+  rect 28.35 167.15 363.31x0.75 #d1d5dc
+  text 28.35 161.25 w=103.27 noto sans 400 normal 8.00pt #000000 "Open since the last delivery"
+  text 377.93 161.25 w=13.73 noto sans 400 normal 12.00pt #000000 "97"
+  text 28.35 189.88 w=18.17 noto sans 400 normal 8.00pt #000000 "Total"
+  text 309.39 189.88 w=82.26 noto sans 700 normal 18.00pt #000000 "12,480.00"
+  rect 28.35 203.90 363.31x58.55 #f3f4f6
+  text 28.35 220.22 w=27.17 noto sans 700 normal 8.00pt #000000 "Orders"
+  text 144.75 220.22 w=156.37 noto sans 400 normal 8.00pt #000000 "A note that takes more than one line here"
+  text 353.31 220.22 w=38.34 noto sans 400 normal 15.00pt #000000 "1,284"
+  text 28.35 235.55 w=110.40 noto sans 700 normal 8.00pt #000000 "Open since the last delivery"
+  text 144.75 235.55 w=156.37 noto sans 400 normal 8.00pt #000000 "A note that takes more than one line here"
+  text 377.93 235.55 w=13.73 noto sans 400 normal 12.00pt #000000 "97"
+  text 28.35 257.43 w=19.70 noto sans 700 normal 8.00pt #000000 "Total"
+  text 144.75 257.43 w=156.37 noto sans 400 normal 8.00pt #000000 "A note that takes more than one line here"
+  text 309.39 257.43 w=82.26 noto sans 700 normal 18.00pt #000000 "12,480.00"
+  text 28.35 283.55 w=100.36 noto sans 700 normal 8.00pt #000000 "Boxes with their first line"
+  rect 28.35 290.95 363.31x0.75 #d1d5dc
+  rect 28.35 334.09 363.31x0.75 #d1d5dc
+  rect 28.35 290.95 0.75x43.89 #d1d5dc
+  rect 390.90 290.95 0.75x43.89 #d1d5dc
+  text 29.10 316.19 w=29.90 noto sans 400 normal 15.00pt #000000 "Row"
+  rect 64.99 301.09 46.10x1.50 #0084d1
+  rect 64.99 323.59 46.10x1.50 #0084d1
+  rect 64.99 301.09 1.50x24.00 #0084d1
+  rect 109.59 301.09 1.50x24.00 #0084d1
+  text 72.49 316.19 w=31.10 noto sans 400 normal 8.00pt #000000 "Padding"
+  rect 117.09 298.09 50.98x36.00 #b8e6fe
+  rect 120.09 301.09 44.98x6.00 #0084d1
+  text 120.09 316.19 w=44.98 noto sans 400 normal 8.00pt #000000 "Below a line"
+  text 120.09 328.19 w=36.41 noto sans 400 normal 8.00pt #000000 "and more"
+  rect 174.06 291.70 56.39x42.00 #b8e6fe
+  text 174.06 316.19 w=56.38 noto sans 400 normal 9.00pt #000000 "In the middle"
+  image 236.45 301.19 15.00x15.00 asset=0
+  rect 257.45 304.19 60.00x27.00 #b8e6fe
+  text 260.45 313.30 w=19.79 noto sans 400 normal 8.00pt #000000 "Table"
+  text 260.45 326.80 w=27.45 noto sans 400 normal 8.00pt #000000 "Second"
+  text 323.45 301.19 w=15.35 noto sans 400 normal 9.00pt #000000 "Top"
+  text 344.80 316.39 w=28.95 noto sans 400 normal 9.00pt #000000 "Middle"
+
+page 2: 420.00 x 440.00
+  text 28.35 37.45 w=50.16 noto sans 700 normal 8.00pt #000000 "Several rows"
+  rect 28.35 44.85 117.10x0.75 #d1d5dc
+  rect 28.35 103.09 117.10x0.75 #d1d5dc
+  rect 28.35 44.85 0.75x58.99 #d1d5dc
+  rect 144.70 44.85 0.75x58.99 #d1d5dc
+  text 29.10 61.92 w=17.67 noto sans 400 normal 9.00pt #000000 "One"
+  text 52.76 61.92 w=26.28 noto sans 400 normal 15.00pt #000000 "two"
+  rect 85.04 47.34 32.25x21.00 #b8e6fe
+  text 88.04 61.92 w=26.25 noto sans 400 normal 10.50pt #000000 "three"
+  text 123.29 61.92 w=17.82 noto sans 400 normal 9.00pt #000000 "four"
+  text 29.10 90.66 w=25.11 noto sans 400 normal 15.00pt #000000 "five"
+  rect 60.21 76.09 19.29x21.00 #b8e6fe
+  text 63.21 90.66 w=13.29 noto sans 400 normal 10.50pt #000000 "six"
+  text 85.50 90.66 w=24.42 noto sans 400 normal 9.00pt #000000 "seven"
+  rect 151.45 44.85 117.10x0.75 #d1d5dc
+  rect 151.45 103.09 117.10x0.75 #d1d5dc
+  rect 151.45 44.85 0.75x58.99 #d1d5dc
+  rect 267.80 44.85 0.75x58.99 #d1d5dc
+  text 152.20 96.66 w=17.67 noto sans 400 normal 9.00pt #000000 "One"
+  text 175.87 96.66 w=26.28 noto sans 400 normal 15.00pt #000000 "two"
+  rect 208.15 82.09 32.25x21.00 #b8e6fe
+  text 211.15 96.66 w=26.25 noto sans 400 normal 10.50pt #000000 "three"
+  text 246.40 96.66 w=17.82 noto sans 400 normal 9.00pt #000000 "four"
+  text 152.20 67.92 w=25.11 noto sans 400 normal 15.00pt #000000 "five"
+  rect 183.31 53.34 19.29x21.00 #b8e6fe
+  text 186.31 67.92 w=13.29 noto sans 400 normal 10.50pt #000000 "six"
+  text 208.60 67.92 w=24.42 noto sans 400 normal 9.00pt #000000 "seven"
+  rect 274.55 44.85 117.10x0.75 #d1d5dc
+  rect 274.55 103.09 117.10x0.75 #d1d5dc
+  rect 274.55 44.85 0.75x58.99 #d1d5dc
+  rect 390.90 44.85 0.75x58.99 #d1d5dc
+  text 373.24 61.92 w=17.67 noto sans 400 normal 9.00pt #000000 "One"
+  text 324.09 61.92 w=26.28 noto sans 400 normal 15.00pt #000000 "two"
+  rect 275.30 47.34 34.53x21.00 #b8e6fe
+  text 280.59 61.92 w=26.25 noto sans 400 normal 10.50pt #000000 "three"
+  text 373.08 84.66 w=17.82 noto sans 400 normal 9.00pt #000000 "four"
+  text 325.26 84.66 w=25.11 noto sans 400 normal 15.00pt #000000 "five"
+  rect 275.30 70.09 34.53x21.00 #b8e6fe
+  text 293.54 84.66 w=13.29 noto sans 400 normal 10.50pt #000000 "six"
+  text 366.49 100.58 w=24.42 noto sans 400 normal 9.00pt #000000 "seven"
+  text 28.35 124.94 w=92.28 noto sans 700 normal 8.00pt #000000 "A row on the next page"
+  rect 28.35 132.34 363.31x0.75 #d1d5dc
+  rect 28.35 178.09 363.31x0.75 #d1d5dc
+  rect 28.35 132.34 0.75x46.50 #d1d5dc
+  rect 390.90 132.34 0.75x46.50 #d1d5dc
+  text 29.10 164.32 w=18.22 noto sans 400 normal 8.00pt #000000 "from"
+  text 50.31 164.32 w=38.61 noto sans 700 normal 22.50pt #000000 "480"
+  text 91.92 164.32 w=64.42 noto sans 400 normal 9.00pt #000000 "EUR per month"
+
+outline
+  "Baselines" page 1 28.35 28.35
+    "Texts of several sizes" page 1 28.35 55.35
+    "Boxes with their first line" page 1 28.35 274.45
+    "Several rows" page 2 28.35 28.35
+    "A row on the next page" page 2 28.35 115.84

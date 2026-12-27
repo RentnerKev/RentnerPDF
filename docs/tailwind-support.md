@@ -7,7 +7,7 @@ RentnerPDF parses `className` with Tailwind CSS v4 semantics in Rust (D-08): uni
 Status of a class:
 
 - **Rendered:** layout and paint apply it.
-- **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (`break-spaces`, text overflow, inline-level boxes, baseline alignment; see Notes).
+- **Parsed, rendering planned:** accepted without a warning and part of the cascade, but layout or paint does not show its effect yet (`break-spaces`, text overflow, inline-level boxes, baseline alignment in table cells; see Notes).
 - **Unsupported, with advice:** a `UNSUPPORTED_CLASS` warning names an alternative; `strict` makes it an error.
 - **No effect on paper:** a `NO_EFFECT` warning; never an error.
 

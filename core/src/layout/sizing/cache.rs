@@ -64,6 +64,7 @@ pub(super) struct Measurement {
     pub(super) before: Margins,
     pub(super) after: Margins,
     pub(super) through: bool,
+    pub(super) baseline: Option<f32>,
 }
 
 impl Measurement {
@@ -74,6 +75,7 @@ impl Measurement {
             before: output.before,
             after: output.after,
             through: output.through,
+            baseline: output.baseline,
         }
     }
 
@@ -84,6 +86,7 @@ impl Measurement {
             before: self.before,
             after: self.after,
             through: self.through,
+            baseline: self.baseline,
             oof_candidates: Vec::new(),
         }
     }
@@ -150,7 +153,8 @@ impl MeasurementCache {
         let alike = |entry: &&Measurement| {
             let key = &entry.input;
             // The size of the content, or one that was given.
-            key.known_dimensions.width.is_some() == input.known_dimensions.width.is_some()
+            key.run_mode == input.run_mode
+                && key.known_dimensions.width.is_some() == input.known_dimensions.width.is_some()
                 && key.known_dimensions.height.is_some() == input.known_dimensions.height.is_some()
                 && key.own_sizes == input.own_sizes
                 && key.collapse == input.collapse

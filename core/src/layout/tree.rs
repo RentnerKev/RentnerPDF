@@ -64,6 +64,8 @@ pub(super) struct BoxTree {
     pub(super) has_content_sizes: bool,
     /// Whether any box has a transform.
     pub(super) has_transforms: bool,
+    /// Whether any box aligns itself or its children at their baselines.
+    pub(super) has_baselines: bool,
     /// Whether painting records where the elements with an `id` or `data-*`
     /// attributes are. Only a live preview needs it.
     pub(super) records_elements: bool,
@@ -99,6 +101,7 @@ impl BoxTree {
                 caches: LayoutCaches::default(),
                 has_content_sizes: false,
                 has_transforms: false,
+                has_baselines: false,
                 records_elements: false,
             },
             typesetter: Typesetter::new(text),

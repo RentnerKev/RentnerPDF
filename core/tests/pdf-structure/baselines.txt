@@ -1,0 +1,154 @@
+baselines: 2 pages, PDF 1.7
+info
+  /Title "Baselines"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -4
+        /Dest [page 1 /XYZ 28.346 411.654 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 28.346 384.654 0]
+            /Title "Texts of several sizes"
+          -
+            /Dest [page 1 /XYZ 28.346 165.55 0]
+            /Title "Boxes with their first line"
+          -
+            /Dest [page 2 /XYZ 28.346 411.654 0]
+            /Title "Several rows"
+          -
+            /Dest [page 2 /XYZ 28.346 324.162 0]
+            /Title "A row on the next page"
+        /Title "Baselines"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 420 440]
+  /Resources
+    /Font
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 5 bytes, FNV-1a ac3fdf08a1c007c3
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 846 765]
+              /FontFile2 stream
+                data 4320 bytes, FNV-1a f7c60ca0ddb6666b
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [90 items, FNV-1a 1e157701626e55d9]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 70853caad943feee
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 854 765]
+              /FontFile2 stream
+                data 5120 bytes, FNV-1a b137f0c83cef2944
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [123 items, FNV-1a 429303eb129106b0]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - stream
+        /Type /XObject
+        /Subtype /Image
+        /BitsPerComponent 8
+        /ColorSpace /DeviceRGB
+        /Height 20
+        /Width 40
+        data 2400 bytes, FNV-1a e32722ace3b0bbbf
+  text
+    "Baselines"
+    "Texts of several sizes"
+    "from480EUR per"
+    "month"
+    "from480EUR per"
+    "month"
+    "from480EUR per"
+    "month"
+    "Orders1,284"
+    "Open since the last delivery97"
+    "Total12,480.00"
+    "OrdersA note that takes more than one line here1,284"
+    "Open since the last deliveryA note that takes more than one line here97"
+    "TotalA note that takes more than one line here12,480.00"
+    "Boxes with their first line"
+    "RowPaddingBelow a line"
+    "and more"
+    "In the middleTable"
+    "Second"
+    "Top"
+    "Middle"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 420 440]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Several rows"
+    "Onetwothreefour"
+    "fivesixsevenOnetwothreefour"
+    "fivesixsevenOnetwothree"
+    "fourfivesix"
+    "seven"
+    "A row on the next page"
+    "from480EUR per month"

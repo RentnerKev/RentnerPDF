@@ -170,6 +170,19 @@ impl BoxStyle {
         }
     }
 
+    /// Whether the box aligns itself or its children at their baselines.
+    pub fn aligns_baselines(&self) -> bool {
+        self.align_self == Align::Baseline || self.align_items == Some(Align::Baseline)
+    }
+
+    /// Whether an item of the box `parent` is in its row where its baseline
+    /// meets those of others. Automatic margins take the free space first.
+    pub fn is_at_baseline(&self, parent: &Self) -> bool {
+        self.align(parent) == Align::Baseline
+            && !self.margin.top.is_auto()
+            && !self.margin.bottom.is_auto()
+    }
+
     /// Where an item of the grid `parent` is in its columns.
     pub fn justify(&self, parent: &Self) -> Align {
         if self.justify_self == Align::Auto {

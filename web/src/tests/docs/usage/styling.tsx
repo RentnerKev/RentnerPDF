@@ -70,6 +70,16 @@ const signatures = (
 )
 // #endregion alignment
 
+// #region baseline
+const price = (
+    <View className="flex items-baseline gap-[1mm]">
+        <Text>from</Text>
+        <Text className="text-3xl font-bold">480</Text>
+        <Text className="text-xs">EUR per month</Text>
+    </View>
+)
+// #endregion baseline
+
 // #region invisible
 function Exercise({ solved }: { solved: boolean }) {
     return (
@@ -254,6 +264,7 @@ const result = await engine.renderDetailed(
             {services}
             {corrected}
             {signatures}
+            {price}
             <Exercise solved={false} />
             {archived}
             {banner}

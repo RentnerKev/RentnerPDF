@@ -2,6 +2,7 @@
 //! share the same measurement and layout entry point.
 
 mod aspect_ratio;
+mod baseline;
 mod block;
 pub(super) mod cache;
 mod content_limits;
@@ -226,6 +227,11 @@ impl BoxTree {
                 Display::None => LayoutOutput::default(),
             }
         };
+        if frame.style.overflow == Overflow::Hidden {
+            // Nothing outside of the box shows.
+            let height = output.size.height;
+            output.baseline = output.baseline.map(|first| first.clamp(0.0, height));
+        }
         if input.place() {
             let node = self.node_mut(id);
             node.layout = Layout {
@@ -295,6 +301,7 @@ impl BoxTree {
     }
 
     fn leaf(&mut self, id: BoxId, frame: &Frame, input: LayoutInput) -> LayoutOutput {
+        let mut baseline = None;
         let size = match &mut self.nodes[id.index()].kind {
             BoxKind::Image(image) => {
                 let mut input = input;
@@ -327,6 +334,10 @@ impl BoxTree {
                         )
                         .height
                     };
+                if self.has_baselines && input.needs_positions() {
+                    let first = text.first_baseline(inner);
+                    baseline = first.map(|first| frame.inset.top + first);
+                }
                 Size {
                     width,
                     height: frame.height(height),
@@ -343,6 +354,7 @@ impl BoxTree {
             && frame.style.overflow != Overflow::Hidden;
         LayoutOutput {
             through,
+            baseline,
             ..LayoutOutput::from_outer_size(size)
         }
     }

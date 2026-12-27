@@ -29,8 +29,7 @@ mod columns;
 mod simple_cell;
 
 use crate::layout::geometry::{
-    AvailableSpace, LayoutInput, LayoutOutput, OwnSizes, Point, Rect, RunMode, Size, clamp_size,
-    translate,
+    AvailableSpace, LayoutInput, LayoutOutput, OwnSizes, Point, Rect, Size, clamp_size, translate,
 };
 use crate::style::Direction;
 
@@ -355,8 +354,21 @@ impl Layout {
             width: content_width + horizontal,
             height: inputs.known_dimensions.height.unwrap_or(height),
         };
-        if inputs.run_mode != RunMode::PerformLayout {
-            return LayoutOutput::from_outer_size(size);
+        let mut output = LayoutOutput::from_outer_size(size);
+        if inputs.needs_positions() {
+            // As in CSS, the baseline of cells that are not aligned at theirs
+            // is where their content can end in the first row.
+            output.baseline = (0..row_count).find(|&row| !row_hidden(row)).map(|first| {
+                let bottom = row_tops[first] + row_height(first) - row_bottom_inset[first];
+                let insets = table
+                    .row_cells(&table.rows[first])
+                    .iter()
+                    .map(|cell| row_box(tree, cell.id, content_width).1);
+                bottom - insets.reduce(f32::min).unwrap_or(0.0)
+            });
+        }
+        if !inputs.place() {
+            return output;
         }
 
         // Final layout: rows relative to the table, cells relative to their row.
@@ -467,7 +479,6 @@ impl Layout {
                 }
             }
         }
-        let mut output = LayoutOutput::from_outer_size(size);
         output.oof_candidates = candidates;
         output
     }
