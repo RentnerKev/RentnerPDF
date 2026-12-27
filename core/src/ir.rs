@@ -15,7 +15,9 @@ mod tagged;
 mod template;
 mod xmp;
 
-use crate::decode::wire::{ReadError, ReadJson, Reader, wire_keyword, wire_struct};
+use crate::decode::wire::{
+    Keyword, ReadError, ReadJson, Reader, invalid_value, one_of, quote, wire_keyword, wire_struct,
+};
 use crate::style::absolute_points;
 
 pub use dataset::Dataset;
@@ -209,15 +211,8 @@ impl ReadJson for BookmarkSetting {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
         match reader.peek() {
             Some(b'{') => reader.read().map(Self::Entry),
-            Some(b'f' | b't') => {
-                if reader.read::<bool>()? {
-                    Err(reader
-                        .error("invalid value: boolean `true`, expected `false` or a bookmark"))
-                } else {
-                    Ok(Self::Off)
-                }
-            }
-            _ => Err(reader.expected("`false` or a bookmark `{ title, level }`")),
+            Some(b'f') => reader.read::<bool>().map(|_| Self::Off),
+            _ => Err(reader.expected("false or a bookmark { title, level }")),
         }
     }
 }
@@ -320,10 +315,13 @@ crate::typescript::union_type!(PageSize { Named, Custom });
 
 impl ReadJson for PageSize {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        if reader.peek() == Some(b'{') {
-            reader.read().map(Self::Custom)
-        } else {
-            reader.read().map(Self::Named)
+        match reader.peek() {
+            Some(b'{') => reader.read().map(Self::Custom),
+            Some(b'"') => {
+                let name = reader.string()?;
+                Self::named(&name).map_err(|message| reader.error(message))
+            }
+            _ => Err(reader.expected(&Self::expected())),
         }
     }
 }
@@ -335,6 +333,20 @@ impl Default for PageSize {
 }
 
 impl PageSize {
+    /// The paper size `name`; the error lists what `size` takes.
+    pub(crate) fn named(name: &str) -> Result<Self, String> {
+        NamedPageSize::from_name(name)
+            .map(Self::Named)
+            .ok_or_else(|| invalid_value(&quote(name), &Self::expected()))
+    }
+
+    fn expected() -> String {
+        format!(
+            "{} or a size such as {{ width: \"100mm\", height: \"62mm\" }}",
+            one_of(NamedPageSize::NAMES)
+        )
+    }
+
     /// Portrait width and height in points.
     #[must_use]
     pub fn dimensions(self) -> (f32, f32) {
@@ -422,15 +434,18 @@ impl crate::typescript::TypeScript for PageEdge {
 
 impl ReadJson for PageEdge {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        if reader.peek() != Some(b'"') {
-            return reader.read().map(Self);
+        const EXPECTED: &str =
+            "a number of points or a length such as \"100mm\" (mm, cm, in, pt or px)";
+        match reader.peek() {
+            Some(b'"') => {
+                let text = reader.string()?;
+                absolute_points(&text)
+                    .map(Self)
+                    .ok_or_else(|| reader.error(invalid_value(&quote(&text), EXPECTED)))
+            }
+            Some(b'-' | b'0'..=b'9') => reader.read().map(Self),
+            _ => Err(reader.expected(EXPECTED)),
         }
-        let text = reader.string()?;
-        absolute_points(&text).map(Self).ok_or_else(|| {
-            reader.value_error(format!(
-                "\"{text}\" is no page edge: use a number of points or a length such as \"100mm\" (mm, cm, in, pt or px)"
-            ))
-        })
     }
 }
 

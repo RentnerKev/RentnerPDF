@@ -3,7 +3,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
+        "build": "vite build && vite build --base /app/ --outDir dist-app",
         "preview": "vite preview",
         "typecheck": "tsc --noEmit",
         "e2e": "playwright test"

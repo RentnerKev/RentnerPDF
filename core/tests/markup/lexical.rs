@@ -173,6 +173,31 @@ fn unknown_duplicate_and_invalid_attributes_are_rejected() {
 }
 
 #[test]
+fn invalid_attribute_values_are_described_in_words() {
+    for (markup, message) in [
+        (
+            r#"<rpdf-document><rpdf-page size="A9"></rpdf-page></rpdf-document>"#,
+            r#"attribute `size` of <rpdf-page>: invalid value "A9", expected one of "A0", "A1", "A2", "A3", "A4", "A5", "A6", "B4", "B5", "Letter", "Legal", "Tabloid" or a size such as { width: "100mm", height: "62mm" }"#,
+        ),
+        (
+            r#"<rpdf-document><rpdf-page size="{&quot;width&quot;:&quot;5rem&quot;,&quot;height&quot;:9}"></rpdf-page></rpdf-document>"#,
+            r#"attribute `size` of <rpdf-page>: `width`: invalid value "5rem", expected a number of points or a length such as "100mm" (mm, cm, in, pt or px)"#,
+        ),
+        (
+            r#"<rpdf-document><rpdf-page style-json="&quot;red&quot;"></rpdf-page></rpdf-document>"#,
+            r#"attribute `style-json` of <rpdf-page>: invalid value "red", expected an object"#,
+        ),
+    ] {
+        let error = error(markup);
+        assert_eq!(error.message(), message);
+        assert_eq!(error.path(), Some("pages[0]"));
+    }
+    // The document itself has no path.
+    let error = error(r#"<rpdf-document standards="[1]"><rpdf-page></rpdf-page></rpdf-document>"#);
+    assert_eq!(error.path(), None, "{error}");
+}
+
+#[test]
 fn attribute_values_have_the_dialects_types() {
     let document = decode(concat!(
         r#"<rpdf-document title="T" keywords="[&quot;a&quot;,&quot;b&quot;]" creation-date="2026-12-01">"#,

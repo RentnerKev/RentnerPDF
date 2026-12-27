@@ -69,7 +69,9 @@ describe.each(['native', 'wasm'] as const)('page sizes on %s', (backend) => {
         for (const error of errors) {
             expect(error).toMatchObject({
                 code: 'INVALID_DOCUMENT',
-                message: expect.stringContaining('"100%" is no page edge'),
+                message: expect.stringContaining(
+                    'invalid value "100%", expected',
+                ),
             })
         }
     })

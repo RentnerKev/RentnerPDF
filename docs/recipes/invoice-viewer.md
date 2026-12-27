@@ -56,7 +56,7 @@ The comparison needs pages, so an XML source shows the validation first. The [su
 
 ## Assets and Content Security Policy
 
-- The tab loads its parts on first use: the WebAssembly module of the reader, `rentnerpdf_invoice.wasm`, the comparison and the validation. The bundler emits them with the viewer, as Vite and Next.js do for the examples. With `assetBaseUrl`, the viewer loads the module from there: copy the package's `dist/wasm/pkg/` as the [browser assets](../usage.md#browser-assets) describe.
+- The tab loads its parts on first use: the WebAssembly module of the reader, `rentnerpdf_invoice.wasm`, the comparison and the validation. The bundler emits them with the viewer, as Vite and Next.js do for the examples. With `assetBaseUrl`, the viewer loads the module from there: copy the package's `dist/wasm/pkg/` as [Copy the engine files](../usage.md#copy-the-engine-files) describes.
 - An XML source loads only the reader, not the PDF engine. **Download PDF** loads the PDF engine in the viewer's worker on its first click, so the [Vite plugin](tanstack-start.md#configuration) needs no `client: 'allow'` for it.
 - A page whose Content Security Policy has no `'wasm-unsafe-eval'` in `script-src` works too if the viewer's worker script comes without that policy: the worker, which compiles the PDF engine for such a page, reads and validates the XML. CI tests both kinds of sources on a page with `script-src 'self'` in Chromium and Firefox.
 

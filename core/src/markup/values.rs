@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::str::FromStr;
 
+pub(super) use crate::decode::wire::quote;
 use crate::decode::wire::{self, Keyword, ReadJson};
 
 /// Why a value is invalid; the caller adds the attribute and element.
@@ -101,20 +102,6 @@ pub(super) fn is_blank(text: &str) -> bool {
     })
 }
 
-/// A string for messages: JSON-quoted, at most 40 characters.
-pub(super) fn quote(text: &str) -> String {
-    let shortened = if text.chars().count() > 40 {
-        let mut short: String = text.chars().take(37).collect();
-        short.push_str("...");
-        Cow::Owned(short)
-    } else {
-        Cow::Borrowed(text)
-    };
-    let mut quoted = String::with_capacity(shortened.len() + 2);
-    wire::write_quoted(&mut quoted, &shortened);
-    quoted
-}
-
 /// A string attribute.
 pub(super) fn string(raw: &str) -> Result<String, ValueError> {
     decode(raw).map(Cow::into_owned)
@@ -155,7 +142,10 @@ pub(super) fn keyword<T: Keyword>(raw: &str) -> Result<T, ValueError> {
 pub(super) fn json<T: ReadJson>(raw: &str) -> Result<T, ValueError> {
     let value = decode(raw)?;
     let bytes = value.as_bytes();
-    wire::from_slice(bytes).map_err(|error| error.message(bytes))
+    wire::from_slice(bytes).map_err(|error| match error.path() {
+        Some(path) => format!("`{path}`: {}", error.message(bytes)),
+        None => error.message(bytes),
+    })
 }
 
 /// Debug ids that React's development build writes: decimal digits.

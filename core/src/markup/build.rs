@@ -241,7 +241,11 @@ impl<'a> Builder<'a> {
         if error.path().is_some() {
             return error;
         }
-        let path = Self::path_of(&self.frames, None);
+        Self::at(error, Self::path_of(&self.frames, None))
+    }
+
+    /// The document has no path of its own.
+    fn at(error: Error, path: String) -> Error {
         if path.is_empty() {
             error
         } else {
@@ -317,7 +321,7 @@ impl<'a> Builder<'a> {
                 .at(Self::path_of(&self.frames, Some(segment))));
             }
         }
-        let at = |error: Error| error.at(Self::path_of(&self.frames, Some(segment)));
+        let at = |error: Error| Self::at(error, Self::path_of(&self.frames, Some(segment)));
         let (state, debug): (State, Debug<'a>) = match kind {
             Kind::Document => {
                 let (document, debug) = element::document(attributes).map_err(at)?;
@@ -597,11 +601,7 @@ impl<'a> Builder<'a> {
                 format!("</{tag}> closes <{}>", frame.kind.tag()),
             );
             let path = Self::path_of(&self.frames, Some(frame.segment));
-            return Err(if path.is_empty() {
-                error
-            } else {
-                error.at(path)
-            });
+            return Err(Self::at(error, path));
         }
         match frame.state {
             State::Document(document) => {

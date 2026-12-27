@@ -266,7 +266,7 @@ fn v1_rejects_null_on_optional_fields_and_accepts_it_for_page_overrides() {
             r#"{"v":1,"pages":[{"header":null,"children":[]}]}"#,
             "pages[0].header",
         ),
-        (r#"{"v":1,"pages":[{"header":null}]}"#, "pages[0]"),
+        (r#"{"v":1,"pages":[{"header":null}]}"#, "pages[0].header"),
         (r#"{"v":1,"pages":[{"size":"Bogus"}]}"#, "pages[0].size"),
     ] {
         assert_eq!(render_error(json).path(), Some(path));
@@ -293,7 +293,10 @@ fn the_ir_version_is_checked_before_unknown_fields() {
     assert!(current.message().contains("futureField"), "{current}");
     // A version that is no number is a plain decoding error.
     let text = render_error(r#"{"v":"1","pages":[]}"#);
-    assert!(text.message().contains("invalid type"), "{text}");
+    assert_eq!(
+        text.message(),
+        "invalid value \"1\", expected a whole number"
+    );
     assert_eq!(text.path(), Some("v"));
 }
 
@@ -358,12 +361,12 @@ fn decoding_errors_name_the_path_of_nested_fields() {
         // Wrong types, unknown kinds and null on optional fields.
         (
             r#"{"v":1,"pages":[{"children":[{"t":"view","children":[{"t":"text","text":"x","className":5}]}]}]}"#,
-            "invalid type",
+            "invalid value 5, expected a string",
             "pages[0].children[0].children[0].className",
         ),
         (
             r#"{"v":1,"pages":[{"children":[{"t":"view"},{"t":"chart"}]}]}"#,
-            "unknown variant `chart`",
+            "invalid value \"chart\", expected one of \"view\", \"text\"",
             "pages[0].children[1].t",
         ),
         (
@@ -379,7 +382,7 @@ fn decoding_errors_name_the_path_of_nested_fields() {
         ),
         (
             r#"{"v":1,"meta":{"title":"Invoice","subject":["a"]},"pages":[]}"#,
-            "invalid type",
+            "invalid value […], expected a string",
             "meta.subject",
         ),
         // A node without `t` is reported at the node.
@@ -487,23 +490,141 @@ fn page_sizes_have_names_points_and_units() {
     ] {
         assert_size(size, points);
     }
-    for (edge, message) in [
-        ("\"10%\"", "\"10%\" is no page edge"),
-        ("\"5rem\"", "\"5rem\" is no page edge"),
-        ("\"100\"", "such as \"100mm\""),
-        ("\"100 millimeters\"", "is no page edge"),
-        ("\"\"", "is no page edge"),
-        ("true", "expected"),
+    for edge in [
+        "\"10%\"",
+        "\"5rem\"",
+        "\"100\"",
+        "\"100 millimeters\"",
+        "\"\"",
+        "true",
+        "null",
     ] {
-        let error = render_error(&format!(
-            r#"{{"v":1,"pages":[{{"size":{{"width":{edge},"height":100}}}}]}}"#
-        ));
-        assert_error(&error, ErrorCode::InvalidDocument, "pages[0].size.width");
-        assert!(error.message().contains(message), "{error}");
+        for (size, field) in [
+            (format!(r#"{{"width":{edge},"height":100}}"#), "width"),
+            (format!(r#"{{"width":100,"height":{edge}}}"#), "height"),
+        ] {
+            let error = render_error(&format!(r#"{{"v":1,"pages":[{{"size":{size}}}]}}"#));
+            assert_error(
+                &error,
+                ErrorCode::InvalidDocument,
+                &format!("pages[0].size.{field}"),
+            );
+            assert_eq!(
+                error.message(),
+                format!(
+                    r#"invalid value {edge}, expected a number of points or a length such as "100mm" (mm, cm, in, pt or px)"#
+                )
+            );
+        }
     }
-    let error = render_error(r#"{"v":1,"pages":[{"size":"a4"}]}"#);
-    assert_eq!(error.code(), ErrorCode::InvalidDocument);
-    assert!(error.message().contains("`Tabloid`"), "{error}");
+}
+
+#[test]
+fn invalid_page_sizes_name_the_value_and_the_allowed_sizes() {
+    for (size, found) in [
+        (r#""A9""#, r#""A9""#),
+        (r#""a4""#, r#""a4""#),
+        ("210", "210"),
+        ("[100,200]", "[…]"),
+        ("null", "null"),
+    ] {
+        let error = render_error(&format!(r#"{{"v":1,"pages":[{{"size":{size}}}]}}"#));
+        assert_error(&error, ErrorCode::InvalidDocument, "pages[0].size");
+        assert_eq!(
+            error.message(),
+            format!(
+                r#"invalid value {found}, expected one of "A0", "A1", "A2", "A3", "A4", "A5", "A6", "B4", "B5", "Letter", "Legal", "Tabloid" or a size such as {{ width: "100mm", height: "62mm" }}"#
+            )
+        );
+    }
+}
+
+/// The people who read these messages wrote a document, not JSON or Rust.
+#[test]
+fn invalid_values_are_described_in_words() {
+    for (field, message) in [
+        (
+            r#""style":"color:red""#,
+            r#"invalid value "color:red", expected an object"#,
+        ),
+        (
+            r#""style":{"width":true}"#,
+            r#"invalid value true, expected a number of points or a CSS length such as "10mm""#,
+        ),
+        (
+            r#""style":{"lineHeight":[1.25]}"#,
+            r#"invalid value […], expected a number or a CSS length such as "14pt""#,
+        ),
+        (
+            r#""style":{"fontStretch":{"percent":75}}"#,
+            r#"invalid value {…}, expected a percentage or a CSS keyword such as "condensed""#,
+        ),
+        (
+            r#""style":{"opacity":"50%"}"#,
+            r#"invalid value "50%", expected a number"#,
+        ),
+        (
+            r#""style":{"fontWeight":"bold"}"#,
+            r#"invalid value "bold", expected a whole number"#,
+        ),
+        (
+            r#""style":{"fontWeight":1.5}"#,
+            "invalid value 1.5, expected a whole number",
+        ),
+        (
+            r#""style":{"fontWeight":70000}"#,
+            "invalid value 70000, expected a whole number from 0 to 65535",
+        ),
+        (
+            r#""style":{"color":5}"#,
+            "invalid value 5, expected a string",
+        ),
+        (
+            r#""orientation":"quer""#,
+            r#"invalid value "quer", expected one of "portrait", "landscape""#,
+        ),
+        (
+            r#""orientation":{}"#,
+            r#"invalid value {}, expected one of "portrait", "landscape""#,
+        ),
+        (
+            r#""mirrorMargins":"yes""#,
+            r#"invalid value "yes", expected a boolean"#,
+        ),
+        (
+            r#""numbering":{"start":-1}"#,
+            "invalid value -1, expected a whole number from 0 to 4294967295",
+        ),
+        (r#""children":{}"#, "invalid value {…}, expected a list"),
+        (
+            r#""children":["text"]"#,
+            r#"invalid value "text", expected an object"#,
+        ),
+        (
+            r#""children":[{"t":"text","text":7}]"#,
+            "invalid value 7, expected a string or a list of strings, placeholders and inline spans",
+        ),
+        (
+            r#""children":[{"t":"view","bookmark":true}]"#,
+            "invalid value true, expected false or a bookmark { title, level }",
+        ),
+        (
+            r#""className":"a","children":"A text that is much longer than forty characters""#,
+            r#"invalid value "A text that is much longer than forty...", expected a list"#,
+        ),
+        (
+            r#""className":null"#,
+            "omit the optional field instead of passing null",
+        ),
+    ] {
+        let error = render_error(&format!(r#"{{"v":1,"pages":[{{{field}}}]}}"#));
+        assert_eq!(error.code(), ErrorCode::InvalidDocument);
+        assert!(
+            error.message().starts_with(message),
+            "{field}: {error}, expected {message}"
+        );
+        assert!(!error.message().contains(" line "), "{error}");
+    }
 }
 
 #[test]

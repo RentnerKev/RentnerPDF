@@ -21,6 +21,10 @@
 - `renderDetailed()` and `renderToStream()` exist next to `render()` in `@rentnerkev/pdf` and use its default engine. [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
 - A Cloudflare Worker that imports only `readXmlInvoice()` or `validateXmlInvoice()` keeps the bundled WebAssembly module of the reader. The bundler dropped it before, and the call failed with an invalid URL. [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
 
+### Browser
+
+- The Vite plugin `rentnerPdf()` serves the WebAssembly engine and the default fonts to pages and workers that render in the browser: in `vite dev` and as files of the build, with any `base`. `createWorkerEngine({ worker })` works without copied files and without `assetBaseUrl`, as in Next.js, and pages with `createInvoice()`, `readXmlInvoice()` or `validateXmlInvoice()` load their WebAssembly module the same way. Apps that render only on the server ship no more files. Apps that copy the files themselves can remove the copies and `assetBaseUrl`; both keep working ([guide](docs/usage.md#browser-assets)). [#517](https://github.com/RentnerKev/RentnerPDF/pull/517)
+
 ### E-invoices
 
 - The invoice components print what the reader of an invoice understands: "3 hours" or "3 Stunden" instead of "3 HUR", the totals without repeated amounts, the name of a country instead of its code, and an IBAN in groups of four characters. The invoice tab of the viewer uses the same names of units, now also with English plurals such as "2 units (C62)". The XML stays the same. `<InvoiceTotals allRows>` shows every total, and `<InvoiceParty heading={false}>` leaves out the heading "Seller" or "Buyer" ([guide](docs/recipes/zugferd.md#what-the-components-show)). [#506](https://github.com/RentnerKev/RentnerPDF/pull/506)
@@ -35,6 +39,11 @@
 - `items-baseline` and `self-baseline` align the first lines of text in rows of `flex` and `grid` boxes, for texts of any size, line height and font, and for boxes with padding, borders and other boxes in them. Before, they aligned the bottom edges, so a small text next to a large one stood too low. Rows with these classes look different, all others keep their output. [#502](https://github.com/RentnerKev/RentnerPDF/issues/502)
 - `border-collapse` on a `<Table>` draws one line between two cells instead of the borders of both, with the rules of CSS for borders of several widths, styles, rows and the table. It works in element and data tables with `colSpan`, `rowSpan` and right-to-left text. At page breaks, the last row, repeated headers and footers and running totals have complete lines. Before, the class did nothing and gave a warning, which it still does on other components. Tables without the class keep their output. [#495](https://github.com/RentnerKev/RentnerPDF/issues/495)
 
+### Error messages
+
+- The first render explains a wrong setup instead of failing with an internal `TypeError`. A React element passed to `render()` or another method of the engine, which happens without `jsxImportSource` or with the components of `@rentnerkev/pdf/react`, fails with `INVALID_DOCUMENT` and a message that names both fixes. A component instead of an element, a promise, `undefined` and other values name what was found and what is expected ([guide](docs/usage.md#setup-mistakes)). [#487](https://github.com/RentnerKev/RentnerPDF/issues/487)
+- A wrong value in a document says what is expected in words: `invalid value "A9", expected one of "A0", "A1", …` for a page size, and `expected a number of points or a CSS length such as "10mm"` instead of the name of an internal type. [#487](https://github.com/RentnerKev/RentnerPDF/issues/487)
+
 ### Behavior changes
 
 - **Several files of one font:** if registered files have the same family, weight, width and style, characters that the first one lacks now come from the other files instead of the default family or another fallback font. A line that ends at a soft hyphen now shows a hyphen of the next font if its own font has none, as files for Cyrillic only. [#500](https://github.com/RentnerKev/RentnerPDF/issues/500)
@@ -42,6 +51,7 @@
 - **Printed invoices:** the pages of PDFs with the experimental invoice components change. `<InvoiceTotals>` leaves out the total excluding VAT without allowances, the total VAT with one VAT rate and the total including VAT, which `allRows` brings back. `<InvoiceParty>` shows the country only if the seller and the buyer are in different countries. The cells of `<InvoiceLines>` and `<InvoiceTotals>` have the class `px-1` unless `cellClassName` replaces it. `renderXmlInvoice()` keeps every value and writes names beside the codes of units and countries, such as "3 hours (HUR)" and "Germany (DE)". [#506](https://github.com/RentnerKev/RentnerPDF/pull/506)
 - **Types of invoices:** in the experimental input types, `quantity`, `unitPrice`, `rate` and `amount` are now `string | number` and the `tax` of a line or an allowance is optional. `Invoice`, the result of `createInvoice()`, keeps decimal strings and the VAT of every line. Allowances of the input have the type `InvoiceAllowanceInput`. [#509](https://github.com/RentnerKev/RentnerPDF/pull/509)
 - **Wrong invoices fail earlier:** the experimental `createInvoice()` rejects a `unitCode` that is not on the list of EN 16931, such as `STD`, which failed only when the XML was written, and an IBAN with a wrong length for its country or wrong check digits, such as `DE00120300000000202051`, which never failed. The messages of `INVOICE_INVALID` have a new wording, name the rule and can have several lines; the path and `details.rule` of the first mistake stay. [#513](https://github.com/RentnerKev/RentnerPDF/pull/513)
+- **Messages of `INVALID_DOCUMENT`:** wrong values have a new wording, so compare `error.code` and `error.path` instead of the message. The `path` of a `null` for an optional field always names the field, also when it is the last one of its object. An IR document whose `pages` are no array fails; it gave a PDF without pages before. [#487](https://github.com/RentnerKev/RentnerPDF/issues/487)
 
 ## v1.3.3
 
