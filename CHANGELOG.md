@@ -6,6 +6,10 @@
 
 - The invoice components print what the reader of an invoice understands: "3 hours" or "3 Stunden" instead of "3 HUR", the totals without repeated amounts, the name of a country instead of its code, and an IBAN in groups of four characters. The invoice tab of the viewer uses the same names of units, now also with English plurals such as "2 units (C62)". The XML stays the same. `<InvoiceTotals allRows>` shows every total, and `<InvoiceParty heading={false}>` leaves out the heading "Seller" or "Buyer" ([guide](docs/recipes/zugferd.md#what-the-components-show)). [#506](https://github.com/RentnerKev/RentnerPDF/pull/506)
 
+### Layout
+
+- Grid items that are as wide as their content, for example with `w-fit` or `ml-auto`, leave room for their margins when the content wraps, as in browsers. An item with `w-fit mx-[10pt]` in a column of 60 pt is now 40 pt wide; before, it was 60 pt wide and stuck out of the column. Documents with such items look different, all others keep their output. [#491](https://github.com/RentnerKev/RentnerPDF/issues/491)
+
 ### Behavior changes
 
 - **Printed invoices:** the pages of PDFs with the experimental invoice components change. `<InvoiceTotals>` leaves out the total excluding VAT without allowances, the total VAT with one VAT rate and the total including VAT, which `allRows` brings back. `<InvoiceParty>` shows the country only if the seller and the buyer are in different countries. The cells of `<InvoiceLines>` and `<InvoiceTotals>` have the class `px-1` unless `cellClassName` replaces it. `renderXmlInvoice()` keeps every value and writes names beside the codes of units and countries, such as "3 hours (HUR)" and "Germany (DE)". [#506](https://github.com/RentnerKev/RentnerPDF/pull/506)

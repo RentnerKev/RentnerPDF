@@ -112,6 +112,87 @@ fn margins_leave_less_room_for_content_that_wraps() {
     assert_eq!(items(&page(&auto))[1][3], 20.0);
 }
 
+/// Four boxes that wrap like words, in a box with `class`.
+fn wrapping(class: &str) -> String {
+    let words = vec![view("w-[18pt] h-[10pt]", &[]); 4];
+    view(&format!("flex flex-wrap {class}"), &words)
+}
+
+/// The place of an item with `class` in a grid with `grid` columns.
+fn wrapping_item(grid: &str, class: &str) -> [f32; 4] {
+    items(&page(&view(&format!("grid {grid}"), &[wrapping(class)])))[0]
+}
+
+#[test]
+fn items_sized_by_their_content_leave_room_for_their_margins() {
+    for (class, expected) in [
+        // One line is 72 pt wide, so the content wraps in 60 pt.
+        ("w-fit", [0.0, 0.0, 60.0, 20.0]),
+        ("w-fit mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
+        ("w-fit ml-[20pt] mr-[10pt]", [20.0, 0.0, 30.0, 40.0]),
+        ("w-fit ml-[5pt]", [5.0, 0.0, 55.0, 20.0]),
+        ("ml-auto mr-[10pt]", [0.0, 0.0, 50.0, 20.0]),
+        ("ml-[10pt] mr-auto", [10.0, 0.0, 50.0, 20.0]),
+        ("mx-auto", [0.0, 0.0, 60.0, 20.0]),
+        // A negative margin makes room.
+        ("w-fit mr-[-12pt]", [0.0, 0.0, 72.0, 10.0]),
+        // The margins leave less than one box needs.
+        ("w-fit mx-[25pt]", [25.0, 0.0, 18.0, 40.0]),
+        // Percentages of margins count against the column.
+        ("w-fit mx-[10%]", [6.0, 0.0, 48.0, 20.0]),
+        // Limits, other widths and stretched items stay as they were.
+        ("w-fit mx-[10pt] max-w-[25pt]", [10.0, 0.0, 25.0, 40.0]),
+        ("w-max mx-[10pt]", [10.0, 0.0, 72.0, 10.0]),
+        ("w-min mx-[10pt]", [10.0, 0.0, 18.0, 40.0]),
+        ("mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
+    ] {
+        let actual = wrapping_item("w-[60pt] grid-cols-[60pt]", class);
+        assert_eq!(actual, expected, "{class}");
+    }
+}
+
+#[test]
+fn text_wraps_between_the_margins_of_its_item() {
+    for (text, expected) in [
+        (
+            "one two three four five six seven eight",
+            [10.0, 0.0, 40.0, 60.0],
+        ),
+        ("one", [10.0, 0.0, 14.3, 12.0]),
+    ] {
+        let text = format!(r#"{{"t":"text","text":"{text}"}}"#);
+        let item = view("w-fit mx-[10pt]", &[text]);
+        let grid = view("grid grid-cols-[60pt] text-[8pt] leading-[12pt]", &[item]);
+        assert_eq!(items(&page(&grid)), [expected]);
+    }
+}
+
+#[test]
+fn margins_leave_less_room_in_several_columns() {
+    let grid = "w-[60pt] gap-[10pt] grid-cols-[20pt_30pt]";
+    for (class, expected) in [
+        ("w-fit mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
+        ("ml-auto mr-[10pt]", [0.0, 0.0, 50.0, 20.0]),
+        ("justify-self-end mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
+    ] {
+        let class = format!("col-span-2 {class}");
+        assert_eq!(wrapping_item(grid, &class), expected, "{class}");
+    }
+}
+
+#[test]
+fn a_row_is_as_tall_as_the_lines_between_the_margins() {
+    // Two boxes fit in the column, but only one between the margins. The
+    // second item is stretched to the height of the row.
+    for class in ["w-fit mx-[10pt]", "ml-auto mr-[20pt]"] {
+        let grid = view(
+            "grid grid-cols-[50pt_10pt]",
+            &[wrapping(class), view("", &[])],
+        );
+        assert_eq!(items(&page(&grid))[1][3], 40.0, "{class}");
+    }
+}
+
 #[test]
 fn right_to_left_grids_start_on_the_right() {
     let grid = |class: &str| {
