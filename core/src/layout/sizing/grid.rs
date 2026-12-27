@@ -642,7 +642,7 @@ impl BoxTree {
                     tracks.resolve(mode, style.justify_content);
                     tracks.extent
                 };
-                let limit = |natural| frame.width(natural) - frame.inset.horizontal_axis_sum();
+                let inset = frame.inset.horizontal_axis_sum();
                 match available {
                     // Without a known width (`w-fit`, positioned, a flex item
                     // that is not stretched) the grid shrinks to fit like a
@@ -651,14 +651,15 @@ impl BoxTree {
                         let natural = extent(AvailableSpace::MaxContent)
                             .min(space)
                             .max(extent(AvailableSpace::MinContent));
-                        available = AvailableSpace::Definite(limit(natural));
+                        available = AvailableSpace::Definite(frame.width(natural) - inset);
                     }
                     // `w-max`, `w-min` and measurements of the content.
                     mode if frame.min.width.is_some() || frame.max.width.is_some() => {
-                        let natural = extent(mode);
-                        let limited = limit(natural);
-                        if (limited - natural).abs() > EPSILON {
-                            available = AvailableSpace::Definite(limited);
+                        let natural = extent(mode) + inset;
+                        let limited = frame.clamp_width(natural);
+                        // However small the difference is, it can wrap a text.
+                        if (limited - natural).abs() > 0.0 {
+                            available = AvailableSpace::Definite(limited - inset);
                         }
                     }
                     _ => {}

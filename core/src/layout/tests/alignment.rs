@@ -2,7 +2,7 @@
 //! `place-*` and safe alignment. The values are those of Chromium, with
 //! points instead of pixels.
 
-use super::{lay_out, view};
+use super::{lay_out, text_node, view};
 use crate::layout::placements::painted_children;
 use crate::layout::tree::{BoxId, BoxTree};
 
@@ -357,6 +357,37 @@ fn width_limits_of_a_grid_apply_before_its_columns() {
         // Percentages count against the page here, so it is as wide.
         let page = page(&grid).replace(r#""width":400"#, r#""width":90"#);
         assert_eq!(items(&page), expected, "{class}");
+    }
+}
+
+#[test]
+fn a_grid_hardly_wider_than_its_limit_has_room_for_the_wrapped_text() {
+    let first_child = |tree: &BoxTree, id: BoxId| {
+        let mut first = None;
+        painted_children(tree, id, 0.0, 0.0, |child, _, _| {
+            first.get_or_insert(child);
+        });
+        first.unwrap()
+    };
+    // The grid and its text in a column that gives the grid its final width.
+    let sizes = |class: &str| {
+        let grid = view(
+            &format!("grid w-max {class}"),
+            &[text_node("one two").to_string()],
+        );
+        let laid = lay_out(&page(&view("flex flex-col items-start w-[90pt]", &[grid])));
+        let tree = &laid.tree;
+        let column = first_child(tree, tree.templates[0].root);
+        let grid = first_child(tree, column);
+        let text = first_child(tree, grid);
+        [grid, text].map(|id| tree.node(id).layout.size)
+    };
+    let [natural, line] = sizes("");
+    for step in -12_i8..=2 {
+        let limit = natural.width + f32::from(step) / 1000.0;
+        let [grid, text] = sizes(&format!("max-w-[{limit}pt]"));
+        assert_eq!(grid.height, text.height, "{limit}");
+        assert_eq!(text.height > line.height, step < -1, "{limit}");
     }
 }
 
