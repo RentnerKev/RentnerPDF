@@ -61,11 +61,12 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // `Header` and `Footer` inside a `Page` (#497), which the evaluation of JSX
 // gives to the page: +1,488 B for openPdf, 53,808 bytes, and +1,522 B for
 // PdfViewer, 139,983 bytes. A plain label for `totals` and `runningTotals`
-// (#496): +197 B for both, 54,005 and 140,180 bytes. An error takes further
-// mistakes of an invoice after its path (#505): +29 B for both, 54,034 and
-// 140,209 bytes.
-const viewerCoreBudget = 53 * 1024
-const viewerBudget = 137 * 1024
+// (#496): +197 B for both, 54,005 and 140,180 bytes. `data:` URLs as pictures
+// and fonts (#499): +948 B for openPdf, 54,953 bytes, and +1,025 B for PdfViewer,
+// 141,211 bytes. An error takes further mistakes of an invoice after its path
+// (#505): +29 B for both, 54,982 and 141,240 bytes.
+const viewerCoreBudget = 53 * 1024 + 768
+const viewerBudget = 138 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -172,8 +173,8 @@ const selections = [
             symbol: 'createWorkerEngine',
             // 1.4.0: `Header` and `Footer` (#497): +1,488 B, 42,413 bytes.
             // Labels of `totals` and `runningTotals` (#496): +197 B, 42,610
-            // bytes.
-            budget: 41 * 1024 + 768,
+            // bytes. `data:` URLs (#499): +950 B, 43,559 bytes.
+            budget: 42 * 1024 + 768,
             excluded: [...engineModules, 'worker/serve', 'invoice/'],
         },
         {
@@ -271,7 +272,8 @@ const selections = [
         // 1.4.0: function declarations: +1,204 B, 51,892 bytes. `Header` and
         // `Footer` inside a `Page` (#497): +1,488 B, 53,396 bytes. Labels
         // of `totals` and `runningTotals` (#496): +197 B, 53,593 bytes.
-        budget: 52 * 1024 + 512,
+        // `data:` URLs (#499): +948 B, 54,541 bytes.
+        budget: 53 * 1024 + 512,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

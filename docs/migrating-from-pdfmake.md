@@ -15,7 +15,7 @@ A pdfmake document is one definition object; RentnerPDF describes it with compon
 | Line height    | The font's line height × `lineHeight`                             | 1.5 (Tailwind's preflight); `leading-[normal]` restores the font's metrics                                                    |
 | Default font   | Roboto, configured by you on the server (`vfs_fonts` in browsers) | Noto Sans, bundled, embedded and subset                                                                                       |
 | Header, footer | Functions in the page margins: `(currentPage, pageCount) => …`    | `header`/`footer` content with `pageNumber()`/`totalPages()` placeholders, inside the page padding; no function runs per page |
-| Assets         | Data URLs, file paths or URLs (access policies)                   | Bytes only: read or fetch files before rendering                                                                              |
+| Assets         | Data URLs, file paths or URLs (access policies)                   | Bytes: read or fetch files before rendering. Pictures and fonts also take data URLs                                           |
 | Money          | Formatted strings                                                 | Formatted strings work; tables can also take integer cents and a `format`                                                     |
 | Rendering      | JavaScript on the calling thread                                  | Rust engine: native off the event loop on its own threads, or WebAssembly ([compatibility](usage.md#compatibility))           |
 
@@ -159,7 +159,7 @@ const brochure: TDocumentDefinitions = {
 import { readFile } from 'node:fs/promises'
 import { image, keep, link, pageBreak, svg } from '@rentnerkev/pdf'
 
-const logo = await readFile('logo.png') // images: { logo: 'data:…' } → bytes
+const logo = await readFile('logo.png') // or the data URL of images: { logo: 'data:…' }
 const seal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
     <circle cx="20" cy="20" r="18" fill="#0f766e" />
 </svg>`
@@ -210,7 +210,7 @@ const brochure = document({ title: 'Brochure', lang: 'en' }, [
 | `stack`                                                                                                                     | `view()`: a block box whose children stack                                                                                         |
 | `columns` (`width: '*'`, `'auto'`, `120`), `columnGap`                                                                      | `view({ className: 'flex gap-[10pt]' })` with `flex-1`, no width class, `w-[120pt]`; or `grid grid-cols-[1fr_120pt]`               |
 | `ul`, `ol`                                                                                                                  | `view({ role: 'list' })` of `view({ role: 'listitem' })` rows with a `text({ role: 'label' })` you write; no automatic markers     |
-| `image` (`width`, `height`, `fit`, `cover`)                                                                                 | `image({ src: bytes })` with `w-*`, `h-*`, `object-contain`, `object-cover`; the same buffer is embedded once                      |
+| `image` (`width`, `height`, `fit`, `cover`)                                                                                 | `image({ src })` with the `data:` URL or bytes, `w-*`, `h-*`, `object-contain`, `object-cover`; the same source is embedded once   |
 | `svg`                                                                                                                       | `svg({ src: markup })`                                                                                                             |
 | `canvas` (rectangles, lines, ellipses)                                                                                      | Boxes with `border-*` and `bg-*`, or the shapes as `svg()` markup                                                                  |
 | `qr`                                                                                                                        | No equivalent: create the QR code as SVG with a library and pass it to `svg()`                                                     |

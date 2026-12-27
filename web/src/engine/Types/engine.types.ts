@@ -35,8 +35,12 @@ import type {
  */
 export type RenderInput = PdfElement | DocumentInput
 
-/** The bytes of a TrueType or OpenType font file (the first font of a collection). */
-export type FontSource = Uint8Array | ArrayBuffer
+/**
+ * The bytes of a TrueType or OpenType font file (the first font of a
+ * collection). The string is a `data:` URL with them in base64; no other URL
+ * and no path is loaded.
+ */
+export type FontSource = string | Uint8Array | ArrayBuffer
 
 /** Registered family preferences for one script and optional language range. */
 export interface FontFallbackRule {

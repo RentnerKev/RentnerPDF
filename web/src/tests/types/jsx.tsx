@@ -162,8 +162,11 @@ export const headerCell = <Cell header />
 // @ts-expect-error -- images need their bytes.
 export const imageWithoutSource = <Image alt="Logo" />
 
-// @ts-expect-error -- image sources are bytes, not paths or URLs.
-export const imageFromPath = <Image src="logo.png" />
+// What a bundler puts into the code is a `string` with a data URL.
+export const imageFromDataUrl = <Image src="data:image/png;base64," />
+
+// @ts-expect-error -- image sources are bytes or data URLs, not `URL`s.
+export const imageFromUrl = <Image src={new URL('data:')} />
 
 // @ts-expect-error -- an image has no children.
 export const imageWithChildren = <Image src={logo}>Caption</Image>

@@ -28,8 +28,7 @@ import { IR_VERSION } from '../ir/version.ts'
 import {
     Assets,
     isAttachmentSource,
-    isImageSource,
-    isSvgSource,
+    isFileBytes,
     sourceMessages,
 } from './assets.ts'
 import { utf8Encoder } from './bytes.ts'
@@ -138,7 +137,7 @@ class DocumentEncoder {
 
     #letterhead(letterhead: LetterheadInput, path: string): Letterhead {
         const { src, ...position } = letterhead
-        if (!isImageSource(src)) {
+        if (!isFileBytes(src)) {
             throw engineError(
                 'INVALID_DOCUMENT',
                 sourceMessages.letterhead,
@@ -168,27 +167,20 @@ class DocumentEncoder {
 
     #node(node: NodeInput): Node {
         switch (node.t) {
-            case 'image': {
-                const { src, ...rest } = node
-                if (!isImageSource(src)) {
-                    throw engineError(
-                        'INVALID_DOCUMENT',
-                        sourceMessages.image,
-                        `${this.#pathText()}.src`,
-                    )
-                }
-                return { ...rest, asset: this.#assetRegistry.index(src) }
-            }
+            case 'image':
             case 'svg': {
                 const { src, ...rest } = node
-                if (!isSvgSource(src)) {
-                    throw engineError(
-                        'INVALID_DOCUMENT',
-                        sourceMessages.svg,
-                        `${this.#pathText()}.src`,
-                    )
-                }
-                return { ...rest, asset: this.#assetRegistry.index(src) }
+                const asset = this.#assetRegistry.picture(
+                    node.t,
+                    src,
+                    (message) =>
+                        engineError(
+                            'INVALID_DOCUMENT',
+                            message,
+                            `${this.#pathText()}.src`,
+                        ),
+                )
+                return { ...rest, asset }
             }
             case 'view': {
                 const children = this.#nodes(node.children)

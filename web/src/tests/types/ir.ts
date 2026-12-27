@@ -73,9 +73,13 @@ export const imageWithoutBytes = {
     pages: [{ children: [{ t: 'image', asset: 0 }] }],
 } satisfies DocumentInput
 
-export const imageFromPath = {
-    // @ts-expect-error -- paths and URLs are not image sources.
-    pages: [{ children: [{ t: 'image', src: 'logo.png' }] }],
+export const imageFromDataUrl = {
+    pages: [{ children: [{ t: 'image', src: 'data:image/png;base64,' }] }],
+} satisfies DocumentInput
+
+export const imageFromUrl = {
+    // @ts-expect-error -- image sources are bytes or data URLs, not `URL`s.
+    pages: [{ children: [{ t: 'image', src: new URL('data:') }] }],
 } satisfies DocumentInput
 
 export const invalidObjectFit = {

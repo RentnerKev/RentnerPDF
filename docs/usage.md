@@ -356,7 +356,7 @@ export const engine = await createEngine({
 
 | Option                | Default  | Meaning                                                                                                                                                                                                           |
 | --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fonts`               | `[]`     | TrueType/OpenType files as bytes (`Uint8Array` or `ArrayBuffer`). The first font's family is the default; every font is a fallback for missing characters; [`registerFont()`](#fonts-later-and-closing) adds more |
+| `fonts`               | `[]`     | TrueType/OpenType files as bytes or as a base64 `data:` URL each. The first font's family is the default; every font is a fallback for missing characters; [`registerFont()`](#fonts-later-and-closing) adds more |
 | `defaultFont`         | `true`   | Registers the bundled Noto Sans (Regular, Bold, Italic, Bold Italic; Latin, Greek, Cyrillic)                                                                                                                      |
 | `theme`               | –        | App design tokens: `themeFromCss()`/`themeFromCssFile()` results, `{ '--token': value }` overrides, or a list ([themes](#themes))                                                                                 |
 | `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                                                                                                       |
@@ -608,7 +608,7 @@ export function letterPdf(request: Request): Promise<Response> {
 
 ### Fonts later, and closing
 
-`engine.registerFont(bytes)` adds a font while the engine runs. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
+`engine.registerFont(font)` adds a font while the engine runs, as bytes or a `data:` URL. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
 
 `engine.close()` releases the engine: its memory, caches and threads, or the WebAssembly instance. From the call on, every method rejects with `ENGINE_CLOSED`; renders still in progress are cancelled and reject with `ABORTED` (native ones stop at their next page or paragraph), and the promise resolves once they have stopped. Engines support `using` and `await using`; the worker engine of `createWorkerEngine()` has the same `registerFont()` and `close()`.
 
@@ -654,8 +654,8 @@ The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pd
 | `Header`, `Footer`                   | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                  | content                                                  |
 | `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                            | content                                                  |
 | `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                         | strings, numbers, inline `Text` and `Link`, placeholders |
-| `Image`                              | `src` (bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                            | –                                                        |
-| `Svg`                                | `src` (markup or bytes), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                  | –                                                        |
+| `Image`                              | `src` (bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                             | –                                                        |
+| `Svg`                                | `src` (markup, bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                     | –                                                        |
 | `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                               | `Row`s, `Cell`s, content                                 |
 | `Link`                               | `href` or `src`; `View` props for block links                                                                                                       | content or inline text                                   |
 | `Anchor`                             | `id`, `bookmark`                                                                                                                                    | –                                                        |
@@ -1467,10 +1467,25 @@ const header = (
 )
 ```
 
-- `Image` takes the file's bytes (`Uint8Array`, `Buffer` or `ArrayBuffer`): PNG (with alpha), JPEG (embedded unchanged), GIF (first frame) and WebP. RentnerPDF never reads paths or URLs: read or fetch them yourself.
+- `Image` takes the file's bytes (`Uint8Array`, `Buffer` or `ArrayBuffer`) or a base64 `data:` URL: PNG (with alpha), JPEG (embedded unchanged), GIF (first frame) and WebP. RentnerPDF never reads paths or other URLs: read or fetch them yourself.
 - Sizing works like an HTML `<img>` with Tailwind's preflight: natural size (one image pixel per CSS pixel), at most the container width, aspect ratio kept. `aspect-*` classes replace the ratio of the image. With both sizes set, or with an `aspect-*` class, `object-contain`, `object-cover` and `object-*` positions fit it. A picture does not widen the flex and grid columns around it, not even with a fixed height. It does with `min-w-fit`, and with `max-w-none` or another maximum that is not a percentage, unless its width is one (`w-full`).
-- `Svg` takes markup or UTF-8 `.svg` bytes. Basic shapes, paths, gradients and clipping draw as vectors. `transform` works as an attribute and as CSS (`style="transform: rotate(45deg)"`, `<style>` rules), which replaces the attribute as in browsers; `transform-origin` defaults to `0 0` of the view box. Text uses the engine's fonts and stays selectable. Embedded PNG, JPEG, GIF and WebP images use `data:` URLs. Links (`<a>`) draw their content without a PDF link. A `<switch>` draws its first child that draws and whose `requiredExtensions` and `systemLanguage` pass; no extension is supported, so Illustrator's editing data is skipped without a warning. Filters, masks, patterns, animation, `foreignObject`, external references and the CSS `font` shorthand produce `UNSUPPORTED_SVG_FEATURE` warnings. Strict mode turns these into `UNSUPPORTED_IMAGE` errors.
-- The same buffer used twice is embedded once, and the engine cache decodes the same logo once across renders.
+- `Svg` takes markup, UTF-8 `.svg` bytes or a `data:` URL, in base64 or percent-encoded. Basic shapes, paths, gradients and clipping draw as vectors. `transform` works as an attribute and as CSS (`style="transform: rotate(45deg)"`, `<style>` rules), which replaces the attribute as in browsers; `transform-origin` defaults to `0 0` of the view box. Text uses the engine's fonts and stays selectable. Embedded PNG, JPEG, GIF and WebP images use `data:` URLs. Links (`<a>`) draw their content without a PDF link. A `<switch>` draws its first child that draws and whose `requiredExtensions` and `systemLanguage` pass; no extension is supported, so Illustrator's editing data is skipped without a warning. Filters, masks, patterns, animation, `foreignObject`, external references and the CSS `font` shorthand produce `UNSUPPORTED_SVG_FEATURE` warnings. Strict mode turns these into `UNSUPPORTED_IMAGE` errors.
+- The same buffer or `data:` URL used twice is embedded once, and the engine cache decodes the same logo once across renders.
+
+A bundler can put pictures and fonts into the code. The app then needs no `readFile` and no files next to the build. With Vite, `?inline` gives any file as a `data:` URL, and `?raw` gives an SVG as markup:
+
+<!-- snippet: web/src/tests/docs/usage/inline-assets.tsx#inline -->
+
+```tsx
+import { createEngine, Image } from '@rentnerkev/pdf'
+import brandFont from './Brand-Regular.ttf?inline'
+import photo from './photo.jpg?inline'
+
+const engine = await createEngine({ fonts: [brandFont] })
+const cover = <Image src={photo} alt="Green hills" />
+```
+
+A file is a third larger in the code than on disk, so import large ones in server code only.
 
 <!-- snippet: web/src/tests/docs/usage/assets.tsx#links -->
 
@@ -2822,7 +2837,7 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 }
 ```
 
-- `createWorkerEngine({ worker, …options })` takes the engine options of `createEngine()` except `backend` and `threads` (fonts as bytes, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. `worker` is a `Worker` that calls `serveRenderWorker()`, or a `MessagePort`.
+- `createWorkerEngine({ worker, …options })` takes the engine options of `createEngine()` except `backend` and `threads` (`fonts`, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. `worker` is a `Worker` that calls `serveRenderWorker()`, or a `MessagePort`.
 - Components are evaluated on the page. The encoder transfers the buffers it creates to the worker, and the worker transfers the PDF buffer back. Caller-owned buffers are copied once the components are evaluated (fonts when `registerFont()` is called), so they stay usable on the page and later changes do not reach a render that waits for the worker. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `registerFont()` and `close()` work as on [`createEngine()`](#fonts-later-and-closing); `close()` also stops the worker.
 - `usePdf(document, { engine, debounceMs })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`, and while a render runs its [`progress`](#progress). The previous PDF stays visible while a newer one renders or fails. The hook revokes its object URL when the PDF is replaced and on unmount. Pass an object with `renderDetailed()`, a promise of one, or a factory as `engine`. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
 - `<PdfPreview>` with `document` and `engine` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF. The accessible name of the frame is "PDF preview" in every language: pass another one as `title`, such as `title={viewerGerman.previewTitle}`. What the frame shows comes from the browser, in the browser's language.
@@ -3028,7 +3043,7 @@ These fixed bounds also apply with `limits: 'unlimited'`.
 
 The letterhead preflight checks object nesting, cross-reference data, stream expansion and page tree work before opening the PDF. The engine checks each selected page's content before embedding it. It rejects encrypted and unreadable PDFs with `UNSUPPORTED_IMAGE`. Structural limits also apply when the preflight cannot bound an ambiguous object stream, such as a filter defined through an indirect reference.
 
-The engine never performs network or file I/O: images, fonts, SVGs and PDFs arrive as bytes, SVGs load nothing outside their markup, and links accept only `#id`, `http:`, `https:`, `mailto:` and `tel:`. [SECURITY.md](../SECURITY.md) explains how to report a vulnerability.
+The engine never performs network or file I/O: images, fonts, SVGs and PDFs arrive as bytes, all but the PDFs also as `data:` URLs, SVGs load nothing outside their markup, and links accept only `#id`, `http:`, `https:`, `mailto:` and `tel:`. [SECURITY.md](../SECURITY.md) explains how to report a vulnerability.
 
 ### Not supported yet
 
@@ -3072,7 +3087,7 @@ for await (const { pdf } of engine.renderMany(
 ```
 
 - **Large tables:** use `<Table data columns>` instead of thousands of `Row`/`Cell` elements, on both JSX paths.
-- **Images:** pass the same buffer for a repeated logo; the cache (`cache.imageBytesMax`) decodes it once per engine.
+- **Images:** pass the same buffer or `data:` URL for a repeated logo; the cache (`cache.imageBytesMax`) decodes it once per engine.
 - **React:** `NODE_ENV=production`; load data with `use()` before or during the render, not in effects. The own runtime adds less to a render than React (S14 in the [benchmarks](../benchmarks/README.md)).
 - **Repeated texts:** labels and table values that repeat are shaped once per engine (`cache.shapedRunsMax`); the gain is small, as shaping is a small part of a render.
 - **WebAssembly** blocks its thread while rendering; in browsers, render in a Web Worker ([browser preview](#browser-preview)).
