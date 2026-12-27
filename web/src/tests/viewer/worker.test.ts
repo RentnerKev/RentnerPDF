@@ -545,7 +545,7 @@ test('shapes form text with the fonts of the application', async () => {
         ).toMatchObject({ code: 'UNSUPPORTED_FONT' })
         expect(
             await failure({
-                formFonts: ['font.ttf' as unknown as Uint8Array],
+                formFonts: ['font.ttf'],
             }),
         ).toMatchObject({
             message: expect.stringContaining('formFonts[0] must be the bytes'),

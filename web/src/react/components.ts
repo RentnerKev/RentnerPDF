@@ -40,8 +40,7 @@ import type {
 } from '../components/Types/props.types.ts'
 import {
     isAttachmentSource,
-    isImageSource,
-    isSvgSource,
+    isFileBytes,
     sourceMessages,
 } from '../engine/assets.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
@@ -346,7 +345,7 @@ function letterheadFields(
     registry: RenderRegistry,
     { src, page: index }: LetterheadInput,
 ): { asset: number; page?: number } {
-    if (!isImageSource(src)) throw invalid(sourceMessages.letterhead)
+    if (!isFileBytes(src)) throw invalid(sourceMessages.letterhead)
     const asset = registry.asset(src)
     return index === undefined ? { asset } : { asset, page: index }
 }
@@ -580,18 +579,17 @@ export const Text = /*#__PURE__*/ markReactComponent(function Text(
 }, 'Text')
 
 /**
- * A raster image from bytes (PNG, JPEG, GIF, WebP), sized like an HTML
- * `<img>` with Tailwind's preflight.
+ * A raster image (PNG, JPEG, GIF, WebP) from bytes or a `data:` URL, sized
+ * like an HTML `<img>` with Tailwind's preflight.
  */
 export const Image = /*#__PURE__*/ component<ImageProps>(
     'Image',
     (props, registry) => {
         noChildren('Image', props)
         const { src, ...fields } = image(props)
-        if (!isImageSource(src)) throw invalid(sourceMessages.image)
         return element0(registry, 'rpdf-image', {
             ...fields,
-            asset: registry.asset(src),
+            asset: registry.picture('image', src, invalid),
         })
     },
 )
@@ -602,10 +600,9 @@ export const Svg = /*#__PURE__*/ component<SvgProps>(
     (props, registry) => {
         noChildren('Svg', props)
         const { src, ...fields } = svg(props)
-        if (!isSvgSource(src)) throw invalid(sourceMessages.svg)
         return element0(registry, 'rpdf-svg', {
             ...fields,
-            asset: registry.asset(src),
+            asset: registry.picture('svg', src, invalid),
         })
     },
 )

@@ -8,6 +8,7 @@
 - `totals="Total"` and `runningTotals="Subtotal"` label the totals row and both running-total rows of a `<Table>`. In the object of `runningTotals`, `label` names both rows, for example together with `className`; `carryForwardLabel` and `broughtForwardLabel` still name them one by one. A `sum` column that neither prop shows now gives a `NO_EFFECT` warning, which stays a warning with `strict` ([guide](docs/usage.md#tables)). [#511](https://github.com/RentnerKev/RentnerPDF/pull/511)
 - Page sizes take units: `size={{ width: '100mm', height: '62mm' }}`. `mm`, `cm`, `in`, `pt` and `px` work, and numbers stay points. New named sizes are `A0`, `A1`, `A2`, `A6`, `B4`, `B5` and `Tabloid` ([guide](docs/usage.md#document-and-page)). [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
 - `numberFormat('de-DE', 'EUR')` returns the `format` of a table column for amounts as a locale writes them, and `formatAmount(123456, format)` writes a single amount like the cells of the table ([guide](docs/usage.md#element-tables)). [#512](https://github.com/RentnerKev/RentnerPDF/pull/512)
+- `<Image src>`, `<Svg src>`, `createEngine({ fonts })` and `registerFont()` take `data:` URLs, so `import photo from './photo.jpg?inline'` puts a picture on the page without a conversion. Other URLs and paths still fail before rendering, and the messages name both kinds of sources. [#516](https://github.com/RentnerKev/RentnerPDF/pull/516)
 
 ### Server
 

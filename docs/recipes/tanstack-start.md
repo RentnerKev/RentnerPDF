@@ -197,6 +197,19 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
 
 `Invoice`, `InvoiceItem` and `loadInvoice()` are the app's own types and data access. The fixture's [`invoice.tsx`](../../tests/e2e/fixtures/tanstack-start/src/pdf/invoice.tsx) is the complete, tested version (address field, VAT, totals, context).
 
+Vite puts the logo into the server bundle, because a path for `readFile` breaks when only `.output` is deployed. `?raw` gives an SVG as markup. For a photo or a font, `?inline` gives a `data:` URL, which `<Image src>` and `createEngine({ fonts })` take as it is:
+
+<!-- snippet: web/src/tests/docs/recipes/tanstack-start/pdf/team-photo.tsx#photo -->
+
+```tsx
+import { Image } from '@rentnerkev/pdf/react'
+import photo from './photo.jpg?inline'
+
+export function TeamPhoto() {
+    return <Image src={photo} alt="Unser Team" className="w-[35mm]" />
+}
+```
+
 ## Server route
 
 `src/server/invoice-pdf.ts` renders the document into a response:

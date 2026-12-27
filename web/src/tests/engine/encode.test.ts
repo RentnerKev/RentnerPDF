@@ -196,11 +196,11 @@ describe('encodeDocument', () => {
             pages: [{ children: [{ t: 'svg', src: 42 }] }],
         } as unknown as DocumentInput
         expect(() => encodeDocument(input)).toThrow(
-            'INVALID_DOCUMENT: svg src must be SVG markup (a string) or the bytes of an SVG file (Uint8Array or ArrayBuffer) (at pages[0].children[0].src)',
+            'INVALID_DOCUMENT: svg src must be SVG markup, the bytes of an SVG file (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering (at pages[0].children[0].src)',
         )
     })
 
-    test('rejects image sources that are not bytes, with the path', () => {
+    test('rejects image sources that are paths, with the path of the node', () => {
         const input = {
             pages: [
                 {
@@ -215,7 +215,7 @@ describe('encodeDocument', () => {
             ],
         } as unknown as DocumentInput
         expect(() => encodeDocument(input)).toThrow(
-            'INVALID_DOCUMENT: image src must be the image bytes (Uint8Array or ArrayBuffer); read files or fetch URLs before rendering (at pages[0].children[1].children[0].src)',
+            'INVALID_DOCUMENT: image src must be the image bytes (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering (at pages[0].children[1].children[0].src)',
         )
     })
 

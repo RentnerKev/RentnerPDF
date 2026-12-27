@@ -15,7 +15,7 @@ import type {
 } from '../engine/Types/channel.types.ts'
 import type { InvoiceXmlCheck } from '../invoice/Types/generated-xml.types.ts'
 import type { TableColumn } from '../ir/ir.generated.ts'
-import type { AttachmentSource, SvgSource } from '../ir/Types/input.types.ts'
+import type { AttachmentSource, PdfSource } from '../ir/Types/input.types.ts'
 
 /** What crosses into the engine next to the markup. */
 interface RegisteredAssets {
@@ -57,10 +57,16 @@ export class RenderRegistry {
             ),
     }
 
-    /** The asset index of image bytes, SVG markup or a PDF file. */
-    asset(source: SvgSource): number {
+    /** The asset index of a PDF file. */
+    asset(source: PdfSource): number {
         this.#open()
         return this.#assets.index(source)
+    }
+
+    /** The asset index of the `src` of an image or SVG; see `Assets`. */
+    picture(...source: Parameters<Assets['picture']>): number {
+        this.#open()
+        return this.#assets.picture(...source)
     }
 
     /**

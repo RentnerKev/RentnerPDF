@@ -77,13 +77,14 @@ export function stats(): number {
     return shapedRunHits + rendersQueued
 }
 
-// Phase 7a lifecycle: fonts as bytes, registered later; engines dispose.
+// Phase 7a lifecycle: fonts as bytes or data URLs, registered later; engines
+// dispose.
 export const fonts = {
-    fonts: [new Uint8Array(4), new ArrayBuffer(4)],
+    fonts: [new Uint8Array(4), new ArrayBuffer(4), 'data:font/ttf;base64,'],
 } satisfies EngineOptions
 
-// @ts-expect-error: fonts are bytes, never paths
-export const fontPath: EngineOptions = { fonts: ['fonts/Brand.ttf'] }
+// @ts-expect-error: fonts are bytes or data URLs, never `URL`s
+export const fontUrl: EngineOptions = { fonts: [new URL('data:')] }
 
 export async function lifecycle(font: FontSource): Promise<void> {
     const registered: Promise<void> = engine.registerFont(font)
