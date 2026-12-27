@@ -118,9 +118,9 @@ fn wrapping(class: &str) -> String {
     view(&format!("flex flex-wrap {class}"), &words)
 }
 
-/// The place of an item with `class` in a grid with `grid` columns.
-fn wrapping_item(grid: &str, class: &str) -> [f32; 4] {
-    items(&page(&view(&format!("grid {grid}"), &[wrapping(class)])))[0]
+/// The place of an item with `class` in a box with `container`.
+fn wrapping_item(container: &str, class: &str) -> [f32; 4] {
+    items(&page(&view(container, &[wrapping(class)])))[0]
 }
 
 #[test]
@@ -146,7 +146,7 @@ fn items_sized_by_their_content_leave_room_for_their_margins() {
         ("w-min mx-[10pt]", [10.0, 0.0, 18.0, 40.0]),
         ("mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
     ] {
-        let actual = wrapping_item("w-[60pt] grid-cols-[60pt]", class);
+        let actual = wrapping_item("grid w-[60pt] grid-cols-[60pt]", class);
         assert_eq!(actual, expected, "{class}");
     }
 }
@@ -169,7 +169,7 @@ fn text_wraps_between_the_margins_of_its_item() {
 
 #[test]
 fn margins_leave_less_room_in_several_columns() {
-    let grid = "w-[60pt] gap-[10pt] grid-cols-[20pt_30pt]";
+    let grid = "grid w-[60pt] gap-[10pt] grid-cols-[20pt_30pt]";
     for (class, expected) in [
         ("w-fit mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
         ("ml-auto mr-[10pt]", [0.0, 0.0, 50.0, 20.0]),
@@ -190,6 +190,91 @@ fn a_row_is_as_tall_as_the_lines_between_the_margins() {
             &[wrapping(class), view("", &[])],
         );
         assert_eq!(items(&page(&grid))[1][3], 40.0, "{class}");
+    }
+}
+
+/// The place of an item with `class` in a `flex-col` box with `column`.
+fn column_item(column: &str, class: &str) -> [f32; 4] {
+    wrapping_item(&format!("flex flex-col {column}"), class)
+}
+
+#[test]
+fn column_items_sized_by_their_content_leave_room_for_their_margins() {
+    for (class, expected) in [
+        // One line is 72 pt wide, so the content wraps in 60 pt.
+        ("w-fit", [0.0, 0.0, 60.0, 20.0]),
+        ("w-fit mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
+        ("w-fit ml-[20pt] mr-[10pt]", [20.0, 0.0, 30.0, 40.0]),
+        ("self-start mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
+        ("self-center ml-[5pt]", [5.0, 0.0, 55.0, 20.0]),
+        ("self-end mr-[10pt]", [0.0, 0.0, 50.0, 20.0]),
+        ("ml-auto mr-[10pt]", [0.0, 0.0, 50.0, 20.0]),
+        ("ml-[10pt] mr-auto", [10.0, 0.0, 50.0, 20.0]),
+        ("mx-auto", [0.0, 0.0, 60.0, 20.0]),
+        // A negative margin makes room, also for a limit from the content.
+        ("w-fit mr-[-12pt]", [0.0, 0.0, 72.0, 10.0]),
+        ("w-max max-w-fit mr-[-12pt]", [0.0, 0.0, 72.0, 10.0]),
+        (
+            "w-[90pt] max-w-fit h-[5pt] min-h-fit mr-[-12pt]",
+            [0.0, 0.0, 72.0, 10.0],
+        ),
+        // The margins leave less than one box needs.
+        ("w-fit mx-[25pt]", [25.0, 0.0, 18.0, 40.0]),
+        // Percentages of margins count against the box around the item.
+        ("w-fit mx-[10%]", [6.0, 0.0, 48.0, 20.0]),
+        // Limits, other widths and stretched items stay as they were.
+        ("w-fit mx-[10pt] max-w-[25pt]", [10.0, 0.0, 25.0, 40.0]),
+        ("w-max mx-[10pt]", [10.0, 0.0, 72.0, 10.0]),
+        ("w-min mx-[10pt]", [10.0, 0.0, 18.0, 40.0]),
+        ("mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
+    ] {
+        let actual = column_item("w-[60pt]", class);
+        assert_eq!(actual, expected, "{class}");
+    }
+}
+
+#[test]
+fn a_column_aligns_items_between_their_margins() {
+    for (column, class, expected) in [
+        ("items-start", "mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
+        ("items-center", "mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
+        ("items-end", "ml-[20pt] mr-[10pt]", [20.0, 0.0, 30.0, 40.0]),
+        // In a column that wraps, stretched items are measured without a
+        // width first.
+        ("flex-wrap h-[90pt]", "mx-[10pt]", [10.0, 0.0, 40.0, 20.0]),
+        (
+            "flex-wrap h-[90pt] items-end",
+            "mx-[10pt]",
+            [10.0, 0.0, 40.0, 20.0],
+        ),
+    ] {
+        let actual = column_item(&format!("w-[60pt] {column}"), class);
+        assert_eq!(actual, expected, "{column}");
+    }
+}
+
+#[test]
+fn a_column_is_as_tall_as_the_lines_between_the_margins() {
+    let text = r#"{"t":"text","text":"one two three four five six seven eight"}"#;
+    let column = view(
+        "flex flex-col w-[60pt] text-[8pt] leading-[12pt]",
+        &[
+            view("w-fit mx-[10pt]", &[text.to_owned()]),
+            view("h-[10pt]", &[]),
+        ],
+    );
+    assert_eq!(
+        items(&page(&column)),
+        [[10.0, 0.0, 40.0, 60.0], [0.0, 60.0, 60.0, 10.0]]
+    );
+}
+
+#[test]
+fn margins_leave_a_row_of_items_as_it_was() {
+    // Items of a row shrink by themselves, whatever their margins are.
+    for class in ["w-fit mx-[10pt]", "self-start mx-[10pt]"] {
+        let actual = wrapping_item("flex w-[60pt]", class);
+        assert_eq!(actual, [10.0, 0.0, 40.0, 20.0], "{class}");
     }
 }
 

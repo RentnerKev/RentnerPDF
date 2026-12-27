@@ -32,6 +32,22 @@ function paragraph(
     }
 }
 
+/** A paragraph in an item with margins, in a 155 pt wide column. */
+function columnItem(column: string, item: string) {
+    return (
+        <Document>
+            <Page className="text-[8pt]">
+                <View className={`flex flex-col w-[155pt] ${column}`}>
+                    <View className={`ml-[20pt] mr-[35pt] ${item}`}>
+                        <Text>{words}</Text>
+                    </View>
+                    <Text className="self-stretch">Below</Text>
+                </View>
+            </Page>
+        </Document>
+    )
+}
+
 describe('line breaking', () => {
     test('JSX carries the document hyphenation options into IR', async () => {
         const hyphenation = {
@@ -109,6 +125,26 @@ describe('line breaking', () => {
         )
         expect(tagged.warnings).toEqual([])
     })
+
+    test.each(['native', 'wasm'] as const)(
+        'text wraps between the margins of an item in a column (%s)',
+        async (backend) => {
+            const engine = await createEngine({ backend })
+            const pdfs = await Promise.all(
+                [
+                    columnItem('', 'w-[100pt]'),
+                    columnItem('', 'w-fit'),
+                    columnItem('', 'self-start'),
+                    columnItem('items-start', ''),
+                    columnItem('items-end', ''),
+                ].map((element) => engine.render(element)),
+            )
+            const expected = pdfs[0]!
+            expect(pdfs.map((pdf) => same(pdf, expected))).toEqual(
+                pdfs.map(() => true),
+            )
+        },
+    )
 
     test('the WebAssembly backend breaks lines byte-identically', async () => {
         const [native, wasm] = await Promise.all([
