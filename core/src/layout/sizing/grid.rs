@@ -7,7 +7,6 @@ use super::frame::Frame;
 use super::*;
 use crate::layout::box_style::BoxStyle;
 use crate::layout::flow::EPSILON;
-use crate::layout::geometry::Rect;
 use crate::style::{GridLine, Track, TrackBreadth};
 
 #[derive(Clone, Copy)]
@@ -408,15 +407,6 @@ impl Tracks {
     }
 }
 
-/// Asks an item for its size in `area`. If its content sets its width, that
-/// has the room between the margins.
-fn query_in(area: Size<Option<f32>>, margin: &Rect<f32>) -> LayoutInput {
-    let mut query = LayoutInput::new(area);
-    let space = query.available_space.width;
-    query.available_space.width = space.limited(margin.horizontal_axis_sum());
-    query
-}
-
 /// Whether an item with `style` stretches to the height of its row in `grid`.
 fn fills_row(style: &BoxStyle, grid: &BoxStyle) -> bool {
     style.size.height.is_auto()
@@ -527,7 +517,7 @@ impl BoxTree {
                 width: Some(width),
                 height: None,
             };
-            let mut query = query_in(area, &margin);
+            let mut query = LayoutInput::item(area, margin);
             // Between automatic margins, or if it is aligned, an item is as
             // wide as its content, and its aspect ratio makes the height
             // follow.
@@ -720,7 +710,7 @@ impl BoxTree {
                 height: Some(area_height),
             };
             let margin = properties.margin.resolve(area.width);
-            let mut query = query_in(area, &margin);
+            let mut query = LayoutInput::item(area, margin);
             query.run_mode = input.run_mode;
             let has_ratio = properties.aspect_ratio.is_some();
             // An item with an aspect ratio fills the column and takes its
