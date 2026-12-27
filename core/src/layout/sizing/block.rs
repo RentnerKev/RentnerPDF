@@ -88,6 +88,7 @@ impl BoxTree {
         let mut previous = Margins::default();
         let mut before = Margins::default();
         let mut at_top = true;
+        let mut baseline = None;
         let mut candidates = Vec::new();
         for &child in &children {
             let item = self.node(child);
@@ -136,6 +137,9 @@ impl BoxTree {
             let position_y = if share_top { y } else { y + joined.value() };
             if share_top {
                 before = before.merge(joined);
+            }
+            if let Some(first) = child_layout.baseline {
+                baseline.get_or_insert(position_y + first);
             }
             if child_layout.through {
                 previous = joined.merge(end);
@@ -195,6 +199,7 @@ impl BoxTree {
                 // where it would not end up in the next column.
                 let end = (last + previous.value()).min(total / f32::from(columns.count));
                 y = inset.top + columns.height.max(end);
+                baseline = baseline.map(|first| inset.top + columns.position(first - inset.top).y);
                 for candidate in &mut candidates {
                     let origin = columns.position(candidate.origin.y - inset.top);
                     candidate.origin.x += origin.x;
@@ -209,6 +214,7 @@ impl BoxTree {
             before,
             after,
             through,
+            baseline,
             oof_candidates: if input.place() {
                 candidates
             } else {

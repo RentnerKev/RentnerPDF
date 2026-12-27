@@ -1,0 +1,460 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Baselines",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": {
+                "width": 420,
+                "height": 440
+            },
+            "className": "p-[10mm] text-[8pt]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Baselines",
+                    "className": "text-sm font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "Texts of several sizes",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "grid grid-cols-3 gap-2",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex items-baseline gap-1 border border-gray-300",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "from"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "480",
+                                    "className": "text-3xl font-bold"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "EUR per month",
+                                    "className": "text-xs"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex items-baseline gap-1 h-14 border border-gray-300",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "from"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "480",
+                                    "className": "text-3xl font-bold"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "EUR per month",
+                                    "className": "text-xs"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex items-baseline gap-1 flex-row-reverse border border-gray-300",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "from"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "480",
+                                    "className": "text-3xl font-bold"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "EUR per month",
+                                    "className": "text-xs"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2 divide-y divide-gray-300",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex items-baseline justify-between py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Orders"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "1,284",
+                                    "className": "text-xl"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex items-baseline justify-between py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Open since the last delivery"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "97",
+                                    "className": "text-base leading-none"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex items-baseline justify-between py-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Total"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "12,480.00",
+                                    "className": "text-2xl font-bold"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-2 grid grid-cols-[auto_1fr_auto] items-baseline gap-x-2 bg-gray-100",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Orders",
+                            "className": "font-bold"
+                        },
+                        {
+                            "t": "text",
+                            "text": "A note that takes more than one line here"
+                        },
+                        {
+                            "t": "text",
+                            "text": "1,284",
+                            "className": "text-right text-xl"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Open since the last delivery",
+                            "className": "font-bold"
+                        },
+                        {
+                            "t": "text",
+                            "text": "A note that takes more than one line here"
+                        },
+                        {
+                            "t": "text",
+                            "text": "97",
+                            "className": "text-right text-base leading-none"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Total",
+                            "className": "font-bold"
+                        },
+                        {
+                            "t": "text",
+                            "text": "A note that takes more than one line here"
+                        },
+                        {
+                            "t": "text",
+                            "text": "12,480.00",
+                            "className": "text-right text-2xl font-bold"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Boxes with their first line",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "flex items-baseline gap-2 border border-gray-300",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Row",
+                            "className": "text-xl"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Padding",
+                            "className": "border-2 border-sky-600 px-2 py-1.5"
+                        },
+                        {
+                            "t": "view",
+                            "className": "bg-sky-200 p-1",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-2 bg-sky-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Below a line"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "and more"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex h-14 items-center bg-sky-200",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "In the middle",
+                                    "className": "text-xs"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "image",
+                            "alt": "On the line",
+                            "className": "h-5 w-5",
+                            "asset": 0
+                        },
+                        {
+                            "t": "table",
+                            "className": "w-[60pt] bg-sky-200",
+                            "children": [
+                                {
+                                    "t": "row",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "px-1 pb-0.5",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Table"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "row",
+                                    "children": [
+                                        {
+                                            "t": "cell",
+                                            "className": "px-1 pb-0.5",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Second"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "text",
+                            "text": "Top",
+                            "className": "self-start text-xs"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Middle",
+                            "className": "my-auto text-xs"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Several rows",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "grid grid-cols-3 gap-2",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex flex-wrap items-baseline gap-x-2 border border-gray-300",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "One",
+                                    "className": "text-xs"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "two",
+                                    "className": "text-xl"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "three",
+                                    "className": "text-sm p-1 bg-sky-200"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "text-xs"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "five",
+                                    "className": "text-xl"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "six",
+                                    "className": "text-sm p-1 bg-sky-200"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "seven",
+                                    "className": "text-xs"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-wrap-reverse items-baseline gap-x-2 border border-gray-300",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "One",
+                                    "className": "text-xs"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "two",
+                                    "className": "text-xl"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "three",
+                                    "className": "text-sm p-1 bg-sky-200"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "text-xs"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "five",
+                                    "className": "text-xl"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "six",
+                                    "className": "text-sm p-1 bg-sky-200"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "seven",
+                                    "className": "text-xs"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-3 items-baseline gap-x-2 border border-gray-300",
+                            "dir": "rtl",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "One",
+                                    "className": "text-xs"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "two",
+                                    "className": "text-xl"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "three",
+                                    "className": "text-sm p-1 bg-sky-200"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "four",
+                                    "className": "text-xs"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "five",
+                                    "className": "text-xl"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "six",
+                                    "className": "text-sm p-1 bg-sky-200"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "seven",
+                                    "className": "text-xs"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "A row on the next page",
+                    "className": "mt-4 mb-1.5 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "flex items-baseline gap-1 border border-gray-300 py-3",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "from"
+                        },
+                        {
+                            "t": "text",
+                            "text": "480",
+                            "className": "text-3xl font-bold"
+                        },
+                        {
+                            "t": "text",
+                            "text": "EUR per month",
+                            "className": "text-xs"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

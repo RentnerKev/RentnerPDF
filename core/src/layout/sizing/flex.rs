@@ -1,5 +1,6 @@
 //! Flex line collection, flexible length resolution and alignment in logical axes.
 
+use super::baseline::{SharedBaseline, TopRow};
 use super::frame::Frame;
 use super::*;
 use crate::layout::box_style::BoxStyle;
@@ -84,6 +85,8 @@ struct Item {
     margins: [f32; 4],
     auto: [bool; 4],
     align: Align,
+    /// Whether the item meets others of its row at their baselines.
+    at_baseline: bool,
     stretch: bool,
     main: f32,
     /// The height that an item with an aspect ratio inside has from its
@@ -97,7 +100,7 @@ struct Item {
 struct FlexLine {
     range: Range<usize>,
     cross: f32,
-    baseline: f32,
+    baseline: SharedBaseline,
 }
 
 impl Item {
@@ -106,6 +109,17 @@ impl Item {
     }
     fn outer_cross(&self) -> f32 {
         self.cross + self.margins[2] + self.margins[3]
+    }
+    /// The distance from the start of the line to the baseline of this item,
+    /// laid out as `output`, if the item is at that start.
+    fn before_baseline(&self, output: &LayoutOutput, axes: Axes) -> f32 {
+        let baseline = output.baseline_or_edge();
+        self.margins[2]
+            + if axes.cross_reverse {
+                output.size.height - baseline
+            } else {
+                baseline
+            }
     }
     /// Whether the content alone sets the height of this column item. Boxes
     /// in the item cannot refer to such a height.
@@ -453,6 +467,7 @@ impl BoxTree {
                 margins,
                 auto,
                 align,
+                at_baseline: axes.row && properties.is_at_baseline(style),
                 stretch,
                 main: basis.min(maximum).max(min),
                 natural_height: natural_height
@@ -482,7 +497,7 @@ impl BoxTree {
                 lines.push(FlexLine {
                     range: start..index,
                     cross: 0.0,
-                    baseline: 0.0,
+                    baseline: SharedBaseline::default(),
                 });
                 start = index;
                 line_length = 0.0;
@@ -493,7 +508,7 @@ impl BoxTree {
             lines.push(FlexLine {
                 range: start..items.len(),
                 cross: 0.0,
-                baseline: 0.0,
+                baseline: SharedBaseline::default(),
             });
         }
         for line in &mut lines {
@@ -503,7 +518,6 @@ impl BoxTree {
                 main,
                 main_gap * children.len().saturating_sub(1) as f32,
             );
-            let mut descent = 0.0_f32;
             for item in children {
                 let mut measure = LayoutInput::new(parent);
                 measure.known_dimensions = axes.size(Some(item.main), None);
@@ -516,15 +530,18 @@ impl BoxTree {
                 } else if !axes.row && !item.stretch {
                     measure.known_dimensions.width = self.width_across(item);
                 }
-                item.cross = axes.cross(self.compute_child_layout(item.id, measure).size);
+                if item.at_baseline {
+                    measure.run_mode = RunMode::FindBaseline;
+                }
+                let measured = self.compute_child_layout(item.id, measure);
+                item.cross = axes.cross(measured.size);
                 line.cross = line.cross.max(item.outer_cross());
-                if axes.row && item.align == Align::Baseline {
-                    let top = item.margins[if axes.cross_reverse { 3 } else { 2 }];
-                    line.baseline = line.baseline.max(top + item.cross);
-                    descent = descent.max(item.margins[if axes.cross_reverse { 2 } else { 3 }]);
+                if item.at_baseline {
+                    let position = item.before_baseline(&measured, axes);
+                    line.baseline.add(position, item.outer_cross());
                 }
             }
-            line.cross = line.cross.max(line.baseline + descent);
+            line.cross = line.cross.max(line.baseline.extent());
         }
         let natural_cross = lines.iter().map(|line| line.cross).sum::<f32>()
             + cross_gap * lines.len().saturating_sub(1) as f32;
@@ -550,7 +567,7 @@ impl BoxTree {
             width: frame.width(size.width),
             height: frame.height(size.height),
         });
-        if !input.place() {
+        if !input.needs_positions() {
             return output;
         }
         let line_sum = lines.iter().map(|line| line.cross).sum::<f32>()
@@ -561,7 +578,13 @@ impl BoxTree {
             lines.len(),
             cross_flipped,
         );
-        for line in lines {
+        let mut top_row = TopRow::default();
+        let top_line = if cross_flipped {
+            lines.len().saturating_sub(1)
+        } else {
+            0
+        };
+        for (index, line) in lines.into_iter().enumerate() {
             let group = &mut items[line.range.clone()];
             let free = main
                 - (group.iter().map(Item::outer_main).sum::<f32>()
@@ -608,7 +631,7 @@ impl BoxTree {
                     item.cross
                 };
                 let mut query = LayoutInput::new(parent);
-                query.run_mode = RunMode::PerformLayout;
+                query.run_mode = input.run_mode;
                 query.known_dimensions = axes.size(Some(item.main), Some(natural));
                 if item.keeps_natural_height()
                     || axes.row && !item.stretch && self.holds_ratio_inside(item.id)
@@ -624,12 +647,8 @@ impl BoxTree {
                     } else {
                         0.0
                     }
-                } else if item.align == Align::Baseline && axes.row {
-                    if axes.cross_reverse {
-                        line.cross - line.baseline - before
-                    } else {
-                        line.baseline - item.cross - before
-                    }
+                } else if item.at_baseline {
+                    line.baseline.position() - item.before_baseline(&result, axes)
                 } else {
                     align_offset(item.align, space, cross_flipped)
                 };
@@ -642,18 +661,19 @@ impl BoxTree {
                         cross_pos
                     },
                 );
-                self.place_child(
-                    item.id,
-                    Point {
-                        x: frame.inset.left + physical.width,
-                        y: frame.inset.top + physical.height,
-                    },
-                    &mut result,
-                    &mut output.oof_candidates,
-                );
+                let origin = Point {
+                    x: frame.inset.left + physical.width,
+                    y: frame.inset.top + physical.height,
+                };
+                if index == top_line {
+                    let baseline = origin.y + result.baseline_or_edge();
+                    top_row.add(baseline, item.at_baseline, main_flipped);
+                }
+                self.place_child(item.id, origin, &mut result, &mut output.oof_candidates);
             }
             line_start += line.cross + cross_gap + between_lines;
         }
+        output.baseline = top_row.baseline();
         for child in absolute {
             let properties = &self.node(child).style;
             let mut query = LayoutInput::new(parent);

@@ -400,6 +400,7 @@ impl Builder<'_> {
         self.tree.has_content_sizes |=
             converted.aspect_ratio.is_some() || converted.has_content_limits();
         self.tree.has_transforms |= converted.transform.is_some();
+        self.tree.has_baselines |= converted.aligns_baselines();
         self.box_styles.insert(key, Rc::clone(&converted));
         converted
     }

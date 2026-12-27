@@ -952,6 +952,23 @@ const signatures = (
 - An item that is not stretched is as wide as its content, or as its `w-*` class says.
 - Content that is larger than its box reaches over both edges when it is centered, and over the first one when it is aligned to the end. The `-safe` classes (`justify-center-safe`, `items-end-safe`, `self-center-safe`, `place-content-center-safe`) keep the start of it inside of the box.
 - In a `grid`, these classes do not move an `absolute` child; use `top-*`, `left-*` and the like.
+
+`items-baseline` lets the texts of a `flex` or `grid` row stand on one line, whatever their size, line height or font. `self-baseline` does so for single items.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#baseline -->
+
+```tsx
+const price = (
+    <View className="flex items-baseline gap-[1mm]">
+        <Text>from</Text>
+        <Text className="text-3xl font-bold">480</Text>
+        <Text className="text-xs">EUR per month</Text>
+    </View>
+)
+```
+
+- A `<View>` stands on the line with its first line of text, also if that is in a box inside of it. Padding and borders above the text count. Images and boxes without text stand on the line with their bottom edge.
+- The row gets as tall as it needs for this. Each row of `flex-wrap` and each row of a grid has a line of its own.
 - Alignment to the last baseline (`items-baseline-last`) is not supported.
 
 ### Invisible boxes

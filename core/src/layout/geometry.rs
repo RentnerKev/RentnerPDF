@@ -142,6 +142,8 @@ impl AvailableSpace {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum RunMode {
     ComputeSize,
+    /// Measures the box and finds its first baseline.
+    FindBaseline,
     PerformLayout,
 }
 
@@ -205,6 +207,11 @@ impl LayoutInput {
     pub fn place(self) -> bool {
         self.run_mode == RunMode::PerformLayout
     }
+
+    /// Whether the answer depends on where the boxes inside are.
+    pub fn needs_positions(self) -> bool {
+        self.run_mode != RunMode::ComputeSize
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -247,6 +254,10 @@ pub(super) struct LayoutOutput {
     pub before: Margins,
     pub after: Margins,
     pub through: bool,
+    /// The first baseline of the box from its top edge, if it has one and
+    /// the request needs positions. Texts only have one in a document that
+    /// aligns boxes at theirs.
+    pub baseline: Option<f32>,
     pub oof_candidates: Vec<Candidate>,
 }
 

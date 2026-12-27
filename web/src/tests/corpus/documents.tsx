@@ -6,6 +6,7 @@
 // corpus engine reads the corpus theme (`fixtures/themes/corpus.json`).
 import { Accessibility } from './documents/accessibility.tsx'
 import { AlignmentVisibility } from './documents/alignment-visibility.tsx'
+import { Baselines } from './documents/baselines.tsx'
 import { BoxShapes } from './documents/box-shapes.tsx'
 import { Columns } from './documents/columns.tsx'
 import { ContentLimits } from './documents/content-limits.tsx'
@@ -99,6 +100,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'alignment-visibility',
         covers: 'grid items in their columns and rows: containers and single items, images, right-to-left text; safe alignment of content that is too large; invisible words, links, headings, boxes, list items, cells and rows with visible ones in them',
         element: <AlignmentVisibility />,
+    },
+    {
+        name: 'baselines',
+        covers: 'first baselines in flex and grid rows: texts of several sizes and line heights, boxes with padding, borders and boxes in them, an image, a table, wrapped, reversed and right-to-left rows, automatic margins, and a row that moves to the next page',
+        element: <Baselines />,
     },
     {
         name: 'facing-pages',

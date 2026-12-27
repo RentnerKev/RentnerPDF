@@ -479,6 +479,14 @@ impl TextLeaf {
         height
     }
 
+    /// The first baseline at content width `width`, from the top of the
+    /// content.
+    pub(super) fn first_baseline(&mut self, width: f32) -> Option<f32> {
+        self.set_width(width);
+        let line = self.lines.lines.first()?;
+        Some(line.top + line.baseline)
+    }
+
     /// Breaks the lines for the final content width.
     pub(super) fn set_width(&mut self, width: f32) {
         let width = width.max(0.0);

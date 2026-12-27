@@ -297,7 +297,7 @@ function spaced() {
     ]
 }
 
-/** Styled lines, items of grids in all places and boxes that are not drawn. */
+/** Styled lines, aligned items and boxes that are not drawn. */
 function aligned(photo: Uint8Array) {
     const lines = [
         'underline decoration-double decoration-teal-600',
@@ -330,6 +330,14 @@ function aligned(photo: Uint8Array) {
                 },
                 boxes,
             ),
+        ),
+        ...['flex gap-4', 'grid grid-cols-4'].map((className) =>
+            view({ className: `mt-4 items-baseline border ${className}` }, [
+                text({ className: 'text-3xl font-bold' }, '480'),
+                text({ className: 'text-xs' }, 'EUR'),
+                view({ className: 'border-2 p-2' }, boxes.slice(0, 2)),
+                image({ src: photo, alt: 'Photo', className: 'h-[8mm]' }),
+            ]),
         ),
         view({ className: 'invisible mt-4 border bg-red-600 p-2 shadow-md' }, [
             text('Not drawn'),

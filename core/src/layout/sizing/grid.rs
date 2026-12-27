@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use super::baseline::{SharedBaseline, TopRow};
 use super::frame::Frame;
 use super::*;
 use crate::layout::box_style::BoxStyle;
@@ -513,10 +514,10 @@ impl BoxTree {
         columns: &Tracks,
         frame: &Frame,
         smallest: f32,
-    ) -> (f32, BTreeMap<i64, f32>) {
+    ) -> (f32, BTreeMap<i64, SharedBaseline>) {
         let style = &frame.style;
         let inner = frame.inner();
-        let mut baselines = BTreeMap::<i64, f32>::new();
+        let mut baselines = BTreeMap::<i64, SharedBaseline>::new();
         let mut row_heights = Vec::with_capacity(items.len());
         for i in items {
             let (_, width) = columns.area(i.x, i.column.span);
@@ -543,18 +544,22 @@ impl BoxTree {
                 query.known_dimensions.width =
                     Some(node.style.width_in_columns(style, width, query.parent_size));
             }
-            let baseline = node.style.align(style) == Align::Baseline;
-            let size = self.compute_child_layout(i.id, query).size;
-            let height = size.height + margin.vertical_axis_sum();
-            let ascent = baseline.then_some(margin.top + size.height);
-            if let Some(ascent) = ascent {
-                let row = baselines.entry(i.y).or_default();
-                *row = row.max(ascent);
+            let at_baseline = node.style.is_at_baseline(style);
+            if at_baseline {
+                query.run_mode = RunMode::FindBaseline;
             }
-            row_heights.push((height, ascent));
+            let measured = self.compute_child_layout(i.id, query);
+            let height = measured.size.height + margin.vertical_axis_sum();
+            let position = at_baseline.then(|| margin.top + measured.baseline_or_edge());
+            if let Some(position) = position {
+                baselines.entry(i.y).or_default().add(position, height);
+            }
+            row_heights.push((height, position));
         }
-        for (i, (height, ascent)) in items.iter().zip(row_heights) {
-            let height = height + ascent.map_or(0.0, |ascent| baselines[&i.y] - ascent);
+        for (i, (height, position)) in items.iter().zip(row_heights) {
+            // What moves the item down to the baseline adds to its height.
+            let shift = position.map_or(0.0, |position| baselines[&i.y].position() - position);
+            let height = height + shift;
             rows.contribute(i.y, i.row.span, height, height, height);
         }
         rows.resolve(
@@ -696,9 +701,11 @@ impl BoxTree {
             }
         }
         let mut output = LayoutOutput::from_outer_size(Size { width, height });
-        if !input.place() {
+        if !input.needs_positions() {
             return output;
         }
+        let mut top_row = TopRow::default();
+        let first = items.iter().map(|item| (item.y, item.x)).min();
         for item in items {
             let (x, area_width) = columns.area(item.x, item.column.span);
             let (y, area_height) = rows.area(item.y, item.row.span);
@@ -706,6 +713,7 @@ impl BoxTree {
             let properties = Rc::clone(&node.style);
             let replaced = matches!(node.kind, BoxKind::Image(_));
             let align = properties.align(style);
+            let at_baseline = properties.is_at_baseline(style);
             let auto = properties.margin.map(Dimension::is_auto);
             let area = Size {
                 width: Some(area_width),
@@ -713,7 +721,7 @@ impl BoxTree {
             };
             let margin = properties.margin.resolve(area.width);
             let mut query = query_in(area, &margin);
-            query.run_mode = RunMode::PerformLayout;
+            query.run_mode = input.run_mode;
             let has_ratio = properties.aspect_ratio.is_some();
             // An item with an aspect ratio fills the column and takes its
             // height from there. One that does not fill the column, or is
@@ -773,10 +781,8 @@ impl BoxTree {
             };
             let top = if auto.top || auto.bottom {
                 offset(auto.top, auto.bottom, free_y.max(0.0))
-            } else if align == Align::Baseline {
-                baselines.get(&item.y).copied().unwrap_or(child.size.height)
-                    - margin.top
-                    - child.size.height
+            } else if let Some(row) = baselines.get(&item.y).filter(|_| at_baseline) {
+                row.position() - margin.top - child.baseline_or_edge()
             } else {
                 align_offset(align, free_y, false)
             };
@@ -785,16 +791,18 @@ impl BoxTree {
             } else {
                 x
             };
-            self.place_child(
-                item.id,
-                Point {
-                    x: frame.inset.left + x + margin.left + left,
-                    y: frame.inset.top + y + margin.top + top,
-                },
-                &mut child,
-                &mut output.oof_candidates,
-            );
+            let origin = Point {
+                x: frame.inset.left + x + margin.left + left,
+                y: frame.inset.top + y + margin.top + top,
+            };
+            if let Some(first) = first
+                && (at_baseline && item.y == first.0 || (item.y, item.x) == first)
+            {
+                top_row.add(origin.y + child.baseline_or_edge(), at_baseline, false);
+            }
+            self.place_child(item.id, origin, &mut child, &mut output.oof_candidates);
         }
+        output.baseline = top_row.baseline();
         // Right to left, the static position is at the right content edge.
         let end = style.direction == Direction::Rtl;
         for id in absolute {

@@ -98,7 +98,7 @@ impl Frame {
         let (Some(width), Some(height)) = (self.known.width, self.known.height) else {
             return None;
         };
-        (!input.place() && !input.collapse && !self.grows_with_content)
+        (!input.needs_positions() && !input.collapse && !self.grows_with_content)
             .then_some(Size { width, height })
     }
 

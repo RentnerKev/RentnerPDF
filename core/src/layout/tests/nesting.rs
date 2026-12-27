@@ -13,16 +13,18 @@ use crate::layout::sizing::cache::{
     BOX_MEASUREMENTS, EXTRA_WORK, EXTRA_WORK_LIMIT, ExtraWork, WORK_BUDGET,
 };
 
-const MODES: [&str; 13] = [
+const MODES: [&str; 15] = [
     "",
     "flex",
     "flex items-start",
+    "flex items-baseline",
     "flex flex-wrap",
     "flex flex-col",
     "flex flex-col items-start",
     "flex flex-col flex-wrap",
     "flex flex-col flex-wrap items-center",
     "grid",
+    "grid items-baseline",
     "grid grid-cols-2",
     "grid grid-cols-[auto_1fr]",
     "grid grid-cols-[auto_1fr] items-start",
