@@ -36,9 +36,10 @@ pub(crate) struct ImageLeaf {
     fit: ObjectFit,
     position: ObjectPosition,
     /// `width` or `max-width` is a percentage (the preflight `max-width:
-    /// 100%` included): a compressible replaced element, whose min-content
-    /// contribution is zero, so flex and grid items can shrink it
-    /// (CSS Sizing 3 §5.2.2).
+    /// 100%` included): a compressible replaced element, which counts as
+    /// zero wide for the smallest width of the boxes around it, so columns
+    /// can shrink it (CSS Sizing 3 §5.2.2). A minimum from its content, such
+    /// as `min-w-fit`, keeps its width.
     compressible: bool,
 }
 
@@ -57,15 +58,38 @@ pub(super) struct Placement {
 impl ImageLeaf {
     pub(super) fn new(asset: u32, natural: &Natural, style: &ComputedStyle) -> Self {
         let percentage = |size: Option<Size>| matches!(size, Some(Size::Length(length)) if length.percent != 0.0);
+        let fits_content = matches!(
+            style.min_width,
+            Some(Size::MinContent | Size::MaxContent | Size::FitContent)
+        );
         Self {
             asset,
             natural: (natural.width * PT_PER_PX, natural.height * PT_PER_PX),
             fit: style.object_fit.unwrap_or(natural.fit),
             position: style.object_position.unwrap_or(natural.position),
-            compressible: percentage(style.width)
+            compressible: (percentage(style.width)
                 || style.max_width.is_none()
-                || percentage(style.max_width),
+                || percentage(style.max_width))
+                && !fits_content,
         }
+    }
+
+    /// Whether a layout request is about the smallest width of the boxes
+    /// around an image that can shrink, for which only its minimum counts.
+    /// The minimum of a flex item, which leaves its own width out, is the
+    /// width that follows from its height (CSS Flexbox §4.5).
+    pub(super) fn is_compressed(&self, style: &BoxStyle, inputs: &LayoutInput) -> bool {
+        let known = inputs.known_dimensions;
+        self.compressible
+            && known.width.is_none()
+            && inputs.available_space.width.is_minimum()
+            && (inputs.own_sizes == OwnSizes::All
+                || known.height.is_none()
+                    && style
+                        .size
+                        .height
+                        .resolve(inputs.parent_size.height)
+                        .is_none())
     }
 
     /// The border-box size for a layout request. Sizes are border-box
@@ -114,12 +138,12 @@ impl ImageLeaf {
         let height_for = |width| self.height_for(width, style, inset);
         let width_for = |height| self.width_for(height, style, inset);
         let (width, height) = match (width, height) {
+            (_, height) if self.is_compressed(style, inputs) => {
+                (min_width, height.unwrap_or_else(|| height_for(min_width)))
+            }
             (Some(width), Some(height)) => (width, height),
             (Some(width), None) => (width, clamp(height_for(width), min_height, max_height)),
             (None, Some(height)) => (clamp(width_for(height), min_width, max_width), height),
-            (None, None) if self.compressible && inputs.available_space.width.is_minimum() => {
-                (min_width, height_for(min_width))
-            }
             (None, None) if style.aspect_ratio.is_some() => {
                 let within = clamp(natural_width, width_for(min_height), width_for(max_height));
                 let width = clamp(within, min_width, max_width);

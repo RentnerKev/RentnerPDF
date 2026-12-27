@@ -165,10 +165,12 @@ impl BoxTree {
     ) -> LayoutOutput {
         let mut frame = Frame::new(&self.node(id).style, input);
         // Limits that fit the available space need to know it, see
-        // `resolve_content_widths`.
+        // `resolve_content_widths`. The content of an image has one width,
+        // whatever it is called.
         if frame.known.width.is_none()
             && input.own_sizes == OwnSizes::All
             && !(self.has_content_sizes && frame.style.has_fitting_limits())
+            && !matches!(self.node(id).kind, BoxKind::Image(_))
         {
             input.available_space.width = match frame.style.size.width {
                 Dimension::MinContent => AvailableSpace::MinContent,
@@ -296,7 +298,7 @@ impl BoxTree {
         let size = match &mut self.nodes[id.index()].kind {
             BoxKind::Image(image) => {
                 let mut input = input;
-                if frame.style.has_content_limits() {
+                if frame.style.has_content_limits() && !image.is_compressed(&frame.style, &input) {
                     input.known_dimensions = frame.known;
                 }
                 image.size(&frame.style, &input, frame.min, frame.max)
