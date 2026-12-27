@@ -17,13 +17,15 @@ export function isDataUrl(source: string): boolean {
 export function dataUrlBytes(url: string): Uint8Array<ArrayBuffer> | undefined {
     const comma = url.indexOf(',')
     if (comma === -1) return undefined
+    const isBase64 = /;\s*base64\s*$/i.test(url.slice(0, comma))
+    // A `#` ends base64. In an SVG it stays, as in `fill="#0f766e"`.
+    const end = isBase64 ? url.indexOf('#', comma) : -1
     try {
         // A `%` that encodes nothing stays, as in `width="100%"`.
         const content = url
-            .slice(comma + 1)
+            .slice(comma + 1, end === -1 ? undefined : end)
             .replace(percentEncoded, (encoded) => decodeURIComponent(encoded))
-        if (!/;\s*base64\s*$/i.test(url.slice(0, comma)))
-            return utf8Encoder().encode(content)
+        if (!isBase64) return utf8Encoder().encode(content)
         const binary = atob(content)
         const bytes = new Uint8Array(binary.length)
         for (let index = 0; index < binary.length; index += 1) {

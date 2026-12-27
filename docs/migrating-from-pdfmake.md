@@ -15,7 +15,7 @@ A pdfmake document is one definition object; RentnerPDF describes it with compon
 | Line height    | The font's line height × `lineHeight`                             | 1.5 (Tailwind's preflight); `leading-[normal]` restores the font's metrics                                                    |
 | Default font   | Roboto, configured by you on the server (`vfs_fonts` in browsers) | Noto Sans, bundled, embedded and subset                                                                                       |
 | Header, footer | Functions in the page margins: `(currentPage, pageCount) => …`    | `header`/`footer` content with `pageNumber()`/`totalPages()` placeholders, inside the page padding; no function runs per page |
-| Assets         | Data URLs, file paths or URLs (access policies)                   | Bytes or data URLs: read or fetch files before rendering                                                                      |
+| Assets         | Data URLs, file paths or URLs (access policies)                   | Bytes: read or fetch files before rendering. Pictures and fonts also take data URLs                                           |
 | Money          | Formatted strings                                                 | Formatted strings work; tables can also take integer cents and a `format`                                                     |
 | Rendering      | JavaScript on the calling thread                                  | Rust engine: native off the event loop on its own threads, or WebAssembly ([compatibility](usage.md#compatibility))           |
 

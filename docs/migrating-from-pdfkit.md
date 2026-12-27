@@ -14,7 +14,7 @@ PDFKit draws: you move a cursor, place text and shapes at coordinates and decide
 | Units        | Points                                                         | Points in typed `style`; classes use CSS units: `px` = 0.75 pt, `p-4` = 1 rem = 12 pt; `p-[12pt]` for exact points  |
 | Line height  | The font's line height plus `lineGap`                          | 1.5 (Tailwind's preflight); `leading-[normal]` restores the font's metrics                                          |
 | Default font | Helvetica (a standard font, not embedded)                      | Noto Sans, bundled, embedded and subset; the standard 14 fonts are not used                                         |
-| Assets       | Paths, buffers or data URLs                                    | Bytes or data URLs: read or fetch files before rendering                                                            |
+| Assets       | Paths, buffers or data URLs                                    | Bytes: read or fetch files before rendering. Pictures and fonts also take data URLs                                 |
 | Output       | A readable stream you pipe and `end()`                         | `await engine.render(document)` returns the bytes; `renderToStream()` a `ReadableStream`                            |
 | Rendering    | JavaScript on the calling thread                               | Rust engine: native off the event loop on its own threads, or WebAssembly ([compatibility](usage.md#compatibility)) |
 

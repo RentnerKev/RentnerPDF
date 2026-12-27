@@ -353,6 +353,11 @@ describe('the content of a data URL', () => {
         expect(contentOf('data:;base64,w6Q')).toBe('ä')
         expect(contentOf('data:;base64,w6Q%3D')).toBe('ä')
         expect(contentOf('data:;base64,\nw6\n Q=\n')).toBe('ä')
+        // A fragment is no part of the file, but a color in an SVG is.
+        expect(contentOf('data:;base64,w6Q=#logo')).toBe('ä')
+        expect(contentOf('data:,<svg fill="#0f766e"/>')).toBe(
+            '<svg fill="#0f766e"/>',
+        )
         // Only the last parameter is the encoding.
         expect(contentOf('data:text/plain;base64;charset=utf-8,w6Q=')).toBe(
             'w6Q=',
