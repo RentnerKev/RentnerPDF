@@ -74,7 +74,7 @@ export async function Invoice({ number }: { number: string }) {
                     data={items}
                     columns={columns}
                     rowClassName="odd:bg-gray-50"
-                    totals={{ label: 'Summe' }}
+                    totals="Summe"
                 />
                 <Footer className="text-right text-[8pt]">
                     <Text>

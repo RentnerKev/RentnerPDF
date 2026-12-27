@@ -5,7 +5,9 @@ import type { SourceLocation } from '../../jsx/Types/element.types.ts'
  * With `strict: true`, `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS`
  * become `UNSUPPORTED_CLASS` errors, and the tagged-PDF warnings
  * `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` become `INVALID_DOCUMENT` errors;
- * `IGNORED_VARIANT` and `NO_EFFECT` stay warnings. `INVALID_THEME`
+ * `IGNORED_VARIANT` and `NO_EFFECT` stay warnings. `NO_EFFECT` is a class
+ * or a prop that changes nothing, for example `sum` in a table without
+ * `totals` and `runningTotals`. `INVALID_THEME`
  * (`Engine.themeWarnings`) marks a part of the app theme the engine could
  * not read; it never becomes an error. `MISSING_GLYPH` lists characters of
  * a text node no registered font covers (they draw as empty boxes); `strict`

@@ -19,7 +19,9 @@ pub enum WarningCode {
     /// An interactive, screen or responsive variant that never matches on
     /// paper (`hover:`, `dark:`, `sm:`); the class is ignored.
     IgnoredVariant,
-    /// A Tailwind utility without a meaning on paper (`cursor-pointer`).
+    /// A Tailwind utility without a meaning on paper (`cursor-pointer`), or
+    /// a field that nothing uses: `sum` of a column in a table without
+    /// `totals` and `runningTotals`.
     NoEffect,
     /// Part of an app theme the engine could not read (malformed CSS, an
     /// invalid token value, an undefined `var()`); the rest of the theme
