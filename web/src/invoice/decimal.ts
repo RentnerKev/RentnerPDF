@@ -24,6 +24,12 @@ function plainDecimal(digits: string, scale: number): string {
     return `${digits.slice(0, -scale) || '0'}.${digits.slice(-scale).padStart(scale, '0')}`
 }
 
+function withoutLastZeros(digits: string): string {
+    let end = digits.length
+    while (digits[end - 1] === '0') end -= 1
+    return digits.slice(0, end)
+}
+
 /** A non-negative decimal, or undefined after reporting what is wrong. */
 export function readDecimal(
     value: unknown,
@@ -60,7 +66,7 @@ export function readDecimal(
     }
 
     const [, whole = '0', fraction = ''] = match
-    const significant = fraction.replace(/0+$/u, '')
+    const significant = withoutLastZeros(fraction)
     if (significant.length > maximumScale) {
         report(path, `Expected at most ${maximumScale} fractional digits`)
         return undefined
