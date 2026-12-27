@@ -35,6 +35,11 @@ export function parseBrowserSelection(
     }
 }
 
+/** Playwright's CLI in the `node_modules` of a project. */
+export function playwrightBin(project: string): string {
+    return join(project, 'node_modules/@playwright/test/cli.js')
+}
+
 /** Downloads the selected browsers when the selection asks for it. */
 export async function installBrowsers(
     playwright: string,
@@ -61,6 +66,8 @@ export async function runPlaywright({
     playwright,
     project,
     projects,
+    file,
+    workers,
     env,
     artifacts,
 }: PlaywrightRun): Promise<void> {
@@ -70,7 +77,9 @@ export async function runPlaywright({
             [
                 playwright,
                 'test',
+                ...(file === undefined ? [] : [file]),
                 ...projects.map((name) => `--project=${name}`),
+                ...(workers === undefined ? [] : [`--workers=${workers}`]),
             ],
             project,
             env,

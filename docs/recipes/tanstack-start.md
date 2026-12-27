@@ -407,6 +407,8 @@ export function SampleViewer() {
 }
 ```
 
+In `vite dev`, an open `PdfViewer` or `PdfPreview` follows your changes: save a component, the tokens or the data of a PDF, and the page shows the new version without a reload.
+
 `PdfViewer` and `PdfPreview` need no `ssr: false`: `rentnerPdf()` keeps React external, so the server renders them with the app's React. Vite emits the viewer's worker and WebAssembly from the package's `new URL(…, import.meta.url)` references, in `vite dev` and in the build.
 
 ## Deployment

@@ -1,6 +1,7 @@
 // Structural types for the engine files of the Vite plugin, like those in
 // `plugin.types.ts`: only the parts of Vite's, Rollup's and Rolldown's types
 // that it uses.
+import type { DevEnvironmentsLike } from './document-changes.types.ts'
 import type { EnvironmentLike } from './environment.types.ts'
 
 /** The chunk that `renderChunk` renders. */
@@ -44,6 +45,8 @@ export interface DevServerLike {
         readonly root: string
         readonly cacheDir: string
     }
+    /** Vite 6 and later. */
+    readonly environments?: DevEnvironmentsLike
     readonly middlewares: {
         use(
             handler: (

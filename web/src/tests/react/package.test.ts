@@ -44,6 +44,8 @@ describe('package', () => {
                 (file) =>
                     !file.startsWith('tests/') &&
                     !file.startsWith('react/') &&
+                    // The pages of `vite dev` that import the React entry.
+                    !file.startsWith('vite/page/') &&
                     file !== 'react.ts',
             )
             .filter((file) =>

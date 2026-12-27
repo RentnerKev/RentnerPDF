@@ -1,6 +1,5 @@
 import { rmSync } from 'node:fs'
-import { join } from 'node:path'
-import { installBrowsers, runPlaywright } from './lib/playwright.ts'
+import { playwrightBin, runPlaywright } from './lib/playwright.ts'
 import { freePort, withServer } from '../../../scripts/lib/process.ts'
 import type { BrowserSelection } from './lib/Types/playwright.types.ts'
 import { installFixture, type StagedPackages } from './staged-fixture.ts'
@@ -33,7 +32,7 @@ export interface RunnableExample {
 /**
  * Installs and builds the example, then runs the Playwright tests of the
  * installed fixture in `tests` against its server. `EXAMPLE_URL` passes
- * the server's origin to the tests.
+ * the server's origin to the tests. The selected browsers are installed.
  */
 export async function checkExample(
     example: RunnableExample,
@@ -49,8 +48,6 @@ export async function checkExample(
     )
     try {
         await example.build(project, env)
-        const playwright = join(tests, 'node_modules/@playwright/test/cli.js')
-        await installBrowsers(playwright, selection, tests, env)
         const port = await freePort()
         const server = example.server(project, port)
         await withServer(
@@ -61,9 +58,10 @@ export async function checkExample(
             port,
             (origin) =>
                 runPlaywright({
-                    playwright,
+                    playwright: playwrightBin(tests),
                     project: tests,
                     projects: selection.browsers,
+                    file: 'example.spec.ts',
                     env: { ...env, EXAMPLE_URL: origin },
                     artifacts: selection.artifacts,
                 }),

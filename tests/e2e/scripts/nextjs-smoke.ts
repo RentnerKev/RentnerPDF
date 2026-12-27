@@ -14,7 +14,11 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { flagValue } from '../../../scripts/lib/args.ts'
-import { parseBrowserSelection } from './lib/playwright.ts'
+import {
+    installBrowsers,
+    parseBrowserSelection,
+    playwrightBin,
+} from './lib/playwright.ts'
 import { freePort, run, withServer } from '../../../scripts/lib/process.ts'
 import { isMain } from '../../../scripts/lib/runtime.ts'
 import type { BrowserSelection } from './lib/Types/playwright.types.ts'
@@ -233,6 +237,7 @@ async function nextjsSmoke(options: NextjsSmokeOptions): Promise<void> {
             `ok: standalone output with @rentnerkev/pdf-${host}; RentnerPDF packages ${megabytes(bytes)}`,
         )
         await serveStandalone(deployed, env, 'standalone output')
+        await installBrowsers(playwrightBin(project), options, project, env)
         await checkExample(example, project, staged, env, options)
     } finally {
         await staged.close()

@@ -1,6 +1,7 @@
 // Structural types for the Vite plugin: the package depends on neither Vite
 // nor Nitro, so it declares only the parts it uses. Vite and Nitro accept
 // these objects as their own plugin and module types.
+import type { ModuleLike } from './document-changes.types.ts'
 import type {
     DevServerLike,
     EngineFilesPlugin,
@@ -36,12 +37,19 @@ interface ResolvedConfigLike {
     readonly isWorker?: boolean
     /** Before the environment API: `build.ssr` marks server builds. */
     readonly build?: { readonly ssr?: boolean | string }
+    /** `hmr: false` without connections to the pages, as in Vitest. */
+    readonly server?: { readonly hmr?: unknown }
 }
 
 /** The part of Vite's plugin context `resolveId` uses. */
 export interface ResolveContextLike {
     readonly environment?: EnvironmentLike
     error(message: string): never
+    resolve(
+        source: string,
+        importer: string,
+        options: { readonly skipSelf: true },
+    ): Promise<{ readonly id: string } | null>
 }
 
 /** A module of a generated chunk: its code after tree shaking. */
@@ -106,14 +114,18 @@ export interface RentnerPdfVitePlugin {
         this: ResolveContextLike,
         source: string,
         importer: string | undefined,
-        options?: { readonly ssr?: boolean },
-    ): null
+        options?: { readonly ssr?: boolean; readonly scan?: boolean },
+    ): Promise<{ readonly id: string } | null> | string | null
     transform(
         this: { readonly environment?: EnvironmentLike },
         code: string,
         id: string,
         options?: { readonly ssr?: boolean },
     ): TransformedCodeLike | null
+    hotUpdate<Module extends ModuleLike>(
+        this: { readonly environment: EnvironmentLike },
+        change: { readonly modules: readonly Module[] },
+    ): Module[] | undefined
     renderChunk(
         this: RenderChunkContextLike,
         code: string,

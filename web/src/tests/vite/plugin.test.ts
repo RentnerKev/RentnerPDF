@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { rentnerPdf } from '../../vite.ts'
+import { packageRoot } from '../../vite/client-bundle.ts'
 import { NITRO_TRACE_DEPS } from '../../vite/plugin.ts'
 import type { NitroOptionsLike } from '../../vite/Types/plugin.types.ts'
 
@@ -77,7 +78,7 @@ function resolve(
     const plugin = rentnerPdf(client === undefined ? {} : { client })
     plugin.configResolved({ command })
     try {
-        plugin.resolveId.call(
+        void plugin.resolveId.call(
             {
                 ...(consumer === undefined
                     ? {}
@@ -85,6 +86,7 @@ function resolve(
                 error(message: string): never {
                     throw new Error(message)
                 },
+                resolve: async () => null,
             },
             source,
             '/app/src/routes/invoice.tsx',
@@ -128,6 +130,135 @@ describe('server entries in client builds', () => {
         expect(resolve('build', undefined, source)).toContain(
             'into a client bundle',
         )
+    })
+})
+
+const pageModules = `${packageRoot}vite/page/`
+
+/** The modules that one server resolves, and those it asks Vite for. */
+function devServer(command: 'build' | 'serve' = 'serve', hmr?: boolean) {
+    const plugin = rentnerPdf()
+    plugin.configResolved({ command, server: { hmr } })
+    const asked: string[] = []
+    function resolveIn(
+        consumer: 'client' | 'server',
+        source: string,
+        importer = '/app/src/routes/invoice.tsx',
+        scan = false,
+    ) {
+        return plugin.resolveId.call(
+            {
+                environment: { config: { consumer } },
+                error(message: string): never {
+                    throw new Error(message)
+                },
+                async resolve(name, user) {
+                    asked.push(`${name} for ${user}`)
+                    return { id: `/app/.vite/deps/${name}` }
+                },
+            },
+            source,
+            importer,
+            { scan },
+        )
+    }
+    return { asked, resolveIn }
+}
+
+describe('the pages of the dev server', () => {
+    test('get components that follow the documents', () => {
+        const { resolveIn } = devServer()
+        expect(resolveIn('client', '@rentnerkev/pdf/react')).toBe(
+            `${pageModules}react.ts`,
+        )
+        expect(resolveIn('client', '@rentnerkev/pdf/viewer')).toBe(
+            `${pageModules}viewer.ts`,
+        )
+    })
+
+    test('get everything else from Vite', () => {
+        const { resolveIn } = devServer()
+        for (const source of [
+            '@rentnerkev/pdf',
+            '@rentnerkev/pdf/viewer/core',
+            '@rentnerkev/pdf/worker',
+            'react',
+        ])
+            expect(resolveIn('client', source)).toBeNull()
+        // The server and the scan for dependencies need the package itself.
+        const source = '@rentnerkev/pdf/react'
+        expect(resolveIn('server', source)).toBeNull()
+        expect(resolveIn('client', source, undefined, true)).toBeNull()
+        expect(devServer('build').resolveIn('client', source)).toBeNull()
+        // Vitest has no pages that could hear of a change.
+        expect(devServer('serve', false).resolveIn('client', source)).toBeNull()
+    })
+
+    test('share the package and React with the app', async () => {
+        const { asked, resolveIn } = devServer()
+        const page = `${pageModules}viewer.ts`
+        await resolveIn('client', '@rentnerkev/pdf/viewer')
+        expect(
+            await resolveIn('client', '@rentnerkev/pdf/viewer', page),
+        ).toEqual({ id: '/app/.vite/deps/@rentnerkev/pdf/viewer' })
+        await resolveIn(
+            'client',
+            'react',
+            `${pageModules}Components/PdfViewer.ts`,
+        )
+        expect(asked).toEqual([
+            '@rentnerkev/pdf/viewer for /app/src/routes/invoice.tsx',
+            'react for /app/src/routes/invoice.tsx',
+        ])
+        expect(
+            await resolveIn('client', './Components/PdfViewer.ts', page),
+        ).toBeNull()
+    })
+
+    test('hear of a change on the server, but builds do not', async () => {
+        for (const [command, expected] of [
+            ['serve', ['rentnerpdf:document-change']],
+            ['build', []],
+        ] as const) {
+            const plugin = rentnerPdf()
+            plugin.configResolved({ command })
+            const events: string[] = []
+            const moduleGraph = { getModuleById: () => undefined }
+            const hot = {
+                send: ({ event }: { readonly event: string }) =>
+                    void events.push(event),
+            }
+            const server = {
+                config: { consumer: 'server' as const },
+                moduleGraph,
+                hot,
+            }
+            plugin.configureServer({
+                config: { base: '/', root: '/app', cacheDir: '/app/.vite' },
+                environments: {
+                    client: { ...server, config: { consumer: 'client' } },
+                },
+                middlewares: { use: () => undefined },
+            })
+            const id = '/app/src/pdf/invoice.tsx'
+            const code = `import { Document } from '@rentnerkev/pdf/react'`
+            expect(
+                plugin.transform.call({ environment: server }, code, id),
+            ).toBeNull()
+            const modules = [
+                {
+                    id,
+                    importers: new Set<never>(),
+                    importedModules: new Set<never>(),
+                },
+            ]
+            expect(
+                plugin.hotUpdate.call({ environment: server }, { modules }),
+            ).toBeUndefined()
+            // eslint-disable-next-line no-await-in-loop -- One server at a time.
+            await Bun.sleep(100)
+            expect(events).toEqual([...expected])
+        }
     })
 })
 
