@@ -7,7 +7,8 @@
 //!   toward both raster pixel budgets. SVG documents nested as images are not drawn.
 //! - Text uses the engine's fonts through its own text pipeline (`serif`,
 //!   `sans-serif`, `monospace` and unknown families select the default
-//!   family). It is embedded as real, selectable text.
+//!   family). It is embedded as real, selectable text. Families without a
+//!   registered font are `UNREGISTERED_FONT` warnings.
 //! - Features the converter does not draw are `UNSUPPORTED_SVG_FEATURE`
 //!   warnings, kept with the asset so every render reports them.
 
@@ -31,6 +32,8 @@ pub(crate) struct SvgImage {
     pub(crate) position: ObjectPosition,
     /// Messages of the `UNSUPPORTED_SVG_FEATURE` warnings.
     pub(crate) warnings: Vec<String>,
+    /// Font families that text asks for and no registered font has.
+    pub(crate) unregistered_families: Vec<String>,
     /// Approximate memory the converted SVG holds, for the cache budget.
     pub(crate) cost: usize,
     /// Pixels charged during conversion, also counted on cache hits.
@@ -61,6 +64,7 @@ pub(crate) fn read(
         fit,
         position,
         warnings: converted.warnings,
+        unregistered_families: converted.unregistered_families,
         cost,
         pixels: converted.pixels,
     })

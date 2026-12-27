@@ -478,7 +478,9 @@ impl<'bytes> Loader<'_, 'bytes> {
             )
             .map_err(|error| error.at(self.ir_path()))?;
         match &asset {
-            Asset::Svg(svg) if svg.warnings.is_empty() => self.count_pixels(svg.pixels)?,
+            Asset::Svg(svg) if svg.warnings.is_empty() && svg.unregistered_families.is_empty() => {
+                self.count_pixels(svg.pixels)?;
+            }
             Asset::Svg(svg) => self.charge_svg(svg, &self.ir_path())?,
             Asset::Pdf(pdf) => {
                 pdf::check_work(
@@ -509,6 +511,11 @@ impl<'bytes> Loader<'_, 'bytes> {
             }
             self.warnings
                 .push(Warning::new(WarningCode::UnsupportedSvgFeature, message.clone()).at(path));
+        }
+        for family in &svg.unregistered_families {
+            let fonts = self.context.fonts.registry();
+            self.warnings
+                .push(fonts.unregistered_warning(family).at(path));
         }
         Ok(())
     }

@@ -34,7 +34,7 @@ use crate::text::{
     FaceInfo, FontOrigin, FontRegistry, Paragraph, ParagraphStyle, RunCache, TextContext,
     Typesetter,
 };
-use crate::warning::Warning;
+use crate::warning::{Warning, keep_first_per_font};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::workers::Workers;
 
@@ -435,6 +435,7 @@ impl Engine {
             progress,
             |mut output, text, parallel, assets, document, mut warnings| {
                 warnings.append(&mut output.warnings);
+                keep_first_per_font(&mut warnings);
                 let page_count = output.page_count();
                 let diagnostics = std::mem::take(&mut output.diagnostics);
                 let mut image_diagnostics = Vec::new();
@@ -565,7 +566,10 @@ impl Engine {
         };
         let output = prepare(&document, styles, text, parallel, &assets, purpose)?;
         if self.strict
-            && let Some(missing) = output.warnings.first()
+            && let Some(missing) = output
+                .warnings
+                .iter()
+                .find(|warning| warning.code().is_strict_error())
         {
             let mut error = Error::strict(missing.code(), missing.message());
             if let Some(path) = missing.path() {

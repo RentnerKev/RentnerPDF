@@ -1,4 +1,5 @@
-//! "Did you mean" suggestions for unknown classes (only computed on failure).
+//! "Did you mean" suggestions for unknown classes and other names (only
+//! computed on failure).
 
 use super::theme::Theme;
 use super::utilities::{Emit, FUNCTIONAL, Registry, STATIC};
@@ -61,6 +62,24 @@ impl Distance {
         let result = at(table, left.len(), right.len());
         (result <= limit).then_some(result)
     }
+}
+
+/// The candidate closest to `name`, regardless of case.
+pub(crate) fn closest<'a>(
+    name: &str,
+    candidates: impl IntoIterator<Item = &'a str>,
+) -> Option<&'a str> {
+    let mut distance = Distance::default();
+    distance.set_left(&name.to_ascii_lowercase());
+    let limit = (distance.left.len() / 4).clamp(1, 3);
+    candidates
+        .into_iter()
+        .filter_map(|candidate| {
+            let score = distance.compare(&candidate.to_ascii_lowercase(), limit)?;
+            Some((score, candidate))
+        })
+        .min_by_key(|(score, _)| *score)
+        .map(|(_, candidate)| candidate)
 }
 
 /// CSS property names people type instead of Tailwind roots.

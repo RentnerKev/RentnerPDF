@@ -195,6 +195,10 @@ impl<'a> Typesetter<'a> {
         self.context.cancel.check()
     }
 
+    pub(crate) fn fonts(&self) -> &'a FontRegistry {
+        self.context.fonts
+    }
+
     /// Shapes `text` and breaks it into lines of at most `style.max_width`.
     pub(crate) fn paragraph(
         &mut self,

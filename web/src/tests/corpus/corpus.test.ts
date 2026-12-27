@@ -47,7 +47,7 @@ describe('corpus documents', () => {
             }
         })
 
-        test('renders without warnings', async () => {
+        test('renders without unexpected warnings', async () => {
             const engine = await createEngine({
                 strict: true,
                 fonts: corpusFonts,
@@ -55,7 +55,10 @@ describe('corpus documents', () => {
             })
             expect(engine.themeWarnings).toEqual([])
             const result = await engine.renderDetailed(element)
-            expect(result.warnings).toEqual([])
+            // `s6-fonts` asks for an unknown family to show the default one.
+            expect(result.warnings.map(({ code }) => code)).toEqual(
+                name === 's6-fonts' ? ['UNREGISTERED_FONT'] : [],
+            )
             expect(result.pageCount).toBeGreaterThan(0)
         })
 

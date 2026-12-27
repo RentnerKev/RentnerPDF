@@ -50,6 +50,7 @@ pub(crate) use document::{
 };
 pub(crate) use gradient::{Gradient, GradientShape, LinearDirection, RadialExtent, RadialSize};
 pub(crate) use shadow::BoxShadow;
+pub(crate) use suggest::closest;
 pub(crate) use text_decoration::{TextDecoration, TextDecorations};
 pub use theme::{DEFAULT_THEME_SCOPE, ThemeOptions, ThemeStylesheet};
 pub(crate) use transform::Transform;
