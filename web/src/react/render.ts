@@ -21,6 +21,8 @@ import type { EngineInternals } from '../engine/Types/markup.types.ts'
 import { getDefaultEngine } from '../engine/render.ts'
 import { localPreview } from '../engine/preview.ts'
 import { progressReporter, withProgressEnd } from '../engine/progress.ts'
+import type { UnknownElement } from '../components/Types/unknown-properties.types.ts'
+import { propertyWarnings } from '../engine/property-warnings.ts'
 import { toRenderResult } from '../engine/render-result.ts'
 import type {
     Backend,
@@ -31,6 +33,7 @@ import type {
 import type {
     PdfBytes,
     RenderResult,
+    RenderWarning,
 } from '../engine/Types/render-result.types.ts'
 import { RegistryContext, RenderRegistry } from './registry.ts'
 import { prerenderMarkup } from './static.ts'
@@ -139,6 +142,20 @@ async function renderMarkup(
     return { markup: prerendered.markup, ...registry.finish(), registry }
 }
 
+/** The warnings for the unknown properties of the rendered elements. */
+function unknownPropertyWarnings(
+    { markup, registry }: RenderedMarkup,
+    backend: Backend,
+): RenderWarning[] {
+    if (registry.unknown.size === 0) return []
+    const elements: UnknownElement[] = []
+    for (const { debug, path } of backend.markupDebugPaths(markup)) {
+        const unknown = registry.unknown.get(debug)
+        if (unknown !== undefined) elements.push({ ...unknown, path })
+    }
+    return propertyWarnings(elements)
+}
+
 /** Whether `path` lies within the subtree at `prefix`. */
 function within(path: string, prefix: string): boolean {
     return (
@@ -245,7 +262,7 @@ function renderMarkupWith<T, R>(
         signal: AbortSignal,
         progress: BackendProgress | undefined,
     ) => Promise<T>,
-    convert: (result: T) => R,
+    convert: (result: T, rendered: RenderedMarkup, backend: Backend) => R,
 ): Promise<R> {
     return withEngine(
         element,
@@ -265,7 +282,7 @@ function renderMarkupWith<T, R>(
                         ? await work
                         : await raceAbort(work, signal)
                 throwIfAborted(signal)
-                return convert(result)
+                return convert(result, rendered, backend)
             } catch (error) {
                 throwIfAborted(signal)
                 throw engineError(error, rendered, backend)
@@ -313,7 +330,8 @@ export async function renderToPdfDetailed(
         options,
         (backend, rendered, signal, progress) =>
             backend.renderMarkupDetailed(rendered, signal, progress),
-        toRenderResult,
+        (result, rendered, backend) =>
+            toRenderResult(result, unknownPropertyWarnings(rendered, backend)),
     )
 }
 

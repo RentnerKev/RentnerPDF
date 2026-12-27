@@ -79,8 +79,9 @@ export interface EngineOptions {
      * `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors, in tagged
      * documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` into
      * `INVALID_DOCUMENT` errors, and `MISSING_GLYPH` into a `FONT_NOT_FOUND`
-     * error. `IGNORED_VARIANT`, `NO_EFFECT` and `UNREGISTERED_FONT` stay
-     * warnings, so components shared with a web UI also render in strict mode.
+     * error. `IGNORED_VARIANT`, `NO_EFFECT`, `UNREGISTERED_FONT` and
+     * `UNKNOWN_PROPERTY` stay warnings, so components shared with a web UI
+     * also render in strict mode.
      */
     strict?: boolean
     /**
