@@ -152,6 +152,33 @@ fn user_fonts_replace_default_fonts_of_the_same_family() {
 }
 
 #[test]
+fn files_of_one_family_share_its_characters() {
+    // Two files of one face, as web fonts split it: a to z and, with an m
+    // of its own, Latin Extended-A.
+    let latin = || noto_sans_with_table(b"cmap", &format_12_cmap(&[[0x61, 0x7a, 68]]));
+    let extended = || {
+        let groups = [[0x6d, 0x6d, 80], [0x100, 0x17f, 200]];
+        noto_sans_with_table(b"cmap", &format_12_cmap(&groups))
+    };
+    let style = styled(&["Noto Sans"], 400, FontStyle::Normal);
+    let fonts = |engine: &Engine, style: &ParagraphStyle| {
+        cluster_fonts(&engine.layout_paragraph("možno", style).expect("layout"))
+    };
+    let engine = engine_with(vec![latin(), extended()], Vec::new());
+    assert_eq!(fonts(&engine, &style), [0, 0, 1, 0, 0]);
+    // The file that is registered first serves what both have.
+    let engine = engine_with(vec![extended(), latin()], Vec::new());
+    assert_eq!(fonts(&engine, &style), [0, 1, 0, 1, 1]);
+
+    // Files of another weight do not mix in.
+    let bold = noto_sans("NotoSans-Bold.ttf");
+    let engine = engine_with(vec![latin(), bold, extended()], Vec::new());
+    assert_eq!(fonts(&engine, &style), [0, 0, 2, 0, 0]);
+    let bold = styled(&["Noto Sans"], 700, FontStyle::Normal);
+    assert_eq!(fonts(&engine, &bold), [1; 5]);
+}
+
+#[test]
 fn default_fonts_serve_when_no_user_font_is_registered() {
     let engine = engine_with(Vec::new(), noto_sans_family());
     assert_eq!(font_of(&engine, &ParagraphStyle::default()), 0);
@@ -276,6 +303,17 @@ fn format_12_cmap(groups: &[[u32; 3]]) -> Vec<u8> {
 /// Noto Sans Regular with one table replaced.
 fn noto_sans_with_table(replaced: &[u8; 4], replacement: &[u8]) -> Vec<u8> {
     with_table(&noto_sans("NotoSans-Regular.ttf"), replaced, replacement)
+}
+
+/// `font` that maps only the characters from `first` to `last`, like one of
+/// the files of a split web font. The glyphs are any.
+pub fn font_for(font: &[u8], first: char, last: char) -> Vec<u8> {
+    let cmap = format_12_cmap(&[[first.into(), last.into(), 1]]);
+    with_table(font, b"cmap", &cmap)
+}
+
+pub fn noto_sans_for(first: char, last: char) -> Vec<u8> {
+    font_for(&noto_sans("NotoSans-Regular.ttf"), first, last)
 }
 
 /// `font` with one table replaced; the tables are laid out anew

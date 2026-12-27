@@ -13,11 +13,11 @@ export function fontBytes(font: FontSource, name: string): Uint8Array {
     if (typeof font === 'string' && isDataUrl(font)) {
         const bytes = dataUrlBytes(font)
         if (bytes === undefined)
-            throw new TypeError(brokenDataUrl(name, 'data:font/ttf;base64,…'))
+            throw new TypeError(brokenDataUrl(name, 'data:font/woff2;base64,…'))
         return bytes
     }
     throw new TypeError(
-        `${name} must be the bytes of a TrueType or OpenType font (Uint8Array or ArrayBuffer) or a data URL with them; read the file first`,
+        `${name} must be the bytes of a TrueType, OpenType, WOFF2 or WOFF font (Uint8Array or ArrayBuffer) or a data URL with them; read the file first`,
     )
 }
 

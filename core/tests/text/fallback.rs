@@ -2,12 +2,13 @@
 //! font instances.
 
 use rentnerpdf::text::{FontStyle, FontVariation, Paragraph, ParagraphStyle};
-use rentnerpdf::{Engine, ErrorCode, FontFallbackRule};
+use rentnerpdf::{Engine, EngineOptions, ErrorCode, FontFallbackRule};
 
 use crate::common::{
     assert_error, cjk_engine, color_fallback_engine, engine_with, fixture, noto_sans,
     script_fallback_options,
 };
+use crate::fonts::noto_sans_for;
 
 const COLR: &str = "fonts/NotoColorEmoji-COLRv1-Subset.ttf";
 const CBDT: &str = "fonts/NotoColorEmoji-CBDT-Subset.ttf";
@@ -241,6 +242,27 @@ fn script_fallback_tries_less_specific_rules_and_families_that_cover_the_text() 
     assert_eq!(font_at(&paragraph, 0), 1);
     assert_eq!(font_at(&paragraph, '骨'.len_utf8()), 4);
     assert!(paragraph.missing_characters().is_empty());
+}
+
+#[test]
+fn script_fallback_takes_all_files_of_a_split_family() {
+    let engine = Engine::new(EngineOptions {
+        fonts: vec![
+            fixture("fonts/NotoSansCJKsc-Subset.otf"),
+            noto_sans_for('\u{100}', '\u{24f}'),
+            noto_sans_for(' ', '\u{ff}'),
+        ],
+        font_fallback: vec![FontFallbackRule {
+            script: "Latn".to_owned(),
+            language: None,
+            families: vec!["Noto Sans".to_owned()],
+        }],
+        ..EngineOptions::default()
+    })
+    .expect("engine");
+    let paragraph = layout(&engine, "aă", &ParagraphStyle::default());
+    assert_eq!(font_at(&paragraph, 0), 2);
+    assert_eq!(font_at(&paragraph, 1), 1);
 }
 
 #[test]

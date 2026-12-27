@@ -1,7 +1,7 @@
-use super::{Error, FontTables};
+use super::FontTables;
 
 #[test]
-fn cff_directory_padding_and_head_adjustment() -> Result<(), Error> {
+fn cff_directory_padding_and_head_adjustment() {
     let mut tables = FontTables::default();
     tables.add(b"CFF ", &[0x81, 4, 0xfe][..]);
     tables.add(b"head", &[0, 0, 0, 1, 0, 0, 0, 0, 9, 9, 9, 9][..]);
@@ -17,6 +17,5 @@ fn cff_directory_padding_and_head_adjustment() -> Result<(), Error> {
         &[0x81, 4, 0xfe, 0],
     ]
     .concat();
-    assert_eq!(tables.finish()?, expected);
-    Ok(())
+    assert_eq!(tables.finish(), Some(expected));
 }

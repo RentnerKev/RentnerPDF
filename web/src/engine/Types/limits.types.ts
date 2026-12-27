@@ -44,7 +44,10 @@ export interface Limits {
     readonly maxSvgElements?: number
     /** UTF-8 bytes of one paragraph (a text node or a table cell). Default 4 MiB. */
     readonly maxTextBytes?: number
-    /** Bytes of one font file, checked when the engine is created. Default 64 MiB. */
+    /**
+     * Bytes of one font file, and of the font in a WOFF2 or WOFF file,
+     * checked when the font is registered. Default 64 MiB.
+     */
     readonly maxFontBytes?: number
 }
 

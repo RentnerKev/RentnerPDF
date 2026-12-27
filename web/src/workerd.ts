@@ -43,8 +43,8 @@ let instantiated: Promise<WasmBinding> | undefined
 /**
  * Creates an engine in Cloudflare Workers, on the WebAssembly engine the
  * Worker bundles (`wasmModule` does not apply). A Worker cannot read the
- * bundled Noto Sans files: pass `fonts` (TrueType or OpenType files
- * imported as `Data` modules) and `defaultFont: false`, or an
+ * bundled Noto Sans files: pass `fonts` (TrueType, OpenType, WOFF2 or WOFF
+ * files imported as `Data` modules) and `defaultFont: false`, or an
  * `assetBaseUrl` that serves `fonts/`.
  */
 export async function createEngine(

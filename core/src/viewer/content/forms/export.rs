@@ -11,7 +11,7 @@ use super::super::revision::{DictPatch, Patches, Revision, name_bytes, text};
 use super::fonts::Fonts;
 use super::shaped::Shape;
 #[cfg(not(target_arch = "wasm32"))]
-use super::shaper::EngineShaper;
+use super::shaper::{EngineShaper, unpacked_font};
 use super::{Document, Error, FieldType, MAX_REGION_BYTES, Reader, Update, Widget, appearance};
 
 const MAX_EDIT_BYTES: usize = 1024 * 1024;
@@ -38,7 +38,10 @@ impl Document {
         let fallback = Some(Data::from(
             &include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf")[..],
         ));
-        let fonts = fonts.into_iter().map(Data::from).collect();
+        let fonts = fonts
+            .into_iter()
+            .map(|font| unpacked_font(font).map(Data::from))
+            .collect::<Result<_, _>>()?;
         self.revised_pdf(|revision| {
             fill(
                 self,

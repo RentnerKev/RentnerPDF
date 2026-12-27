@@ -51,7 +51,8 @@ pub struct Limits {
     /// Shaping needs about 20 bytes of memory per byte
     /// of text, so one huge text node cannot exhaust memory.
     pub max_text_bytes: usize,
-    /// Bytes of one font file, checked when the font is registered.
+    /// Bytes of one font file, and of the font in a WOFF2 or WOFF file,
+    /// checked when the font is registered.
     pub max_font_bytes: usize,
 }
 

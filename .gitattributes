@@ -13,6 +13,9 @@ fixtures/channel/* binary
 web/src/native/binding.generated.d.ts linguist-generated=false
 *.ttf binary
 *.otf binary
+*.woff binary
+*.woff2 binary
+core/assets/brotli/dictionary.bin binary
 # Type 1 test fonts: PFB segments and the encrypted part of PFA files must stay byte-exact.
 *.pfa binary
 *.pfb binary

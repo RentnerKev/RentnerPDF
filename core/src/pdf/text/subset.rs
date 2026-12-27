@@ -8,7 +8,6 @@
 
 mod cff;
 mod glyf;
-mod sfnt;
 
 use std::borrow::Cow;
 use std::fmt;
@@ -16,6 +15,7 @@ use std::hash::{Hash, Hasher};
 
 use super::outline::GlyphOutlines;
 use crate::fonts::ps;
+use crate::fonts::sfnt::write::FontTables;
 use crate::fonts::sfnt::{FontRef, GlyphMetrics, Location, Tag};
 use crate::hash::FxHashMap;
 
@@ -196,8 +196,13 @@ pub fn subset(font: &SubsetFont<'_>, glyphs: &GlyphRemapper) -> Result<Vec<u8>, 
     }
 
     let mut head = required(font, b"head", "head")?.to_vec();
+    if let Some(flags) = head.get_mut(16) {
+        // Bit 11 says that the font was packed as WOFF2 without loss. A subset
+        // is a new font, and its bytes must not depend on the packing.
+        *flags &= !0x08;
+    }
     let mut hhea = required(font, b"hhea", "hhea")?.to_vec();
-    let mut builder = sfnt::FontTables::default();
+    let mut builder = FontTables::default();
 
     let (metrics, maxp) = if let Some(outlines) = source.table_data(Tag::new(b"CFF ")) {
         let cff = cff::subset(outlines, &glyphs.glyphs).ok_or(Error::Cff)?;
@@ -245,7 +250,7 @@ pub fn subset(font: &SubsetFont<'_>, glyphs: &GlyphRemapper) -> Result<Vec<u8>, 
         post[..4].copy_from_slice(&0x0003_0000_u32.to_be_bytes());
         builder.add(b"post", post);
     }
-    builder.finish()
+    builder.finish().ok_or(Error::Size)
 }
 
 fn required<'font>(

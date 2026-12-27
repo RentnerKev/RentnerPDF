@@ -6,7 +6,8 @@ use super::super::{
 use super::{Bits, Invalid};
 
 const FAST_BITS: u8 = 9;
-const MAX_SYMBOLS: usize = 288;
+// The largest alphabet: the commands of Brotli. DEFLATE has up to 288 symbols.
+const MAX_SYMBOLS: usize = 704;
 const MAX_LITERAL_CODES: usize = 286;
 // Preserve the dynamic header limit accepted by zlib and miniz_oxide.
 const MAX_DISTANCE_CODES: usize = 30;
@@ -76,7 +77,7 @@ struct CodeRange {
     count: u16,
 }
 
-pub(super) struct Huffman {
+pub(crate) struct Huffman {
     ranges: [CodeRange; MAX_CODE_BITS as usize + 1],
     symbols: [u16; MAX_SYMBOLS],
     // Each entry packs a symbol and its length (low four bits). Zero is a miss.
@@ -85,7 +86,7 @@ pub(super) struct Huffman {
 }
 
 impl Huffman {
-    fn new(lengths: &[u8], allow_degenerate: bool) -> Result<Self, Invalid> {
+    pub(crate) fn new(lengths: &[u8], allow_degenerate: bool) -> Result<Self, Invalid> {
         if lengths.len() > MAX_SYMBOLS {
             return Err(Invalid);
         }
@@ -148,7 +149,7 @@ impl Huffman {
         Ok(table)
     }
 
-    pub(super) fn symbol(&self, bits: &mut Bits<'_>) -> Result<u16, Invalid> {
+    pub(crate) fn symbol(&self, bits: &mut Bits<'_>) -> Result<u16, Invalid> {
         if self.max_length == 0 {
             return Err(Invalid);
         }

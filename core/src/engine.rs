@@ -131,9 +131,7 @@ impl Engine {
             } else {
                 FontOrigin::User
             };
-            options
-                .limits
-                .check_font_size(font.len(), registry.infos().len())?;
+            let font = fonts::unpack(&options.limits, font, registry.infos().len())?;
             registry.register(font, origin)?;
             generation += 1;
         }
@@ -166,8 +164,8 @@ impl Engine {
     /// font appended to [`EngineOptions::fonts`], except that the default
     /// family stays the family of the engine's first font: a font of a new
     /// family adds that family and comes last in the fallback chain, a font
-    /// of a family registered before adds a face to it, and a family the
-    /// default fonts define is replaced by the new one.
+    /// of a family registered before adds a face or characters to it, and a
+    /// family the default fonts define is replaced by the new one.
     ///
     /// # Errors
     ///
@@ -196,8 +194,7 @@ impl Engine {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let current = self.fonts();
-        self.limits
-            .check_font_size(data.len(), current.faces().len())?;
+        let data = fonts::unpack(&self.limits, data, current.faces().len())?;
         let mut registry = current.registry().clone();
         registry.register(data, origin)?;
         let next = FontSet::new(self.id, current.generation() + 1, registry);

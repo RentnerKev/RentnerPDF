@@ -38,6 +38,9 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 # Reference for first-party font readers and outline tests.
 skrifa = "=0.44.0"
 
+# Packs the streams for the tests of the Brotli decoder and decodes them for
+# comparison (src/brotli/tests.rs); already in the tree through hayro.
+brotli = { version = "=8.0.4", default-features = false, features = ["std"] }
 # The image header readers are compared with imagesize, which the engine
 # used before its own readers (src/assets/raster/header/tests.rs).
 imagesize = "0.15.0"
