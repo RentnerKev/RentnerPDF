@@ -13,6 +13,7 @@ const chart = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60">
 import {
     Cell,
     Document,
+    Footer,
     Image,
     Page,
     PageNumber,
@@ -25,14 +26,7 @@ import {
 
 const report = (
     <Document title="Annual report" lang="en" standard="pdf-ua-1">
-        <Page
-            className="p-page"
-            footer={
-                <Text className="text-xs">
-                    Page <PageNumber />
-                </Text>
-            }
-        >
+        <Page className="p-page">
             <Text role="h1">Annual report</Text>
             <Text>Revenue grew in every region.</Text>
             <Svg src={chart} alt="Bar chart: revenue rose each quarter" />
@@ -54,6 +48,11 @@ const report = (
                 </Row>
             </Table>
             <Text lang="de">Vielen Dank.</Text>
+            <Footer className="text-xs">
+                <Text>
+                    Page <PageNumber />
+                </Text>
+            </Footer>
         </Page>
     </Document>
 )

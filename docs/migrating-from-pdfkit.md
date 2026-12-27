@@ -10,7 +10,7 @@ PDFKit draws: you move a cursor, place text and shapes at coordinates and decide
 | ------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Model        | Imperative drawing on the current page; `doc.x`/`doc.y` cursor | A tree of boxes: block, flex and grid layout with real pagination                                                   |
 | Page breaks  | Text flows to a new page; everything else is checked by hand   | Automatic for all content; `PageBreak`, `Keep`, `keep-with-next`, widows and orphans control them                   |
-| Page numbers | `bufferPages` and a second pass over the pages                 | `<PageNumber />` and `<TotalPages />` in a page `header` or `footer`                                                |
+| Page numbers | `bufferPages` and a second pass over the pages                 | `<PageNumber />` and `<TotalPages />` in a `<Header>` or `<Footer>`                                                 |
 | Units        | Points                                                         | Points in typed `style`; classes use CSS units: `px` = 0.75 pt, `p-4` = 1 rem = 12 pt; `p-[12pt]` for exact points  |
 | Line height  | The font's line height plus `lineGap`                          | 1.5 (Tailwind's preflight); `leading-[normal]` restores the font's metrics                                          |
 | Default font | Helvetica (a standard font, not embedded)                      | Noto Sans, bundled, embedded and subset; the standard 14 fonts are not used                                         |
@@ -49,21 +49,20 @@ doc.end()
 <!-- snippet: web/src/tests/docs/migration/pdfkit.tsx#letter -->
 
 ```tsx
-import { Document, Page, Text } from '@rentnerkev/pdf'
+import { Document, Footer, Page, Text } from '@rentnerkev/pdf'
 
 // No coordinates and no cursor: boxes stack, and the footer repeats on
 // every page inside the page padding.
 const letter = (
     <Document title="Letter" author="Muster GmbH" lang="en">
-        <Page
-            size="A4"
-            className="p-[57pt]"
-            footer={<Text className="text-right">Muster GmbH</Text>}
-        >
+        <Page size="A4" className="p-[57pt]">
             <Text className="text-[16pt] font-bold">Dear Ms Musterfrau,</Text>
             <Text className="mt-[8pt] text-justify text-[10pt] leading-[1.4] text-gray-700">
                 {longText}
             </Text>
+            <Footer className="text-right">
+                <Text>Muster GmbH</Text>
+            </Footer>
         </Page>
     </Document>
 )
@@ -134,7 +133,7 @@ const graphics = (
 | `link(x, y, w, h, url)`, `text(s, { link })`           | `<Link href="https://…">` around boxes (also `mailto:`, `tel:`)                                                                                       |
 | `addNamedDestination()`, `goTo()`                      | `id` on any node or `<Anchor id>`, and `<Link href="#id">`                                                                                            |
 | `doc.outline.addItem()`                                | Headings (`role="h1"` … `"h6"`) become bookmarks; `bookmark` adds, renames or removes one                                                             |
-| `bufferPages`, `switchToPage()`, the `pageAdded` event | `Page header`/`footer` with `<PageNumber />`, `<TotalPages />`, `<Marker />`; `first`, `odd`, `even`, `last` change them per page                     |
+| `bufferPages`, `switchToPage()`, the `pageAdded` event | `<Header>`/`<Footer>` with `<PageNumber />`, `<TotalPages />`, `<Marker />`; `on="first"`, `"odd"`, `"even"` or `"last"` limits them to those pages   |
 | `doc.table()`                                          | `Table`/`Row`/`Cell` or `<Table data columns>`: repeated header rows, sums, running totals ([tables](usage.md#tables))                                |
 | `file(src, { name, type, description })`               | `Document attachments` with `mimeType`, `description` and `relationship` ([attachments](usage.md#pdfa-and-attachments))                               |
 | `subset: 'PDF/A-3b'`, `pdfVersion`                     | `standard="pdf-a-3b"` (PDF/A-1 to PDF/A-4, for example `2b` or `4f`), checked while writing: `STANDARD_VIOLATION` instead of a non-conforming file    |
@@ -282,15 +281,7 @@ const columns = [
 // the footer knows the page count.
 const statement = (
     <Document title="Statement 2026-11" lang="en">
-        <Page
-            size="A4"
-            className="p-[57pt] text-[9pt] leading-[normal]"
-            footer={
-                <Text className="text-right text-[7pt] text-gray-500">
-                    Page <PageNumber /> of <TotalPages />
-                </Text>
-            }
-        >
+        <Page size="A4" className="p-[57pt] text-[9pt] leading-[normal]">
             <Image src={logo} alt="Logo" className="w-[120pt]" />
             <Text role="h1" className="mt-[12pt] text-[16pt] font-bold">
                 Statement 2026-11
@@ -305,6 +296,11 @@ const statement = (
                 headerClassName="font-bold"
                 rowClassName="even:bg-gray-100"
             />
+            <Footer className="text-right text-[7pt] text-gray-500">
+                <Text>
+                    Page <PageNumber /> of <TotalPages />
+                </Text>
+            </Footer>
         </Page>
     </Document>
 )

@@ -58,8 +58,11 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // budgets below. They minify to a few more characters, which compression takes
 // away again: +748 B for openPdf, 52,275 bytes (19,022 with gzip, 17 fewer),
 // and +1,572 B for PdfViewer, 138,382 bytes (49,817 with gzip, 301 more).
-const viewerCoreBudget = 51 * 1024 + 256
-const viewerBudget = 135 * 1024 + 256
+// `Header` and `Footer` inside a `Page` (#497), which the evaluation of JSX
+// gives to the page: +1,488 B for openPdf, 53,808 bytes, and +1,522 B for
+// PdfViewer, 139,983 bytes.
+const viewerCoreBudget = 52 * 1024 + 768
+const viewerBudget = 136 * 1024 + 768
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -164,7 +167,8 @@ const selections = [
         {
             entry,
             symbol: 'createWorkerEngine',
-            budget: 40 * 1024,
+            // 1.4.0: `Header` and `Footer` (#497): +1,488 B, 42,413 bytes.
+            budget: 41 * 1024 + 512,
             excluded: [...engineModules, 'worker/serve', 'invoice/'],
         },
         {
@@ -259,8 +263,9 @@ const selections = [
         // 1.3.2: the embedded invoice XML of a PDF.
         // 1.3.3: the native engine validates the XML of e-invoices on its
         // render threads (#418): +265 B, 50,688 bytes.
-        // 1.4.0: function declarations: +1,204 B, 51,892 bytes.
-        budget: 50 * 1024 + 768,
+        // 1.4.0: function declarations: +1,204 B, 51,892 bytes. `Header` and
+        // `Footer` inside a `Page` (#497): +1,488 B, 53,396 bytes.
+        budget: 52 * 1024 + 256,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

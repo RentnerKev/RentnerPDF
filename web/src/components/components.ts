@@ -7,6 +7,8 @@ import type {
     CellProps,
     DataTableProps,
     DocumentProps,
+    FooterProps,
+    HeaderProps,
     ImageProps,
     KeepProps,
     LinkProps,
@@ -29,11 +31,25 @@ export const Document = /*#__PURE__*/ host<DocumentProps<PdfNode>>('Document')
 
 /**
  * A page template: size, orientation, page box styling (`p-page` for
- * margins), a `header` and `footer` on every page with `first`, `odd`,
- * `even` and `last` variants, and `numbering`. Content that does not fit
- * continues on further pages of the template.
+ * margins), a `Header` and `Footer` on every page, letterheads, `first`,
+ * `odd`, `even` and `last` variants, and `numbering`. Content that does not
+ * fit continues on further pages of the template.
  */
 export const Page = /*#__PURE__*/ host<PageProps<PdfNode>>('Page')
+
+/**
+ * A box at the top of every page of its `Page`, or with `on` of its first,
+ * last, odd or even pages. It is a child of `Page`, also in a fragment or
+ * as the root of an own component; its place among the other children does
+ * not matter.
+ */
+export const Header = /*#__PURE__*/ host<HeaderProps<PdfNode>>('Header')
+
+/**
+ * A box at the bottom of every page of its `Page`, for example with
+ * `Page <PageNumber /> of <TotalPages />`; otherwise like `Header`.
+ */
+export const Footer = /*#__PURE__*/ host<FooterProps<PdfNode>>('Footer')
 
 /** A generic box: block, flex or grid container. */
 export const View = /*#__PURE__*/ host<ViewProps<PdfNode>>('View')

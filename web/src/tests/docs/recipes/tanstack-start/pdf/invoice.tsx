@@ -5,6 +5,7 @@
 import type { TableColumn } from '@rentnerkev/pdf'
 import {
     Document,
+    Footer,
     Page,
     PageNumber,
     Svg,
@@ -40,11 +41,6 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
             <Page
                 size="A4"
                 className="pt-[45mm] pr-[20mm] pb-[12mm] pl-[25mm] text-[10pt] text-ink"
-                footer={
-                    <Text className="text-right text-[7pt] text-gray-600">
-                        Seite <PageNumber /> von <TotalPages />
-                    </Text>
-                }
             >
                 <View className="absolute top-[15mm] right-[20mm] left-[25mm] flex flex-row items-center gap-3 border-b-2 border-brand pb-2">
                     <Svg src={logo} alt="Logo" className="size-[10mm]" />
@@ -73,6 +69,11 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
                     }}
                     totals={{ label: 'Nettobetrag' }}
                 />
+                <Footer className="text-right text-[7pt] text-gray-600">
+                    <Text>
+                        Seite <PageNumber /> von <TotalPages />
+                    </Text>
+                </Footer>
             </Page>
         </Document>
     )

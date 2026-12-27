@@ -35,6 +35,7 @@ Add the configuration below to your project's `tsconfig.json`. Node.js uses it t
 ```tsx
 import {
     Document,
+    Footer,
     Page,
     PageNumber,
     Table,
@@ -65,15 +66,7 @@ export async function Invoice({ number }: { number: string }) {
     const items: Item[] = await loadItems(number)
     return (
         <Document title={`Rechnung ${number}`} lang="de-DE">
-            <Page
-                size="A4"
-                className="p-[20mm] text-[10pt]"
-                footer={
-                    <Text className="text-right text-[8pt]">
-                        Seite <PageNumber /> von <TotalPages />
-                    </Text>
-                }
-            >
+            <Page size="A4" className="p-[20mm] text-[10pt]">
                 <Text role="h1" className="mb-4 text-xl font-bold">
                     Rechnung {number}
                 </Text>
@@ -83,6 +76,11 @@ export async function Invoice({ number }: { number: string }) {
                     rowClassName="odd:bg-gray-50"
                     totals={{ label: 'Summe' }}
                 />
+                <Footer className="text-right text-[8pt]">
+                    <Text>
+                        Seite <PageNumber /> von <TotalPages />
+                    </Text>
+                </Footer>
             </Page>
         </Document>
     )

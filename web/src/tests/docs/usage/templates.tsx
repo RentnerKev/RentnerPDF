@@ -12,7 +12,15 @@ const chapters = ['Summary', 'Results', 'Outlook'].map((title) => (
 ))
 
 // #region templates
-import { Marker, Page, PageNumber, Text, TotalPages } from '@rentnerkev/pdf'
+import {
+    Footer,
+    Header,
+    Marker,
+    Page,
+    PageNumber,
+    Text,
+    TotalPages,
+} from '@rentnerkev/pdf'
 
 const stationery = await readFile('letterhead.pdf')
 
@@ -21,30 +29,43 @@ const report = (
         size="A4"
         className="px-[20mm] pt-[45mm] pb-[15mm]"
         letterhead={{ src: stationery }}
-        header={
-            <Text className="border-b pb-1 text-xs text-gray-500">
+        last={{ letterhead: null }}
+    >
+        <Header on="first" />
+        <Header className="mb-[8mm] border-b pb-1 text-xs text-gray-500">
+            <Text>
                 <Marker name="chapter" />
             </Text>
-        }
-        footer={
-            <Text className="text-right text-xs">
+        </Header>
+
+        {chapters}
+
+        <Footer className="mt-[6mm] text-right text-xs">
+            <Text>
                 Page <PageNumber /> of <TotalPages />
             </Text>
-        }
+        </Footer>
+        <Footer on="even" className="mt-[6mm] text-xs">
+            <Text>
+                Page <PageNumber />
+            </Text>
+        </Footer>
+    </Page>
+)
+// #endregion templates
+
+// #region region-props
+const letter = (
+    <Page
+        size="A4"
+        className="p-page"
+        header={<Text className="mb-[8mm]">Example Ltd</Text>}
         first={{ header: null }}
-        even={{
-            footer: (
-                <Text className="text-xs">
-                    Page <PageNumber />
-                </Text>
-            ),
-        }}
-        last={{ letterhead: null }}
     >
         {chapters}
     </Page>
 )
-// #endregion templates
+// #endregion region-props
 
 // #region numbering
 const preface = (
@@ -52,27 +73,23 @@ const preface = (
         size="A4"
         className="p-page"
         numbering={{ start: 1, format: 'lower-roman' }}
-        footer={
-            <Text className="text-center text-xs">
-                <PageNumber />
-            </Text>
-        }
     >
         <Text>Preface</Text>
+        <Footer className="text-center text-xs">
+            <Text>
+                <PageNumber />
+            </Text>
+        </Footer>
     </Page>
 )
 const body = (
-    <Page
-        size="A4"
-        className="p-page"
-        numbering={{ start: 1 }}
-        footer={
-            <Text className="text-center text-xs">
+    <Page size="A4" className="p-page" numbering={{ start: 1 }}>
+        {chapters}
+        <Footer className="text-center text-xs">
+            <Text>
                 <PageNumber /> / <TotalPages scope="section" />
             </Text>
-        }
-    >
-        {chapters}
+        </Footer>
     </Page>
 )
 // #endregion numbering
@@ -83,6 +100,7 @@ const result = await engine.renderDetailed(
         {preface}
         {body}
         {report}
+        {letter}
     </Document>,
 )
 

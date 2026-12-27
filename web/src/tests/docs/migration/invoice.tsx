@@ -49,6 +49,7 @@ import { createEngine, type TableColumn } from '@rentnerkev/pdf'
 import {
     Cell,
     Document,
+    Footer,
     Image,
     Page,
     PageNumber,
@@ -104,14 +105,6 @@ function InvoiceDocument({ invoice }: { invoice: Invoice }) {
             <Page
                 size="A4"
                 className="px-[57pt] pt-[42pt] pb-[28pt] text-[9pt] leading-[normal]"
-                footer={
-                    <View className="flex justify-between text-[7pt] text-gray-500">
-                        <Text>{invoice.bank}</Text>
-                        <Text>
-                            Page <PageNumber /> of <TotalPages />
-                        </Text>
-                    </View>
-                }
             >
                 <View className="mb-[28pt] flex justify-between">
                     <Image src={logo} alt="Logo" className="w-[120pt]" />
@@ -171,6 +164,12 @@ function InvoiceDocument({ invoice }: { invoice: Invoice }) {
                         <Cell value={net + vat} />
                     </Row>
                 </Table>
+                <Footer className="flex justify-between text-[7pt] text-gray-500">
+                    <Text>{invoice.bank}</Text>
+                    <Text>
+                        Page <PageNumber /> of <TotalPages />
+                    </Text>
+                </Footer>
             </Page>
         </Document>
     )
