@@ -3029,11 +3029,13 @@ const { warnings } = await engine.renderDetailed(typo)
 //  { code: 'IGNORED_VARIANT', className: 'hover:underline', path, source, … }]
 ```
 
-Each warning includes a `code`, a `message` and the node's `path`. Class warnings can also include `className` and a `suggestion`; font warnings a `suggestion`. The development JSX runtime can add the `source`. Warning codes include `UNKNOWN_CLASS` (with a `suggestion` if a close match exists), `INVALID_VALUE`, `UNSUPPORTED_CLASS`, `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH`, `UNREGISTERED_FONT` (a `font-family` without a registered font) and `UNSUPPORTED_SVG_FEATURE`. `engine.themeWarnings` uses `INVALID_THEME`. Tagged documents also use `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
+Each warning includes a `code`, a `message` and the node's `path`. Class warnings can also include `className` and a `suggestion`; warnings about fonts and properties a `suggestion`. The development JSX runtime can add the `source`. Warning codes include `UNKNOWN_CLASS` (with a `suggestion` if a close match exists), `INVALID_VALUE`, `UNSUPPORTED_CLASS`, `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH`, `UNREGISTERED_FONT` (a `font-family` without a registered font), `UNSUPPORTED_SVG_FEATURE` and `UNKNOWN_PROPERTY`. `engine.themeWarnings` uses `INVALID_THEME`. Tagged documents also use `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
+
+`UNKNOWN_PROPERTY` is a property that a component does not know, for example `language` instead of `lang` in a spread prop or in JavaScript, where the type checker does not see it. The message names the component, and a close match is the `suggestion`. An event handler such as `onClick` gives this warning too, because a PDF has no events. `key`, `ref`, `children`, `data-*` attributes and properties with the value `undefined` do not. A property that repeats, for example in every row of a table, is reported once, at its first element. It works for the components of both runtimes and for the factories.
 
 ### Strict mode
 
-`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors. `MISSING_GLYPH` becomes `FONT_NOT_FOUND`, and `UNSUPPORTED_SVG_FEATURE` becomes `UNSUPPORTED_IMAGE`. In tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` become `INVALID_DOCUMENT`. `IGNORED_VARIANT`, `NO_EFFECT` and `UNREGISTERED_FONT` stay warnings, so components shared with a web UI also render. The `warning` field on a strict-mode error identifies the original warning code.
+`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors. `MISSING_GLYPH` becomes `FONT_NOT_FOUND`, and `UNSUPPORTED_SVG_FEATURE` becomes `UNSUPPORTED_IMAGE`. In tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` become `INVALID_DOCUMENT`. `IGNORED_VARIANT`, `NO_EFFECT`, `UNREGISTERED_FONT` and `UNKNOWN_PROPERTY` stay warnings, so components shared with a web UI also render. The `warning` field on a strict-mode error identifies the original warning code.
 
 <!-- snippet: web/src/tests/docs/usage/errors.tsx#strict -->
 

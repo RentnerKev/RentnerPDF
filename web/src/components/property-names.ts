@@ -1,0 +1,40 @@
+const BOX = 'className style dataset'
+const TARGET = `${BOX} id bookmark marker role`
+const VIEW = `${TARGET} alt lang dir`
+const INVOICE_TABLE = 'className cellClassName'
+
+/**
+ * The properties of every component besides `children`, as short strings for
+ * browser bundles. `tests/types/property-names.ts` compares them with the
+ * types of the props.
+ */
+export const propertyNames = {
+    Document:
+        'title author subject keywords lang dir hyphenation creator creationDate xmp standard tagged attachments formFields facturX eInvoice',
+    Page: 'className style size orientation letterhead numbering mirrorMargins header footer first odd even last',
+    Header: `${VIEW} on`,
+    Footer: `${VIEW} on`,
+    View: VIEW,
+    Text: VIEW,
+    Image: `${TARGET} alt src`,
+    Svg: `${TARGET} alt src`,
+    Link: `${VIEW} href src`,
+    Anchor: 'id bookmark',
+    PageBreak: '',
+    Keep: `${VIEW} withNext`,
+    Table: `${TARGET} lang dir columns data cellClassName rowClassName headerClassName repeatHeader repeatFooter splitRows totals runningTotals`,
+    Row: `${BOX} header footer before`,
+    Cell: `${BOX} colSpan rowSpan value role scope lang dir`,
+    PageNumber: 'format',
+    PageReference: 'target format',
+    TotalPages: 'scope format',
+    Marker: 'name select',
+    TocEntry: `${VIEW} label target format`,
+    InvoiceParty: 'className party heading',
+    InvoiceLines: INVOICE_TABLE,
+    InvoiceTotals: `${INVOICE_TABLE} allRows`,
+    InvoicePaymentTerms: 'className',
+    InvoiceNotes: 'className',
+    InvoiceAmount: 'className field',
+    InvoiceDate: 'className field',
+} as const

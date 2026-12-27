@@ -1,5 +1,6 @@
 import type { PdfSource } from '../ir/Types/input.types.ts'
 import { invoiceScope } from '../jsx/evaluate.ts'
+import type { Evaluated } from '../jsx/Types/evaluate.types.ts'
 import { raceAbort, throwIfAborted } from './abort.ts'
 import { arrayBufferBytes } from './array-buffer-bytes.ts'
 import { loadBackend } from './backend.ts'
@@ -19,8 +20,8 @@ import {
 } from './prepare.ts'
 import { localPreview } from './preview.ts'
 import { progressReporter, withProgressEnd } from './progress.ts'
+import { toDocumentResult } from './property-warnings.ts'
 import { renderBatch } from './render-many.ts'
-import { toRenderResult } from './render-result.ts'
 import { pdfStream } from './render-stream.ts'
 import type {
     Backend,
@@ -108,16 +109,12 @@ export async function createEngine(
             signal: AbortSignal,
             progress: BackendProgress | undefined,
         ) => Promise<T>,
-        resultOf: (result: T, locate: SourceLocator | undefined) => R,
+        resultOf: (result: T, evaluated: Evaluated) => R,
     ): (
         input: RenderInput,
         signal: AbortSignal | undefined,
         onProgress?: (progress: RenderProgress) => void,
     ) => Promise<R> {
-        function onOk(result: T, locate?: SourceLocator): R {
-            throwIfAborted(closeSignal)
-            return resultOf(result, locate)
-        }
         return (
             input: RenderInput,
             signal: AbortSignal | undefined,
@@ -126,12 +123,13 @@ export async function createEngine(
             lifecycle.run(signal, async (call) => {
                 throwIfAborted(call)
                 const reporter = progressReporter(onProgress, call)
-                const { document, locate } = await prepare(
+                const evaluated = await prepare(
                     input,
                     call,
                     validate &&
                         invoiceScope({ sync: false, validate, signal: call }),
                 )
+                const { document, locate } = evaluated
                 throwIfAborted(call)
                 try {
                     // The engine's last update comes before its result; a
@@ -152,16 +150,17 @@ export async function createEngine(
                         reporter,
                     )
                     if (signal !== undefined) {
-                        return resultOf(await raceAbort(work, call), locate)
+                        return resultOf(await raceAbort(work, call), evaluated)
                     }
                     // Chain directly instead of attaching to long-lived closeSignal:
                     // native cancels via closeToken and WASM settles synchronously.
-                    return locate === undefined
-                        ? work.then(onOk, onError)
-                        : work.then(
-                              (result) => onOk(result, locate),
-                              (error: unknown) => onError(error, locate),
-                          )
+                    return work.then(
+                        (result) => {
+                            throwIfAborted(closeSignal)
+                            return resultOf(result, evaluated)
+                        },
+                        (error: unknown) => onError(error, locate),
+                    )
                 } catch (error) {
                     return rethrow(error, locate)
                 }
@@ -169,7 +168,7 @@ export async function createEngine(
     }
 
     const render = renderInput(backend.render, arrayBufferBytes)
-    const renderDetailed = renderInput(backend.renderDetailed, toRenderResult)
+    const renderDetailed = renderInput(backend.renderDetailed, toDocumentResult)
 
     const batchThreads = backend.name === 'wasm' ? 0 : backend.threads
     function renderMany(
