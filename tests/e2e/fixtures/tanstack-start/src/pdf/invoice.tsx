@@ -114,11 +114,8 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
                     cellClassName="px-1 py-[2pt]"
                     headerClassName="border-b border-brand font-bold"
                     rowClassName="odd:bg-brand-muted"
-                    runningTotals={{
-                        carryForwardLabel: 'Übertrag',
-                        broughtForwardLabel: 'Übertrag',
-                    }}
-                    totals={{ label: 'Nettobetrag' }}
+                    runningTotals="Übertrag"
+                    totals="Nettobetrag"
                 />
                 <View className="mt-3 ml-auto flex w-[70mm] flex-col gap-1 text-[9pt] break-inside-avoid">
                     <Total label="Umsatzsteuer 19 %" cents={vat} />

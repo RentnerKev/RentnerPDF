@@ -14,6 +14,7 @@ import type {
     DocumentAttributes,
     ImageAttributes,
     KeepAttributes,
+    LabeledRunningTotals,
     LinkAttributes,
     MarkerAssignment,
     MarkerProps,
@@ -25,6 +26,7 @@ import type {
     PageVariantProps,
     SvgAttributes,
     RowAttributes,
+    RunningTotalsInput,
     TableAttributes,
     UntypedTableColumn,
     TextAttributes,
@@ -39,6 +41,7 @@ import type {
     MarkerSet,
     Meta,
     Placeholder,
+    RunningTotals,
     TextContent,
     TextNode,
     TextPart,
@@ -537,6 +540,20 @@ function dataColumnOf(
     return { ...column, cells }
 }
 
+/** Both labels of the rows, from the `label` where a row has none of its own. */
+function runningTotalsOf(input: RunningTotalsInput): RunningTotals {
+    const {
+        label,
+        carryForwardLabel = label,
+        broughtForwardLabel = label,
+        ...rest
+    }: Partial<LabeledRunningTotals> = typeof input === 'string'
+        ? { label: input }
+        : input
+    // Without any label, the engine reports the missing one.
+    return { carryForwardLabel, broughtForwardLabel, ...rest } as RunningTotals
+}
+
 /**
  * Builds a table from its rows: `table({ columns: [{ width: '1fr' },
  * { width: '30mm', align: 'right' }] }, [row({ header: true }, [...]),
@@ -576,7 +593,11 @@ export function table(
         if (data.headerClassName !== undefined) {
             result.headerClassName = data.headerClassName
         }
-        if (data.totals !== undefined) result.totals = { ...data.totals }
+        const { totals } = data
+        if (totals !== undefined) {
+            result.totals =
+                typeof totals === 'string' ? { label: totals } : { ...totals }
+        }
     } else if (attributes.columns !== undefined) {
         result.columns = attributes.columns.map((column) => ({ ...column }))
     }
@@ -590,7 +611,7 @@ export function table(
         result.repeatFooter = attributes.repeatFooter
     }
     if (attributes.runningTotals !== undefined) {
-        result.runningTotals = { ...attributes.runningTotals }
+        result.runningTotals = runningTotalsOf(attributes.runningTotals)
     }
     if (attributes.splitRows !== undefined) {
         result.splitRows = attributes.splitRows

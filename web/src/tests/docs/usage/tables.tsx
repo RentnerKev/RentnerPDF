@@ -13,6 +13,7 @@ const items = (
             { width: '20mm', align: 'right' },
             { width: '30mm', align: 'right', sum: true, format: euro },
         ]}
+        runningTotals="Subtotal"
         cellClassName="px-2 py-1"
         className="text-sm"
     >

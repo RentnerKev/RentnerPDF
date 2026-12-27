@@ -25,7 +25,6 @@ const columns = [
         width: '28mm',
         align: 'right',
         format: euro,
-        sum: true,
     },
 ] satisfies TableColumn<InvoiceItem>[]
 

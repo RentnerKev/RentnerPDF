@@ -44,7 +44,6 @@ const columns = [
         width: '30mm',
         align: 'right',
         format: { minorUnits: 2 },
-        sum: true,
     },
 ] satisfies TableColumn<Item>[]
 

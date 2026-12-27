@@ -119,6 +119,7 @@ impl Styler<'_> {
         style: ComputedId,
         nodes: &mut Vec<NodeStyle>,
     ) -> Result<TableStyle, Error> {
+        self.check_sums(table, path)?;
         let between = self.between(style);
         if table.rows.is_some() {
             return self.data_table(table, path, inherited, between, nodes);
@@ -164,6 +165,28 @@ impl Styler<'_> {
             grid: Some(grid),
             body_rows: Box::default(),
         })
+    }
+
+    /// `NO_EFFECT` for a `sum` column of a table that shows no sums.
+    fn check_sums(&mut self, table: &TableNode, path: &dyn Display) -> Result<(), Error> {
+        if table.totals.is_some() || table.running_totals.is_some() {
+            return Ok(());
+        }
+        let Some(index) = table
+            .columns
+            .iter()
+            .position(|column| column.sum == Some(true))
+        else {
+            return Ok(());
+        };
+        self.report(
+            Warning::new(
+                WarningCode::NoEffect,
+                "`sum` has no effect: set `runningTotals` on the table, or `totals` if the table has `data`",
+            ),
+            "sum",
+            &format_args!("{path}.columns[{index}].sum"),
+        )
     }
 
     /// Styles element row `row` and its cells, whose columns are `cols`.

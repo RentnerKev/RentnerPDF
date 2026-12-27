@@ -1167,6 +1167,7 @@ const items = (
             { width: '20mm', align: 'right' },
             { width: '30mm', align: 'right', sum: true, format: euro },
         ]}
+        runningTotals="Subtotal"
         cellClassName="px-2 py-1"
         className="text-sm"
     >
@@ -1197,7 +1198,7 @@ const items = (
 - `cellClassName` applies to every cell first. `colSpan` and `rowSpan` span cells; `align-top`/`align-middle`/`align-bottom` place cell content. A table breaks between rows and starts on the next page when its header and first row do not fit.
 - Rows stay whole by default. With `splitRows`, a body row taller than the space left on a page splits: its cells' content breaks like a block's and the row continues below the repeated header rows. Rows with `break-inside-avoid` stay whole when they fit on a page; rows joined by `rowSpan` never split.
 - `odd:`/`even:` count rows within their section, so `odd:bg-gray-50` stripes the body from its first row.
-- `runningTotals={{ carryForwardLabel, broughtForwardLabel }}` adds carried-forward and brought-forward rows with the sums of the `sum` columns where the table breaks.
+- `runningTotals="Subtotal"` adds carried-forward and brought-forward rows with the sums of the `sum` columns where the table breaks. An object takes `label` for both rows or `carryForwardLabel` and `broughtForwardLabel` for one each, and `className`. Without `runningTotals` or, in a data table, `totals`, no row shows a `sum`: a `NO_EFFECT` warning says so.
 
 ### Data tables
 
@@ -1252,7 +1253,7 @@ const ledger = (
 ```
 
 - `satisfies TableColumn<Row>[]` checks `key` against the row type; `format` and `sum` are only allowed on number properties. Columns with `format` or `sum` hold integer minor units; others show strings and `String(number)`.
-- `rowClassName` (body rows), `headerClassName` (header row from the columns' `header`s), a column's `className` (its body cells), `totals: { label, className }`, a totals row with the grand totals once after the last row (`repeatFooter` repeats it on every page).
+- `rowClassName` (body rows), `headerClassName` (header row from the columns' `header`s), a column's `className` (its body cells). `totals="Total"` or `totals={{ label, className }}` adds a row with the grand totals once after the last row (`repeatFooter` repeats it on every page).
 
 `Row` children and custom cells mix into a data table:
 

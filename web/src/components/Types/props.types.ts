@@ -486,6 +486,15 @@ export type TableColumnLayout = Pick<
     'width' | 'align' | 'sum' | 'format'
 >
 
+/** `RunningTotals` with one `label` for both rows; a label per row wins. */
+export interface LabeledRunningTotals extends Partial<RunningTotals> {
+    /** Label of both rows, for example `Subtotal`. */
+    readonly label: string
+}
+
+/** The label of both running-total rows, or their labels and classes. */
+export type RunningTotalsInput = string | LabeledRunningTotals | RunningTotals
+
 /**
  * Props of both element and data-driven tables; `marker` sets running
  * markers where the table starts.
@@ -508,9 +517,11 @@ export interface TableBaseAttributes extends Omit<
     readonly repeatFooter?: boolean
     /**
      * Carried-forward and brought-forward rows with the running sums of the
-     * `sum` columns at every page break of the table.
+     * `sum` columns at every page break of the table: `"Subtotal"` labels
+     * both rows, and an object takes `label` or a label per row, and
+     * `className`.
      */
-    readonly runningTotals?: RunningTotals
+    readonly runningTotals?: RunningTotalsInput
     /**
      * Lets a body row taller than the space left on a page split across
      * pages: its cells' content breaks like a block's, and the row
@@ -662,10 +673,11 @@ export interface DataTableAttributes<
     /** Classes of the header row built from the columns' `header`s. */
     readonly headerClassName?: string
     /**
-     * A totals row after the body rows: `label` over the columns before the
-     * first `sum` column, then the total of every `sum` column.
+     * A totals row after the body rows: the label over the columns before
+     * the first `sum` column, then the total of every `sum` column.
+     * `"Total"` is its label; an object takes `label` and `className`.
      */
-    readonly totals?: TableTotals
+    readonly totals?: string | TableTotals
 }
 
 export interface RowAttributes extends BoxAttributes, DatasetAttributes {
