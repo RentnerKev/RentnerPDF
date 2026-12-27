@@ -305,11 +305,15 @@ fn noto_sans_with_table(replaced: &[u8; 4], replacement: &[u8]) -> Vec<u8> {
     with_table(&noto_sans("NotoSans-Regular.ttf"), replaced, replacement)
 }
 
-/// Noto Sans Regular that maps only the characters from `first` to `last`,
-/// like one of the files of a split web font. The glyphs are any.
+/// `font` that maps only the characters from `first` to `last`, like one of
+/// the files of a split web font. The glyphs are any.
+pub fn font_for(font: &[u8], first: char, last: char) -> Vec<u8> {
+    let cmap = format_12_cmap(&[[first.into(), last.into(), 1]]);
+    with_table(font, b"cmap", &cmap)
+}
+
 pub fn noto_sans_for(first: char, last: char) -> Vec<u8> {
-    let cmap = format_12_cmap(&[[first.into(), last.into(), 100]]);
-    noto_sans_with_table(b"cmap", &cmap)
+    font_for(&noto_sans("NotoSans-Regular.ttf"), first, last)
 }
 
 /// `font` with one table replaced; the tables are laid out anew

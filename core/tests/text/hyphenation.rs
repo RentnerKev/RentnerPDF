@@ -1,8 +1,8 @@
 use rentnerpdf::ir::OverflowWrap;
 use rentnerpdf::text::{Hyphens, Paragraph, ParagraphStyle, TextWrapStyle};
 
-use crate::common::{engine, engine_with, extract, line_text};
-use crate::fonts::noto_sans_for;
+use crate::common::{engine, engine_with, extract, fixture, line_text};
+use crate::fonts::{font_for, noto_sans_for};
 use crate::support::layout;
 
 fn auto(language: &str, max_width: f32) -> ParagraphStyle {
@@ -284,11 +284,42 @@ fn a_font_without_a_hyphen_takes_it_from_the_next_font() {
         assert!((whole(text) - whole("переносслова")).abs() < 1e-3);
     }
 
-    // No font has a hyphen: the line still ends there.
-    let engine = engine_with(vec![cyrillic], Vec::new());
-    let paragraph = engine.layout_paragraph(text, &style).expect("layout");
-    assert_eq!(paragraph.lines().len(), 2);
-    assert!(!paragraph.lines()[0].is_hyphenated());
+    // No font has a hyphen, or only one without a space for the soft hyphens
+    // that stay invisible: the line still ends there.
+    for fonts in [
+        vec![cyrillic.clone()],
+        vec![cyrillic, noto_sans_for('-', '-')],
+    ] {
+        let engine = engine_with(fonts, Vec::new());
+        let paragraph = engine.layout_paragraph(text, &style).expect("layout");
+        let lines = paragraph.lines();
+        assert_eq!(lines.len(), 2);
+        assert!(!lines[0].is_hyphenated());
+        assert_eq!(line_text(&paragraph, &lines[0]), "перенос\u{AD}");
+    }
+}
+
+#[test]
+fn a_soft_hyphen_of_a_higher_font_leaves_the_line_as_it_is() {
+    let cyrillic = noto_sans_for('\u{400}', '\u{45f}');
+    let higher = font_for(&fixture("fonts/NotoSansCJKsc-Subset.otf"), ' ', '.');
+    let engine = engine_with(vec![cyrillic, higher], Vec::new());
+    let style = ParagraphStyle {
+        max_width: 60.0,
+        ..ParagraphStyle::default()
+    };
+    let height = |text: &str| {
+        let paragraph = engine.layout_paragraph(text, &style).expect("layout");
+        paragraph.lines()[0].height()
+    };
+    // The hyphen is visible in the first text and invisible in the second.
+    let broken = engine
+        .layout_paragraph("перенос\u{AD}слова", &style)
+        .expect("layout");
+    assert!(broken.lines()[0].is_hyphenated());
+    assert!((height("перенос\u{AD}слова") - height("перенос")).abs() < 1e-4);
+    assert!((height("пе\u{AD}ре") - height("пере")).abs() < 1e-4);
+    assert!(height("пере-") > height("пере"));
 }
 
 #[test]

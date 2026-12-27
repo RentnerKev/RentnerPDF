@@ -86,14 +86,23 @@ impl<'a> Fallback<'a> {
     }
 
     /// The font of a soft hyphen after text in the font `current`: the first
-    /// of the chain with a hyphen, if that font has none.
+    /// of the chain with a hyphen, if that font has none. The font needs a
+    /// space too, whose glyph stands for a soft hyphen that stays invisible.
     pub(super) fn select_hyphen(&self, current: Option<usize>) -> usize {
         let current = current.unwrap_or(0);
         let has_hyphen = |instance: &FontInstance| hyphen_character(self.fonts, instance).is_some();
+        let has_space = |instance: &FontInstance| {
+            self.fonts
+                .face(instance.id)
+                .is_some_and(|face| face.covers_char(' '))
+        };
         if self.chain.get(current).is_some_and(has_hyphen) {
             return current;
         }
-        self.chain.iter().position(has_hyphen).unwrap_or(current)
+        self.chain
+            .iter()
+            .position(|instance| has_hyphen(instance) && has_space(instance))
+            .unwrap_or(current)
     }
 
     /// The index in the chain of the font that draws `grapheme`; `current`

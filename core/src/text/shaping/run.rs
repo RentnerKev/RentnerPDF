@@ -13,6 +13,7 @@ use crate::fonts::sfnt::Location;
 use crate::ir::FontSynthesis;
 use crate::text::analysis::COMMON;
 use crate::text::fonts::{Face, FontInstance};
+use crate::text::hyphenation::SOFT_HYPHEN;
 use crate::text::model::{Cluster, ClusterFlags, Glyph, Run, ShapedParagraph};
 use crate::text::run_cache::{Lookup, RawGlyph, RunKey, context_after, context_before};
 use crate::text::shaper;
@@ -277,6 +278,17 @@ pub(super) fn shape_run(
             ));
         }
     }
+    // A soft hyphen can come from another font than its word. It must not
+    // make the line higher, since most soft hyphens stay invisible.
+    let (ascent, descent) = paragraph
+        .runs
+        .last()
+        .filter(|word| word.font != font.id && word.size == context.size)
+        .filter(|_| key.text.chars().all(|c| c == SOFT_HYPHEN))
+        .map_or(
+            (face.ascent * context.size, face.descent * context.size),
+            |word| (word.ascent, word.descent),
+        );
     paragraph.runs.push(Run::new(
         font.id,
         font.variation.clone(),
@@ -287,8 +299,8 @@ pub(super) fn shape_run(
         segment.level,
         segment.script,
         first_cluster..paragraph.clusters.len(),
-        face.ascent * context.size,
-        face.descent * context.size,
+        ascent,
+        descent,
     ));
     Ok(())
 }
