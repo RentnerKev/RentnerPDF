@@ -1,6 +1,9 @@
 import { germanInvoiceTerms } from './german-terms.ts'
+import { unitNames } from './unit-names.ts'
 
 const en = {
+    /** The language of the labels, whose plural forms the units have. */
+    language: 'en',
     seller: 'Seller',
     buyer: 'Buyer',
     buyerReference: 'Buyer reference',
@@ -10,6 +13,7 @@ const en = {
     position: 'No.',
     name: 'Description',
     quantity: 'Quantity',
+    units: unitNames,
     unitPrice: 'Unit price',
     netAmount: 'Net amount',
     lineNetAmount: 'Line subtotal',
@@ -165,6 +169,7 @@ const en = {
 
 const de: typeof en = {
     ...germanInvoiceTerms,
+    language: 'de',
     name: 'Bezeichnung',
     reverseCharge: 'Steuerschuldnerschaft des Leistungsempfängers',
     invoice: 'Rechnung',

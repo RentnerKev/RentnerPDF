@@ -204,7 +204,7 @@ clientTest('shows an invoice with many line items', async () => {
         expect(rows[399]).toEqual([
             '400',
             '▸ Item 400',
-            '2 unit (C62)',
+            '2 units (C62)',
             '€1.50',
             'S 19%',
             '€3.00',

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { unitNames } from '../../../../invoice/unit-names.ts'
 import { validationNote } from '../../../../invoice/xml-invoice-report.ts'
 import { viewerGerman } from '../../../../react.ts'
 import {
@@ -6,7 +7,6 @@ import {
     paymentMeans,
     syntaxNames,
     taxCategories,
-    unitNames,
 } from '../../../../react/Components/InvoiceView/invoice-codes.ts'
 import { viewerText } from '../../../../react/Components/PdfViewer/viewer-text.ts'
 import { sourceTexts, viewerSourceTexts } from './viewer-source-texts.ts'

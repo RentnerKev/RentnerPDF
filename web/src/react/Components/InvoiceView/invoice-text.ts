@@ -2,6 +2,8 @@
 // with the text of its XML. A value that does not fit its format, such as an
 // amount that is no decimal number, is shown as the XML has it.
 import {
+    displayName,
+    formatAccount,
     formatInvoiceDate,
     invoiceNumberFormats,
     invoiceRateFormat,
@@ -13,17 +15,16 @@ import type {
     XmlInvoiceQuantity,
     XmlInvoiceValue,
 } from '../../../invoice/Types/xml-invoice.types.ts'
+import { unitName, unitNames } from '../../../invoice/unit-names.ts'
 import type {
     PdfViewerCodeNames,
-    PdfViewerUnitName,
     ViewerText,
 } from '../PdfViewer/Types/viewer-language.types.ts'
-import { codeName, displayName, unitForm, unitNames } from './invoice-codes.ts'
+import { codeName } from './invoice-codes.ts'
 import type { InvoiceText } from './Types/invoice-view.types.ts'
 
 const decimalPattern = /^[+-]?\d+(?:\.\d+)?$/
 const datePattern = /^\d{4}-\d{2}-\d{2}$/
-const ibanPattern = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/
 
 type Present<T> = T & { readonly value: string }
 
@@ -197,24 +198,22 @@ export function currencyText(
     return displayText(text, 'currency', value)
 }
 
-/** A quantity and its unit of measure. */
+/**
+ * A quantity and its unit of measure. A unit without a name in the language
+ * of the viewer has the English one, with the plural forms of English.
+ */
 export function quantityText(
     text: ViewerText,
     quantity: XmlInvoiceQuantity | undefined,
 ): InvoiceText | undefined {
     const number = numberText(text, quantity)
     const unit = plainText(quantity?.unitCode)
+    if (!number || !unit) return number
+    const { language, locale } = text
     const name =
-        unit &&
-        codeName<PdfViewerUnitName>(unit.shown, text.language.units, unitNames)
-    return (
-        number &&
-        joinedText(
-            ' ',
-            number,
-            unit && named(unit, name && unitForm(text, number.original, name)),
-        )
-    )
+        unitName(locale, language.units, unit.shown, number.original) ??
+        unitName('en', unitNames, unit.shown, number.original)
+    return joinedText(' ', number, named(unit, name))
 }
 
 /** An identifier and its scheme, with the version of a classification list. */
@@ -242,9 +241,7 @@ export function accountText(
     account: XmlInvoiceValue | undefined,
 ): InvoiceText | undefined {
     const text = plainText(account)
-    return text && ibanPattern.test(text.shown)
-        ? { ...text, shown: text.shown.replace(/(.{4})(?=.)/g, '$1 ') }
-        : text
+    return text && { ...text, shown: formatAccount(text.shown) }
 }
 
 /** A text and its code, such as a reason or an exemption. */

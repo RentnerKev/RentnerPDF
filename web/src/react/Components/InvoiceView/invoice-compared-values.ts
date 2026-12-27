@@ -1,4 +1,5 @@
 // The values of the invoice data that the comparison looks for on the pages.
+import { isIban } from '../../../invoice/format.ts'
 import type {
     XmlInvoice,
     XmlInvoiceValue,
@@ -29,8 +30,6 @@ import type {
 
 /** Values of fewer letters and digits are found only beside a label. */
 const shortValue = 4
-
-const ibanPattern = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/u
 
 /** Whether a value is too short to look for without a label beside it. */
 export function isShortValue(kind: InvoiceValueKind, value: string): boolean {
@@ -109,7 +108,7 @@ export function comparedValues(invoice: XmlInvoice): InvoiceComparedValue[] {
     )
     const ibans = invoice.payment.means
         .map((means) => means.creditTransfer?.accountId)
-        .filter((account) => ibanPattern.test(account?.value ?? ''))
+        .filter((account) => isIban(account?.value ?? ''))
     ibans.forEach((account, index) =>
         add(
             `iban.${index}`,

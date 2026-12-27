@@ -84,7 +84,7 @@ describe('amounts', () => {
 
 test('quantities and rates keep every digit', () => {
     expect(quantityText(english, quantity('12500.125', 'KGM'))).toEqual({
-        shown: '12,500.125 kilogram (KGM)',
+        shown: '12,500.125 kilograms (KGM)',
         original: '12500.125 KGM',
     })
     // A unit without a name in the table is shown as its code.
@@ -280,11 +280,32 @@ describe('German formats', () => {
         ])
     })
 
-    test('English keeps one name for every number', () => {
-        for (const text of ['1', '-1', '1.0', '8'])
-            expect(shown(quantityText(english, quantity(text, 'HUR')))).toBe(
-                `${text} hour (HUR)`,
+    test('English names units for one and for many as well', () => {
+        expect(
+            ['1', '-1', '1.0', '8'].map((text) =>
+                shown(quantityText(english, quantity(text, 'HUR'))),
+            ),
+        ).toEqual([
+            '1 hour (HUR)',
+            '-1 hour (HUR)',
+            '1.0 hours (HUR)',
+            '8 hours (HUR)',
+        ])
+    })
+
+    test('an English name keeps its plural forms in another language', () => {
+        // Japanese has one form for every number, French has the singular
+        // for 1.5.
+        for (const [locale, one, oneAndAHalf] of [
+            ['ja', '1 day (DAY)', '1.5 days (DAY)'],
+            ['fr', '1 day (DAY)', '1,5 days (DAY)'],
+        ] as const) {
+            const text = viewerText({ locale, units: { HUR: 'h', DAY: '' } })
+            expect(shown(quantityText(text, quantity('1', 'DAY')))).toBe(one)
+            expect(shown(quantityText(text, quantity('1.5', 'DAY')))).toBe(
+                oneAndAHalf,
             )
+        }
     })
 
     test('write dates as in Germany', () => {

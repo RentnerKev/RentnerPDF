@@ -120,6 +120,7 @@ export type {
     InvoiceDateProps,
     InvoicePartyProps,
     InvoiceTableProps,
+    InvoiceTotalsProps,
 } from './invoice/Types/presentation.types.ts'
 export { readXmlInvoice } from './invoice/read-xml-invoice.ts'
 export { renderXmlInvoice } from './invoice/render-xml-invoice.ts'
