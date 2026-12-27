@@ -6,7 +6,7 @@ Not released yet.
 
 ### Pages and tables
 
-- `<Header>` and `<Footer>` are written inside `<Page>`, also as the root of your own component such as `<ReportHeader />`. `on="first"`, `"last"`, `"odd"` or `"even"` limits them to those pages, and without children these pages have none. The props `header`, `footer`, `first`, `last`, `odd` and `even` of `<Page>` keep working ([guide](docs/usage.md#page-templates-and-placeholders)). [#497](https://github.com/RentnerKev/RentnerPDF/issues/497)
+- `<Header>` and `<Footer>` are written inside `<Page>`, also as the root of your own component such as `<ReportHeader />`. `on="first"`, `"last"`, `"odd"` or `"even"` limits them to those pages, and without children these pages have none. The props `header`, `footer`, `first`, `last`, `odd` and `even` of `<Page>` keep working ([guide](docs/usage.md#page-templates-and-placeholders)). [#507](https://github.com/RentnerKev/RentnerPDF/pull/507)
 
 ## v1.3.3
 
