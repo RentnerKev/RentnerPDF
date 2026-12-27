@@ -36,7 +36,7 @@ export default defineConfig({
 
 **The pitfall it fixes:** Nitro bundles the server's dependencies into `.output/server` and copies only packages it knows to need their files (such as `sharp`). Without the plugin it bundles `@rentnerkev/pdf` as well: `vite build` succeeds and `vite dev` works, but the built server answers with "Cannot read the default fonts bundled with @rentnerkev/pdf", and the native addon resolves only while `.output` sits inside the project. `rentnerPdf()` adds `@rentnerkev/pdf`, `react` and `react-dom` to Nitro's `traceDeps`, so they stay external and land with the fonts and native binaries in `.output/server/node_modules`. React belongs in the list: with only RentnerPDF external, the app's components and `react-dom/static` use two copies of React, and the first hook fails with `Cannot read properties of null (reading 'use')`. Without the plugin, configure the same yourself: `nitro({ traceDeps: ['@rentnerkev/pdf', 'react', 'react-dom'] })`.
 
-The plugin also checks what `vite build` puts into the client bundle: when `createEngine()`, `render()`, `renderToPdf()` or `renderXmlInvoice()` survive tree shaking in browser code, the build fails and names the module (`src/routes/admin.tsx imports the RentnerPDF engine … into a client bundle`) instead of shipping an engine the browser cannot load. Client code may import components, factories, the `tailwind-merge` config, `usePdf()`, `<PdfPreview>` and `createWorkerEngine()` from the package, and a render worker's own bundle may hold the engine. Server routes and server functions are safe: TanStack Start removes them and their imports from the client bundle. A page that renders with WebAssembly on the page on purpose needs `rentnerPdf({ client: 'allow' })` ([browser preview](../usage.md#browser-preview)). The worker engine of a [live preview](#pages-from-the-browser) renders in its own bundle and needs no option. `@rentnerkev/pdf/node` and `@rentnerkev/pdf/ai` fail in client code already when they are imported, also with that option; type-only imports are fine.
+The plugin also checks what `vite build` puts into the client bundle: when `createEngine()`, `render()`, `renderToPdf()` or `renderXmlInvoice()` survive tree shaking in browser code, the build fails and names the module (`src/routes/admin.tsx imports the RentnerPDF engine … into a client bundle`) instead of shipping an engine the browser cannot load. Client code may import components, factories, the `tailwind-merge` config, `usePdf()`, `<PdfPreview>` and `createWorkerEngine()` from the package, and a render worker's own bundle may hold the engine. Server routes and server functions are safe: TanStack Start removes them and their imports from the client bundle. It also serves the files of the engine to pages and workers that load them ([browser assets](../usage.md#browser-assets)). A page that renders with WebAssembly on the page on purpose needs `rentnerPdf({ client: 'allow' })` ([browser preview](../usage.md#browser-preview)). The worker engine of a [live preview](#pages-from-the-browser) renders in its own bundle and needs no option. `@rentnerkev/pdf/node` and `@rentnerkev/pdf/ai` fail in client code already when they are imported, also with that option; type-only imports are fine.
 
 ## Shared `cn()` and tokens
 
@@ -372,15 +372,14 @@ import { invoiceDocument } from './invoice-document.ts'
 import type { InvoiceDraft } from './invoice-draft.ts'
 
 // One engine per browser tab, started by the first render. Vite bundles the
-// worker; `rentnerPdfAssets()` in vite.config.ts serves the WebAssembly
-// engine and the default fonts under /rentnerpdf/.
+// worker; `rentnerPdf()` in vite.config.ts serves the WebAssembly engine and
+// the default fonts.
 let engine: Promise<WorkerEngine> | undefined
 function pdfEngine(): Promise<WorkerEngine> {
     return (engine ??= createWorkerEngine({
         worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
             type: 'module',
         }),
-        assetBaseUrl: '/rentnerpdf/',
     }))
 }
 
@@ -403,111 +402,9 @@ import { serveRenderWorker } from '@rentnerkev/pdf'
 serveRenderWorker()
 ```
 
-Vite bundles the worker, but not the files its engine loads at run time: the WebAssembly engine and the default fonts. A small plugin serves them from the installed package under `/rentnerpdf/`, the `assetBaseUrl` above, in `vite dev` and as files of the build. `rentnerpdf-assets.ts`:
+`rentnerPdf()` in `vite.config.ts` serves the files that the engine loads at run time, the WebAssembly engine and the default fonts, from the installed package: in `vite dev`, and as files of the client build. There is nothing to copy and no `assetBaseUrl` to set.
 
-<!-- snippet: examples/tanstack-start/rentnerpdf-assets.ts -->
-
-```ts
-import { readdirSync, readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { dirname, extname, join } from 'node:path'
-import type { Connect, Plugin } from 'vite'
-
-// The worker engine loads the WebAssembly engine and the default fonts at
-// run time from its `assetBaseUrl`. Vite does not copy them, so this plugin
-// serves them from the installed package under /rentnerpdf/: from
-// node_modules in `vite dev`, and as files of the client build. They always
-// match the installed version.
-
-const contentTypes: Readonly<Record<string, string>> = {
-    '.js': 'text/javascript',
-    '.wasm': 'application/wasm',
-    '.ttf': 'font/ttf',
-}
-
-/** The engine files of the installed package, by their path under /rentnerpdf/. */
-function engineFiles(root: string): Map<string, string> {
-    const manifest = createRequire(join(root, 'package.json')).resolve(
-        '@rentnerkev/pdf/package.json',
-    )
-    const dist = join(dirname(manifest), 'dist')
-    const files = new Map<string, string>()
-    function add(folder: string, name: string) {
-        files.set(`${folder}/${name}`, join(dist, folder, name))
-    }
-    // The viewer's files in wasm/pkg are part of the bundle already.
-    for (const name of readdirSync(join(dist, 'wasm/pkg')))
-        if (name.startsWith('rentnerpdf_wasm')) add('wasm/pkg', name)
-    for (const name of readdirSync(join(dist, 'fonts'))) add('fonts', name)
-    return files
-}
-
-/** Answers `vite dev` requests for the files; others pass on. */
-function serveFiles(
-    files: ReadonlyMap<string, string>,
-): Connect.NextHandleFunction {
-    return (request, response, next) => {
-        // Mounted on /rentnerpdf/, so the URL is the file's path.
-        const file = files.get(request.url?.slice(1).split('?')[0] ?? '')
-        if (file === undefined) return next()
-        const type = contentTypes[extname(file)] ?? 'application/octet-stream'
-        response.setHeader('content-type', type)
-        readFile(file).then((bytes) => response.end(bytes), next)
-    }
-}
-
-export function rentnerPdfAssets(): Plugin {
-    let files = new Map<string, string>()
-    return {
-        name: 'rentnerpdf-assets',
-        configResolved(config) {
-            files = engineFiles(config.root)
-        },
-        configureServer(server) {
-            server.middlewares.use('/rentnerpdf/', serveFiles(files))
-        },
-        generateBundle() {
-            if (this.environment.config.consumer !== 'client') return
-            for (const [path, file] of files)
-                this.emitFile({
-                    type: 'asset',
-                    fileName: `rentnerpdf/${path}`,
-                    source: readFileSync(file),
-                })
-        },
-    }
-}
-```
-
-`vite.config.ts` adds it next to `rentnerPdf()`:
-
-<!-- snippet: examples/tanstack-start/vite.config.ts -->
-
-```ts
-import { rentnerPdf } from '@rentnerkev/pdf/vite'
-import tailwindcss from '@tailwindcss/vite'
-import { tanstackStart } from '@tanstack/react-start/plugin/vite'
-import viteReact from '@vitejs/plugin-react'
-import { nitro } from 'nitro/vite'
-import { defineConfig } from 'vite'
-import { rentnerPdfAssets } from './rentnerpdf-assets.ts'
-
-export default defineConfig({
-    plugins: [
-        // Keeps the engine on the server and out of the pages.
-        rentnerPdf(),
-        // The files of the WebAssembly engine for /editor/local.
-        rentnerPdfAssets(),
-        tailwindcss(),
-        tanstackStart(),
-        nitro(),
-        viteReact(),
-    ],
-})
-```
-
-**The pitfall it fixes:** without the files, `vite build` succeeds, and the first preview fails in the browser with `Cannot read the default fonts from http://…/rentnerpdf/fonts/`. The Vite plugin's client check allows `createWorkerEngine()` on the page and the engine in the worker's own bundle, so the editor needs no `rentnerPdf({ client: 'allow' })`.
+**The pitfall it fixes:** Vite bundles the worker, but not these files. Without the plugin, `vite build` succeeds, and the first preview fails in the browser because the engine cannot load. The plugin's client check allows `createWorkerEngine()` on the page and the engine in the worker's own bundle, so the editor needs no `rentnerPdf({ client: 'allow' })`.
 
 ### An existing PDF
 

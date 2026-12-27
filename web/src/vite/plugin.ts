@@ -1,13 +1,19 @@
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import {
     clientEngineMessage,
     clientEngineUse,
     displayId,
 } from './client-bundle.ts'
+import {
+    prebundledEngineFile,
+    renderEngineFiles,
+    workerEngineFiles,
+} from './engine-files.ts'
+import type { RenderChunkContextLike } from './Types/engine-files.types.ts'
+import type { EnvironmentLike } from './Types/environment.types.ts'
 import type {
     BundleContextLike,
-    EnvironmentLike,
     NitroLike,
     RentnerPdfViteOptions,
     RentnerPdfVitePlugin,
@@ -88,6 +94,11 @@ function isClient(
  * WebAssembly rendering in the browser. `@rentnerkev/pdf/node` and
  * `@rentnerkev/pdf/ai` always fail in client builds.
  *
+ * The plugin also serves the files that the engine loads in a browser, the
+ * WebAssembly modules and the default fonts of the installed version: in
+ * `vite dev`, and as assets of a client build whose pages or workers load
+ * them. `createWorkerEngine({ worker })` needs no `assetBaseUrl` then.
+ *
  * ```ts
  * import { rentnerPdf } from '@rentnerkev/pdf/vite'
  *
@@ -108,11 +119,22 @@ export function rentnerPdf(
         name: 'rentnerpdf',
         enforce: 'pre',
         nitro: { name: 'rentnerpdf', setup: addNitroTraceDeps },
+        config: () => ({ worker: { plugins: () => [workerEngineFiles()] } }),
         configResolved(config) {
             build = config.command === 'build'
             ssr = Boolean(config.build?.ssr)
             worker = config.isWorker === true
             root = config.root
+        },
+        configureServer({ config, middlewares }) {
+            middlewares.use((request, _response, next) => {
+                const file = prebundledEngineFile(request.url, config.cacheDir)
+                if (file !== undefined)
+                    request.url = encodeURI(
+                        posix.join(config.base, '@fs', file),
+                    )
+                next()
+            })
         },
         resolveId(
             this: ResolveContextLike,
@@ -127,6 +149,11 @@ export function rentnerPdf(
                 this.error(serverEntryMessage(source, importer))
             }
             return null
+        },
+        renderChunk(this: RenderChunkContextLike, code, chunk) {
+            return isClient(this.environment, ssr)
+                ? renderEngineFiles(this, code, chunk)
+                : null
         },
         generateBundle(this: BundleContextLike, _output, bundle) {
             if (

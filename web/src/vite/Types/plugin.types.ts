@@ -1,6 +1,14 @@
 // Structural types for the Vite plugin: the package depends on neither Vite
 // nor Nitro, so it declares only the parts it uses. Vite and Nitro accept
 // these objects as their own plugin and module types.
+import type {
+    DevServerLike,
+    EngineFilesPlugin,
+    RenderChunkContextLike,
+    RenderedChunkLike,
+    RenderedCodeLike,
+} from './engine-files.types.ts'
+import type { EnvironmentLike } from './environment.types.ts'
 
 /** The part of Nitro's options the module changes. */
 export interface NitroOptionsLike {
@@ -28,11 +36,6 @@ interface ResolvedConfigLike {
     readonly isWorker?: boolean
     /** Before the environment API: `build.ssr` marks server builds. */
     readonly build?: { readonly ssr?: boolean | string }
-}
-
-/** The environment of a plugin hook (Vite 6 and later). */
-export interface EnvironmentLike {
-    readonly config: { readonly consumer?: 'client' | 'server' }
 }
 
 /** The part of Vite's plugin context `resolveId` uses. */
@@ -94,13 +97,22 @@ export interface RentnerPdfVitePlugin {
     readonly name: 'rentnerpdf'
     readonly enforce: 'pre'
     readonly nitro: RentnerPdfNitroModule
+    config(): {
+        worker: { plugins: () => EngineFilesPlugin[] }
+    }
     configResolved(config: ResolvedConfigLike): void
+    configureServer(server: DevServerLike): void
     resolveId(
         this: ResolveContextLike,
         source: string,
         importer: string | undefined,
         options?: { readonly ssr?: boolean },
     ): null
+    renderChunk(
+        this: RenderChunkContextLike,
+        code: string,
+        chunk: RenderedChunkLike,
+    ): RenderedCodeLike | null
     generateBundle(
         this: BundleContextLike,
         options: unknown,
