@@ -693,7 +693,7 @@ const pdf = await render(
 )
 ```
 
-Without `creationDate` the PDF has no date, so the same input always gives the same bytes. The producer is always `RentnerPDF <version>`.
+Without `creationDate` the PDF has no date, so the same input always gives the same bytes; with [`eInvoice`](#written-invoices) it has the issue date of the invoice. The producer is always `RentnerPDF <version>`.
 
 <!-- snippet: web/src/tests/docs/usage/components.tsx#page -->
 
@@ -1468,7 +1468,7 @@ const header = (
 ```
 
 - `Image` takes the file's bytes (`Uint8Array`, `Buffer` or `ArrayBuffer`): PNG (with alpha), JPEG (embedded unchanged), GIF (first frame) and WebP. RentnerPDF never reads paths or URLs: read or fetch them yourself.
-- Sizing works like an HTML `<img>` with Tailwind's preflight: natural size (one image pixel per CSS pixel), at most the container width, aspect ratio kept. `aspect-*` classes replace the ratio of the image. With both sizes set, or with an `aspect-*` class, `object-contain`, `object-cover` and `object-*` positions fit it.
+- Sizing works like an HTML `<img>` with Tailwind's preflight: natural size (one image pixel per CSS pixel), at most the container width, aspect ratio kept. `aspect-*` classes replace the ratio of the image. With both sizes set, or with an `aspect-*` class, `object-contain`, `object-cover` and `object-*` positions fit it. A picture does not widen the flex and grid columns around it, not even with a fixed height. It does with `min-w-fit`, and with `max-w-none` or another maximum that is not a percentage, unless its width is one (`w-full`).
 - `Svg` takes markup or UTF-8 `.svg` bytes. Basic shapes, paths, gradients and clipping draw as vectors. `transform` works as an attribute and as CSS (`style="transform: rotate(45deg)"`, `<style>` rules), which replaces the attribute as in browsers; `transform-origin` defaults to `0 0` of the view box. Text uses the engine's fonts and stays selectable. Embedded PNG, JPEG, GIF and WebP images use `data:` URLs. Links (`<a>`) draw their content without a PDF link. A `<switch>` draws its first child that draws and whose `requiredExtensions` and `systemLanguage` pass; no extension is supported, so Illustrator's editing data is skipped without a warning. Filters, masks, patterns, animation, `foreignObject`, external references and the CSS `font` shorthand produce `UNSUPPORTED_SVG_FEATURE` warnings. Strict mode turns these into `UNSUPPORTED_IMAGE` errors.
 - The same buffer used twice is embedded once, and the engine cache decodes the same logo once across renders.
 
@@ -1864,7 +1864,7 @@ What the checks do not cover:
 
 ### Written invoices
 
-`createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice and [what the components show](recipes/zugferd.md#what-the-components-show).
+`createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. One `tax` holds for every line without its own, amounts are numbers or decimal strings, and the PDF gets the issue date as its creation date. The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice and [what the components show](recipes/zugferd.md#what-the-components-show).
 
 Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule; `details.validation` is `'basic'` or `'full'` for the check that found it. Asynchronous outputs such as `render()` load the validation in every runtime; on the native engine it runs off the event loop on the engine's threads, without waiting for the queued renders: while all `threads` render, one more thread validates. Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until `loadInvoiceValidation({ assetBaseUrl })` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
 

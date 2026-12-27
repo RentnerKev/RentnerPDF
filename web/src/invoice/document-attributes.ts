@@ -24,7 +24,8 @@ function localeOf(lang: string | undefined): string {
 /**
  * Resolves automatic electronic invoice metadata and its child context
  * together, after the basic rules of the invoice and the full validation
- * of its XML (see `checkGeneratedXml`).
+ * of its XML (see `checkGeneratedXml`). PDF/A needs a creation date, which is
+ * the issue date of the invoice unless the document has its own.
  */
 export function invoiceDocumentAttributes(
     invoice: Invoice,
@@ -85,6 +86,8 @@ export function invoiceDocumentAttributes(
     return {
         attributes: {
             ...attributes,
+            creationDate:
+                attributes.creationDate ?? `${invoice.issueDate}T00:00:00Z`,
             standard: selected ?? 'pdf-a-3b',
             facturX: { conformanceLevel: profile, documentFileName: name },
             attachments: [

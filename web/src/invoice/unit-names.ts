@@ -2,13 +2,11 @@
 // and the viewer name beside a quantity. The German names are among the
 // German terms, so that a viewer in English does not load them.
 import { cachedFormat } from './format.ts'
+import type { CommonUnitCode } from './Types/unit-code.types.ts'
 import type { UnitName } from './Types/unit-name.types.ts'
 
-/**
- * English names of the units of UN/ECE Recommendation 20, and the piece of
- * Recommendation 21, that invoices commonly use.
- */
-export const unitNames: Readonly<Record<string, UnitName>> = {
+/** English names of the units that invoices commonly use. */
+export const unitNames: Readonly<Record<CommonUnitCode, UnitName>> = {
     C62: { one: 'unit', other: 'units' },
     H87: { one: 'piece', other: 'pieces' },
     EA: 'each',
