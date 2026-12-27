@@ -128,6 +128,29 @@ fn grid_tracks_fit_pictures_like_browsers() {
     }
 }
 
+/// Only items of the grid itself: in a box, a track can shrink them.
+#[test]
+fn grid_tracks_keep_pictures_with_their_whole_width() {
+    for (tracks, class, expected) in [
+        ("min-content_1fr", "", [80.0, 20.0]),
+        ("auto_30pt", "", [80.0, 30.0]),
+        ("1fr_1fr", "", [80.0, 20.0]),
+        ("min-content_1fr", "max-w-[50pt]", [50.0, 50.0]),
+        ("min-content_1fr", "min-w-[30pt]", [80.0, 20.0]),
+    ] {
+        let picture = svg(&format!("{HEIGHT} w-max {class}"));
+        let grid = view(
+            &format!("grid w-[100pt] grid-cols-[{tracks}]"),
+            &[picture, view("", &[])],
+        );
+        let actual = widths(&grid, [&[0], &[1]]);
+        assert_eq!(actual, expected, "{tracks} {class}");
+    }
+    let boxed = view("", &[svg(&format!("{HEIGHT} w-max"))]);
+    let grid = view("grid grid-cols-[min-content]", &[boxed]);
+    assert_eq!(widths(&grid, [&[0, 0]]), [0.0]);
+}
+
 #[test]
 fn pictures_leave_other_table_columns_their_width() {
     for (class, expected) in [
