@@ -12,6 +12,8 @@
 //! - Features the converter does not draw are `UNSUPPORTED_SVG_FEATURE`
 //!   warnings, kept with the asset so every render reports them.
 
+use std::collections::BTreeSet;
+
 use crate::display::Drawing;
 use crate::error::Error;
 use crate::style::{ObjectFit, ObjectPosition};
@@ -33,7 +35,7 @@ pub(crate) struct SvgImage {
     /// Messages of the `UNSUPPORTED_SVG_FEATURE` warnings.
     pub(crate) warnings: Vec<String>,
     /// Font families that text asks for and no registered font has.
-    pub(crate) unregistered_families: Vec<String>,
+    pub(crate) unregistered_families: BTreeSet<String>,
     /// Approximate memory the converted SVG holds, for the cache budget.
     pub(crate) cost: usize,
     /// Pixels charged during conversion, also counted on cache hits.
@@ -56,7 +58,12 @@ pub(crate) fn read(
 ) -> Result<SvgImage, Error> {
     let converted = svg::convert(source, text, remaining_pixels)?;
     let (fit, position) = fit(converted.aspect);
-    let cost = converted.cost.saturating_add(source.len());
+    let families = &converted.unregistered_families;
+    let cost = families
+        .iter()
+        .map(|family| size_of::<String>() + family.len())
+        .fold(converted.cost, usize::saturating_add)
+        .saturating_add(source.len());
     Ok(SvgImage {
         drawing: converted.drawing,
         width: converted.width,

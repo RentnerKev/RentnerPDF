@@ -178,8 +178,10 @@ impl Converter<'_, '_, '_> {
             } else {
                 typesetter.shape_line(&piece.text, &paragraph)?
             };
-            if let Some(family) = unregistered {
-                self.unregistered_family(family);
+            if let Some(family) = unregistered
+                && !self.unregistered_families.contains(family)
+            {
+                self.unregistered_families.insert(family.to_owned());
             }
             let black = Fill {
                 r: 0.0,

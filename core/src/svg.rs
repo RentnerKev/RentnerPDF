@@ -45,6 +45,7 @@ mod tree;
 mod tests;
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use crate::cancel::CancelToken;
@@ -89,7 +90,7 @@ pub(crate) struct Converted {
     /// `UNSUPPORTED_SVG_FEATURE` messages, one per feature.
     pub(crate) warnings: Vec<String>,
     /// Font families that text asks for and no registered font has.
-    pub(crate) unregistered_families: Vec<String>,
+    pub(crate) unregistered_families: BTreeSet<String>,
     /// Approximate decoded bytes for the asset cache.
     pub(crate) cost: usize,
     /// Embedded raster pixels counted against the render's budget.

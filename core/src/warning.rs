@@ -3,8 +3,6 @@
 
 use std::fmt;
 
-use crate::hash::FxHashSet;
-
 /// Stable warning category; bindings expose it as the warning `code`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -191,14 +189,4 @@ impl fmt::Display for Warning {
         }
         Ok(())
     }
-}
-
-/// Keeps the first `UNREGISTERED_FONT` warning of every family. Texts of
-/// different styles and SVGs report the families they use on their own.
-pub(crate) fn keep_first_per_font(warnings: &mut Vec<Warning>) {
-    let mut known = FxHashSet::default();
-    warnings.retain(|warning| {
-        warning.code != WarningCode::UnregisteredFont
-            || known.insert(warning.message.to_ascii_lowercase())
-    });
 }

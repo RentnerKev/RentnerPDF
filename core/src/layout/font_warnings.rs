@@ -6,23 +6,43 @@ use std::sync::Arc;
 
 use super::text::PreparedParagraph;
 use super::tree::{BoxId, BoxTree};
+use crate::assets::Assets;
 use crate::hash::FxHashSet;
 use crate::text::FontRegistry;
 use crate::warning::{Warning, WarningCode};
 
-pub(super) fn font_warnings(tree: &BoxTree, fonts: &FontRegistry) -> Vec<Warning> {
-    let mut warnings = unregistered_families(tree, fonts);
+pub(super) fn font_warnings(tree: &BoxTree, fonts: &FontRegistry, assets: &Assets) -> Vec<Warning> {
+    let mut warnings = unregistered_families(tree, fonts, assets);
     warnings.append(&mut missing_glyphs(tree));
     warnings
 }
 
-/// `UNREGISTERED_FONT` warnings for the families that text asks for and no
-/// font has, one for every text style that asks for them.
-fn unregistered_families(tree: &BoxTree, fonts: &FontRegistry) -> Vec<Warning> {
+/// An `UNREGISTERED_FONT` warning for every family that text or an SVG asks
+/// for and no font has, in document order; each family is reported once, at
+/// the first node that asks for it.
+fn unregistered_families(tree: &BoxTree, fonts: &FontRegistry, assets: &Assets) -> Vec<Warning> {
     // Text nodes of the same style share their paragraph.
-    let mut checked: FxHashSet<*const PreparedParagraph> = FxHashSet::default();
+    let mut paragraphs: FxHashSet<*const PreparedParagraph> = FxHashSet::default();
+    let mut svgs: FxHashSet<u32> = FxHashSet::default();
+    let mut reported: HashSet<String> = HashSet::new();
     let mut warnings = Vec::new();
     for (index, node) in tree.nodes.iter().enumerate() {
+        let mut report = |family: &str| {
+            if reported.insert(family.to_ascii_lowercase()) {
+                let path = tree.path(BoxId::from_index(index));
+                warnings.push(fonts.unregistered_warning(family).at(path));
+            }
+        };
+        if let Some(asset) = node.image_asset() {
+            if let Some(svg) = assets.svg(asset)
+                && svgs.insert(asset)
+            {
+                for family in &svg.unregistered_families {
+                    report(family);
+                }
+            }
+            continue;
+        }
         let Some(leaf_index) = node.text_index() else {
             continue;
         };
@@ -33,12 +53,11 @@ fn unregistered_families(tree: &BoxTree, fonts: &FontRegistry) -> Vec<Warning> {
             .flat_map(|inline| inline.styles.iter().map(|style| &style.paragraph));
         for paragraph in std::iter::once(&leaf.paragraph).chain(spans) {
             let families = &paragraph.style.font_family;
-            if families.is_empty() || !checked.insert(Arc::as_ptr(paragraph)) {
+            if families.is_empty() || !paragraphs.insert(Arc::as_ptr(paragraph)) {
                 continue;
             }
             if let Some(family) = fonts.unregistered_family(families) {
-                let path = tree.path(BoxId::from_index(index));
-                warnings.push(fonts.unregistered_warning(family).at(path));
+                report(family);
             }
         }
     }

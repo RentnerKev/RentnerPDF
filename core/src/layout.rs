@@ -208,7 +208,7 @@ pub(crate) fn prepare(
             )
         })
         .collect();
-    let warnings = font_warnings(&tree, text.fonts);
+    let warnings = font_warnings(&tree, text.fonts, assets);
     Ok(Prepared {
         tree,
         pagination,

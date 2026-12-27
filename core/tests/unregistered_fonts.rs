@@ -159,7 +159,7 @@ fn svg_text_warns_at_its_node_and_shares_the_warning_with_other_text() {
         assert_eq!(
             found,
             [
-                "pages[0].children[1]",
+                "pages[0].children[0]",
                 "pages[0].children[1]",
                 "pages[0].children[4]",
             ],
@@ -169,6 +169,47 @@ fn svg_text_warns_at_its_node_and_shares_the_warning_with_other_text() {
         assert!(warnings[1].message().contains("`monospace`"));
         assert!(warnings[2].message().contains("`serif`"));
     }
+}
+
+#[test]
+fn only_generic_names_lose_their_prefix() {
+    for (family, named) in [
+        ("ui-serif", "`serif`"),
+        ("UI-Monospace", "`monospace`"),
+        ("ui-Noto Sans", "`ui-Noto Sans`"),
+        ("ui-rounded", "`ui-rounded`"),
+    ] {
+        let warnings = warnings(&format!(
+            r#"{{"t":"text","style":{{"fontFamily":"{family}"}},"text":"a"}}"#
+        ));
+        assert_eq!(warnings.len(), 1, "{family}: {warnings:?}");
+        assert!(
+            warnings[0].message().contains(&format!("family {named} ")),
+            "{warnings:?}"
+        );
+    }
+}
+
+#[test]
+fn many_and_long_families_are_cheap() {
+    use std::fmt::Write as _;
+
+    // One warning per family, however often the SVG is shown.
+    let mut svg =
+        String::from(r#"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40">"#);
+    for index in 0..2_000 {
+        write!(svg, r#"<text font-family="Missing{index:04}">a</text>"#).expect("write");
+    }
+    svg.push_str("</svg>");
+    let long = "x".repeat(16_000);
+    let json = document(&format!(
+        r#"{{"t":"svg","asset":0}},{{"t":"svg","asset":0}},{{"t":"text","style":{{"fontFamily":"{long}"}},"text":"a"}}"#
+    ));
+    let warnings = font_warnings(&engine(), &json, vec![svg.into_bytes()]);
+    assert_eq!(warnings.len(), 2_001);
+    assert_eq!(warnings[0].path(), Some("pages[0].children[0]"));
+    assert_eq!(warnings[2_000].path(), Some("pages[0].children[2]"));
+    assert_eq!(warnings[2_000].suggestion(), None);
 }
 
 #[test]

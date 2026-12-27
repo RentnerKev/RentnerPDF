@@ -17,6 +17,9 @@ const SANS_SERIF: [&str; 5] = [
     "BlinkMacSystemFont",
 ];
 
+/// Names that mean the same to a reader of the warning.
+const ALIASES: [(&str, &str); 2] = [("ui-serif", "serif"), ("ui-monospace", "monospace")];
+
 impl FontRegistry {
     /// The family that the `font-family` list asks for first, if no family of
     /// the list is registered.
@@ -28,8 +31,12 @@ impl FontRegistry {
             && !families
                 .iter()
                 .any(|name| self.family(name.trim()).is_some());
-        // `ui-serif` and `serif` are the same to a reader of the warning.
-        missing.then(|| first.strip_prefix("ui-").unwrap_or(first))
+        missing.then(|| {
+            ALIASES
+                .iter()
+                .find(|(alias, _)| alias.eq_ignore_ascii_case(first))
+                .map_or(first, |(_, name)| name)
+        })
     }
 
     /// The warning for a family from [`Self::unregistered_family`].
