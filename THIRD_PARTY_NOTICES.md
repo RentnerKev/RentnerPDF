@@ -1,6 +1,6 @@
 # Third-party notices
 
-RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files, the substitute fonts of the PDF viewer and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns, the EN 16931 code lists, tables derived from the e-invoice XML schemas and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
+RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files, the substitute fonts of the PDF viewer and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns, the dictionary of Brotli, the EN 16931 code lists, tables derived from the e-invoice XML schemas and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
 
 Each engine tarball includes its build profile, enabled features and the license for the embedded ICC profiles.
 
@@ -124,6 +124,32 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+```
+
+## Brotli dictionary
+
+The decoder for WOFF2 fonts in `core/src/brotli/` is written for RentnerPDF after [RFC 7932](https://www.rfc-editor.org/rfc/rfc7932). The dictionary of the format (`core/assets/brotli/dictionary.bin`) and its word transforms come from [Brotli](https://github.com/google/brotli), which is distributed under the MIT license:
+
+```text
+Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 ```
 
 ## Font reading adapted from fontations
@@ -564,7 +590,7 @@ The `fixtures/fonts/shaping/` files are renamed subsets for the OpenType shaping
 | `Lao.ttf`     | [Noto Sans Lao](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosanslao)         | `shaping/OFL-Lao.txt`     |
 | `Myanmar.ttf` | [Noto Sans Myanmar](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansmyanmar) | `shaping/OFL-Myanmar.txt` |
 
-The test suites use these repository-only fonts from `fixtures/fonts/`. Sources, the subsetting command and SHA-256 hashes are in `fixtures/fonts/sources.json`, which the test suite verifies. The subsets retain the original font names and the characters the tests use. `malformed/` holds inputs the `font` fuzz target derived from them, deliberately broken and kept as regression tests.
+The test suites use these repository-only fonts from `fixtures/fonts/`. Sources, the subsetting command and SHA-256 hashes are in `fixtures/fonts/sources.json`, which the test suite verifies. The subsets retain the original font names and the characters the tests use. `web/` holds some of them packed as WOFF2 and WOFF files by `scripts/generate-web-fonts.ts`, under the license of the font. `malformed/` holds inputs the `font` fuzz target derived from them, deliberately broken and kept as regression tests.
 
 | File                                                                                                                                                                                         | Font                                              | Copyright                                    | License file                                             |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------- |

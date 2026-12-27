@@ -3,8 +3,10 @@
 //! the default family stays, and concurrent renders stay deterministic.
 mod common;
 
-use common::{contains, default_engine, fixture, noto_sans};
-use rentnerpdf::{CacheOptions, Engine, EngineOptions, ErrorCode, RenderInput, WarningCode};
+use common::{contains, default_engine, engine_with, fixture, noto_sans, noto_sans_family};
+use rentnerpdf::{
+    CacheOptions, Engine, EngineOptions, ErrorCode, Limits, RenderInput, WarningCode,
+};
 
 /// Hebrew text, which the bundled Noto Sans does not cover, next to Latin.
 const MIXED: &str =
@@ -192,4 +194,76 @@ fn renders_while_fonts_are_registered_see_one_font_set_or_the_other() {
         }
         assert!(engine.render(MIXED.as_bytes()).expect("after") == with);
     }
+}
+
+/// Latin text and text for the Hebrew and the variable font.
+const FAMILIES: &str = r#"{"v":1,"pages":[{"children":[{"t":"text","text":"Rechnung שלום"},{"t":"text","text":"Settings: Light","className":"font-[Open_Sans] font-semibold"},{"t":"text","text":"你好","className":"font-[Noto_Sans_SC]"}]}]}"#;
+
+#[test]
+fn web_fonts_give_the_same_pdf_as_the_fonts_inside() {
+    let plain = [
+        "NotoSansHebrew-Regular.ttf",
+        "OpenSans-Variable-Subset.ttf",
+        "NotoSansSC-Subset.otf",
+    ];
+    let packed = [
+        "web/NotoSansHebrew-Regular.woff2",
+        "web/OpenSans-Variable-Subset.woff2",
+        "web/NotoSansSC-Subset.woff2",
+    ];
+    let fonts = |names: [&str; 3]| names.map(|name| fixture(&format!("fonts/{name}"))).to_vec();
+    let render = |engine: &Engine| engine.render(FAMILIES.as_bytes()).expect("render");
+    let expected = render(&engine_with(fonts(plain), noto_sans_family()));
+    for font in ["NotoSansHebrew", "OpenSans", "NotoSansSC"] {
+        assert!(contains(&expected, font), "{font}");
+    }
+    assert!(render(&engine_with(fonts(packed), noto_sans_family())) == expected);
+
+    let engine = default_engine();
+    for font in fonts(packed) {
+        engine.register_font(font).expect("valid font");
+    }
+    let registered = default_engine();
+    for font in fonts(plain) {
+        registered.register_font(font).expect("valid font");
+    }
+    assert!(render(&engine) == render(&registered));
+}
+
+#[test]
+fn damaged_web_fonts_are_refused_by_name() {
+    let engine = default_engine();
+    let mut font = fixture("fonts/web/NotoSansHebrew-Regular.woff2");
+    font.truncate(1000);
+    let error = engine.register_font(font).expect_err("cut");
+    assert_eq!(error.code(), ErrorCode::UnsupportedFont);
+    assert_eq!(error.message(), "font 4 is a damaged WOFF2 file");
+
+    let error = engine
+        .register_font(b"wOFF".to_vec())
+        .expect_err("no tables");
+    assert_eq!(error.message(), "font 4 is a damaged WOFF file");
+    assert_eq!(engine.faces().len(), 4);
+}
+
+#[test]
+fn the_font_limit_holds_for_the_unpacked_font() {
+    let font = fixture("fonts/web/OpenSans-Variable-Subset.woff2");
+    let limits = Limits {
+        max_font_bytes: font.len(),
+        ..Limits::default()
+    };
+    let error = Engine::new(EngineOptions {
+        fonts: vec![font],
+        limits,
+        ..EngineOptions::default()
+    })
+    .err()
+    .expect("larger than the limit");
+    assert_eq!(error.code(), ErrorCode::LimitExceeded);
+    let message = error.message();
+    assert!(
+        message.starts_with("font 0 has ") && message.contains(" bytes when it is unpacked"),
+        "{message}"
+    );
 }

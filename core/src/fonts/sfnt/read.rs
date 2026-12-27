@@ -129,6 +129,11 @@ impl<'a> Cursor<'a> {
         bytes
     }
 
+    /// The bytes from the position on; `None` past the end of the data.
+    pub(crate) fn rest(&self) -> Option<&'a [u8]> {
+        self.data.get(self.pos..)
+    }
+
     pub(crate) fn has_remaining(&self) -> bool {
         self.pos < self.data.len()
     }

@@ -99,7 +99,7 @@ export default {
 }
 ```
 
-The package exports the four bundled fonts as `@rentnerkev/pdf/fonts/NotoSans-{Regular,Bold,Italic,BoldItalic}.ttf`; import only the styles your documents use. Your own TrueType or OpenType files work the same way. `createEngine()` without `fonts` and `defaultFont: false` throws a `TypeError` that says so. An `assetBaseUrl` whose `fonts/` directory serves the four files also works, because the engine then fetches them; CI does not cover that variant.
+The package exports the four bundled fonts as `@rentnerkev/pdf/fonts/NotoSans-{Regular,Bold,Italic,BoldItalic}.ttf`; import only the styles your documents use. Your own TrueType, OpenType, WOFF2 or WOFF files work the same way; WOFF2 files are the smallest. `createEngine()` without `fonts` and `defaultFont: false` throws a `TypeError` that says so. An `assetBaseUrl` whose `fonts/` directory serves the four files also works, because the engine then fetches them; CI does not cover that variant.
 
 ## Size and plan limits
 

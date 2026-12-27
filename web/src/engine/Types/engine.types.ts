@@ -36,9 +36,9 @@ import type {
 export type RenderInput = PdfElement | DocumentInput
 
 /**
- * The bytes of a TrueType or OpenType font file (the first font of a
- * collection). The string is a `data:` URL with them in base64; no other URL
- * and no path is loaded.
+ * The bytes of a TrueType, OpenType, WOFF2 or WOFF font file (the first font
+ * of a collection). The string is a `data:` URL with them in base64; no other
+ * URL and no path is loaded.
  */
 export type FontSource = string | Uint8Array | ArrayBuffer
 
@@ -54,9 +54,10 @@ export interface FontFallbackRule {
 
 export interface EngineOptions {
     /**
-     * TrueType or OpenType font files. The first font's family is the default
-     * family; every font also serves as fallback for characters the others
-     * lack. A family defined here replaces the bundled font of the same name.
+     * TrueType, OpenType, WOFF2 or WOFF font files. The first font's family is
+     * the default family; every font also serves as fallback for characters the
+     * others lack, so the files of one family can split its characters. A
+     * family defined here replaces the bundled font of the same name.
      * `Engine.registerFont` adds fonts later.
      */
     fonts?: readonly FontSource[]
@@ -327,8 +328,8 @@ export interface Engine {
      * output and later ones use the new font. It works like a font appended
      * to `EngineOptions.fonts`, except that the default family never
      * changes: a new family comes last in the fallback chain, a font of a
-     * family registered before adds a face to it (a bold face, say), and a
-     * family of the bundled Noto Sans replaces it. Rejects with
+     * family registered before adds a face (a bold face, say) or characters
+     * to it, and a family of the bundled Noto Sans replaces it. Rejects with
      * `UNSUPPORTED_FONT` or `LIMIT_EXCEEDED` (`limits.maxFontBytes`) and
      * leaves the fonts unchanged.
      */

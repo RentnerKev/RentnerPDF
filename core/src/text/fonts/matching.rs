@@ -4,6 +4,7 @@
 //! Synthetic bold and oblique for a missing face are applied when painting.
 
 use std::cell::RefCell;
+use std::cmp::Ordering;
 use std::sync::Arc;
 
 use super::variation::{ITALIC, SLANT, WEIGHT};
@@ -185,20 +186,22 @@ impl FontRegistry {
     /// The base fallback chain: the style's families (unknown names skipped,
     /// generic names as the default family), the default family, then every
     /// other family in registration order, user fonts before bundled fonts.
-    /// Each family contributes the face (or variable font instance) that
-    /// matches the style's stretch, slant and weight. Empty when no font is
-    /// registered.
+    /// Each family contributes the faces (or variable font instances) that
+    /// match the style's stretch, slant and weight best: several files can
+    /// split the characters of one face. Empty when no font is registered.
     fn build_font_chain(&self, style: &ParagraphStyle) -> FontChain {
         let mut faces: Vec<FontInstance> = Vec::new();
         let push = |faces: &mut Vec<FontInstance>, family: Option<&Family>| {
-            if let Some((id, face, slant)) =
-                family.and_then(|family| self.match_face(family, style))
-                && !faces.iter().any(|known| known.id == id)
-            {
-                faces.push(FontInstance {
-                    id,
-                    variation: Variation::for_style(&face.axes, style, slant),
-                });
+            let Some(family) = family else {
+                return;
+            };
+            for (id, face, slant) in self.match_faces(family, style) {
+                if !faces.iter().any(|known| known.id == id) {
+                    faces.push(FontInstance {
+                        id,
+                        variation: Variation::for_style(&face.axes, style, slant),
+                    });
+                }
             }
         };
         let default = self.default_family();
@@ -235,10 +238,10 @@ impl FontRegistry {
             .filter(|rule| rule.matches(script, language))
             .flat_map(|rule| &rule.families)
             .filter_map(|name| self.family(name))
-            .filter_map(|family| {
+            .flat_map(|family| {
                 chain.faces[chain.explicit..]
                     .iter()
-                    .find(|face| family.faces.contains(&face.id))
+                    .filter(|face| family.faces.contains(&face.id))
             })
             .peekable();
         preferred.peek()?;
@@ -289,41 +292,60 @@ impl FontRegistry {
     }
 
     /// CSS font matching within one family: the closest stretch first, then
-    /// the closest slant, then the closest weight; the first registered face
-    /// wins a tie. The chosen slant is used to instantiate variable axes.
-    fn match_face(
-        &self,
+    /// the closest slant, then the closest weight. Returns every face that
+    /// matches equally well, in the order of registration, with the slant
+    /// that instantiates its variable axes.
+    fn match_faces<'a>(
+        &'a self,
         family: &Family,
         style: &ParagraphStyle,
-    ) -> Option<(FontId, &Face, FontStyle)> {
+    ) -> impl Iterator<Item = (FontId, &'a Face, FontStyle)> {
         let slant_order = match style.font_style {
             FontStyle::Normal => [FontStyle::Normal, FontStyle::Oblique, FontStyle::Italic],
             FontStyle::Italic => [FontStyle::Italic, FontStyle::Oblique, FontStyle::Normal],
             FontStyle::Oblique => [FontStyle::Oblique, FontStyle::Italic, FontStyle::Normal],
         };
-        let (_, _, _, id, face, slant) = family
-            .faces
-            .iter()
-            .filter_map(|&id| {
-                let face = self.face(id)?;
-                let caps = &face.capabilities;
-                let slant_rank = slant_order
-                    .iter()
-                    .position(|&slant| caps.has_slant(slant))?;
-                Some((
-                    stretch_rank(style.font_stretch, caps.stretch),
-                    slant_rank,
-                    weight_rank(style.font_weight, caps.weight),
-                    id,
-                    face,
-                    slant_order[slant_rank],
-                ))
-            })
-            .min_by(|a, b| {
-                a.0.total_cmp(&b.0)
-                    .then_with(|| (a.1, a.2, a.3).cmp(&(b.1, b.2, b.3)))
-            })?;
-        Some((id, face, slant))
+        let mut best: Option<MatchRank> = None;
+        let mut matches = Vec::new();
+        for &id in &family.faces {
+            let Some(face) = self.face(id) else {
+                continue;
+            };
+            let caps = &face.capabilities;
+            let Some(slant) = slant_order.iter().position(|&slant| caps.has_slant(slant)) else {
+                continue;
+            };
+            let rank = MatchRank {
+                stretch: stretch_rank(style.font_stretch, caps.stretch),
+                slant,
+                weight: weight_rank(style.font_weight, caps.weight),
+            };
+            let order = best.map_or(Ordering::Less, |best| rank.compare(best));
+            if order == Ordering::Less {
+                best = Some(rank);
+                matches.clear();
+            }
+            if order != Ordering::Greater {
+                matches.push((id, face, slant_order[slant]));
+            }
+        }
+        matches.into_iter()
+    }
+}
+
+/// How far a face is from a style; lower is better.
+#[derive(Clone, Copy)]
+struct MatchRank {
+    stretch: f32,
+    slant: usize,
+    weight: (u8, u32),
+}
+
+impl MatchRank {
+    fn compare(self, other: Self) -> Ordering {
+        self.stretch
+            .total_cmp(&other.stretch)
+            .then_with(|| (self.slant, self.weight).cmp(&(other.slant, other.weight)))
     }
 }
 

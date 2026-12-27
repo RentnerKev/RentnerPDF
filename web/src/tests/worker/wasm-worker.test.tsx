@@ -3,7 +3,7 @@
 // render must leave this thread's event loop free.
 import { afterAll, describe, expect, test } from 'bun:test'
 import { createEngine, RentnerPdfError } from '../../index.ts'
-import type { LimitsInput, RenderProgress } from '../../index.ts'
+import type { LimitsInput, PdfBytes, RenderProgress } from '../../index.ts'
 import { Document, Image, Page, Text } from '../../components/components.ts'
 import { PROGRESS_INTERVAL_MS } from '../../engine/progress.ts'
 import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
@@ -11,6 +11,7 @@ import type { WorkerEngine } from '../../worker.ts'
 import { assetBudgetCases } from '../engine/asset-budgets.ts'
 import { brokenDocument, longDocument } from '../engine/batch-documents.ts'
 import { fixture, notoSans, pdfText } from '../fixtures.ts'
+import { same } from '../same-bytes.ts'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
 const engines: WorkerEngine[] = []
@@ -40,6 +41,28 @@ const invoice = (
         </Page>
     </Document>
 )
+
+/** Renders with a font from the creation of the engine and a later one. */
+async function renderWithFonts(
+    first: string,
+    later: string,
+): Promise<PdfBytes> {
+    const channel = new MessageChannel()
+    serveRenderWorker(channel.port2)
+    const engine = await createWorkerEngine({
+        worker: channel.port1,
+        fonts: [fixture(first)],
+    })
+    engines.push(engine)
+    await engine.registerFont(fixture(later))
+    return engine.render(
+        <Document creationDate="2026-01-02T03:04:05Z">
+            <Page className="p-page">
+                <Text>Open Sans שלום</Text>
+            </Page>
+        </Document>,
+    )
+}
 
 describe('worker engine on WebAssembly', () => {
     for (const { name, input, limits, path } of assetBudgetCases) {
@@ -76,6 +99,19 @@ describe('worker engine on WebAssembly', () => {
         expect(fromWorker.warnings[0]?.source?.fileName).toContain(
             'wasm-worker.test.tsx',
         )
+    })
+
+    test('takes web fonts at its creation and later', async () => {
+        const plain = await renderWithFonts(
+            'fonts/OpenSans-Variable-Subset.ttf',
+            'fonts/NotoSansHebrew-Regular.ttf',
+        )
+        const packed = await renderWithFonts(
+            'fonts/web/OpenSans-Variable-Subset.woff2',
+            'fonts/web/NotoSansHebrew-Regular.woff2',
+        )
+        expect(pdfText(plain)).toContain('NotoSansHebrew')
+        expect(same(packed, plain)).toBe(true)
     })
 
     test('renders a generated electronic invoice through the worker', async () => {

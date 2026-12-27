@@ -8,6 +8,12 @@
 use std::fmt;
 use std::sync::Arc;
 
+use crate::error::Error;
+#[cfg(not(rentnerpdf_layout_viewer))]
+use crate::error::ErrorCode;
+#[cfg(not(rentnerpdf_layout_viewer))]
+use crate::fonts::webfont::{UnpackError, WebFont};
+use crate::limits::Limits;
 use crate::text::{FaceInfo, FontRegistry};
 
 /// The fonts of an [`Engine`](crate::Engine) at one point in time: the fonts
@@ -91,4 +97,36 @@ impl fmt::Debug for FontSet {
             .field("faces", &self.state.registry.infos().len())
             .finish_non_exhaustive()
     }
+}
+
+/// The font file in `data`, which a web font packs. The limit applies to the
+/// file and to the unpacked font; `index` names the font in errors.
+#[cfg(not(rentnerpdf_layout_viewer))]
+pub(super) fn unpack(limits: &Limits, data: Vec<u8>, index: usize) -> Result<Vec<u8>, Error> {
+    limits.check_font_size(data.len(), index)?;
+    let Some(format) = WebFont::of(&data) else {
+        return Ok(data);
+    };
+    format
+        .unpack(&data, limits.max_font_bytes)
+        .map_err(|error| match error {
+            UnpackError::Damaged => Error::new(
+                ErrorCode::UnsupportedFont,
+                format!("font {index} is a damaged {format} file"),
+            ),
+            UnpackError::TooLarge(bytes) => Error::new(
+                ErrorCode::LimitExceeded,
+                format!(
+                    "font {index} has {bytes} bytes when it is unpacked, the limit is {}",
+                    limits.max_font_bytes
+                ),
+            ),
+        })
+}
+
+/// The viewer lays out with the fonts that the engine unpacked.
+#[cfg(rentnerpdf_layout_viewer)]
+pub(super) fn unpack(limits: &Limits, data: Vec<u8>, index: usize) -> Result<Vec<u8>, Error> {
+    limits.check_font_size(data.len(), index)?;
+    Ok(data)
 }

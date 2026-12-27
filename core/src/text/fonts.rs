@@ -221,7 +221,10 @@ impl FontRegistry {
         let invalid = || {
             Error::new(
                 ErrorCode::UnsupportedFont,
-                format!("font {} is not a valid TrueType or OpenType font", id.0),
+                format!(
+                    "font {} is not a valid TrueType, OpenType, WOFF or WOFF2 font",
+                    id.0
+                ),
             )
         };
         let unsupported = |detail: std::fmt::Arguments<'_>| {
