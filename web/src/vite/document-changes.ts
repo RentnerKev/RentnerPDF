@@ -10,8 +10,8 @@ import type {
     ModuleLike,
 } from './Types/document-changes.types.ts'
 
-/** Vite tells its environments about a change one after the other. */
-const SEND_DELAY_MS = 50
+/** Vite asks the plugins about a change first, one environment at a time. */
+const SEND_DELAY_MS = 100
 
 /** The entry points that make PDFs. */
 const packageEntry = /(['"])@rentnerkev\/pdf(?:\/(?:node|react|signing))?\1/g

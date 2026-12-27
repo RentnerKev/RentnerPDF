@@ -2,7 +2,10 @@ import { useEffect } from 'react'
 import { DOCUMENT_CHANGE } from '../document-change.ts'
 import { hot } from '../hot.ts'
 
-/** By then, Fast Refresh has the new modules of the page in place. */
+/**
+ * Vite's client loads the new modules of the page before it handles the next
+ * message. Fast Refresh needs a moment more to put them in place.
+ */
 const FAST_REFRESH_MS = 50
 
 /** Calls `onChange`, which has to stay the same, after a document changed. */

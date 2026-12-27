@@ -11,7 +11,7 @@ type Backend = 'auto' | 'wasm'
 const engines = new Map<Backend, Promise<Engine>>()
 
 /** Reuses each backend's engine, fonts, theme and caches. */
-function pdfEngine(backend: Backend): Promise<Engine> {
+export function pdfEngine(backend: Backend): Promise<Engine> {
     let engine = engines.get(backend)
     if (engine === undefined) {
         engine = createEngine({

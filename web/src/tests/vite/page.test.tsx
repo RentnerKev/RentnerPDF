@@ -89,17 +89,23 @@ clientTest('the viewer loads its URL again and stays at its page', async () => {
         shown().onPageChange?.(3)
         expect(pages).toEqual([3])
         changeDocument()
-        await until(() => shown().source === '/api/invoice#1')
+        await until(() => shown().source === '/api/invoice#view#1')
         expect(shown().page).toBe(3)
         shown().onPageChange?.(4)
         expect(shown().page).toBe(3)
         changeDocument()
-        await until(() => shown().source === '/api/invoice#2')
+        await until(() => shown().source === '/api/invoice#view#2')
         expect(shown().page).toBe(4)
 
         // Another document starts at its first page, or where the app wants.
         await update({ ...props, source: new URL('https://example.test/a') })
         expect(shown().source).toBe('https://example.test/a#2')
+        expect(shown().page).toBeUndefined()
+        // So does one that was open before, also after the next change.
+        await update(props)
+        expect(shown().page).toBeUndefined()
+        changeDocument()
+        await until(() => shown().source === '/api/invoice#view#3')
         expect(shown().page).toBeUndefined()
         await update({ ...props, page: 2 })
         expect(shown().page).toBe(2)
@@ -120,13 +126,14 @@ clientTest('the viewer keeps bytes and documents', async () => {
 
 clientTest('several changes in a row refresh once', async () => {
     await withViewer(async ({ shown, update }) => {
-        await update({ source: '/api/invoice' })
+        // Even this fragment gets another value.
+        await update({ source: '/api/invoice#1' })
         await React.act(async () => {
             changeDocument()
             changeDocument()
             await Bun.sleep(200)
         })
-        expect(shown().source).toBe('/api/invoice#1')
+        expect(shown().source).toBe('/api/invoice#1#1')
     })
 })
 

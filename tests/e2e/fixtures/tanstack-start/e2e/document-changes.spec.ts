@@ -1,4 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
+import { setTimeout as wait } from 'node:timers/promises'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 // Modules of this app change in `vite dev` while its page /documents is open.
@@ -51,12 +52,44 @@ async function expectBoth(page: Page, text: string): Promise<void> {
     )
 }
 
-/** Waits until the viewer and the live preview load their PDF from now on. */
-async function expectRenders(): Promise<void> {
-    renders = []
+/** Whether the first page on the screen has pixels of a color. */
+function hasColor(pages: Locator, color: readonly number[]): Promise<boolean> {
+    return pages
+        .locator('[data-page-number="1"] canvas')
+        .first()
+        .evaluate((element, [red = 0, green = 0, blue = 0]) => {
+            const { width, height } = element as HTMLCanvasElement
+            if (width === 0 || height === 0) return false
+            const context = new OffscreenCanvas(width, height).getContext('2d')
+            if (!context) throw new Error('No 2D canvas')
+            context.drawImage(element as HTMLCanvasElement, 0, 0)
+            const { data } = context.getImageData(0, 0, width, height)
+            for (let index = 0; index < data.length; index += 4)
+                if (
+                    data[index] === red &&
+                    data[index + 1] === green &&
+                    data[index + 2] === blue
+                )
+                    return true
+            return false
+        }, color)
+}
+
+/** Waits until the viewer and the live preview have a color, or lose it. */
+async function expectColor(
+    page: Page,
+    color: readonly number[],
+    shown: boolean,
+): Promise<void> {
     await expect
-        .poll(() => [...new Set(renders)].toSorted())
-        .toEqual(['/api/invoices/RE-2026-0042', '/api/preview'])
+        .poll(() =>
+            Promise.all(
+                [viewer(page), preview(page)].map((pages) =>
+                    hasColor(pages, color),
+                ),
+            ),
+        )
+        .toEqual([shown, shown])
 }
 
 /** Replaces `from` in a file of the app while `check` runs. */
@@ -71,6 +104,8 @@ async function withChange(
     try {
         await check()
     } finally {
+        // Vite's file watcher drops a second change of a file within 50 ms.
+        await wait(200)
         await writeFile(file, source)
     }
 }
@@ -97,13 +132,17 @@ for (const { name, file, from, to } of [
         await expectBoth(page, before)
     })
 
-test('changed tokens reach the open page', async () => {
+test('changed tokens reach the open page', async ({ page }) => {
+    const teal = [0x0f, 0x76, 0x6e]
+    const red = [0xb9, 0x1c, 0x1c]
+    await expectColor(page, teal, true)
+    await expectColor(page, red, false)
     await withChange(
         'src/styles.css',
         ['--color-brand: #0f766e', '--color-brand: #b91c1c'],
-        expectRenders,
+        () => expectColor(page, red, true),
     )
-    await expectRenders()
+    await expectColor(page, red, false)
 })
 
 test('the viewer stays at its page', async ({ page }) => {
@@ -136,6 +175,7 @@ test('other modules leave the PDFs alone', async ({ page, request }) => {
         ['bereit', 'gewartet'],
         () => expect.poll(status).toContain('gewartet'),
     )
+    await expect.poll(status).toContain('bereit')
     // Fast Refresh handles the components of the page.
     await withChange(
         'src/components/hint.tsx',
@@ -143,5 +183,7 @@ test('other modules leave the PDFs alone', async ({ page, request }) => {
         () => expect(page.getByText('steht nach dem Bearbeiten')).toBeVisible(),
     )
     await expect(page.getByText('bleibt beim Bearbeiten')).toBeVisible()
+    // The page would hear of a change of a document a moment later.
+    await page.waitForTimeout(1_000)
     expect(renders).toEqual([])
 })
