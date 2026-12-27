@@ -278,6 +278,88 @@ fn margins_leave_a_row_of_items_as_it_was() {
     }
 }
 
+/// A grid with a width from its content is as wide as its limits say before
+/// its columns fill it. The places are those of Chromium and Firefox.
+#[test]
+fn width_limits_of_a_grid_apply_before_its_columns() {
+    let both = |first, second| vec![first, second];
+    for (class, size, expected) in [
+        // One line of 72 × 10 pt each, without a limit and with one that
+        // does not matter.
+        (
+            "w-max",
+            [72.0, 20.0],
+            both([0.0, 0.0, 72.0, 10.0], [0.0, 10.0, 72.0, 10.0]),
+        ),
+        (
+            "w-max max-w-full",
+            [72.0, 20.0],
+            both([0.0, 0.0, 72.0, 10.0], [0.0, 10.0, 72.0, 10.0]),
+        ),
+        // A narrower grid has more lines.
+        (
+            "w-max max-w-[40pt]",
+            [40.0, 40.0],
+            both([0.0, 0.0, 40.0, 20.0], [0.0, 20.0, 40.0, 20.0]),
+        ),
+        (
+            "w-max max-w-1/2",
+            [45.0, 40.0],
+            both([0.0, 0.0, 45.0, 20.0], [0.0, 20.0, 45.0, 20.0]),
+        ),
+        (
+            "grid-cols-2 w-max max-w-[80pt] gap-[4pt] p-[2pt]",
+            [80.0, 24.0],
+            both([2.0, 2.0, 36.0, 20.0], [42.0, 2.0, 36.0, 20.0]),
+        ),
+        (
+            "grid-cols-[auto_1fr] w-max max-w-[80pt]",
+            [80.0, 40.0],
+            both([0.0, 0.0, 62.0, 40.0], [62.0, 0.0, 18.0, 40.0]),
+        ),
+        // A wider one has fewer, and its columns fill it.
+        (
+            "w-min min-w-[40pt]",
+            [40.0, 40.0],
+            both([0.0, 0.0, 40.0, 20.0], [0.0, 20.0, 40.0, 20.0]),
+        ),
+        (
+            "w-max min-w-[100pt]",
+            [100.0, 20.0],
+            both([0.0, 0.0, 100.0, 10.0], [0.0, 10.0, 100.0, 10.0]),
+        ),
+        (
+            "grid-cols-[auto_auto] w-min min-w-[80pt]",
+            [80.0, 20.0],
+            both([0.0, 0.0, 40.0, 20.0], [40.0, 0.0, 40.0, 20.0]),
+        ),
+        (
+            "grid-cols-[30pt_30pt] w-max min-w-[80pt] justify-center",
+            [80.0, 40.0],
+            both([10.0, 0.0, 30.0, 40.0], [40.0, 0.0, 30.0, 40.0]),
+        ),
+        // Content that is wider than the limit still sticks out.
+        (
+            "w-min max-w-[10pt]",
+            [10.0, 80.0],
+            both([0.0, 0.0, 18.0, 40.0], [0.0, 40.0, 18.0, 40.0]),
+        ),
+    ] {
+        let grid = view(&format!("grid {class}"), &[wrapping(""), wrapping("")]);
+        // The next box starts below the grid.
+        let column = view("w-[90pt]", &[grid.clone(), view("h-[5pt]", &[])]);
+        let [width, height] = size;
+        assert_eq!(
+            items(&page(&column)),
+            [[0.0, 0.0, width, height], [0.0, height, 90.0, 5.0]],
+            "{class}"
+        );
+        // Percentages count against the page here, so it is as wide.
+        let page = page(&grid).replace(r#""width":400"#, r#""width":90"#);
+        assert_eq!(items(&page), expected, "{class}");
+    }
+}
+
 #[test]
 fn right_to_left_grids_start_on_the_right() {
     let grid = |class: &str| {
