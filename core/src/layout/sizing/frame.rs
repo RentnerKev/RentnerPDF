@@ -121,6 +121,33 @@ impl Frame {
         }
     }
 
+    /// Fills in the minimum and maximum heights that are the height of the
+    /// content.
+    pub(super) fn limit_height_to_content(&mut self, height: f32) {
+        if self.style.min_size.height.is_content() {
+            self.min.height = Some(height);
+        }
+        if self.style.max_size.height.is_content() {
+            self.max.height = Some(height);
+        }
+        self.known.height = self.known.height.map(|height| self.clamp_height(height));
+    }
+
+    /// `height` within the heights that the minimum and maximum width have
+    /// through the aspect `ratio`. A box is never narrower than its edges.
+    pub(super) fn limit_height_through_ratio(&self, height: f32, ratio: f32) -> f32 {
+        let limit = |width: Option<f32>| {
+            width
+                .map(|width| width / ratio)
+                .filter(|height| height.is_finite())
+        };
+        let inset = self.inset.horizontal_axis_sum();
+        let widest = self.max.width.map(|width| width.max(inset));
+        height
+            .min(limit(widest).unwrap_or(f32::INFINITY))
+            .max(limit(self.min.width).unwrap_or(0.0))
+    }
+
     pub(super) fn inner(&self) -> Size<Option<f32>> {
         Size {
             width: self
