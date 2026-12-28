@@ -24,7 +24,7 @@ import {
 } from '../engine/page-export.ts'
 import { localPreview } from '../engine/preview.ts'
 import { progressReporter, withProgressEnd } from '../engine/progress.ts'
-import { toDocumentResult } from '../engine/property-warnings.ts'
+import { documentResult } from '../engine/property-warnings.ts'
 import { warningReporter } from '../engine/warning-reporter.ts'
 import type { RenderInput } from '../engine/Types/engine.types.ts'
 import type { InvoiceFile } from '../engine/Types/invoice-file.types.ts'
@@ -71,7 +71,7 @@ function readInvoice(reply: WorkerReply): InvoiceFile | undefined {
 
 function readResult(reply: WorkerReply, evaluated: Evaluated): RenderResult {
     if (reply.type !== 'renderedDetailed') throw unexpected(reply)
-    return toDocumentResult(reply.result, evaluated)
+    return documentResult(evaluated)(reply.result)
 }
 
 /**

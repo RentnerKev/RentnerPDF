@@ -20,7 +20,7 @@ import {
 } from './prepare.ts'
 import { localPreview } from './preview.ts'
 import { progressReporter, withProgressEnd } from './progress.ts'
-import { toDocumentResult } from './property-warnings.ts'
+import { documentResult } from './property-warnings.ts'
 import { renderBatch } from './render-many.ts'
 import { pdfStream } from './render-stream.ts'
 import type {
@@ -112,7 +112,7 @@ export async function createEngine(
             signal: AbortSignal,
             progress: BackendProgress | undefined,
         ) => Promise<T>,
-        resultOf: (result: T, evaluated: Evaluated) => R,
+        readerOf: (evaluated: Evaluated) => (result: T) => R,
     ): (
         input: RenderInput,
         signal: AbortSignal | undefined,
@@ -132,7 +132,10 @@ export async function createEngine(
                     validate &&
                         invoiceScope({ sync: false, validate, signal: call }),
                 )
-                const { document, locate } = evaluated
+                // The callbacks below use these two instead of `evaluated`:
+                // they would keep the document in memory during the render.
+                const { locate } = evaluated
+                const read = readerOf(evaluated)
                 throwIfAborted(call)
                 try {
                     // The engine's last update comes before its result; a
@@ -140,7 +143,7 @@ export async function createEngine(
                     const work = withProgressEnd(
                         lifecycle.track(
                             withEncodedDocument(
-                                document,
+                                evaluated.document,
                                 (encoded) =>
                                     renderEncoded(
                                         encoded,
@@ -153,14 +156,14 @@ export async function createEngine(
                         reporter,
                     )
                     if (signal !== undefined) {
-                        return resultOf(await raceAbort(work, call), evaluated)
+                        return read(await raceAbort(work, call))
                     }
                     // Chain directly instead of attaching to long-lived closeSignal:
                     // native cancels via closeToken and WASM settles synchronously.
                     return work.then(
                         (result) => {
                             throwIfAborted(closeSignal)
-                            return resultOf(result, evaluated)
+                            return read(result)
                         },
                         (error: unknown) => onError(error, locate),
                     )
@@ -170,8 +173,8 @@ export async function createEngine(
             })
     }
 
-    const render = renderInput(backend.render, arrayBufferBytes)
-    const renderDetailed = renderInput(backend.renderDetailed, toDocumentResult)
+    const render = renderInput(backend.render, () => arrayBufferBytes)
+    const renderDetailed = renderInput(backend.renderDetailed, documentResult)
 
     async function renderPdf(
         input: RenderInput,
@@ -220,9 +223,8 @@ export async function createEngine(
         if (listener === undefined) {
             return arrayBufferBytes(encoded(backend.renderSync))
         }
-        const { pdf, warnings } = toDocumentResult(
+        const { pdf, warnings } = documentResult(evaluated)(
             encoded(backend.renderDetailedSync),
-            evaluated,
         )
         listener(warnings)
         return pdf
@@ -236,7 +238,7 @@ export async function createEngine(
         const { pdf, warnings } = await renderInput(
             (document, call, progress) =>
                 backend.renderPreview(document, request, call, progress),
-            toDocumentResult,
+            documentResult,
         )(input, signal, onProgress)
         listener?.(warnings)
         return localPreview(pdf)
