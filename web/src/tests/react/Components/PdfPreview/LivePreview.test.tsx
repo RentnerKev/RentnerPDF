@@ -132,9 +132,16 @@ function named(root: HostElement, tag: string) {
 }
 
 clientTest('shows the fallback, then the pages of the input', async () => {
-    await withPreview({}, async (preview) => {
+    // The first render waits, or it can be done before the fallback is read.
+    const checked = Promise.withResolvers<void>()
+    async function render(form: Form, options: PreviewRenderOptions) {
+        await checked.promise
+        return renderForm(form, options)
+    }
+    await withPreview({ render }, async (preview) => {
         const { container, get, all, errors, until } = preview
         expect(container.textContent).toBe('Rendering …')
+        checked.resolve()
         await until(() => isShown(preview))
         expect(get('PDF preview').getAttribute('data-pdf-theme')).toBe('auto')
         expect(container.textContent).toContain('OneTwoThree')
