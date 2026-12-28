@@ -16,26 +16,34 @@ beforeAll(async () => {
 afterAll(() => engine.close())
 
 /**
- * Whether the evaluated document is freed while the engine still renders.
- * It uses the runtime of production builds: the JSX of a development build
- * keeps the document for the source locations of its warnings.
+ * Whether the input and the evaluated document are freed while the engine
+ * still renders. It uses the runtime of production builds: the JSX of a
+ * development build keeps the document for the source locations of its
+ * warnings.
  */
 async function freedDuringRender(
     render: (input: RenderInput) => Promise<unknown>,
 ): Promise<boolean> {
-    const state: { rendering: boolean; style?: WeakRef<object> } = {
+    const state: { rendering: boolean; held: WeakRef<object>[] } = {
         rendering: true,
+        held: [],
     }
-    // Only the evaluated document refers to the style after the evaluation.
+    // Only the input refers to its properties, and after the evaluation only
+    // the evaluated document refers to the style.
+    function input(): RenderInput {
+        const props = { title: 'Report' }
+        state.held.push(new WeakRef(props))
+        return jsx(Report, { data: props })
+    }
     function Report() {
         const style = { color: '#123456' }
-        state.style = new WeakRef(style)
+        state.held.push(new WeakRef(style))
         const lines = Array.from({ length: 8000 }, (_, index) =>
             jsx(Text, { style, children: `Line ${index} with some words` }),
         )
         return jsx(Document, { children: jsx(Page, { children: lines }) })
     }
-    const work = render(jsx(Report, {})).finally(() => {
+    const work = render(input()).finally(() => {
         state.rendering = false
     })
     let isFreed = false
@@ -45,8 +53,8 @@ async function freedDuringRender(
         Bun.gc(true)
         isFreed =
             state.rendering &&
-            state.style !== undefined &&
-            state.style.deref() === undefined
+            state.held.length === 2 &&
+            state.held.every((held) => held.deref() === undefined)
     }
     await work
     return isFreed
@@ -66,7 +74,17 @@ async function freed(
     return false
 }
 
-test('a render does not keep the evaluated document in memory', async () => {
+function onWarning(): void {
+    return undefined
+}
+
+test('a render does not keep its input and document in memory', async () => {
+    const { signal } = new AbortController()
     expect(await freed((input) => engine.render(input))).toBe(true)
+    expect(await freed((input) => engine.render(input, { signal }))).toBe(true)
+    expect(await freed((input) => engine.render(input, { onWarning }))).toBe(
+        true,
+    )
     expect(await freed((input) => engine.renderDetailed(input))).toBe(true)
+    expect(await freed((input) => engine.renderPreview(input))).toBe(true)
 })

@@ -47,10 +47,29 @@ import type {
     RenderProgress,
 } from './Types/render-options.types.ts'
 import type { PdfBytes, RenderResult } from './Types/render-result.types.ts'
+import type { WarningReporter } from './Types/warning-reporter.types.ts'
 import { warningReporter } from './warning-reporter.ts'
 
 function rethrow(error: unknown, locate?: SourceLocator): never {
     throw toRentnerPdfError(error, locate)
+}
+
+/** Passes the warnings of a render to `listener` before its result. */
+async function reported(
+    rendering: Promise<RenderResult>,
+    listener: ReturnType<WarningReporter>,
+): Promise<RenderResult> {
+    const result = await rendering
+    listener?.(result.warnings)
+    return result
+}
+
+/** Like {@link reported}, for the methods that return only the PDF. */
+async function reportedPdf(
+    rendering: Promise<RenderResult>,
+    listener: ReturnType<WarningReporter>,
+): Promise<PdfBytes> {
+    return (await reported(rendering, listener)).pdf
 }
 
 /**
@@ -106,6 +125,34 @@ export async function createEngine(
         return rethrow(error, locate)
     }
 
+    /**
+     * Reads the result of `work`. The callbacks that wait for the engine are
+     * created here, because they keep everything in their scope in memory
+     * during the render: they must not see the input or its document.
+     * `signal` is the signal of a call that has one of its own.
+     */
+    function settle<T, R>(
+        work: Promise<T>,
+        read: (result: T) => R,
+        locate: SourceLocator | undefined,
+        signal: AbortSignal | undefined,
+    ): Promise<R> {
+        if (signal !== undefined) {
+            return raceAbort(work, signal)
+                .then(read)
+                .catch((error: unknown) => rethrow(error, locate))
+        }
+        // Chain directly instead of attaching to long-lived closeSignal:
+        // native cancels via closeToken and WASM settles synchronously.
+        return work.then(
+            (result) => {
+                throwIfAborted(closeSignal)
+                return read(result)
+            },
+            (error: unknown) => onError(error, locate),
+        )
+    }
+
     function renderInput<T, R>(
         renderEncoded: (
             document: EncodedDocument,
@@ -132,18 +179,16 @@ export async function createEngine(
                     validate &&
                         invoiceScope({ sync: false, validate, signal: call }),
                 )
-                // The callbacks below use these two instead of `evaluated`:
-                // they would keep the document in memory during the render.
-                const { locate } = evaluated
-                const read = readerOf(evaluated)
+                const { document, locate } = evaluated
                 throwIfAborted(call)
+                let work: Promise<T>
                 try {
                     // The engine's last update comes before its result; a
                     // callback that threw fails the render now.
-                    const work = withProgressEnd(
+                    work = withProgressEnd(
                         lifecycle.track(
                             withEncodedDocument(
-                                evaluated.document,
+                                document,
                                 (encoded) =>
                                     renderEncoded(
                                         encoded,
@@ -155,40 +200,26 @@ export async function createEngine(
                         ),
                         reporter,
                     )
-                    if (signal !== undefined) {
-                        return read(await raceAbort(work, call))
-                    }
-                    // Chain directly instead of attaching to long-lived closeSignal:
-                    // native cancels via closeToken and WASM settles synchronously.
-                    return work.then(
-                        (result) => {
-                            throwIfAborted(closeSignal)
-                            return read(result)
-                        },
-                        (error: unknown) => onError(error, locate),
-                    )
                 } catch (error) {
                     return rethrow(error, locate)
                 }
+                return settle(work, readerOf(evaluated), locate, signal && call)
             })
     }
 
     const render = renderInput(backend.render, () => arrayBufferBytes)
     const renderDetailed = renderInput(backend.renderDetailed, documentResult)
 
+    // The next three return a promise instead of waiting for it: a function
+    // that waits keeps its parameters, and with them the input, in memory.
     async function renderPdf(
         input: RenderInput,
         { signal, onProgress, onWarning }: RenderOptions = {},
     ): Promise<PdfBytes> {
         const listener = report(onWarning)
-        if (listener === undefined) return render(input, signal, onProgress)
-        const { pdf, warnings } = await renderDetailed(
-            input,
-            signal,
-            onProgress,
-        )
-        listener(warnings)
-        return pdf
+        return listener === undefined
+            ? render(input, signal, onProgress)
+            : reportedPdf(renderDetailed(input, signal, onProgress), listener)
     }
 
     async function renderResult(
@@ -196,9 +227,10 @@ export async function createEngine(
         { signal, onProgress, onWarning }: RenderOptions = {},
     ): Promise<RenderResult> {
         const listener = report(onWarning, true)
-        const result = await renderDetailed(input, signal, onProgress)
-        listener?.(result.warnings)
-        return result
+        const rendering = renderDetailed(input, signal, onProgress)
+        return listener === undefined
+            ? rendering
+            : reported(rendering, listener)
     }
 
     function renderSync(
@@ -235,13 +267,14 @@ export async function createEngine(
         { signal, onProgress, onWarning, request = '' }: PreviewOptions = {},
     ): Promise<PdfBytes> {
         const listener = report(onWarning)
-        const { pdf, warnings } = await renderInput(
+        const renderFor = renderInput(
             (document, call, progress) =>
                 backend.renderPreview(document, request, call, progress),
             documentResult,
-        )(input, signal, onProgress)
-        listener?.(warnings)
-        return localPreview(pdf)
+        )
+        return reportedPdf(renderFor(input, signal, onProgress), listener).then(
+            localPreview,
+        )
     }
 
     const batchThreads = backend.name === 'wasm' ? 0 : backend.threads
