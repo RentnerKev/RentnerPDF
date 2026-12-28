@@ -199,10 +199,10 @@ fn flex_lengths(items: &mut [Item], available: f32, gaps: f32) {
     }
 }
 
-/// A size that follows from another one through an aspect ratio; nothing if
-/// there is none or it is out of range.
-fn finite(size: Option<f32>) -> f32 {
-    size.filter(|size| size.is_finite()).unwrap_or(0.0)
+/// A size that follows from another one through an aspect ratio, unless it is
+/// out of range.
+fn finite(size: f32) -> Option<f32> {
+    size.is_finite().then_some(size)
 }
 
 impl BoxTree {
@@ -217,6 +217,56 @@ impl BoxTree {
         }
         let width = item.main * node.style.aspect_ratio?;
         width.is_finite().then_some(width)
+    }
+
+    /// The width that column item `id` would have if its height was automatic,
+    /// for limits of the height that depend on the content; nothing if there
+    /// are none or the height is automatic.
+    fn width_without_height(
+        &mut self,
+        id: BoxId,
+        bounds: &Frame,
+        query: LayoutInput,
+    ) -> Option<f32> {
+        if bounds.known.height.is_none() || !bounds.style.limits_height_to_content() {
+            return None;
+        }
+        let mut style = BoxStyle::clone(&bounds.style);
+        style.size.height = Dimension::Auto;
+        let mut frame = Frame::new(&Rc::new(style), query);
+        self.resolve_content_widths(id, &mut frame, query);
+        let style = &frame.style;
+        let width = frame.known.width.unwrap_or_else(|| {
+            let mut query = query;
+            query.own_sizes = OwnSizes::Content;
+            query.axis = RequestedAxis::Horizontal;
+            query.available_space.width = match style.size.width {
+                Dimension::MinContent => AvailableSpace::MinContent,
+                Dimension::MaxContent => AvailableSpace::MaxContent,
+                _ => query.available_space.width,
+            };
+            let width = self.compute_child_layout(id, query).size.width;
+            style.limit_through_ratio(width, query.parent_size)
+        });
+        Some(frame.clamp_width(width))
+    }
+
+    /// Asks column item `id`, whose size is in `query`, for that size. Its
+    /// height is within its limits already; those from the content would
+    /// follow from the stretched width now, through the aspect ratio.
+    fn settle_ratio_height(&mut self, id: BoxId, query: &mut LayoutInput) {
+        let node = self.node(id);
+        if node.style.aspect_ratio.is_none()
+            || !node.style.limits_height_to_content()
+            || matches!(node.kind, BoxKind::Image(_))
+            || query.known_dimensions.height.is_none()
+        {
+            return;
+        }
+        let mut bounds = Frame::new(&node.style, *query);
+        self.resolve_content_widths(id, &mut bounds, *query);
+        query.known_dimensions.width = bounds.known.width;
+        query.own_sizes = OwnSizes::Content;
     }
 
     /// Whether a box in `id`, but not that box itself, has an aspect ratio.
@@ -357,11 +407,11 @@ impl BoxTree {
             // With an aspect ratio, the size on the cross axis sets the one
             // on the main axis.
             let across = self.height_across(child, style, parent);
-            let transferred = properties
-                .aspect_ratio
-                .filter(|_| axes.row && !replaced)
+            let ratio = properties.aspect_ratio.filter(|_| !replaced);
+            let mut transferred = ratio
+                .filter(|_| axes.row)
                 .zip(across.or(bounds.known.height))
-                .map(|(ratio, height)| finite(Some(bounds.clamp_height(height) * ratio)));
+                .map(|(ratio, height)| finite(bounds.clamp_height(height) * ratio).unwrap_or(0.0));
             // A width from the content (`w-fit`) is then that size.
             let specified = axes
                 .main(properties.size.resolve(parent))
@@ -371,9 +421,12 @@ impl BoxTree {
                 .resolve(axes.main(parent))
                 .or(specified);
             let mut query = in_box;
-            if !axes.row && stretch {
+            // Items of a column that wraps stretch to their line, which is not
+            // known yet.
+            if !axes.row && stretch && !(wrap && ratio.is_some()) {
                 query.known_dimensions.width = Some((width - margins[2] - margins[3]).max(0.0));
             }
+            let item = query;
             // In a column, that is the width.
             if properties.aspect_ratio.is_some() && !axes.row {
                 let width = query.known_dimensions.width.or(bounds.known.width);
@@ -385,9 +438,17 @@ impl BoxTree {
                     self.compute_child_layout(child, query).size.width
                 });
                 query.known_dimensions.width = Some(width);
+                transferred = ratio.and_then(|ratio| finite(bounds.clamp_width(width) / ratio));
             }
             if !axes.row {
-                self.resolve_content_heights(child, &mut bounds, query);
+                let height = ratio.and_then(|ratio| {
+                    let width = self.width_without_height(child, &bounds, item)?;
+                    finite(width / ratio)
+                });
+                match height {
+                    Some(height) => bounds.limit_height_to_content(height),
+                    None => self.resolve_content_heights(child, &mut bounds, query),
+                }
             }
             let mut natural_height = None;
             let basis = basis
@@ -401,6 +462,9 @@ impl BoxTree {
                         let mut query = LayoutInput::intrinsic(parent, mode);
                         query.known_dimensions.height = across;
                         self.compute_child_layout(child, query).size.width
+                    } else if let Some(height) = transferred {
+                        // Taller content counts as the minimum.
+                        height
                     } else {
                         let height = self.compute_child_layout(child, query).size.height;
                         natural_height = Some(height);
@@ -440,20 +504,16 @@ impl BoxTree {
                     };
                     // The size that follows from the cross axis counts as
                     // content as well (Flexbox §4.5).
-                    let content = match properties.aspect_ratio {
-                        Some(ratio) if !replaced => {
-                            let transferred = transferred.unwrap_or_else(|| {
-                                let width = query.known_dimensions.width;
-                                finite(width.map(|width| bounds.clamp_width(width) / ratio))
-                            });
-                            let content = content.max(transferred);
+                    let content = match ratio {
+                        Some(ratio) => {
+                            let content = content.max(transferred.unwrap_or(0.0));
                             if axes.row {
                                 properties.limit_through_ratio(content, parent)
                             } else {
-                                content
+                                bounds.limit_height_through_ratio(content, ratio)
                             }
                         }
-                        _ => content,
+                        None => content,
                     };
                     content.min(specified.unwrap_or(f32::INFINITY))
                 })
@@ -646,6 +706,9 @@ impl BoxTree {
                     || axes.row && !item.stretch && self.holds_ratio_inside(item.id)
                 {
                     query.known_dimensions.height = None;
+                }
+                if !axes.row {
+                    self.settle_ratio_height(item.id, &mut query);
                 }
                 let mut result = self.compute_child_layout(item.id, query);
                 let actual = axes.cross(result.size);

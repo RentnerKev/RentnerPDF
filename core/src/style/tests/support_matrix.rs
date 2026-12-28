@@ -324,7 +324,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 const NOTES: [(&[&str], &str); 26] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
-        "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content still makes the box taller, as in browsers, unless it has `min-h-0` or `overflow-hidden`. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A grid item fills its column and is as tall as its ratio; with `mx-auto` or `w-fit` it is as tall as the row and as wide as its ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
+        "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content makes the box taller, unless it has `min-h-0` or `overflow-hidden`; in a `flex-col` box, `max-w-*` limits that height too. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A grid item fills its column and is as tall as its ratio; with `mx-auto` or `w-fit` it is as tall as the row and as wide as its ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
     ),
     (
         &["overflow-hidden", "overflow-clip"],
@@ -500,7 +500,7 @@ const NOTES: [(&[&str], &str); 26] = [
             "min-h-fit",
             "max-h-max",
         ],
-        "The limit is the size the content has without the size classes of the box itself. As a height, `min`, `max` and `fit` all are the height of the content, also in a box with an `aspect-*` class. For an image they are its natural size, or what follows from its other side.",
+        "The limit is the size the content has without the size classes of the box itself. As a height, `min`, `max` and `fit` all are the height of the content; in a box with an `aspect-*` class, that is the height from the ratio. For an image they are its natural size, or what follows from its other side.",
     ),
 ];
 

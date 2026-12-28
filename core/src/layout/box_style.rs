@@ -203,6 +203,11 @@ impl BoxStyle {
             .any(|size| size.width.is_content() || size.height.is_content())
     }
 
+    /// Whether the minimum or maximum height depends on the content.
+    pub fn limits_height_to_content(&self) -> bool {
+        self.min_size.height.is_content() || self.max_size.height.is_content()
+    }
+
     /// Whether the minimum or maximum width depends on the available space
     /// as well as on the content.
     pub fn has_fitting_limits(&self) -> bool {
@@ -260,10 +265,11 @@ impl BoxStyle {
             && self.size.height.resolve(parent.height).is_some()
     }
 
-    /// The width of the box, if it is no length, within the minimum and
-    /// maximum height, seen through the aspect ratio (CSS Sizing 4 §5.1.2).
+    /// The width of the box, if it is no known length, within the minimum
+    /// and maximum height, seen through the aspect ratio (CSS Sizing 4
+    /// §5.1.2). A percentage of an unknown width counts as automatic.
     pub fn transfer_height_limits(&self, width: f32, parent: Size<Option<f32>>) -> f32 {
-        if matches!(self.size.width, Dimension::Length { .. }) {
+        if self.size.width.resolve(parent.width).is_some() {
             return width;
         }
         self.limit_through_ratio(width, parent)
