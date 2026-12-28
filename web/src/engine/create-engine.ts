@@ -128,8 +128,9 @@ export async function createEngine(
     /**
      * Reads the result of `work`. The callbacks that wait for the engine are
      * created here, because they keep everything in their scope in memory
-     * during the render: they must not see the input or its document.
-     * `signal` is the signal of a call that has one of its own.
+     * during the render: they must not see the input or its document. The
+     * usual call creates none. `signal` is the signal of a call that has one
+     * of its own.
      */
     function settle<T, R>(
         work: Promise<T>,
@@ -145,12 +146,19 @@ export async function createEngine(
         // Chain directly instead of attaching to long-lived closeSignal:
         // native cancels via closeToken and WASM settles synchronously.
         return work.then(
-            (result) => {
-                throwIfAborted(closeSignal)
-                return read(result)
-            },
-            (error: unknown) => onError(error, locate),
+            read,
+            locate === undefined
+                ? onError
+                : (error: unknown) => onError(error, locate),
         )
+    }
+
+    /** `read` for a call that `close()` can end before it is read. */
+    function whileOpen<T, R>(read: (result: T) => R): (result: T) => R {
+        return (result) => {
+            throwIfAborted(closeSignal)
+            return read(result)
+        }
     }
 
     function renderInput<T, R>(
@@ -207,19 +215,31 @@ export async function createEngine(
             })
     }
 
-    const render = renderInput(backend.render, () => arrayBufferBytes)
-    const renderDetailed = renderInput(backend.renderDetailed, documentResult)
+    const readPdf = whileOpen(arrayBufferBytes)
+    const render = renderInput(backend.render, () => readPdf)
+    function detailedReader(evaluated: Evaluated) {
+        return whileOpen(documentResult(evaluated))
+    }
+    const renderDetailed = renderInput(backend.renderDetailed, detailedReader)
 
     // The next three return a promise instead of waiting for it: a function
     // that waits keeps its parameters, and with them the input, in memory.
-    async function renderPdf(
+    async function renderReported(
         input: RenderInput,
         { signal, onProgress, onWarning }: RenderOptions = {},
     ): Promise<PdfBytes> {
         const listener = report(onWarning)
-        return listener === undefined
-            ? render(input, signal, onProgress)
-            : reportedPdf(renderDetailed(input, signal, onProgress), listener)
+        return reportedPdf(renderDetailed(input, signal, onProgress), listener)
+    }
+    const isReported = report(undefined) !== undefined
+
+    function renderPdf(
+        input: RenderInput,
+        renderOptions?: RenderOptions,
+    ): Promise<PdfBytes> {
+        return isReported || renderOptions?.onWarning !== undefined
+            ? renderReported(input, renderOptions)
+            : render(input, renderOptions?.signal, renderOptions?.onProgress)
     }
 
     async function renderResult(
@@ -270,7 +290,7 @@ export async function createEngine(
         const renderFor = renderInput(
             (document, call, progress) =>
                 backend.renderPreview(document, request, call, progress),
-            documentResult,
+            detailedReader,
         )
         return reportedPdf(renderFor(input, signal, onProgress), listener).then(
             localPreview,
