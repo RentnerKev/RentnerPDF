@@ -308,7 +308,8 @@ const jsonNull = /[:,[]null/
  * variants.
  */
 function assertFiniteNumbers(encoded: object, json: string): void {
-    if (json.indexOf('null') === -1 || !jsonNull.test(json)) return
+    // `ull` first: few of its letters are in keys, many of `null` are.
+    if (!json.includes('ull') || !jsonNull.test(json)) return
     const paths = new WeakMap<object, string>()
     JSON.stringify(encoded, function (this: object, key, value: unknown) {
         const parent = paths.get(this)
