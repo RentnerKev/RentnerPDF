@@ -3,7 +3,7 @@
 //!
 //! The content is measured without the box's own size properties, so such a
 //! limit never depends on itself. On the vertical axis, all three keywords
-//! are the height of the content.
+//! are the height of the content, or the one that an aspect ratio gives.
 
 use super::frame::Frame;
 use super::*;
@@ -111,27 +111,20 @@ impl BoxTree {
         frame.known.width = frame.known.width.map(|width| frame.clamp_width(width));
     }
 
-    /// Fills in the minimum and maximum heights of `frame` that are the
-    /// height of the content of box `id`. That height does not depend on
-    /// the known one, so asking again with another height costs nothing.
+    /// Fills in the minimum and maximum heights of `frame` that depend on
+    /// the content of box `id`. That height does not depend on the known
+    /// one, so asking again with another height costs nothing.
     pub(super) fn resolve_content_heights(
         &mut self,
         id: BoxId,
         frame: &mut Frame,
         input: LayoutInput,
     ) {
-        let (min, max) = (frame.style.min_size.height, frame.style.max_size.height);
-        if !(min.is_content() || max.is_content()) || input.own_sizes == OwnSizes::Content {
+        if !frame.style.limits_height_to_content() || input.own_sizes == OwnSizes::Content {
             return;
         }
         let height = self.content_height(id, frame, input);
-        if min.is_content() {
-            frame.min.height = Some(height);
-        }
-        if max.is_content() {
-            frame.max.height = Some(height);
-        }
-        frame.known.height = frame.known.height.map(|height| frame.clamp_height(height));
+        frame.limit_height_to_content(height);
     }
 
     fn content_height(&mut self, id: BoxId, frame: &Frame, input: LayoutInput) -> f32 {
@@ -152,6 +145,14 @@ impl BoxTree {
             };
             self.compute_child_layout(id, query).size.width
         });
+        // With an aspect ratio, that height follows from the width, however
+        // tall the content is.
+        if let Some(ratio) = frame.style.aspect_ratio {
+            let height = frame.clamp_width(width) / ratio;
+            if height.is_finite() {
+                return height;
+            }
+        }
         let query = LayoutInput {
             known_dimensions: Size {
                 width: Some(width),

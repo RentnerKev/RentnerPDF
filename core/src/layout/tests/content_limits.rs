@@ -244,10 +244,14 @@ fn images_keep_to_their_limits_wherever_the_size_comes_from() {
 #[test]
 fn a_ratio_works_with_content_limits() {
     let aspect = |class: &str| size_at(BOX, &view(class, &[text(3, "")]));
-    // The ratio asks for 100 × 100, the content for 54.
-    assert_eq!(aspect("aspect-square w-1/2 max-h-fit"), (100.0, 54.0));
+    // The content is 54 tall. The limit is the height from the ratio.
+    assert_eq!(aspect("aspect-square w-1/2 max-h-fit"), (100.0, 100.0));
     assert_eq!(aspect("aspect-square w-1/2 min-h-fit"), (100.0, 100.0));
-    assert_eq!(aspect("aspect-[4] w-1/2 min-h-fit"), (100.0, 54.0));
+    assert_eq!(aspect("aspect-[4] w-1/2 min-h-fit"), (100.0, 25.0));
+    assert_eq!(aspect("aspect-[4] w-1/2 max-h-fit"), (100.0, 25.0));
+    // Without a limit, or with `h-fit`, taller content makes the box taller.
+    assert_eq!(aspect("aspect-[4] w-1/2"), (100.0, 54.0));
+    assert_eq!(aspect("aspect-[4] w-1/2 h-fit"), (100.0, 54.0));
 }
 
 #[test]
