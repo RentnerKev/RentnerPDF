@@ -110,14 +110,13 @@ export function propertyWarnings(
 
 /**
  * Reads the results of an evaluated document, with its unknown properties.
- * The reader keeps the document only if an element has unknown properties,
- * so that a render does not hold on to it.
+ * The warnings are made now, so that the reader does not keep the document
+ * in memory during the render.
  */
 export function documentResult({
     document,
     locate,
 }: Evaluated): (result: BackendRenderResult) => RenderResult {
-    const unknown = unknownElements(document)
-    return (result) =>
-        toRenderResult(result, propertyWarnings(unknown, locate), locate)
+    const warnings = propertyWarnings(unknownElements(document), locate)
+    return (result) => toRenderResult(result, warnings, locate)
 }

@@ -21,5 +21,6 @@ test('a render does not keep its input and document in memory', () => {
         onWarning: true,
         renderDetailed: true,
         renderPreview: true,
+        afterUnknownProperty: true,
     })
 }, 60_000)

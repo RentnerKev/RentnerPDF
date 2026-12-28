@@ -76,12 +76,24 @@ function onWarning(): void {
 }
 
 const { signal } = new AbortController()
+/** Once an element had an unknown property, the engine looks for others. */
+async function afterUnknownProperty(): Promise<boolean> {
+    const props = { children: 'Text', language: 'de' }
+    const { warnings } = await engine.renderDetailed(
+        jsx(Document, { children: jsx(Page, { children: jsx(Text, props) }) }),
+    )
+    if (warnings[0]?.code !== 'UNKNOWN_PROPERTY')
+        throw new Error('Expected a warning for the unknown property')
+    return freed((input) => engine.renderDetailed(input))
+}
+
 const results = {
     render: await freed((input) => engine.render(input)),
     signal: await freed((input) => engine.render(input, { signal })),
     onWarning: await freed((input) => engine.render(input, { onWarning })),
     renderDetailed: await freed((input) => engine.renderDetailed(input)),
     renderPreview: await freed((input) => engine.renderPreview(input)),
+    afterUnknownProperty: await afterUnknownProperty(),
 }
 await engine.close()
 console.log(JSON.stringify(results))
