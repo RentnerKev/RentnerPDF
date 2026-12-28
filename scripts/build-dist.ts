@@ -15,6 +15,7 @@ import typescript from 'typescript/package.json' with { type: 'json' }
 
 import { nativeBindingFile, wasmFiles } from './package-targets.ts'
 import manifest from '../package.json' with { type: 'json' }
+import { privateModules } from './lib/private-modules.ts'
 import { rewriteDeclarations } from './rewrite-declarations.ts'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -23,57 +24,27 @@ if (dirname(output) !== resolve(root)) {
     throw new Error('Build output must be the package-local dist directory')
 }
 
-// Inline the root's component and invoice modules. Keeping other modules
-// external preserves their identities, asset URLs and Vite's engine guard.
+// Inline the modules that only the package root loads, so that importing the
+// root reads fewer files. Keeping other modules external preserves their
+// identities and asset URLs.
 async function bundleRoot(): Promise<void> {
     const entry = resolve(output, 'index.js')
-    const modules = new Set(
-        [
-            'components/components.js',
-            'components/invoice-components.js',
-            'invoice/cii.js',
-            'invoice/create-invoice.js',
-            'invoice/decimal.js',
-            'invoice/document-attributes.js',
-            'invoice/input.js',
-            'invoice/invoice-to-xml.js',
-            'invoice/ubl.js',
-            'invoice/xml.js',
-        ].map((file) => resolve(output, file)),
-    )
     const publicPaths = Object.values(manifest.exports).flatMap((value) =>
         typeof value === 'string' ? [value] : Object.values(value),
     )
-    if (
-        [...modules].some((path) => !existsSync(path)) ||
-        publicPaths.some((path) => modules.has(resolve(root, path)))
-    ) {
-        return
-    }
-
-    // Keep tsc's output if either an asset URL or another entry starts
-    // relying on one of these files as a separate module.
-    const parser = new Bun.Transpiler({ loader: 'js' })
-    for (const file of readdirSync(output, {
-        recursive: true,
-        encoding: 'utf8',
-    })) {
-        if (!file.endsWith('.js')) continue
-        const path = resolve(output, file)
-        const code = readFileSync(path, 'utf8')
-        if (modules.has(path)) {
-            if (code.includes('import.meta')) return
-        } else if (path !== entry) {
-            const shared = parser
-                .scanImports(code)
-                .some(
-                    ({ path: specifier }) =>
-                        specifier.startsWith('.') &&
-                        modules.has(resolve(dirname(path), specifier)),
-                )
-            if (shared) return
-        }
-    }
+    const code = new Map(
+        readdirSync(output, { recursive: true, encoding: 'utf8' })
+            .filter((file) => file.endsWith('.js'))
+            .map((file) => resolve(output, file))
+            .map((path) => [path, readFileSync(path, 'utf8')] as const),
+    )
+    const modules = privateModules(
+        entry,
+        code,
+        publicPaths.map((path) => resolve(root, path)),
+    )
+    if (modules.size === 0)
+        throw new Error('No module belongs to the package root alone')
 
     const result = await Bun.build({
         entrypoints: [entry],
