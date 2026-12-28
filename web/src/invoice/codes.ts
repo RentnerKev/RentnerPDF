@@ -40,12 +40,20 @@ function comparable(text: string): string {
         .replace(/[^\p{L}\p{N}%€$£]/gu, '')
 }
 
+/** The unit codes found so far: every line of an invoice looks one up. */
+const foundUnitCodes = new Set<string>()
+
 /** Whether UN/ECE Recommendation 20 or 21 has the code. */
 function isUnitCode(code: string): boolean {
+    if (foundUnitCodes.has(code)) return true
     if (!/^[A-Z\d]{1,3}$/u.test(code)) return false
     const [start, third] = [code.slice(0, 2), code[2]]
     const end = third === undefined ? '(?: |$)' : `[^ ]*${third}`
-    return new RegExp(`(?:^| )${start}${end}`, 'u').test(unitCodeGroups)
+    const isFound = new RegExp(`(?:^| )${start}${end}`, 'u').test(
+        unitCodeGroups,
+    )
+    if (isFound) foundUnitCodes.add(code)
+    return isFound
 }
 
 function namesOf(name: UnitName): readonly string[] {
