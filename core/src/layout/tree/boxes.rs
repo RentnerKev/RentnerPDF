@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use super::node::{BoxChildren, BoxExtras, BoxId, BoxKind, BoxNode, Breaks};
 use super::sharing::ShapeReuse;
-use super::{Builder, InlineParent, PendingPath, PendingText, PreparedBox, StyleKey};
+use super::{Builder, InlineParent, PendingPath, PendingText, PreparedBox, PreparedKey, StyleKey};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{MarkerSet, Node, TextContent};
 use crate::layout::box_style::{BoxStyle, Display, NodeRole, StyleInput, convert};
@@ -287,7 +287,29 @@ impl Builder<'_> {
             .clone()
     }
 
-    pub(super) fn prepare_box(&mut self, style: &NodeStyle, role: NodeRole) -> PreparedBox {
+    /// What the style of a box decides about it. Page roots are prepared for
+    /// themselves, see [`Self::box_style`].
+    pub(super) fn prepare_box(&mut self, style: &NodeStyle, role: NodeRole) -> Rc<PreparedBox> {
+        let Some(key) = style_key(style, role) else {
+            return Rc::new(self.convert_box(style, role));
+        };
+        let key = PreparedKey {
+            style: key,
+            color: style.color,
+            widows: style.widows,
+            orphans: style.orphans,
+            in_column: style.columns == ColumnRole::Inside,
+            visible: style.visible,
+        };
+        if let Some(prepared) = self.prepared.get(&key) {
+            return Rc::clone(prepared);
+        }
+        let prepared = Rc::new(self.convert_box(style, role));
+        self.prepared.insert(key, Rc::clone(&prepared));
+        prepared
+    }
+
+    fn convert_box(&mut self, style: &NodeStyle, role: NodeRole) -> PreparedBox {
         let box_style = self.box_style(style, role);
         let computed = self.pools.computed(style.computed);
         let relative = (computed.position == Some(Position::Relative)).then(|| {
@@ -370,28 +392,15 @@ impl Builder<'_> {
     /// share the style, with the same value. Page roots are converted for
     /// themselves: their style carries the page size and is changed later.
     pub(super) fn box_style(&mut self, style: &NodeStyle, role: NodeRole) -> Rc<BoxStyle> {
-        let may_have_columns = style.columns == ColumnRole::Container;
         let input = StyleInput {
             style: self.pools.computed(style.computed),
             font_size: style.font_size,
             role,
             direction: style.direction,
-            may_have_columns,
+            may_have_columns: style.columns == ColumnRole::Container,
         };
-        let role_key = match role {
-            NodeRole::Root { .. } => return Rc::new(convert(&input)),
-            NodeRole::Container => 0,
-            NodeRole::Text => 1,
-            NodeRole::Image => 2,
-            NodeRole::TablePart => 3,
-            NodeRole::Table => 4,
-        };
-        let key = StyleKey {
-            computed: style.computed,
-            font_size: style.font_size.to_bits(),
-            role: role_key,
-            direction: style.direction,
-            may_have_columns,
+        let Some(key) = style_key(style, role) else {
+            return Rc::new(convert(&input));
         };
         if let Some(shared) = self.box_styles.get(&key) {
             return Rc::clone(shared);
@@ -400,8 +409,28 @@ impl Builder<'_> {
         self.tree.has_content_sizes |=
             converted.aspect_ratio.is_some() || converted.has_content_limits();
         self.tree.has_transforms |= converted.transform.is_some();
+        self.tree.has_opacities |= converted.opacity < 1.0;
         self.tree.has_baselines |= converted.aligns_baselines();
         self.box_styles.insert(key, Rc::clone(&converted));
         converted
     }
+}
+
+/// The key of the style of a box; `None` for page roots.
+fn style_key(style: &NodeStyle, role: NodeRole) -> Option<StyleKey> {
+    let role = match role {
+        NodeRole::Root { .. } => return None,
+        NodeRole::Container => 0,
+        NodeRole::Text => 1,
+        NodeRole::Image => 2,
+        NodeRole::TablePart => 3,
+        NodeRole::Table => 4,
+    };
+    Some(StyleKey {
+        computed: style.computed,
+        font_size: style.font_size.to_bits(),
+        role,
+        direction: style.direction,
+        may_have_columns: style.columns == ColumnRole::Container,
+    })
 }

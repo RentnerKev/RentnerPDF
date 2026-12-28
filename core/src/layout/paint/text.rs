@@ -123,7 +123,9 @@ impl Painter<'_, '_> {
                     self.inline_line(id, inline, paragraph, (lines, line), (content_x, line_top))
                 }
                 None => {
-                    self.leaf_lines(leaf, line, content_x, baseline, Layer::BelowGlyphs);
+                    if leaf.decorations.is_some() {
+                        self.leaf_lines(leaf, line, content_x, baseline, Layer::BelowGlyphs);
+                    }
                     if let Some(content) = content {
                         self.push_span(self.items.len(), content);
                     }
@@ -142,7 +144,7 @@ impl Painter<'_, '_> {
                     .get_or_insert_with(|| error.at(self.tree.path(id)));
                 return;
             }
-            if leaf.inline.is_none() {
+            if leaf.inline.is_none() && leaf.decorations.is_some() {
                 self.leaf_lines(leaf, line, content_x, baseline, Layer::AboveGlyphs);
             }
         }

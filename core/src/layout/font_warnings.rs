@@ -12,8 +12,23 @@ use crate::text::FontRegistry;
 use crate::warning::{Warning, WarningCode};
 
 pub(super) fn font_warnings(tree: &BoxTree, fonts: &FontRegistry, assets: &Assets) -> Vec<Warning> {
-    let mut warnings = unregistered_families(tree, fonts, assets);
-    warnings.append(&mut missing_glyphs(tree));
+    // Most documents need neither, which their texts tell without a walk
+    // through all boxes.
+    let names_families = tree
+        .texts
+        .iter()
+        .any(|leaf| leaf.inline.is_some() || !leaf.paragraph.style.font_family.is_empty())
+        || assets
+            .svgs()
+            .any(|(_, svg)| !svg.unregistered_families.is_empty());
+    let mut warnings = if names_families {
+        unregistered_families(tree, fonts, assets)
+    } else {
+        Vec::new()
+    };
+    if tree.texts.iter().any(|leaf| !leaf.missing().is_empty()) {
+        warnings.append(&mut missing_glyphs(tree));
+    }
     warnings
 }
 

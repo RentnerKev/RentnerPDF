@@ -8,6 +8,7 @@ use crate::geometry::Affine;
 use crate::layout::paginate::Fragment;
 use crate::layout::transform::Placement;
 use crate::layout::tree::BoxId;
+use crate::style::Overflow;
 
 /// An open transform, opacity group or overflow clip.
 pub(super) struct Scope {
@@ -55,7 +56,16 @@ impl Painter<'_, '_> {
     /// The opacity of box `id` when it is painted. An absolutely positioned
     /// box is outside of the groups between it and its containing block and
     /// takes their opacities along.
+    #[inline]
     pub(super) fn opacity(&self, id: BoxId) -> f32 {
+        if self.tree.has_opacities {
+            self.group_opacity(id)
+        } else {
+            1.0
+        }
+    }
+
+    fn group_opacity(&self, id: BoxId) -> f32 {
         let node = self.tree.node(id);
         let mut opacity = node.style.opacity;
         if node.is_out_of_flow() {
@@ -114,7 +124,7 @@ impl Painter<'_, '_> {
         let Some(decoration) = node
             .decoration
             .as_deref()
-            .filter(|decoration| decoration.has_radius())
+            .filter(|decoration| decoration.has_radius)
         else {
             return Radii::default();
         };
@@ -133,8 +143,7 @@ impl Painter<'_, '_> {
         last: bool,
     ) {
         let node = self.tree.node(id);
-        let overflow = node.style.overflow;
-        if overflow == crate::style::Overflow::Visible {
+        if node.style.overflow == Overflow::Visible {
             return;
         }
         let border = node.layout.border;
@@ -169,6 +178,7 @@ impl Painter<'_, '_> {
     }
 
     /// Ends the innermost scopes until `count` are left.
+    #[inline]
     pub(super) fn pop_scopes(&mut self, count: usize) {
         while self.scopes.len() > count {
             self.pop_scope();

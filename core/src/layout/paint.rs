@@ -69,6 +69,7 @@ use crate::display::{
     ImageItem, LinkArea, Mark, MarkSpan, PageGlyphs, PageLabel, PdfPageItem, Position, Structure,
 };
 use crate::error::Error;
+use crate::style::Overflow;
 use crate::text::{TextContext, Typesetter};
 
 fn image_content_size(layout: &Layout) -> Option<(f32, f32)> {
@@ -423,18 +424,8 @@ impl Painter<'_, '_> {
                     width: self.tree.node(fragment.node).layout.size.width,
                     height: fragment.height,
                 };
-                self.push_transform(fragment.node, bounds);
-                self.navigate(fragment.node, fragment.x, fragment.y, fragment.height);
-                self.push_opacity(fragment.node, self.tree.node(fragment.node).style.opacity);
-                self.decoration(
-                    fragment.node,
-                    fragment.x,
-                    fragment.y,
-                    fragment.height,
-                    *first,
-                    *last,
-                );
-                self.push_overflow_clip(fragment.node, bounds, *first, *last);
+                let opacity = self.tree.node(fragment.node).style.opacity;
+                self.start_box(fragment.node, bounds, opacity, *first, *last);
             }
             FragmentKind::Lines { lines, .. } => {
                 self.navigate(fragment.node, fragment.x, fragment.y, fragment.height);
@@ -490,6 +481,29 @@ impl Painter<'_, '_> {
                     painter.totals(fragment.node, fragment.x, fragment.y, texts);
                 });
             }
+        }
+    }
+
+    /// Paints what box `id` has below its content in the part `bounds` and
+    /// starts the transform, the group and the clip for its content. Most
+    /// boxes have little of it, so this asks before it calls anything.
+    #[inline]
+    fn start_box(&mut self, id: BoxId, bounds: Bounds, opacity: f32, first: bool, last: bool) {
+        let node = self.tree.node(id);
+        if self.tree.has_transforms {
+            self.push_transform(id, bounds);
+        }
+        if node.nav().is_some() {
+            self.navigate(id, bounds.x, bounds.y, bounds.height);
+        }
+        if opacity < 1.0 {
+            self.push_opacity(id, opacity);
+        }
+        if node.decoration.is_some() {
+            self.decoration(id, bounds.x, bounds.y, bounds.height, first, last);
+        }
+        if node.style.overflow != Overflow::Visible {
+            self.push_overflow_clip(id, bounds, first, last);
         }
     }
 
@@ -567,7 +581,9 @@ impl Painter<'_, '_> {
             if last { border.bottom } else { 0.0 },
             border.left,
         ];
-        if let Some(padding_box) = bounds.inset(widths) {
+        if !shadows.is_empty()
+            && let Some(padding_box) = bounds.inset(widths)
+        {
             let edge = shadow::Edge {
                 bounds: padding_box,
                 radii: radii.inset(widths),
@@ -651,7 +667,12 @@ impl Painter<'_, '_> {
     }
 
     /// The columns of box `id` painted whole at `x`, `y`; `false` without any.
+    #[inline]
     fn columns(&mut self, id: BoxId, x: f32, y: f32) -> bool {
+        self.tree.node(id).columns().is_some() && self.whole_columns(id, x, y)
+    }
+
+    fn whole_columns(&mut self, id: BoxId, x: f32, y: f32) -> bool {
         let Some(fragments) = self.tree.whole_columns(id, self.page, x, y) else {
             return false;
         };
@@ -680,12 +701,8 @@ impl Painter<'_, '_> {
             height,
         };
         let outer_scopes = self.scopes.len();
-        self.push_transform(id, bounds);
-        self.navigate(id, x, y, height);
-        self.push_opacity(id, self.opacity(id));
         let outlines = self.outlines.len();
-        self.decoration(id, x, y, height, true, true);
-        self.push_overflow_clip(id, bounds, true, true);
+        self.start_box(id, bounds, self.opacity(id), true, true);
         let has_hoisted = !node.hoisted().is_empty();
         match &node.kind {
             BoxKind::Text(leaf_index) => {
@@ -725,6 +742,10 @@ impl Painter<'_, '_> {
                 }
             }
         }
+        if !has_hoisted && matches!(node.kind, BoxKind::Text(_) | BoxKind::Image(_)) {
+            self.pop_scopes(outer_scopes);
+            return;
+        }
         let own_scopes = self.scopes.len();
         if self.columns(id, x, y) {
             self.pop_scopes(own_scopes);
@@ -736,9 +757,20 @@ impl Painter<'_, '_> {
             self.pop_scopes(outer_scopes);
             return;
         }
+        let Some(table) = node.table() else {
+            painted_children(self.tree, id, x, y, |child, child_x, child_y| {
+                if has_hoisted && self.tree.node(child).is_out_of_flow() {
+                    self.draw_outlines(outlines);
+                    self.draw_outline_of_clip(id);
+                }
+                self.subtree(child, child_x, child_y);
+            });
+            self.pop_scopes(outer_scopes);
+            return;
+        };
         let mut row_group = None;
         // Below the positioned boxes, if the table has any.
-        let mut lines = node.table().and_then(|table| self.tree.placed_rows(table));
+        let mut lines = self.tree.placed_rows(table);
         painted_children(self.tree, id, x, y, |child, child_x, child_y| {
             let row = self.row_group(id, child);
             if row != row_group {

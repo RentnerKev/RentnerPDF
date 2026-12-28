@@ -28,7 +28,7 @@ use crate::hash::FxHashMap;
 use crate::ir::Document;
 use crate::parallel::Parallel;
 use crate::style::{
-    ComputedId, Direction, DocumentStyles, Gradient, LengthOrAuto, StylePools, TextStyleId,
+    ColorId, ComputedId, Direction, DocumentStyles, Gradient, LengthOrAuto, StylePools, TextStyleId,
 };
 use crate::text::{FontRegistry, TextContext, Typesetter};
 
@@ -64,6 +64,8 @@ pub(super) struct BoxTree {
     pub(super) has_content_sizes: bool,
     /// Whether any box has a transform.
     pub(super) has_transforms: bool,
+    /// Whether any box has an opacity below 1.
+    pub(super) has_opacities: bool,
     /// Whether any box aligns itself or its children at their baselines.
     pub(super) has_baselines: bool,
     /// Whether painting records where the elements with an `id` or `data-*`
@@ -101,6 +103,7 @@ impl BoxTree {
                 caches: LayoutCaches::default(),
                 has_content_sizes: false,
                 has_transforms: false,
+                has_opacities: false,
                 has_baselines: false,
                 records_elements: false,
             },
@@ -115,6 +118,7 @@ impl BoxTree {
             fields: Vec::new(),
             tagged: document.is_tagged(),
             box_styles: FxHashMap::default(),
+            prepared: FxHashMap::default(),
             languages: FxHashMap::default(),
             paragraphs: FxHashMap::default(),
             gradients: FxHashMap::default(),
@@ -291,6 +295,8 @@ struct Builder<'a> {
     pub(super) tagged: bool,
     /// Converted layout styles by their document-local inputs.
     box_styles: FxHashMap<StyleKey, Rc<BoxStyle>>,
+    /// What boxes with the same style and role share.
+    prepared: FxHashMap<PreparedKey, Rc<PreparedBox>>,
     /// Effective languages are interned once to keep paragraph lookups allocation-free.
     languages: FxHashMap<Box<str>, usize>,
     paragraphs: FxHashMap<(TextStyleId, usize), Arc<PreparedParagraph>>,
@@ -301,7 +307,7 @@ struct Builder<'a> {
 /// color and the font size.
 type GradientKey = (ComputedId, [u32; 5]);
 
-/// Pre-resolved box node properties reused across repeated data-table rows.
+/// What a box takes from its style and role, reused across repeated boxes.
 struct PreparedBox {
     style: Rc<BoxStyle>,
     breaks: Breaks,
@@ -309,6 +315,18 @@ struct PreparedBox {
     font_size: f32,
     visible: bool,
     relative: Option<[LengthOrAuto; 4]>,
+}
+
+/// The inputs of a [`PreparedBox`]: those of its style and the inherited
+/// values it holds.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct PreparedKey {
+    style: StyleKey,
+    color: ColorId,
+    widows: u16,
+    orphans: u16,
+    in_column: bool,
+    visible: bool,
 }
 
 /// The inputs of [`convert`](super::box_style::convert) besides page roots'
