@@ -285,8 +285,9 @@ const selections = [
         // that are no document (#487): +575 B, 55,116 bytes. Warnings for
         // unknown properties with a suggestion (#494): +3,739 B, 58,855
         // bytes. `onWarning` and the warnings in the console during
-        // development (#488): +1,488 B, 60,343 bytes.
-        budget: 59 * 1024,
+        // development (#488): +1,488 B, 60,343 bytes. Callbacks that do not
+        // keep the input in memory (#529): +199 B, 60,542 bytes.
+        budget: 60 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

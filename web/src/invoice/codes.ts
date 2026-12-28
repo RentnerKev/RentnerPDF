@@ -70,19 +70,17 @@ function unitCodeFor(text: string): string | undefined {
     return isUnitCode(capital) ? capital : undefined
 }
 
-const letters = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ')
+// These lists stay strings until a code is wrong, so that bundlers can drop
+// them where nobody needs them.
+const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
 /** Codes that `Intl` may name and the country list of EN 16931 lacks. */
 const otherRegions =
-    'AC AN BU CP CQ CS DD DG DY EA EU EZ FX HV IC NH NT QO RH SU TA TP UK UN VD XA XB XK YD YU ZR ZZ'.split(
-        ' ',
-    )
+    'AC AN BU CP CQ CS DD DG DY EA EU EZ FX HV IC NH NT QO RH SU TA TP UK UN VD XA XB XK YD YU ZR ZZ'
 
 /** The currencies to suggest: those of Europe and other common ones. */
 const commonCurrencies =
-    'EUR CHF GBP USD AED ALL AUD BAM BRL CAD CNY CZK DKK HKD HUF ILS INR ISK JPY KRW MDL MKD MXN NOK NZD PLN RON RSD SEK SGD THB TRY UAH ZAR'.split(
-        ' ',
-    )
+    'EUR CHF GBP USD AED ALL AUD BAM BRL CAD CNY CZK DKK HKD HUF ILS INR ISK JPY KRW MDL MKD MXN NOK NZD PLN RON RSD SEK SGD THB TRY UAH ZAR'
 
 const currencySymbols = new Map([
     ['€', 'EUR'],
@@ -96,9 +94,10 @@ function namedCodeFor(
     text: string,
 ): string | undefined {
     const wanted = comparable(text)
+    const letters = Array.from(alphabet)
     const codes =
         type === 'currency'
-            ? commonCurrencies
+            ? commonCurrencies.split(' ')
             : letters
                   .flatMap((first) => letters.map((second) => first + second))
                   .filter(
