@@ -2,7 +2,7 @@
 //! `place-*` and safe alignment. The values are those of Chromium, with
 //! points instead of pixels.
 
-use super::{lay_out, view};
+use super::{lay_out, text_node, view};
 use crate::layout::placements::painted_children;
 use crate::layout::tree::{BoxId, BoxTree};
 
@@ -275,6 +275,119 @@ fn margins_leave_a_row_of_items_as_it_was() {
     for class in ["w-fit mx-[10pt]", "self-start mx-[10pt]"] {
         let actual = wrapping_item("flex w-[60pt]", class);
         assert_eq!(actual, [10.0, 0.0, 40.0, 20.0], "{class}");
+    }
+}
+
+/// A grid with a width from its content is as wide as its limits say before
+/// its columns fill it. The places are those of Chromium and Firefox.
+#[test]
+fn width_limits_of_a_grid_apply_before_its_columns() {
+    let both = |first, second| vec![first, second];
+    for (class, size, expected) in [
+        // One line of 72 × 10 pt each, without a limit and with one that
+        // does not matter.
+        (
+            "w-max",
+            [72.0, 20.0],
+            both([0.0, 0.0, 72.0, 10.0], [0.0, 10.0, 72.0, 10.0]),
+        ),
+        (
+            "w-max max-w-full",
+            [72.0, 20.0],
+            both([0.0, 0.0, 72.0, 10.0], [0.0, 10.0, 72.0, 10.0]),
+        ),
+        // A narrower grid has more lines.
+        (
+            "w-max max-w-[40pt]",
+            [40.0, 40.0],
+            both([0.0, 0.0, 40.0, 20.0], [0.0, 20.0, 40.0, 20.0]),
+        ),
+        (
+            "w-max max-w-1/2",
+            [45.0, 40.0],
+            both([0.0, 0.0, 45.0, 20.0], [0.0, 20.0, 45.0, 20.0]),
+        ),
+        (
+            "grid-cols-2 w-max max-w-[80pt] gap-[4pt] p-[2pt]",
+            [80.0, 24.0],
+            both([2.0, 2.0, 36.0, 20.0], [42.0, 2.0, 36.0, 20.0]),
+        ),
+        (
+            "grid-cols-[auto_1fr] w-max max-w-[80pt]",
+            [80.0, 40.0],
+            both([0.0, 0.0, 62.0, 40.0], [62.0, 0.0, 18.0, 40.0]),
+        ),
+        // A wider one has fewer, and its columns fill it.
+        (
+            "w-min min-w-[40pt]",
+            [40.0, 40.0],
+            both([0.0, 0.0, 40.0, 20.0], [0.0, 20.0, 40.0, 20.0]),
+        ),
+        (
+            "w-max min-w-[100pt]",
+            [100.0, 20.0],
+            both([0.0, 0.0, 100.0, 10.0], [0.0, 10.0, 100.0, 10.0]),
+        ),
+        (
+            "grid-cols-[auto_auto] w-min min-w-[80pt]",
+            [80.0, 20.0],
+            both([0.0, 0.0, 40.0, 20.0], [40.0, 0.0, 40.0, 20.0]),
+        ),
+        (
+            "grid-cols-[30pt_30pt] w-max min-w-[80pt] justify-center",
+            [80.0, 40.0],
+            both([10.0, 0.0, 30.0, 40.0], [40.0, 0.0, 30.0, 40.0]),
+        ),
+        // Content that is wider than the limit still sticks out.
+        (
+            "w-min max-w-[10pt]",
+            [10.0, 80.0],
+            both([0.0, 0.0, 18.0, 40.0], [0.0, 40.0, 18.0, 40.0]),
+        ),
+    ] {
+        let grid = view(&format!("grid {class}"), &[wrapping(""), wrapping("")]);
+        // The next box starts below the grid.
+        let column = view("w-[90pt]", &[grid.clone(), view("h-[5pt]", &[])]);
+        let [width, height] = size;
+        assert_eq!(
+            items(&page(&column)),
+            [[0.0, 0.0, width, height], [0.0, height, 90.0, 5.0]],
+            "{class}"
+        );
+        // Percentages count against the page here, so it is as wide.
+        let page = page(&grid).replace(r#""width":400"#, r#""width":90"#);
+        assert_eq!(items(&page), expected, "{class}");
+    }
+}
+
+#[test]
+fn a_grid_hardly_wider_than_its_limit_has_room_for_the_wrapped_text() {
+    let first_child = |tree: &BoxTree, id: BoxId| {
+        let mut first = None;
+        painted_children(tree, id, 0.0, 0.0, |child, _, _| {
+            first.get_or_insert(child);
+        });
+        first.unwrap()
+    };
+    // The grid and its text in a column that gives the grid its final width.
+    let sizes = |class: &str| {
+        let grid = view(
+            &format!("grid w-max {class}"),
+            &[text_node("one two").to_string()],
+        );
+        let laid = lay_out(&page(&view("flex flex-col items-start w-[90pt]", &[grid])));
+        let tree = &laid.tree;
+        let column = first_child(tree, tree.templates[0].root);
+        let grid = first_child(tree, column);
+        let text = first_child(tree, grid);
+        [grid, text].map(|id| tree.node(id).layout.size)
+    };
+    let [natural, line] = sizes("");
+    for step in -12_i8..=2 {
+        let limit = natural.width + f32::from(step) / 1000.0;
+        let [grid, text] = sizes(&format!("max-w-[{limit}pt]"));
+        assert_eq!(grid.height, text.height, "{limit}");
+        assert_eq!(text.height > line.height, step < -1, "{limit}");
     }
 }
 

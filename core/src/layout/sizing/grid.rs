@@ -634,23 +634,36 @@ impl BoxTree {
                     .limited(frame.inset.horizontal_axis_sum()),
                 AvailableSpace::Definite,
             );
-            if inner.width.is_none()
-                && let AvailableSpace::Definite(space) = available
-            {
-                // Without a known width (`w-fit`, positioned, a flex item that
-                // is not stretched) the grid shrinks to fit like a block, and
-                // its min- and max-width apply before the columns fill it.
+            if inner.width.is_none() {
+                // The min- and max-width of the grid apply before the columns
+                // fill it.
                 let extent = |mode| {
                     let mut tracks = columns.clone();
                     tracks.resolve(mode, style.justify_content);
                     tracks.extent
                 };
-                let natural = extent(AvailableSpace::MaxContent)
-                    .min(space)
-                    .max(extent(AvailableSpace::MinContent));
-                available = AvailableSpace::Definite(
-                    frame.width(natural) - frame.inset.horizontal_axis_sum(),
-                );
+                let inset = frame.inset.horizontal_axis_sum();
+                match available {
+                    // Without a known width (`w-fit`, positioned, a flex item
+                    // that is not stretched) the grid shrinks to fit like a
+                    // block.
+                    AvailableSpace::Definite(space) => {
+                        let natural = extent(AvailableSpace::MaxContent)
+                            .min(space)
+                            .max(extent(AvailableSpace::MinContent));
+                        available = AvailableSpace::Definite(frame.width(natural) - inset);
+                    }
+                    // `w-max`, `w-min` and measurements of the content.
+                    mode if frame.min.width.is_some() || frame.max.width.is_some() => {
+                        let natural = extent(mode) + inset;
+                        let limited = frame.clamp_width(natural);
+                        // However small the difference is, it can wrap a text.
+                        if (limited - natural).abs() > 0.0 {
+                            available = AvailableSpace::Definite(limited - inset);
+                        }
+                    }
+                    _ => {}
+                }
             }
             columns.resolve(available, style.justify_content);
             frame.width(columns.extent)
