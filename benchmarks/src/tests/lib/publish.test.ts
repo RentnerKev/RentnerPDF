@@ -10,6 +10,7 @@ import v121Readme from '../../../references/v1.2.1-readme.json' with { type: 'js
 import v130Readme from '../../../references/v1.3.0-readme.json' with { type: 'json' }
 import v131Readme from '../../../references/v1.3.1-readme.json' with { type: 'json' }
 import v132Readme from '../../../references/v1.3.2-readme.json' with { type: 'json' }
+import v133Readme from '../../../references/v1.3.3-readme.json' with { type: 'json' }
 import viewer from '../../../references/viewer.json' with { type: 'json' }
 import { referenceIds } from '../../lib/publish-focus.ts'
 import { publishedReport } from '../../lib/publish.ts'
@@ -236,6 +237,16 @@ function fromV132(result: BenchmarkResults): BenchmarkResults {
         environment: {
             ...result.environment,
             commit: v132Readme.baselineCommit,
+        },
+    }
+}
+/** The same result, measured from the v1.3.3 tag. */
+function fromV133(result: BenchmarkResults): BenchmarkResults {
+    return {
+        ...result,
+        environment: {
+            ...result.environment,
+            commit: v133Readme.baselineCommit,
         },
     }
 }
@@ -922,6 +933,31 @@ describe('release benchmark publication', () => {
             '| 100-page text report | 30.3 ms, 180.0 MiB | 5.00 ms, 5.0 MiB | ×6.051, ×35.993 | 24.2 ms, 144.0 MiB |',
         )
         expect(report).toContain(v132Readme.note)
+    })
+
+    test('projects paired v1.3.3 comparisons onto the published v1.3.3 run', () => {
+        const group = withReferences('s8', 's12', 's3', 's13')
+        const comparison = compareReleases([
+            { ...group, baseline: fromV133(group.baseline) },
+        ])
+        const section = performanceSection(comparison, options)
+        expect(section).toContain(
+            '| 10,000 invoices, 4 concurrent renders | 1846.5 docs/s, 126.4 MiB | 2308.2 docs/s, 101.2 MiB | +25.0% | 923.3 docs/s, 252.9 MiB | 461.6 docs/s, 505.8 MiB |',
+        )
+        expect(section).toContain(
+            '| HTTP invoice server, timer drift p99 | 0.93 ms at 3839.4 PDFs/s | 0.75 ms at 4799.2 PDFs/s | -20.0% | 1.86 ms at 1919.7 PDFs/s | 3.73 ms at 959.8 PDFs/s |',
+        )
+        expect(section).toContain(
+            '| 500-page statement, 24,000 rows with running totals | 250.0 ms, 315.5 MiB | 200.0 ms, 252.4 MiB | -20.0% | Not supported | Not supported |',
+        )
+        const report = publishedReport(comparison, options)
+        expect(report).toContain(
+            `${repository}/blob/${v133Readme.baselineCommit}/README.md#performance`,
+        )
+        expect(report).toContain(
+            '| 100-page text report | 30.7 ms, 185.3 MiB | 5.00 ms, 5.0 MiB | ×6.146, ×37.057 | 24.6 ms, 148.2 MiB |',
+        )
+        expect(report).toContain(v133Readme.note)
     })
 
     test('shows three documents of the viewers in the README and every table in the report', () => {
