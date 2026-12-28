@@ -124,11 +124,14 @@ impl BoxTree {
             return flow;
         }
         // A box as tall as its aspect ratio asks for keeps its shape; one
-        // that its content or a minimum made taller breaks like any other.
-        let keeps_ratio = node.style.aspect_ratio.is_some_and(|ratio| {
-            node.style.size.height.is_auto()
-                && (height - layout.size.width / ratio).abs() <= EPSILON
-        });
+        // that its content or a minimum made taller breaks like any other,
+        // unless its content still sticks out, see below.
+        let ratio_height = node
+            .style
+            .aspect_ratio
+            .filter(|_| node.style.size.height.is_auto())
+            .map(|ratio| layout.size.width / ratio);
+        let keeps_ratio = ratio_height.is_some_and(|natural| (height - natural).abs() <= EPSILON);
         // Limits that are the content's own height never make a box shorter
         // than its content. Those from an aspect ratio count above.
         let limited_height = !node.style.max_size.height.is_auto()
@@ -227,6 +230,19 @@ impl BoxTree {
                 }
             }
         };
+        // Content that made a box taller than its ratio but still sticks out
+        // has reached a limit: the maximum width of a column item, seen
+        // through the ratio.
+        if ratio_height.is_some_and(|natural| height > natural)
+            && !is_root
+            && !split_cell
+            && content_end > height + EPSILON
+        {
+            flow.break_before = node.breaks.before;
+            flow.break_after = node.breaks.after;
+            flow.mode = Mode::default();
+            return flow;
+        }
         if split_cell {
             // The row stretches its cells; split, a cell ends below its
             // content and the segment of the row stretches it instead.

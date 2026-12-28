@@ -134,15 +134,17 @@ impl Frame {
     }
 
     /// `height` within the heights that the minimum and maximum width have
-    /// through the aspect `ratio`.
+    /// through the aspect `ratio`. A box is never narrower than its edges.
     pub(super) fn limit_height_through_ratio(&self, height: f32, ratio: f32) -> f32 {
         let limit = |width: Option<f32>| {
             width
                 .map(|width| width / ratio)
                 .filter(|height| height.is_finite())
         };
+        let inset = self.inset.horizontal_axis_sum();
+        let widest = self.max.width.map(|width| width.max(inset));
         height
-            .min(limit(self.max.width).unwrap_or(f32::INFINITY))
+            .min(limit(widest).unwrap_or(f32::INFINITY))
             .max(limit(self.min.width).unwrap_or(0.0))
     }
 

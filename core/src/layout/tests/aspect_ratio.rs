@@ -349,6 +349,103 @@ fn height_limits_from_the_content_ignore_the_height_of_a_column_item() {
     }
 }
 
+/// Items of a column that wraps stretch after their height is known. The
+/// sizes are those of Chromium, and of Firefox except for `h-[10pt]`, where
+/// it ignores the content.
+#[test]
+fn stretching_in_a_column_that_wraps_keeps_the_height_of_an_item() {
+    let words = vec![view("w-[18pt] h-[10pt] shrink-0", &[]); 2];
+    for (class, expected) in [
+        ("", [60.0, 36.0]),
+        ("min-h-fit", [60.0, 36.0]),
+        ("max-h-fit", [60.0, 36.0]),
+        ("h-fit", [60.0, 36.0]),
+        ("min-h-fit h-[10pt]", [60.0, 36.0]),
+        ("min-h-[45pt]", [60.0, 45.0]),
+        ("min-h-fit max-w-[50pt]", [50.0, 36.0]),
+    ] {
+        let item = view(&format!("flex flex-wrap aspect-square {class}"), &words);
+        let next = view("w-[10pt] h-[5pt]", &[]);
+        let page = page(&view("flex flex-col flex-wrap w-[60pt]", &[item, next]));
+        let (width, height) = size(&page, CHILD);
+        assert_eq!([width, height], expected, "{class}");
+        // The next item starts below it.
+        let column = size(&page, "pages[0].children[0]");
+        assert_eq!(column.1, height + 5.0, "{class}");
+    }
+}
+
+/// The height of an item is within its limits once it is placed, also if its
+/// content makes it wider. The sizes are those of Chromium and Firefox.
+#[test]
+fn a_placed_column_item_keeps_the_height_of_its_limits() {
+    let wrap = "flex flex-col flex-wrap w-[200pt] h-[90pt]";
+    let wide = [view("w-[50pt] h-[10pt]", &[])];
+    for (parent, class, children, expected) in [
+        (wrap, "h-[30pt] min-h-fit", &[][..], (200.0, 30.0)),
+        (wrap, "basis-[20pt] min-h-fit", &[], (200.0, 20.0)),
+        (wrap, "flex-1 min-h-fit", &[], (200.0, 90.0)),
+        (
+            "flex flex-col items-start",
+            "h-[40pt] max-h-[30pt] min-h-fit",
+            &wide,
+            (50.0, 30.0),
+        ),
+    ] {
+        let item = view(&format!("aspect-square {class}"), children);
+        let actual = size(&page(&view(parent, &[item])), CHILD);
+        assert_eq!(actual, expected, "{parent} | {class}");
+    }
+}
+
+/// A box is never narrower than its edges, so a smaller maximum width does
+/// not make it lower either.
+#[test]
+fn edges_wider_than_the_maximum_width_count_for_the_height() {
+    let class = "aspect-square max-w-[20pt] px-[14pt] border-[3px]";
+    for (parent, own) in [
+        ("flex flex-col w-[60pt]", "flex-1"),
+        ("flex flex-col w-[60pt] h-[20pt]", ""),
+    ] {
+        let item = view(&format!("{class} {own}"), &[]);
+        let actual = size(&page(&view(parent, &[item])), CHILD);
+        assert_eq!(actual, (32.5, 32.5), "{parent}");
+    }
+}
+
+/// Content that sticks out of a box does not make it taller on the page.
+#[test]
+fn a_limited_box_is_as_tall_on_the_page_as_in_the_layout() {
+    let words = vec![view("w-[18pt] h-[10pt] shrink-0", &[]); 6];
+    let painted = |class: &str| {
+        let item = view(&format!("flex flex-wrap aspect-square {class}"), &words);
+        let laid = page(&view(
+            "flex flex-col w-[60pt]",
+            &[item, view("h-[5pt]", &[])],
+        ));
+        ["pages[0].children[0].children[1]", CHILD].map(|path| {
+            let node = laid.node(path);
+            let mut fragments = laid.pagination.pages[0].fragments.iter();
+            let fragment = fragments.find(|fragment| fragment.node == node).unwrap();
+            (fragment.y, fragment.height)
+        })
+    };
+    // The next box starts where the item ends.
+    assert_eq!(painted("w-[30pt] max-w-[48pt]"), [(48.0, 5.0), (0.0, 48.0)]);
+    assert_eq!(painted("w-[30pt]"), [(60.0, 5.0), (0.0, 60.0)]);
+    assert_eq!(painted("w-fit max-w-[48pt]"), [(48.0, 5.0), (0.0, 48.0)]);
+}
+
+#[test]
+fn a_height_out_of_range_falls_back_to_the_content() {
+    let ratio = format!("aspect-[0.{}1]", "0".repeat(37));
+    for class in ["", "overflow-hidden", "min-h-fit", "max-h-fit"] {
+        let item = view(&format!("{ratio} {class}"), &[view("h-[10pt]", &[])]);
+        let column = view("flex flex-col w-[100pt]", &[item]);
+        assert_eq!(size(&page(&column), CHILD), (100.0, 10.0), "{class}");
+    }
+}
+
 /// While the parent looks for its own width, a width in percent is
 /// automatic, and the limits of the height count through the ratio.
 #[test]
