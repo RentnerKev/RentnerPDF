@@ -31,7 +31,7 @@
 
 use super::box_style::{BoxStyle, Display};
 use super::table::TableFlow;
-use super::tree::{BoxId, BoxKind, BoxTree, Break};
+use super::tree::{BoxId, BoxKind, BoxNode, BoxTree, Break};
 use crate::style::{Direction, FlexDirection, FlexWrap, LengthOrAuto};
 
 /// Positions closer than this (in points) are equal.
@@ -231,12 +231,11 @@ impl BoxTree {
             }
         };
         // Content that made a box taller than its ratio but still sticks out
-        // has reached a limit: the maximum width of a column item, seen
-        // through the ratio.
+        // has reached the maximum width of the box, seen through the ratio.
         if ratio_height.is_some_and(|natural| height > natural)
-            && !is_root
-            && !split_cell
             && content_end > height + EPSILON
+            && !split_cell
+            && self.limits_content_through_ratio(node)
         {
             flow.break_before = node.breaks.before;
             flow.break_after = node.breaks.after;
@@ -252,6 +251,21 @@ impl BoxTree {
             flow.tail = (height - content_end).max(0.0);
         }
         flow
+    }
+
+    /// Whether the maximum width of `node`, seen through its aspect ratio,
+    /// limits the height that its content asks for: that of an item of a
+    /// column without a minimum height of its own (CSS Flexbox §4.5).
+    fn limits_content_through_ratio(&self, node: &BoxNode) -> bool {
+        let in_column = node.parent.is_some_and(|parent| {
+            let parent = &self.node(parent).style;
+            parent.display == Display::Flex
+                && matches!(
+                    parent.flex_direction,
+                    FlexDirection::Column | FlexDirection::ColumnReverse
+                )
+        });
+        in_column && !node.style.max_size.width.is_auto() && node.style.min_size.height.is_auto()
     }
 
     /// The visible children of `id` in normal flow, in layout order.

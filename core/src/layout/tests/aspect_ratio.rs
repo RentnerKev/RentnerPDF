@@ -883,6 +883,16 @@ fn a_box_with_its_ratio_stays_whole_and_a_taller_one_breaks() {
     let laid = page_of(100.0, &tall);
     assert_size(&laid, PATH, (200.0, 180.0));
     assert_eq!(laid.pages_of(laid.node(PATH)), [0, 1]);
+    // Nor does one that is lower than the text, which would be cut off.
+    for parent in ["", "flex flex-col"] {
+        let tall = view(
+            "aspect-[2] w-full max-w-[190pt] min-h-[180pt]",
+            &[text(20, "")],
+        );
+        let laid = page_of(100.0, &view(parent, &[tall]));
+        assert_size(&laid, CHILD, (190.0, 180.0));
+        assert_eq!(laid.pages_of(laid.node(CHILD)), [0, 1, 2, 3], "{parent}");
+    }
     // A maximum from the content keeps the ratio, and so the box together.
     let kept = view("aspect-square w-20 max-h-fit", &[text(12, "")]);
     let laid = page_of(90.0, &format!("{spacer},{kept}"));
