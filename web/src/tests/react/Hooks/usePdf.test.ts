@@ -14,6 +14,11 @@ import type {
     UsePdfState,
 } from '../../../react/Types/preview.types.ts'
 import { usePdf } from '../../../react/Hooks/usePdf.ts'
+import { eventually } from '../../engine/batch-documents.ts'
+import {
+    replaceWorker,
+    type StartedFakeWorker,
+} from '../../worker/fake-worker.ts'
 import { withReactRoot } from '../client-root.ts'
 
 const { Activity, StrictMode, act, createElement, useEffect, useLayoutEffect } =
@@ -38,6 +43,17 @@ const pdf: RenderResult = {
 const production = process.env.NODE_ENV === 'production'
 const clientTest = test.skipIf(production)
 const activityTest = test.skipIf(production || Activity === undefined)
+
+/** Waits until `condition` holds, and fails instead of waiting forever. */
+async function until(condition: () => boolean): Promise<void> {
+    if (!(await eventually(condition, 5000)))
+        throw new Error(`Still not true: ${String(condition)}`)
+}
+
+/** How many documents a started worker of the package got. */
+function rendersIn(worker: StartedFakeWorker | undefined): number {
+    return worker?.posted.filter(({ type }) => type === 'render').length ?? 0
+}
 
 clientTest(
     'usePdf clears completed and failed state, revokes URLs and ignores late work',
@@ -366,6 +382,60 @@ clientTest(
     },
 )
 
+clientTest(
+    'usePdf restarts between the engine of the page and a callback',
+    async () => {
+        const own: PdfRenderer = { renderDetailed: async () => pdf }
+        const fake = replaceWorker()
+        let actual: UsePdfState | undefined
+        function Probe({ isOwn }: { isOwn: boolean }) {
+            const { state } = usePdf(document({ title: 'Same' }), {
+                engine: isOwn ? () => own : undefined,
+                debounceMs: 0,
+            })
+            useEffect(() => {
+                actual = state
+            }, [state])
+            return null
+        }
+        /** Renders in the worker once it got that many documents. */
+        async function answer(renders: number): Promise<void> {
+            const [worker] = fake.started
+            await until(() => rendersIn(worker) === renders)
+            worker?.rendered(pdf.pdf)
+            await Bun.sleep(5)
+        }
+        try {
+            await withReactRoot(async (root) => {
+                async function show(
+                    isOwn: boolean,
+                    pageCount: number,
+                    work: () => Promise<void> = () => Bun.sleep(5),
+                ) {
+                    await act(() =>
+                        root.render(createElement(Probe, { isOwn })),
+                    )
+                    await act(work)
+                    expect(actual).toMatchObject({ status: 'done', pageCount })
+                }
+                await show(false, 1, async () => {
+                    await until(() => fake.started.length === 1)
+                    fake.started[0]?.ready()
+                    await answer(1)
+                })
+                await show(true, 2)
+                expect(rendersIn(fake.started[0])).toBe(1)
+                await show(false, 1, () => answer(2))
+            })
+        } finally {
+            // The module keeps the engine of the page until it breaks.
+            fake.started[0]?.fail('the test is over')
+            await Bun.sleep(0)
+            fake.restore()
+        }
+    },
+)
+
 function DatedDocument({ date }: { date: Date }) {
     return pdfElement(Document, { title: String(date.getTime()) })
 }
@@ -403,6 +473,66 @@ clientTest(
 function unusedEngine(): never {
     throw new Error('A missing document must never need an engine')
 }
+
+test('a server renders the fallback and starts no worker without an engine', () => {
+    const fake = replaceWorker()
+    try {
+        const markup = renderToStaticMarkup(
+            createElement(PdfPreview, {
+                document: document({ title: 'Invoice' }),
+                fallback: createElement('p', null, 'Rendering'),
+            }),
+        )
+        expect(markup).toBe('<p>Rendering</p>')
+        expect(fake.started).toEqual([])
+    } finally {
+        fake.restore()
+    }
+})
+
+clientTest(
+    'usePdf and PdfPreview share one worker of the package without an engine',
+    async () => {
+        const fake = replaceWorker()
+        let actual: UsePdfState | undefined
+        function Probe() {
+            const { state } = usePdf(document({ title: 'One' }))
+            useEffect(() => {
+                actual = state
+            }, [state])
+            return createElement(PdfPreview, {
+                document: document({ title: 'Two' }),
+                debounceMs: 0,
+            })
+        }
+        try {
+            await withReactRoot(async (root) => {
+                await act(() => root.render(createElement(Probe)))
+                expect(fake.started).toEqual([])
+                await act(async () => {
+                    await until(() => fake.started.length === 1)
+                    const [worker] = fake.started
+                    worker?.ready()
+                    // One render at a time runs in the worker.
+                    await until(() => rendersIn(worker) === 1)
+                    worker?.rendered(pdf.pdf)
+                    await until(() => rendersIn(worker) === 2)
+                    worker?.rendered(pdf.pdf)
+                    await Bun.sleep(5)
+                })
+                expect(actual).toMatchObject({ status: 'done', pageCount: 1 })
+                expect(fake.started).toHaveLength(1)
+            })
+        } finally {
+            const [worker] = fake.started
+            // The module keeps the engine of the page until it breaks.
+            worker?.fail('the test is over')
+            await Bun.sleep(0)
+            fake.restore()
+            expect(worker?.terminated).toBe(true)
+        }
+    },
+)
 
 test('PdfPreview shows the fallback for both missing document inputs', () => {
     for (const input of [null, undefined]) {

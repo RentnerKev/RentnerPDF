@@ -97,10 +97,10 @@ function isClient(
  * WebAssembly rendering in the browser. `@rentnerkev/pdf/node` and
  * `@rentnerkev/pdf/ai` always fail in client builds.
  *
- * The plugin also serves the files that the engine loads in a browser, the
- * WebAssembly modules and the default fonts of the installed version: in
+ * The plugin also serves the files for rendering in a browser, the worker,
+ * the WebAssembly modules and the default fonts of the installed version: in
  * `vite dev`, and as assets of a client build whose pages or workers load
- * them. `createWorkerEngine({ worker })` needs no `assetBaseUrl` then.
+ * them. `createWorkerEngine()` needs no `assetBaseUrl` then.
  *
  * In `vite dev`, an open page follows the changes of a PDF document, also of
  * one that only the server renders: `<PdfViewer>` loads its URL again, and

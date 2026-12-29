@@ -101,7 +101,8 @@ const [
     writer,
     invoice,
     facade,
-    worker,
+    viewerWorker,
+    renderWorker,
 ] = await Promise.all([
     compile('engine', ['--', '--cfg', 'rentnerpdf_wasm']),
     compile('viewer', [
@@ -156,6 +157,7 @@ const [
     ]),
     bundle('wasm/abi.ts'),
     bundle('viewer/worker.ts'),
+    bundle('worker/render-worker.ts'),
 ])
 
 const output = resolve(root, 'web/src/wasm/pkg')
@@ -173,7 +175,8 @@ const binaries = [
 ] as const
 await Promise.all([
     Bun.write(resolve(output, 'rentnerpdf_wasm.js'), facade),
-    Bun.write(resolve(output, 'rentnerpdf_viewer.js'), worker),
+    Bun.write(resolve(output, 'rentnerpdf_viewer.js'), viewerWorker),
+    Bun.write(resolve(output, 'rentnerpdf_worker.js'), renderWorker),
     ...binaries.map(async ([file, inputs]) => {
         const binary = resolve(output, file)
         await copyFile(inputs.binary, binary)

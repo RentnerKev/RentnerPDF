@@ -86,11 +86,14 @@ export const viewerWasmFiles = [
     securityBinary,
     writerBinary,
 ] as const
+/** The worker of `createWorkerEngine()` without `worker`. */
+export const renderWorkerFiles = ['rentnerpdf_worker.js'] as const
 /** The invoice module of `readXmlInvoice()` and `validateXmlInvoice()`, loaded on first use. */
 export const invoiceWasmFiles = [invoiceBinary] as const
 export const wasmFiles = [
     ...engineWasmFiles,
     ...viewerWasmFiles,
+    ...renderWorkerFiles,
     ...invoiceWasmFiles,
 ] as const
 

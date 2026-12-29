@@ -267,6 +267,27 @@ export async function previewed(
     )
 }
 
+// Without an engine, the page shares one in the worker of the package.
+export function usePreviews(
+    input: own.RenderInput | null,
+    engine: own.WorkerEngine,
+) {
+    void react.usePdf(input).state.url
+    void react.usePdf(undefined, { debounceMs: 0 })
+    void react.usePdf(input, { engine: undefined })
+    void react.usePdf(input, { engine })
+    void react.usePdf(input, { engine: Promise.resolve(engine) })
+    void react.usePdf(input, { engine: () => own.createWorkerEngine() })
+    // @ts-expect-error -- the options of an engine belong to the engine.
+    void react.usePdf(input, { fonts: [] })
+    return [
+        <react.PdfPreview document={input} />,
+        <react.PdfPreview document={input} engine={engine} title="PDF" />,
+        // @ts-expect-error -- an engine renders, a worker does not.
+        <react.PdfPreview document={input} engine={new Worker('/w.js')} />,
+    ]
+}
+
 export const previews = [
     <react.PdfPreview input={{ number: '1' }} render="/api/preview" />,
     <react.PdfPreview

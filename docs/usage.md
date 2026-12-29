@@ -2296,13 +2296,13 @@ export function fetchPreview(
 
 A server without a web standard `Request`, such as Express, reads this body itself, checks `input` and sends the bytes of `renderPreview(invoiceDocument(input), { request, signal })`, or with React components those of `renderToPreview()` from `@rentnerkev/pdf/react`.
 
-To render in the browser, use the worker engine of the [next section](#pdf-files-in-the-page):
+To render in the browser, use a [worker engine](#pdf-files-in-the-page):
 
 <!-- snippet: web/src/tests/docs/usage/preview/live-preview.tsx#worker -->
 
 ```tsx
 import { invoiceDocument } from './invoice-document.ts'
-import { pdfEngine } from './preview.tsx'
+import { pdfEngine } from './worker-engine.ts'
 
 export async function renderInWorker(
     draft: Draft,
@@ -2820,18 +2820,7 @@ For such a source, the browser loads only the WebAssembly module of the reader, 
 
 ### PDF files in the page
 
-In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `createWorkerEngine()` on the page and `serveRenderWorker()` in the worker connect the two.
-
-The worker module:
-
-<!-- snippet: web/src/tests/docs/usage/preview/pdf.worker.ts -->
-
-```ts
-// pdf.worker.ts runs in the Web Worker and renders with WebAssembly.
-import { serveRenderWorker } from '@rentnerkev/pdf'
-
-serveRenderWorker()
-```
+In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `<PdfPreview document>` and `usePdf()` start it with the first document, and all of them on a page share it. The worker comes with the package; the [files it loads](#browser-assets) come from the Vite plugin or from Next.js.
 
 Build the PDF document with the factories. The React preview uses the application's JSX configuration.
 
@@ -2875,20 +2864,8 @@ The preview in the React app:
 <!-- snippet: web/src/tests/docs/usage/preview/preview.tsx#preview -->
 
 ```tsx
-import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
 import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'
 import { invoiceDocument, type Draft } from './invoice-document.ts'
-
-// One worker engine per page, created on first use, so server rendering
-// never creates a worker.
-let engine: Promise<WorkerEngine> | undefined
-export function pdfEngine(): Promise<WorkerEngine> {
-    return (engine ??= createWorkerEngine({
-        worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
-            type: 'module',
-        }),
-    }))
-}
 
 // The browser's PDF viewer in an <iframe>; it renders again once the draft
 // has stayed unchanged for 200 ms and keeps the previous PDF meanwhile.
@@ -2896,7 +2873,6 @@ export function InvoicePreview({ draft }: { draft: Draft }) {
     return (
         <PdfPreview
             document={invoiceDocument(draft)}
-            engine={pdfEngine}
             title={`Invoice ${draft.number}`}
             className="h-full w-full"
             fallback={<p>Rendering …</p>}
@@ -2906,7 +2882,7 @@ export function InvoicePreview({ draft }: { draft: Draft }) {
 
 // The hook behind it: status, page count, warnings, errors and the URL.
 export function InvoiceDownload({ draft }: { draft: Draft }) {
-    const { state } = usePdf(invoiceDocument(draft), { engine: pdfEngine })
+    const { state } = usePdf(invoiceDocument(draft))
     if (state.status === 'failed') return <p>{String(state.error)}</p>
     if (state.url === undefined) return <p>Rendering …</p>
     return (
@@ -2917,17 +2893,62 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 }
 ```
 
-- `createWorkerEngine({ worker, …options })` takes the engine options of `createEngine()` except `backend` and `threads` (`fonts`, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. `worker` is a `Worker` that calls `serveRenderWorker()`, or a `MessagePort`.
+For your own fonts, theme or limits, create the engine yourself and pass it as `engine`: `usePdf(document, { engine: pdfEngine })` or `<PdfPreview document={…} engine={pdfEngine} />`. The variable keeps one engine for the page, because `usePdf()` calls the function for every render:
+
+<!-- snippet: web/src/tests/docs/usage/preview/worker-engine.ts#engine -->
+
+```ts
+import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
+
+// One engine per page, started by the first render.
+let engine: Promise<WorkerEngine> | undefined
+export function pdfEngine(): Promise<WorkerEngine> {
+    return (engine ??= createWorkerEngine({
+        theme: { '--color-brand': '#0f766e' },
+    }))
+}
+```
+
+- `createWorkerEngine(options)` takes the engine options of `createEngine()` except `backend` and `threads` (`fonts`, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. It starts the worker of the package, or takes [your own](#your-own-worker) as `worker`. It works in browsers only; on a server, use `render()` or `createEngine()`.
 - Components are evaluated on the page. The encoder transfers the buffers it creates to the worker, and the worker transfers the PDF buffer back. Caller-owned buffers are copied once the components are evaluated (fonts when `registerFont()` is called), so they stay usable on the page and later changes do not reach a render that waits for the worker. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `registerFont()` and `close()` work as on [`createEngine()`](#fonts-later-and-closing); `close()` also stops the worker.
-- `usePdf(document, { engine, debounceMs })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`, and while a render runs its [`progress`](#progress). The previous PDF stays visible while a newer one renders or fails. The hook revokes its object URL when the PDF is replaced and on unmount. Pass an object with `renderDetailed()`, a promise of one, or a factory as `engine`. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
-- `<PdfPreview>` with `document` and `engine` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF. The accessible name of the frame is "PDF preview" in every language: pass another one as `title`, such as `title={viewerGerman.previewTitle}`. What the frame shows comes from the browser, in the browser's language.
-- The worker engine needs neither cross-origin isolation (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers) nor `SharedArrayBuffer`; the browser check in CI runs without them. It needs module workers (`{ type: 'module' }`). A worker that fails to load, or whose module throws at the top, rejects `createWorkerEngine()` and every waiting render; a wrong `assetBaseUrl` rejects `createWorkerEngine()` with the engine's load error.
+- `usePdf(document, { engine, debounceMs })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`, and while a render runs its [`progress`](#progress). The previous PDF stays visible while a newer one renders or fails. The hook revokes its object URL when the PDF is replaced and on unmount. Without `engine`, the document renders with the engine that the page shares, which starts with the first render and never on a server. If it cannot start or its worker fails, the next render starts another one. As `engine`, pass an object with `renderDetailed()`, a promise of one, or a factory. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
+- `<PdfPreview>` with `document` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF. The accessible name of the frame is "PDF preview" in every language: pass another one as `title`, such as `title={viewerGerman.previewTitle}`. What the frame shows comes from the browser, in the browser's language.
+- The worker engine needs neither cross-origin isolation (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers) nor `SharedArrayBuffer`; the browser check in CI runs without them. It needs module workers (`{ type: 'module' }`). A Content Security Policy of the page has to allow the worker (`worker-src 'self'`); one that the server sends with the worker's script has to allow WebAssembly (`script-src 'wasm-unsafe-eval'`). A worker that fails to load, or whose module throws at the top, rejects `createWorkerEngine()` and every waiting render. If a file of the engine cannot load, the error names it.
+
+#### Your own worker
+
+An app that needs its own code in the worker, or a worker script from its own origin while the other files come from a CDN, writes the worker module itself:
+
+<!-- snippet: web/src/tests/docs/usage/preview/pdf.worker.ts -->
+
+```ts
+// pdf.worker.ts runs in the Web Worker and renders with WebAssembly.
+import { serveRenderWorker } from '@rentnerkev/pdf'
+
+serveRenderWorker()
+```
+
+Pass it to the engine in exactly this form, which bundlers recognize:
+
+<!-- snippet: web/src/tests/docs/usage/preview/worker-engine.ts#worker -->
+
+```ts
+export function engineInOwnWorker(): Promise<WorkerEngine> {
+    return createWorkerEngine({
+        worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
+            type: 'module',
+        }),
+    })
+}
+```
+
+`worker` also takes a `MessagePort` whose other end is served with `serveRenderWorker(port)`. The engine owns the worker: `close()` stops it.
 
 ### Browser assets
 
-The worker and `createEngine({ backend: 'wasm' })` in a browser need the WebAssembly engine (`rentnerpdf_wasm.js` and `rentnerpdf_wasm_bg.wasm`) and, unless `defaultFont: false`, the bundled fonts.
+The worker engine and `createEngine({ backend: 'wasm' })` in a browser need the WebAssembly engine (`rentnerpdf_wasm_bg.wasm`) and, unless `defaultFont: false`, the bundled fonts. The script of the package's worker is `rentnerpdf_worker.js`; your own worker and `createEngine()` load `rentnerpdf_wasm.js` instead.
 
-- **Vite**, also with TanStack Start: add the [plugin](recipes/tanstack-start.md#configuration) to `vite.config.ts`. `createWorkerEngine()` then needs only its `worker`.
+- **Vite**, also with TanStack Start: add the [plugin](recipes/tanstack-start.md#configuration) to `vite.config.ts`. Rendering in the browser needs nothing else.
 
     ```ts
     import { rentnerPdf } from '@rentnerkev/pdf/vite'
@@ -2939,7 +2960,7 @@ The worker and `createEngine({ backend: 'wasm' })` in a browser need the WebAsse
 - **Next.js** with Turbopack serves the files with the app, without a plugin ([recipe](recipes/nextjs.md#pages-from-the-browser)).
 - **Other bundlers:** [copy the files](#copy-the-engine-files).
 
-The Vite plugin serves the files of the installed version in `vite dev` and adds them to the client build, with any `base`. There is nothing to turn on: a build gets the files when the code of a page or a worker loads them after tree shaking, for example a worker that calls `serveRenderWorker()`. Pages that call `readXmlInvoice()`, `validateXmlInvoice()` or `createInvoice()` get only `rentnerpdf_invoice.wasm`. An app that renders only on the server ships no more files, and the browser downloads a file when it needs it. A worker imported with `?worker&inline` has no URL of its own that the files could be next to, so it still needs copies.
+The Vite plugin serves the files of the installed version in `vite dev` and adds them to the client build, with any `base`. There is nothing to turn on: a build gets the files when the code of a page or a worker can load them after tree shaking, for example with `usePdf()`, `<PdfPreview>` or `createWorkerEngine()`. Pages that call `readXmlInvoice()`, `validateXmlInvoice()` or `createInvoice()` get only `rentnerpdf_invoice.wasm`. An app that renders only on the server ships no more files, and the browser downloads a file only when it needs it: a live preview with pages from a route never loads the engine. A worker imported with `?worker&inline` has no URL of its own that the files could be next to, so it still needs copies.
 
 Server bundles keep `@rentnerkev/pdf` external to preserve its access to the optional addon, WebAssembly and fonts. Nitro does this through the [Vite plugin](recipes/tanstack-start.md#configuration) (`traceDeps`) and Next.js through `serverExternalPackages` ([recipe](recipes/nextjs.md)). An esbuild Node ESM bundle can use `--external:@rentnerkev/pdf` and load the installed packages at runtime.
 
@@ -2954,11 +2975,11 @@ Not in this release:
 Where the bundler does not serve the files:
 
 1. Copy `dist/wasm/pkg/` and `dist/fonts/` of the installed `@rentnerkev/pdf` into the app's static files and keep both folder names, for example to `public/rentnerpdf/wasm/pkg/` and `public/rentnerpdf/fonts/`. Copy them in a build step, so they always match the installed version.
-2. Pass the directory to the engine: `createWorkerEngine({ worker, assetBaseUrl: '/rentnerpdf/' })` or `createEngine({ backend: 'wasm', assetBaseUrl: '/rentnerpdf/' })`. A relative URL resolves against the page; the worker engine resolves it on the page and hands the absolute URL to the worker. A query on the URL, such as the token of a signed CDN URL, is added to every file the engine loads from there.
+2. Pass the directory to the engine: `createWorkerEngine({ assetBaseUrl: '/rentnerpdf/' })`, which `usePdf()` and `<PdfPreview>` then take as `engine`, or `createEngine({ backend: 'wasm', assetBaseUrl: '/rentnerpdf/' })`. A relative URL resolves against the page. The worker comes from there too, and browsers start workers only from the origin of the page: for a directory on another origin, such as a CDN, pass [your own worker](#your-own-worker). A query on the URL, such as the token of a signed CDN URL, is added to every file the engine loads from there.
 
 A Vite app that copied the files before the plugin served them can remove its copies and `assetBaseUrl`; otherwise its build holds the files twice. Keep both for workers imported with `?worker&inline`.
 
-`wasmModule` takes the `.wasm` file from elsewhere, for example from `@rentnerkev/pdf/wasm-binary` as an asset URL (`import wasmUrl from '@rentnerkev/pdf/wasm-binary?url'` in Vite), and `fonts` with `defaultFont: false` replaces the default fonts; the glue still loads from `wasm/pkg/` under `assetBaseUrl`. The worker engine resolves a relative `wasmModule` URL against the page, like `assetBaseUrl`. Without `assetBaseUrl`, the engine looks next to its bundled code: the glue in `./pkg/` and the fonts in `../fonts/`, relative to the chunk that holds the loader, as the [playground build](../scripts/playground/build.ts) lays them out. Only the first WebAssembly engine of a page or worker loads the engine, with its `assetBaseUrl` and `wasmModule`.
+`wasmModule` takes the `.wasm` file from elsewhere, for example from `@rentnerkev/pdf/wasm-binary` as an asset URL (`import wasmUrl from '@rentnerkev/pdf/wasm-binary?url'` in Vite), and `fonts` with `defaultFont: false` replaces the default fonts; the glue still loads from `wasm/pkg/` under `assetBaseUrl`. The worker engine resolves a relative `wasmModule` URL against the page, like `assetBaseUrl`. Without `assetBaseUrl`, the engine looks next to its bundled code: the glue and the package's worker in `./pkg/` and the fonts in `../fonts/`, relative to the chunk that holds the loader, as the [playground build](../scripts/playground/build.ts) lays them out. Only the first WebAssembly engine of a page or worker loads the engine, with its `assetBaseUrl` and `wasmModule`.
 
 ## Errors, warnings and diagnostics
 

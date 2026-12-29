@@ -1,6 +1,5 @@
-// `usePdf`: a live PDF preview for React apps in the browser. Pair it with
-// `createWorkerEngine()` from `@rentnerkev/pdf`, so documents render in a
-// Web Worker and typing never blocks the page.
+// `usePdf`: a live PDF preview for React apps in the browser. Documents
+// render in a Web Worker, so typing never blocks the page.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RenderInput } from '../../engine/Types/engine.types.ts'
 import {
@@ -24,14 +23,13 @@ import { useLatest } from './useLatest.ts'
  * render starts when the document changes in content (a new element with
  * the same props does not count) and has stayed unchanged for
  * `debounceMs`; a newer document cancels the render in progress. A missing
- * document clears the preview. Components are evaluated on the page. A
- * worker engine renders the IR in a worker.
+ * document clears the preview. Components are evaluated on the page, and a
+ * Web Worker renders them. All documents of the page share its engine; pass
+ * `engine` for your own fonts, theme or limits.
  *
  * ```tsx
- * const engine = () => (pdfEngine ??= createWorkerEngine({ worker: … }))
- *
  * function InvoicePreview({ invoice }: { invoice: InvoiceData }) {
- *     const { state } = usePdf(<Invoice invoice={invoice} />, { engine })
+ *     const { state } = usePdf(<Invoice invoice={invoice} />)
  *     return state.url && <iframe src={state.url} title="Invoice" />
  * }
  * ```
@@ -41,7 +39,7 @@ import { useLatest } from './useLatest.ts'
  */
 export function usePdf(
     document: RenderInput | null | undefined,
-    { engine, debounceMs }: UsePdfOptions,
+    { engine, debounceMs }: UsePdfOptions = {},
 ): UsePdfResult {
     const delay = debounceDelay(debounceMs)
     const [current, setCurrent] = useState(document)
@@ -56,13 +54,15 @@ export function usePdf(
     const ownedUrls = useRef(new Set<string>())
     const completedRequest = useRef<{
         document: RenderInput
-        engine: PdfRendererSource | undefined
+        engine: PdfRendererSource | true | undefined
         delay: number
     }>(undefined)
-    // A callback can change on each parent render. Read the committed one
-    // when the next PDF render starts, including after the debounce delay.
+    // A callback can change on each parent render, so all callbacks count as
+    // the same engine (`true`), and only another engine starts a new PDF
+    // render. Each one reads the committed engine when it starts, including
+    // after the debounce delay.
     const latestEngine = useLatest(engine)
-    const engineValue = typeof engine === 'function' ? undefined : engine
+    const engineValue = typeof engine === 'function' || engine
     // Adopting a changed document while rendering is React's pattern for
     // state derived from props; equal documents keep the old identity. The
     // status changes in the same render, so it never shows the previous
@@ -87,12 +87,7 @@ export function usePdf(
         if (current === null || current === undefined) return undefined
         return schedulePdfRender({
             document: current,
-            engine:
-                engineValue ??
-                (() => {
-                    const source = latestEngine.current
-                    return typeof source === 'function' ? source() : source
-                }),
+            engine: () => latestEngine.current,
             debounceMs: delay,
             onRendered: () => {
                 completedRequest.current = {

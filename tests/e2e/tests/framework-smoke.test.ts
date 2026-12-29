@@ -94,6 +94,7 @@ test('finds engine code, addons and development code in client files', () => {
                 text: "require('@rentnerkev/pdf-linux-x64-gnu')",
             },
             { path: 'assets/g.js', text: "on('rentnerpdf:document-change')" },
+            { path: 'assets/rentnerpdf_worker-a1.js', text: 'serve()' },
         ]),
     ).toEqual([
         'assets/a.js: NativeEngine',
@@ -102,6 +103,7 @@ test('finds engine code, addons and development code in client files', () => {
         'assets/e.js: rentnerpdf.linux-x64-gnu.node',
         'assets/f.js: @rentnerkev/pdf-linux-x64-gnu',
         'assets/g.js: rentnerpdf:document-change',
+        'assets/rentnerpdf_worker-a1.js: rentnerpdf_worker',
     ])
 })
 

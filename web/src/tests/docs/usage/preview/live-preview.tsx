@@ -46,7 +46,7 @@ export function fetchPreview(
 
 // #region worker
 import { invoiceDocument } from './invoice-document.ts'
-import { pdfEngine } from './preview.tsx'
+import { pdfEngine } from './worker-engine.ts'
 
 export async function renderInWorker(
     draft: Draft,
