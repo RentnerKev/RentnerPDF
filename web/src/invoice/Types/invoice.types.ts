@@ -116,17 +116,64 @@ export interface InvoiceLineInput {
     readonly unitCode: InvoiceUnitCode
     /** Net price per unit. */
     readonly unitPrice: InvoiceDecimalInput
+    /** What this line costs more, such as a surcharge for express delivery. */
+    readonly charges?: readonly InvoiceLineChargeInput[]
+    /** What this line costs less, such as a discount of 10 percent. */
+    readonly allowances?: readonly InvoiceLineAllowanceInput[]
     /** Defaults to the `tax` of the invoice. */
     readonly tax?: InvoiceTaxInput
 }
 
-/** @experimental */
+/**
+ * @experimental An allowance of one line, with either an `amount` or a
+ * `percentage`. All of them together cannot exceed the amount of the line.
+ */
+export interface InvoiceLineAllowanceInput {
+    /** Net amount. */
+    readonly amount?: InvoiceDecimalInput
+    /**
+     * Percentage of the quantity times the unit price, for example 10 or
+     * '2.5'. The amount is rounded to two decimal places, and several
+     * percentages do not build on each other.
+     */
+    readonly percentage?: InvoiceDecimalInput
+    /** Without a reason and a code, the code is '95' for a discount. */
+    readonly reason?: string
+    /** UNTDID 5189 code, for example '95' for a discount. */
+    readonly reasonCode?: string
+}
+
+/**
+ * @experimental A charge of one line, with either an `amount` or a
+ * `percentage`, and with a `reason` or a `reasonCode`.
+ */
+export interface InvoiceLineChargeInput extends InvoiceLineAllowanceInput {
+    /** For example 'Express delivery'. */
+    readonly reason?: string
+    /** UNTDID 7161 code, for example 'FC' for freight. */
+    readonly reasonCode?: string
+}
+
+/** @experimental An allowance of the whole invoice. */
 export interface InvoiceAllowanceInput {
-    /** Net document-level allowance. */
+    /** Net amount. */
     readonly amount: InvoiceDecimalInput
     /** Defaults to the `tax` of the invoice. */
     readonly tax?: InvoiceTaxInput
+    /** Without a reason and a code, the code is '95' for a discount. */
     readonly reason?: string
+    /** UNTDID 5189 code, for example '95' for a discount. */
+    readonly reasonCode?: string
+}
+
+/**
+ * @experimental A charge of the whole invoice, such as shipping, with a
+ * `reason` or a `reasonCode`.
+ */
+export interface InvoiceChargeInput extends InvoiceAllowanceInput {
+    /** For example 'Shipping'. */
+    readonly reason?: string
+    /** UNTDID 7161 code, for example 'FC' for freight. */
     readonly reasonCode?: string
 }
 
@@ -155,10 +202,19 @@ export interface InvoiceInput {
     readonly seller: InvoicePartyInput
     readonly buyer: Omit<InvoicePartyInput, 'taxRegistrationId'>
     readonly buyerReference?: string
-    /** VAT of every line and allowance without its own. */
+    /** VAT of every line, allowance and charge without its own. */
     readonly tax?: InvoiceTaxInput
     readonly lines: readonly InvoiceLineInput[]
+    /** What the whole invoice costs more, such as shipping. */
+    readonly charges?: readonly InvoiceChargeInput[]
+    /** What the whole invoice costs less. */
     readonly allowances?: readonly InvoiceAllowanceInput[]
+    /**
+     * What the buyer has already paid, including VAT, such as a down payment.
+     * It reduces the amount due, but not the VAT. Above the total, the amount
+     * due is negative.
+     */
+    readonly prepaidAmount?: InvoiceDecimalInput
     readonly payment?: InvoicePaymentInput
     readonly paymentTerms?: string
     readonly notes?: readonly string[]
@@ -170,13 +226,41 @@ export interface InvoiceLine extends InvoiceLineInput {
     readonly quantity: string
     /** Net price per unit as a decimal string. */
     readonly unitPrice: string
+    readonly charges: readonly InvoiceLineCharge[]
+    readonly allowances: readonly InvoiceLineAllowance[]
+    /** Quantity times unit price, plus the charges and minus the allowances. */
     readonly netAmount: string
     readonly tax: InvoiceTax
 }
 
 /** @experimental */
+export interface InvoiceLineAllowance extends InvoiceLineAllowanceInput {
+    /** Net amount as a decimal string. */
+    readonly amount: string
+    readonly percentage?: string
+    /** With a `percentage`: the quantity times the unit price of the line. */
+    readonly baseAmount?: string
+}
+
+/** @experimental */
+export interface InvoiceLineCharge extends InvoiceLineChargeInput {
+    /** Net amount as a decimal string. */
+    readonly amount: string
+    readonly percentage?: string
+    /** With a `percentage`: the quantity times the unit price of the line. */
+    readonly baseAmount?: string
+}
+
+/** @experimental */
 export interface InvoiceAllowance extends InvoiceAllowanceInput {
-    /** Net document-level allowance as a decimal string. */
+    /** Net amount as a decimal string. */
+    readonly amount: string
+    readonly tax: InvoiceTax
+}
+
+/** @experimental */
+export interface InvoiceCharge extends InvoiceChargeInput {
+    /** Net amount as a decimal string. */
     readonly amount: string
     readonly tax: InvoiceTax
 }
@@ -191,10 +275,15 @@ export interface InvoiceTaxSubtotal {
 /** @experimental */
 export interface InvoiceTotals {
     readonly lineNetAmount: string
+    /** Allowances of the whole invoice, without those of single lines. */
     readonly allowanceTotal: string
+    /** Charges of the whole invoice, without those of single lines. */
+    readonly chargeTotal: string
     readonly taxExclusive: string
     readonly taxTotal: string
     readonly taxInclusive: string
+    readonly prepaidAmount: string
+    /** The total including VAT minus the prepaid amount; can be negative. */
     readonly payableAmount: string
 }
 
@@ -210,7 +299,9 @@ export interface Invoice extends InvoiceInput {
     readonly type: InvoiceType
     readonly tax?: InvoiceTax
     readonly lines: readonly InvoiceLine[]
+    readonly charges: readonly InvoiceCharge[]
     readonly allowances: readonly InvoiceAllowance[]
+    readonly prepaidAmount?: string
     readonly payment?: InvoicePaymentInput & { readonly meansCode: '30' | '58' }
     readonly notes: readonly string[]
     readonly taxBreakdown: readonly InvoiceTaxSubtotal[]

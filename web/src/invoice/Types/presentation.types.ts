@@ -30,9 +30,9 @@ export interface InvoiceTableProps extends InvoiceComponentProps {
 export interface InvoiceTotalsProps extends InvoiceTableProps {
     /**
      * Shows every total. By default, a total that only repeats the row before
-     * it is left out: the total excluding VAT without allowances, the total
-     * VAT with one VAT rate and the total including VAT without a prepaid
-     * amount. The amount due is always there.
+     * it is left out: the total excluding VAT without charges and
+     * allowances, the total VAT with one VAT rate and the total including
+     * VAT without a prepaid amount. The amount due is always there.
      */
     readonly allRows?: boolean
 }

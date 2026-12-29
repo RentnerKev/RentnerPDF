@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
     type Invoice,
+    type InvoiceLineAllowance,
     type InvoicePartyInput,
     invoiceToXml,
     type InvoiceXmlFormat,
@@ -170,6 +171,19 @@ function tax({ category, rate, exemptionReason }: Invoice['lines'][0]['tax']) {
         category,
         rate,
         exemptionReason,
+    }
+}
+
+/** An allowance or charge as the XML has it. */
+function entry(input: InvoiceLineAllowance, chargeIndicator: string) {
+    const { amount, percentage, baseAmount, reason, reasonCode } = input
+    return {
+        chargeIndicator,
+        amount,
+        percentage,
+        baseAmount,
+        reason,
+        reasonCode,
     }
 }
 
@@ -346,12 +360,13 @@ describe('the invoice data of the XML', () => {
                             ],
                         },
                         allowances: invoice.allowances.map((allowance) => ({
-                            chargeIndicator: 'false',
-                            amount: allowance.amount,
-                            reason: allowance.reason,
+                            ...entry(allowance, 'false'),
                             tax: tax(allowance.tax),
                         })),
-                        charges: [],
+                        charges: invoice.charges.map((charge) => ({
+                            ...entry(charge, 'true'),
+                            tax: tax(charge.tax),
+                        })),
                         taxBreakdown: invoice.taxBreakdown.map((subtotal) => ({
                             tax: tax(subtotal.tax),
                             taxableAmount: subtotal.taxableAmount,
@@ -359,17 +374,28 @@ describe('the invoice data of the XML', () => {
                         })),
                         totals: {
                             ...invoice.totals,
-                            // The XML leaves out an allowance total without allowances.
+                            // The XML leaves out the totals that say nothing.
                             allowanceTotal:
                                 invoice.allowances.length === 0
                                     ? undefined
                                     : invoice.totals.allowanceTotal,
+                            chargeTotal:
+                                invoice.charges.length === 0
+                                    ? undefined
+                                    : invoice.totals.chargeTotal,
+                            prepaidAmount: invoice.prepaidAmount,
                         },
                         lines: invoice.lines.map((line) => ({
                             id: line.id,
                             quantity: line.quantity,
                             netAmount: line.netAmount,
                             price: { netPrice: line.unitPrice },
+                            allowances: line.allowances.map((allowance) =>
+                                entry(allowance, 'false'),
+                            ),
+                            charges: line.charges.map((charge) =>
+                                entry(charge, 'true'),
+                            ),
                             // Exemption reasons are only in the VAT breakdown.
                             tax: {
                                 category: line.tax.category,

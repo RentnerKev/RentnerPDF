@@ -108,21 +108,52 @@ describe('validateInvoice', () => {
         ).toEqual(['BR-AE-10 taxBreakdown[0].tax.exemptionReasonCode'])
     })
 
-    test('an allowance needs a reason and a fitting rate', () => {
+    test('an allowance needs a fitting rate, but no reason', () => {
         const allowance = { amount: '0', tax: { ...standard, rate: '0' } }
         expect(
             issues({
-                lines: [line, { ...line, tax: allowance.tax }],
-                allowances: [
-                    allowance,
-                    { amount: '5', tax: standard, reasonCode: '95' },
+                lines: [
+                    line,
+                    {
+                        ...line,
+                        tax: allowance.tax,
+                        allowances: [{ amount: '1' }],
+                    },
                 ],
+                allowances: [allowance, { amount: '5', tax: standard }],
             }),
         ).toEqual([
             'BR-S-05 lines[1].tax.rate',
-            'BR-33 allowances[0].reason',
             'BR-S-06 allowances[0].tax.rate',
         ])
+    })
+
+    test('a charge needs a reason and a fitting rate', () => {
+        const amount = '1'
+        const named = [
+            { amount, reason: 'Shipping' },
+            { amount, reasonCode: 'FC' },
+        ]
+        expect(
+            issues({
+                tax: standard,
+                lines: [{ ...line, charges: [...named, { amount }] }],
+                charges: [
+                    { amount, tax: { ...standard, rate: '0' } },
+                    ...named,
+                ],
+            }),
+        ).toEqual([
+            'BR-44 lines[0].charges[2].reason',
+            'BR-38 charges[0].reason',
+            'BR-S-07 charges[0].tax.rate',
+        ])
+        expect(
+            issues({
+                seller: { ...party, id: 'S-1' },
+                charges: [{ amount, tax: standard, reason: 'Shipping' }],
+            }),
+        ).toEqual(['BR-S-02 seller.vatId', 'BR-S-04 seller.vatId'])
     })
 
     test('an unknown profile is an input error', () => {

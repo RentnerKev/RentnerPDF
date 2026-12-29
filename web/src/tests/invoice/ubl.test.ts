@@ -283,6 +283,58 @@ describe('XRechnung in UBL', () => {
         ])
     })
 
+    test('writes the allowances and charges of a line in schema order', () => {
+        const root = ubl(sample('allowances-and-charges'))
+        const [line] = find(root, 'cac:InvoiceLine')
+        expect(line?.children.map(({ name }) => name)).toEqual([
+            'cbc:ID',
+            'cbc:InvoicedQuantity',
+            'cbc:LineExtensionAmount',
+            'cac:AllowanceCharge',
+            'cac:AllowanceCharge',
+            'cac:AllowanceCharge',
+            'cac:Item',
+            'cac:Price',
+        ])
+        const entries = find(line!, 'cac:AllowanceCharge').map(({ children }) =>
+            Object.fromEntries(children.map(({ name, text }) => [name, text])),
+        )
+        expect(entries).toEqual([
+            {
+                'cbc:ChargeIndicator': 'false',
+                'cbc:AllowanceChargeReason': 'Loyalty discount',
+                'cbc:MultiplierFactorNumeric': '12.5',
+                'cbc:Amount': '12.89',
+                'cbc:BaseAmount': '103.13',
+            },
+            {
+                'cbc:ChargeIndicator': 'false',
+                'cbc:AllowanceChargeReasonCode': '95',
+                'cbc:Amount': '3.00',
+            },
+            {
+                'cbc:ChargeIndicator': 'true',
+                'cbc:AllowanceChargeReason': 'Weekend work',
+                'cbc:MultiplierFactorNumeric': '25',
+                'cbc:Amount': '25.78',
+                'cbc:BaseAmount': '103.13',
+            },
+        ])
+    })
+
+    test('writes the prepaid amount between the totals', () => {
+        const total = 'cac:LegalMonetaryTotal'
+        const [totals] = find(ubl(sample('down-payment')), total)
+        expect(totals?.children.map(({ name }) => name)).toEqual([
+            'cbc:LineExtensionAmount',
+            'cbc:TaxExclusiveAmount',
+            'cbc:TaxInclusiveAmount',
+            'cbc:ChargeTotalAmount',
+            'cbc:PrepaidAmount',
+            'cbc:PayableAmount',
+        ])
+    })
+
     test('rejects an unknown format', () => {
         expect(() =>
             invoiceToXml(sample('credit-note'), {

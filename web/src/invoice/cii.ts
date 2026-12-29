@@ -1,5 +1,10 @@
 import { invoiceProfileCache } from './profile-cache.ts'
-import type { Invoice, InvoiceProfile } from './Types/invoice.types.ts'
+import type {
+    Invoice,
+    InvoiceLineAllowance,
+    InvoiceProfile,
+    InvoiceTax,
+} from './Types/invoice.types.ts'
 import { assertValidInvoice } from './validation.ts'
 import {
     billingProcess,
@@ -66,6 +71,41 @@ function ciiParty(name: string, party: Invoice['seller']): string {
     ])
 }
 
+/** An allowance or charge; only those of the whole invoice have a VAT. */
+function ciiAllowance(
+    entry: InvoiceLineAllowance & { readonly tax?: InvoiceTax },
+    isCharge: boolean,
+): string {
+    const { tax } = entry
+    return xmlGroup('ram:SpecifiedTradeAllowanceCharge', [
+        xmlGroup('ram:ChargeIndicator', [
+            xmlText('udt:Indicator', String(isCharge)),
+        ]),
+        xmlText('ram:CalculationPercent', entry.percentage),
+        xmlText('ram:BasisAmount', entry.baseAmount),
+        xmlText('ram:ActualAmount', entry.amount),
+        xmlText('ram:ReasonCode', entry.reasonCode),
+        xmlText('ram:Reason', entry.reason),
+        tax === undefined
+            ? ''
+            : xmlGroup('ram:CategoryTradeTax', [
+                  xmlText('ram:TypeCode', 'VAT'),
+                  xmlText('ram:CategoryCode', tax.category),
+                  xmlText('ram:RateApplicablePercent', tax.rate),
+              ]),
+    ])
+}
+
+function ciiAllowances({
+    allowances,
+    charges,
+}: Pick<Invoice['lines'][number] | Invoice, 'allowances' | 'charges'>) {
+    return [
+        ...allowances.map((entry) => ciiAllowance(entry, false)),
+        ...charges.map((entry) => ciiAllowance(entry, true)),
+    ]
+}
+
 function ciiLine(line: Invoice['lines'][number]): string {
     return xmlGroup('ram:IncludedSupplyChainTradeLineItem', [
         xmlGroup('ram:AssociatedDocumentLineDocument', [
@@ -88,23 +128,10 @@ function ciiLine(line: Invoice['lines'][number]): string {
                 xmlText('ram:CategoryCode', line.tax.category),
                 xmlText('ram:RateApplicablePercent', line.tax.rate),
             ]),
+            ...ciiAllowances(line),
             xmlGroup('ram:SpecifiedTradeSettlementLineMonetarySummation', [
                 xmlText('ram:LineTotalAmount', line.netAmount),
             ]),
-        ]),
-    ])
-}
-
-function ciiAllowance(allowance: Invoice['allowances'][number]): string {
-    return xmlGroup('ram:SpecifiedTradeAllowanceCharge', [
-        xmlGroup('ram:ChargeIndicator', [xmlText('udt:Indicator', 'false')]),
-        xmlText('ram:ActualAmount', allowance.amount),
-        xmlText('ram:ReasonCode', allowance.reasonCode),
-        xmlText('ram:Reason', allowance.reason),
-        xmlGroup('ram:CategoryTradeTax', [
-            xmlText('ram:TypeCode', 'VAT'),
-            xmlText('ram:CategoryCode', allowance.tax.category),
-            xmlText('ram:RateApplicablePercent', allowance.tax.rate),
         ]),
     ])
 }
@@ -144,7 +171,7 @@ function ciiSettlement(invoice: Invoice): string {
         xmlText('ram:InvoiceCurrencyCode', currency),
         payment === undefined ? '' : ciiPayment(payment),
         ...invoice.taxBreakdown.map(ciiTaxSubtotal),
-        ...invoice.allowances.map(ciiAllowance),
+        ...ciiAllowances(invoice),
         dueDate === undefined && paymentTerms === undefined
             ? ''
             : xmlGroup('ram:SpecifiedTradePaymentTerms', [
@@ -155,6 +182,9 @@ function ciiSettlement(invoice: Invoice): string {
               ]),
         xmlGroup('ram:SpecifiedTradeSettlementHeaderMonetarySummation', [
             xmlText('ram:LineTotalAmount', totals.lineNetAmount),
+            invoice.charges.length === 0
+                ? ''
+                : xmlText('ram:ChargeTotalAmount', totals.chargeTotal),
             invoice.allowances.length === 0
                 ? ''
                 : xmlText('ram:AllowanceTotalAmount', totals.allowanceTotal),
@@ -163,6 +193,7 @@ function ciiSettlement(invoice: Invoice): string {
                 currencyID: currency,
             }),
             xmlText('ram:GrandTotalAmount', totals.taxInclusive),
+            xmlText('ram:TotalPrepaidAmount', invoice.prepaidAmount),
             xmlText('ram:DuePayableAmount', totals.payableAmount),
         ]),
     ])

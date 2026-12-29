@@ -112,8 +112,8 @@ const result = await engine.renderDetailed(document)
 await writeFile('RE-2026-0042.pdf', result.pdf)
 ```
 
-- `tax` is the VAT of every line and allowance that has none of its own. A line with another rate sets `tax` itself, such as `tax: { category: 'S', rate: 7 }`.
-- Quantities, prices, rates and allowances are numbers or decimal strings, as [Amounts and validation](#amounts-and-validation) describes.
+- `tax` is the VAT of every line, allowance and charge that has none of its own. A line with another rate sets `tax` itself, such as `tax: { category: 'S', rate: 7 }`.
+- Quantities, prices, rates and amounts are numbers or decimal strings, as [Amounts and validation](#amounts-and-validation) describes.
 - `unitCode` is a [unit code](#unit-codes), such as `C62` for one or `HUR` for an hour.
 - A wrong value fails with a message that says what is expected, together with [every other mistake](#mistakes-in-an-invoice).
 
@@ -129,12 +129,61 @@ The editor completes the common codes of UN/ECE Recommendations 20 and 21, and e
 | Length, area, space | `MMT` millimetre, `CMT` centimetre, `MTR` metre, `KMT` kilometre, `MTK` square metre, `MTQ` cubic metre, `MLT` millilitre, `LTR` litre |
 | Share               | `P1` percent                                                                                                                           |
 
+## Discounts, charges and a down payment
+
+A line can have `allowances`, such as a discount, and `charges`, such as a surcharge. The invoice has both too, for example for shipping. `prepaidAmount` is what the buyer has already paid:
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-down-payment.ts#down-payment -->
+
+```ts
+import { createInvoice, type InvoiceInput } from '@rentnerkev/pdf'
+
+/** The invoice for an order whose down payment has arrived. */
+export function finalInvoice(order: Omit<InvoiceInput, 'lines'>) {
+    return createInvoice({
+        ...order,
+        lines: [
+            {
+                name: 'Einrichtung Firewall',
+                quantity: 3,
+                unitCode: 'HUR',
+                unitPrice: 85,
+                allowances: [{ percentage: 10, reason: 'Treuerabatt' }],
+            },
+        ],
+        charges: [{ amount: 6.9, reason: 'Versand' }],
+        prepaidAmount: 50,
+    })
+}
+```
+
+With the `tax` of 19 percent from above, `<InvoiceLines>` shows "Treuerabatt 10 %: -25,50 €" below the name of the line and 229,50 € as its net amount. `<InvoiceTotals>` shows:
+
+| Row              | Amount   |
+| ---------------- | -------- |
+| Positionssumme   | 229,50 € |
+| Versand          | 6,90 €   |
+| Summe ohne USt.  | 236,40 € |
+| USt. 19 %        | 44,92 €  |
+| Summe inkl. USt. | 281,32 € |
+| Vorauszahlung    | 50,00 €  |
+| Zahlbetrag       | 231,32 € |
+
+- An entry of a line has either an `amount` or a `percentage` of the quantity times the unit price. That amount is rounded to two decimals before the percentage is taken, and the result is rounded as well. Several percentages do not build on each other. The XML contains the percentage, its base and the amount.
+- An entry of the invoice has an `amount` and can have a `tax` of its own. With several VAT rates, add one entry for each rate.
+- A charge needs a `reason` or a `reasonCode` of the list UNTDID 7161. An allowance without a reason gets the code `95`, which means a discount.
+- The allowances of a line cannot exceed its amount with its charges, and those of the invoice cannot exceed the amount in their VAT rate.
+- `prepaidAmount` includes VAT. It changes the amount due, but not the VAT of the invoice. Above the total, the amount due is negative, as EN 16931 allows.
+- `createInvoice()` does not split the down payment into net amount and VAT. If you have already sent an invoice with VAT for it, the final invoice may have to deduct both, in Germany by § 14 (5) UStG. Have a tax adviser check how your invoices show this.
+
 ## What the components show
 
 The components write their labels in German for a German `lang` of the document and in English for any other. Numbers, dates and the names of countries follow the language itself.
 
 - `<InvoiceLines>` names the unit of a quantity in the singular or plural: "1 Einheit" and "3 Stunden" above, "1 unit" and "3 hours" in English. It knows the common units, the same as the [viewer](../usage.md#invoice-data); any other code stays as it is, such as "3 XBX". The XML keeps the code.
-- `<InvoiceTotals>` leaves out a total that only repeats the row before it: the total excluding VAT without allowances, the total VAT with one VAT rate, and the total including VAT while it is the amount due. The invoice above has three rows: "Positionssumme", "USt. 19 %" and "Zahlbetrag". `<InvoiceTotals allRows />` shows every total.
+- `<InvoiceLines>` lists the charges and allowances of a line below its name, and an allowance has a minus sign.
+- `<InvoiceTotals>` names what a charge is for. Several charges share one row with their sum. The prepaid amount has a row of its own.
+- `<InvoiceTotals>` leaves out a total that only repeats the row before it: the total excluding VAT without charges and allowances, the total VAT with one VAT rate, and the total including VAT while it is the amount due. The invoice above has three rows: "Positionssumme", "USt. 19 %" and "Zahlbetrag". `<InvoiceTotals allRows />` shows every total.
 - `<InvoiceParty>` ends the address with the name of the country, such as "Österreich", only if the seller and the buyer are in different countries. `heading={false}` leaves out its first line, "Verkäufer" or "Käufer", for example in an address field.
 - `<InvoicePaymentTerms>` shows the IBAN in groups of four characters.
 - The cells of both tables have the class `px-1`, which keeps the columns apart. `cellClassName` replaces it, for example with `cellClassName="border-b border-gray-200 px-2 py-1"`.
@@ -151,7 +200,7 @@ The PDF viewer shows the data of such an invoice beside its pages, compares the 
 
 ## Amounts and validation
 
-- Quantities, unit prices, VAT rates and allowances are non-negative numbers or decimal strings. A number counts with its shortest decimal form, so `85.1` is exactly 85.1, and the amounts are calculated from these decimals without rounding errors. A number with more than 15 significant digits fails, because it is usually the result of a calculation with rounding errors, such as `0.1 + 0.2`: round it, or pass a decimal string. Use positive quantities and represent credits with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values and deduct document-level allowances before VAT.
+- Quantities, unit prices, VAT rates, percentages and amounts are non-negative numbers or decimal strings. A number counts with its shortest decimal form, so `85.1` is exactly 85.1, and the amounts are calculated from these decimals without rounding errors. A number with more than 15 significant digits fails, because it is usually the result of a calculation with rounding errors, such as `0.1 + 0.2`: round it, or pass a decimal string. Use positive quantities and represent credits with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values, and the charges and allowances of the invoice count before VAT.
 - Use `S` for standard-rated VAT, `Z` for zero-rated VAT, `E` for exempt VAT and `AE` for reverse charge. Provide an exemption reason or reason code for `E`. Reverse-charge invoices need the seller's tax identifier and a buyer VAT or legal registration identifier.
 - `validateInvoice(invoice, { profile })` returns the violations of a basic set of rules on an `Invoice` object, each with the path of the input, such as `seller.vatId`, and a message. It runs synchronously in every runtime and loads nothing, so a form can show the issues while someone types. It keeps this set on purpose: the full rules check XML, name business terms and positions in the XML instead of input paths, and differ between CII and UBL.
 - `invoiceToXml()` and `eInvoice` on `Document` check the basic set first and then the XML they write with the full rules of `validateXmlInvoice()`: the schema structure, the syntax binding, EN 16931 with its code lists and, for XRechnung, the rules of XRechnung 3.0.2. Every sample invoice of the `Standards` workflow passes them. A broken rule throws or rejects with `INVOICE_INVALID`. `details.rule` names the first broken rule and `details.validation` the check that found it: `'basic'` with [every broken rule and its input](#mistakes-in-an-invoice), or `'full'` with every finding of the XML in `details.findings`, a JSON array of `XmlInvoiceFinding` objects (rule, severity, business terms, message, line, column and path). Warnings do not fail an output.
@@ -171,7 +220,7 @@ Unknown field, which createInvoice() would leave out (at cashDiscount)
 
 - `path` and `details.rule` are those of the first mistake. `details.issues` lists all of them as the JSON of an `InvoiceIssue[]` with `rule`, `path` and `message`, for example to mark the fields of a form: `JSON.parse(error.details.issues)`. The rule is `INVOICE_INPUT` for a value that `createInvoice()` cannot use.
 - An unknown field is a mistake in every object of the input, because the invoice would lack its value. TypeScript does not see it in data of a database or in a spread object. Take out what belongs to your application first, for example with `const { createdAt, ...buyer } = customer`. A field with the value `undefined` does not count.
-- A finished invoice can be the input of another one, such as `createInvoice({ ...invoice, number, type: 'credit-note' })`. The amounts in its `totals`, its `taxBreakdown` and the `netAmount` of its lines are calculated again.
+- A finished invoice can be the input of another one, such as `createInvoice({ ...invoice, number, type: 'credit-note' })`. The amounts in its `totals`, its `taxBreakdown`, the `netAmount` of its lines and the amounts of percentages are calculated again.
 - An IBAN needs the length of its country and matching check digits, which the rules of EN 16931 do not check. White space in it is allowed.
 - A `unitCode` has to be on the list of EN 16931.
 

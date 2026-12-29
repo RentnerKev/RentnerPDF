@@ -708,5 +708,6 @@ test('loads the PDF view of an XML source with its first PDF', async () => {
     // 1.3.2: the invoice components and the labels of renderXmlInvoice().
     // 1.4.0: what they share with `{ document }` is no longer part of the
     // viewer (#529): 33,428 bytes.
-    expect(total(view)).toBeLessThanOrEqual(33 * 1024)
+    // 1.5.0: the rows of charges, allowances and prepaid amounts: 34,113 bytes.
+    expect(total(view)).toBeLessThanOrEqual(33.5 * 1024)
 })

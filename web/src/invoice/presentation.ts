@@ -7,7 +7,10 @@ import {
     invoiceRateFormat,
 } from './format.ts'
 import { invoiceLabels } from './labels.ts'
-import type { InvoiceAddress } from './Types/invoice.types.ts'
+import type {
+    InvoiceAddress,
+    InvoiceLineAllowance,
+} from './Types/invoice.types.ts'
 import type {
     InvoiceAmountProps,
     InvoiceTableProps,
@@ -147,9 +150,26 @@ function invoiceLineRows({
     const labels = invoiceLabels(locale)
     const { decimal, money } = invoiceNumberFormats(locale, invoice.currency)
     const percent = invoiceRateFormat(locale, decimal)
+    /** For example "Loyalty discount 10%: -€25.50". */
+    function allowanceLine(
+        { amount, percentage, reason }: InvoiceLineAllowance,
+        title: string,
+        sign: '-' | '',
+    ): string {
+        const rate = percentage === undefined ? '' : ` ${percent(percentage)}`
+        return `${reason ?? title}${rate}: ${money(sign + amount)}`
+    }
     return invoice.lines.map((line) => ({
         id: line.id,
-        name: line.name,
+        name: [
+            line.name,
+            ...line.charges.map((charge) =>
+                allowanceLine(charge, labels.charge, ''),
+            ),
+            ...line.allowances.map((allowance) =>
+                allowanceLine(allowance, labels.allowance, '-'),
+            ),
+        ].join('\n'),
         quantity: `${decimal(line.quantity)} ${
             unitName(
                 labels.language,
@@ -167,14 +187,25 @@ function invoiceLineRows({
     }))
 }
 
+/** Puts the numbers of a row beside its first line if entries follow below it. */
+function tableCells(cellClassName: string, hasEntries: boolean): string {
+    return hasEntries ? `align-top ${cellClassName}` : cellClassName
+}
+
 export function lineTable(
     presentation: InvoicePresentation,
     { className, cellClassName = defaultCellClassName }: InvoiceTableProps,
 ): DataTableAttributes<InvoiceLineRow, never> {
     const labels = invoiceLabels(presentation.locale)
+    const hasEntries =
+        'invoice' in presentation &&
+        presentation.invoice.lines.some(
+            ({ allowances, charges }) =>
+                allowances.length > 0 || charges.length > 0,
+        )
     return {
         className,
-        cellClassName,
+        cellClassName: tableCells(cellClassName, hasEntries),
         headerClassName: 'font-bold',
         data:
             'rows' in presentation
@@ -199,9 +230,11 @@ export function totalsTable(
         allRows = false,
     }: InvoiceTotalsProps,
 ): DataTableAttributes<InvoiceTotalRow, never> {
+    const hasEntries =
+        'invoice' in presentation && presentation.invoice.charges.length > 1
     return {
         className,
-        cellClassName,
+        cellClassName: tableCells(cellClassName, hasEntries),
         data:
             'rows' in presentation
                 ? presentation.rows.totals
@@ -226,18 +259,29 @@ function invoiceTotalRows(
     const labels = invoiceLabels(locale)
     const { decimal, money } = invoiceNumberFormats(locale, invoice.currency)
     const percent = invoiceRateFormat(locale, decimal)
-    const { allowances, taxBreakdown, totals } = invoice
+    const { allowances, charges, taxBreakdown, totals } = invoice
     function amountRow(title: string, value: string): InvoiceTotalRow {
         return {
             label: title,
             amount: money(value),
         }
     }
+    /** What the charges are for, with their amounts if there are several. */
+    function chargesTitle(): string {
+        const reasons = charges.map(({ reason }) => reason ?? labels.charge)
+        if (reasons.length === 1) return reasons.join('')
+        const amounts = charges.map(
+            ({ amount }, index) => `${reasons[index]}: ${money(amount)}`,
+        )
+        return [labels.chargeTotal, ...amounts].join('\n')
+    }
     const data = [amountRow(labels.lineNetAmount, totals.lineNetAmount)]
+    if (charges.length > 0)
+        data.push(amountRow(chargesTitle(), totals.chargeTotal))
     if (allowances.length > 0) {
         data.push(amountRow(labels.allowanceTotal, totals.allowanceTotal))
     }
-    if (allRows || allowances.length > 0) {
+    if (allRows || charges.length > 0 || allowances.length > 0) {
         data.push(amountRow(labels.taxExclusive, totals.taxExclusive))
     }
     for (const subtotal of taxBreakdown) {
@@ -253,6 +297,9 @@ function invoiceTotalRows(
     }
     if (allRows || totals.taxInclusive !== totals.payableAmount) {
         data.push(amountRow(labels.taxInclusive, totals.taxInclusive))
+    }
+    if (totals.prepaidAmount !== '0.00') {
+        data.push(amountRow(labels.prepaidAmount, totals.prepaidAmount))
     }
     data.push(amountRow(labels.payableAmount, totals.payableAmount))
     return data

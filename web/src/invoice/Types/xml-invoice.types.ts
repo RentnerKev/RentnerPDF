@@ -275,10 +275,8 @@ export interface XmlInvoiceTotals extends XmlInvoiceFields<
     InvoiceTotals,
     XmlInvoiceAmount
 > {
-    readonly chargeTotal: XmlInvoiceAmount | undefined
     /** Invoice total VAT amount in the VAT accounting currency (BT-111). */
     readonly taxTotalInTaxCurrency: XmlInvoiceAmount | undefined
-    readonly prepaidAmount: XmlInvoiceAmount | undefined
     readonly roundingAmount: XmlInvoiceAmount | undefined
 }
 

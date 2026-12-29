@@ -81,6 +81,16 @@ export function readDecimal(
     }
 }
 
+/** An amount in hundredths, or undefined after reporting what is wrong. */
+export function readCents(
+    value: unknown,
+    path: string,
+    report: ReportMistake,
+): bigint | undefined {
+    const amount = readDecimal(value, path, report, 2)
+    return amount && (amount.units * 100n) / amount.divisor
+}
+
 /** Half-up rounding of an exact non-negative decimal quotient. */
 export function roundDecimal(numerator: bigint, denominator: bigint): bigint {
     return (numerator * 2n + denominator) / (denominator * 2n)
@@ -88,5 +98,7 @@ export function roundDecimal(numerator: bigint, denominator: bigint): bigint {
 
 /** A computed amount in units of one hundredth of the invoice currency. */
 export function decimalAmount(cents: bigint): string {
+    // Only the amount due is negative, after a prepaid amount above the total.
+    if (cents < 0n) return `-${decimalAmount(-cents)}`
     return `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`
 }

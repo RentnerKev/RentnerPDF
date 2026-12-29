@@ -1,4 +1,8 @@
-import type { Invoice } from './Types/invoice.types.ts'
+import type {
+    Invoice,
+    InvoiceLineAllowance,
+    InvoiceTax,
+} from './Types/invoice.types.ts'
 import {
     billingProcess,
     xmlDeclaration,
@@ -60,6 +64,43 @@ function ublParty(name: string, party: Invoice['seller']): string {
     ])
 }
 
+/** An allowance or charge; only those of the whole invoice have a VAT. */
+function ublAllowance(
+    entry: InvoiceLineAllowance & { readonly tax?: InvoiceTax },
+    isCharge: boolean,
+    currencyID: string,
+): string {
+    const { tax } = entry
+    return xmlGroup('cac:AllowanceCharge', [
+        xmlText('cbc:ChargeIndicator', String(isCharge)),
+        xmlText('cbc:AllowanceChargeReasonCode', entry.reasonCode),
+        xmlText('cbc:AllowanceChargeReason', entry.reason),
+        xmlText('cbc:MultiplierFactorNumeric', entry.percentage),
+        xmlText('cbc:Amount', entry.amount, { currencyID }),
+        xmlText('cbc:BaseAmount', entry.baseAmount, { currencyID }),
+        tax === undefined
+            ? ''
+            : xmlGroup('cac:TaxCategory', [
+                  xmlText('cbc:ID', tax.category),
+                  xmlText('cbc:Percent', tax.rate),
+                  ublTaxScheme('VAT'),
+              ]),
+    ])
+}
+
+function ublAllowances(
+    {
+        allowances,
+        charges,
+    }: Pick<Invoice['lines'][number] | Invoice, 'allowances' | 'charges'>,
+    currencyID: string,
+) {
+    return [
+        ...allowances.map((entry) => ublAllowance(entry, false, currencyID)),
+        ...charges.map((entry) => ublAllowance(entry, true, currencyID)),
+    ]
+}
+
 function ublLine(
     line: Invoice['lines'][number],
     creditNote: boolean,
@@ -73,6 +114,7 @@ function ublLine(
             { unitCode: line.unitCode },
         ),
         xmlText('cbc:LineExtensionAmount', line.netAmount, { currencyID }),
+        ...ublAllowances(line, currencyID),
         xmlGroup('cac:Item', [
             xmlText('cbc:Name', line.name),
             xmlGroup('cac:ClassifiedTaxCategory', [
@@ -83,23 +125,6 @@ function ublLine(
         ]),
         xmlGroup('cac:Price', [
             xmlText('cbc:PriceAmount', line.unitPrice, { currencyID }),
-        ]),
-    ])
-}
-
-function ublAllowance(
-    allowance: Invoice['allowances'][number],
-    currencyID: string,
-): string {
-    return xmlGroup('cac:AllowanceCharge', [
-        xmlText('cbc:ChargeIndicator', 'false'),
-        xmlText('cbc:AllowanceChargeReasonCode', allowance.reasonCode),
-        xmlText('cbc:AllowanceChargeReason', allowance.reason),
-        xmlText('cbc:Amount', allowance.amount, { currencyID }),
-        xmlGroup('cac:TaxCategory', [
-            xmlText('cbc:ID', allowance.tax.category),
-            xmlText('cbc:Percent', allowance.tax.rate),
-            ublTaxScheme('VAT'),
         ]),
     ])
 }
@@ -184,9 +209,7 @@ export function invoiceToUbl(invoice: Invoice): string {
                 : xmlGroup('cac:PaymentTerms', [
                       xmlText('cbc:Note', paymentTerms),
                   ]),
-            ...invoice.allowances.map((allowance) =>
-                ublAllowance(allowance, currencyID),
-            ),
+            ...ublAllowances(invoice, currencyID),
             xmlGroup('cac:TaxTotal', [
                 xmlText('cbc:TaxAmount', totals.taxTotal, { currencyID }),
                 ...invoice.taxBreakdown.map((subtotal) =>
@@ -210,6 +233,16 @@ export function invoiceToUbl(invoice: Invoice): string {
                         : totals.allowanceTotal,
                     { currencyID },
                 ),
+                xmlText(
+                    'cbc:ChargeTotalAmount',
+                    invoice.charges.length === 0
+                        ? undefined
+                        : totals.chargeTotal,
+                    { currencyID },
+                ),
+                xmlText('cbc:PrepaidAmount', invoice.prepaidAmount, {
+                    currencyID,
+                }),
                 xmlText('cbc:PayableAmount', totals.payableAmount, {
                     currencyID,
                 }),

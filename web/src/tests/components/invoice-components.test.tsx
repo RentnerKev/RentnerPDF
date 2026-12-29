@@ -446,7 +446,7 @@ const standardVat = { category: 'S', rate: '19' } as const
 function invoiceOf(
     lines: readonly Pick<
         InvoiceInput['lines'][number],
-        'quantity' | 'unitCode' | 'tax'
+        'quantity' | 'unitCode' | 'tax' | 'allowances' | 'charges'
     >[],
     further: Partial<InvoiceInput> = {},
 ) {
@@ -459,6 +459,16 @@ function invoiceOf(
         })),
         ...further,
     })
+}
+
+/** The rows of `InvoiceTotals`. */
+function totalRows(
+    invoice: ReturnType<typeof invoiceOf>,
+    { allRows = false, locale = 'en' } = {},
+) {
+    return totalsTable({ invoice, locale }, { allRows }).data.map(
+        ({ label, amount }) => `${label} ${amount}`,
+    )
 }
 
 /** The quantity column of `InvoiceLines`. */
@@ -525,18 +535,13 @@ describe('invoice totals', () => {
     } as const
 
     test('leave out a total that repeats the row before it', () => {
-        function rows(invoice: ReturnType<typeof invoiceOf>, allRows = false) {
-            return totalsTable({ invoice, locale: 'en' }, { allRows }).data.map(
-                ({ label, amount }) => `${label} ${amount}`,
-            )
-        }
         const single = invoiceOf([line])
-        expect(rows(single)).toEqual([
+        expect(totalRows(single)).toEqual([
             'Line subtotal €100.00',
             'VAT 19% €19.00',
             'Amount due €119.00',
         ])
-        expect(rows(single, true)).toEqual([
+        expect(totalRows(single, { allRows: true })).toEqual([
             'Line subtotal €100.00',
             'Total excluding VAT €100.00',
             'VAT 19% €19.00',
@@ -544,14 +549,14 @@ describe('invoice totals', () => {
             'Total including VAT €119.00',
             'Amount due €119.00',
         ])
-        expect(rows(invoiceOf([line], { allowances }))).toEqual([
+        expect(totalRows(invoiceOf([line], { allowances }))).toEqual([
             'Line subtotal €100.00',
             'Allowances €5.00',
             'Total excluding VAT €95.00',
             'VAT 19% €18.05',
             'Amount due €113.05',
         ])
-        expect(rows(invoiceOf([line, reducedLine]))).toEqual([
+        expect(totalRows(invoiceOf([line, reducedLine]))).toEqual([
             'Line subtotal €110.00',
             'VAT 19% €19.00',
             'VAT 7% €0.70',
@@ -559,7 +564,9 @@ describe('invoice totals', () => {
             'Amount due €129.70',
         ])
         expect(
-            rows(invoiceOf([line, reducedLine], { allowances }), true),
+            totalRows(invoiceOf([line, reducedLine], { allowances }), {
+                allRows: true,
+            }),
         ).toEqual([
             'Line subtotal €110.00',
             'Allowances €5.00',
@@ -572,18 +579,117 @@ describe('invoice totals', () => {
         ])
     })
 
-    test('keep the total with VAT where the amount due differs', () => {
-        const invoice = invoiceOf([line])
-        const prepaid = {
-            ...invoice,
-            totals: { ...invoice.totals, payableAmount: '19.00' },
-        }
-        expect(
-            totalsTable({ invoice: prepaid, locale: 'en' }, {}).data.slice(-2),
-        ).toEqual([
-            { label: 'Total including VAT', amount: '€119.00' },
-            { label: 'Amount due', amount: '€19.00' },
+    test('show a prepaid amount between the total with VAT and the amount due', () => {
+        const prepaid = invoiceOf([line], { prepaidAmount: 100 })
+        expect(totalRows(prepaid).slice(-3)).toEqual([
+            'Total including VAT €119.00',
+            'Paid in advance €100.00',
+            'Amount due €19.00',
         ])
+        expect(totalRows(prepaid, { locale: 'de' }).slice(-3)).toEqual([
+            'Summe inkl. USt. 119,00\u00a0€',
+            'Vorauszahlung 100,00\u00a0€',
+            'Zahlbetrag 19,00\u00a0€',
+        ])
+        const over = invoiceOf([line], { prepaidAmount: 119.5 })
+        expect(totalRows(over).at(-1)).toBe('Amount due -€0.50')
+        const none = invoiceOf([line], { prepaidAmount: 0 })
+        expect(totalRows(none)).toEqual(totalRows(invoiceOf([line])))
+    })
+
+    test('name what the charges are for', () => {
+        const shipping = { amount: 6.9, tax: standardVat, reason: 'Shipping' }
+        const freight = { amount: 3.1, tax: standardVat, reasonCode: 'FC' }
+        expect(totalRows(invoiceOf([line], { charges: [shipping] }))).toEqual([
+            'Line subtotal €100.00',
+            'Shipping €6.90',
+            'Total excluding VAT €106.90',
+            'VAT 19% €20.31',
+            'Amount due €127.21',
+        ])
+        expect(
+            totalRows(invoiceOf([line], { charges: [freight], allowances }), {
+                locale: 'de',
+            }).slice(1, 4),
+        ).toEqual([
+            'Zuschlag 3,10\u00a0€',
+            'Nachlässe 5,00\u00a0€',
+            'Summe ohne USt. 98,10\u00a0€',
+        ])
+        const both = invoiceOf([line], { charges: [shipping, freight] })
+        expect(totalRows(both)[1]).toBe(
+            'Charges\nShipping: €6.90\nCharge: €3.10 €10.00',
+        )
+        const [table, single] = [both, invoiceOf([line])].map((invoice) =>
+            totalsTable({ invoice, locale: 'en' }, { cellClassName: 'py-1' }),
+        )
+        expect(table?.cellClassName).toBe('align-top py-1')
+        expect(single?.cellClassName).toBe('py-1')
+    })
+})
+
+describe('the allowances and charges of a line', () => {
+    const invoice = invoiceOf([
+        {
+            quantity: 10,
+            unitCode: 'HUR',
+            tax: standardVat,
+            charges: [{ percentage: 25, reason: 'Night work' }],
+            allowances: [
+                { percentage: '2.5', reason: 'Loyalty' },
+                { amount: 1000 / 8 - 2.5 },
+            ],
+        },
+        { quantity: 1, unitCode: 'HUR', tax: standardVat },
+    ])
+
+    test.each([
+        [
+            'en',
+            'Night work 25%: €25.00',
+            'Loyalty 2.5%: -€2.50',
+            'Allowance: -€122.50',
+        ],
+        [
+            'de',
+            'Night work 25\u00a0%: 25,00\u00a0€',
+            'Loyalty 2,5\u00a0%: -2,50\u00a0€',
+            'Nachlass: -122,50\u00a0€',
+        ],
+    ])('are below its name in %p', (locale, ...entries) => {
+        const { data, cellClassName } = lineTable({ invoice, locale }, {})
+        expect(data.map(({ name }) => name)).toEqual([
+            ['Service', ...entries].join('\n'),
+            'Service',
+        ])
+        expect(cellClassName).toBe('align-top px-1')
+    })
+
+    test('do not change the cells of an invoice without any', () => {
+        const [line] = invoice.lines
+        if (line === undefined) throw new Error('Expected a line')
+        const plain = createInvoice({
+            ...invoice,
+            lines: [
+                {
+                    ...line,
+                    name: 'Service\nin two lines',
+                    allowances: [],
+                    charges: [],
+                },
+            ],
+        })
+        const table = lineTable({ invoice: plain, locale: 'en' }, {})
+        expect(table.cellClassName).toBe('px-1')
+    })
+
+    test('leave the columns with the amounts of the line', () => {
+        const [row] = lineTable({ invoice, locale: 'en' }, {}).data
+        expect(row).toMatchObject({
+            quantity: '10 hours',
+            unitPrice: '€10.00',
+            netAmount: '€0.00',
+        })
     })
 })
 
