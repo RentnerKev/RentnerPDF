@@ -174,7 +174,8 @@ pub(crate) struct Reader<'a> {
     // Keep scanning invalid input to report its original wire coordinates.
     utf8: Option<&'a str>,
     offset: usize,
-    ignored: usize,
+    /// Where members that nobody reads have their values.
+    ignored: [usize; 3],
     depth: u8,
     first: bool,
     object_tail: bool,
@@ -186,7 +187,7 @@ impl<'a> Reader<'a> {
             input,
             utf8: std::str::from_utf8(input).ok(),
             offset: 0,
-            ignored: 0,
+            ignored: [0; 3],
             depth: 0,
             first: true,
             object_tail: false,
@@ -466,7 +467,7 @@ impl<'a> Reader<'a> {
             let key = self.string()?;
             self.colon()
                 .map_err(|error| self.raw_diagnostic().unwrap_or(error))?;
-            if self.ignored == 0 || self.ignored != self.position() {
+            if self.ignored[0] == 0 || !self.ignored.contains(&self.position()) {
                 return Ok(Some(key));
             }
             self.skip()?;
@@ -494,7 +495,7 @@ impl<'a> Reader<'a> {
 
     pub(crate) fn next_item(&mut self) -> Result<bool, ReadError> {
         while self.member(b']')? {
-            if self.ignored == 0 || self.ignored != self.offset {
+            if self.ignored[0] == 0 || !self.ignored.contains(&self.offset) {
                 return Ok(true);
             }
             self.skip()?;
@@ -502,12 +503,14 @@ impl<'a> Reader<'a> {
         Ok(false)
     }
 
+    /// Reads without the members whose values start at `positions`; 0 stands
+    /// for none.
     pub(crate) fn without<T>(
         &mut self,
-        position: usize,
+        positions: [usize; 3],
         read: impl FnOnce(&mut Self) -> Result<T, ReadError>,
     ) -> Result<T, ReadError> {
-        let previous = std::mem::replace(&mut self.ignored, position);
+        let previous = std::mem::replace(&mut self.ignored, positions);
         let value = read(self);
         self.ignored = previous;
         value

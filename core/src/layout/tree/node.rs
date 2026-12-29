@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::display::{Fill, LinkTarget};
+use crate::forms::FieldBox;
 use crate::layout::box_style::{BoxStyle, Display};
 use crate::layout::columns::UsedColumns;
 use crate::layout::flow::Flow;
@@ -146,9 +147,23 @@ pub(in crate::layout) enum BoxKind {
     Text(u32),
     /// An image node: an atomic replaced box.
     Image(Box<ImageLeaf>),
+    /// A form field without children: text, a list or a box to tick.
+    Field(FieldLeaf),
     /// A table node: its children are its rows in visual order, laid out
     /// by the table algorithm (`layout/table`).
     Table(Box<TableBox>),
+}
+
+/// The content of a form field, in points.
+#[derive(Clone, Copy)]
+pub(in crate::layout) struct FieldLeaf {
+    pub(in crate::layout) min_width: f32,
+    pub(in crate::layout) width: f32,
+    pub(in crate::layout) height: f32,
+    /// The place of the first line of text.
+    pub(in crate::layout) baseline: Option<f32>,
+    /// Whether the text is in the middle of a field that is higher.
+    pub(in crate::layout) is_centered: bool,
 }
 
 /// Inline storage for small child lists (up to 5 on 64-bit, up to 2 on 32-bit
@@ -289,6 +304,7 @@ pub(super) struct BoxExtras {
     /// Absolutely positioned boxes whose containing block this node is.
     pub(super) hoisted: Vec<BoxId>,
     pub(super) nav: Option<Box<Navigation>>,
+    pub(super) field: Option<Arc<FieldBox>>,
     pub(super) markers: Option<Box<[MarkerAssignment]>>,
     /// Tagged documents: the role, alt text, language and header scope of
     /// the box's IR node; `None` for generated boxes and untagged documents.
@@ -312,6 +328,12 @@ impl BoxNode {
     /// Where the box links to, if it is visible.
     pub(in crate::layout) fn link(&self) -> Option<&LinkTarget> {
         self.nav().filter(|_| self.visible)?.link.as_ref()
+    }
+
+    /// The form field that the box is, if it is visible.
+    pub(in crate::layout) fn field(&self) -> Option<&Arc<FieldBox>> {
+        let field = self.extras.as_ref()?.field.as_ref();
+        field.filter(|_| self.visible)
     }
 
     pub(in crate::layout) fn tag(&self) -> Option<&BoxTag> {
@@ -373,7 +395,7 @@ impl BoxNode {
     pub(in crate::layout) fn text_index(&self) -> Option<u32> {
         match self.kind {
             BoxKind::Text(index) => Some(index),
-            BoxKind::Container | BoxKind::Image(_) | BoxKind::Table(_) => None,
+            BoxKind::Container | BoxKind::Image(_) | BoxKind::Field(_) | BoxKind::Table(_) => None,
         }
     }
 
@@ -381,7 +403,7 @@ impl BoxNode {
     pub(in crate::layout) fn image_asset(&self) -> Option<u32> {
         match &self.kind {
             BoxKind::Image(image) => Some(image.asset),
-            BoxKind::Container | BoxKind::Text(_) | BoxKind::Table(_) => None,
+            BoxKind::Container | BoxKind::Text(_) | BoxKind::Field(_) | BoxKind::Table(_) => None,
         }
     }
 
@@ -392,7 +414,7 @@ impl BoxNode {
     pub(in crate::layout) fn table(&self) -> Option<&TableBox> {
         match &self.kind {
             BoxKind::Table(table) => Some(table),
-            BoxKind::Container | BoxKind::Text(_) | BoxKind::Image(_) => None,
+            BoxKind::Container | BoxKind::Text(_) | BoxKind::Image(_) | BoxKind::Field(_) => None,
         }
     }
 }

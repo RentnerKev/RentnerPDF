@@ -966,6 +966,13 @@ clientTest('collects the changed values of a form', async () => {
         formField('card', { type: 'radio', exportValue: 'B', label: 'Card B' }),
         formField('country', { type: 'select', value: 'FR', options }),
         formField('city', { type: 'select', editable: true, options }),
+        formField('stops', {
+            type: 'select',
+            list: true,
+            multiple: true,
+            value: 'DE',
+            options,
+        }),
         formField('sealed', { readOnly: true, value: 'fixed' }),
         formField('secret', { password: true }),
     ]
@@ -1005,13 +1012,36 @@ clientTest('collects the changed values of a form', async () => {
                 city: 'Graz',
             })
 
+            // Several choices of a list are one value with a line for each.
+            const stops = get('stops')
+            const [germany, austria] = stops.options
+            expect(stops.selectedOptions).toEqual([germany!])
+            austria!.selected = true
+            await fire(stops, 'change')
+            expect(changes.at(-1)).toMatchObject({ stops: 'DE\nAT' })
+            expect(stops.selectedOptions).toEqual([germany!, austria!])
+            germany!.selected = false
+            austria!.selected = false
+            await fire(stops, 'change')
+            expect(changes.at(-1)).toMatchObject({ stops: '' })
+
+            expect(get('secret').type).toBe('password')
+            expect(get('secret').getAttribute('autoComplete')).toBe(
+                'new-password',
+            )
+            await enter(get('secret'), 'pass phrase')
+            expect(changes.at(-1)).toMatchObject({ secret: 'pass phrase' })
+            // The password in the file is unknown, so an empty one replaces it.
+            await enter(get('secret'), '')
+            expect(changes.at(-1)).toMatchObject({ secret: '' })
+
             // The value of the file is no change.
             await enter(get('Full name'), '')
             expect(changes.at(-1)).not.toHaveProperty('name')
 
             const count = changes.length
             expect(isDisabled(get('sealed'))).toBe(true)
-            expect(isDisabled(get('secret'))).toBe(true)
+            expect(isDisabled(get('secret'))).toBe(false)
             await enter(get('sealed'), 'open')
             expect(changes).toHaveLength(count)
         },

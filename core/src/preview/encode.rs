@@ -155,7 +155,7 @@ impl<'a> Encoder<'a> {
     ) -> Result<(), Error> {
         let mut writer = PageWriter::new(self);
         writer.page(page)?;
-        fields.draw(index, &mut writer)?;
+        fields.draw(index, page, &mut writer)?;
         let written = writer.finish();
         let hash = content_hash(&[&written.data]) as u64;
         let known = self.request.known_pages.contains(&hash);

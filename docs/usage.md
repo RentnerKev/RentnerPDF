@@ -26,7 +26,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, truncated text, hyphenation, justification
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, attachments, XMP metadata
 - [E-invoices](#e-invoices): what is supported, writing, reading, validation and reports
-- [Forms and signatures](#forms-and-signatures)
+- [Forms and signatures](#forms-and-signatures): fields to fill in, signatures
 - [Export pages of a PDF](#export-pages-of-a-pdf): selection, order and rotation
 - [Merge PDFs](#merge-pdfs): order, page selections, forms and bookmarks
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
@@ -646,26 +646,27 @@ let closedCode = ''
 
 ## Components
 
-The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `Header`, `Footer`, `View`, `Text`, `Image`, `Svg`, `QrCode`, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
+The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `Header`, `Footer`, `View`, `Text`, `Image`, `Svg`, `QrCode`, the form fields, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
 
-| Component                            | Props (besides `className`, `style`)                                                                                                                | Children                                                 |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `Document`                           | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                  | `Page`s                                                  |
-| `Page`                               | `size` ([sizes](#document-and-page)), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                  |
-| `Header`, `Footer`                   | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                  | content                                                  |
-| `View`                               | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                            | content                                                  |
-| `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                         | strings, numbers, inline `Text` and `Link`, placeholders |
-| `Image`                              | `src` (bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                             | –                                                        |
-| `Svg`                                | `src` (markup, bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                     | –                                                        |
-| `QrCode`                             | `value`, `alt`, `errorCorrection` (`'L'`, `'M'`, `'Q'`, `'H'`), `quietZone`, `role`, `id`, `bookmark`, `marker` ([QR codes](#qr-codes))             | –                                                        |
-| `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                               | `Row`s, `Cell`s, content                                 |
-| `Link`                               | `href` or `src`; `View` props for block links                                                                                                       | content or inline text                                   |
-| `Anchor`                             | `id`, `bookmark`                                                                                                                                    | –                                                        |
-| `PageBreak`                          | –                                                                                                                                                   | –                                                        |
-| `Keep`                               | `withNext` and the `View` props                                                                                                                     | content                                                  |
-| `PageNumber`, `TotalPages`, `Marker` | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                     | –                                                        |
+| Component                                                                             | Props (besides `className`, `style`)                                                                                                                | Children                                                 |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `Document`                                                                            | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                  | `Page`s                                                  |
+| `Page`                                                                                | `size` ([sizes](#document-and-page)), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                  |
+| `Header`, `Footer`                                                                    | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                  | content                                                  |
+| `View`                                                                                | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                            | content                                                  |
+| `Text`                                                                                | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                         | strings, numbers, inline `Text` and `Link`, placeholders |
+| `Image`                                                                               | `src` (bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                             | –                                                        |
+| `Svg`                                                                                 | `src` (markup, bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                     | –                                                        |
+| `QrCode`                                                                              | `value`, `alt`, `errorCorrection` (`'L'`, `'M'`, `'Q'`, `'H'`), `quietZone`, `role`, `id`, `bookmark`, `marker` ([QR codes](#qr-codes))             | –                                                        |
+| `TextField`, `CheckboxField`, `RadioField`, `SelectField`, `ListField`, `ButtonField` | see [Form fields](#form-fields)                                                                                                                     | only in a `ButtonField`                                  |
+| `Table`, `Row`, `Cell`                                                                | see [Tables](#tables)                                                                                                                               | `Row`s, `Cell`s, content                                 |
+| `Link`                                                                                | `href` or `src`; `View` props for block links                                                                                                       | content or inline text                                   |
+| `Anchor`                                                                              | `id`, `bookmark`                                                                                                                                    | –                                                        |
+| `PageBreak`                                                                           | –                                                                                                                                                   | –                                                        |
+| `Keep`                                                                                | `withNext` and the `View` props                                                                                                                     | content                                                  |
+| `PageNumber`, `TotalPages`, `Marker`                                                  | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                     | –                                                        |
 
-"Content" is `View`, `Text`, `Image`, `Svg`, `QrCode`, `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored.
+"Content" is `View`, `Text`, `Image`, `Svg`, `QrCode`, the [form fields](#form-fields), `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored.
 
 `@rentnerkev/pdf` and `@rentnerkev/pdf/react` export the types used by the props, including `Style`, `StyleLength`, `PageSize`, `Orientation`, `PageNumbering`, `PageNumberFormat`, `NumberFormat`, `RunningTotals`, `TableTotals`, `Standard`, `FacturX`, `Relationship`, `Dir` and `TextAlign`. The main entry exports the factories' input types (`DocumentInput`, `PageInput`, `NodeInput`, …) and the generated document and node types under `ir`. Input lists are readonly, so a `readonly NodeInput[]` can be passed as `children`. The package writes the columnar wire fields internally (`Document.channel`, `TableNode.rows`, `TableColumn.text` and `TableColumn.values`).
 
@@ -1017,7 +1018,7 @@ function Exercise({ solved }: { solved: boolean }) {
 - What is invisible is not in the PDF: nobody can select, search or copy its text, it has no tags, and it is left out of bookmarks and of the description of links. An invisible image is not embedded. An invisible link cannot be clicked; in inline text, words in it that are `visible` can.
 - A page looks the same with an `invisible` box as with an empty one of the same size, so the size of a gap can still tell something about the text. `hidden` removes the space too.
 - An `id` on an invisible box stays a target for links, and an invisible row still counts in [running totals](#tables).
-- On a `Page`, `invisible` hides the background, the letterhead and everything on it that is not `visible`. Form fields belong to the document and not to a box, so they stay.
+- On a `Page`, `invisible` hides the background, the letterhead and everything on it that is not `visible`. Only the fields in `Document.formFields` stay, because they belong to no box.
 - `collapse` is not supported.
 
 ### Opacity
@@ -1107,7 +1108,7 @@ const stamped = (
 - For a stamp on every page, put it into an `absolute` box in the `<Header>`. It takes up no space there.
 - `scale-0` hides a box and its links, but its text stays in the document, as with `opacity-0`.
 - Unlike in browsers, a transform does not bring a box to the front: boxes are painted in the order of your elements.
-- Form fields are not part of a box, so they do not turn. Transforms on `Page` and on inline text have no effect. 3D transforms and functions in `transform-[…]` are not supported.
+- A [form field](#form-fields) moves with its box, but its text does not turn. Transforms on `Page` and on inline text have no effect. 3D transforms and functions in `transform-[…]` are not supported.
 
 ### Themes
 
@@ -2094,7 +2095,124 @@ The [ZUGFeRD recipe](recipes/zugferd.md#uploaded-invoices) stores such a report 
 
 ## Forms and signatures
 
-Set `Document.formFields` to add AcroForm text inputs and checkboxes to a regular PDF. Each field takes a `name`, an accessible `label`, a one-based output `page` and a `rect` with `x`, `y`, `width` and `height` in points measured from the top left. Text inputs accept an initial `value`. Checkboxes accept an initial `checked` state. Place the boxes in reading order for keyboard navigation. PDF/A and PDF/UA profiles reject interactive fields.
+### Form fields
+
+Fields that the reader of a PDF fills in are components. They take part in the layout like a `View`, in columns, grids and table cells, and move to the next page with it:
+
+<!-- snippet: web/src/tests/docs/usage/forms.tsx#fields -->
+
+```tsx
+import {
+    ButtonField,
+    CheckboxField,
+    Document,
+    Page,
+    RadioField,
+    SelectField,
+    Text,
+    TextField,
+    View,
+} from '@rentnerkev/pdf'
+
+export function Registration({ name }: { name: string }) {
+    return (
+        <Document title="Registration" lang="en">
+            <Page size="A4" className="p-[20mm] text-sm">
+                <View className="grid grid-cols-2 gap-4">
+                    <View className="flex flex-col gap-1">
+                        <Text>Name</Text>
+                        <TextField name="name" label="Name" value={name} />
+                    </View>
+                    <View className="flex flex-col gap-1">
+                        <Text>Day</Text>
+                        <SelectField
+                            name="day"
+                            label="Day"
+                            options={['Monday', 'Tuesday']}
+                        />
+                    </View>
+                </View>
+                <View className="mt-4 flex items-center gap-2">
+                    <RadioField name="meal" value="yes" label="With lunch" />
+                    <Text>With lunch</Text>
+                    <RadioField name="meal" value="no" label="Without lunch" />
+                    <Text>Without lunch</Text>
+                </View>
+                <View className="mt-4 flex items-center gap-2">
+                    <CheckboxField name="terms" label="Terms" required />
+                    <Text>I accept the terms</Text>
+                </View>
+                <TextField
+                    name="note"
+                    label="Note"
+                    multiline
+                    rows={5}
+                    className="mt-4 rounded bg-gray-50"
+                />
+                <ButtonField
+                    name="reset"
+                    label="Clear the form"
+                    action="reset"
+                    className="mt-4"
+                />
+            </Page>
+        </Document>
+    )
+}
+```
+
+| Component       | Shows                                     | Props besides `name`, `label`, `required` and `readOnly`                       |
+| --------------- | ----------------------------------------- | ------------------------------------------------------------------------------ |
+| `TextField`     | A text                                    | `value`, `multiline` with `rows`, `password`, `maxLength`                      |
+| `CheckboxField` | A box to tick                             | `checked`                                                                      |
+| `RadioField`    | One choice of a group                     | `value`, `checked`                                                             |
+| `SelectField`   | One of several options, in a list to open | `options`, `value`, `editable` for other values                                |
+| `ListField`     | Several options at once                   | `options`, `values`, `multiple`, `rows`                                        |
+| `ButtonField`   | Its children, or its `label` without any  | `action="reset"`, or `action="submit"` with `url`; no `required` or `readOnly` |
+
+- **`name`** identifies the value and is unique in the document. Only the choices of a radio group share one. A field in a `<Header>` or `<Footer>` is one field with the same value on every page.
+- **`label`** is what screen readers say and readers show as a hint. It is not drawn, so write a `Text` next to the field. The tab key follows the order of your elements.
+- **`options`** are texts, or objects with a `value` for the data and a `label` for the reader.
+- **`className` and `style`** work as on a `View`. Without them, a field has a thin gray border and the padding of an input, and a text field is as wide as its container. The text inside takes the font size, color and alignment of the class. `border-0` removes the border.
+- **`<Link>`** is the element for a button that opens a page. PDF scripts are not supported.
+
+What readers do with the fields differs:
+
+- They show a new text in a font of their own.
+- A submit button asks for the values in the format of an HTML form. Chrome sends an FDF file instead, and the viewer in Firefox cannot send. Try your form in the readers of your recipients.
+- Our [PDF viewer](#pdf-viewer) fills in all fields and reports them with `onFormChange`. A button has no function in it.
+
+**A password field only hides the text on the screen.** Its value is readable in the PDF.
+
+A transform moves a field and changes its size, but does not turn its text. Opacity does not fade a field, because readers draw it above the page. PDF/A and PDF/UA documents cannot have form fields and fail with `STANDARD_VIOLATION`.
+
+#### Fields at a fixed place
+
+`Document.formFields` places fields on a finished page instead, for example on a [letterhead](#page-templates-and-placeholders) with printed lines. They take the same properties, without `rows` and styles, and the `type` of the field, the `page` of the output from 1 and a `rect` in points from the top left:
+
+<!-- snippet: web/src/tests/docs/usage/forms.tsx#placed -->
+
+```tsx
+const placed = (
+    <Document
+        formFields={[
+            {
+                type: 'text',
+                name: 'signature-place',
+                label: 'Place',
+                page: 1,
+                rect: { x: 40, y: 700, width: 180, height: 18 },
+            },
+        ]}
+    >
+        <Page size="A4" />
+    </Document>
+)
+```
+
+In the tab order, they follow the other fields of their page.
+
+### Signatures
 
 Use `signGeneratedPdf()` from `@rentnerkev/pdf/signing` to append an invisible PAdES B-B or B-T approval signature to a fresh, unencrypted regular PDF. Install the optional peers `@libpdf/core@0.5.4` and `pkijs@4.0.1` and supply the external digest signer. B-T also requires `tsa`, an RFC 3161 timestamp authority and its trusted certificates.
 
@@ -2467,7 +2585,7 @@ The viewer loads three parts of the engine only when a PDF needs them: the decod
 
 #### Text in form fields
 
-Readers can fill in the text fields, checkboxes and lists of a PDF. The printed and downloaded file contains the values and shows them in every PDF reader. The text uses the fonts in the PDF and the bundled Noto Sans, which covers Latin, Greek and Cyrillic. For other scripts, such as Arabic, Hebrew or Devanagari, pass font files as `formFonts`:
+Readers can fill in the text fields, checkboxes, radio buttons and lists of a PDF. The printed and downloaded file contains the values and shows them in every PDF reader, in the size, color and alignment of the field. In `onFormChange` and `formValues`, a list with several values is a text with one value per line, and a password is plain text. The text uses the fonts in the PDF and the bundled Noto Sans, which covers Latin, Greek and Cyrillic. For other scripts, such as Arabic, Hebrew or Devanagari, pass font files as `formFonts`:
 
 <!-- snippet: web/src/tests/docs/usage/preview/viewer-forms.tsx#viewer-forms -->
 
@@ -3315,7 +3433,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                          |
-| PDF features  | Interactive form controls beyond text inputs and checkboxes, encryption, additional annotation types, and merging other PDFs beyond letterhead pages                                                                                                                                                  |
+| PDF features  | Encryption, additional annotation types, and merging other PDFs beyond letterhead pages                                                                                                                                                                                                               |
 | Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                          |
 | Runtimes      | Edge runtimes other than Cloudflare Workers with Wrangler (Next.js' edge runtime, Nitro's `cloudflare-*` presets); bundler plugins other than the one for Vite that serve the engine files in browser builds ([manual setup](#copy-the-engine-files)); React documents in the worker engine           |
 

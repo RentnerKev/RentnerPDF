@@ -37,7 +37,7 @@ macro_rules! int_values {
 }
 
 name_values!(Filter { FlateDecode });
-name_values!(ActionType { Uri => b"URI" });
+name_values!(ActionType { Uri => b"URI", ResetForm, SubmitForm });
 name_values!(AnnotationType { Link, Widget });
 name_values!(ListNumbering {
     None,
@@ -110,8 +110,7 @@ name_values!(FontStretch {
     UltraExpanded,
 });
 int_values!(WMode { Horizontal = 0 });
-name_values!(FieldType { Button => b"Btn", Text => b"Tx" });
-name_values!(CheckBoxState { Yes, Off });
+name_values!(FieldType { Button => b"Btn", Text => b"Tx", Choice => b"Ch" });
 name_values!(NumberingStyle {
     Arabic => b"D", LowerRoman => b"r", UpperRoman => b"R", LowerAlpha => b"a", UpperAlpha => b"A",
 });

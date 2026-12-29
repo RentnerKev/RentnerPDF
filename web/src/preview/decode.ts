@@ -18,6 +18,9 @@ import type {
 } from './Types/draw-list.types.ts'
 import type { KnownContent } from './Types/request.types.ts'
 
+/** The kinds of fields by their number in the draw list. */
+const fieldTypes = ['text', 'checkbox', 'radio'] as const
+
 const noTables: OperationTables = { faces: [], resources: [] }
 
 // Like the PDF, without the orientation of the file's EXIF data.
@@ -161,15 +164,10 @@ function readPage(
             const area = reader.box()
             const name = reader.text()
             const label = reader.text()
-            const isText = reader.u8() === 0
-            return {
-                ...area,
-                name,
-                label,
-                type: isText ? 'text' : 'checkbox',
-                value: isText ? reader.text() : reader.u8() === 1 ? 'Yes' : '',
-                readOnly: true,
-            } as const
+            const type = fieldTypes[reader.u8()] ?? 'text'
+            const value =
+                type === 'text' ? reader.text() : reader.u8() === 1 ? 'Yes' : ''
+            return { ...area, name, label, type, value, readOnly: true }
         }),
         texts: reader.list(() => ({
             ...reader.turnedBox(),

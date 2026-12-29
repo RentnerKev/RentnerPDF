@@ -131,7 +131,13 @@ pub fn markup(document: &Value, noise: &mut Noise) -> String {
     if let Some(Value::Object(meta)) = document.get("meta") {
         attributes(&mut out, meta, &[], noise);
     }
-    for key in ["standards", "tagged", "attachments", "facturX"] {
+    for key in [
+        "standards",
+        "tagged",
+        "attachments",
+        "facturX",
+        "formFields",
+    ] {
         if let Some(value) = document.get(key) {
             attribute(&mut out, key, value, noise);
         }

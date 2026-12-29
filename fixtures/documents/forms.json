@@ -1,0 +1,672 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Forms",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "className": "p-[15mm] text-sm",
+            "header": {
+                "t": "view",
+                "className": "flex flex-row items-center justify-end gap-2 pb-3 text-xs",
+                "children": [
+                    {
+                        "t": "text",
+                        "text": "Reference"
+                    },
+                    {
+                        "t": "view",
+                        "className": "w-24",
+                        "field": {
+                            "type": "text",
+                            "name": "reference",
+                            "label": "Reference",
+                            "value": "2026-0042"
+                        }
+                    }
+                ]
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Order form",
+                    "className": "mt-6 text-xl font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 grid grid-cols-2 gap-3",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Name",
+                                    "className": "text-xs text-gray-600"
+                                },
+                                {
+                                    "t": "view",
+                                    "field": {
+                                        "type": "text",
+                                        "label": "Name",
+                                        "name": "name",
+                                        "value": "Erika Beispiel",
+                                        "required": true
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "E-mail",
+                                    "className": "text-xs text-gray-600"
+                                },
+                                {
+                                    "t": "view",
+                                    "field": {
+                                        "type": "text",
+                                        "label": "E-mail",
+                                        "name": "mail"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Country",
+                                    "className": "text-xs text-gray-600"
+                                },
+                                {
+                                    "t": "view",
+                                    "field": {
+                                        "type": "select",
+                                        "name": "country",
+                                        "label": "Country",
+                                        "options": [
+                                            {
+                                                "value": "DE",
+                                                "label": "Germany"
+                                            },
+                                            {
+                                                "value": "AT",
+                                                "label": "Austria"
+                                            },
+                                            "Switzerland"
+                                        ],
+                                        "value": "AT"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "PIN",
+                                    "className": "text-xs text-gray-600"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "border-0 border-b border-gray-900 px-0",
+                                    "field": {
+                                        "type": "text",
+                                        "label": "PIN",
+                                        "name": "pin",
+                                        "value": "1234",
+                                        "password": true,
+                                        "maxLength": 6
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-row items-baseline gap-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "I order"
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-14 rounded border-blue-600 bg-blue-50 text-right text-blue-900",
+                            "field": {
+                                "type": "text",
+                                "name": "amount",
+                                "label": "Amount",
+                                "value": "12"
+                            }
+                        },
+                        {
+                            "t": "text",
+                            "text": "pieces, delivered",
+                            "className": "text-lg"
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-28 bg-gray-100",
+                            "field": {
+                                "type": "select",
+                                "name": "delivery",
+                                "label": "Delivery",
+                                "options": ["today", "tomorrow"],
+                                "editable": true,
+                                "readOnly": true
+                            }
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 rounded-md p-2 leading-relaxed",
+                    "field": {
+                        "type": "text",
+                        "name": "note",
+                        "label": "Note",
+                        "multiline": true,
+                        "rows": 4,
+                        "value": "Please ring twice.\nThe second line is long enough that it has to go on in a third one, because the field is only as wide as the page allows, whatever is written in it."
+                    }
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-row gap-8",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex flex-col gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row items-center gap-2",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "field": {
+                                                "type": "checkbox",
+                                                "name": "terms",
+                                                "label": "Terms",
+                                                "checked": true
+                                            }
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "I accept the terms"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row items-center gap-2",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "size-5 rounded border-2 border-emerald-700 bg-emerald-50 text-emerald-700",
+                                            "field": {
+                                                "type": "checkbox",
+                                                "name": "news",
+                                                "label": "Newsletter",
+                                                "checked": true
+                                            }
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Send me the newsletter"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row items-center gap-2",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "field": {
+                                                "type": "checkbox",
+                                                "name": "gift",
+                                                "label": "Gift"
+                                            }
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Wrap it as a gift"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-col gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row items-center gap-2",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "field": {
+                                                "type": "radio",
+                                                "name": "payment",
+                                                "label": "Payment by invoice",
+                                                "value": "invoice",
+                                                "checked": false
+                                            }
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "invoice"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row items-center gap-2",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "field": {
+                                                "type": "radio",
+                                                "name": "payment",
+                                                "label": "Payment by debit",
+                                                "value": "debit",
+                                                "checked": true
+                                            }
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "debit"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row items-center gap-2",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "size-5 border-red-700 text-red-700",
+                                            "field": {
+                                                "type": "radio",
+                                                "name": "payment",
+                                                "label": "Payment by cash",
+                                                "value": "cash",
+                                                "checked": false
+                                            }
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "cash"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-36",
+                            "field": {
+                                "type": "list",
+                                "name": "topics",
+                                "label": "Topics",
+                                "options": [
+                                    "Network",
+                                    "Servers",
+                                    "Phones",
+                                    "Security",
+                                    "Websites"
+                                ],
+                                "values": ["Servers", "Security"],
+                                "multiple": true
+                            }
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-16 self-start",
+                            "field": {
+                                "type": "list",
+                                "name": "size",
+                                "label": "Size",
+                                "options": ["S", "M", "L", "XL"],
+                                "rows": 2
+                            }
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": 60
+                        },
+                        {
+                            "width": 90
+                        }
+                    ],
+                    "className": "mt-5",
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "className": "bg-gray-100 font-bold",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Article"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Pieces"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Color"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-t border-gray-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5 align-middle",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Notebook"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "text-right",
+                                            "field": {
+                                                "type": "text",
+                                                "name": "pieces-1",
+                                                "label": "Pieces of Notebook",
+                                                "value": "1"
+                                            }
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "field": {
+                                                "type": "select",
+                                                "name": "color-1",
+                                                "label": "Color of Notebook",
+                                                "options": ["black", "silver"]
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-t border-gray-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5 align-middle",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Monitor"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "text-right",
+                                            "field": {
+                                                "type": "text",
+                                                "name": "pieces-2",
+                                                "label": "Pieces of Monitor",
+                                                "value": "2"
+                                            }
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "field": {
+                                                "type": "select",
+                                                "name": "color-2",
+                                                "label": "Color of Monitor",
+                                                "options": ["black", "silver"]
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "className": "border-t border-gray-300",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5 align-middle",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Docking station"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "text-right",
+                                            "field": {
+                                                "type": "text",
+                                                "name": "pieces-3",
+                                                "label": "Pieces of Docking station",
+                                                "value": "3"
+                                            }
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "field": {
+                                                "type": "select",
+                                                "name": "color-3",
+                                                "label": "Color of Docking station",
+                                                "options": ["black", "silver"]
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-5 flex flex-row items-center gap-3",
+                    "children": [
+                        {
+                            "t": "view",
+                            "field": {
+                                "type": "button",
+                                "name": "reset",
+                                "label": "Reset",
+                                "action": "reset"
+                            },
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Reset"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex flex-row items-center gap-1.5 rounded-lg border-blue-800 bg-blue-600 px-4 font-bold text-white",
+                            "field": {
+                                "type": "button",
+                                "name": "send",
+                                "label": "Send the order",
+                                "action": "submit",
+                                "url": "https://example.com/orders"
+                            },
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "size-2 rounded-full bg-white"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Order now"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "ml-10 rotate-6",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "field": {
+                                        "type": "checkbox",
+                                        "name": "rotated",
+                                        "label": "In a rotated box",
+                                        "checked": true
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-24",
+                            "dir": "rtl",
+                            "field": {
+                                "type": "text",
+                                "name": "rtl",
+                                "label": "From right to left",
+                                "value": "1234"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-6 h-[90mm]",
+                    "field": {
+                        "type": "text",
+                        "name": "comment",
+                        "label": "Comment on the next page",
+                        "multiline": true
+                    }
+                },
+                {
+                    "t": "text",
+                    "text": "The field above did not fit on the first page.",
+                    "className": "mt-3"
+                }
+            ]
+        }
+    ],
+    "formFields": [
+        {
+            "type": "radio",
+            "name": "placed",
+            "label": "Placed on the page: yes",
+            "value": "yes",
+            "checked": true,
+            "page": 1,
+            "rect": {
+                "x": 460,
+                "y": 760,
+                "width": 14,
+                "height": 14
+            }
+        },
+        {
+            "type": "select",
+            "name": "place",
+            "label": "Placed on the page: a list that opens",
+            "options": [
+                {
+                    "value": "DE",
+                    "label": "Germany"
+                },
+                {
+                    "value": "AT",
+                    "label": "Austria"
+                },
+                "Switzerland"
+            ],
+            "value": "DE",
+            "page": 1,
+            "rect": {
+                "x": 480,
+                "y": 758,
+                "width": 70,
+                "height": 18
+            }
+        }
+    ]
+}

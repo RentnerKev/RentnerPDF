@@ -1,6 +1,6 @@
 //! The edited fields of a revision and their widget appearances.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write as _;
 
 use crate::data::Data;
@@ -12,7 +12,9 @@ use super::fonts::Fonts;
 use super::shaped::Shape;
 #[cfg(not(target_arch = "wasm32"))]
 use super::shaper::{EngineShaper, unpacked_font};
-use super::{Document, Error, FieldType, MAX_REGION_BYTES, Reader, Update, Widget, appearance};
+use super::{
+    Document, Error, FieldRegion, FieldType, MAX_REGION_BYTES, Reader, Update, Widget, appearance,
+};
 
 const MAX_EDIT_BYTES: usize = 1024 * 1024;
 const MAX_EDITS: usize = 4096;
@@ -196,23 +198,34 @@ fn fill_group(
             }
         }
         FieldType::Text | FieldType::Select => {
-            field.set(b"V", text(value));
-            let choice = region
-                .options
+            let choices = choices(region, value)?;
+            let selected: Vec<_> = choices
                 .iter()
-                .position(|option| option.value == value);
+                .filter_map(|&index| region.options.get(index))
+                .map(|option| option.value.as_str())
+                .collect();
+            field.set(
+                b"V",
+                match selected.as_slice() {
+                    [] => text(value),
+                    [value] => text(value),
+                    values => {
+                        let values = values.iter().flat_map(|value| text(value));
+                        [b"[".to_vec(), values.collect(), b"]".to_vec()].concat()
+                    }
+                },
+            );
             if region.field_type == FieldType::Select {
-                if choice.is_none() && !value.is_empty() && !region.editable {
-                    return Err(Error::UnsupportedContent);
-                }
-                match choice {
-                    Some(index) => field.set(b"I", format!("[{index}]").into_bytes()),
-                    None => field.remove(b"I"),
+                if choices.is_empty() {
+                    field.remove(b"I");
+                } else {
+                    let indices: Vec<_> = choices.iter().map(usize::to_string).collect();
+                    field.set(b"I", format!("[{}]", indices.join(" ")).into_bytes());
                 }
             }
             for widget in widgets {
                 let patch = widget_patch(patches, widget, field_ref)?;
-                let body = appearance::text(widget, value, choice, fonts, update)?;
+                let body = appearance::text(widget, value, &choices, fonts, update)?;
                 let appearance = update.add(body)?;
                 let mut ap = Vec::with_capacity(28);
                 let _ = write!(ap, "<< /N {} 0 R >>", appearance.obj_number);
@@ -221,6 +234,30 @@ fn fill_group(
         }
     }
     Ok(())
+}
+
+/// The options of a choice field that `value` selects, in their order.
+fn choices(region: &FieldRegion, value: &str) -> Result<Vec<usize>, Error> {
+    let position = |value: &str| {
+        let mut options = region.options.iter();
+        options.position(|option| option.value == value)
+    };
+    if region.multiple && !value.is_empty() {
+        let selected: Option<BTreeSet<_>> = value.split('\n').map(position).collect();
+        return Ok(selected
+            .ok_or(Error::UnsupportedContent)?
+            .into_iter()
+            .collect());
+    }
+    let choice = position(value);
+    if region.field_type == FieldType::Select
+        && choice.is_none()
+        && !value.is_empty()
+        && !region.editable
+    {
+        return Err(Error::UnsupportedContent);
+    }
+    Ok(choice.into_iter().collect())
 }
 
 fn has_button_appearance(widget: &Widget, on: &[u8]) -> bool {

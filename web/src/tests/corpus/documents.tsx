@@ -16,6 +16,7 @@ import { Din5008Letter } from './documents/din5008-letter.tsx'
 import { FacingPages } from './documents/facing-pages.tsx'
 import { FlexGrid } from './documents/flex-grid.tsx'
 import { Gradients, TransparentGradients } from './documents/gradients.tsx'
+import { Forms } from './documents/forms.tsx'
 import { Graphics } from './documents/graphics.tsx'
 import { InlineText } from './documents/inline-text.tsx'
 import { Navigation } from './documents/navigation.tsx'
@@ -157,6 +158,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'qr-codes',
         covers: 'QR codes: natural size, colors, quiet zone, error correction, a large code, and codes in headers, tables, rotated and cropped',
         element: <QrCodes />,
+    },
+    {
+        name: 'forms',
+        covers: 'form fields in the layout: every kind, plain and styled, on a baseline, in a grid, a table, a repeated header and a rotated box, over a page break, from right to left, and fields with a place of their own',
+        element: <Forms />,
     },
     {
         name: 'page-templates',

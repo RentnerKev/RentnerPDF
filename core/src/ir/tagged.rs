@@ -1,5 +1,5 @@
-//! Discriminated IR objects preserve the source path for the common leading
-//! `t` case. The legacy buffered forms report payload errors at the aggregate.
+//! Discriminated IR objects preserve the source path for the common case
+//! of a leading tag. The legacy buffered forms report payload errors at the aggregate.
 
 use std::collections::{BTreeMap, btree_map::Entry};
 
@@ -7,11 +7,12 @@ use crate::decode::wire::{BufferedValue, Keyword, ReadError, ReadJson, Reader, r
 
 pub(super) fn read<T, K: ReadJson>(
     reader: &mut Reader<'_>,
+    tag: &'static str,
     payload: impl FnOnce(K, &mut Reader<'_>) -> Result<T, ReadError>,
 ) -> Result<T, ReadError> {
     let mut probe = reader.open_object()?;
-    if probe.next_field()?.as_deref() == Some("t") {
-        let kind = probe.read().map_err(|error| error.field("t"))?;
+    if probe.next_field()?.as_deref() == Some(tag) {
+        let kind = probe.read().map_err(|error| error.field(tag))?;
         return reader.continue_object(probe, |reader| payload(kind, reader));
     }
 
@@ -21,11 +22,11 @@ pub(super) fn read<T, K: ReadJson>(
         let mut fields = BTreeMap::new();
         let mut kind = None;
         while let Some(key) = reader.next_field()? {
-            if key == "t" {
+            if key == tag {
                 if kind.is_some() {
-                    return Err(reader.error("duplicate field `t`").field("t"));
+                    return Err(reader.duplicate_field(tag));
                 }
-                kind = Some(reader.read().map_err(|error| error.field("t"))?);
+                kind = Some(reader.read().map_err(|error| error.field(tag))?);
             } else {
                 let value = reader.buffered_value().map_err(|error| error.field(&key))?;
                 match fields.entry(key) {
@@ -36,7 +37,7 @@ pub(super) fn read<T, K: ReadJson>(
                 }
             }
         }
-        let kind = kind.ok_or_else(|| reader.error("missing field `t`"))?;
+        let kind = kind.ok_or_else(|| reader.missing_field(tag))?;
         Ok((kind, fields))
     })?;
     let mut text = String::new();
@@ -45,8 +46,8 @@ pub(super) fn read<T, K: ReadJson>(
     payload(kind, &mut buffered).map_err(|error| error.at_aggregate(false))
 }
 
-/// Form fields and text placeholders were always buffered. Their tag is a
-/// string. Positional form fields have the tag as their first element.
+/// Text placeholders were always buffered. Their tag is a string.
+/// Positional ones have the tag as their first element.
 pub(super) fn read_buffered<T, K: Keyword>(
     reader: &mut Reader<'_>,
     tag: &'static str,
@@ -84,7 +85,6 @@ pub(super) fn read_buffered<T, K: Keyword>(
         })?
     };
     reader
-        .without(position, |reader| payload(kind, reader))
-        // Form field payload errors used to point at the enclosing formFields list.
-        .map_err(|error| error.at_aggregate(tag == "type"))
+        .without([position, 0, 0], |reader| payload(kind, reader))
+        .map_err(|error| error.at_aggregate(false))
 }

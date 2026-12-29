@@ -124,7 +124,7 @@ pub(super) enum TableChildKind {
 
 impl ReadJson for TableChild {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        super::tagged::read(reader, |kind: TableChildKind, payload| match kind {
+        super::tagged::read(reader, "t", |kind: TableChildKind, payload| match kind {
             TableChildKind::Row => payload.read::<RowNode>().map(Self::Row),
         })
     }
@@ -301,7 +301,7 @@ pub(super) enum RowChildKind {
 
 impl ReadJson for RowChild {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        super::tagged::read(reader, |kind: RowChildKind, payload| match kind {
+        super::tagged::read(reader, "t", |kind: RowChildKind, payload| match kind {
             RowChildKind::Cell => payload.read::<CellNode>().map(Self::Cell),
         })
     }

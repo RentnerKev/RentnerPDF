@@ -19,7 +19,7 @@ impl Chunk {
 
 impl FileSpec<'_> {
     fields! {
-        path(Str<'_>) => b"F", unic_file(TextStr<'_>) => b"UF",
+        path(Str<'_>) => b"F", file_system(Name<'_>) => b"FS", unic_file(TextStr<'_>) => b"UF",
         description(TextStr<'_>) => b"Desc", association_kind(AssociationKind) => b"AFRelationship",
     }
 }
@@ -34,7 +34,11 @@ impl EmbeddingParams<'_> {
 }
 
 impl Action<'_> {
-    fields! { action_type(ActionType) => b"S", uri(Str<'_>) => b"URI" }
+    fields! {
+        action_type(ActionType) => b"S", uri(Str<'_>) => b"URI",
+        submit_flags(i32) => b"Flags",
+    }
+    child_fields! { target => b"F": FileSpec }
 }
 
 impl Annotation<'_> {
@@ -42,7 +46,7 @@ impl Annotation<'_> {
         subtype(AnnotationType) => b"Subtype", rect(Rect) => b"Rect",
         contents(TextStr<'_>) => b"Contents", flags(AnnotationFlags) => b"F",
         appearance_state(Name<'_>) => b"AS", struct_parent(i32) => b"StructParent",
-        parent(Ref) => b"Parent",
+        parent(Ref) => b"Parent", alternate_name(TextStr<'_>) => b"TU",
     }
     child_fields! {
         appearance => b"AP": Appearance, action => b"A": Action,
@@ -95,9 +99,10 @@ impl Field<'_> {
     fields! {
         field_type(FieldType) => b"FT", partial_name(TextStr<'_>) => b"T",
         alternate_name(TextStr<'_>) => b"TU", field_flags(i32) => b"Ff",
-        checkbox_value(CheckBoxState) => b"V", checkbox_default_value(CheckBoxState) => b"DV",
+        button_value(Name<'_>) => b"V", button_default_value(Name<'_>) => b"DV",
         text_value(TextStr<'_>) => b"V", text_default_value(TextStr<'_>) => b"DV",
-        vartext_default_appearance(Str<'_>) => b"DA",
+        vartext_default_appearance(Str<'_>) => b"DA", quadding(i32) => b"Q",
+        max_length(i32) => b"MaxLen",
     }
     array_fields! { children(Ref) => b"Kids" }
 }

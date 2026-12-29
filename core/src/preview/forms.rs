@@ -2,28 +2,16 @@
 
 use std::cell::RefCell;
 
-use crate::display::{Fill, LineCap, LineJoin, Segment, VectorPath};
+use crate::display::{DisplayItem, DisplayPage};
 use crate::error::Error;
-use crate::ir::{FormField, FormRect};
+use crate::forms::{FieldItem, Placed};
+use crate::ir::{Field, FormField, FormRect};
 use crate::layout::Prepared;
-use crate::output::{field_placements, field_text_size, vector_path};
-use crate::text::{ParagraphStyle, TextContext, Typesetter};
+use crate::output::field_placements;
+use crate::text::{TextContext, Typesetter};
 
-use super::graphic;
 use super::page::{PageWriter, rectangle};
 use super::sink::op;
-
-const BLACK: Fill = gray(0.0);
-const WHITE: Fill = gray(1.0);
-
-const fn gray(value: f32) -> Fill {
-    Fill {
-        r: value,
-        g: value,
-        b: value,
-        opacity: 1.0,
-    }
-}
 
 /// The fields of a document by page.
 pub(super) struct Fields<'a> {
@@ -46,96 +34,77 @@ impl<'a> Fields<'a> {
         })
     }
 
-    /// Adds the fields of page `index`.
-    pub(super) fn draw(&self, index: usize, page: &mut PageWriter<'_, '_>) -> Result<(), Error> {
-        let fields = self.placed.iter().filter(|(page, _)| *page == index);
-        for (_, field) in fields {
-            let (name, label, _, rect) = field.placement();
-            page.field_count += 1;
-            page.fields.f32s(&[rect.x, rect.y, rect.width, rect.height]);
-            page.fields.block(name.as_bytes());
-            page.fields.block(label.as_bytes());
-            self.frame(page, rect);
-            match field {
-                FormField::Text { value, .. } => {
-                    page.fields.u8(0);
-                    page.fields.block(value.as_bytes());
-                    self.value(page, rect, value)?;
-                }
-                FormField::Checkbox { checked, .. } => {
-                    page.fields.u8(1);
-                    page.fields.u8(u8::from(*checked));
-                    if *checked {
-                        check(page, rect);
-                    }
-                }
-            }
-            page.ops.u8(op::POP);
+    /// Adds the fields of page `index`: those of its layout, then the ones
+    /// with a place of their own.
+    pub(super) fn draw(
+        &self,
+        index: usize,
+        page: &DisplayPage,
+        out: &mut PageWriter<'_, '_>,
+    ) -> Result<(), Error> {
+        for area in &page.fields {
+            self.field(&Placed::styled(area), out)?;
+        }
+        for (_, field) in self.placed.iter().filter(|(page, _)| *page == index) {
+            self.field(&Placed::framed(field), out)?;
         }
         Ok(())
     }
 
-    /// The white box with its border, cut at the field like an appearance
-    /// stream. The clip stays open for the content.
-    fn frame(&self, page: &mut PageWriter<'_, '_>, rect: FormRect) {
-        let area = [rect.x, rect.y, rect.width, rect.height];
-        let path = rectangle(area);
-        page.ops.u8(op::PUSH_CLIP);
-        page.ops.u8(0);
-        page.ops.path(path.as_ref());
-        page.ops.u8(op::RECT);
-        page.ops.f32s(&area);
-        page.ops.fill(WHITE);
-        stroke(page, rect.width.min(rect.height).min(1.5), path.as_ref());
-    }
-
-    fn value(
-        &self,
-        page: &mut PageWriter<'_, '_>,
-        rect: FormRect,
-        value: &str,
-    ) -> Result<(), Error> {
-        if value.is_empty() {
+    /// The field, cut at its rectangle like an appearance stream.
+    fn field(&self, field: &Placed<'_>, out: &mut PageWriter<'_, '_>) -> Result<(), Error> {
+        let FormRect {
+            x,
+            y,
+            width,
+            height,
+        } = field.rect;
+        let area = [x, y, width, height];
+        out.ops.u8(op::PUSH_CLIP);
+        out.ops.u8(0);
+        out.ops.path(rectangle(area).as_ref());
+        draw(field.frame((x, y)), out)?;
+        let mark = match field.field {
+            Field::Checkbox(checkbox) => Some((1, checkbox.checked)),
+            Field::Radio(choice) => Some((2, choice.checked)),
+            _ => None,
+        };
+        if mark.is_none_or(|(_, checked)| checked) {
+            draw(field.items((x, y), &mut self.typesetter.borrow_mut())?, out)?;
+        }
+        out.ops.u8(op::POP);
+        // The other kinds are only text on the page.
+        let text = match field.field {
+            Field::Text(text) if !text.password => Some(&text.value),
+            _ => None,
+        };
+        if mark.is_none() && text.is_none() {
             return Ok(());
         }
-        let style = ParagraphStyle {
-            font_size: field_text_size(rect.height),
-            ..ParagraphStyle::default()
-        };
-        let (shaped, line) = self.typesetter.borrow_mut().shape_line(value, &style)?;
-        let x = rect.x + (rect.width * 0.1).min(3.0);
-        let baseline = rect.y + (rect.height - line.height()) * 0.5 + line.baseline();
-        for run in shaped.paragraph.glyph_runs(&line, x, baseline, BLACK)? {
-            page.glyphs(&run.as_ref())?;
+        out.field_count += 1;
+        let fields = &mut out.fields;
+        fields.f32s(&area);
+        fields.block(field.field.name().as_bytes());
+        fields.block(field.field.label().as_bytes());
+        if let Some((kind, checked)) = mark {
+            fields.u8(kind);
+            fields.u8(u8::from(checked));
+        } else if let Some(value) = text {
+            fields.u8(0);
+            fields.block(value.as_bytes());
         }
         Ok(())
     }
 }
 
-fn check(page: &mut PageWriter<'_, '_>, rect: FormRect) {
-    let at = |x: f32, y: f32| (rect.x + x * rect.width, rect.y + y * rect.height);
-    let (start, corner, end) = (at(0.18, 0.5), at(0.4, 0.73), at(0.82, 0.25));
-    let path = vector_path(&VectorPath {
-        segments: vec![
-            Segment::MoveTo(start.0, start.1),
-            Segment::LineTo(corner.0, corner.1),
-            Segment::LineTo(end.0, end.1),
-        ],
-    });
-    stroke(page, rect.width.min(rect.height) * 0.12, path.as_ref());
-}
-
-/// A stroke with the PDF's initial line style.
-fn stroke(page: &mut PageWriter<'_, '_>, width: f32, path: Option<&crate::geometry::BezPath>) {
-    page.ops.u8(op::STROKE);
-    graphic::stroke_style(
-        &mut page.ops,
-        width,
-        LineCap::Butt,
-        LineJoin::Miter,
-        10.0,
-        None,
-    );
-    page.ops.fill(BLACK);
-    page.ops.path(path);
+fn draw(items: Vec<FieldItem>, out: &mut PageWriter<'_, '_>) -> Result<(), Error> {
+    for item in items {
+        match item {
+            FieldItem::Rect(rect) => out.shape(&DisplayItem::Rect(rect))?,
+            FieldItem::Path(path) => out.shape(&DisplayItem::Path(Box::new(path)))?,
+            FieldItem::Stroke(path) => out.shape(&DisplayItem::Stroke(Box::new(path)))?,
+            FieldItem::Glyphs(run) => out.glyphs(&run.as_ref())?,
+        }
+    }
+    Ok(())
 }

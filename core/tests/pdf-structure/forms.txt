@@ -1,0 +1,511 @@
+forms: 2 pages, PDF 1.7
+info
+  /Title "Forms"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /AcroForm
+    /DR
+      /Font
+        -
+          /Type /Font
+          /Subtype /Type1
+          /BaseFont /Helvetica
+          /Encoding /WinAnsiEncoding
+      /ProcSet [/PDF /Text /ImageC /ImageB]
+    /Fields
+      -
+        /DA "/ff0 9 Tf"
+        /DV "2026-0042"
+        /FT /Tx
+        /Ff 0
+        /Kids
+          - @1
+            /Type /Annot
+            /Subtype /Widget
+            /AP
+              /N @2 stream
+                /Type /XObject
+                /Subtype /Form
+                /BBox [0 0 68.5 18]
+                /Resources
+                  /Font
+                    - @3
+                      /Type /Font
+                      /Subtype /Type0
+                      /BaseFont /SUBSET+NotoSans-Regular
+                      /DescendantFonts
+                        -
+                          /Type /Font
+                          /Subtype /CIDFontType2
+                          /BaseFont /SUBSET+NotoSans-Regular
+                          /CIDSystemInfo
+                            /Ordering "Identity"
+                            /Registry "Adobe"
+                            /Supplement 0
+                          /CIDToGIDMap /Identity
+                          /DW 0
+                          /FontDescriptor
+                            /Type /FontDescriptor
+                            /Ascent 1069
+                            /CIDSet stream
+                              data 7 bytes, FNV-1a 7654864f2e7c981d
+                            /CapHeight 714
+                            /Descent -293
+                            /Flags 131076
+                            /FontBBox [0 -240 917 765]
+                            /FontFile2 stream
+                              data 5500 bytes, FNV-1a d66db38ad759d556
+                            /FontName /SUBSET+NotoSans-Regular
+                            /ItalicAngle 0
+                            /StemV 95.4
+                          /W [129 items, FNV-1a af0f46c36de619f0]
+                      /Encoding /Identity-H
+                      /ToUnicode stream
+                        /Type /CMap
+                        /WMode 0
+                        cmap
+                  /ProcSet [/PDF /Text /ImageC /ImageB]
+                content
+            /F 4
+            /MK <<>>
+            /Rect [482.51 780.62 551.01 798.62]
+            /StructParent 0
+          - @4
+            /Type /Annot
+            /Subtype /Widget
+            /AP
+              /N @2
+            /F 4
+            /MK <<>>
+            /Rect [482.51 780.62 551.01 798.62]
+            /StructParent 29
+        /T "reference"
+        /TU "Reference"
+        /V "2026-0042"
+      -
+        /DA "/ff0 10.5 Tf"
+        /DV "Erika Beispiel"
+        /FT /Tx
+        /Ff 2
+        /Kids
+          - @5
+            /Type /Annot
+            /Subtype /Widget
+            /AP
+              /N stream
+                /Type /XObject
+                /Subtype /Form
+                /BBox [0 0 247.12 21]
+                /Resources
+                  /Font
+                    - @3
+                  /ProcSet [/PDF /Text /ImageC /ImageB]
+                content
+            /F 4
+            /MK <<>>
+            /Rect [44.27 686.12 291.39 707.12]
+            /StructParent 1
+        /T "name"
+        /TU "Name"
+        /V "Erika Beispiel"
+      -
+        /DA "/ff0 10.5 Tf"
+        /DV ""
+        /FT /Tx
+        /Ff 0
+        /Kids
+          - @6
+            /Type /Annot
+            /Subtype /Widget
+            /AP
+              /N stream
+                /Type /XObject
+                /Subtype /Form
+                /BBox [0 0 247.12 21]
+                /Resources
+                  /ProcSet [/PDF /Text /ImageC /ImageB]
+                content
+            /F 4
+            /MK <<>>
+            /Rect [303.89 686.12 551.01 707.12]
+            /StructParent 2
+        /T "mail"
+        /TU "E-mail"
+        /V ""
+      -
+        /DA "/ff0 10.5 Tf"
+        /DV "AT"
+        /FT /Ch
+        /Ff 131072
+        /Kids
+          - @7
+            /Type /Annot
+            /Subtype /Widget
+            /AP
+              /N stream
+                /Type /XObject
+                /Subtype /Form
+                /BBox [0 0 248.12 21]
+                /Resources
+                  /Font
+                    - @3
+                  /ProcSet [/PDF /Text /ImageC /ImageB]
+                content
+            /F 4
+            /MK <<>>
+            /Rect [44.27 639.62 292.39 660.62]
+            /StructParent 3
+        /Opt [["DE" "Germany"] ["AT" "Austria"] "Switzerland"]
+        /T "country"
+        /TU "Country"
+        /V "AT"
+      -
+        /DA "/ff0 10.5 Tf"
+        /DV "1234"
+        /FT /Tx
+        /Ff 8192
+        /Kids
+          - @8
+            /Type /Annot
+            /Subtype /Widget
+            /AP
+              /N stream
+                /Type /XObject
+                /Subtype /Form
+                /BBox [0 0 250.62 21]
+                /Resources
+                  /Font
+                    - @3
+                  /ProcSet [/PDF /Text /ImageC /ImageB]
+                content
+            /F 4
+            /MK <<>>
+            /Rect [302.14 640.37 552.76 661.37]
+            /StructParent 4
+        /MaxLen 6
+        /T "pin"
+        /TU "PIN"
+        /V "1234"
+      -
+        /DA "/ff0 10.5 Tf 0.10980392 0.22352941 0.5568628 rg"
+        /DV "12"
+        /FT /Tx
+        /Ff 0
+        /Kids
+          - @9
+            /Type /Annot
+            /Subtype /Widget
+            /AP
+              /N stream
+                /Type /XObject
+                /Subtype /Form
+                /BBox [0 0 38.5 21]
+                /Resources
+                  /Font
+                    - @3
+                  /ProcSet [/PDF /Text /ImageC /ImageB]
+                content
+            /F 4
+            /MK <<>>
+            /Rect [83.754 604.706 122.254 625.706]
+            /StructParent 5
+        /Q 2
+        /T "amount"
+        /TU "Amount"
+        /V "12"
+      -
+        /DA "/ff0 10.5 Tf"
+        /FT /Ch
+        /Ff 393217
+        /Kids
+          - @10
+            /Type /Annot
+            /Subtype /Widget
+            /AP
+              /N stream
+                /Type /XObject
+                /Subtype /Form
+                /BBox [0 0 81.5 21]
+                /Resources
+                  /ProcSet [/PDF /Text /ImageC /ImageB]
+                content
+            /F 4
+            /MK <<>>
+            /Rect [243.419 604.706 324.919 625.706]
+            /StructParent 6
+        /Opt ["today" "tomorrow"]
+        /T "delivery"
+        /TU "Delivery"
+      -
+        /DA "/ff0 10.5 Tf"
+        /DV "Please ring twice.\nThe second line is long enough that it has to go on in a third one, because the field is only as wide as the page allows, whatever is written in it."
+        /FT /Tx
+        /Ff 4096
+        /Kids
+          - @11
+            /Type /Annot
+            /Subtype /Widget
+            /AP
+              /N stream
+                /Type /XObject
+                /Subtype /Form
+                /BBox [0 0 500.741 72.25]
+                /Resources
+                  /Font
+                    - @3
+                  /ProcSet [/PDF /Text /ImageC /ImageB]
+                content
+            /F 4
+            /MK <<>>
+            /Rect [47.27 514.956 548.01 587.206]
+            /StructParent 7
+        /T "note"
+        /TU "Note"
+        /V "Please ring twice.\nThe second line is long enough that it has to go on in a third one, because the field is only as wide as the page allows, whatever is written in it."
+      … 17 more items, FNV-1a b58033c7598dd717
+      -
+        /DA "/ff0 11.7 Tf"
+        /DV "DE"
+        /FT /Ch
+        /Ff 131072
+        /Kids
+          - @35
+            /Type /Annot
+            /Subtype /Widget
+            /AP
+              /N stream
+                /Type /XObject
+                /Subtype /Form
+                /BBox [0 0 70 18]
+                /Resources
+                  /Font
+                    - @3
+                  /ProcSet [/PDF /Text /ImageC /ImageB]
+                content
+            /F 4
+            /Rect [480 65.89 550 83.89]
+            /StructParent 27
+        /Opt [["DE" "Germany"] ["AT" "Austria"] "Switzerland"]
+        /T "place"
+        /TU "Placed on the page: a list that opens"
+        /V "DE"
+      -
+        /DA "/ff0 10.5 Tf"
+        /DV ""
+        /FT /Tx
+        /Ff 4096
+        /Kids
+          - @36
+            /Type /Annot
+            /Subtype /Widget
+            /AP
+              /N stream
+                /Type /XObject
+                /Subtype /Form
+                /BBox [0 0 506.741 251.618]
+                /Resources
+                  /ProcSet [/PDF /Text /ImageC /ImageB]
+                content
+            /F 4
+            /MK <<>>
+            /Rect [44.27 517.502 551.01 769.12]
+            /StructParent 30
+        /T "comment"
+        /TU "Comment on the next page"
+        /V ""
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Dest [page 1 /XYZ 42.52 752.87 0]
+        /Title "Order form"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Order form"
+          -
+            /Type /StructElem
+            /S /P
+            /K [1]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /Form
+            /Alt "Name"
+            /K
+              -
+                /Type /OBJR
+                /Obj @5
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [2]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /Form
+            /Alt "E-mail"
+            /K
+              -
+                /Type /OBJR
+                /Obj @6
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [3]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /Form
+            /Alt "Country"
+            /K
+              -
+                /Type /OBJR
+                /Obj @7
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [4]
+            /Pg page 1
+          … 28 more items, FNV-1a 50d4a57abe9db67b
+          -
+            /Type /StructElem
+            /S /Form
+            /Alt "Placed on the page: yes"
+            /K
+              -
+                /Type /OBJR
+                /Obj @34
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /Form
+            /Alt "Placed on the page: a list that opens"
+            /K
+              -
+                /Type /OBJR
+                /Obj @35
+                /Pg page 1
+        /Lang "en"
+    /ParentTree 32 entries
+    /ParentTreeNextKey 32
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+page 1
+  /Type /Page
+  /Annots [28 items, FNV-1a 4653eefaab329fa7]
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 3 bytes, FNV-1a f9981b1be47b8399
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -10 904 765]
+              /FontFile2 stream
+                data 2996 bytes, FNV-1a 93548d7e9aa0f3d6
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [57 items, FNV-1a 50d59e5a48e5ddb0]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @3
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 28
+  /Tabs /S
+  text
+    "Reference"
+    "Order form"
+    "NameE-mail"
+    "CountryPIN"
+    "I orderpieces, delivered"
+    "I accept the terms"
+    "Send me the newsletter"
+    "Wrap it as a gift"
+    "invoice"
+    "debit"
+    "cash"
+    "ArticlePiecesColor"
+    "Notebook"
+    "Monitor"
+    "Docking station"
+    "ResetOrder now"
+    "2026-0042"
+    "Erika Beispiel"
+    "Austria••••"
+    "12"
+    "Please ring twice."
+    "The second line is long enough that it has to go on in a third one, because the field is only as wide as"
+    "the page allows, whatever is written in it."
+    "Network"
+    "Servers"
+    "Phones"
+    "Security"
+    "S"
+    "M"
+    "1"
+    "2"
+    "3"
+    "1234"
+    "Germany"
+page 2
+  /Type /Page
+  /Annots [@4 @36]
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @3
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 31
+  /Tabs /S
+  text
+    "Reference"
+    "The field above did not fit on the first page."
+    "2026-0042"

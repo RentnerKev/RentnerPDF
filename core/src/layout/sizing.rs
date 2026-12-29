@@ -343,6 +343,25 @@ impl BoxTree {
                     height: frame.height(height),
                 }
             }
+            BoxKind::Field(field) => {
+                let space = input.available_space.width;
+                let space = space.limited(frame.inset.horizontal_axis_sum());
+                let content = match space.definite() {
+                    Some(space) => space.clamp(field.min_width, field.width),
+                    None if space.is_minimum() => field.min_width,
+                    None => field.width,
+                };
+                let height = frame.height(field.height);
+                let mut top = frame.inset.top;
+                if field.is_centered {
+                    top += (height - frame.inset.vertical_axis_sum() - field.height) / 2.0;
+                }
+                baseline = field.baseline.map(|line| top + line);
+                Size {
+                    width: frame.width(content),
+                    height,
+                }
+            }
             _ => Size {
                 width: frame.width(0.0),
                 height: frame.height(0.0),

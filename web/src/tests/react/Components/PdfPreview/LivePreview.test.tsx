@@ -4,6 +4,7 @@ import * as React from 'react'
 import {
     createEngine,
     document,
+    formField,
     page,
     previewResponse,
     text,
@@ -45,7 +46,7 @@ interface Form {
     readonly due?: Date
 }
 
-/** One element per line and a checkbox in front of the page. */
+/** One element per line, a checkbox in front of the page and two choices. */
 function formDocument({ lines, paid = false }: Form): DocumentInput {
     return document(
         {
@@ -71,6 +72,15 @@ function formDocument({ lines, paid = false }: Form): DocumentInput {
                             line,
                         ),
                     ),
+                ),
+                ...[true, false].map((isTransfer) =>
+                    formField({
+                        type: 'radio',
+                        name: 'method',
+                        label: isTransfer ? 'Transfer' : 'Card',
+                        value: isTransfer ? 'transfer' : 'card',
+                        checked: isTransfer !== paid,
+                    }),
                 ),
             ]),
         ],
@@ -162,9 +172,9 @@ clientTest('uses the texts of the language of the viewer', async () => {
             await until(() => all('⟦PDF-Seitenleiste⟧').length > 0)
             const root = get('⟦PDF-Vorschau⟧')
             expect(root.getAttribute('lang')).toBe('de')
-            // The names of the elements are the text of the document.
+            // The names of the elements and fields are texts of the document.
             expect(new Set(unmarkedTexts(container))).toEqual(
-                new Set(['One', 'Two', 'Three', 'Paid']),
+                new Set(['One', 'Two', 'Three', 'Paid', 'Transfer', 'Card']),
             )
             await update({ language: undefined })
             expect(get('PDF preview').getAttribute('lang')).toBeUndefined()
@@ -309,19 +319,24 @@ clientTest('the keyboard reaches every element', async () => {
     })
 })
 
-clientTest('screen readers hear the state of a checkbox', async () => {
+clientTest('screen readers hear the state of a choice', async () => {
     await withPreview(
         { input: { lines: ['One'], paid: true } },
         async (preview) => {
             const { get, update, until } = preview
             await until(() => isShown(preview))
-            function paid() {
-                return get('Paid').getAttribute('aria-checked')
+            function checked() {
+                return ['Paid', 'Transfer', 'Card'].map((name) =>
+                    get(name).getAttribute('aria-checked'),
+                )
             }
-            expect(paid()).toBe('true')
+            expect(checked()).toEqual(['true', 'false', 'true'])
             expect(get('Paid').getAttribute('aria-readonly')).toBe('true')
+            expect(get('Paid').getAttribute('role')).toBe('checkbox')
+            expect(get('Card').getAttribute('role')).toBe('radio')
             await update({ input: { lines: ['One'], paid: false } })
-            await until(() => paid() === 'false')
+            await until(() => checked()[0] === 'false')
+            expect(checked()).toEqual(['false', 'true', 'false'])
         },
     )
 })

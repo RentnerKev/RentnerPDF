@@ -114,13 +114,27 @@ const selections = [
         entry: 'index',
         symbol: 'QrCode',
         // 1.5.0: 13,783 bytes, of which 8.1 KB are the code (#548). Only
-        // documents that use it load it.
-        budget: 13.75 * 1024,
+        // documents that use it load it. The names of the properties of form
+        // fields (#549): 14,457 bytes.
+        budget: 14.25 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
             'invoice/payment-code',
             'invoice/presentation',
+        ],
+    },
+    {
+        entry: 'index',
+        symbol: 'TextField',
+        // 1.5.0 (#549): 6,735 bytes.
+        budget: 6.75 * 1024,
+        excluded: [
+            ...engineModules,
+            'jsx/evaluate',
+            'invoice/payment-code',
+            'invoice/presentation',
+            'qr/',
         ],
     },
     {
@@ -222,8 +236,9 @@ const selections = [
         // console during development (#488): +844 B, 48,774 bytes.
         // The worker of the package: what starts it and the URLs of the
         // files that it loads (#530): +1,572 B, 50,346 bytes. Callbacks that
-        // do not keep the input in memory (#529): +91 B, 50,457 bytes.
-        budget: 49.75 * 1024,
+        // do not keep the input in memory (#529): +91 B, 50,457 bytes. 1.5.0:
+        // form fields in the layout (#549): +901 B, 51,358 bytes.
+        budget: 50 * 1024 + 512,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -330,8 +345,9 @@ const selections = [
         // development (#488): +1,488 B, 60,343 bytes. Callbacks that do not
         // keep the input in memory (#529): +400 B, 60,743 bytes. No more code
         // for WebAssembly files from before 1.2.0 (#537): -509 B, 60,159
+        // bytes. 1.5.0: form fields in the layout (#549): +1,029 B, 61,188
         // bytes.
-        budget: 59.25 * 1024,
+        budget: 60 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
@@ -734,6 +750,7 @@ test('loads the PDF view of an XML source with its first PDF', async () => {
     // The delivery address, references and item details: 34,864 bytes. The
     // preceding invoices and the text of a direct debit: 35,617 bytes. What
     // the code of a transfer shares with it, such as the check of a creditor
-    // reference (#548): 36,028 bytes.
-    expect(total(view)).toBeLessThanOrEqual(35.25 * 1024)
+    // reference (#548): 36,028 bytes. The properties of form fields (#549):
+    // 36,702 bytes.
+    expect(total(view)).toBeLessThanOrEqual(36 * 1024)
 })

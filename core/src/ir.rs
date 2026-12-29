@@ -25,7 +25,10 @@ pub use fields::{
     InlineRun, MarkerField, MarkerSelect, MarkerSet, PageNumberField, PageNumberFormat,
     PageReferenceField, PageScope, Placeholder, TextContent, TextPart, TotalPagesField,
 };
-pub use form::{FormField, FormRect};
+pub use form::{
+    ButtonAction, ButtonField, CheckboxField, Field, FieldOption, FormField, FormRect,
+    LabeledOption, ListField, RadioField, SelectField, TextField,
+};
 pub use hyphenation::Hyphenation;
 pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
 pub use style::{
@@ -520,7 +523,7 @@ wire_keyword!(NodeKind {
 
 impl ReadJson for Node {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        tagged::read(reader, |kind, payload| match kind {
+        tagged::read(reader, "t", |kind, payload| match kind {
             NodeKind::View => payload.read().map(Self::View),
             NodeKind::Text => payload.read().map(Self::Text),
             NodeKind::Image => payload.read().map(Self::Image),
@@ -564,6 +567,8 @@ pub struct ViewNode {
     /// `data-*` attributes, named without their prefix. The PDF never
     /// contains them; a live preview reports them for clicks.
     pub dataset: Option<Dataset>,
+    /// Makes the box a field of a form. Only a button has children.
+    pub field: Option<Box<Field>>,
 }
 
 wire_struct!(ViewNode {
@@ -579,6 +584,7 @@ wire_struct!(ViewNode {
     bookmark: "bookmark" => optional,
     markers: "markers" => default,
     dataset: "dataset" => optional,
+    field: "field" => optional,
 });
 
 /// A paragraph of text; `\n` starts a new line.

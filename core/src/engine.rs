@@ -518,7 +518,7 @@ impl Engine {
             }
         };
         drop(ir);
-        if purpose == Purpose::Viewer && !document.form_fields.is_empty() {
+        if purpose == Purpose::Viewer && crate::forms::first_field(&document).is_some() {
             return Err(Error::new(
                 ErrorCode::UnsupportedLetterhead,
                 "form fields are unsupported in layout preview",

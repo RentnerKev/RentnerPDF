@@ -333,6 +333,7 @@ fn tag_kind(index: usize, kind: &ElementKind, alt: Option<&str>, ids: &mut Heade
             .with_col_span(span(*col_span))
             .into(),
         ElementKind::Link => Tag::Link.into(),
+        ElementKind::Form => Tag::Form.into(),
     }
 }
 

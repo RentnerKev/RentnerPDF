@@ -14,6 +14,8 @@ mod colors;
 mod columns;
 #[path = "viewer/font_text.rs"]
 mod font_text;
+#[path = "viewer/form_fields.rs"]
+mod form_fields;
 #[path = "viewer/gradients.rs"]
 mod gradients;
 #[path = "viewer/meshes.rs"]
@@ -352,12 +354,11 @@ fn acroform_round_trips_values_widget_states_and_print_appearances() {
     assert!(content.fields[1].no_toggle_to_off);
     assert_eq!(content.fields[2].export_value.as_deref(), Some("B"));
     assert_eq!(content.fields[3].options[1].label, "Beta");
-    assert!(content.fields[4].read_only && content.fields[4].password);
+    assert!(content.fields[4].password && !content.fields[4].read_only);
     assert!(content.fields[4].value.is_empty());
     assert!(content.fields[6].read_only);
     for edit in [
         ("readOnly", "different"),
-        ("password", "different"),
         ("method", ""),
         ("choice", "unknown"),
         ("customer.contact", "two\nlines"),

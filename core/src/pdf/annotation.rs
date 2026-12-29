@@ -6,13 +6,17 @@ use crate::pdf::action::LinkAction;
 use crate::pdf::configure::ValidationError;
 use crate::pdf::destination::Destination;
 use crate::pdf::error::Result;
+use crate::pdf::form::OFF;
 use crate::pdf::page::page_root_transform;
 use crate::pdf::serialize::{Section, Serializer};
 use crate::pdf::stream::Stream;
 use crate::pdf::surface::Location;
-use crate::pdf::writer::types::{AnnotationFlags, AnnotationType as PdfAnnotationType};
-use crate::pdf::writer::{Finish, Name, Ref, TextStr};
+use crate::pdf::writer::types::{ActionType, AnnotationFlags, AnnotationType as PdfAnnotationType};
+use crate::pdf::writer::{Finish, Name, Ref, Str, TextStr};
 use crate::pdf::xobject::XObject;
+
+/// The flag of a submit action that sends the values as `application/x-www-form-urlencoded`.
+const EXPORT_FORMAT: i32 = 1 << 2;
 
 /// An annotation of a page.
 pub struct Annotation {
@@ -180,18 +184,34 @@ impl LinkAnnotation {
 enum WidgetAppearance {
     /// One appearance stream.
     Simple(Box<Stream>),
-    /// The appearance of the two states of a check box.
+    /// The appearance of the two states of a check box or a radio button.
     Dual {
         checked: bool,
+        /// The name of the selected state.
+        state: Box<str>,
         off: Box<Stream>,
         on: Box<Stream>,
     },
+}
+
+/// What happens when a widget is clicked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum WidgetAction {
+    /// The fields get their default values.
+    Reset,
+    /// The values go to this address, encoded like those of an HTML form.
+    Submit(String),
 }
 
 /// A widget annotation: the visual part of a form field.
 pub struct WidgetAnnotation {
     rect: Rect,
     appearance: WidgetAppearance,
+    /// A name of its own, for the choices of a radio group.
+    alt_name: Option<String>,
+    action: Option<WidgetAction>,
+    /// Whether the page shows the background and the border.
+    is_bare: bool,
 }
 
 impl WidgetAnnotation {
@@ -199,18 +219,42 @@ impl WidgetAnnotation {
         Self {
             rect,
             appearance: WidgetAppearance::Simple(Box::new(appearance)),
+            alt_name: None,
+            action: None,
+            is_bare: false,
         }
     }
 
-    pub(crate) fn dual(rect: Rect, checked: bool, off: Stream, on: Stream) -> Self {
+    /// A widget with the appearances of the state `Off` and of the one named `state`.
+    pub(crate) fn dual(rect: Rect, checked: bool, state: &str, off: Stream, on: Stream) -> Self {
         Self {
             rect,
             appearance: WidgetAppearance::Dual {
                 checked,
+                state: state.into(),
                 off: Box::new(off),
                 on: Box::new(on),
             },
+            alt_name: None,
+            action: None,
+            is_bare: false,
         }
+    }
+
+    pub(crate) fn with_alt_name(mut self, alt_name: String) -> Self {
+        self.alt_name = Some(alt_name);
+        self
+    }
+
+    pub(crate) fn with_action(mut self, action: WidgetAction) -> Self {
+        self.action = Some(action);
+        self
+    }
+
+    /// Tells readers that the field has neither a background nor a border.
+    pub(crate) fn bare(mut self) -> Self {
+        self.is_bare = true;
+        self
     }
 
     fn serialize(
@@ -226,8 +270,14 @@ impl WidgetAnnotation {
             WidgetAppearance::Simple(stream) => {
                 Registered::Simple(ser.register(XObject::new(*stream, false, None, None)))
             }
-            WidgetAppearance::Dual { checked, off, on } => Registered::Dual {
+            WidgetAppearance::Dual {
                 checked,
+                state,
+                off,
+                on,
+            } => Registered::Dual {
+                checked,
+                state,
                 off: ser.register(XObject::new(*off, false, None, None)),
                 on: ser.register(XObject::new(*on, false, None, None)),
             },
@@ -249,8 +299,13 @@ impl WidgetAnnotation {
             Registered::Simple(stream) => {
                 annotation.appearance().normal().stream(stream);
             }
-            Registered::Dual { checked, off, on } => {
-                let (off_name, on_name) = (Name(b"Off"), Name(b"Yes"));
+            Registered::Dual {
+                checked,
+                state,
+                off,
+                on,
+            } => {
+                let (off_name, on_name) = (Name(OFF.as_bytes()), Name(state.as_bytes()));
                 annotation.appearance_state(if checked { on_name } else { off_name });
                 let mut appearance = annotation.appearance();
                 appearance
@@ -259,6 +314,28 @@ impl WidgetAnnotation {
                     .pair(off_name, off)
                     .pair(on_name, on);
             }
+        }
+        if self.is_bare {
+            annotation.insert(Name(b"MK")).dict();
+        }
+        if let Some(alt_name) = &self.alt_name {
+            annotation.alternate_name(TextStr(alt_name));
+        }
+        match &self.action {
+            Some(WidgetAction::Reset) => {
+                annotation.action().action_type(ActionType::ResetForm);
+            }
+            Some(WidgetAction::Submit(url)) => {
+                let mut action = annotation.action();
+                action
+                    .action_type(ActionType::SubmitForm)
+                    .submit_flags(EXPORT_FORMAT);
+                action
+                    .target()
+                    .file_system(Name(b"URL"))
+                    .path(Str(url.as_bytes()));
+            }
+            None => {}
         }
         if let Some(parent) = parent {
             annotation.parent(parent);
@@ -275,5 +352,10 @@ impl WidgetAnnotation {
 /// The references of the appearance streams of a widget.
 enum Registered {
     Simple(Ref),
-    Dual { checked: bool, off: Ref, on: Ref },
+    Dual {
+        checked: bool,
+        state: Box<str>,
+        off: Ref,
+        on: Ref,
+    },
 }

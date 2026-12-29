@@ -6,6 +6,7 @@
 import * as React from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { datasetOf } from '../components/dataset.ts'
+import { fieldParts, isEmpty } from '../components/field-parts.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { hasNoChildren, regionVariant } from '../components/page-regions.ts'
 import { qrCodeParts } from '../components/qr-code.ts'
@@ -15,7 +16,9 @@ import { unknownProperties } from '../components/unknown-properties.ts'
 import type { ComponentName } from '../components/Types/unknown-properties.types.ts'
 import type {
     AnchorProps,
+    ButtonFieldProps,
     CellProps,
+    CheckboxFieldProps,
     DataTableAttributes,
     DataTableProps,
     DocumentAttributes,
@@ -25,6 +28,7 @@ import type {
     ImageProps,
     KeepProps,
     LinkProps,
+    ListFieldProps,
     MarkerProps,
     PageBreakProps,
     PageNumberProps,
@@ -32,9 +36,12 @@ import type {
     PageProps,
     PageVariantProps,
     QrCodeProps,
+    RadioFieldProps,
     RowProps,
+    SelectFieldProps,
     SvgProps,
     TableProps,
+    TextFieldProps,
     TextProps,
     TocEntryProps,
     TotalPagesProps,
@@ -66,7 +73,7 @@ import {
     totalPages,
     view,
 } from '../ir/factories.ts'
-import type { Attachment } from '../ir/ir.generated.ts'
+import type { Attachment, Field } from '../ir/ir.generated.ts'
 import type { LetterheadInput, SvgNodeInput } from '../ir/Types/input.types.ts'
 import { attributeValue, markupProps } from './attributes.ts'
 import { CellColumnContext } from './cell-column.ts'
@@ -653,6 +660,72 @@ export const QrCode = /*#__PURE__*/ component<QrCodeProps>(
     (props, registry) => {
         noChildren('QrCode', props)
         return drawing(registry, svg(qrCodeParts(props)))
+    },
+)
+
+function fieldElement(
+    type: Field['type'],
+    props: object,
+    registry: RenderRegistry,
+    // The engine explains that only a button has children.
+    children = (props as { readonly children?: ReactNode }).children,
+): ReactElement {
+    return element1(
+        registry,
+        'rpdf-view',
+        view(fieldParts(type, props)),
+        children,
+    )
+}
+
+/**
+ * A text that the reader of the PDF can fill in, with several lines if it is
+ * `multiline`. `className` styles the box and the text; without a width, it
+ * fills its container like a `View`.
+ */
+export const TextField = /*#__PURE__*/ component<TextFieldProps>(
+    'TextField',
+    (props, registry) => fieldElement('text', props, registry),
+)
+
+/** A box that the reader of the PDF can tick. Its text is a `Text` next to it. */
+export const CheckboxField = /*#__PURE__*/ component<CheckboxFieldProps>(
+    'CheckboxField',
+    (props, registry) => fieldElement('checkbox', props, registry),
+)
+
+/**
+ * One choice of a group, of which one can be selected. The choices of a group
+ * have the same `name`.
+ */
+export const RadioField = /*#__PURE__*/ component<RadioFieldProps>(
+    'RadioField',
+    (props, registry) => fieldElement('radio', props, registry),
+)
+
+/** One of several `options` in a list that opens; `editable` allows other values. */
+export const SelectField = /*#__PURE__*/ component<SelectFieldProps>(
+    'SelectField',
+    (props, registry) => fieldElement('select', props, registry),
+)
+
+/** A list that shows several `options` at once, of which one or, if `multiple`, more are selected. */
+export const ListField = /*#__PURE__*/ component<ListFieldProps>(
+    'ListField',
+    (props, registry) => fieldElement('list', props, registry),
+)
+
+/**
+ * A button that resets the form or sends its values to an address. It shows
+ * its children, or its `label` without any.
+ */
+export const ButtonField = /*#__PURE__*/ component<ButtonFieldProps<ReactNode>>(
+    'ButtonField',
+    (props, registry) => {
+        const children = isEmpty(props.children)
+            ? React.createElement(Text, null, props.label)
+            : props.children
+        return fieldElement('button', props, registry, children)
     },
 )
 

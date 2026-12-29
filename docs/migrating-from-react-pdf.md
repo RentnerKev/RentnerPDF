@@ -265,7 +265,15 @@ React-PDF renders in the page. RentnerPDF renders in the browser with the WebAss
 
 ## Form fields
 
-Use `Document.formFields` for fillable text inputs and checkboxes. [Forms and signatures](usage.md#forms-and-signatures)
+| React-PDF   | RentnerPDF                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------ |
+| `TextInput` | `<TextField name label value>`, with `multiline`, `password` and `maxLength`; `text-right` for `align` |
+| `Checkbox`  | `<CheckboxField name label checked>`, and `<RadioField>` for one choice of a group                     |
+| `Select`    | `<SelectField name label options value>`: `options` for `select`, `editable` for `edit`                |
+| `List`      | `<ListField name label options values>`: `options` for `select`, `multiple` for `multiSelect`          |
+| `FieldSet`  | Not needed: every field has a `name` of its own                                                        |
+
+Every field needs a `label` for screen readers, and `className` styles it. [Form fields](usage.md#form-fields)
 
 ## No equivalent yet
 

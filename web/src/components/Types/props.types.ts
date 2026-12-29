@@ -7,6 +7,7 @@ import type { EInvoiceOptions } from '../../invoice/Types/presentation.types.ts'
 import type {
     Dir,
     FacturX,
+    Field,
     FormField,
     HeaderScope,
     Hyphenation,
@@ -500,6 +501,40 @@ export interface QrCodeProps extends Omit<SvgAttributes, 'src' | 'alt'> {
      */
     readonly quietZone?: boolean
 }
+
+/** What the box of every form field takes. Its `label` describes it. */
+export type FieldAttributes = Omit<ViewAttributes, 'role' | 'alt'>
+
+type FieldOf<Type extends Field['type']> = Omit<
+    Extract<Field, { type: Type }>,
+    'type'
+>
+
+/** The properties of a `TextField`. */
+export interface TextFieldProps extends FieldAttributes, FieldOf<'text'> {}
+
+/** The properties of a `CheckboxField`. */
+export interface CheckboxFieldProps
+    extends FieldAttributes, FieldOf<'checkbox'> {}
+
+/** The properties of a `RadioField`. */
+export interface RadioFieldProps extends FieldAttributes, FieldOf<'radio'> {}
+
+/** The properties of a `SelectField`. */
+export interface SelectFieldProps extends FieldAttributes, FieldOf<'select'> {}
+
+/** The properties of a `ListField`. */
+export interface ListFieldProps extends FieldAttributes, FieldOf<'list'> {}
+
+/** The properties of a `ButtonField`. */
+export interface ButtonFieldProps<TNode>
+    extends FieldAttributes, FieldOf<'button'> {
+    /** What the button shows instead of its `label`. */
+    readonly children?: TNode
+}
+
+/** A form field of any `type` with the box around it, for `formField()`. */
+export type FormFieldAttributes = Field & FieldAttributes
 
 /**
  * How a column of an element table is laid out: `width` (points,

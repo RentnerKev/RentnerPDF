@@ -7,13 +7,20 @@ use super::scopes::ScopeKind;
 use super::shapes::Bounds;
 use super::{PagePaint, Painter};
 use crate::display::Affine as Matrix;
-use crate::display::{ArtifactKind, ElementArea, FigureBounds, LinkArea, Mark, MarkSpan};
+use crate::display::{
+    ArtifactKind, DisplayItem, ElementArea, FigureBounds, LineCap, LinkArea, Mark, MarkSpan,
+    Segment, StrokedPath, VectorPath,
+};
 use crate::error::Error;
+use crate::forms::{FieldArea, FieldBox, TEXT_INSET, is_block};
 use crate::geometry::Affine;
+use crate::ir::{Field, FormRect};
+use crate::layout::geometry::Layout;
 use crate::layout::structure::{key, link_alt};
 use crate::layout::transform::bounding_box;
 use crate::layout::tree::BoxId;
 use crate::navigation::ElementData;
+use crate::text::TextDirection;
 
 impl Painter<'_, '_> {
     /// Starts a run of items with `mark` in tagged documents; an empty run
@@ -108,6 +115,7 @@ impl Painter<'_, '_> {
             self.push_span(offset + span.start, span.mark);
         }
         self.links.extend_from_slice(&paint.links);
+        self.forms.extend_from_slice(&paint.forms);
         self.elements.extend_from_slice(&paint.elements);
         Ok(())
     }
@@ -143,6 +151,91 @@ impl Painter<'_, '_> {
                 alt,
             });
         }
+    }
+
+    /// Records where form field `id` with the box `bounds` is and what it
+    /// shows, and draws the arrow of a list that opens.
+    pub(super) fn form_field(&mut self, id: BoxId, field: &Arc<FieldBox>, bounds: Bounds) {
+        let Layout {
+            border, padding, ..
+        } = &self.tree.node(id).layout;
+        let edges = [border.top, border.right, border.bottom, border.left];
+        let padding_edges = [padding.top, padding.right, padding.bottom, padding.left];
+        let Some(padding_box) = bounds.inset(edges) else {
+            return;
+        };
+        // A field without room for its padding can still be used.
+        let (content, padding_edges) = padding_box
+            .inset(padding_edges)
+            .map_or((padding_box, [0.0; 4]), |content| (content, padding_edges));
+        let area = match &field.field {
+            Field::Button(_) => bounds,
+            Field::Checkbox(_) | Field::Radio(_) => padding_box,
+            kind => {
+                // Readers keep this space from the text themselves.
+                let [top, mut right, bottom, mut left] =
+                    padding_edges.map(|edge| edge.min(TEXT_INSET));
+                if matches!(kind, Field::Select(_)) {
+                    let is_rtl = field.text.direction == TextDirection::Rtl;
+                    let (x, space) = if is_rtl {
+                        left = padding_edges[3];
+                        (padding_box.x, left)
+                    } else {
+                        right = padding_edges[1];
+                        (content.x + content.width, right)
+                    };
+                    self.arrow(field, x + space / 2.0, space, padding_box);
+                }
+                let (y, height) = if is_block(kind) {
+                    (content.y - top, content.height + top + bottom)
+                } else {
+                    (padding_box.y, padding_box.height)
+                };
+                Bounds {
+                    x: content.x - left,
+                    y,
+                    width: content.width + left + right,
+                    height,
+                }
+            }
+        };
+        let Some(area) = self.visible_link_area(area) else {
+            return;
+        };
+        let content = self
+            .transform()
+            .map_or(content, |matrix| content.transform(matrix));
+        self.forms.push(FieldArea {
+            rect: form_rect(area),
+            content: form_rect(content),
+            field: Arc::clone(field),
+            key: key(id),
+        });
+    }
+
+    /// An arrow that points down, around `x` in the padding of a field.
+    fn arrow(&mut self, field: &FieldBox, x: f32, space: f32, bounds: Bounds) {
+        let side = (field.text.font_size * 0.3).min(space * 0.3);
+        if side <= 0.0 {
+            return;
+        }
+        self.mark(Mark::Artifact(
+            self.artifact.unwrap_or(ArtifactKind::Layout),
+        ));
+        let y = bounds.y + bounds.height / 2.0;
+        self.items.push(DisplayItem::Stroke(Box::new(StrokedPath {
+            path: VectorPath {
+                segments: vec![
+                    Segment::MoveTo(x - side, y - side / 2.0),
+                    Segment::LineTo(x, y + side / 2.0),
+                    Segment::LineTo(x + side, y - side / 2.0),
+                ],
+            },
+            width: side / 3.0,
+            fill: field.fill,
+            cap: LineCap::Butt,
+            dash: None,
+        })));
     }
 
     /// Records where a fragment of an element is for a live preview.
@@ -224,6 +317,15 @@ impl Painter<'_, '_> {
             scopes = rest;
         }
         Some(transform.map_or(bounds, |transform| bounds.transform(transform)))
+    }
+}
+
+fn form_rect(bounds: Bounds) -> FormRect {
+    FormRect {
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
     }
 }
 

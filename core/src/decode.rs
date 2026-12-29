@@ -9,9 +9,11 @@
 //! silently dropped. Such errors name the IR path of the field they are
 //! about (`pages[0].children[1].colour`).
 
+mod forms;
 mod table;
 pub(crate) mod wire;
 
+use std::cell::RefCell;
 use std::fmt::Display;
 
 use crate::channel::{END_BYTES, VALUE_BYTES};
@@ -21,6 +23,7 @@ use crate::ir::{
     TextContent, TextPart,
 };
 use crate::limits::Limits;
+use forms::FieldNames;
 use table::check_table;
 
 /// PDF page boxes must stay within 3–14,400 pt (ISO 32000-1, Annex C).
@@ -33,8 +36,8 @@ pub(crate) fn decode(
     limits: &Limits,
 ) -> Result<Document, Error> {
     check_sizes(input, assets, limits)?;
-    let document = Document::from_json(input)?;
-    check(&document, assets, limits)?;
+    let mut document = Document::from_json(input)?;
+    check(&mut document, assets, limits)?;
     Ok(document)
 }
 
@@ -107,65 +110,8 @@ pub(crate) fn decode_markup(
     check_sizes(input, assets, limits)?;
     let mut document = crate::markup::to_document(input, limits)?;
     document.channel = channel;
-    check(&document, assets, limits)?;
+    check(&mut document, assets, limits)?;
     Ok(document)
-}
-
-fn check_form_fields(fields: &[crate::ir::FormField], limits: &Limits) -> Result<(), Error> {
-    let mut field_names = std::collections::HashSet::with_capacity(fields.len());
-    for (index, field) in fields.iter().enumerate() {
-        let (name, label, page, rect) = field.placement();
-        let path = &format_args!("formFields[{index}]");
-        if name.trim().is_empty() || name.contains('.') || name.chars().any(char::is_control) {
-            return Err(invalid(
-                "a form field needs a nonblank name without periods or control characters",
-                format!("{path}.name"),
-            ));
-        }
-        if !field_names.insert(name) {
-            return Err(invalid("duplicate form field name", format!("{path}.name")));
-        }
-        if label.trim().is_empty() || label.chars().any(char::is_control) {
-            return Err(invalid(
-                "a form field needs an accessible label without control characters",
-                format!("{path}.label"),
-            ));
-        }
-        if page == 0 {
-            return Err(invalid(
-                "physical page numbers start at 1",
-                format!("{path}.page"),
-            ));
-        }
-        if !(rect.x >= 0.0
-            && rect.y >= 0.0
-            && rect.width > 0.0
-            && rect.height > 0.0
-            && rect.x + rect.width > rect.x
-            && rect.y + rect.height > rect.y)
-        {
-            return Err(invalid(
-                "a field rectangle needs nonnegative coordinates and positive dimensions",
-                format!("{path}.rect"),
-            ));
-        }
-        if let crate::ir::FormField::Text { value, .. } = field {
-            if value.len() > limits.max_text_bytes {
-                return Err(Error::new(
-                    ErrorCode::LimitExceeded,
-                    "form field value exceeds the text byte limit",
-                )
-                .at(format!("{path}.value")));
-            }
-            if value.chars().any(char::is_control) {
-                return Err(invalid(
-                    "a single-line text field value cannot contain control characters",
-                    format!("{path}.value"),
-                ));
-            }
-        }
-    }
-    Ok(())
 }
 
 fn check_sizes(input: &[u8], assets: &[impl AsRef<[u8]>], limits: &Limits) -> Result<(), Error> {
@@ -173,8 +119,15 @@ fn check_sizes(input: &[u8], assets: &[impl AsRef<[u8]>], limits: &Limits) -> Re
 }
 
 /// The checks both input formats share once they are a document.
-fn check(document: &Document, assets: &[impl AsRef<[u8]>], limits: &Limits) -> Result<(), Error> {
-    validate(document, assets, limits)?;
+fn check(
+    document: &mut Document,
+    assets: &[impl AsRef<[u8]>],
+    limits: &Limits,
+) -> Result<(), Error> {
+    if validate(document, assets, limits)? {
+        // Assistive technology needs the labels of the fields.
+        document.tagged.get_or_insert(true);
+    }
     crate::metadata::validate(&document.meta)?;
     crate::navigation::validate(document)?;
     crate::attachments::validate(&document.attachments)?;
@@ -182,12 +135,16 @@ fn check(document: &Document, assets: &[impl AsRef<[u8]>], limits: &Limits) -> R
 }
 
 /// What validation checks every node against.
+#[derive(Clone, Copy)]
 struct Bounds<'a> {
     limits: &'a Limits,
     assets: usize,
     channel: ChannelSizes,
     /// Validating a header or footer, where markers have no effect.
     in_region: bool,
+    /// Validating the content of a button in a form.
+    in_button: bool,
+    fields: &'a RefCell<FieldNames>,
 }
 
 /// The columnar channel's buffers: their asset indices, so no node uses
@@ -201,11 +158,13 @@ struct ChannelSizes {
     values: Option<usize>,
 }
 
+/// Checks everything but what the parts of a document are to each other;
+/// returns whether there are form fields.
 fn validate(
     document: &Document,
     assets: &[impl AsRef<[u8]>],
     limits: &Limits,
-) -> Result<(), Error> {
+) -> Result<bool, Error> {
     // `read_ir` checked the IR version already, and markup always produces the current one.
     if document.pages.len() > limits.max_pages {
         return Err(Error::new(
@@ -224,16 +183,7 @@ fn validate(
         })?,
         None => ChannelSizes::default(),
     };
-    let bounds = Bounds {
-        limits,
-        assets: assets.len(),
-        channel,
-        in_region: false,
-    };
-    let region_bounds = Bounds {
-        in_region: true,
-        ..bounds
-    };
+    let mut names = FieldNames::default();
     let mut nodes = 0;
     count_parts(
         document.form_fields.len(),
@@ -241,7 +191,20 @@ fn validate(
         &"formFields",
         limits,
     )?;
-    check_form_fields(&document.form_fields, limits)?;
+    forms::check_form_fields(&document.form_fields, &mut names, limits)?;
+    let fields = &RefCell::new(names);
+    let bounds = Bounds {
+        limits,
+        assets: assets.len(),
+        channel,
+        in_region: false,
+        in_button: false,
+        fields,
+    };
+    let region_bounds = Bounds {
+        in_region: true,
+        ..bounds
+    };
     for (index, page) in document.pages.iter().enumerate() {
         let path = &format_args!("pages[{index}]");
         if let PageSize::Custom(custom) = page.size
@@ -286,7 +249,7 @@ fn validate(
             &bounds,
         )?;
     }
-    Ok(())
+    Ok(!fields.borrow().is_empty())
 }
 
 /// Class strings beyond the limits are errors, not warnings: they are never
@@ -419,6 +382,19 @@ fn check_node(
             check_class_name(view.class_name.as_deref(), path, limits)?;
             check_style(view.style.as_deref(), path, limits)?;
             check_markers(&view.markers, false, path, bounds, nodes)?;
+            if bounds.in_button {
+                forms::check_in_button(view, path)?;
+            }
+            let bounds = &if let Some(field) = &view.field {
+                let names = &mut bounds.fields.borrow_mut();
+                forms::check_view(view, field, names, path, limits)?;
+                Bounds {
+                    in_button: true,
+                    ..*bounds
+                }
+            } else {
+                *bounds
+            };
             count_nodes(&view.children, path, depth + 1, nodes, bounds)?;
         }
         Node::Text(text) => {
@@ -429,6 +405,7 @@ fn check_node(
                 limits,
                 nodes,
                 bytes: 0,
+                in_button: bounds.in_button,
             }
             .check(&text.text, path, depth)?;
         }
@@ -508,6 +485,7 @@ struct TextBounds<'a> {
     limits: &'a Limits,
     nodes: &'a mut usize,
     bytes: usize,
+    in_button: bool,
 }
 
 impl TextBounds<'_> {
@@ -529,6 +507,9 @@ impl TextBounds<'_> {
                     check_depth(part_path, depth + 1, self.limits)?;
                     check_class_name(span.class_name.as_deref(), part_path, self.limits)?;
                     check_style(span.style.as_deref(), part_path, self.limits)?;
+                    if self.in_button && span.href.is_some() {
+                        return Err(forms::content_of_button("href", part_path));
+                    }
                     self.check(&span.text, part_path, depth + 1)?;
                 }
             }

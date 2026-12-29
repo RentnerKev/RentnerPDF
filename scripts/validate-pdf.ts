@@ -88,6 +88,10 @@ const pdfA1Refusals: Readonly<Record<string, string>> = {
     shadows: transparency,
     letterhead: transparency,
 }
+/** What the engine refuses under every flavour. */
+const refusedEverywhere: Readonly<Record<string, string>> = {
+    forms: 'form fields are not supported with a standard',
+}
 const refusals: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     '1a': {
         ...pdfA1Refusals,
@@ -265,7 +269,7 @@ for (const flavour of selected) {
     const standard = flavours.get(flavour) as Standard
     const directory = join(out, flavour)
     mkdirSync(directory, { recursive: true })
-    const expected = refusals[flavour] ?? {}
+    const expected = { ...refusedEverywhere, ...refusals[flavour] }
     const documents =
         flavour === 'ua1' ? [...samples, ...accessibilitySamples] : samples
     // eslint-disable-next-line no-await-in-loop -- one flavour after another; its documents render in parallel

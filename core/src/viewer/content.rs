@@ -401,6 +401,7 @@ fn json_field(out: &mut String, field: FieldRegion) -> Result<(), Error> {
         ("password", field.password),
         ("editable", field.editable),
         ("list", field.list),
+        ("multiple", field.multiple),
         ("noToggleToOff", field.no_toggle_to_off),
     ] {
         if enabled {
