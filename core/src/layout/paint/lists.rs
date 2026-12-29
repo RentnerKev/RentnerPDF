@@ -143,7 +143,13 @@ impl Painter<'_, '_> {
         let right = bounds.x + bounds.width - layout.border.right - layout.padding.right;
         let baseline = match &node.kind {
             BoxKind::Text(_) => return,
-            BoxKind::Field(field) => field.baseline.map(|baseline| top + baseline),
+            BoxKind::Field(field) => {
+                let bottom =
+                    bounds.y + bounds.height - layout.border.bottom - layout.padding.bottom;
+                field
+                    .baseline_in(bottom - top)
+                    .map(|baseline| top + baseline)
+            }
             BoxKind::Container | BoxKind::Image(_) | BoxKind::Table(_) => None,
         };
         let first = FirstLine {

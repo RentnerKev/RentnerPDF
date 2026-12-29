@@ -352,11 +352,9 @@ impl BoxTree {
                     None => field.width,
                 };
                 let height = frame.height(field.height);
-                let mut top = frame.inset.top;
-                if field.is_centered {
-                    top += (height - frame.inset.vertical_axis_sum() - field.height) / 2.0;
-                }
-                baseline = field.baseline.map(|line| top + line);
+                baseline = field
+                    .baseline_in(height - frame.inset.vertical_axis_sum())
+                    .map(|line| frame.inset.top + line);
                 Size {
                     width: frame.width(content),
                     height,

@@ -166,6 +166,18 @@ pub(in crate::layout) struct FieldLeaf {
     pub(in crate::layout) is_centered: bool,
 }
 
+impl FieldLeaf {
+    /// The place of the first line of text in a content box of `height`.
+    pub(in crate::layout) fn baseline_in(&self, height: f32) -> Option<f32> {
+        let above = if self.is_centered {
+            (height - self.height) / 2.0
+        } else {
+            0.0
+        };
+        self.baseline.map(|baseline| above + baseline)
+    }
+}
+
 /// Inline storage for small child lists (up to 5 on 64-bit, up to 2 on 32-bit
 /// WASM) at the exact size of `Vec<BoxId>`, avoiding heap allocations for
 /// single-child table cells and small containers.

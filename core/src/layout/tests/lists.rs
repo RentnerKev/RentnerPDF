@@ -277,6 +277,14 @@ fn an_item_without_text_has_a_line_for_its_marker() {
             ("4. ", 4.79, 55.5),
         ],
     );
+    // A share of a height that nobody knows does not take the line away.
+    for class in ["h-full", "min-h-full", "max-h-full"] {
+        let items = [item_with(class, ""), item("")];
+        assert_marks(
+            &list("list-decimal pl-6", "", &items),
+            &[("1. ", 4.79, 13.5), ("2. ", 4.79, 31.5)],
+        );
+    }
     // Without a marker, nothing keeps it open.
     let list = paint(&list("list-none", "", &[item_with("", ""), item("")]));
     assert!((texts_of(&list.pages[0])[0].1 - 13.66).abs() < 0.01);
@@ -305,6 +313,17 @@ fn nested_items_share_the_first_line() {
             ("2. ", 4.79, 67.5),
             ("disc", 22.35, 61.35),
             ("disc", 22.35, 79.35),
+        ],
+    );
+    // An empty text is an empty item, too.
+    let empty = r#"{"t":"text","role":"listitem","text":""}"#.to_owned();
+    let inner = list("list-disc pl-6", "", &[empty, item("")]);
+    assert_marks(
+        &list("list-decimal pl-6", "", &[item_with("", &inner)]),
+        &[
+            ("1. ", 4.79, 13.5),
+            ("disc", 22.35, 7.35),
+            ("disc", 22.35, 25.35),
         ],
     );
     // Inside, one comes after the other.
@@ -404,6 +423,37 @@ fn a_word_that_does_not_fit_beside_a_marker_inside_is_below_it() {
     // The narrowest box has space for the word, but not for both.
     assert_eq!(baselines("w-min", "", word), below);
     assert_eq!(baselines("w-max", "", word), [(13.0, 14.0)]);
+}
+
+#[test]
+fn a_word_below_its_marker_breaks_like_one_without() {
+    // A break inside a ligature stays only where all of its lines fit.
+    let text = |role: &str, width: u32| {
+        format!(
+            r#"{{"t":"text",{role}"lang":"en","className":"w-[{width}pt] hyphens-auto wrap-break-word","text":"traffic"}}"#
+        )
+    };
+    let lines = |children: &str| -> Vec<_> {
+        let list = paint(children);
+        let runs = list.pages[0].glyph_runs().filter(|run| !is_red(run.fill));
+        runs.map(|run| (run.text.to_owned(), run.baseline.round()))
+            .collect()
+    };
+    for (width, breaks) in [(20, "tra|ffic"), (24, "traf|fic"), (32, "traf|fic")] {
+        let plain = lines(&text("", width));
+        let parts: Vec<_> = plain
+            .iter()
+            .map(|(part, _)| part.trim_end_matches('\u{AD}'))
+            .collect();
+        assert_eq!(parts.join("|"), breaks, "{width}");
+        let item = text(r#""role":"listitem","#, width);
+        let marked = lines(&list("list-decimal list-inside", "", &[item]));
+        let moved: Vec<_> = plain
+            .into_iter()
+            .map(|(part, y)| (part, y + 18.0))
+            .collect();
+        assert_eq!(marked, moved, "{width}");
+    }
 }
 
 #[test]
@@ -654,6 +704,31 @@ fn hidden_and_clipped_items_show_no_marker() {
         .map(|mark| mark.0)
         .collect();
     assert_eq!(numbers, ["2. ", "3. "]);
+}
+
+#[test]
+fn the_marker_of_a_field_is_beside_its_text() {
+    let field = |class: &str| {
+        item_with(
+            "",
+            &format!(
+                r#"{{"t":"view","className":"{class}","field":{{"type":"text","name":"{class}","label":"Name"}}}}"#
+            ),
+        )
+    };
+    let children = list(
+        "list-decimal pl-6",
+        "",
+        &[field("p-0"), field("p-0 h-20"), field("p-0 pt-4 h-20")],
+    );
+    let list = prepared(&document(&children));
+    let marks = marks_of(&list.pages[0]);
+    let first = marks[0].2;
+    let height = marks[1].2 - first;
+    // The first field is 19.5 pt tall. In one of 60 pt, the text is in the
+    // middle.
+    assert!((height - (19.5 + 20.25)).abs() < 0.1, "{marks:?}");
+    assert!((marks[2].2 - marks[1].2 - 66.0).abs() < 0.1, "{marks:?}");
 }
 
 #[test]

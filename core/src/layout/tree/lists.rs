@@ -12,7 +12,7 @@ use super::node::{BoxId, BoxKind};
 use super::{BoxTree, Builder};
 use crate::display::Fill;
 use crate::error::Error;
-use crate::layout::box_style::Dimension;
+use crate::layout::box_style::{BoxStyle, Dimension};
 use crate::layout::paint_style::fill;
 use crate::layout::text::{PreparedParagraph, TextLeaf};
 use crate::style::{
@@ -149,7 +149,9 @@ impl BoxTree {
                 continue;
             }
             let has_line = match &node.kind {
-                BoxKind::Text(leaf) => !self.text_at(*leaf).shaped().paragraph.text.is_empty(),
+                BoxKind::Text(leaf) => {
+                    !self.text_at(*leaf).shaped().paragraph.text.is_empty() || own.contains_key(&id)
+                }
                 BoxKind::Field(field) => field.baseline.is_some(),
                 BoxKind::Container | BoxKind::Image(_) | BoxKind::Table(_) => own.contains_key(&id),
             };
@@ -206,6 +208,19 @@ impl BoxTree {
 /// The length of an edge without the part that depends on the width.
 fn points(dimension: Dimension) -> f32 {
     dimension.resolve(Some(0.0)).unwrap_or(0.0)
+}
+
+/// Border and padding above and below the content.
+fn edges(style: &BoxStyle) -> f32 {
+    [
+        style.border.top,
+        style.padding.top,
+        style.padding.bottom,
+        style.border.bottom,
+    ]
+    .map(points)
+    .iter()
+    .sum()
 }
 
 /// Adds `points` to an edge.
@@ -372,10 +387,21 @@ impl Builder<'_> {
     /// that it stays in its item.
     fn make_room(&mut self, mark: &ListMark, line: BoxId, own: Option<f32>) {
         let tree = &self.tree;
-        let baseline = match &tree.node(line).kind {
-            BoxKind::Text(leaf) => self.empty_line(&tree.text_at(*leaf).paragraph).1,
-            BoxKind::Field(field) => field.baseline.unwrap_or(0.0),
-            _ => own.unwrap_or(0.0),
+        let node = tree.node(line);
+        let baseline = match (own, &node.kind) {
+            (Some(own), _) => own,
+            (None, BoxKind::Text(leaf)) => self.empty_line(&tree.text_at(*leaf).paragraph).1,
+            (None, BoxKind::Field(field)) => {
+                let height = match node.style.size.height {
+                    Dimension::Length {
+                        points: height,
+                        fraction: 0.0,
+                    } => height - edges(&node.style),
+                    _ => field.height,
+                };
+                field.baseline_in(height).unwrap_or(0.0)
+            }
+            (None, _) => 0.0,
         };
         let mut room = baseline;
         let mut moved = line;
@@ -432,29 +458,34 @@ impl Builder<'_> {
     fn leave_line(&mut self, mark: &ListMark, is_blank: bool) {
         let node = self.tree.node_mut(mark.item);
         let style = &node.style;
-        if is_blank && style.size.height != Dimension::Auto {
-            return;
-        }
-        let edges = [
-            style.border.top,
-            style.padding.top,
-            style.padding.bottom,
-            style.border.bottom,
-        ];
-        let mut height = mark.line.0 + edges.map(points).iter().sum::<f32>();
-        if is_blank && let Dimension::Length { points, .. } = style.max_size.height {
-            height = height.min(points);
-        }
-        let least = match style.min_size.height {
-            Dimension::Auto => 0.0,
+        // A share of the height around the item can be nothing.
+        let fixed = |dimension| match dimension {
             Dimension::Length {
                 points,
                 fraction: 0.0,
-            } => points,
-            _ => return,
+            } => Some(points),
+            _ => None,
         };
-        if least < height {
-            Rc::make_mut(&mut node.style).min_size.height = Dimension::points(height);
+        if is_blank && fixed(style.size.height).is_some() {
+            return;
+        }
+        let mut height = mark.line.0 + edges(style);
+        if is_blank && let Some(most) = fixed(style.max_size.height) {
+            height = height.min(most);
+        }
+        let height = Dimension::points(height);
+        let is_auto = style.size.height == Dimension::Auto;
+        match style.min_size.height {
+            Dimension::Length { fraction, .. } if fraction != 0.0 => {
+                // The share stays, for where it is more than the line.
+                if is_blank && is_auto {
+                    Rc::make_mut(&mut node.style).size.height = height;
+                }
+            }
+            least if points(least) < points(height) => {
+                Rc::make_mut(&mut node.style).min_size.height = height;
+            }
+            _ => {}
         }
     }
 }

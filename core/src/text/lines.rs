@@ -13,6 +13,7 @@ use std::ops::Range;
 
 use super::bidi::reorder_visual;
 use super::breaking::{LineBreak, Measure, TOLERANCE, break_balanced, break_lines};
+use super::discretionary::Discretionary;
 use super::justify::Spacing;
 use super::model::{
     Cluster, Line, LineFragment, LineLayout, Run, ShapedParagraph, ShapedText, SmallOne,
@@ -145,6 +146,8 @@ pub(crate) fn lay_out(
 struct BreakSetup<'a> {
     paragraph: &'a ShapedParagraph,
     measure: Measure<'a>,
+    /// The breaks in ligatures, also where `measure` had to do without.
+    discretionary: Option<&'a Discretionary>,
     /// The indent of the line with the first word.
     indent: f32,
     /// The first line can end after the marker it is indented for.
@@ -176,6 +179,7 @@ impl<'a> BreakSetup<'a> {
         Self {
             paragraph,
             measure,
+            discretionary,
             indent,
             can_end_after_marker: can_end_after_marker(text, style),
             line_height,
@@ -205,8 +209,13 @@ impl<'a> BreakSetup<'a> {
     }
 
     fn outdent(&mut self) {
-        self.measure.outdent();
         self.indent = 0.0;
+        if self.measure.discretionary.is_none() && self.discretionary.is_some() {
+            // The first line was too short for them. It is longer now.
+            self.measure = Measure::with_discretionary(self.paragraph, self.discretionary, true);
+        } else {
+            self.measure.outdent();
+        }
     }
 
     fn break_all_lines(&mut self, style: &ParagraphStyle, max_width: f32) -> Vec<LineBreak> {
