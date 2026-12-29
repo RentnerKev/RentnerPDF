@@ -6,6 +6,10 @@
 // corpus engine reads the corpus theme (`fixtures/themes/corpus.json`).
 import { Accessibility } from './documents/accessibility.tsx'
 import { AlignmentVisibility } from './documents/alignment-visibility.tsx'
+import {
+    BackgroundImages,
+    TransparentBackgrounds,
+} from './documents/background-images.tsx'
 import { Baselines } from './documents/baselines.tsx'
 import { BoxShapes } from './documents/box-shapes.tsx'
 import { CollapsedBorders } from './documents/collapsed-borders.tsx'
@@ -79,6 +83,16 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'transparent-gradients',
         covers: 'gradients with transparent stops over background colors and next to a translucent border, in a faded box and in inline text',
         element: <TransparentGradients />,
+    },
+    {
+        name: 'background-images',
+        covers: 'images behind boxes: repeated in every way, sizes and places, every image format and SVGs, rounded corners and borders, a table row, a cell, a link, a header, the page, a box over a page break and a row in a data table',
+        element: <BackgroundImages />,
+    },
+    {
+        name: 'transparent-backgrounds',
+        covers: 'images behind boxes with an alpha channel over colors, gradients and under borders, and in faded, turned and mirrored boxes',
+        element: <TransparentBackgrounds />,
     },
     {
         name: 'transforms',

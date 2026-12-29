@@ -174,8 +174,8 @@ describe.each(entries)('previewResponse() of %s', (_entry, respond) => {
         ['no input', post({ draft: 1, request: '' })],
         ['no request', post({ input: 1 })],
         ['another request', post({ input: 1, request: 1 })],
-        ['a malformed request', post({ input: 1, request: 'AgAA!' })],
-        ['a cut request', post({ input: 1, request: 'AgAA' })],
+        ['a malformed request', post({ input: 1, request: 'AwAA!' })],
+        ['a cut request', post({ input: 1, request: 'AwAA' })],
         ['a long request', post({ input: 1, request: 'A'.repeat(400_000) })],
         [
             'invalid UTF-8',

@@ -11,6 +11,7 @@ use super::{Builder, InlineParent, PendingPath, PendingText, PreparedBox, Prepar
 use crate::error::{Error, ErrorCode};
 use crate::forms::{FieldBox, is_block};
 use crate::ir::{Field, MarkerSet, Node, TextContent};
+use crate::layout::background::BackgroundImage;
 use crate::layout::box_style::{BoxStyle, Display, NodeRole, StyleInput, convert};
 use crate::layout::fields::{FieldText, ResolvedText, Segment};
 use crate::layout::flow::Flow;
@@ -53,6 +54,7 @@ impl Builder<'_> {
                     };
                     let role = NodeRole::Container;
                     let id = self.push(style, role, Some(parent), index, kind)?;
+                    self.background(id, view.background, style)?;
                     if field.is_some() {
                         self.tree.node_mut(id).extras_mut().field = field;
                     }
@@ -377,6 +379,50 @@ impl Builder<'_> {
             .entry((id, key))
             .or_insert_with(|| style.resolve(color, font_size).map(Arc::new))
             .clone()
+    }
+
+    /// The image `asset` behind the node with the style `style`.
+    pub(super) fn background_image(
+        &self,
+        asset: Option<u32>,
+        style: &NodeStyle,
+    ) -> Result<Option<Arc<BackgroundImage>>, Error> {
+        let Some(asset) = asset else {
+            return Ok(None);
+        };
+        let size = if let Some(svg) = self.assets.svg(asset) {
+            [svg.width, svg.height]
+        } else if let Some(image) = self.assets.raster(asset) {
+            // At most 2^32 pixels per side; f32 keeps 24 significant bits.
+            [image.width as f32, image.height as f32]
+        } else {
+            return Err(Error::new(
+                ErrorCode::Internal,
+                "background image was not loaded",
+            ));
+        };
+        let placed = self.pools.computed(style.computed).background.as_deref();
+        let image = BackgroundImage::new(asset, size, placed, style.font_size);
+        Ok(Some(Arc::new(image)))
+    }
+
+    /// Puts the image `asset` behind box `id` with the style `style`.
+    #[inline]
+    pub(super) fn background(
+        &mut self,
+        id: BoxId,
+        asset: Option<u32>,
+        style: &NodeStyle,
+    ) -> Result<(), Error> {
+        if asset.is_some() {
+            let image = self.background_image(asset, style)?;
+            // Boxes of the same style share the rest of their decoration.
+            let decoration = &mut self.tree.node_mut(id).decoration;
+            let mut own = decoration.as_deref().cloned().unwrap_or_default();
+            own.image = image;
+            *decoration = Some(Rc::new(own));
+        }
+        Ok(())
     }
 
     /// What the style of a box decides about it. Page roots are prepared for

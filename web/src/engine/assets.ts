@@ -20,6 +20,8 @@ export function isAttachmentSource(value: unknown): value is AttachmentSource {
 export const sourceMessages = {
     image: 'image src must be the image bytes (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering',
     svg: 'svg src must be SVG markup, the bytes of an SVG file (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering',
+    background:
+        'background must be SVG markup, the bytes of an image or SVG file (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering, and use a class such as bg-slate-100 for a color',
     letterhead:
         'letterhead src must be the bytes of a PDF file (Uint8Array or ArrayBuffer)',
     attachment:
@@ -30,6 +32,7 @@ export const sourceMessages = {
 const dataUrlExamples = {
     image: 'data:image/png;base64,…',
     svg: 'data:image/svg+xml;base64,…" or "data:image/svg+xml,%3Csvg…',
+    background: 'data:image/png;base64,…" or "data:image/svg+xml,%3Csvg…',
 } as const
 
 /**
@@ -56,18 +59,19 @@ export class Assets {
     }
 
     /**
-     * The index of the `src` of an image or SVG node: file bytes, a `data:`
-     * URL or SVG markup. `invalid` makes the error for anything else.
+     * The index of the `src` of an image or SVG node, or of the `background`
+     * of any other: file bytes, a `data:` URL or SVG markup. `invalid` makes
+     * the error for anything else.
      */
     picture(
-        node: 'image' | 'svg',
+        node: 'image' | 'svg' | 'background',
         source: unknown,
         invalid: (message: string) => Error,
     ): number {
         if (isFileBytes(source)) return this.index(source)
         // Most strings are SVG markup, so that comes first.
         if (typeof source === 'string') {
-            if (node === 'svg' && /^\s*</.test(source))
+            if (node !== 'image' && /^\s*</.test(source))
                 return this.index(source)
             if (isDataUrl(source)) {
                 const added = this.#indices.get(source)
@@ -75,7 +79,10 @@ export class Assets {
                 const bytes = dataUrlBytes(source)
                 if (bytes === undefined)
                     throw invalid(
-                        brokenDataUrl(`${node} src`, dataUrlExamples[node]),
+                        brokenDataUrl(
+                            node === 'background' ? node : `${node} src`,
+                            dataUrlExamples[node],
+                        ),
                     )
                 const index = this.pushOwned(bytes)
                 this.#indices.set(source, index)

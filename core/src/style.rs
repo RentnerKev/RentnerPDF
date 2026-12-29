@@ -11,6 +11,7 @@
 //! (16 px = 12 pt by default); print units are valid everywhere.
 
 mod align;
+mod background;
 mod between;
 mod candidate;
 mod class_list;
@@ -37,6 +38,7 @@ use std::hash::{BuildHasher, RandomState};
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 pub(crate) use align::{Align, Alignment, Distribute};
+pub(crate) use background::{BackgroundRepeat, BackgroundSize, BackgroundStyle};
 pub(crate) use color::{Color, ColorKeyword, Rgba, lerp, parse_hex, parse_keyword};
 pub(crate) use computed::{ComputedStyle, Edges};
 pub(crate) use decl::{

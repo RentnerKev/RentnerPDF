@@ -130,6 +130,12 @@ fn describe(emit: Emit) -> &'static str {
             "spacing scale, fractions and `full` of the box itself, `px`, arbitrary lengths"
         }
         Emit::TransformOrigin => "`center`, sides and corners, arbitrary positions",
+        Emit::BackgroundSize => {
+            "arbitrary sizes (`[20mm]`, `[auto_50%]`), for the image of the `background` property"
+        }
+        Emit::BackgroundPosition => {
+            "arbitrary positions (`[25%_75%]`, `[right_5mm_top_5mm]`), for the image of the `background` property"
+        }
         Emit::Widows | Emit::Orphans => "positive integer (RentnerPDF print utility)",
         Emit::LineClamp => "positive integer, `none`",
         Emit::Columns => "number, `auto`, `--container-*` widths, arbitrary (`[60mm]`, `[2_60mm]`)",

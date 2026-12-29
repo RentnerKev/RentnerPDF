@@ -5,6 +5,7 @@ mod gradient;
 mod groups;
 mod shadow;
 mod svg;
+mod tiles;
 
 use std::borrow::Cow;
 use std::sync::atomic::AtomicBool;
@@ -157,6 +158,7 @@ impl LayoutDocument {
                         for item in &mut page.items {
                             match item {
                                 DisplayItem::Image(image) => image.path = String::new(),
+                                DisplayItem::Tiles(tiles) => tiles.image.path = String::new(),
                                 DisplayItem::PdfPage(pdf) => pdf.path = String::new(),
                                 _ => {}
                             }
@@ -248,7 +250,7 @@ fn engine_error(error: crate::Error) -> Error {
 fn item_bytes(page: &DisplayPage) -> usize {
     use crate::display::{
         FilledPath, GradientPath, ImageItem, LinkArea, PdfPageItem, Segment, ShadowItem, Stop,
-        StrokedPath,
+        StrokedPath, TiledImage,
     };
 
     let path_bytes = |path: &VectorPath| {
@@ -270,6 +272,9 @@ fn item_bytes(page: &DisplayPage) -> usize {
             })),
         DisplayItem::PushClip(path) => path_bytes(path),
         DisplayItem::Image(item) => size_of::<ImageItem>().saturating_add(item.path.capacity()),
+        DisplayItem::Tiles(item) => {
+            size_of::<TiledImage>().saturating_add(item.image.path.capacity())
+        }
         DisplayItem::PdfPage(item) => size_of::<PdfPageItem>().saturating_add(item.path.capacity()),
         _ => 0,
     });
@@ -351,6 +356,7 @@ impl Painter<'_> {
                     }
                 }
                 DisplayItem::Image(item) => self.image(item, transform)?,
+                DisplayItem::Tiles(item) => self.tiles(item, transform)?,
                 DisplayItem::PdfPage(_) => return Err(Error::UnsupportedContent),
                 DisplayItem::PushClip(path) => self.clip(path, FillRule::NonZero, transform)?,
                 DisplayItem::PopClip => self.canvas.remove_clip()?,

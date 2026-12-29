@@ -16,6 +16,8 @@ import type {
 import { pageVariantNames } from '../ir/page-variants.ts'
 import type {
     AttachmentInput,
+    BackgroundSource,
+    CellNodeInput,
     DocumentInput,
     LetterheadInput,
     NodeInput,
@@ -80,6 +82,9 @@ class DocumentEncoder {
 
     #page(page: PageInput, root: string): Page {
         const result: Record<string, unknown> = { ...page }
+        if (page.background !== undefined) {
+            result.background = this.#background(page.background, root)
+        }
         const children = this.#at(root, () => this.#nodes(page.children))
         if (children) result.children = children
         if (page.letterhead) {
@@ -176,17 +181,41 @@ class DocumentEncoder {
         return { ...rest, asset }
     }
 
+    #background(source: BackgroundSource, path: string): number {
+        return this.#assetRegistry.picture('background', source, (message) =>
+            engineError('INVALID_DOCUMENT', message, `${path}.background`),
+        )
+    }
+
+    /** `node` with its encoded children, and the index of its background. */
+    #boxed(
+        node: {
+            background?: BackgroundSource
+            children?: readonly unknown[]
+        },
+        encode: () => readonly unknown[] | undefined,
+    ): object {
+        const { background } = node
+        const asset =
+            background === undefined
+                ? undefined
+                : this.#background(background, this.#pathText())
+        const children = encode()
+        if (asset === undefined && children === node.children) return node
+        const result: Record<string, unknown> = { ...node, children }
+        if (asset !== undefined) result.background = asset
+        return result
+    }
+
     #node(node: NodeInput): Node {
         switch (node.t) {
             case 'image':
             case 'svg':
                 return this.#picture(node)
-            case 'view': {
-                const children = this.#nodes(node.children)
-                return children === node.children
-                    ? (node as Node)
-                    : { ...node, children }
-            }
+            case 'view':
+                return this.#boxed(node, () =>
+                    this.#nodes(node.children),
+                ) as Node
             case 'table': {
                 if (node.data !== undefined) return this.#dataTable(node)
                 // Element tables have no custom cells.
@@ -242,32 +271,30 @@ class DocumentEncoder {
         cells: NonNullable<TableColumnInput['cells']>,
         path: string,
     ): RowChild[] {
-        return cells.map((cell, index) => {
-            const children = this.#at(`${path}[${index}]`, () =>
-                this.#nodes(cell.children),
-            )
-            return children === cell.children
-                ? (cell as RowChild)
-                : { ...cell, children }
-        })
+        return cells.map((cell, index) =>
+            this.#at(`${path}[${index}]`, () => this.#cell(cell)),
+        )
+    }
+
+    #cell(cell: { t: 'cell' } & CellNodeInput): RowChild {
+        return this.#boxed(cell, () => this.#nodes(cell.children)) as RowChild
     }
 
     #rows(rows: TableNodeInput['children']): TableChild[] | undefined {
         return (
             rows &&
-            this.#list(rows, (row) => {
-                const cells =
-                    row.children &&
-                    this.#list(row.children, (cell) => {
-                        const children = this.#nodes(cell.children)
-                        return children === cell.children
-                            ? (cell as RowChild)
-                            : { ...cell, children }
-                    })
-                return cells === row.children
-                    ? (row as TableChild)
-                    : { ...row, children: cells }
-            })
+            this.#list(
+                rows,
+                (row) =>
+                    this.#boxed(
+                        row,
+                        () =>
+                            row.children &&
+                            this.#list(row.children, (cell) =>
+                                this.#cell(cell),
+                            ),
+                    ) as TableChild,
+            )
         )
     }
 

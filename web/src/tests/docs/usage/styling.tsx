@@ -107,6 +107,26 @@ const banner = (
 )
 // #endregion gradients
 
+// #region backgrounds
+import { readFile } from 'node:fs/promises'
+
+const photo = await readFile('cover.jpg')
+const dots = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12">
+    <circle cx="6" cy="6" r="1" fill="#cbd5e1" />
+</svg>`
+
+const cover = (
+    <View background={dots} className="p-6">
+        <View
+            background={photo}
+            className="flex h-48 justify-end rounded-lg bg-cover bg-center p-4"
+        >
+            <Text className="text-xl font-bold text-white">Our year</Text>
+        </View>
+    </View>
+)
+// #endregion backgrounds
+
 // #region shadows
 const card = (
     <View className="rounded-lg bg-white p-4 shadow-md ring-1 ring-black/10">
@@ -268,6 +288,7 @@ const result = await engine.renderDetailed(
             <Exercise solved={false} />
             {archived}
             {banner}
+            {cover}
             {card}
             {stamped}
             {rows}

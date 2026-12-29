@@ -407,7 +407,8 @@ fn clip(stops: Vec<PlacedStop>, from: f64, to: f64) -> Vec<PlacedStop> {
     clipped
 }
 
-/// The fragments of boxes with a gradient that are split over pages.
+/// The fragments of boxes with a gradient or an image that are split over
+/// pages.
 pub(super) struct Slices<'a> {
     pagination: &'a Pagination,
     /// Collected when the first one is painted.
@@ -415,7 +416,7 @@ pub(super) struct Slices<'a> {
 }
 
 /// The page, position and height of every fragment of split boxes with a
-/// gradient. Several can be on a page, in columns.
+/// gradient or an image. Several can be on a page, in columns.
 #[derive(Default)]
 pub(super) struct Parts(HashMap<BoxId, Vec<(usize, [f32; 3])>>);
 
@@ -426,13 +427,15 @@ impl Parts {
                 fragment.kind,
                 FragmentKind::Box { first, last } if !(first && last)
             );
-            let has_gradient = || {
+            let has_background = || {
                 tree.node(fragment.node)
                     .decoration
                     .as_ref()
-                    .is_some_and(|decoration| decoration.gradient.is_some())
+                    .is_some_and(|decoration| {
+                        decoration.gradient.is_some() || decoration.image.is_some()
+                    })
             };
-            if is_split && has_gradient() {
+            if is_split && has_background() {
                 self.0
                     .entry(fragment.node)
                     .or_default()

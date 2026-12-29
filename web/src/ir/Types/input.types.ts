@@ -32,6 +32,12 @@ export type ImageSource = string | Uint8Array | ArrayBuffer
  */
 export type SvgSource = string | Uint8Array | ArrayBuffer
 
+/**
+ * The image behind a box: the bytes of an image or an `.svg` file, a `data:`
+ * URL with them, or SVG markup.
+ */
+export type BackgroundSource = ImageSource | SvgSource
+
 /** The bytes of a PDF file. */
 export type PdfSource = Uint8Array | ArrayBuffer
 
@@ -68,19 +74,25 @@ export type SvgNodeInput = Omit<SvgNode, 'asset'> & {
     readonly src: SvgSource
 }
 
-/** A view node whose subtree may contain image nodes with bytes. */
-export type ViewNodeInput = Omit<ViewNode, 'children'> & {
+/**
+ * A view node whose subtree may contain image nodes with bytes; the encoder
+ * replaces its `background` with the index of the buffer.
+ */
+export type ViewNodeInput = Omit<ViewNode, 'children' | 'background'> & {
     children?: readonly NodeInput[]
+    background?: BackgroundSource
 }
 
 /** A table cell whose content may contain image nodes with bytes. */
-export type CellNodeInput = Omit<CellNode, 'children'> & {
+export type CellNodeInput = Omit<CellNode, 'children' | 'background'> & {
     children?: readonly NodeInput[]
+    background?: BackgroundSource
 }
 
 /** A table row of cells. */
-export type RowNodeInput = Omit<RowNode, 'children'> & {
+export type RowNodeInput = Omit<RowNode, 'children' | 'background'> & {
     children?: readonly ({ t: 'cell' } & CellNodeInput)[]
+    background?: BackgroundSource
 }
 
 /**
@@ -134,6 +146,7 @@ export interface PageVariantInput {
 export type PageInput = Omit<
     Page,
     | 'children'
+    | 'background'
     | 'letterhead'
     | 'header'
     | 'footer'
@@ -142,6 +155,7 @@ export type PageInput = Omit<
     | 'even'
     | 'last'
 > & {
+    background?: BackgroundSource
     children?: readonly NodeInput[]
     letterhead?: LetterheadInput
     header?: NodeInput

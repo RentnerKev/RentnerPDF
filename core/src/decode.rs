@@ -221,6 +221,7 @@ fn validate(
         }
         check_class_name(page.class_name.as_deref(), path, limits)?;
         check_style(page.style.as_deref(), path, limits)?;
+        check_background(page.background, path, &bounds)?;
         for (letterhead_path, letterhead) in page.letterheads(index) {
             check_asset(letterhead.asset, &letterhead_path, &bounds)?;
         }
@@ -381,6 +382,7 @@ fn check_node(
         Node::View(view) => {
             check_class_name(view.class_name.as_deref(), path, limits)?;
             check_style(view.style.as_deref(), path, limits)?;
+            check_background(view.background, path, bounds)?;
             check_markers(&view.markers, false, path, bounds, nodes)?;
             if bounds.in_button {
                 forms::check_in_button(view, path)?;
@@ -562,10 +564,25 @@ fn count_parts(
 }
 
 fn check_asset(asset: u32, path: &dyn Display, bounds: &Bounds<'_>) -> Result<(), Error> {
+    check_asset_at(asset, &format_args!("{path}.asset"), bounds)
+}
+
+fn check_background(
+    asset: Option<u32>,
+    path: &dyn Display,
+    bounds: &Bounds<'_>,
+) -> Result<(), Error> {
+    match asset {
+        Some(asset) => check_asset_at(asset, &format_args!("{path}.background"), bounds),
+        None => Ok(()),
+    }
+}
+
+fn check_asset_at(asset: u32, path: &dyn Display, bounds: &Bounds<'_>) -> Result<(), Error> {
     if bounds.channel.indices.contains(&Some(asset)) {
         return Err(invalid(
             format!("asset {asset} holds the columnar channel's table cells"),
-            format!("{path}.asset"),
+            path.to_string(),
         ));
     }
     if usize::try_from(asset).is_ok_and(|asset| asset < bounds.assets) {
@@ -578,7 +595,7 @@ fn check_asset(asset: u32, path: &dyn Display, bounds: &Bounds<'_>) -> Result<()
             bounds.assets
         ),
     )
-    .at(format!("{path}.asset")))
+    .at(path.to_string()))
 }
 
 impl DataChannel {

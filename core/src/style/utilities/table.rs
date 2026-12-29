@@ -82,6 +82,9 @@ pub(crate) enum Emit {
     Skew(&'static [Axis]),
     Translate(&'static [Axis]),
     TransformOrigin,
+    /// Size and position of the image behind a box.
+    BackgroundSize,
+    BackgroundPosition,
     Widows,
     Orphans,
     LineClamp,
@@ -183,6 +186,8 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("aspect", Emit::Aspect),
     functional("basis", Emit::Basis),
     functional("bg", Emit::Background),
+    functional("bg-size", Emit::BackgroundSize),
+    functional("bg-position", Emit::BackgroundPosition),
     signed("bg-linear", Emit::Gradient(GradientFunction::Linear)),
     signed("bg-conic", Emit::Gradient(GradientFunction::Conic)),
     functional("bg-radial", Emit::Gradient(GradientFunction::Radial)),

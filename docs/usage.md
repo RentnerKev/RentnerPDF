@@ -1099,7 +1099,42 @@ const banner = (
 - A gradient follows rounded corners and fills the box inside of its borders, as in CSS. Below a translucent border its outer colors go on, where CSS starts the gradient again. The background color (`bg-white`) shows through its transparent colors.
 - A box that continues on the next page has one gradient over its whole height, and every page shows its part of it. Inline text on several lines has one gradient along all of them. A gradient on `Page` covers every sheet of its own.
 - PDF/A allows all three kinds. Transparent colors fail in PDF/A-1 with `STANDARD_VIOLATION`, like all transparency there.
-- Repeating gradients, color hints, gradient text (`bg-clip-text`) and background images are not supported.
+- Repeating gradients, color hints and gradient text (`bg-clip-text`) are not supported.
+
+### Images behind boxes
+
+`background` puts an image behind a box. It takes the same sources as `Image` and `Svg`: the bytes of a PNG, JPEG, GIF, WebP or `.svg` file, SVG markup, or a `data:` URL. It works on `Page`, `Header`, `Footer`, `View`, `Link`, `Keep`, `Row` and `Cell`, and classes of Tailwind CSS place the image.
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#backgrounds -->
+
+```tsx
+import { readFile } from 'node:fs/promises'
+
+const photo = await readFile('cover.jpg')
+const dots = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12">
+    <circle cx="6" cy="6" r="1" fill="#cbd5e1" />
+</svg>`
+
+const cover = (
+    <View background={dots} className="p-6">
+        <View
+            background={photo}
+            className="flex h-48 justify-end rounded-lg bg-cover bg-center p-4"
+        >
+            <Text className="text-xl font-bold text-white">Our year</Text>
+        </View>
+    </View>
+)
+```
+
+- As in CSS, an image has its natural size and is repeated in both directions. `bg-no-repeat`, `bg-repeat-x` and `bg-repeat-y` limit that, `bg-repeat-space` puts gaps between whole images, and `bg-repeat-round` scales them until they fit.
+- `bg-cover`, `bg-contain` and `bg-size-[…]` set the size: `bg-size-[20mm]`, `bg-size-[50%_auto]`. `bg-center`, `bg-top-right` and the other sides place it, and so does `bg-position-[…]`: `bg-position-[25%_75%]`, `bg-position-[right_5mm_top_5mm]`.
+- With an SVG, the background is a pattern of dots, lines or marks that is sharp at every size.
+- The image lies above the background color and gradient and below the border and the content. It follows rounded corners, opacity and transforms. The size and the place refer to the box inside of its borders, as in CSS.
+- On a `Page`, the image covers every sheet on its own. A box that continues on the next page has one background over its whole height, and every page shows its part of it. On a `Row`, the image goes on behind all cells.
+- Repeating an image costs nothing: the PDF contains it once and repeats it with a pattern.
+- It is decoration: tagged PDFs mark it as an artifact, and text in a repeated SVG cannot be selected. Use `Image` or `Svg` for content.
+- Classes cannot load a file, so `bg-[url(…)]` has no effect. `bg-clip-*`, `bg-origin-*` and `bg-fixed` are not supported.
 
 ### Shadows and rings
 
@@ -3467,7 +3502,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); columns inside of columns, lines between columns and boxes across them; baseline alignment in table cells and to the last baseline; `collapse`                                                                                       |
-| Graphics      | 3D transforms; text shadows and filters; `transform-box` in SVG; background images, repeating gradients and gradient text; barcodes other than QR codes, such as EAN and Code 128 (pass them to `Svg`)                                                                                                |
+| Graphics      | 3D transforms; text shadows and filters; `transform-box` in SVG; repeating gradients and gradient text; barcodes other than QR codes, such as EAN and Code 128 (pass them to `Svg`)                                                                                                                   |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`                                                                                                                                                                                                    |

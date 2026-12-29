@@ -28,6 +28,7 @@
 //!    tables are shaped for each page in between (`table`). Painting marks
 //!    every item as the content of a box or as an artifact.
 
+mod background;
 mod box_style;
 mod columns;
 mod fields;

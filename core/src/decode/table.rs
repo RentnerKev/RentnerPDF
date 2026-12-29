@@ -4,7 +4,8 @@
 use std::fmt::Display;
 
 use super::{
-    Bounds, check_class_name, check_classes, check_markers, check_style, count_node, count_nodes,
+    Bounds, check_background, check_class_name, check_classes, check_markers, check_style,
+    count_node, count_nodes,
 };
 use crate::error::{Error, ErrorCode, invalid};
 use crate::ir::{ChannelRange, RowChild, TableChild, TableNode};
@@ -108,6 +109,7 @@ pub(super) fn check_table(
         count_node(row_path, depth + 1, nodes, limits)?;
         check_class_name(row.class_name.as_deref(), row_path, limits)?;
         check_style(row.style.as_deref(), row_path, limits)?;
+        check_background(row.background, row_path, bounds)?;
         if row.header == Some(true) && row.footer == Some(true) {
             return Err(invalid(
                 "a row is a header or a footer row, not both",
@@ -120,6 +122,7 @@ pub(super) fn check_table(
             count_node(cell_path, depth + 2, nodes, limits)?;
             check_class_name(cell.class_name.as_deref(), cell_path, limits)?;
             check_style(cell.style.as_deref(), cell_path, limits)?;
+            check_background(cell.background, cell_path, bounds)?;
             if let Some(span) = cell.col_span
                 && !(1..=MAX_COL_SPAN).contains(&span)
             {
@@ -330,6 +333,7 @@ fn check_custom_cells(
         let cell_path = &format_args!("{column_path}.cells[{row}]");
         check_class_name(cell.class_name.as_deref(), cell_path, limits)?;
         check_style(cell.style.as_deref(), cell_path, limits)?;
+        check_background(cell.background, cell_path, bounds)?;
         let field = [
             ("colSpan", cell.col_span.is_some()),
             ("rowSpan", cell.row_span.is_some()),

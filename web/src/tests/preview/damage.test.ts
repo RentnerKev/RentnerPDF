@@ -74,6 +74,16 @@ function shape(top: number, bottom: number, source: number) {
         bottom,
     }
 }
+/** An image repeated behind 40 points. */
+function tiles(top: number): Op {
+    return {
+        op: 'tiles',
+        resource: graphic,
+        rect: [0, top, 10, 10],
+        step: [10, 10],
+        area: [0, 20, 100, 40],
+    }
+}
 function fill(...args: Parameters<typeof shape>): Op {
     return {
         op: 'fill',
@@ -229,6 +239,12 @@ describe('findDamage', () => {
             picture(40, { ...graphic }),
             picture(40),
             { top: 30, bottom: 70 },
+        ],
+        [
+            'a repeated image that moves behind its box',
+            tiles(-3),
+            tiles(-4),
+            { top: 20, bottom: 60 },
         ],
     ])('%s damages only its own rows', (_name, before, after, band) => {
         expect(findDamage(between(before), between(after))).toEqual(band)

@@ -8,6 +8,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use rentnerpdf::viewer::{Document, Error, FieldType, Frame, LayoutDocument, LinkDestination};
 
+#[path = "viewer/backgrounds.rs"]
+mod backgrounds;
 #[path = "viewer/colors.rs"]
 mod colors;
 #[path = "viewer/columns.rs"]

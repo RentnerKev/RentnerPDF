@@ -14,6 +14,8 @@ pub(super) enum Op {
     Push,
     Pop,
     Resource(usize),
+    /// A repeated resource with the steps to the next ones.
+    Tiles(usize, [f32; 2]),
     Gradient(u8),
     /// The deviation of the blur.
     Shadow(f32),
@@ -85,7 +87,7 @@ pub(super) struct List {
 impl List {
     pub(super) fn read(bytes: &[u8]) -> Self {
         let mut reader = Reader(bytes);
-        assert_eq!(reader.take(6), b"RPDL\x02\0");
+        assert_eq!(reader.take(6), b"RPDL\x03\0");
         let sizes = reader.list(|reader| (reader.count(), reader.f32(), reader.f32()));
         let outline_hash = u64::from_le_bytes(reader.array());
         let outline = (reader.u8() == 1).then(|| {
@@ -269,6 +271,13 @@ fn ops(bytes: &[u8]) -> Vec<Op> {
                 reader.path();
                 reader.path();
                 Op::Shadow(deviation)
+            }
+            16 => {
+                let index = reader.count();
+                reader.f32s(4);
+                let step = [reader.f32(), reader.f32()];
+                reader.f32s(4);
+                Op::Tiles(index, step)
             }
             code => panic!("unknown operation {code}"),
         };

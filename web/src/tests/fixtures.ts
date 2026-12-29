@@ -24,6 +24,8 @@ export const notoSans = new Uint8Array(
 interface WireNode {
     readonly t: string
     readonly asset?: number
+    /** The index of an asset here, the image itself in an input. */
+    readonly background?: unknown
     readonly children?: readonly WireNode[]
     readonly rows?: number
     readonly columns?: readonly (Omit<TableColumn, 'cells'> & {
@@ -115,8 +117,16 @@ interface WireVariant {
 /** A parsed wire page whose nodes and letterheads get their sources. */
 type WirePage = Omit<
     PageInput,
-    'children' | 'header' | 'footer' | 'first' | 'odd' | 'even' | 'last'
+    | 'background'
+    | 'children'
+    | 'header'
+    | 'footer'
+    | 'first'
+    | 'odd'
+    | 'even'
+    | 'last'
 > & {
+    background?: number | Uint8Array
     children?: WireNode[] | NodeInput[]
     header?: WireNode | NodeInput
     footer?: WireNode | NodeInput
@@ -124,6 +134,15 @@ type WirePage = Omit<
     odd?: WireVariant
     even?: WireVariant
     last?: WireVariant
+}
+
+function withSource(
+    index: number | undefined,
+    assets: readonly Uint8Array[],
+): Uint8Array {
+    const src = assets[index ?? -1]
+    if (src === undefined) throw new Error(`missing asset ${index}`)
+    return src
 }
 
 function withSources(
@@ -134,23 +153,25 @@ function withSources(
     return nodes?.map((node) => {
         if (node.t === 'image' || node.t === 'svg') {
             const { asset, ...rest } = node
-            const src = assets[asset ?? -1]
-            if (src === undefined) throw new Error(`missing asset ${asset}`)
-            return { ...rest, src } as NodeInput
+            return { ...rest, src: withSource(asset, assets) } as NodeInput
         }
         if (node.t === 'table' && node.rows !== undefined) {
             return withData(node, assets, cells)
         }
         const children = withSources(node.children, assets, cells)
-        return (
-            children === undefined ? node : { ...node, children }
-        ) as NodeInput
+        return {
+            ...node,
+            ...(children === undefined ? {} : { children }),
+            ...(typeof node.background === 'number'
+                ? { background: withSource(node.background, assets) }
+                : {}),
+        } as NodeInput
     })
 }
 
 /**
  * An IR fixture (`<directory>/<name>.json`, `ir/` by default) as the
- * TypeScript API builds it: image and SVG nodes and letterheads get the bytes listed in
+ * TypeScript API builds it: images, backgrounds and letterheads get the bytes listed in
  * `<directory>/<name>.assets.json` as `src`.
  */
 export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
@@ -173,9 +194,7 @@ export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
     ): LetterheadInput | null | undefined {
         if (letterhead === null || letterhead === undefined) return letterhead
         const { asset, ...rest } = letterhead
-        const src = assets[asset ?? -1]
-        if (src === undefined) throw new Error(`missing asset ${asset}`)
-        return { ...rest, src }
+        return { ...rest, src: withSource(asset, assets) }
     }
     // The parsed JSON is ours to change.
     const cells = channelCells(wire.channel, assets)
@@ -188,6 +207,9 @@ export function fixtureDocument(name: string, directory = 'ir'): DocumentInput {
             : withSources([node], assets, cells)?.[0]
     }
     for (const page of wire.pages) {
+        if (typeof page.background === 'number') {
+            page.background = withSource(page.background, assets)
+        }
         page.children = withSources(page.children, assets, cells)
         page.letterhead = letterheadSource(page.letterhead) ?? undefined
         page.header = regionSource(page.header) ?? undefined

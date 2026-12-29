@@ -188,6 +188,18 @@ export interface PdfPicture {
 
 export type Resource = Graphic | Picture | PdfPicture
 
+/** A resource repeated behind a box. */
+export interface Tiles {
+    readonly op: 'tiles'
+    readonly resource: Resource
+    /** The first one at the top left. */
+    readonly rect: RectTuple
+    /** How far the next ones are to the right and below. */
+    readonly step: readonly [x: number, y: number]
+    /** What they cover. */
+    readonly area: RectTuple
+}
+
 export type Op =
     | { readonly op: 'rect'; readonly rect: RectTuple; readonly color: string }
     | (PathOp & {
@@ -217,6 +229,7 @@ export type Op =
           readonly resource: Resource
           readonly rect: RectTuple
       }
+    | Tiles
 
 /** A visible fragment of an element with an `id` or `data-*` attributes. */
 export interface PageElement extends PdfPageBox {

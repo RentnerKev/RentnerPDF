@@ -105,6 +105,7 @@ pub(crate) fn load<'a>(
         warnings: Vec::new(),
         prefix: String::new(),
         path: Vec::new(),
+        property: "",
         remaining_letterhead_work: context.limits.max_letterhead_parse_bytes,
         letterhead_pages: HashSet::new(),
         redraw: document.standards.first().map(|standard| standard.as_str()),
@@ -150,6 +151,9 @@ struct Loader<'a, 'bytes> {
     prefix: String,
     /// Steps from `prefix` to the current node.
     pub(super) path: Vec<Step>,
+    /// The property of the current node that names the asset, unless the
+    /// node is there for it.
+    property: &'static str,
     remaining_letterhead_work: u64,
     letterhead_pages: HashSet<(u32, usize)>,
     /// The first standard of a document with one: its letterheads are
@@ -190,6 +194,12 @@ struct SvgJob {
     key: Option<cache::Key>,
 }
 
+/// Whether a file starts like an SVG; no image format starts with `<`.
+fn is_markup(bytes: &[u8]) -> bool {
+    let text = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    text.trim_ascii_start().starts_with(b"<")
+}
+
 impl<'bytes> Loader<'_, 'bytes> {
     pub(super) fn pages(&mut self, document: &Document) -> Result<(), Error> {
         for (index, page) in document.pages.iter().enumerate() {
@@ -197,6 +207,7 @@ impl<'bytes> Loader<'_, 'bytes> {
                 self.letterhead(path, letterhead)?;
             }
             self.prefix = format!("pages[{index}]");
+            self.background(page.background)?;
             self.children(&page.children)?;
             for (slot, node) in page.regions() {
                 self.prefix = slot.path(index);
@@ -217,7 +228,10 @@ impl<'bytes> Loader<'_, 'bytes> {
 
     fn node(&mut self, node: &Node) -> Result<(), Error> {
         match node {
-            Node::View(view) => self.children(&view.children)?,
+            Node::View(view) => {
+                self.background(view.background)?;
+                self.children(&view.children)?;
+            }
             Node::Image(image) => self.asset(image.asset, Kind::Raster)?,
             Node::Svg(svg) => self.asset(svg.asset, Kind::Svg)?,
             Node::Text(_) => {}
@@ -226,8 +240,10 @@ impl<'bytes> Loader<'_, 'bytes> {
                     table.children.iter().enumerate()
                 {
                     self.path.push(Step::Child(row_index));
+                    self.background(row.background)?;
                     for (cell_index, cell) in crate::table::row_cells(row).enumerate() {
                         self.path.push(Step::Child(cell_index));
+                        self.background(cell.background)?;
                         self.children(&cell.children)?;
                         self.path.pop();
                     }
@@ -239,6 +255,7 @@ impl<'bytes> Loader<'_, 'bytes> {
                         column_node.cells.iter().enumerate()
                     {
                         self.path.push(Step::ColumnCell { column, row });
+                        self.background(cell.background)?;
                         self.children(&cell.children)?;
                         self.path.pop();
                     }
@@ -246,6 +263,28 @@ impl<'bytes> Loader<'_, 'bytes> {
             }
         }
         Ok(())
+    }
+
+    /// Reads the image or SVG behind a box. Its first character tells which
+    /// of them it is.
+    fn background(&mut self, asset: Option<u32>) -> Result<(), Error> {
+        let Some(index) = asset else {
+            return Ok(());
+        };
+        let slot = usize::try_from(index).unwrap_or(usize::MAX);
+        #[cfg(not(target_arch = "wasm32"))]
+        let is_queued = self.svgs.iter().any(|job| job.slot == slot);
+        #[cfg(target_arch = "wasm32")]
+        let is_queued = false;
+        let is_svg = match self.slot(slot)? {
+            (Some(bytes), _) => is_markup(bytes),
+            (None, Some(asset)) => asset.kind() == Kind::Svg,
+            (None, None) => is_queued,
+        };
+        self.property = ".background";
+        let read = self.asset(index, if is_svg { Kind::Svg } else { Kind::Raster });
+        self.property = "";
+        read
     }
 
     /// Reads a letterhead PDF; `path` is the letterhead's IR path, where
@@ -430,7 +469,10 @@ impl<'bytes> Loader<'_, 'bytes> {
                         kind.noun()
                     ),
                 )
-                .at(format!("{}.asset", self.ir_path()))),
+                .at(match self.property {
+                    "" => self.ir_path() + ".asset",
+                    _ => self.ir_path(),
+                })),
                 _ => Ok(()),
             };
         };
@@ -688,6 +730,7 @@ impl<'bytes> Loader<'_, 'bytes> {
                 }
             };
         }
+        path.push_str(self.property);
         path
     }
 }

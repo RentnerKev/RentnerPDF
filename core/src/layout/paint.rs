@@ -34,6 +34,7 @@
 //! decorative subtrees, running totals and repeated table rows (an atomic
 //! box painted again) are artifacts.
 
+mod background;
 mod gradient;
 mod inline;
 mod lists;
@@ -273,6 +274,18 @@ pub(super) fn paint(
                 gradient,
                 sheet,
             );
+        }
+        if let Some(image) = template.image.as_ref().filter(|_| is_visible) {
+            painter.mark(Mark::Artifact(ArtifactKind::Background));
+            let sheet = Bounds {
+                x: 0.0,
+                y: 0.0,
+                width: template.width,
+                height: template.height,
+            };
+            let path = tree.path(template.root) + ".background";
+            let square = Radii::default();
+            background::image(&mut painter.items, sheet, &square, image, sheet, path);
         }
         if let Some(letterhead) = page
             .look
@@ -592,7 +605,7 @@ impl Painter<'_, '_> {
         if let Some(background) = background {
             shapes::background(&mut self.items, bounds, &radii, background);
         }
-        if let Some(gradient) = gradient {
+        if gradient.is_some() || decoration.image.is_some() {
             // The whole box, of which this fragment shows a slice.
             let parts = if first && last {
                 None
@@ -611,15 +624,16 @@ impl Painter<'_, '_> {
                 height: whole,
                 ..bounds
             };
-            let padding_box =
-                border_box.inset([border.top, border.right, border.bottom, border.left]);
-            gradient::background(
-                &mut self.items,
-                bounds,
-                &radii,
-                gradient,
-                padding_box.unwrap_or(border_box),
-            );
+            let padding_box = border_box
+                .inset([border.top, border.right, border.bottom, border.left])
+                .unwrap_or(border_box);
+            if let Some(gradient) = gradient {
+                gradient::background(&mut self.items, bounds, &radii, gradient, padding_box);
+            }
+            if let Some(image) = decoration.image.as_deref() {
+                let path = self.tree.path(id) + ".background";
+                background::image(&mut self.items, bounds, &radii, image, padding_box, path);
+            }
         }
         let widths = [
             if first { border.top } else { 0.0 },

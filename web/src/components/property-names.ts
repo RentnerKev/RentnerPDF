@@ -1,7 +1,7 @@
 const BOX = 'className style dataset'
 const TARGET = `${BOX} id bookmark marker role`
 const TEXT = `${TARGET} alt lang dir`
-const VIEW = `${TEXT} start`
+const VIEW = `${TEXT} start background`
 const FIELD = `${BOX} id bookmark marker lang dir name label`
 const INPUT = `${FIELD} required readOnly`
 const INVOICE_TABLE = 'className cellClassName'
@@ -14,7 +14,7 @@ const INVOICE_TABLE = 'className cellClassName'
 export const propertyNames = {
     Document:
         'title author subject keywords lang dir hyphenation creator creationDate xmp standard tagged attachments formFields facturX eInvoice',
-    Page: 'className style size orientation letterhead numbering mirrorMargins header footer first odd even last',
+    Page: 'className style background size orientation letterhead numbering mirrorMargins header footer first odd even last',
     Header: `${VIEW} on`,
     Footer: `${VIEW} on`,
     View: VIEW,
@@ -33,8 +33,8 @@ export const propertyNames = {
     PageBreak: '',
     Keep: `${VIEW} withNext`,
     Table: `${TARGET} lang dir columns data cellClassName rowClassName headerClassName repeatHeader repeatFooter splitRows totals runningTotals`,
-    Row: `${BOX} header footer before`,
-    Cell: `${BOX} colSpan rowSpan value role scope lang dir`,
+    Row: `${BOX} background header footer before`,
+    Cell: `${BOX} background colSpan rowSpan value role scope lang dir`,
     PageNumber: 'format',
     PageReference: 'target format',
     TotalPages: 'scope format',

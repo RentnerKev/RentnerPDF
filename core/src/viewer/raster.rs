@@ -43,6 +43,10 @@ impl<'a> Budget<'a> {
         Ok(())
     }
 
+    pub(super) fn cancel(&self) -> Option<&'a AtomicBool> {
+        self.cancel
+    }
+
     pub(super) fn is_cancelled(&self) -> bool {
         self.cancel.is_some_and(|flag| flag.load(Ordering::Relaxed))
     }

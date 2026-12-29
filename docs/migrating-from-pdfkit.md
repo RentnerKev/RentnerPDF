@@ -122,7 +122,8 @@ const graphics = (
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `rect().fill()`, lines with `stroke()`                           | Boxes with `bg-*` and `border-*` (`border-b-[0.5pt]`), `rounded-*`, `border-dashed` and `border-dotted`                           |
 | `circle()`, `ellipse()`, `polygon()`, `path(svgPath)`            | `<Svg>` markup                                                                                                                    |
-| `linearGradient()`, `radialGradient()`, patterns                 | `bg-linear-*`, `bg-radial-*` and `bg-conic-*` behind boxes; gradients inside `<Svg>` markup                                       |
+| `linearGradient()`, `radialGradient()`                           | `bg-linear-*`, `bg-radial-*` and `bg-conic-*` behind boxes; gradients inside `<Svg>` markup                                       |
+| Tiling patterns                                                  | SVG markup as the [`background`](usage.md#images-behind-boxes) of a box                                                           |
 | `rotate()`, `scale()`, `translate()`, `save()`/`restore()`       | `rotate-*`, `scale-*`, `translate-*` and `skew-*` on boxes, with `origin-*`; transforms inside `<Svg>` markup                     |
 | `opacity()`, `fillOpacity()`                                     | `opacity-*` for a whole box, color alpha (`bg-black/10`, `text-gray-900/80`) for one color                                        |
 | `image(src, x, y, { width, height, fit, cover, align, valign })` | `<Image src={bytes}>` with `w-*`, `h-*`, `object-contain`, `object-cover`, `object-*` positions; the same buffer is embedded once |

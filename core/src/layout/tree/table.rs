@@ -172,6 +172,7 @@ impl<'a> Builder<'a> {
             element.index,
             BoxKind::Container,
         )?;
+        self.background(row_id, row.background, row_style)?;
         if let Some(nav) = navigation::of_part(row.dataset.as_ref()) {
             self.tree.node_mut(row_id).extras_mut().nav = Some(nav);
         }
@@ -185,6 +186,7 @@ impl<'a> Builder<'a> {
                 cell_index,
                 BoxKind::Container,
             )?;
+            self.background(cell_id, cell.background, cell_style)?;
             if let Some(nav) = navigation::of_part(cell.dataset.as_ref()) {
                 self.tree.node_mut(cell_id).extras_mut().nav = Some(nav);
             }

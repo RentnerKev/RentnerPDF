@@ -25,6 +25,7 @@ React projects keep React: import the components from `@rentnerkev/pdf/react` an
 | `View`, `Text`                                                                                       | `View`, `Text`                                                                                     |
 | Nested `<Text>` for inline styles or links                                                           | Nest styled `Text` or `Link` in a `Text` paragraph ([inline text](usage.md#inline-text))           |
 | `Image` (`src`: URL, path, `{ data, format }`, function)                                             | `Image` with `src` bytes (PNG, JPEG, GIF, WebP)                                                    |
+| `ImageBackground`                                                                                    | [`background`](usage.md#images-behind-boxes) of a `View` with `bg-cover`, `bg-center` and so on    |
 | `Svg` with `Path`, `Rect`, `Circle`, `G`, …                                                          | `Svg` with `src` markup (a string or `.svg` bytes)                                                 |
 | `Link` (`src`/`href`, `#id`)                                                                         | `Link` accepts `src` or `href` and wraps boxes or flows inline. Use `id` or `Anchor` as targets.   |
 | `bookmark` prop                                                                                      | `Text role="h1"` … `"h6"` are bookmarks automatically; `bookmark` adds, renames or removes         |
@@ -281,7 +282,6 @@ Every field needs a `label` for screen readers, and `className` styles it. [Form
 | ---------------------------------------------- | ----------------------------------------------------------------------- |
 | `Canvas` (`paint` callback)                    | Planned (`canvas` node with recorded drawing commands); `Svg` meanwhile |
 | `Note` annotations                             | Not on the roadmap                                                      |
-| `ImageBackground`                              | Not supported; `Page letterhead` draws a PDF page behind whole pages    |
 | `ownerPassword`, `userPassword`, `permissions` | Not on the roadmap                                                      |
 | `pageMode`, `pageLayout`, `modificationDate`   | Not supported                                                           |
 | A custom `hyphenationCallback`                 | No equivalent: `hyphens-auto` uses embedded patterns per language       |

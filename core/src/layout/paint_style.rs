@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use super::background::BackgroundImage;
 use super::box_style::{BoxStyle, Dimension};
 use super::paint::BorderLine;
 use crate::display::Fill;
@@ -74,6 +75,8 @@ pub(super) struct Decoration {
     pub(super) background: Option<Fill>,
     /// Painted over the background color.
     pub(super) gradient: Option<Arc<Gradient>>,
+    /// Painted over the gradient. It belongs to the node, not to its style.
+    pub(super) image: Option<Arc<BackgroundImage>>,
     /// In paint order: outer ones below the background, inset ones above it.
     pub(super) shadows: Box<[BoxShadow]>,
     /// Top, right, bottom, left.
@@ -121,6 +124,7 @@ impl Decoration {
         Self {
             background,
             gradient,
+            image: None,
             shadows: computed
                 .shadow
                 .as_deref()
@@ -145,6 +149,7 @@ impl Decoration {
     pub(super) fn is_visible(&self) -> bool {
         self.background.is_some()
             || self.gradient.is_some()
+            || self.image.is_some()
             || !self.shadows.is_empty()
             || self.borders.iter().any(Option::is_some)
             || self.outline.is_some()

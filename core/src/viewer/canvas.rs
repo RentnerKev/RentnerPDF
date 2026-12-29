@@ -106,6 +106,14 @@ impl<'a> Canvas<'a> {
         })
     }
 
+    /// A transparent canvas for an image that this one repeats.
+    pub(super) fn tile(&mut self, width: usize, height: usize) -> Result<Self, Error> {
+        let pixels = width.saturating_mul(height);
+        self.reserve_bytes(pixels.saturating_mul(4))?;
+        self.budget.charge(pixels)?;
+        Self::new(width, height, pixels, [0; 4], true, self.budget.cancel())
+    }
+
     /// Start with the glyph masks of the pages before.
     pub(super) fn set_glyph_masks(&mut self, masks: GlyphMasks) {
         self.glyph_masks = masks;

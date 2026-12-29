@@ -17,6 +17,7 @@ import type {
     Resource,
     Shadow,
     StrokeStyle,
+    Tiles,
 } from './Types/draw-list.types.ts'
 
 type Scope =
@@ -46,6 +47,8 @@ const DETAILED_BELOW = 2.5
 const MAX_DEVIATION = 12
 /** The longest side of a shadow's layer in pixels. */
 const MAX_SHADOW_SIDE = 4096
+/** The longest side of a repeated image in pixels. */
+const MAX_TILE_SIDE = 4096
 /** A crop of a large image would keep more pixels than the page has. */
 const MAX_SCALED_PIXELS = 12_000_000
 
@@ -223,6 +226,9 @@ class Replay {
                 break
             case 'resource':
                 this.#resource(op.resource, op.rect)
+                break
+            case 'tiles':
+                this.#tiles(op)
                 break
             case 'clip':
                 context.save()
@@ -484,6 +490,38 @@ class Replay {
         const context = this.#context
         context.setTransform(...identity)
         context.drawImage(surface.canvas, left, top)
+    }
+
+    /** Fills the area with a pattern of the resource and its gap. */
+    #tiles({ resource, rect, step, area }: Tiles): void {
+        const [x, y, width, height] = rect
+        const [a, b, c, d] = this.#matrix
+        // Whole pixels, so that no line shows between the images.
+        const [columns, rows] = [
+            step[0] * Math.hypot(a, b),
+            step[1] * Math.hypot(c, d),
+        ].map((side) =>
+            Math.min(Math.max(1, Math.round(side)), MAX_TILE_SIDE),
+        ) as [number, number]
+        const scale: Matrix = [columns / step[0], 0, 0, rows / step[1], 0, 0]
+        const tile = this.#painter.scaled(
+            resource,
+            [...scale, width, height, columns, rows],
+            [columns, rows],
+            (target) => {
+                const size = { width: columns, height: rows }
+                const replay = new Replay(this.#painter, target, scale, size)
+                replay.#draws(resource, [0, 0, width, height])
+            },
+        )
+        const context = this.#context
+        const pattern = context.createPattern(tile.canvas, 'repeat')
+        if (pattern === null) return
+        const toPage = { a: 1 / scale[0], b: 0, c: 0, d: 1 / scale[3] }
+        pattern.setTransform({ ...toPage, e: x, f: y })
+        context.setTransform(...this.#matrix)
+        context.fillStyle = pattern
+        context.fillRect(...area)
     }
 
     #draws(resource: Resource, rect: RectTuple): void {

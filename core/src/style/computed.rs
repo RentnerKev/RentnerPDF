@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use super::align::{Align, Distribute};
+use super::background::BackgroundStyle;
 use super::between::BetweenStyle;
 use super::color::Color;
 use super::decl::{
@@ -117,6 +118,8 @@ pub(crate) struct ComputedStyle {
     pub(crate) background_color: Option<Color>,
     /// Boxed, since few boxes have one.
     pub(crate) gradient: Option<Box<GradientStyle>>,
+    /// Boxed, since few boxes have one.
+    pub(crate) background: Option<Box<BackgroundStyle>>,
     pub(crate) opacity: Option<f32>,
     pub(crate) visible: Option<bool>,
     /// Boxed, since few boxes have one.
@@ -245,6 +248,7 @@ impl ComputedStyle {
                     .stop_mut(*stop)
                     .position = Some(*value);
             }
+            Decl::Background(value) => self.background.get_or_insert_default().apply(*value),
             Decl::Opacity(value) => self.opacity = Some(*value),
             Decl::Visible(value) => self.visible = Some(*value),
             Decl::Shadow(value) => self.shadow.get_or_insert_default().apply(value),

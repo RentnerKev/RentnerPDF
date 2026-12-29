@@ -2,6 +2,10 @@
 
 ## v1.5.0
 
+### Images behind boxes
+
+- `background` puts an image or an SVG behind a `Page`, `View`, `Header`, `Footer`, `Link`, `Keep`, `Row` or `Cell`, for example a photo with a heading on it or a pattern of dots. `bg-cover`, `bg-contain`, `bg-size-[…]`, `bg-center` and the other places, `bg-no-repeat` and the other ways to repeat work as in Tailwind CSS. The PDF contains the image once, however often it is repeated ([guide](docs/usage.md#images-behind-boxes)). [#570](https://github.com/RentnerKev/RentnerPDF/pull/570)
+
 ### Lists
 
 - Lists have markers now: `list-disc`, `list-decimal`, `list-[lower-alpha]` and the other types of CSS on a `<View role="list">`, in front of the items or inside of them, with `marker:*` for their color and font. Lists can be nested, start at any number and go on on the next page. Tagged PDFs say how a list is numbered ([guide](docs/usage.md#lists)). [#569](https://github.com/RentnerKev/RentnerPDF/pull/569)

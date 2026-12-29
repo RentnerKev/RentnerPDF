@@ -233,6 +233,10 @@ pub struct Page {
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
     pub style: Option<Box<Style>>,
+    /// Index of an image or SVG in the asset buffers, drawn behind the
+    /// content of every page, above its background color. The `bg-*` classes
+    /// for size, position and repetition place it.
+    pub background: Option<u32>,
     /// A page of an existing PDF drawn behind the content of every page of
     /// this template, for example company stationery.
     pub letterhead: Option<Letterhead>,
@@ -265,6 +269,7 @@ wire_struct!(Page {
     orientation: "orientation" => default,
     class_name: "className" => optional,
     style: "style" => optional,
+    background: "background" => optional,
     letterhead: "letterhead" => optional,
     header: "header" => optional,
     footer: "footer" => optional,
@@ -541,6 +546,10 @@ pub struct ViewNode {
     pub class_name: Option<String>,
     /// Typed style properties; they win over `className` like inline styles.
     pub style: Option<Box<Style>>,
+    /// Index of an image or SVG in the asset buffers, drawn behind the
+    /// content of the box, above its background color. The `bg-*` classes
+    /// for size, position and repetition place it.
+    pub background: Option<u32>,
     /// Structure role for tagged PDF: `section`, `article`, `part`, `div`,
     /// `blockquote`, `caption`, `figure` (with `alt`), `list`, `listitem`,
     /// `label`, `p`, `h1`–`h6`, `presentation` (no element of its own, the
@@ -577,6 +586,7 @@ wire_struct!(ViewNode {
     children: "children" => default,
     class_name: "className" => optional,
     style: "style" => optional,
+    background: "background" => optional,
     role: "role" => optional,
     alt: "alt" => optional,
     lang: "lang" => optional,

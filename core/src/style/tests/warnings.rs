@@ -37,7 +37,7 @@ fn unsupported_utilities_explain_alternatives() {
     for (class, code) in [
         ("drop-shadow-md", WarningCode::UnsupportedClass),
         ("place-content-baseline", WarningCode::UnsupportedClass),
-        ("bg-cover", WarningCode::UnsupportedClass),
+        ("bg-origin-border", WarningCode::UnsupportedClass),
         ("fixed", WarningCode::UnsupportedClass),
         ("w-screen", WarningCode::UnsupportedClass),
         ("nth-3:p-4", WarningCode::UnsupportedClass),
@@ -231,12 +231,12 @@ fn arbitrary_colors_explain_why_they_fail() {
         (
             "bg-[url(x.png)]",
             WarningCode::UnsupportedClass,
-            "background images are not supported; use bg-linear-*, bg-radial-* or bg-conic-* for gradients",
+            "a class cannot load an image; pass it as the `background` of the View, Page, Row or Cell, or use bg-linear-*, bg-radial-* or bg-conic-* for gradients",
         ),
         (
             "bg-[linear-gradient(red,blue)]",
             WarningCode::UnsupportedClass,
-            "background images are not supported; use bg-linear-*, bg-radial-* or bg-conic-* for gradients",
+            "a class cannot load an image; pass it as the `background` of the View, Page, Row or Cell, or use bg-linear-*, bg-radial-* or bg-conic-* for gradients",
         ),
     ] {
         let issue = issue(&system, class);

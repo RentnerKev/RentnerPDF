@@ -42,7 +42,7 @@ use crate::pdf::annotation::{Annotation, LinkAnnotation, Target};
 use crate::pdf::destination::{Destination, NamedDestination, XyzDestination};
 use crate::pdf::outline::{Outline, OutlineNode};
 use crate::pdf::text::Font;
-use crate::pdf::{Fill as PdfFill, FillRule, LineJoin, Stroke, StrokeDash};
+use crate::pdf::{Fill as PdfFill, FillRule, LineJoin, Pattern, Stroke, StrokeDash};
 use crate::pdf::{Location, Surface};
 use crate::pdf::{NumberingStyle, PageLabel as PdfPageLabel, PageSettings};
 
@@ -50,8 +50,8 @@ use crate::assets::Assets;
 use crate::buffers::Buffers;
 use crate::diagnostic::ImageDiagnostic;
 use crate::display::{
-    Affine, ContentKey, DisplayItem, DisplayPage, Fill, FilledRect, GlyphRunRef, ImageItem,
-    LinkArea, LinkTarget, OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
+    Affine, Clip, ContentKey, DisplayItem, DisplayPage, Fill, FilledRect, GlyphRunRef, ImageItem,
+    LinkArea, LinkTarget, OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath, TiledImage,
 };
 use crate::error::{Error, ErrorCode};
 use crate::forms::Placed;
@@ -326,6 +326,31 @@ pub(crate) fn write(
                     draw_image(
                         &mut surface,
                         image,
+                        assets,
+                        location,
+                        &mut pdf_fonts,
+                        form,
+                        diagnostics.as_mut(),
+                    )?;
+                }
+                DisplayItem::Tiles(tiles) => {
+                    let image = &tiles.image;
+                    let location = location_for(&mut asset_paths, image.path.clone());
+                    let form = svg_forms
+                        .binary_search_by_key(&image.asset, |(asset, _)| *asset)
+                        .ok()
+                        .map(|index| &mut svg_forms[index].1);
+                    let mut diagnostics =
+                        image_diagnostics
+                            .as_deref_mut()
+                            .map(|output| RasterDiagnostics {
+                                page_index,
+                                path: &image.path,
+                                output,
+                            });
+                    draw_tiles(
+                        &mut surface,
+                        tiles,
                         assets,
                         location,
                         &mut pdf_fonts,
@@ -632,6 +657,61 @@ fn draw_image(
         surface.pop();
     }
     drawn
+}
+
+/// Fills the area of `tiles` with a pattern whose cell is one image. The
+/// image itself is in the PDF only once.
+fn draw_tiles(
+    surface: &mut Surface<'_>,
+    tiles: &TiledImage,
+    assets: &Assets,
+    location: Option<Location>,
+    fonts: &mut vector::Fonts<'_>,
+    form: Option<&mut Option<crate::pdf::Graphic>>,
+    diagnostics: Option<&mut RasterDiagnostics<'_>>,
+) -> Result<(), Error> {
+    let Clip {
+        x,
+        y,
+        width,
+        height,
+    } = tiles.area;
+    let Some(area) = Rect::from_xywh(x, y, width, height) else {
+        return Ok(());
+    };
+    let image = ImageItem {
+        x: 0.0,
+        y: 0.0,
+        ..tiles.image.clone()
+    };
+    let mut builder = surface.stream_builder();
+    let mut cell = builder.surface();
+    let drawn = draw_image(
+        &mut cell,
+        &image,
+        assets,
+        location,
+        fonts,
+        form,
+        diagnostics,
+    );
+    cell.finish();
+    let stream = builder.finish();
+    drawn?;
+    let [step_x, step_y] = tiles.step;
+    surface.set_fill(Some(PdfFill {
+        paint: Pattern {
+            stream,
+            transform: geom::translate(tiles.image.x, tiles.image.y),
+            width: step_x,
+            height: step_y,
+        }
+        .into(),
+        opacity: NormalizedF32::ONE,
+        rule: FillRule::NonZero,
+    }));
+    surface.draw_rect(area.to_pdf());
+    Ok(())
 }
 
 struct RasterDiagnostics<'a> {

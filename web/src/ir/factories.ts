@@ -333,6 +333,9 @@ export function page(
         result.className = attributes.className
     }
     if (attributes.style !== undefined) result.style = attributes.style
+    if (attributes.background !== undefined) {
+        result.background = attributes.background
+    }
     if (attributes.numbering !== undefined) {
         result.numbering = { ...attributes.numbering }
     }
@@ -379,6 +382,9 @@ export function box(
     copyAttrs(result, attributes)
     navigation(result, attributes)
     if (attributes.start !== undefined) result.start = attributes.start
+    if (attributes.background !== undefined) {
+        result.background = attributes.background
+    }
     if (FIELD in attributes) result.field = attributes[FIELD] as Field
     if (children.length > 0) result.children = [...children]
     return result
@@ -699,6 +705,9 @@ export function row(
         result.className = attributes.className
     }
     if (attributes.style !== undefined) result.style = attributes.style
+    if (attributes.background !== undefined) {
+        result.background = attributes.background
+    }
     copyDataset(result, attributes)
     if (cells.length > 0) result.children = [...cells]
     return markUnknown('Row', attributes, result)
@@ -722,6 +731,9 @@ export function cell(
         result.className = attributes.className
     }
     if (attributes.style !== undefined) result.style = attributes.style
+    if (attributes.background !== undefined) {
+        result.background = attributes.background
+    }
     if (attributes.role !== undefined) result.role = attributes.role
     if (attributes.scope !== undefined) result.scope = attributes.scope
     if (attributes.lang !== undefined) result.lang = attributes.lang

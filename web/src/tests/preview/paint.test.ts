@@ -20,6 +20,7 @@ import {
     FakeCanvas,
     type FakeGradient,
     FakePath,
+    type FakePattern,
     installFakeCanvas,
 } from './fake-canvas.ts'
 
@@ -695,6 +696,68 @@ describe('painting images', () => {
         // 10 units on 20 points at 4 pixels per point.
         expect(scaled.calls[2]?.transform.slice(0, 4)).toEqual([8, 0, 0, 8])
     })
+
+    test('a repeated image is one pattern of whole pixels', () => {
+        const painter = new PagePainter()
+        const tiles: Op = {
+            op: 'tiles',
+            resource: picture,
+            rect: [10, 10, 5.1, 5.1],
+            step: [5.1, 7.6],
+            area: [12, 12, 40, 30],
+        }
+        const { calls } = paint([tiles], painter)
+        expect(calls).toMatchObject([
+            {
+                name: 'fillRect',
+                args: [12, 12, 40, 30],
+                transform: [4, 0, 0, 4, 0, 0],
+            },
+        ])
+        const { image, repetition, matrix } = calls[0]!.settings
+            .fillStyle as FakePattern
+        expect(repetition).toBe('repeat')
+        // 20.4 × 30.4 pixels.
+        expect([image.width, image.height]).toEqual([20, 30])
+        expect(matrix).toEqual({
+            a: 5.1 / 20,
+            b: 0,
+            c: 0,
+            d: 7.6 / 30,
+            e: 10,
+            f: 10,
+        })
+        expect(image.calls).toMatchObject([
+            {
+                name: 'drawImage',
+                args: [bitmap, 0, 0, 5.1, 5.1],
+                transform: [20 / 5.1, 0, 0, 30 / 7.6, 0, 0],
+            },
+        ])
+
+        const repeated = paint([tiles], painter).calls[0]
+        expect((repeated?.settings.fillStyle as FakePattern).image).toBe(image)
+    })
+
+    test.each([
+        ['tiny', 0.01, 1],
+        ['huge', 5000, 4096],
+    ])(
+        'a %s repeated image has a canvas with limits',
+        (_name, side, pixels) => {
+            const { calls } = paint([
+                {
+                    op: 'tiles',
+                    resource: drawing,
+                    rect: [0, 0, side, side],
+                    step: [side, side],
+                    area: [0, 0, 100, 100],
+                },
+            ])
+            const { image } = calls[0]!.settings.fillStyle as FakePattern
+            expect([image.width, image.height]).toEqual([pixels, pixels])
+        },
+    )
 
     test('images without an area or without pixels draw nothing', () => {
         const waiting = {

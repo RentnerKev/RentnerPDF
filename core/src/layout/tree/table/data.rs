@@ -364,6 +364,8 @@ impl<'a> Builder<'a> {
                         col,
                         BoxKind::Container,
                     )?;
+                    let background = custom_cell.and_then(|cell: &CellNode| cell.background);
+                    self.background(id, background, cell_style)?;
                     if self.tree.node(id).is_hidden() {
                         built.has_hidden_cells = true;
                     }

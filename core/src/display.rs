@@ -290,6 +290,8 @@ pub(crate) enum DisplayItem {
     /// A stroked line: dashed and dotted borders.
     Stroke(Box<StrokedPath>),
     Image(Box<ImageItem>),
+    /// An image repeated behind a box.
+    Tiles(Box<TiledImage>),
     PdfPage(Box<PdfPageItem>),
     /// The items up to the matching [`DisplayItem::PopClip`] are clipped to
     /// what the path covers (nonzero rule): `overflow: hidden`, rounded
@@ -380,6 +382,17 @@ pub(crate) struct ImageItem {
     pub(crate) clip: Option<Clip>,
     /// IR path of the image node, for errors while the PDF is written.
     pub(crate) path: String,
+}
+
+/// An image repeated over an area.
+#[derive(Clone)]
+pub(crate) struct TiledImage {
+    /// The first one, at the top left; it has no clip of its own.
+    pub(crate) image: ImageItem,
+    /// How far the next ones are to the right and below.
+    pub(crate) step: [f32; 2],
+    /// What the images cover, cut at its edges.
+    pub(crate) area: Clip,
 }
 
 /// A clipping rectangle.
