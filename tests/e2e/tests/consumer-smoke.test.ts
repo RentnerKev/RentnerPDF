@@ -73,13 +73,10 @@ test('the WebAssembly smoke also renders through the worker from the root', () =
     expect(wasm).toContain(
         "import { createEngine, createWorkerEngine, serveRenderWorker } from '@rentnerkev/pdf'",
     )
-    expect(wasm).toContain(
-        "import * as workerAlias from '@rentnerkev/pdf/worker'",
-    )
     expect(wasm).toContain('createWorkerEngine({ worker: channel.port1,')
     expect(wasm).toContain('await worker.close()')
     expect(wasm).toContain("error.code !== 'ENGINE_CLOSED'")
-    expect(smokeSource('native')).not.toContain('@rentnerkev/pdf/worker')
+    expect(smokeSource('native')).not.toContain('serveRenderWorker')
 })
 
 test('both smokes export, merge and report progress with the installed engines', () => {

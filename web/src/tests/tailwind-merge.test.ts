@@ -12,7 +12,7 @@ import {
     isLineCount,
     type RentnerPdfClassGroupId,
     rentnerPdfMergeConfig,
-} from '../tailwind-merge.ts'
+} from '../index.ts'
 
 // The usual `cn()` helper of React + Tailwind projects, extended with the
 // RentnerPDF print utilities.

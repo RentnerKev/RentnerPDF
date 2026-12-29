@@ -3,12 +3,16 @@
 // takes. The native, the WebAssembly and the worker engine report the same.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createElement } from 'react'
-import { createEngine, pdfResponse, RentnerPdfError } from '../../index.ts'
-import type { Engine, RenderInput } from '../../index.ts'
+import {
+    createEngine,
+    createWorkerEngine,
+    pdfResponse,
+    RentnerPdfError,
+    serveRenderWorker,
+} from '../../index.ts'
+import type { Engine, RenderInput, WorkerEngine } from '../../index.ts'
 import { Document, Page, Text } from '../../components/components.ts'
 import * as reactPdf from '../../react.ts'
-import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
-import type { WorkerEngine } from '../../worker.ts'
 import { settle } from '../settle.ts'
 
 const expected =

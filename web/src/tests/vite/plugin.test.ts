@@ -121,8 +121,6 @@ describe('server entries in client builds', () => {
         for (const source of [
             '@rentnerkev/pdf',
             '@rentnerkev/pdf/react',
-            '@rentnerkev/pdf/worker',
-            '@rentnerkev/pdf/tailwind-merge',
             '@rentnerkev/pdf/tailwind.css',
             '@rentnerkev/pdf/jsx-runtime',
             'react',
@@ -187,7 +185,6 @@ describe('the pages of the dev server', () => {
         for (const source of [
             '@rentnerkev/pdf',
             '@rentnerkev/pdf/viewer/core',
-            '@rentnerkev/pdf/worker',
             'react',
         ])
             expect(resolveIn('client', source)).toBeNull()
@@ -333,20 +330,20 @@ const clientSafe: Record<string, TestModule> = {
     },
     [`${pdf}/worker/client.js`]: {
         exports: ['createWorkerEngine'],
-        importers: [`${pdf}/worker.js`],
+        importers: [`${pdf}/index.js`],
     },
 }
 
 const entries: Record<string, TestModule> = {
     [`${pdf}/index.js`]: {
         rendered: 0,
-        importers: ['/app/src/routes/outline.tsx', '/app/src/routes/admin.tsx'],
+        importers: [
+            '/app/src/routes/outline.tsx',
+            '/app/src/routes/preview.tsx',
+            '/app/src/routes/admin.tsx',
+        ],
     },
     [`${pdf}/react.js`]: {
-        rendered: 0,
-        importers: ['/app/src/routes/preview.tsx'],
-    },
-    [`${pdf}/worker.js`]: {
         rendered: 0,
         importers: ['/app/src/routes/preview.tsx'],
     },
@@ -357,14 +354,17 @@ const pages: Record<string, TestModule> = {
         code: "import { Document, Page, Text, renderToIrSync } from '@rentnerkev/pdf'",
     },
     '/app/src/routes/preview.tsx': {
-        code: "import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'\nimport { createWorkerEngine } from '@rentnerkev/pdf/worker'",
+        code: "import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'\nimport { createWorkerEngine } from '@rentnerkev/pdf'",
     },
     '/app/src/routes/admin.tsx?tsr-split=component': {
         code: "import { createEngine } from '@rentnerkev/pdf'\nawait createEngine()",
     },
 }
 
-/** Runs generateBundle on a bundle of one chunk; returns the build error. */
+/**
+ * Runs generateBundle of the public function's plugin on a bundle of one
+ * chunk; returns the build error.
+ */
 function checkBundle(
     modules: Record<string, TestModule>,
     {
@@ -379,7 +379,10 @@ function checkBundle(
         isWorker?: boolean
     } = {},
 ): string | null {
-    const plugin = vitePlugin(client === undefined ? {} : { client })
+    // The public type hides the hooks, which Vite calls all the same.
+    const plugin = rentnerPdf(
+        client === undefined ? undefined : { client },
+    ) as ReturnType<typeof vitePlugin>
     plugin.configResolved({
         command,
         root: '/app',
