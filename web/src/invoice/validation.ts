@@ -93,34 +93,42 @@ function validateParties(
     }
 }
 
-function validateTax(
-    invoice: Invoice,
-    tax: InvoiceTax,
-    path: string,
-    origin: keyof typeof taxRules,
-    report: Report,
-): void {
-    const category = tax.category
-    const [parties, rate, combination] = taxRules[origin]
-    validateParties(invoice, category, categoryRule(category, parties), report)
-    if (
-        category !== 'O' &&
-        invoice.taxBreakdown.some((entry) => entry.tax.category === 'O')
-    ) {
-        report(
-            combination,
-            `${path}.category`,
-            'VAT category O (outside the scope of VAT) excludes every other category in the same invoice',
-        )
-    }
-    const zeroRate = tax.rate === '0'
-    if (category === 'S' ? zeroRate : !zeroRate) {
-        const rateRule = categoryRule(category, rate)
-        const message =
-            category === 'S'
-                ? 'Standard-rated VAT requires a positive rate'
-                : `VAT category ${category} requires a zero rate`
-        report(rateRule, `${path}.rate`, message)
+/** The check of the VAT of each line, allowance and charge of `invoice`. */
+function taxValidator(invoice: Invoice, report: Report) {
+    const entries = invoice.taxBreakdown.map(({ tax }) => tax)
+    const isOutsideScope = entries.some(({ category }) => category === 'O')
+    // One reason is enough for everything with the same VAT.
+    const unexplainedRates = new Set(
+        entries
+            .filter((tax) => tax.category === 'E' && !hasExemptionReason(tax))
+            .map(({ rate }) => rate),
+    )
+    return function validateTax(
+        tax: InvoiceTax,
+        path: string,
+        origin: keyof typeof taxRules,
+    ): void {
+        const { category, rate } = tax
+        const [parties, rateRule, combination] = taxRules[origin]
+        const partyRule = categoryRule(category, parties)
+        validateParties(invoice, category, partyRule, report)
+        if (category !== 'O' && isOutsideScope) {
+            report(
+                combination,
+                `${path}.category`,
+                'VAT category O (outside the scope of VAT) excludes every other category in the same invoice',
+            )
+        }
+        const isZero = rate === '0'
+        if (category === 'S' ? isZero : !isZero) {
+            const message =
+                category === 'S'
+                    ? 'Standard-rated VAT requires a positive rate'
+                    : `VAT category ${category} requires a zero rate`
+            report(categoryRule(category, rateRule), `${path}.rate`, message)
+        }
+        const isExplained = category !== 'E' || !unexplainedRates.has(rate)
+        validateExemption(tax, isExplained, path, report)
     }
 }
 
@@ -141,17 +149,23 @@ function validateChargeReasons(
     }
 }
 
-function validateBreakdown(
+function hasExemptionReason(tax: InvoiceTax): boolean {
+    return (
+        tax.exemptionReason !== undefined ||
+        tax.exemptionReasonCode !== undefined
+    )
+}
+
+/** The reason for an exemption; `isExplained` if the invoice has one for this VAT. */
+function validateExemption(
     tax: InvoiceTax,
+    isExplained: boolean,
     path: string,
     report: Report,
 ): void {
-    const reasonPresent =
-        tax.exemptionReason !== undefined ||
-        tax.exemptionReasonCode !== undefined
     switch (tax.category) {
         case 'E':
-            if (!reasonPresent) {
+            if (!isExplained) {
                 report(
                     'BR-E-10',
                     `${path}.exemptionReason`,
@@ -175,10 +189,14 @@ function validateBreakdown(
         }
         case 'S':
         case 'Z':
-            if (reasonPresent) {
+            if (hasExemptionReason(tax)) {
+                const field =
+                    tax.exemptionReason === undefined
+                        ? 'exemptionReasonCode'
+                        : 'exemptionReason'
                 report(
                     `BR-${tax.category}-10`,
-                    `${path}.exemptionReason`,
+                    `${path}.${field}`,
                     'This VAT category does not allow an exemption reason',
                 )
             }
@@ -320,23 +338,20 @@ function collectIssues(
             'Specify a due date or payment terms for a positive amount due',
         )
     }
+    const validateTax = taxValidator(invoice, report)
     for (const [index, { tax, charges }] of invoice.lines.entries()) {
         const path = `lines[${index}]`
-        const pathOfTax = taxPath(tax, invoice.tax, path)
-        validateTax(invoice, tax, pathOfTax, 'line', report)
+        validateTax(tax, taxPath(tax, invoice.tax, path), 'line')
         validateChargeReasons(charges, 'BR-44', `${path}.charges`, report)
     }
     validateChargeReasons(invoice.charges, 'BR-38', 'charges', report)
     for (const [index, { tax }] of invoice.charges.entries()) {
         const path = taxPath(tax, invoice.tax, `charges[${index}]`)
-        validateTax(invoice, tax, path, 'charge', report)
+        validateTax(tax, path, 'charge')
     }
     for (const [index, { tax }] of invoice.allowances.entries()) {
         const path = taxPath(tax, invoice.tax, `allowances[${index}]`)
-        validateTax(invoice, tax, path, 'allowance', report)
-    }
-    for (const [index, { tax }] of invoice.taxBreakdown.entries()) {
-        validateBreakdown(tax, `taxBreakdown[${index}].tax`, report)
+        validateTax(tax, path, 'allowance')
     }
     validateIntraCommunity(invoice, report)
     if (profile === 'XRECHNUNG') validateXRechnung(invoice, report)

@@ -64,7 +64,25 @@ describe('the VAT categories K, G and O', () => {
         const prefix = category === 'K' ? 'IC' : category
         expect(
             issues(category, { lines, charges: [], allowances: [] }),
-        ).toEqual([`BR-${prefix}-10 taxBreakdown[0].tax.exemptionReasonCode`])
+        ).toEqual(
+            lines.map(
+                (_, index) =>
+                    `BR-${prefix}-10 lines[${index}].tax.exemptionReasonCode`,
+            ),
+        )
+        // The VAT of the invoice is named once, whatever takes it.
+        const plain = lines.map((line) =>
+            Object.assign({}, line, { tax: undefined }),
+        )
+        const changes = {
+            tax: other,
+            lines: plain,
+            charges: [],
+            allowances: [],
+        }
+        expect(issues(category, changes)).toEqual([
+            `BR-${prefix}-10 tax.exemptionReasonCode`,
+        ])
     })
 
     test('need a rate of zero', () => {

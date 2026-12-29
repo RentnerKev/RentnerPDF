@@ -84,13 +84,30 @@ describe('validateInvoice', () => {
     test('an exemption needs a reason and other categories have none', () => {
         const exemptionReason = 'Education'
         expect(issues(taxed({ category: 'E', rate: '0' }))).toEqual([
-            'BR-E-10 taxBreakdown[0].tax.exemptionReason',
+            'BR-E-10 lines[0].tax.exemptionReason',
         ])
         expect(
             issues(taxed({ category: 'E', rate: '0', exemptionReason })),
         ).toEqual([])
         expect(issues(taxed({ ...standard, exemptionReason }))).toEqual([
-            'BR-S-10 taxBreakdown[0].tax.exemptionReason',
+            'BR-S-10 lines[0].tax.exemptionReason',
+        ])
+        const exemptionReasonCode = 'VATEX-EU-132'
+        expect(issues(taxed({ ...standard, exemptionReasonCode }))).toEqual([
+            'BR-S-10 lines[0].tax.exemptionReasonCode',
+        ])
+    })
+
+    test('one reason explains everything with the same exemption', () => {
+        const tax = { category: 'E', rate: '0' } satisfies InvoiceTax
+        const lines = [
+            { ...line, tax: undefined },
+            { ...line, tax: { ...tax, exemptionReason: 'Education' } },
+        ]
+        expect(issues({ tax, lines })).toEqual([])
+        expect(issues({ tax, lines: [lines[0]!, { ...line, tax }] })).toEqual([
+            'BR-E-10 tax.exemptionReason',
+            'BR-E-10 lines[1].tax.exemptionReason',
         ])
     })
 
@@ -105,7 +122,7 @@ describe('validateInvoice', () => {
                     { buyer },
                 ),
             ),
-        ).toEqual(['BR-AE-10 taxBreakdown[0].tax.exemptionReasonCode'])
+        ).toEqual(['BR-AE-10 lines[0].tax.exemptionReasonCode'])
     })
 
     test('an allowance needs a fitting rate, but no reason', () => {
