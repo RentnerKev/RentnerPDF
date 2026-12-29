@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { PDF } from '@libpdf/core'
 import { promises, readFileSync } from 'node:fs'
+import { createEngine } from '../../index.ts'
 import type {
     PdfPageKind,
     ViewerLayoutInput,
@@ -241,6 +242,34 @@ describe('viewer worker messages', () => {
             type: 'outline',
             items: [],
         })
+    })
+
+    test('tells how a document wants to be opened', async () => {
+        const initialView = {
+            page: 2,
+            zoom: 1.1,
+            layout: 'spread-after-cover',
+            scroll: false,
+            sidebar: 'outline',
+        } as const
+        const page = { children: [{ t: 'text', text: 'Text' }] } as const
+        const document = { v: 1, initialView, pages: [page, page] }
+        // The view of a PDF and of a layout that has not become one.
+        const engine = await createEngine({ fonts: [notoSans] })
+        expect(await openFile(engine.renderSync(document))).toMatchObject({
+            type: 'opened',
+            initialView,
+        })
+        engine.close()
+        const ir = new Blob([JSON.stringify(document)])
+        expect(await openLayout({ ir })).toMatchObject({
+            type: 'opened',
+            initialView,
+        })
+
+        const plain = await openFile(fixture('pdf/letterhead.pdf'))
+        if (plain.type !== 'opened') throw new Error('not opened')
+        expect(plain.initialView).toBeUndefined()
     })
 
     test('hands the pages of one size over as bitmaps', async () => {

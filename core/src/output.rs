@@ -39,6 +39,7 @@ use crate::pdf::Error as PdfError;
 use crate::pdf::NormalizedF32;
 use crate::pdf::action::LinkAction;
 use crate::pdf::annotation::{Annotation, LinkAnnotation, Target};
+use crate::pdf::configure::PdfVersion;
 use crate::pdf::destination::{Destination, NamedDestination, XyzDestination};
 use crate::pdf::outline::{Outline, OutlineNode};
 use crate::pdf::text::Font;
@@ -55,7 +56,9 @@ use crate::display::{
 };
 use crate::error::{Error, ErrorCode};
 use crate::forms::Placed;
-use crate::ir::{Attachment, Document, FacturX, FormField, Meta, PageNumberFormat, Standard};
+use crate::ir::{
+    Attachment, Document, FacturX, FormField, InitialView, Meta, PageNumberFormat, Standard,
+};
 use crate::layout::Prepared;
 use crate::parallel::Parallel;
 use crate::text::{ShapedGlyph, TextContext, Typesetter};
@@ -95,6 +98,7 @@ pub(crate) struct WriteDocInfo {
     attachments: Vec<Attachment>,
     form_fields: Vec<FormField>,
     tagged: bool,
+    initial_view: Option<InitialView>,
 }
 
 impl From<Document> for WriteDocInfo {
@@ -107,6 +111,7 @@ impl From<Document> for WriteDocInfo {
             attachments: document.attachments,
             form_fields: document.form_fields,
             tagged,
+            initial_view: document.initial_view,
         }
     }
 }
@@ -137,7 +142,9 @@ pub(crate) fn write(
     settings.xmp_metadata = !source.standards.is_empty()
         || !source.meta.xmp.is_empty()
         || source.factur_x.is_some()
-        || source.meta.creation_date.is_some();
+        || source.meta.creation_date.is_some()
+        || source.meta.modification_date.is_some();
+    let has_single_spreads = settings.pdf_version() >= PdfVersion::Pdf15;
     let mut fields = match forms::placements(&source.form_fields, list.page_count(), |index| {
         list.page_size(index)
     }) {
@@ -172,6 +179,9 @@ pub(crate) fn write(
         &source.meta,
         source.factur_x.as_ref(),
     ));
+    if let Some(view) = &source.initial_view {
+        document.set_opening_view(crate::view::opening(view, has_single_spreads));
+    }
     let tagged = source.tagged;
     let mut leaves = tags::Leaves::default();
     // Every anchor is a named destination, so `file.pdf#id` links from

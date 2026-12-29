@@ -1,9 +1,19 @@
 import { useCallback, useState } from 'react'
+import type { PdfInitialView } from '../../../../viewer/core.ts'
 import type {
     PdfViewerSidebarTab,
     ViewerCover,
     ViewerShellProps,
 } from '../Types/viewer.types.ts'
+
+function startTab(sidebar: ViewerShellProps['sidebar']): {
+    open: boolean
+    tab: PdfViewerSidebarTab
+} {
+    return typeof sidebar === 'string'
+        ? { open: true, tab: sidebar }
+        : { open: false, tab: 'thumbnails' }
+}
 
 /**
  * Which tab of the sidebar is open. A tab in `missing` gives its place to the
@@ -20,11 +30,7 @@ export function useViewerSidebarTab(
         tab: PdfViewerSidebarTab
         /** The tab covers the pages and made way for them, without closing. */
         isAside?: boolean
-    }>(() =>
-        typeof sidebar === 'string'
-            ? { open: true, tab: sidebar }
-            : { open: false, tab: 'thumbnails' },
-    )
+    }>(() => startTab(sidebar))
     const tab =
         sidebar === false || !selected.open
             ? undefined
@@ -47,12 +53,23 @@ export function useViewerSidebarTab(
                 isAside: canToggle,
             }))
     }, [cover, canToggle])
+    /** The tab a document asks for, where the app has no other wish. */
+    function followTab(asked: PdfInitialView['sidebar']) {
+        const isKnown = asked === 'outline' || asked === 'thumbnails'
+        setSelected(
+            startTab(
+                typeof sidebar !== 'string' && isKnown && canToggle
+                    ? asked
+                    : sidebar,
+            ),
+        )
+    }
     function toggle() {
         setSelected((last) => ({ open: !isShown, tab: last.tab }))
     }
 
     return {
         state: { tab, isShown },
-        handler: { showTab, makeWay, toggle },
+        handler: { showTab, makeWay, followTab, toggle },
     }
 }

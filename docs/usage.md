@@ -692,23 +692,23 @@ let closedCode = ''
 
 The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `Header`, `Footer`, `View`, `Text`, `Image`, `Svg`, `QrCode`, the form fields, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
 
-| Component                                                                             | Props (besides `className`, `style`)                                                                                                                | Children                                                 |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `Document`                                                                            | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`, `debugLayout`   | `Page`s                                                  |
-| `Page`                                                                                | `size` ([sizes](#document-and-page)), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                  |
-| `Header`, `Footer`                                                                    | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                  | content                                                  |
-| `View`                                                                                | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                            | content                                                  |
-| `Text`                                                                                | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                         | strings, numbers, inline `Text` and `Link`, placeholders |
-| `Image`                                                                               | `src` (bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                             | –                                                        |
-| `Svg`                                                                                 | `src` (markup, bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                     | –                                                        |
-| `QrCode`                                                                              | `value`, `alt`, `errorCorrection` (`'L'`, `'M'`, `'Q'`, `'H'`), `quietZone`, `role`, `id`, `bookmark`, `marker` ([QR codes](#qr-codes))             | –                                                        |
-| `TextField`, `CheckboxField`, `RadioField`, `SelectField`, `ListField`, `ButtonField` | see [Form fields](#form-fields)                                                                                                                     | only in a `ButtonField`                                  |
-| `Table`, `Row`, `Cell`                                                                | see [Tables](#tables)                                                                                                                               | `Row`s, `Cell`s, content                                 |
-| `Link`                                                                                | `href` or `src`; `View` props for block links                                                                                                       | content or inline text                                   |
-| `Anchor`                                                                              | `id`, `bookmark`                                                                                                                                    | –                                                        |
-| `PageBreak`                                                                           | –                                                                                                                                                   | –                                                        |
-| `Keep`                                                                                | `withNext` and the `View` props                                                                                                                     | content                                                  |
-| `PageNumber`, `TotalPages`, `Marker`                                                  | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                     | –                                                        |
+| Component                                                                             | Props (besides `className`, `style`)                                                                                                                                                 | Children                                                 |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| `Document`                                                                            | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `modificationDate`, `initialView`, `standard`, `tagged`, `attachments`, `facturX`, `debugLayout` | `Page`s                                                  |
+| `Page`                                                                                | `size` ([sizes](#document-and-page)), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins`                                  | content                                                  |
+| `Header`, `Footer`                                                                    | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                                                   | content                                                  |
+| `View`                                                                                | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                                                             | content                                                  |
+| `Text`                                                                                | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                                                          | strings, numbers, inline `Text` and `Link`, placeholders |
+| `Image`                                                                               | `src` (bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                              | –                                                        |
+| `Svg`                                                                                 | `src` (markup, bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                      | –                                                        |
+| `QrCode`                                                                              | `value`, `alt`, `errorCorrection` (`'L'`, `'M'`, `'Q'`, `'H'`), `quietZone`, `role`, `id`, `bookmark`, `marker` ([QR codes](#qr-codes))                                              | –                                                        |
+| `TextField`, `CheckboxField`, `RadioField`, `SelectField`, `ListField`, `ButtonField` | see [Form fields](#form-fields)                                                                                                                                                      | only in a `ButtonField`                                  |
+| `Table`, `Row`, `Cell`                                                                | see [Tables](#tables)                                                                                                                                                                | `Row`s, `Cell`s, content                                 |
+| `Link`                                                                                | `href` or `src`; `View` props for block links                                                                                                                                        | content or inline text                                   |
+| `Anchor`                                                                              | `id`, `bookmark`                                                                                                                                                                     | –                                                        |
+| `PageBreak`                                                                           | –                                                                                                                                                                                    | –                                                        |
+| `Keep`                                                                                | `withNext` and the `View` props                                                                                                                                                      | content                                                  |
+| `PageNumber`, `TotalPages`, `Marker`                                                  | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                                                      | –                                                        |
 
 "Content" is `View`, `Text`, `Image`, `Svg`, `QrCode`, the [form fields](#form-fields), `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored.
 
@@ -741,7 +741,7 @@ const pdf = await render(
 )
 ```
 
-Without `creationDate` the PDF has no date, so the same input always gives the same bytes; with [`eInvoice`](#written-invoices) it has the issue date of the invoice. The producer is always `RentnerPDF <version>`.
+Without `creationDate` the PDF has no date, so the same input always gives the same bytes; with [`eInvoice`](#written-invoices) it has the issue date of the invoice. `modificationDate` is for a PDF that replaces an earlier one; without it, both dates are the same. The producer is always `RentnerPDF <version>`.
 
 <!-- snippet: web/src/tests/docs/usage/components.tsx#page -->
 
@@ -764,6 +764,51 @@ const pages = (
 `size` is `'A0'` to `'A6'`, `'B4'`, `'B5'`, `'Letter'`, `'Legal'`, `'Tabloid'` or `{ width, height }`, whose edges take `mm`, `cm`, `in`, `pt` and `px`, or points as a number. The default is `'A4'`.
 
 A `Page` is a template: its content flows onto as many pages as it needs. Page padding is the margin; its `<Header>` and `<Footer>` sit inside it ([templates](#page-templates-and-placeholders)).
+
+### How the PDF opens
+
+`initialView` on `Document` tells the reader how to open the PDF, like the tab "Initial View" in Adobe Acrobat. The user can change all of it afterwards:
+
+<!-- snippet: web/src/tests/docs/usage/components.tsx#initial-view -->
+
+```tsx
+const manual = (
+    <Document
+        title="Manual"
+        initialView={{
+            zoom: 'page-width',
+            layout: 'spread-after-cover',
+            sidebar: 'outline',
+        }}
+    >
+        <Page className="p-page">
+            <Text role="h1">Getting started</Text>
+        </Page>
+        <Page className="p-page">
+            <Text role="h1">Settings</Text>
+        </Page>
+    </Document>
+)
+```
+
+A reader follows what it supports and ignores the rest:
+
+| Property  | Value                                                                                                       | Chrome | Edge          | Firefox | [`<PdfViewer>`](#pdf-viewer)    |
+| --------- | ----------------------------------------------------------------------------------------------------------- | ------ | ------------- | ------- | ------------------------------- |
+| `page`    | The page to show, counted from 1 over the whole document                                                    | no     | yes           | no      | yes                             |
+| `zoom`    | `'page'` or `'page-width'` to fit the page, or a factor from 0.1 to 64, where 1 is 100 %                    | no     | only a factor | no      | yes, from 0.25 to 4             |
+| `layout`  | `'single'`, `'spread'` for two pages side by side, or `'spread-after-cover'`, whose first page stands alone | no     | no            | yes     | yes, but no page stands alone   |
+| `scroll`  | `false` shows one page or spread at a time                                                                  | no     | no            | no      | no                              |
+| `sidebar` | `'outline'` for the bookmarks, `'thumbnails'`, `'attachments'` or `'none'`                                  | no     | no            | yes     | yes, except for `'attachments'` |
+| `print`   | `true` opens the print dialog                                                                               | yes    | yes           | yes     | no                              |
+
+For a link to a certain page, use the address instead: browsers open `/manual.pdf#page=3&zoom=50` at that page and zoom.
+
+- What is not set is up to the reader. Some readers remember how the user has left a PDF, and prefer that.
+- A `page` that the document does not have fails with `INVALID_DOCUMENT`.
+- `print` fails with `STANDARD_VIOLATION` in PDF/A, which does not allow it.
+- [Exported](#export-pages-of-a-pdf) and [merged](#merge-pdfs) files keep the arrangement and the sidebar, those of the first file, but not the page, the zoom or the print dialog.
+- `<PdfViewer initialView={false}>` opens every PDF the same way ([PDF viewer](#pdf-viewer)).
 
 ### View and Text
 
@@ -2371,6 +2416,7 @@ The pages keep their content, fonts and images as they are stored in the source,
 | Title, author and other document details | Kept                                                                                                                                                     |
 | Standards                                | The export claims none: tags and XMP metadata are not carried over                                                                                       |
 | Attachments                              | Not carried over: neither files of the document, such as the invoice data of a Factur-X file, nor files and media attached to a page                     |
+| Arrangement of the pages, sidebar        | Kept, as far as the new PDF has bookmarks                                                                                                                |
 | Page labels, opening actions             | Not carried over                                                                                                                                         |
 | Scripts                                  | Those of form fields, links and other annotations stay with them. Those of the document and its pages are not carried over, even if a field calls them   |
 | Encrypted files                          | Refused with `UNSUPPORTED_PDF`, with or without a password, so an export cannot bypass the restrictions of the file                                      |
@@ -2647,6 +2693,8 @@ export function InvoiceViewer({
 When the document changes, its current pages stay visible and keep their position until the new ones are ready.
 
 Without `initialScale`, the first page fills the width of the viewer up to 100 %. `initialScale="page-width"` fills it at any zoom up to 400 %, for example in a wide window, and a number from `0.25` to `4` starts at that zoom. A page that fills the width follows it until the reader zooms.
+
+A PDF can say [how it wants to be opened](#how-the-pdf-opens): with which page, zoom, arrangement and tab of the sidebar. The viewer follows it where your app does not decide itself with `page`, `scale`, `initialScale`, `initialPageMode` or `sidebar`. In a narrow viewer, the sidebar stays closed. `initialView={false}` ignores what the PDF says; a viewer that shows many files one after the other then keeps its zoom and arrangement.
 
 PDFs may use the 14 standard fonts (Helvetica, Times, Courier with their bold and italic styles, Symbol and ZapfDingbats) without embedding them, as PDFKit and React-PDF do with their default Helvetica. The viewer draws such text with the Foxit fonts of PDFium, which have the same metrics. It loads them from `dist/fonts/` of the package, about 15 to 30 KB per style, only when a page uses them; fonts that a PDF only names, such as Arial, take the closest of them, and Symbol under names such as `SymbolMT` takes the Symbol font. Text in a font whose file cannot load stays hidden: the viewer warns once and does not ask for the file again while it shows the PDF. Apps that copy `dist/fonts/` for an `assetBaseUrl` ([browser assets](#browser-assets)) copy them with it.
 
@@ -3100,13 +3148,13 @@ For such a source, the browser loads only the WebAssembly module of the reader, 
 
 **Download PDF** loads the rest on its first click: a script that lays out the invoice on the page, and the viewer's worker, which writes the PDF with the PDF engine and Noto Sans and ends with it. The page itself never loads the PDF engine, so the button works under such a policy too, and the [Vite plugin](recipes/tanstack-start.md#configuration) needs no `client: 'allow'` for it.
 
-| Props for an XML source                                                                                                                                                                              | Effect                                                                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `source`, `assetBaseUrl`, `rangeRequests`, `onProgress`, `onError`                                                                                                                                   | As for a PDF; an XML file that the first range does not hold is downloaded whole                                  |
-| `fileName`                                                                                                                                                                                           | The name for **Download XML** and, with `.pdf`, for **Download PDF**                                              |
-| `toolbar`                                                                                                                                                                                            | Only `fullscreen` and `theme`; the controls for pages, search, files and the sidebar and their shortcuts are gone |
-| `title`, `toolbarIcons`, `toolbarSelect`, `tooltip`, `nonce`, `className`, `style`, `classNames`, `theme`, `unstyled`, `language`                                                                    | As for a PDF; `classNames.invoiceSource` styles the container of the invoice                                      |
-| `initialScale`, `page`, `onPageChange`, `scale`, `onScaleChange`, `searchQuery`, `onSearchQueryChange`, `sidebar`, `initialPageMode`, `password`, `formFonts`, `onFormChange`, `onAnnotationsChange` | None; they apply to the next PDF source                                                                           |
+| Props for an XML source                                                                                                                                                                                             | Effect                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `source`, `assetBaseUrl`, `rangeRequests`, `onProgress`, `onError`                                                                                                                                                  | As for a PDF; an XML file that the first range does not hold is downloaded whole                                  |
+| `fileName`                                                                                                                                                                                                          | The name for **Download XML** and, with `.pdf`, for **Download PDF**                                              |
+| `toolbar`                                                                                                                                                                                                           | Only `fullscreen` and `theme`; the controls for pages, search, files and the sidebar and their shortcuts are gone |
+| `title`, `toolbarIcons`, `toolbarSelect`, `tooltip`, `nonce`, `className`, `style`, `classNames`, `theme`, `unstyled`, `language`                                                                                   | As for a PDF; `classNames.invoiceSource` styles the container of the invoice                                      |
+| `initialScale`, `page`, `onPageChange`, `scale`, `onScaleChange`, `searchQuery`, `onSearchQueryChange`, `sidebar`, `initialPageMode`, `initialView`, `password`, `formFonts`, `onFormChange`, `onAnnotationsChange` | None; they apply to the next PDF source                                                                           |
 
 ### PDF files in the page
 

@@ -40,6 +40,7 @@ pub mod metadata;
 pub mod outline;
 pub mod syntax;
 pub mod tagging;
+pub mod view;
 // The typed writers are named after the PDF keys and operators they write.
 #[allow(missing_docs)]
 pub mod writer;

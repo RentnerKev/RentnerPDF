@@ -23,6 +23,7 @@ import type {
     ViewerWorker,
 } from './Types/protocol.types.ts'
 import type {
+    PdfInitialView,
     PdfInvoiceFile,
     PdfOutlineItem,
     PdfPageContent,
@@ -63,6 +64,7 @@ export class ViewerClient {
      */
     pageTime = 0
     encrypted = false
+    initialView?: PdfInitialView
     ranges?: PdfRanges
 
     constructor(base: string | undefined) {
@@ -218,6 +220,7 @@ export class ViewerClient {
                 throw new Error('PDF page dimensions changed while loading')
             this.#sizes = reply.sizes
             this.encrypted = reply.encrypted
+            this.initialView = reply.initialView
             this.#password = reply.encrypted ? password : undefined
             return reply.sizes
         } catch (error) {

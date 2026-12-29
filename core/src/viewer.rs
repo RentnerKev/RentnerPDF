@@ -50,6 +50,7 @@ use crate::interpreter::{
     Cache, Context, InterpreterCache, InterpreterSettings, SharedProgramCache, TransformExt,
     interpret_page,
 };
+use crate::ir::InitialView;
 use crate::pdf::syntax::object::{Array, Dict, ObjRef, Object};
 use crate::pdf::syntax::{
     LoadPdfError as IndexError, ParseWork, Pdf as IndexedPdf, Refusal, content_work,
@@ -77,6 +78,7 @@ pub struct Document {
     page_work: Box<[AtomicU64]>,
     has_acroform: OnceLock<bool>,
     destination_pages: OnceLock<FxHashMap<ObjRef, usize>>,
+    initial_view: OnceLock<InitialView>,
 }
 
 impl Document {
@@ -181,6 +183,7 @@ impl Document {
             page_work,
             has_acroform: OnceLock::new(),
             destination_pages: OnceLock::new(),
+            initial_view: OnceLock::new(),
         })
     }
 

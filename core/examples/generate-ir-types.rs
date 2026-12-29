@@ -19,12 +19,18 @@ use rentnerpdf::ir::{
     VerticalAlign, ViewNode, WhiteSpace, WordBreak, XmpProperty, XmpSchema, XmpValue,
 };
 use rentnerpdf::ir::{ButtonAction, Field, FieldOption, FormField, FormRect, LabeledOption};
+use rentnerpdf::ir::{InitialLayout, InitialSidebar, InitialView, InitialZoom, ZoomFit};
 use rentnerpdf::typescript::Declaration;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let declarations = [
         Document::declaration()?,
         Hyphenation::declaration()?,
+        InitialView::declaration()?,
+        InitialZoom::declaration()?,
+        ZoomFit::declaration()?,
+        InitialLayout::declaration()?,
+        InitialSidebar::declaration()?,
         Meta::declaration()?,
         XmpSchema::declaration()?,
         XmpProperty::declaration()?,

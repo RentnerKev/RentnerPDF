@@ -12,6 +12,7 @@ import { useLatest } from '../../../Hooks/useLatest.ts'
 import type {
     PdfViewerPageMode,
     ScrollViewport,
+    ViewerFit,
     ViewerLayout,
     ViewerPagePlacement,
     ViewerRotation,
@@ -22,6 +23,7 @@ import {
     layoutViewerPages,
     pageInset,
     viewerAnchor,
+    viewerFitLimit,
     viewerScrollHeight,
     visibleViewerPages,
 } from '../viewer-layout.ts'
@@ -94,7 +96,7 @@ export function useViewerViewport(
     sizes: readonly PdfPageSize[] | undefined,
     session: object | undefined,
     selectedScale: number | undefined,
-    fitLimit: number,
+    fitted: ViewerFit | undefined,
     rotation: ViewerRotation,
     pageMode: PdfViewerPageMode,
     selectedPage: number | undefined,
@@ -134,7 +136,7 @@ export function useViewerViewport(
                 rotation,
                 pageMode === 'spread' ? sizes?.[1] : undefined,
                 ratio,
-                fitLimit,
+                viewerFitLimit(fitted, height, rotation, sizes, pageMode),
             )
         )
     }

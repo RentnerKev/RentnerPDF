@@ -48,6 +48,7 @@ use crate::pdf::page::{InternalPage, PageInfo};
 use crate::pdf::surface::Location;
 use crate::pdf::tagging::{StructParent, TagTree};
 use crate::pdf::text::{Font, FontContainer, FontIdentifier, StandardFont};
+use crate::pdf::view::OpeningView;
 use crate::pdf::writer::{Chunk, Limits, Ref, Settings};
 
 const STR_LEN: usize = 32767;
@@ -137,6 +138,7 @@ pub(crate) struct Serializer {
     standard_font_refs: HashMap<StandardFont, Ref>,
     pub(crate) metadata: Option<Metadata>,
     pub(crate) outline: Option<Outline>,
+    pub(crate) opening_view: Option<OpeningView>,
     pub(crate) field_tree: Option<FieldTree>,
     pub(crate) tag_tree: Option<TagTree>,
     /// The destinations with a name and the object of their position.
@@ -202,6 +204,7 @@ impl Serializer {
             standard_font_refs: HashMap::new(),
             metadata: None,
             outline: None,
+            opening_view: None,
             field_tree: None,
             tag_tree: None,
             named_destinations: HashMap::new(),

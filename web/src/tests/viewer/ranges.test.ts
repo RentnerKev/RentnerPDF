@@ -130,6 +130,25 @@ test('requests everything for the first page in one round trip', async () => {
     expect(ranges?.complete).toBe(false)
 })
 
+test('requests the view that a document asks for with the first page', async () => {
+    const file = pdfOf([
+        [1, '<< /Type /Catalog /Pages 2 0 R /OpenAction 5 0 R >>'],
+        pages,
+        [3, '<< /Type /Page /Parent 2 0 R /Contents 7 0 R >>'],
+        [4, '<< /Type /Page /Parent 2 0 R >>'],
+        [6, filler(5 * block)],
+        [7, 'first page'],
+        [8, filler(3 * block)],
+        [5, '<< /S /GoTo /D [4 0 R /Fit] >>'],
+        [9, filler(3 * block)],
+    ])
+    const rounds = serve(file)
+    const { text } = await open()
+    expect(rounds).toHaveLength(3)
+    expect(text.includes('/GoTo')).toBe(true)
+    expect(text.includes('first page')).toBe(true)
+})
+
 test('takes parts that are close to each other with one request', async () => {
     const file = pdfOf([
         catalog,

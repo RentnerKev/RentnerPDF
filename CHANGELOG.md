@@ -11,6 +11,12 @@
 
 - `debugLayout` draws the boxes of the layout over the pages, with their padding and margin, to see why something is where it is. It is an option of a render, of `configurePdf()` and `createEngine()`, and a property of `<Document>`, and also works in the live preview. The layout stays the same, and the result has a `DEBUG_LAYOUT` warning ([guide](docs/usage.md#see-the-boxes-of-the-layout)). [#573](https://github.com/RentnerKev/RentnerPDF/pull/573)
 
+### Opening the PDF
+
+- `initialView` on `<Document>` tells the reader how to open the PDF: at which page and zoom, with one or two pages side by side, with the bookmarks, thumbnails or attachments in the sidebar, or with the print dialog. Every reader follows only a part of it; the [guide](docs/usage.md#how-the-pdf-opens) lists what Chrome, Edge and Firefox do. [#574](https://github.com/RentnerKev/RentnerPDF/pull/574)
+- `<PdfViewer>` follows the page, zoom, arrangement and sidebar tab that a PDF asks for, also in PDFs of other programs, where your app does not set them itself. `initialView={false}` opens every PDF the same way, as before. `openPdf()` has them as `initialView` of the document. [#574](https://github.com/RentnerKev/RentnerPDF/pull/574)
+- `modificationDate` on `<Document>` sets the date of the last change. Without it, it is still the `creationDate`. [#574](https://github.com/RentnerKev/RentnerPDF/pull/574)
+
 ### Fonts
 
 - `font-['Poppins'] font-semibold` finds the file with that weight, also if the web font names it `Poppins SemiBold` and does not say that the weights belong together. The same goes for italics and widths. Names such as `font-['Poppins_SemiBold']` keep working ([guide](docs/usage.md#fonts-and-fallback)). [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)

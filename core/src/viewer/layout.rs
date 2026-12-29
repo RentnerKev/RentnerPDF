@@ -19,6 +19,7 @@ use crate::display::{
 use crate::geometry::{Affine, BezPath, Cap, Join, Rect, Shape};
 use crate::hash::FxHashMap;
 use crate::interpreter::{BlendMode, ClipPath, FillRule};
+use crate::ir::InitialView;
 use crate::pdf::image::ViewerPixels;
 use crate::pdf::text::{Font as PdfFont, GlyphOutlines, OutlineBuilder, has_color_glyph};
 use crate::text::{FontInstance, FontRegistry, ShapedGlyph};
@@ -51,6 +52,7 @@ pub struct LayoutDocument {
     decoded_images: Mutex<DecodedImageCache>,
     anchors: FxHashMap<String, Position>,
     outline: Vec<OutlineEntry>,
+    initial_view: InitialView,
 }
 
 /// The fonts of a layout, like the options of an engine.
@@ -128,10 +130,11 @@ impl LayoutDocument {
                 assets,
                 crate::layout::Purpose::Viewer,
                 &crate::progress::NO_PROGRESS,
-                |mut layout, text, _, mut assets, document, _| {
+                |mut layout, text, _, mut assets, mut document, _| {
                     if !document.form_fields.is_empty() {
                         return Ok(Err(Error::UnsupportedContent));
                     }
+                    let initial_view = document.initial_view.take().unwrap_or_default();
                     drop(document);
                     let mut pages = Vec::with_capacity(layout.page_count());
                     let mut remaining = MAX_DISPLAY_BYTES;
@@ -181,10 +184,16 @@ impl LayoutDocument {
                         decoded_images: Mutex::new(DecodedImageCache::default()),
                         anchors,
                         outline,
+                        initial_view,
                     }))
                 },
             )
             .map_err(engine_error)?
+    }
+
+    /// How the document asks a reader to open it.
+    pub fn initial_view(&self) -> &InitialView {
+        &self.initial_view
     }
 
     /// Number of physical pages after pagination.

@@ -11,6 +11,7 @@ import type {
     FormField,
     HeaderScope,
     Hyphenation,
+    InitialView,
     TableColumn as IrTableColumn,
     MarkerSelect,
     NumberFormat,
@@ -121,6 +122,10 @@ export interface DocumentAttributes {
      */
     readonly creationDate?: Date | string
     /**
+     * Date of the last change, like `creationDate`, which it defaults to.
+     */
+    readonly modificationDate?: Date | string
+    /**
      * Custom XMP metadata: properties of your own namespaces, for example
      * `[{ namespace: 'https://example.com/ns/archive/1.0/', prefix:
      * 'archive', properties: [{ name: 'recordId', value: 'R-2026-0042',
@@ -159,6 +164,14 @@ export interface DocumentAttributes {
      * returns and `onWarning` receives. A `standard` makes it an error.
      */
     readonly debugLayout?: boolean
+    /**
+     * How a reader opens the PDF: `{ page: 3, zoom: 'page-width', layout:
+     * 'spread', sidebar: 'outline' }` opens page 3, fitted to the width of
+     * the window, with two pages side by side and the bookmarks next to
+     * them. `print: true` asks for the print dialog, which PDF/A forbids.
+     * Every reader follows only a part of it, and the user can change it.
+     */
+    readonly initialView?: InitialView
     /**
      * Files embedded in the PDF, such as the XML of an electronic invoice:
      * `{ name: 'factur-x.xml', src: xml, mimeType: 'text/xml',

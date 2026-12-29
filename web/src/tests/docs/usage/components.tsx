@@ -143,4 +143,26 @@ const pdf = await render(
 )
 // #endregion document
 
+// #region initial-view
+const manual = (
+    <Document
+        title="Manual"
+        initialView={{
+            zoom: 'page-width',
+            layout: 'spread-after-cover',
+            sidebar: 'outline',
+        }}
+    >
+        <Page className="p-page">
+            <Text role="h1">Getting started</Text>
+        </Page>
+        <Page className="p-page">
+            <Text role="h1">Settings</Text>
+        </Page>
+    </Document>
+)
+// #endregion initial-view
+
+export const manualPdf = await render(manual)
+
 export { pdf }

@@ -1098,6 +1098,125 @@ clientTest('a new document starts at its first page', async () => {
     })
 })
 
+clientTest('opens a document as it asks to be opened', async () => {
+    const document = fakeDocument({
+        initialView: {
+            page: 3,
+            zoom: 0.5,
+            layout: 'spread',
+            sidebar: 'outline',
+        },
+    })
+    await withViewer(ready(document), async ({ get, all, press, update }) => {
+        function zoom() {
+            return get('Zoom level').textContent
+        }
+        expect(get('Page number').value).toBe('3')
+        expect(zoom()).toBe('50%')
+        expect(get('Page layout').textContent).toContain('Two-page')
+        expect(all('PDF outline')).toHaveLength(1)
+
+        // What the reader chooses stays, also with the next document.
+        await press('+')
+        expect(zoom()).toBe('67%')
+        await press('Home')
+        expect(get('Page number').value).toBe('1')
+
+        // The next one does not ask for anything, so it opens as always.
+        await update({ document: ready(fakeDocument()) })
+        expect(zoom()).toBe('100%')
+        expect(get('Page layout').textContent).toContain('Single')
+        expect(all('PDF outline')).toEqual([])
+        expect(get('Page number').value).toBe('1')
+    })
+})
+
+clientTest(
+    'a document without a wish keeps what the reader chose',
+    async () => {
+        await withViewer(
+            ready(fakeDocument()),
+            async ({ get, press, update }) => {
+                await press('-')
+                const chosen = get('Zoom level').textContent
+                expect(chosen).not.toBe('100%')
+                await update({ document: ready(fakeDocument()) })
+                expect(get('Zoom level').textContent).toBe(chosen)
+            },
+        )
+    },
+)
+
+clientTest('fits the whole page if the document asks for it', async () => {
+    const document = fakeDocument({ initialView: { zoom: 'page' } })
+    await withViewer(ready(document), async ({ get, press, viewport }) => {
+        function sheet() {
+            return get('Page 1').parentNode!.parentNode!.style
+        }
+        await resize(viewport, 2_000)
+        // The height of the window less the inset on both sides.
+        const room = viewport.clientHeight - 40
+        expect(Number.parseFloat(String(sheet().height))).toBeCloseTo(room, 0)
+        // Turned, the width of the page is its height.
+        await press('r')
+        expect(Number.parseFloat(String(sheet().height))).toBeCloseTo(room, 0)
+        await resize(viewport, 340)
+        expect(Number.parseFloat(String(sheet().width))).toBeLessThanOrEqual(
+            300,
+        )
+    })
+})
+
+const wishes = {
+    page: 3,
+    zoom: 0.5,
+    layout: 'spread',
+    sidebar: 'outline',
+} as const
+
+clientTest('the properties of the app come before the document', async () => {
+    await withViewer(
+        ready(fakeDocument({ initialView: wishes })),
+        async ({ get, all }) => {
+            expect(get('Page number').value).toBe('2')
+            expect(get('Zoom level').textContent).toBe('80%')
+            expect(get('Page layout').textContent).toContain('Single')
+            expect(all('PDF outline')).toEqual([])
+        },
+        {
+            page: 2,
+            initialScale: 0.8,
+            initialPageMode: 'single',
+            sidebar: 'thumbnails',
+        },
+    )
+})
+
+clientTest(
+    'initialView={false} opens every document the same way',
+    async () => {
+        await withViewer(
+            ready(fakeDocument({ initialView: wishes })),
+            async ({ get, all }) => {
+                expect(get('Page number').value).toBe('1')
+                expect(get('Zoom level').textContent).toBe('100%')
+                expect(all('PDF outline')).toEqual([])
+            },
+            { initialView: false },
+        )
+    },
+)
+
+clientTest('no tab opens that the reader could not close', async () => {
+    await withViewer(
+        ready(fakeDocument({ initialView: { sidebar: 'outline' } })),
+        async ({ all }) => {
+            expect(all('PDF outline')).toEqual([])
+        },
+        { toolbar: { sidebar: false } },
+    )
+})
+
 clientTest('a revision of the same document keeps the place', async () => {
     const session = {}
     const viewer = ready(fakeDocument(), session)

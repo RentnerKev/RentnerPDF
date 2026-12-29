@@ -44,6 +44,8 @@ test('makes each page as large as its canvas in device pixels', () => {
     expect([page?.width, page?.height]).toEqual([596, 842])
 })
 
+const pageWidth = viewerFitLimit('page-width', 0, 0, [a4], 'single')
+
 test('fits the width without a page that rounds into a scroll bar', () => {
     const narrow = { width: 400.5, height: 600.25 }
     // From 400 pixels on, the spread fits above the smallest zoom.
@@ -52,8 +54,8 @@ test('fits the width without a page that rounds into a scroll bar', () => {
             for (const [mode, second, limit] of [
                 ['single', undefined, 1],
                 ['spread', narrow, 1],
-                ['single', undefined, viewerFitLimit('page-width')],
-                ['spread', narrow, viewerFitLimit('page-width')],
+                ['single', undefined, pageWidth],
+                ['spread', narrow, pageWidth],
             ] as const) {
                 const scale = fitViewerScale(a4, width, 0, second, ratio, limit)
                 const layout = layoutViewerPages(
@@ -69,9 +71,8 @@ test('fits the width without a page that rounds into a scroll bar', () => {
 })
 
 test('fits the page width beyond 100% only for page-width', () => {
-    expect(viewerFitLimit(undefined)).toBe(1)
-    expect(viewerFitLimit(1.5)).toBe(1)
-    const limit = viewerFitLimit('page-width')
+    expect(viewerFitLimit(undefined, 500, 0, [a4], 'single')).toBe(1)
+    const limit = pageWidth
     expect(fitViewerScale(a4, 1_400, 0)).toBe(1)
     const scale = fitViewerScale(a4, 1_400, 0, undefined, 1, limit)
     expect(scale).toBeGreaterThan(2.28)

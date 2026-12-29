@@ -8,6 +8,7 @@ mod links;
 pub(super) mod outline;
 mod revision;
 mod text;
+mod view;
 
 use std::sync::Arc;
 

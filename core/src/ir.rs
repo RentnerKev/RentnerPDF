@@ -13,6 +13,7 @@ mod style;
 mod table;
 mod tagged;
 mod template;
+mod view;
 mod xmp;
 
 use crate::decode::wire::{
@@ -43,6 +44,7 @@ pub use table::{
 };
 pub(crate) use template::{MAX_NUMBERING_START, RegionKind, RegionSlot, VariantKind};
 pub use template::{Override, PageNumbering, PageVariant};
+pub use view::{InitialLayout, InitialSidebar, InitialView, InitialZoom, ZoomFit};
 pub use xmp::{XmpProperty, XmpSchema, XmpValue};
 
 /// IR version this engine reads.
@@ -80,6 +82,9 @@ pub struct Document {
     /// margin, to find mistakes. The layout stays the same. The result has
     /// a `DEBUG_LAYOUT` warning, and a `standards` entry makes it an error.
     pub debug_layout: Option<bool>,
+    /// How a PDF reader opens the document: the page, the zoom, the
+    /// arrangement of the pages, the sidebar and the print dialog.
+    pub initial_view: Option<InitialView>,
 }
 
 wire_struct!(Document {
@@ -94,6 +99,7 @@ wire_struct!(Document {
     factur_x: "facturX" => optional,
     tagged: "tagged" => optional,
     debug_layout: "debugLayout" => optional,
+    initial_view: "initialView" => optional,
 });
 
 impl Document {
@@ -170,6 +176,9 @@ pub struct Meta {
     /// fraction, which is dropped) with `Z` or an offset (`+01:00`). There is
     /// no default, so the same input always gives the same bytes.
     pub creation_date: Option<String>,
+    /// Date of the last change, in the form of `creationDate`, which it
+    /// defaults to.
+    pub modification_date: Option<String>,
     /// Custom XMP metadata: properties of the caller's own namespaces.
     pub xmp: Vec<XmpSchema>,
 }
@@ -183,6 +192,7 @@ wire_struct!(Meta {
     dir: "dir" => optional,
     creator: "creator" => optional,
     creation_date: "creationDate" => optional,
+    modification_date: "modificationDate" => optional,
     xmp: "xmp" => default,
 });
 

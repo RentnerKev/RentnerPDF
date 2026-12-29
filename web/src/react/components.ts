@@ -429,6 +429,7 @@ function documentFields(
         tagged,
         debugLayout,
         hyphenation,
+        initialView,
     } = document(attributes)
     const fields: Record<string, unknown> = {
         ...meta,
@@ -438,6 +439,7 @@ function documentFields(
         tagged,
         debugLayout: registry.debugLayout ?? debugLayout,
         hyphenation,
+        initialView,
     }
     if (attachments !== undefined) {
         const seen = new Map<unknown, number>()

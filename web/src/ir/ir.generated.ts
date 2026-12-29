@@ -46,7 +46,12 @@ tagged?: boolean,
  * margin, to find mistakes. The layout stays the same. The result has
  * a `DEBUG_LAYOUT` warning, and a `standards` entry makes it an error.
  */
-debugLayout?: boolean, };
+debugLayout?: boolean, 
+/**
+ * How a PDF reader opens the document: the page, the zoom, the
+ * arrangement of the pages, the sidebar and the print dialog.
+ */
+initialView?: InitialView, };
 
 export type Hyphenation = { 
 /**
@@ -70,6 +75,43 @@ minAfter?: number,
  */
 exceptions?: ReadonlyArray<string>, };
 
+export type InitialView = { 
+/**
+ * The page to show, counted from 1 over the whole document. Defaults
+ * to the first page.
+ */
+page?: number, 
+/**
+ * `page` fits the whole page, `page-width` its width; a number is a
+ * factor from 0.1 to 64, where 1 is 100%.
+ */
+zoom?: InitialZoom, 
+/**
+ * How the pages are arranged.
+ */
+layout?: InitialLayout, 
+/**
+ * `false` shows one page or spread at a time instead of scrolling
+ * through all of them. Defaults to true.
+ */
+scroll?: boolean, 
+/**
+ * What the sidebar shows.
+ */
+sidebar?: InitialSidebar, 
+/**
+ * Whether the reader shows its print dialog.
+ */
+print?: boolean, };
+
+export type InitialZoom = ZoomFit | number;
+
+export type ZoomFit = "page" | "page-width";
+
+export type InitialLayout = "single" | "spread" | "spread-after-cover";
+
+export type InitialSidebar = "outline" | "thumbnails" | "attachments" | "none";
+
 export type Meta = { title?: string, author?: string, subject?: string, keywords?: ReadonlyArray<string>, 
 /**
  * Natural language of the document as a BCP 47 tag, for example `de-DE`.
@@ -92,6 +134,11 @@ creator?: string,
  * no default, so the same input always gives the same bytes.
  */
 creationDate?: string, 
+/**
+ * Date of the last change, in the form of `creationDate`, which it
+ * defaults to.
+ */
+modificationDate?: string, 
 /**
  * Custom XMP metadata: properties of the caller's own namespaces.
  */

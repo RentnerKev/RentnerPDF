@@ -59,9 +59,12 @@ function references(
  */
 export function lookAhead(kind: LookAheadKind, text: string): LookAhead[] {
     if (kind === 'catalog')
-        return references(text, (name) => name === 'Pages').map(({ id }) => ({
+        return references(
+            text,
+            (name) => name === 'Pages' || name === 'OpenAction',
+        ).map(({ id, name }) => ({
             id,
-            kind: 'first',
+            kind: name === 'Pages' ? 'first' : 'below',
         }))
     if (kind === 'below') return []
     const next: LookAhead[] = []

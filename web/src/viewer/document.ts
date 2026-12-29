@@ -81,6 +81,7 @@ export function createDocument(
     const doc: InternalViewerDocument = {
         pageCount,
         isEncrypted: renderer.encrypted,
+        initialView: renderer.initialView,
         async getOutline(options = {}) {
             checkOpen()
             return schedule(

@@ -2,6 +2,7 @@ import { utf8Encoder } from '../engine/bytes.ts'
 import { readBlob } from './blobs.ts'
 import { decrypt } from './security-module.ts'
 import type { ViewerRequest } from './Types/protocol.types.ts'
+import type { PdfInitialView } from './Types/viewer.types.ts'
 import type {
     LayoutExports,
     PdfExports,
@@ -126,6 +127,27 @@ export async function open({
     )
 }
 
+const layouts = ['single', 'spread', 'spread-after-cover'] as const
+const sidebars = ['outline', 'thumbnails', 'attachments', 'none'] as const
+
+/** Reads the numbers of `rpdf_viewer_initial_view`. */
+function initialView(viewer: ViewerExports): PdfInitialView | undefined {
+    const [page = 0, zoom = 0, arrangement = 0, tab = 0] = [0, 1, 2, 3].map(
+        (part) => viewer.rpdf_viewer_initial_view(part),
+    )
+    if (!page && !zoom && !arrangement && !tab) return undefined
+    const layout = layouts[Math.abs(arrangement) - 1]
+    const sidebar = sidebars[tab - 1]
+    return {
+        ...(page && { page }),
+        ...(zoom > 0 && { zoom: Math.round(zoom * 10_000) / 10_000 }),
+        ...(zoom < 0 && { zoom: zoom === -1 ? 'page' : 'page-width' }),
+        ...(layout && { layout }),
+        ...(arrangement < 0 && { scroll: false }),
+        ...(sidebar && { sidebar }),
+    }
+}
+
 function emitOpened(
     viewer: ViewerExports,
     compiled: object,
@@ -144,6 +166,7 @@ function emitOpened(
                 'rpdf_viewer_is_encrypted' in viewer &&
                 Boolean((viewer as PdfExports).rpdf_viewer_is_encrypted()),
             sizes,
+            initialView: initialView(viewer),
             cachedModule: isReturned ? compiled : undefined,
             security,
         },

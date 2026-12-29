@@ -137,6 +137,16 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
         return Ok(());
     };
     let name = standard.as_str();
+    if document
+        .initial_view
+        .as_ref()
+        .is_some_and(|view| view.print == Some(true))
+    {
+        return Err(violation(
+            format!("{name} does not allow a file to open the print dialog; leave out `print`"),
+            "initialView.print",
+        ));
+    }
     if document.meta.creation_date.is_none() {
         return Err(violation(
             format!(

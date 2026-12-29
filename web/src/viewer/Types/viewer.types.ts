@@ -4,6 +4,7 @@ import type {
     RenderInput,
 } from '../../engine/Types/engine.types.ts'
 import type { PageSelection } from '../../engine/Types/page-export.types.ts'
+import type { InitialView } from '../../ir/ir.generated.ts'
 
 /**
  * A PDF as bytes, a Blob (including a File), or an HTTP(S) or
@@ -27,6 +28,12 @@ export interface PdfViewerProgress {
     readonly loaded: number
     readonly total?: number
 }
+
+/**
+ * How a document asks to be opened, like `initialView` of `<Document>`:
+ * `page` is counted from 1. The print dialog is left out.
+ */
+export type PdfInitialView = Readonly<Omit<InitialView, 'print'>>
 
 export interface PdfOutlineItem {
     readonly title: string
@@ -250,6 +257,8 @@ export interface PdfPageFrame {
 export interface PdfViewerDocument {
     readonly pageCount: number
     readonly isEncrypted: boolean
+    /** How the document asks to be opened, or undefined if it does not say. */
+    readonly initialView?: PdfInitialView | undefined
     /** Read bookmarks on demand. Page indices are zero-based. */
     getOutline(options?: PdfPageOptions): Promise<readonly PdfOutlineItem[]>
     /**

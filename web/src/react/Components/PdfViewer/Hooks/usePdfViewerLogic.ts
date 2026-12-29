@@ -1,5 +1,6 @@
 import {
     useCallback,
+    useEffect,
     useLayoutEffect,
     useMemo,
     useRef,
@@ -7,6 +8,7 @@ import {
     type ChangeEvent,
     type KeyboardEvent,
 } from 'react'
+import type { PdfInitialView } from '../../../../viewer/core.ts'
 import { xmlInvoiceDocument } from '../../../../viewer/internal-document.ts'
 import type {
     PdfViewerLogicResult,
@@ -32,6 +34,7 @@ import {
     layoutViewerPages,
     rotateViewerPage,
     viewerDestination,
+    viewerFitLimit,
     viewerZoomStops,
 } from '../viewer-layout.ts'
 import { scrollInto, scrollToPlace } from '../viewer-scroll.ts'
@@ -65,7 +68,8 @@ export function usePdfViewerLogic(
         toolbar,
         fileName,
         sidebar,
-        initialPageMode = 'single',
+        initialPageMode,
+        initialView: followsView = true,
         onFormChange,
         formFonts,
         onAnnotationsChange,
@@ -90,12 +94,14 @@ export function usePdfViewerLogic(
         undefined,
     )
     const zoomChoice = useViewerScale(props)
-    const { selectedScale, fitLimit } = zoomChoice.state
+    const { selectedScale, fit } = zoomChoice.state
     const { setOwnScale } = zoomChoice.setter
     const [pageEntry, setPageEntry] = useState<string>()
     const [selectedPage, setSelectedPage] = useState<number>()
     const [rotation, setRotation] = useState<ViewerRotation>(0)
-    const [pageMode, setPageMode] = useState<PdfViewerPageMode>(initialPageMode)
+    const [pageMode, setPageMode] = useState<PdfViewerPageMode>(
+        initialPageMode ?? 'single',
+    )
     const [theme, setTheme] = useState<PdfViewerTheme>(initialTheme)
     const [prevInitialTheme, setPrevInitialTheme] =
         useState<PdfViewerTheme>(initialTheme)
@@ -130,7 +136,7 @@ export function usePdfViewerLogic(
         (tools.invoice || sidebar === 'invoice')
     const {
         state: { tab: sidebarTab, isShown: isSidebarShown },
-        handler: { showTab, makeWay, toggle: toggleTab },
+        handler: { showTab, makeWay, followTab, toggle: toggleTab },
     } = useViewerSidebarTab(
         sidebar,
         {
@@ -142,12 +148,26 @@ export function usePdfViewerLogic(
         cover,
     )
 
-    const [prevSession, setPrevSession] = useState(session)
+    const [prevSession, setPrevSession] = useState<object>()
+    const [view, setView] = useState<PdfInitialView>()
     if (prevSession !== session) {
         setPrevSession(session)
         setPageEntry(undefined)
         setSelectedPage(undefined)
         setRotation(0)
+        const nextView = followsView ? pdf?.initialView : undefined
+        // What one document asked for does not stay for the next one.
+        if (session !== undefined && (nextView ?? view) !== undefined) {
+            setView(nextView)
+            zoomChoice.handler.followZoom(nextView?.zoom)
+            setPageMode(
+                initialPageMode ??
+                    (nextView?.layout?.startsWith('spread')
+                        ? 'spread'
+                        : 'single'),
+            )
+            followTab(nextView?.sidebar)
+        }
     }
 
     const {
@@ -165,7 +185,7 @@ export function usePdfViewerLogic(
         sizes,
         session,
         selectedScale,
-        fitLimit,
+        fit,
         rotation,
         pageMode,
         selectedPage,
@@ -266,7 +286,18 @@ export function usePdfViewerLogic(
         syncScroll(0)
     }, [session, syncScroll])
     // Moves after the scroll position of the last document is gone.
-    useViewerPageControl(props, session, pageCount, activePage, goToPage)
+    useViewerPageControl(
+        props,
+        session,
+        pageCount,
+        activePage,
+        goToPage,
+        view?.page,
+    )
+    useEffect(() => {
+        // In a narrow viewer, the tab of the document would hide its pages.
+        if (view?.sidebar) makeWay()
+    }, [view, makeWay])
 
     function changeView(
         nextSelectedScale: number | undefined,
@@ -285,7 +316,13 @@ export function usePdfViewerLogic(
                 nextRotation,
                 nextPageMode === 'spread' ? sizes[1] : undefined,
                 ratio,
-                fitLimit,
+                viewerFitLimit(
+                    fit,
+                    element.clientHeight,
+                    nextRotation,
+                    sizes,
+                    nextPageMode,
+                ),
             )
         const target = layoutViewerPages(
             sizes,

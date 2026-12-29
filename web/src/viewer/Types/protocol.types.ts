@@ -3,6 +3,7 @@ import type { PageSelection } from '../../engine/Types/page-export.types.ts'
 import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.types.ts'
 import type { WorkerError } from '../../worker/Types/protocol.types.ts'
 import type {
+    PdfInitialView,
     PdfInvoiceFile,
     PdfPageContent,
     PdfPageFrame,
@@ -138,6 +139,7 @@ export type ViewerResponse =
           type: 'opened'
           encrypted: boolean
           sizes: Float64Array<ArrayBuffer>
+          initialView?: PdfInitialView
           cachedModule?: object
           /** The module that decrypted the file, for the page to keep. */
           security?: object

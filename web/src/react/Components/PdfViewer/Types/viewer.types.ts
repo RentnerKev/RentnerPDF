@@ -40,6 +40,8 @@ import type {
 
 export type PdfViewerTheme = 'auto' | 'light' | 'dark'
 export type PdfViewerPageMode = 'single' | 'spread'
+/** What of the first pages fits the window while no zoom is chosen. */
+export type ViewerFit = 'page' | 'page-width'
 export type PdfViewerSidebarTab =
     'thumbnails' | 'outline' | 'comments' | 'export' | 'invoice'
 
@@ -352,6 +354,14 @@ export interface PdfViewerProps extends PdfViewerAppearance {
     readonly sidebar?: boolean | PdfViewerSidebarTab
     /** Initial continuous page arrangement. Defaults to single pages. */
     readonly initialPageMode?: PdfViewerPageMode
+    /**
+     * A document can say how it wants to be opened (`initialView` of
+     * `<Document>`): with which page, zoom, arrangement and sidebar tab. The
+     * viewer follows it where `page`, `scale`, `initialScale`,
+     * `initialPageMode` and `sidebar` are not set. False opens every
+     * document the same way.
+     */
+    readonly initialView?: boolean
     /** Initial PDF password. An unlock prompt appears when needed. */
     readonly password?: string
     readonly onProgress?: (progress: PdfViewerProgress) => void

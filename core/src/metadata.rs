@@ -84,6 +84,9 @@ fn info(meta: &Meta) -> Metadata {
     if let Some(date) = meta.creation_date.as_deref().and_then(parse_date) {
         metadata = metadata.creation_date(date.to_pdf());
     }
+    if let Some(date) = meta.modification_date.as_deref().and_then(parse_date) {
+        metadata = metadata.modification_date(date.to_pdf());
+    }
     metadata
 }
 
@@ -93,8 +96,9 @@ fn info(meta: &Meta) -> Metadata {
 ///
 /// # Errors
 ///
-/// [`ErrorCode::InvalidDocument`] at `meta.creationDate` for a date that is
-/// not `YYYY-MM-DD` with an optional time and offset, at `meta.lang` for a
+/// [`ErrorCode::InvalidDocument`] at `meta.creationDate` or
+/// `meta.modificationDate` for a date that is not `YYYY-MM-DD` with an
+/// optional time and offset, at `meta.lang` for a
 /// value that is not a BCP 47 language tag, at a text field with a control
 /// character other than tab, line feed and carriage return, and at the
 /// field of a custom XMP schema the PDF output would refuse.
@@ -131,10 +135,13 @@ pub(crate) fn validate(meta: &Meta) -> Result<(), Error> {
             .at(format!("meta.{field}")));
         }
     }
-    match meta.creation_date.as_deref() {
-        Some(date) => check_date(date, "creationDate", "meta.creationDate"),
-        None => Ok(()),
+    if let Some(date) = meta.creation_date.as_deref() {
+        check_date(date, "creationDate", "meta.creationDate")?;
     }
+    if let Some(date) = meta.modification_date.as_deref() {
+        check_date(date, "modificationDate", "meta.modificationDate")?;
+    }
+    Ok(())
 }
 
 /// A well-formed BCP 47 tag as far as its syntax goes: subtags of 1 to 8
