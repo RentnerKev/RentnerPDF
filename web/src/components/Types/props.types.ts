@@ -34,6 +34,7 @@ import type {
     LetterheadInput,
     SvgSource,
 } from '../../ir/Types/input.types.ts'
+import type { QrErrorCorrection } from '../../qr/Types/qr.types.ts'
 
 /**
  * An outline entry (bookmark): a title, `{ title, level }`, or `false` to
@@ -479,6 +480,25 @@ export interface SvgAttributes extends BoxAttributes, NavigationAttributes {
      * value on every page.
      */
     readonly marker?: MarkerAssignment | readonly MarkerAssignment[]
+}
+
+/** What a QR code holds and how it looks. */
+export interface QrCodeProps extends Omit<SvgAttributes, 'src' | 'alt'> {
+    /** The text that a scanner gets, for example `https://example.com`. */
+    readonly value: string
+    /** Says for people who cannot see the code what it is for or where it leads. */
+    readonly alt: string
+    /**
+     * How much of the code can be covered or damaged: about 7 % (`L`), 15 %
+     * (`M`, the default), 25 % (`Q`) or 30 % (`H`). More makes a code with
+     * more and smaller squares.
+     */
+    readonly errorCorrection?: QrErrorCorrection
+    /**
+     * The light margin of four squares around the code, which scanners need,
+     * is part of it. `false` leaves it out for a place that is light anyway.
+     */
+    readonly quietZone?: boolean
 }
 
 /**

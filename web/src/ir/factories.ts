@@ -2,6 +2,8 @@
 // these calls, and code without JSX can use them directly.
 import { datasetOf } from '../components/dataset.ts'
 import { linkDestination } from '../components/inline-text.ts'
+import { qrCodeParts } from '../components/qr-code.ts'
+import { TINTED } from '../components/tinted.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
 import { markUnknown } from '../components/unknown-properties.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
@@ -23,6 +25,7 @@ import type {
     PageAttributes,
     PageNumberProps,
     PageReferenceProps,
+    QrCodeProps,
     PageRegionProps,
     PageVariantProps,
     SvgAttributes,
@@ -463,6 +466,7 @@ function media<Kind extends 'image' | 'svg'>(
 ) {
     const result: Record<string, unknown> = { t, src: attributes.src }
     if (attributes.alt !== undefined) result.alt = attributes.alt
+    if (TINTED in attributes) result.tinted = true
     copyAttrs(result, attributes)
     navigation(result, attributes)
     return markUnknown(t === 'image' ? 'Image' : 'Svg', attributes, result)
@@ -486,6 +490,13 @@ export function svg(attributes: SvgAttributes): {
     t: 'svg'
 } & SvgNodeInput {
     return media('svg', attributes) as { t: 'svg' } & SvgNodeInput
+}
+
+/** Builds the SVG node of a QR code: `qrCode({ value: url, alt: 'Our shop' })`. */
+export function qrCode(attributes: QrCodeProps): {
+    t: 'svg'
+} & SvgNodeInput {
+    return svg(qrCodeParts(attributes))
 }
 
 /**

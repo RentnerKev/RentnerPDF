@@ -101,7 +101,27 @@ const selections = [
         entry: 'index',
         symbol: 'Document',
         budget: 1024,
-        excluded: ['engine/', 'native/', 'wasm/', 'jsx/evaluate', 'invoice/'],
+        excluded: [
+            'engine/',
+            'native/',
+            'wasm/',
+            'jsx/evaluate',
+            'invoice/',
+            'qr/',
+        ],
+    },
+    {
+        entry: 'index',
+        symbol: 'QrCode',
+        // 1.5.0: 13,783 bytes, of which 8.1 KB are the code (#548). Only
+        // documents that use it load it.
+        budget: 13.75 * 1024,
+        excluded: [
+            ...engineModules,
+            'jsx/evaluate',
+            'invoice/payment-code',
+            'invoice/presentation',
+        ],
     },
     {
         entry: 'react',
@@ -203,7 +223,7 @@ const selections = [
         // The worker of the package: what starts it and the URLs of the
         // files that it loads (#530): +1,572 B, 50,346 bytes. Callbacks that
         // do not keep the input in memory (#529): +91 B, 50,457 bytes.
-        budget: 49 * 1024 + 512,
+        budget: 49.75 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -311,7 +331,7 @@ const selections = [
         // keep the input in memory (#529): +400 B, 60,743 bytes. No more code
         // for WebAssembly files from before 1.2.0 (#537): -509 B, 60,159
         // bytes.
-        budget: 59 * 1024,
+        budget: 59.25 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
@@ -712,6 +732,8 @@ test('loads the PDF view of an XML source with its first PDF', async () => {
     // viewer (#529): 33,428 bytes.
     // 1.5.0: the rows of charges, allowances and prepaid amounts: 34,113 bytes.
     // The delivery address, references and item details: 34,864 bytes. The
-    // preceding invoices and the text of a direct debit: 35,617 bytes.
-    expect(total(view)).toBeLessThanOrEqual(35 * 1024)
+    // preceding invoices and the text of a direct debit: 35,617 bytes. What
+    // the code of a transfer shares with it, such as the check of a creditor
+    // reference (#548): 36,028 bytes.
+    expect(total(view)).toBeLessThanOrEqual(35.25 * 1024)
 })

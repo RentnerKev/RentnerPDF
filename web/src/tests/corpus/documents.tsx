@@ -24,6 +24,7 @@ import { PageSizes } from './documents/page-sizes.tsx'
 import { PageTemplates } from './documents/page-templates.tsx'
 import { Pagination } from './documents/pagination.tsx'
 import { PrintUtilities } from './documents/print-utilities.tsx'
+import { QrCodes } from './documents/qr-codes.tsx'
 import { S6Bidi } from './documents/s6-bidi.tsx'
 import { S6ComplexScripts } from './documents/s6-complex-scripts.tsx'
 import { S6Fonts } from './documents/s6-fonts.tsx'
@@ -151,6 +152,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'graphics',
         covers: 'letterhead PDF, SVG chart and seal (preserveAspectRatio, object-*), every object-fit mode and position, PNG alpha, GIF, WebP',
         element: <Graphics />,
+    },
+    {
+        name: 'qr-codes',
+        covers: 'QR codes: natural size, colors, quiet zone, error correction, a large code, and codes in headers, tables, rotated and cropped',
+        element: <QrCodes />,
     },
     {
         name: 'page-templates',

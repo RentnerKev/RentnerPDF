@@ -34,6 +34,7 @@ flowchart LR
 | Component             | Path                                                    | Task                                                                                                     |
 | --------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Document authoring    | `web/src/jsx`, `web/src/components`, `web/src/react`    | Turns JSX, functions or React components into the IR or into markup                                      |
+| QR codes              | `web/src/qr`                                            | Encodes a text and writes the code as an SVG with one path                                               |
 | Engine wrapper        | `web/src/engine`                                        | Creates engines, checks options, encodes documents and maps errors                                       |
 | Bindings (TypeScript) | `web/src/native`, `web/src/wasm`                        | Load the native addon or the WebAssembly module                                                          |
 | Bindings (Rust)       | `core/src/bindings`                                     | Node-API and WebAssembly interfaces of the engine                                                        |

@@ -8,6 +8,7 @@ import { markReactComponent } from '../components/react-component.ts'
 import type { ComponentName } from '../components/Types/unknown-properties.types.ts'
 import { forwardUnknown } from '../components/unknown-properties.ts'
 import { requireInvoice } from '../invoice/document.ts'
+import { paymentCode } from '../invoice/payment-code.ts'
 import {
     amountText,
     dateText,
@@ -31,7 +32,7 @@ import type {
     InvoiceTotalRow,
     InvoiceTotalsProps,
 } from '../invoice/Types/presentation.types.ts'
-import { Table, Text, View } from './components.ts'
+import { QrCode, Table, Text, View } from './components.ts'
 import { InvoiceContext } from './invoice-context.ts'
 
 function invoiceComponent<Props extends object>(
@@ -124,6 +125,23 @@ export const InvoicePaymentTerms =
         'InvoicePaymentTerms',
         (presentation, props) =>
             textGroup(props.className, paymentLines(presentation, props)),
+    )
+
+/**
+ * Shows the QR code with which a banking app fills in the transfer (EPC069-12,
+ * "GiroCode" in Germany). An invoice that nobody pays with a SEPA transfer in
+ * euros has none: a credit note, a direct debit, another currency or nothing
+ * to pay. An account outside of the EEA needs the BIC as well. @experimental
+ */
+export const InvoicePaymentCode =
+    /*#__PURE__*/ invoiceComponent<InvoiceComponentProps>(
+        'InvoicePaymentCode',
+        (presentation, { className }) => {
+            const code = paymentCode(presentation)
+            return code === undefined
+                ? null
+                : createElement(QrCode, { className, ...code })
+        },
     )
 
 /** Shows invoice notes, including those implied by the tax data. @experimental */

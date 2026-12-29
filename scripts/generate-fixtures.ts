@@ -11,8 +11,8 @@ import {
 // Writes the corpus documents (web/src/tests/corpus) as the engine receives
 // them to fixtures/documents for the Rust suites: <name>.json with the IR and,
 // for documents with images or data tables, <name>.assets.json with their
-// files below fixtures/ in asset order; the columnar channel's buffers go to
-// fixtures/channel. Removes stale files and formats the result like
+// files below fixtures/ in asset order; the columnar channel's buffers and
+// the drawings of QR codes go to fixtures/channel. Removes stale files and formats the result like
 // `bun run format`. web/src/tests/corpus/corpus.test.ts fails when the
 // committed files drift from the JSX sources. The PDF views of invoice XML
 // (web/src/tests/invoice/xml-invoice-views.ts) go to fixtures/invoice-views

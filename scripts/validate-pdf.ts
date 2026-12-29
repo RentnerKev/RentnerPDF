@@ -80,6 +80,7 @@ const pdfA1Refusals: Readonly<Record<string, string>> = {
     'flex-grid': transparency,
     graphics: transparency,
     opacity: transparency,
+    'qr-codes': transparency,
     themes: transparency,
     's6-fonts': transparency,
     'transparent-gradients': transparency,

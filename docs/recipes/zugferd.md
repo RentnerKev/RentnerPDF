@@ -223,6 +223,42 @@ export function euDelivery(order: Omit<InvoiceInput, 'buyer' | 'tax'>) {
 - The categories for the Canary Islands, Ceuta and Melilla (`L` and `M`) are not supported.
 - The table describes the data, not which category applies to a sale. Have a tax adviser decide that.
 
+## QR code for the transfer
+
+`<InvoicePaymentCode>` shows a QR code that banking apps in the SEPA area read. It fills in the account, the amount and the reference:
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-payment-code.tsx#payment-code -->
+
+```tsx
+import {
+    InvoicePaymentCode,
+    InvoicePaymentTerms,
+    Text,
+    View,
+} from '@rentnerkev/pdf'
+
+/** The end of an invoice: how to pay it, with a code for the banking app. */
+export function Payment() {
+    return (
+        <View className="mt-4 flex items-center gap-4 break-inside-avoid">
+            <InvoicePaymentCode className="w-[32mm]" />
+            <View className="flex-1">
+                <Text className="font-bold">Bezahlen per Banking-App</Text>
+                <InvoicePaymentTerms />
+            </View>
+        </View>
+    )
+}
+```
+
+- The code follows version 002 of the [guideline of the European Payments Council](https://en.wikipedia.org/wiki/EPC_QR_code) (EPC069-12), known as "GiroCode" in Germany.
+- The recipient is `payment.accountName`, or the name of the seller without one. The amount is `totals.payableAmount`, so a prepaid amount is already taken off.
+- The reference is `payment.reference`, or the number of the invoice without one. A creditor reference such as `RF18 5390 0754 7034` is written as a structured reference.
+- The code holds up to 70 characters of the name and 140 of the reference. Longer ones are shortened.
+- Without a transfer, the component draws nothing, so it can be part of every template. That is the case for a credit note, a direct debit, a currency other than the euro, an amount of zero, and an invoice without `payment.iban`.
+- An account outside of the European Economic Area, for example in Switzerland, needs `payment.bic` as well. Without it, there is no code.
+- Keep the code at 25 mm or wider. All rules for the size and color of a [QR code](../usage.md#qr-codes) apply.
+
 ## SEPA direct debit
 
 With the `meansCode` `'59'`, the seller collects the amount instead of waiting for a transfer:
@@ -364,6 +400,7 @@ The components write their labels in German for a German `lang` of the document 
 - `<InvoiceTotals>` leaves out a total that only repeats the row before it: the total excluding VAT without charges and allowances, the total VAT with one VAT rate, and the total including VAT while it is the amount due. The invoice above has three rows: "Positionssumme", "USt. 19 %" and "Zahlbetrag". `<InvoiceTotals allRows />` shows every total.
 - `<InvoiceParty>` ends the address with the name of the country, such as "Österreich", only if the seller, the buyer and the delivery are not all in one country. `heading={false}` leaves out its first line, "Verkäufer", "Käufer" or "Lieferung an", for example in an address field.
 - `<InvoicePaymentTerms>` shows the IBAN in groups of four characters, and for a [direct debit](#sepa-direct-debit) when the amount will be collected.
+- `<InvoicePaymentCode>` shows a [QR code for the transfer](#qr-code-for-the-transfer), or nothing if there is none.
 - The cells of both tables have the class `px-1`, which keeps the columns apart. `cellClassName` replaces it, for example with `cellClassName="border-b border-gray-200 px-2 py-1"`.
 
 ## Output options

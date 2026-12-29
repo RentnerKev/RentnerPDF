@@ -18,6 +18,7 @@ export {
     PageBreak,
     PageNumber,
     PageReference,
+    QrCode,
     Row,
     Svg,
     Table,
@@ -32,6 +33,7 @@ export {
     InvoiceLines,
     InvoiceNotes,
     InvoiceParty,
+    InvoicePaymentCode,
     InvoicePaymentTerms,
     InvoiceReferences,
     InvoiceTitle,
@@ -133,6 +135,7 @@ export type {
     PageProps,
     PageVariantName,
     PageVariantProps,
+    QrCodeProps,
     RowProps,
     RunningTotalsInput,
     SvgProps,
@@ -173,3 +176,4 @@ export type {
     XmpSchema,
     XmpValue,
 } from './ir/ir.generated.ts'
+export type { QrErrorCorrection } from './qr/Types/qr.types.ts'

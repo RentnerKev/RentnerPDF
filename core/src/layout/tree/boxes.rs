@@ -14,9 +14,9 @@ use crate::layout::box_style::{BoxStyle, Display, NodeRole, StyleInput, convert}
 use crate::layout::fields::{FieldText, ResolvedText, Segment};
 use crate::layout::flow::Flow;
 use crate::layout::geometry::Layout;
-use crate::layout::image::{ImageLeaf, Natural};
+use crate::layout::image::{ImageLeaf, Natural, Tint};
 use crate::layout::inline::InlineContent;
-use crate::layout::paint_style::Decoration;
+use crate::layout::paint_style::{Decoration, fill};
 use crate::layout::structure::BoxTag;
 use crate::navigation;
 use crate::style::{
@@ -167,6 +167,7 @@ impl Builder<'_> {
                         height: asset.height as f32,
                         fit: ObjectFit::Fill,
                         position: ObjectPosition::CENTER,
+                        tint: None,
                     };
                     self.image_box(parent, index, style, image.asset, &natural, &image.markers)?
                 }
@@ -174,11 +175,25 @@ impl Builder<'_> {
                     let asset = self.assets.svg(svg.asset).ok_or_else(|| {
                         Error::new(ErrorCode::Internal, "SVG asset was not loaded")
                     })?;
+                    let color = self.pools.color(style.color);
+                    // A black drawing in black text needs no other color.
+                    // Drawn as an SVG, the pages of a document share it.
+                    let tint = (svg.tinted == Some(true))
+                        .then(|| asset.drawing.only_fill())
+                        .flatten()
+                        .filter(|(_, own)| color != Rgba::BLACK || !own.is_black())
+                        .map(|(path, own)| Tint {
+                            path: Arc::clone(path),
+                            rule: own.rule,
+                            fill: fill(color),
+                            overflows: !path.is_within(asset.width, asset.height),
+                        });
                     let natural = Natural {
                         width: asset.width,
                         height: asset.height,
                         fit: asset.fit,
                         position: asset.position,
+                        tint,
                     };
                     self.image_box(parent, index, style, svg.asset, &natural, &svg.markers)?
                 }

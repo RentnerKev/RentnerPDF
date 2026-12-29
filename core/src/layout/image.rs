@@ -9,9 +9,12 @@
 //! content in the content box when it is painted. Without them, an SVG fits
 //! by its own `preserveAspectRatio`.
 
+use std::sync::Arc;
+
 use super::box_style::BoxStyle;
 use super::geometry::{LayoutInput, OwnSizes, Size as BoxSize};
 
+use crate::display::{Fill, FillRule, FilledPath, VectorPath};
 use crate::style::{ComputedStyle, ObjectFit, ObjectPosition, Size};
 
 /// Points per CSS pixel.
@@ -26,6 +29,18 @@ pub(super) struct Natural {
     /// `object-fit` and `object-position` styles.
     pub(super) fit: ObjectFit,
     pub(super) position: ObjectPosition,
+    pub(super) tint: Option<Tint>,
+}
+
+/// The path of a drawing that is painted in the text color of its node.
+#[derive(Clone)]
+pub(super) struct Tint {
+    /// In CSS pixels at the natural size of the drawing.
+    pub(super) path: Arc<VectorPath>,
+    pub(super) rule: FillRule,
+    pub(super) fill: Fill,
+    /// Whether the path may leave the drawing, which clips it.
+    pub(super) overflows: bool,
 }
 
 pub(crate) struct ImageLeaf {
@@ -41,6 +56,7 @@ pub(crate) struct ImageLeaf {
     /// can shrink it (CSS Sizing 3 §5.2.2). A minimum from its content, such
     /// as `min-w-fit`, keeps its width.
     compressible: bool,
+    tint: Option<Tint>,
 }
 
 /// Where the image is drawn, relative to the content box's origin.
@@ -71,7 +87,30 @@ impl ImageLeaf {
                 || style.max_width.is_none()
                 || percentage(style.max_width))
                 && !fits_content,
+            tint: natural.tint.clone(),
         }
+    }
+
+    /// The content in the text color of the node, drawn at `x`, `y` with the
+    /// size of `placement`; `None` for one with colors of its own.
+    pub(super) fn tinted(&self, x: f32, y: f32, placement: &Placement) -> Option<FilledPath> {
+        let Tint {
+            path, rule, fill, ..
+        } = self.tint.as_ref()?;
+        let scale = (
+            placement.width / self.natural.0 * PT_PER_PX,
+            placement.height / self.natural.1 * PT_PER_PX,
+        );
+        Some(FilledPath {
+            path: path.placed((x, y), scale),
+            rule: *rule,
+            fill: *fill,
+        })
+    }
+
+    /// Whether what [`Self::tinted`] paints has to be clipped to its place.
+    pub(super) fn tint_overflows(&self) -> bool {
+        self.tint.as_ref().is_some_and(|tint| tint.overflows)
     }
 
     /// Whether a layout request is about the smallest width of the boxes

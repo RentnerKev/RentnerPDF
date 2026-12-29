@@ -1,0 +1,104 @@
+qr-codes: 1 page, PDF 1.7
+info
+  /Title "QR codes"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Dest [page 1 /XYZ 42.52 741.685 0]
+        /Title "QR codes"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /ExtGState
+      -
+        /Type /ExtGState
+        /ca 0.7
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a9a2607b6f6e56a
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [46 -170 735 760]
+              /FontFile2 stream
+                data 2188 bytes, FNV-1a 70df8bd2f0c46381
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [0 0 589 1 1 791 2 2 656 3 3 260 4 4 516 5 5 625 6 6 632 7 7 597 8 8 502]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 70850caad943ad5e
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 854 760]
+              /FontFile2 stream
+                data 4720 bytes, FNV-1a 18e25d4120ed5772
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [114 items, FNV-1a 33f197340458fd59]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Order 2026-0042"
+    "QR codes"
+    "Natural sizeIn a colorLight on darkTransparent"
+    "Level LLevel MLevel QLevel H"
+    "Scan the code to save the contact. A long text next"
+    "to the code does not make it smaller, because a"
+    "scanner needs its squares to be large enough."
+    "Order 2026-0042"

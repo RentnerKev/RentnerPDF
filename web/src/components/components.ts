@@ -1,6 +1,7 @@
 import { jsx } from '../jsx-runtime.ts'
 import type { PdfElement, PdfNode } from '../jsx/Types/element.types.ts'
 import { host } from './host.ts'
+import { qrCodeParts } from './qr-code.ts'
 import { tocEntryParts } from './toc-entry.ts'
 import type {
     AnchorProps,
@@ -17,6 +18,7 @@ import type {
     PageNumberProps,
     PageReferenceProps,
     PageProps,
+    QrCodeProps,
     SvgProps,
     RowProps,
     TableProps,
@@ -72,6 +74,15 @@ export const Image = /*#__PURE__*/ host<ImageProps>('Image')
  * follows its `preserveAspectRatio` unless `object-*` classes say otherwise.
  */
 export const Svg = /*#__PURE__*/ host<SvgProps>('Svg')
+
+/**
+ * A QR code of a text, such as a link: the smallest one that holds it, drawn
+ * as sharp shapes in the text color of `className`. Without a width, one
+ * square measures 0.53 mm; keep at least 0.4 mm for phones.
+ */
+export function QrCode(props: QrCodeProps): PdfElement {
+    return jsx(Svg, qrCodeParts(props))
+}
 
 /**
  * A clickable box, or a link that runs inline inside a paragraph. A
