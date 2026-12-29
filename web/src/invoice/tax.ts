@@ -16,7 +16,7 @@ function invoiceTax(
     path: string,
     report: ReportMistake,
 ): ReadTax | undefined {
-    const input = inputObject(value, path, report)
+    const input = inputObject(value, 'tax', path, report)
     if (input === undefined) return undefined
     const { category } = input
     const known =

@@ -159,16 +159,19 @@ The PDF viewer shows the data of such an invoice beside its pages, compares the 
 
 ### Mistakes in an invoice
 
-`createInvoice()` checks the whole input, and the outputs check all basic rules, before they fail. One `INVOICE_INVALID` error then names every mistake with its path, what is expected and, for a value close to a known code, a suggestion:
+`createInvoice()` checks the whole input, and the outputs check all basic rules, before they fail. One `INVOICE_INVALID` error then names every mistake with its path, what is expected and, for a value or name close to a known one, a suggestion:
 
 ```text
-Expected a calendar date in YYYY-MM-DD format, such as "2026-12-01", but got "1.12.2026" (at issueDate)
-2 more mistakes:
+Unknown field, which createInvoice() would leave out (at cashDiscount)
+3 more mistakes:
+- Expected a calendar date in YYYY-MM-DD format, such as "2026-12-01", but got "1.12.2026" (at issueDate)
 - Expected an ISO 4217 currency code, such as "EUR", but got "Euro". Did you mean "EUR"? (at currency)
 - The check digits do not fit this IBAN, so it has a typing error (at payment.iban)
 ```
 
 - `path` and `details.rule` are those of the first mistake. `details.issues` lists all of them as the JSON of an `InvoiceIssue[]` with `rule`, `path` and `message`, for example to mark the fields of a form: `JSON.parse(error.details.issues)`. The rule is `INVOICE_INPUT` for a value that `createInvoice()` cannot use.
+- An unknown field is a mistake in every object of the input, because the invoice would lack its value. TypeScript does not see it in data of a database or in a spread object. Take out what belongs to your application first, for example with `const { createdAt, ...buyer } = customer`. A field with the value `undefined` does not count.
+- A finished invoice can be the input of another one, such as `createInvoice({ ...invoice, number, type: 'credit-note' })`. The amounts in its `totals`, its `taxBreakdown` and the `netAmount` of its lines are calculated again.
 - An IBAN needs the length of its country and matching check digits, which the rules of EN 16931 do not check. White space in it is allowed.
 - A `unitCode` has to be on the list of EN 16931.
 

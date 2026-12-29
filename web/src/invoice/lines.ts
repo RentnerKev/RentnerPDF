@@ -35,7 +35,7 @@ function readLine(
     { invoiceTax, groups, report }: ItemContext,
 ): { line: InvoiceLine; cents: bigint } | undefined {
     const path = `lines[${index}]`
-    const input = inputObject(value, path, report)
+    const input = inputObject(value, 'line', path, report)
     if (input === undefined) return undefined
     const quantity = readDecimal(input.quantity, `${path}.quantity`, report)
     if (quantity?.units === 0n)
@@ -99,7 +99,7 @@ function readAllowance(
     { invoiceTax, groups, report }: ItemContext,
 ): { allowance: InvoiceAllowance; cents: bigint } | undefined {
     const path = `allowances[${index}]`
-    const input = inputObject(value, path, report)
+    const input = inputObject(value, 'allowance', path, report)
     if (input === undefined) return undefined
     const amount = readDecimal(input.amount, `${path}.amount`, report, 2)
     const tax = itemTax(input.tax, path, invoiceTax, report)

@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.5.0
+
+### E-invoices
+
+- `createInvoice()` reports fields that it does not know, for example a `discount` on a line. Before, it ignored them, and the invoice lacked their values without an error. The mistake has the path of the field, a suggestion for a close name such as `postcode`, and comes in the same `INVOICE_INVALID` error as all others. If you pass objects with data of your own, such as a database row, take out those fields first. Fields with the value `undefined` and the calculated fields of a finished invoice are allowed ([guide](docs/recipes/zugferd.md#mistakes-in-an-invoice)). [#559](https://github.com/RentnerKev/RentnerPDF/pull/559)
+
 ## v1.4.0
 
 [v1.3.3...v1.4.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.3.3...v1.4.0)
