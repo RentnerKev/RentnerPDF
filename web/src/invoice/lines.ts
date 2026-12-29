@@ -4,6 +4,7 @@ import { inputUnitCode } from './codes.ts'
 import { decimalAmount, readDecimal, roundDecimal } from './decimal.ts'
 import { inputObject, inputText, optionalText } from './input.ts'
 import { readItems } from './items.ts'
+import { readItemDetails } from './order-input.ts'
 import { addToGroup, itemTax } from './tax.ts'
 import type {
     InvoiceInput,
@@ -28,6 +29,7 @@ function readLine(
     const price = readDecimal(input.unitPrice, `${path}.unitPrice`, report)
     const id = optionalText(input.id, `${path}.id`, report) ?? String(index + 1)
     const name = inputText(input.name, `${path}.name`, report)
+    const details = readItemDetails(input, path, report)
     const unitCode = inputUnitCode(input.unitCode, `${path}.unitCode`, report)
     const tax = itemTax(input.tax, path, invoiceTax, report)
     if (id !== '' && ids.has(id))
@@ -52,6 +54,7 @@ function readLine(
     const item = Object.freeze({
         id,
         name,
+        ...details,
         quantity: quantity.text,
         unitCode,
         unitPrice: price.text,

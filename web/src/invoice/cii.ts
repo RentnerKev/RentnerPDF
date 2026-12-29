@@ -1,7 +1,9 @@
 import { invoiceProfileCache } from './profile-cache.ts'
 import type {
     Invoice,
+    InvoiceAddress,
     InvoiceLineAllowance,
+    InvoicePeriod,
     InvoiceProfile,
     InvoiceTax,
 } from './Types/invoice.types.ts'
@@ -20,6 +22,32 @@ function ciiDate(name: string, date: string): string {
         xmlText('udt:DateTimeString', date.replaceAll('-', ''), {
             format: '102',
         }),
+    ])
+}
+
+function ciiPeriod(period: InvoicePeriod | undefined): string {
+    if (period === undefined) return ''
+    const { start, end } = period
+    return xmlGroup('ram:BillingSpecifiedPeriod', [
+        start === undefined ? '' : ciiDate('ram:StartDateTime', start),
+        end === undefined ? '' : ciiDate('ram:EndDateTime', end),
+    ])
+}
+
+/** A reference to another document by its number. */
+function ciiReference(name: string, id: string | undefined): string {
+    return id === undefined
+        ? ''
+        : xmlGroup(name, [xmlText('ram:IssuerAssignedID', id)])
+}
+
+function ciiAddress(address: InvoiceAddress): string {
+    return xmlGroup('ram:PostalTradeAddress', [
+        xmlText('ram:PostcodeCode', address.postalCode),
+        xmlText('ram:LineOne', address.line1),
+        xmlText('ram:LineTwo', address.line2),
+        xmlText('ram:CityName', address.city),
+        xmlText('ram:CountryID', address.countryCode),
     ])
 }
 
@@ -52,13 +80,7 @@ function ciiParty(name: string, party: Invoice['seller']): string {
                       xmlText('ram:URIID', contact.email),
                   ]),
               ]),
-        xmlGroup('ram:PostalTradeAddress', [
-            xmlText('ram:PostcodeCode', address.postalCode),
-            xmlText('ram:LineOne', address.line1),
-            xmlText('ram:LineTwo', address.line2),
-            xmlText('ram:CityName', address.city),
-            xmlText('ram:CountryID', address.countryCode),
-        ]),
+        ciiAddress(address),
         electronicAddress === undefined
             ? ''
             : xmlGroup('ram:URIUniversalCommunication', [
@@ -106,12 +128,27 @@ function ciiAllowances({
     ]
 }
 
+function ciiProduct(line: Invoice['lines'][number]): string {
+    const { standardId } = line
+    return xmlGroup('ram:SpecifiedTradeProduct', [
+        standardId === undefined
+            ? ''
+            : xmlText('ram:GlobalID', standardId.id, {
+                  schemeID: standardId.scheme,
+              }),
+        xmlText('ram:SellerAssignedID', line.sellerItemId),
+        xmlText('ram:BuyerAssignedID', line.buyerItemId),
+        xmlText('ram:Name', line.name),
+        xmlText('ram:Description', line.description),
+    ])
+}
+
 function ciiLine(line: Invoice['lines'][number]): string {
     return xmlGroup('ram:IncludedSupplyChainTradeLineItem', [
         xmlGroup('ram:AssociatedDocumentLineDocument', [
             xmlText('ram:LineID', line.id),
         ]),
-        xmlGroup('ram:SpecifiedTradeProduct', [xmlText('ram:Name', line.name)]),
+        ciiProduct(line),
         xmlGroup('ram:SpecifiedLineTradeAgreement', [
             xmlGroup('ram:NetPriceProductTradePrice', [
                 xmlText('ram:ChargeAmount', line.unitPrice),
@@ -128,6 +165,7 @@ function ciiLine(line: Invoice['lines'][number]): string {
                 xmlText('ram:CategoryCode', line.tax.category),
                 xmlText('ram:RateApplicablePercent', line.tax.rate),
             ]),
+            ciiPeriod(line.period),
             ...ciiAllowances(line),
             xmlGroup('ram:SpecifiedTradeSettlementLineMonetarySummation', [
                 xmlText('ram:LineTotalAmount', line.netAmount),
@@ -171,6 +209,7 @@ function ciiSettlement(invoice: Invoice): string {
         xmlText('ram:InvoiceCurrencyCode', currency),
         payment === undefined ? '' : ciiPayment(payment),
         ...invoice.taxBreakdown.map(ciiTaxSubtotal),
+        ciiPeriod(invoice.invoicingPeriod),
         ...ciiAllowances(invoice),
         dueDate === undefined && paymentTerms === undefined
             ? ''
@@ -199,8 +238,57 @@ function ciiSettlement(invoice: Invoice): string {
     ])
 }
 
+function ciiAgreement(invoice: Invoice): string {
+    const { projectReference } = invoice
+    return xmlGroup('ram:ApplicableHeaderTradeAgreement', [
+        xmlText('ram:BuyerReference', invoice.buyerReference),
+        ciiParty('ram:SellerTradeParty', invoice.seller),
+        ciiParty('ram:BuyerTradeParty', invoice.buyer),
+        ciiReference(
+            'ram:SellerOrderReferencedDocument',
+            invoice.salesOrderReference,
+        ),
+        ciiReference(
+            'ram:BuyerOrderReferencedDocument',
+            invoice.purchaseOrderReference,
+        ),
+        ciiReference(
+            'ram:ContractReferencedDocument',
+            invoice.contractReference,
+        ),
+        projectReference === undefined
+            ? ''
+            : xmlGroup('ram:SpecifiedProcuringProject', [
+                  xmlText('ram:ID', projectReference),
+                  // The schema requires a name, and Factur-X uses this one.
+                  xmlText('ram:Name', 'Project reference'),
+              ]),
+    ])
+}
+
+/** The CII schema requires this group even without delivery data. */
+function ciiDelivery(invoice: Invoice): string {
+    const { delivery, deliveryDate } = invoice
+    return xmlGroup('ram:ApplicableHeaderTradeDelivery', [
+        delivery === undefined
+            ? ''
+            : xmlGroup('ram:ShipToTradeParty', [
+                  xmlText('ram:Name', delivery.partyName),
+                  ciiAddress(delivery.address),
+              ]),
+        deliveryDate === undefined
+            ? ''
+            : xmlGroup('ram:ActualDeliverySupplyChainEvent', [
+                  ciiDate('ram:OccurrenceDateTime', deliveryDate),
+              ]),
+        ciiReference(
+            'ram:DespatchAdviceReferencedDocument',
+            invoice.despatchAdviceReference,
+        ),
+    ])
+}
+
 function invoiceToCii(invoice: Invoice, profile: InvoiceProfile): string {
-    const { deliveryDate } = invoice
     const xrechnung = profile === 'XRECHNUNG'
     const root = xmlGroup(
         'rsm:CrossIndustryInvoice',
@@ -234,19 +322,8 @@ function invoiceToCii(invoice: Invoice, profile: InvoiceProfile): string {
             ]),
             xmlGroup('rsm:SupplyChainTradeTransaction', [
                 ...invoice.lines.map(ciiLine),
-                xmlGroup('ram:ApplicableHeaderTradeAgreement', [
-                    xmlText('ram:BuyerReference', invoice.buyerReference),
-                    ciiParty('ram:SellerTradeParty', invoice.seller),
-                    ciiParty('ram:BuyerTradeParty', invoice.buyer),
-                ]),
-                // The CII schema requires this group even without delivery data.
-                xmlGroup('ram:ApplicableHeaderTradeDelivery', [
-                    deliveryDate === undefined
-                        ? ''
-                        : xmlGroup('ram:ActualDeliverySupplyChainEvent', [
-                              ciiDate('ram:OccurrenceDateTime', deliveryDate),
-                          ]),
-                ]),
+                ciiAgreement(invoice),
+                ciiDelivery(invoice),
                 ciiSettlement(invoice),
             ]),
         ],

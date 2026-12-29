@@ -16,6 +16,7 @@ import {
 } from './input.ts'
 import { expected, inputRule, invoiceErrors } from './issues.ts'
 import { readLines } from './lines.ts'
+import { readOrder } from './order-input.ts'
 import { registerInvoice } from './profile-cache.ts'
 import { defaultTax, taxBreakdown } from './tax.ts'
 import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'
@@ -137,6 +138,7 @@ function readInvoice(
         'buyerReference',
         report,
     )
+    const order = readOrder(input, report)
     const paymentTerms = optionalText(
         input.paymentTerms,
         'paymentTerms',
@@ -155,6 +157,7 @@ function readInvoice(
         seller,
         buyer,
         buyerReference,
+        ...order,
         payment,
         paymentTerms,
         notes,

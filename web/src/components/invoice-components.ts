@@ -6,6 +6,7 @@ import {
     noteLines,
     partyLines,
     paymentLines,
+    referenceLines,
     totalsTable,
 } from '../invoice/presentation.ts'
 import type { InvoiceTotals as ComputedInvoiceTotals } from '../invoice/Types/invoice.types.ts'
@@ -52,12 +53,27 @@ function textGroup(
           })
 }
 
-/** Shows the seller or buyer and their address. @experimental */
+/** Shows the seller, the buyer or the delivery address. @experimental */
 export function InvoiceParty(props: InvoicePartyProps): PdfElement | null {
     return textGroup(
         'InvoiceParty',
         props,
         partyLines(useInvoiceContext('InvoiceParty'), props),
+    )
+}
+
+/**
+ * Shows the numbers of the order, contract, project and despatch advice and
+ * the invoicing period, as far as the invoice has them. The buyer reference
+ * is part of `InvoiceParty`. @experimental
+ */
+export function InvoiceReferences(
+    props: InvoiceComponentProps,
+): PdfElement | null {
+    return textGroup(
+        'InvoiceReferences',
+        props,
+        referenceLines(useInvoiceContext('InvoiceReferences')),
     )
 }
 

@@ -152,6 +152,23 @@ export function inputUnitCode(
     return ''
 }
 
+/** The scheme of an item number: a code of the list ISO 6523 ICD. */
+export function inputItemScheme(
+    value: unknown,
+    path: string,
+    report: ReportMistake,
+): string {
+    if (typeof value === 'string' && /^\d{4}$/u.test(value)) return value
+    report(
+        path,
+        expected(
+            'an identifier scheme of ISO 6523 with four digits, such as "0160" for a GTIN',
+            value,
+        ),
+    )
+    return ''
+}
+
 export function inputCurrency(
     value: unknown,
     path: string,

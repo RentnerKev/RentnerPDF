@@ -27,6 +27,7 @@ export {
     InvoiceNotes,
     InvoiceParty,
     InvoicePaymentTerms,
+    InvoiceReferences,
     InvoiceTotals,
 } from './components/invoice-components.ts'
 export type {
@@ -107,6 +108,7 @@ export type {
     InvoiceChargeInput,
     InvoiceContact,
     InvoiceDecimalInput,
+    InvoiceDelivery,
     InvoiceElectronicAddress,
     InvoiceInput,
     InvoiceIssue,
@@ -118,7 +120,9 @@ export type {
     InvoiceLineInput,
     InvoicePartyInput,
     InvoicePaymentInput,
+    InvoicePeriod,
     InvoiceProfile,
+    InvoiceStandardId,
     InvoiceTax,
     InvoiceTaxCategory,
     InvoiceTaxInput,

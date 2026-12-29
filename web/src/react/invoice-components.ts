@@ -15,6 +15,7 @@ import {
     noteLines,
     partyLines,
     paymentLines,
+    referenceLines,
     totalsTable,
 } from '../invoice/presentation.ts'
 import type {
@@ -64,12 +65,24 @@ function textGroup(
           )
 }
 
-/** Shows the seller or buyer and their address. @experimental */
+/** Shows the seller, the buyer or the delivery address. @experimental */
 export const InvoiceParty = /*#__PURE__*/ invoiceComponent<InvoicePartyProps>(
     'InvoiceParty',
     (presentation, props) =>
         textGroup(props.className, partyLines(presentation, props)),
 )
+
+/**
+ * Shows the numbers of the order, contract, project and despatch advice and
+ * the invoicing period, as far as the invoice has them. The buyer reference
+ * is part of `InvoiceParty`. @experimental
+ */
+export const InvoiceReferences =
+    /*#__PURE__*/ invoiceComponent<InvoiceComponentProps>(
+        'InvoiceReferences',
+        (presentation, { className }) =>
+            textGroup(className, referenceLines(presentation)),
+    )
 
 /** Shows the invoice lines in a table with repeating headers. @experimental */
 export const InvoiceLines = /*#__PURE__*/ invoiceComponent<InvoiceTableProps>(

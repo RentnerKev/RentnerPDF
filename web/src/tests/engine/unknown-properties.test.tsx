@@ -19,6 +19,7 @@ import {
     InvoiceNotes,
     InvoiceParty,
     InvoicePaymentTerms,
+    InvoiceReferences,
     InvoiceTotals,
     Keep,
     keep,
@@ -312,6 +313,7 @@ describe('unknown properties of the invoice components', () => {
                 { name: 'Work', quantity: 1, unitCode: 'HUR', unitPrice: 80 },
             ],
             notes: ['Note'],
+            purchaseOrderReference: 'PO-1',
         }),
     } as const
     const x = untyped({ clasName: 'p-2' })
@@ -323,6 +325,7 @@ describe('unknown properties of the invoice components', () => {
         'InvoiceNotes',
         'InvoiceAmount',
         'InvoiceDate',
+        'InvoiceReferences',
     ].map(
         (name, index) =>
             `pages[0].children[${index}]: <${name}> clasName (className)`,
@@ -339,6 +342,7 @@ describe('unknown properties of the invoice components', () => {
                     <InvoiceNotes {...x} />
                     <InvoiceAmount {...x} />
                     <InvoiceDate {...x} />
+                    <InvoiceReferences {...x} />
                 </Page>
             </Document>,
         )
@@ -357,6 +361,7 @@ describe('unknown properties of the invoice components', () => {
                     react(React.InvoiceNotes, x),
                     react(React.InvoiceAmount, x),
                     react(React.InvoiceDate, x),
+                    react(React.InvoiceReferences, x),
                 ),
             ),
             { engine: engines.native! },
