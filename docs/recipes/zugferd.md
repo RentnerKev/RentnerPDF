@@ -259,7 +259,7 @@ export function correctionOf(
 | `'corrected-invoice'` | 384  | The whole invoice again with its right values. It takes the place of the one that was sent | Rechnungskorrektur                  |
 
 - Both use positive quantities and amounts. A corrected invoice does not contain the difference to the first one.
-- A corrected invoice needs `precedingInvoices`. XRechnung only gives a warning without it (`BR-DE-26`), but nobody would know what is corrected. On a credit note and an invoice it is optional. An invoice can use it for the invoice of a down payment, for example.
+- A corrected invoice needs `precedingInvoices` in every format. Without it, `createInvoice()` fails with `BR-DE-26`, because nobody would know what is corrected. In XML that `validateXmlInvoice()` checks, the same rule is a warning, as in XRechnung itself. On a credit note and an invoice it is optional. An invoice can use it for the invoice of a down payment, for example.
 - The `issueDate` of a preceding invoice is optional, but it helps the buyer to find it.
 - XRechnung needs payment instructions on a credit note as well. Keep `payment` there.
 - `<InvoiceReferences>` shows "Vorausgegangene Rechnung: RE-2026-0042 vom 01.12.2026".
