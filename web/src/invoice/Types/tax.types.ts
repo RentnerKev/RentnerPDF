@@ -13,7 +13,7 @@ export interface ReadTax {
     readonly rate: Decimal
 }
 
-/** The VAT of the invoice for lines and allowances without their own. */
+/** The VAT of the invoice for lines, allowances and charges without their own. */
 export interface DefaultTax {
     /** False if the input has none, true also for a wrong one. */
     readonly given: boolean

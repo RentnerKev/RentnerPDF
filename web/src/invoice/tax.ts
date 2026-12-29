@@ -65,7 +65,7 @@ export function defaultTax(
     return { given, read: given ? invoiceTax(value, 'tax', report) : undefined }
 }
 
-/** The VAT of the line or allowance at `path`, or else that of the invoice. */
+/** The VAT of the line, allowance or charge at `path`, or else that of the invoice. */
 export function itemTax(
     value: InvoiceTaxInput | undefined,
     path: string,
@@ -76,13 +76,13 @@ export function itemTax(
     if (!given) {
         report(
             `${path}.tax`,
-            `No VAT for ${path}: set ${path}.tax, or tax of the invoice for every line and allowance without its own`,
+            `No VAT for ${path}: set ${path}.tax, or tax of the invoice for every line, allowance and charge without its own`,
         )
     }
     return read
 }
 
-/** Combine reasons from lines and allowances sharing the same VAT breakdown. */
+/** Combine reasons from lines, allowances and charges sharing the same VAT breakdown. */
 function combineTax(
     group: InvoiceTax,
     tax: InvoiceTax,
@@ -129,7 +129,7 @@ export function netCentsOf(groups: TaxGroups, tax: InvoiceTax): bigint {
     return groups.get(taxGroupKey(tax))?.taxableCents ?? 0n
 }
 
-/** Adds the net amount of the line or allowance at `path` to its breakdown. */
+/** Adds the net amount of the line, allowance or charge at `path` to its breakdown. */
 export function addToGroup(
     groups: TaxGroups,
     { tax, rate }: ReadTax,

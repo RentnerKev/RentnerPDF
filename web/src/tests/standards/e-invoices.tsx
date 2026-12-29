@@ -144,6 +144,49 @@ const cases: Readonly<Record<string, InvoiceInput>> = {
             { amount: '5.00', tax: standardVat, reason: 'Volume discount' },
         ],
     },
+    'allowances-and-charges': {
+        ...header,
+        number: 'INV-2026-06',
+        lines: [
+            {
+                ...service,
+                charges: [{ percentage: 25, reason: 'Weekend work' }],
+                // 10.3125 of 103.13, rounded, and an allowance without a reason.
+                allowances: [
+                    { percentage: '12.5', reason: 'Loyalty discount' },
+                    { amount: 3 },
+                ],
+            },
+            {
+                name: 'Printed guide',
+                unitCode: 'C62',
+                quantity: 3,
+                unitPrice: 9.95,
+                tax: reducedVat,
+                allowances: [{ percentage: 100, reason: 'Free of charge' }],
+            },
+        ],
+        charges: [
+            { amount: 6.9, tax: standardVat, reason: 'Shipping' },
+            { amount: 2.5, tax: reducedVat, reasonCode: 'FC' },
+        ],
+        allowances: [{ amount: 5, tax: standardVat }],
+    },
+    'down-payment': {
+        ...header,
+        number: 'INV-2026-07',
+        lines: [service],
+        charges: [{ amount: 6.9, tax: standardVat, reason: 'Shipping' }],
+        prepaidAmount: 50,
+    },
+    'down-payment-above-total': {
+        ...header,
+        number: 'INV-2026-08',
+        dueDate: undefined,
+        paymentTerms: undefined,
+        lines: [service],
+        prepaidAmount: 150,
+    },
 }
 
 /** The sample invoices with a document in `lang`, which the workflow validates in English. */

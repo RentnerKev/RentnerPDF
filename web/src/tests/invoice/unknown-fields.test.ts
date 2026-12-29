@@ -67,11 +67,18 @@ describe('an unknown field', () => {
                 tax: { ...line.tax, ...extra },
                 lines: [
                     line,
-                    { ...line, ...extra, tax: { ...line.tax, ...extra } },
+                    {
+                        ...line,
+                        ...extra,
+                        tax: { ...line.tax, ...extra },
+                        allowances: [{ percentage: 1, ...extra }],
+                        charges: [{ amount: 1, reason: 'Express', ...extra }],
+                    },
                 ],
                 allowances: [
                     { ...allowance, ...extra, tax: { ...line.tax, ...extra } },
                 ],
+                charges: [{ ...allowance, ...extra }],
             }).toSorted(),
         ).toEqual(
             [
@@ -86,8 +93,11 @@ describe('an unknown field', () => {
                 'tax.extra',
                 'lines[1].extra',
                 'lines[1].tax.extra',
+                'lines[1].allowances[0].extra',
+                'lines[1].charges[0].extra',
                 'allowances[0].extra',
                 'allowances[0].tax.extra',
+                'charges[0].extra',
             ].toSorted(),
         )
     })
@@ -178,6 +188,7 @@ describe('suggestions', () => {
         ['DueDate', 'dueDate'],
         ['note', 'notes'],
         ['allowance', 'allowances'],
+        ['prepaid', 'prepaidAmount'],
         ['paymentTerm', 'paymentTerms'],
     ])('%p on the invoice means %p', (name, field) => {
         const { dueDate: _due, ...rest } = input

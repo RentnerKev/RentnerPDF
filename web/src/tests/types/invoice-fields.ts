@@ -15,6 +15,7 @@ interface InputTypes {
     tax: Input.InvoiceTaxInput
     line: Input.InvoiceLineInput
     allowance: Input.InvoiceAllowanceInput
+    lineAllowance: Input.InvoiceLineAllowanceInput
     payment: Input.InvoicePaymentInput
 }
 
@@ -37,5 +38,14 @@ export const complete: {
     tax: true,
     line: true,
     allowance: true,
+    lineAllowance: true,
     payment: true,
 }
+
+/** Charges are read as allowances, so they must have the same fields. */
+export const charges: [
+    Exclude<keyof Input.InvoiceChargeInput, Names<'allowance'>>,
+    Exclude<keyof Input.InvoiceLineChargeInput, Names<'lineAllowance'>>,
+] extends [never, never]
+    ? true
+    : never = true

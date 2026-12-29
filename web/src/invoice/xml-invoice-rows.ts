@@ -166,9 +166,11 @@ export function xmlInvoiceRows(
     for (const key of [
         'lineNetAmount',
         'allowanceTotal',
+        'chargeTotal',
         'taxExclusive',
         'taxTotal',
         'taxInclusive',
+        'prepaidAmount',
         'payableAmount',
     ] as const) {
         const shown = text.money(totals[key])

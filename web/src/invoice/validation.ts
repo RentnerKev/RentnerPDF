@@ -4,6 +4,7 @@ import { invoiceProfileCache } from './profile-cache.ts'
 import type {
     Invoice,
     InvoiceIssue,
+    InvoiceLineCharge,
     InvoiceProfile,
     InvoiceTax,
     InvoiceValidationOptions,
@@ -14,7 +15,7 @@ export function isInvoiceProfile(profile: unknown): profile is InvoiceProfile {
     return profile === 'EN 16931' || profile === 'XRECHNUNG'
 }
 
-/** The input that sets the VAT of the line or allowance at `path`. */
+/** The input that sets the VAT of the line, allowance or charge at `path`. */
 export function taxPath(
     tax: InvoiceTax,
     invoiceDefault: InvoiceTax | undefined,
@@ -25,15 +26,23 @@ export function taxPath(
 
 type Report = (rule: string, path: string, message: string) => void
 
+/** The rules about the seller and about the rate, by what has the VAT. */
+const taxRules = {
+    line: ['02', '05'],
+    allowance: ['03', '06'],
+    charge: ['04', '07'],
+} as const
+
 function validateTax(
     invoice: Invoice,
     tax: InvoiceTax,
     path: string,
-    origin: 'line' | 'allowance',
+    origin: keyof typeof taxRules,
     report: Report,
 ): void {
     const category = tax.category
-    const registrationRule = `BR-${category}-${origin === 'line' ? '02' : '03'}`
+    const [registration, rate] = taxRules[origin]
+    const registrationRule = `BR-${category}-${registration}`
     if (
         invoice.seller.vatId === undefined &&
         invoice.seller.taxRegistrationId === undefined
@@ -57,12 +66,29 @@ function validateTax(
     }
     const zeroRate = tax.rate === '0'
     if (category === 'S' ? zeroRate : !zeroRate) {
-        const rateRule = `BR-${category}-${origin === 'line' ? '05' : '06'}`
+        const rateRule = `BR-${category}-${rate}`
         const message =
             category === 'S'
                 ? 'Standard-rated VAT requires a positive rate'
                 : `VAT category ${category} requires a zero rate`
         report(rateRule, `${path}.rate`, message)
+    }
+}
+
+/** Every charge needs a reason; an allowance without one is a discount. */
+function validateChargeReasons(
+    charges: readonly InvoiceLineCharge[],
+    rule: 'BR-38' | 'BR-44',
+    path: string,
+    report: Report,
+): void {
+    for (const [index, { reason, reasonCode }] of charges.entries()) {
+        if (reason !== undefined || reasonCode !== undefined) continue
+        report(
+            rule,
+            `${path}[${index}].reason`,
+            'Specify a reason or reason code for the charge, such as "Shipping"',
+        )
     }
 }
 
@@ -196,7 +222,9 @@ function collectIssues(
         )
     }
     if (
+        // Nothing is due after a prepaid amount of the total or more.
         invoice.totals.payableAmount !== '0.00' &&
+        !invoice.totals.payableAmount.startsWith('-') &&
         invoice.dueDate === undefined &&
         invoice.paymentTerms === undefined
     ) {
@@ -206,29 +234,20 @@ function collectIssues(
             'Specify a due date or payment terms for a positive amount due',
         )
     }
-    for (const [index, { tax }] of invoice.lines.entries()) {
-        const path = taxPath(tax, invoice.tax, `lines[${index}]`)
-        validateTax(invoice, tax, path, 'line', report)
+    for (const [index, { tax, charges }] of invoice.lines.entries()) {
+        const path = `lines[${index}]`
+        const pathOfTax = taxPath(tax, invoice.tax, path)
+        validateTax(invoice, tax, pathOfTax, 'line', report)
+        validateChargeReasons(charges, 'BR-44', `${path}.charges`, report)
     }
-    for (const [index, allowance] of invoice.allowances.entries()) {
-        const path = `allowances[${index}]`
-        if (
-            allowance.reason === undefined &&
-            allowance.reasonCode === undefined
-        ) {
-            report(
-                'BR-33',
-                `${path}.reason`,
-                'Specify a reason or reason code for the allowance',
-            )
-        }
-        validateTax(
-            invoice,
-            allowance.tax,
-            taxPath(allowance.tax, invoice.tax, path),
-            'allowance',
-            report,
-        )
+    validateChargeReasons(invoice.charges, 'BR-38', 'charges', report)
+    for (const [index, { tax }] of invoice.charges.entries()) {
+        const path = taxPath(tax, invoice.tax, `charges[${index}]`)
+        validateTax(invoice, tax, path, 'charge', report)
+    }
+    for (const [index, { tax }] of invoice.allowances.entries()) {
+        const path = taxPath(tax, invoice.tax, `allowances[${index}]`)
+        validateTax(invoice, tax, path, 'allowance', report)
     }
     for (const [index, { tax }] of invoice.taxBreakdown.entries()) {
         validateBreakdown(tax, `taxBreakdown[${index}].tax`, report)

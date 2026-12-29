@@ -27,13 +27,21 @@ import packageJson from '../../../../package.json' with { type: 'json' }
 import type {
     DocumentInput,
     Engine,
+    Invoice,
+    InvoiceInput,
     PdfBytes,
     RenderProgress,
     RenderResult,
     WorkerEngine,
     XmlInvoiceReport,
 } from '../../index.ts'
-import { getInvoiceFile, render, validateXmlInvoice } from '../../index.ts'
+import {
+    getInvoiceFile,
+    invoiceToXml,
+    render,
+    validateXmlInvoice,
+} from '../../index.ts'
+import { lineTable, totalsTable } from '../../invoice/presentation.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
 import type {
@@ -98,6 +106,7 @@ const modules = [
     'migration/pdfmake.ts',
     'migration/pdfkit.tsx',
     'recipes/zugferd.tsx',
+    'recipes/zugferd-down-payment.ts',
     'recipes/zugferd-upload.ts',
     'recipes/zugferd-validate.ts',
     'recipes/zugferd-report.ts',
@@ -549,6 +558,45 @@ describe('recipe snippets', () => {
         expect(text).toContain(
             '<fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>',
         )
+    })
+
+    test('the ZUGFeRD recipe shows the rows of an invoice with a down payment', () => {
+        const finalInvoice = exported<
+            (order: Omit<InvoiceInput, 'lines'>) => Invoice
+        >('recipes/zugferd-down-payment.ts', 'finalInvoice')
+        const party = {
+            name: 'Muster IT GmbH',
+            address: {
+                city: 'Musterstadt',
+                postalCode: '12345',
+                countryCode: 'DE',
+            },
+            vatId: 'DE123456789',
+        }
+        const invoice = finalInvoice({
+            number: 'RE-2026-0043',
+            issueDate: '2026-12-01',
+            dueDate: '2026-12-15',
+            currency: 'EUR',
+            seller: party,
+            buyer: party,
+            tax: { category: 'S', rate: 19 },
+        })
+        expect(invoiceToXml(invoice, { format: 'factur-x' })).toContain(
+            '<ram:TotalPrepaidAmount>50.00<',
+        )
+        const recipe = read('docs/recipes/zugferd.md')
+        const shown = { invoice, locale: 'de-DE' }
+        const rows = totalsTable(shown, {}).data
+        const table = rows.map(
+            ({ label, amount }) =>
+                `| ${label.padEnd(16)} | ${amount.padEnd(8)} |`,
+        )
+        const [line] = lineTable(shown, {}).data
+        const [, discount] = line!.name.split('\n')
+        const text = [table.join('\n'), `"${discount}"`, line!.netAmount]
+        for (const part of text)
+            expect(recipe).toContain(part.replaceAll('\u00a0', ' '))
     })
 
     test('the ZUGFeRD recipe reads the XML of an uploaded invoice', async () => {

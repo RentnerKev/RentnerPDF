@@ -64,9 +64,11 @@ test('calculates line rounding and VAT breakdown amounts from exact decimals', (
     expect(invoice.totals).toEqual({
         lineNetAmount: '1.04',
         allowanceTotal: '0.01',
+        chargeTotal: '0.00',
         taxExclusive: '1.03',
         taxTotal: '0.19',
         taxInclusive: '1.22',
+        prepaidAmount: '0.00',
         payableAmount: '1.22',
     })
     expect(validateInvoice(invoice, { profile: 'EN 16931' })).toEqual([])

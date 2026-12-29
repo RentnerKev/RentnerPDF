@@ -22,7 +22,9 @@ export const inputFields = {
         'buyerReference',
         'tax',
         'lines',
+        'charges',
         'allowances',
+        'prepaidAmount',
         'payment',
         'paymentTerms',
         'notes',
@@ -41,8 +43,19 @@ export const inputFields = {
     electronicAddress: ['id', 'scheme'],
     contact: ['name', 'telephone', 'email'],
     tax: ['category', 'rate', 'exemptionReason', 'exemptionReasonCode'],
-    line: ['id', 'name', 'quantity', 'unitCode', 'unitPrice', 'tax'],
+    line: [
+        'id',
+        'name',
+        'quantity',
+        'unitCode',
+        'unitPrice',
+        'charges',
+        'allowances',
+        'tax',
+    ],
+    /** Also a charge, which has the same fields. */
     allowance: ['amount', 'tax', 'reason', 'reasonCode'],
+    lineAllowance: ['amount', 'percentage', 'reason', 'reasonCode'],
     payment: ['meansCode', 'iban', 'accountName', 'bic', 'reference'],
 } as const
 
@@ -54,6 +67,7 @@ export const inputFields = {
 const calculatedFields: Readonly<Partial<Record<InputKind, string[]>>> = {
     invoice: ['taxBreakdown', 'totals'],
     line: ['netAmount'],
+    lineAllowance: ['baseAmount'],
 }
 
 /** The path of a field, for example `lines[0].discount`. */

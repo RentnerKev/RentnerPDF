@@ -1,6 +1,7 @@
 import type { DocumentAttributes } from '../components/Types/props.types.ts'
+import { readAllowances } from './allowances.ts'
 import { inputCurrency } from './codes.ts'
-import { decimalAmount } from './decimal.ts'
+import { decimalAmount, readCents } from './decimal.ts'
 import { invoiceDocumentAttributes } from './document-attributes.ts'
 import { invoiceDocument } from './document-symbol.ts'
 import {
@@ -14,7 +15,7 @@ import {
     optionalText,
 } from './input.ts'
 import { expected, inputRule, invoiceErrors } from './issues.ts'
-import { readAllowances, readLines } from './lines.ts'
+import { readLines } from './lines.ts'
 import { registerInvoice } from './profile-cache.ts'
 import { defaultTax, taxBreakdown } from './tax.ts'
 import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'
@@ -47,29 +48,48 @@ function documentAttributes(
     })
 }
 
-/** The amounts of the lines and allowances with their VAT and the totals. */
+/** The amounts of the lines, allowances and charges with their VAT and the totals. */
 function readAmounts(input: InvoiceInput, report: ReportMistake) {
     const invoiceTax = defaultTax(input.tax, report)
     const groups: TaxGroups = new Map()
     const context = { invoiceTax, groups, report }
     const lines = readLines(input.lines, context)
-    const linesComplete = lines.items.length === input.lines?.length
-    const allowances = readAllowances(input.allowances, linesComplete, context)
+    const charges = readAllowances(
+        input.charges,
+        'charges',
+        lines.complete,
+        context,
+    )
+    const allowances = readAllowances(
+        input.allowances,
+        'allowances',
+        lines.complete && charges.complete,
+        context,
+    )
+    const prepaid =
+        input.prepaidAmount === undefined
+            ? undefined
+            : readCents(input.prepaidAmount, 'prepaidAmount', report)
     const { taxTotal, subtotals } = taxBreakdown(groups)
-    const taxExclusive = lines.cents - allowances.cents
-    const taxInclusive = decimalAmount(taxExclusive + taxTotal)
+    const taxExclusive = lines.cents + charges.cents - allowances.cents
+    const taxInclusive = taxExclusive + taxTotal
+    const prepaidAmount = decimalAmount(prepaid ?? 0n)
     return {
         tax: invoiceTax.read?.tax,
         lines: lines.items,
+        charges: charges.items,
         allowances: allowances.items,
+        prepaidAmount: prepaid === undefined ? undefined : prepaidAmount,
         taxBreakdown: subtotals,
         totals: Object.freeze({
             lineNetAmount: decimalAmount(lines.cents),
             allowanceTotal: decimalAmount(allowances.cents),
+            chargeTotal: decimalAmount(charges.cents),
             taxExclusive: decimalAmount(taxExclusive),
             taxTotal: decimalAmount(taxTotal),
-            taxInclusive,
-            payableAmount: taxInclusive,
+            taxInclusive: decimalAmount(taxInclusive),
+            prepaidAmount,
+            payableAmount: decimalAmount(taxInclusive - (prepaid ?? 0n)),
         }),
     }
 }

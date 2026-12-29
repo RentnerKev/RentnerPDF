@@ -128,10 +128,16 @@ describe('the samples of the Standards workflow', () => {
             const unmatched = comparison.fields.filter(
                 ({ status }) => status !== 'match',
             )
-            expect(unmatched).toEqual([])
+            // With charges at two VAT rates, no row shows the taxable amounts.
+            expect(unmatched.map(({ key }) => key)).toEqual(
+                name.startsWith('allowances-and-charges')
+                    ? ['taxBreakdown.0.taxableAmount']
+                    : [],
+            )
             expect(comparison.fields.length).toBeGreaterThan(12)
             for (const field of comparison.fields)
-                expect(field.jumps.length).toBeGreaterThan(0)
+                if (field.status === 'match')
+                    expect(field.jumps.length).toBeGreaterThan(0)
         })
 })
 

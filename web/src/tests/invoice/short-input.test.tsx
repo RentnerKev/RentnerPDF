@@ -134,7 +134,7 @@ describe('the VAT of the invoice', () => {
         if (line === undefined) throw new Error('Expected a line')
         const lines = [{ ...line, tax: reduced }, line]
         expect(() => createInvoice({ ...header, lines })).toThrow(
-            'No VAT for lines[1]: set lines[1].tax, or tax of the invoice for every line and allowance without its own (at lines[1].tax)',
+            'No VAT for lines[1]: set lines[1].tax, or tax of the invoice for every line, allowance and charge without its own (at lines[1].tax)',
         )
         expect(() =>
             createInvoice({ ...long, allowances: [{ amount: 1 }] }),
