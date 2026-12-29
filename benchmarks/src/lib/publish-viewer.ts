@@ -213,6 +213,27 @@ function drawingTable(
     )
 }
 
+/** The medians of a row on both runs, and the factor between them. */
+function projectionRow(
+    name: string,
+    samples: unknown[],
+    rows: readonly PublishedTiming[],
+    cell: Readonly<Record<string, unknown>>,
+    format: (ms: number) => string,
+) {
+    const own: Cell = { ...cell, viewer: 'rentner' }
+    const factor = rowFactor(samples, rows, own)
+    const { median } = timings(samples, own)
+    return [
+        name,
+        `${format(publishedTiming(rows, own).median)} ms`,
+        `${format(timings(samples, { ...cell, viewer: 'baseline' }).median)} ms`,
+        `×${factor.toFixed(3)}`,
+        `${format(median)} ms`,
+        `${format(median * factor)} ms`,
+    ]
+}
+
 /** What the runner of this run measured, next to the projected figures. */
 function projectionTable(
     first: unknown[],
@@ -223,25 +244,6 @@ function projectionTable(
         isRecord(drawing) && Array.isArray(drawing.samples)
             ? (drawing.samples as unknown[])
             : []
-    function row(
-        name: string,
-        samples: unknown[],
-        rows: readonly PublishedTiming[],
-        cell: Readonly<Record<string, unknown>>,
-        format: (ms: number) => string,
-    ) {
-        const own: Cell = { ...cell, viewer: 'rentner' }
-        const factor = rowFactor(samples, rows, own)
-        const { median } = timings(samples, own)
-        return [
-            name,
-            `${format(publishedTiming(rows, own).median)} ms`,
-            `${format(timings(samples, { ...cell, viewer: 'baseline' }).median)} ms`,
-            `×${factor.toFixed(3)}`,
-            `${format(median)} ms`,
-            `${format(median * factor)} ms`,
-        ]
-    }
     return table(
         [
             'Median',
@@ -254,7 +256,7 @@ function projectionTable(
         [
             ...visits.flatMap(({ link, suffix, ids }) =>
                 ids.map((id) =>
-                    row(
+                    projectionRow(
                         documents[id] + suffix,
                         first,
                         published.firstPages,
@@ -264,7 +266,7 @@ function projectionTable(
                 ),
             ),
             ...drawings.map(({ id, scale }) =>
-                row(
+                projectionRow(
                     `Drawing: ${documents[id]}, ${scale * 100}%`,
                     drawn,
                     published.drawing,
