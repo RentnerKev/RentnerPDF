@@ -2,13 +2,26 @@
 // JSON with `asset` indices and, in index order, the fixture files of its
 // images (fixtures/documents/<name>.json and <name>.assets.json). The
 // buffers of the columnar channel are committed as
-// fixtures/channel/<name>.text, .ends and .values.
+// fixtures/channel/<name>.text, .ends and .values, and the drawings of QR
+// codes as <name>.<index>.svg.
 import { encodeDocument } from '../../engine/encode.ts'
 import type { DataChannel } from '../../engine/Types/channel.types.ts'
 import { renderToIr } from '../../jsx/evaluate.ts'
 import type { PdfElement } from '../../jsx/Types/element.types.ts'
 import { corpusImagePath } from './images.ts'
 import type { CorpusChannelPath, CorpusWire } from './Types/corpus.types.ts'
+
+/** The path of a drawing that a component has made, such as a QR code. */
+function drawingPath(
+    name: string,
+    index: number,
+    buffer: Uint8Array,
+): CorpusChannelPath {
+    if (!new TextDecoder().decode(buffer).startsWith('<svg ')) {
+        throw new Error('the asset is not a corpus image (use corpusImage())')
+    }
+    return `channel/${name}.${index}.svg`
+}
 
 export async function corpusWire(
     name: string,
@@ -25,8 +38,9 @@ export async function corpusWire(
     }
     const channel = new Map<CorpusChannelPath, Uint8Array>()
     const paths = assets.map((buffer, index) => {
-        const path = buffers.get(index)
-        if (path === undefined) return corpusImagePath(buffer)
+        const image = corpusImagePath(buffer)
+        if (image !== undefined) return image
+        const path = buffers.get(index) ?? drawingPath(name, index, buffer)
         channel.set(path, buffer)
         return path
     })

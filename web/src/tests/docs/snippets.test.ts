@@ -96,6 +96,7 @@ const modules = [
     'usage/accessibility.tsx',
     'usage/page-export.ts',
     'usage/merge-pdfs.ts',
+    'usage/qr-codes.tsx',
     'usage/errors.tsx',
     'usage/i18n.tsx',
     'usage/performance.tsx',

@@ -17,10 +17,12 @@ export function corpusImage(path: CorpusImagePath): Uint8Array {
     return buffer
 }
 
-/** The fixture path of a buffer returned by {@link corpusImage}. */
-export function corpusImagePath(buffer: Uint8Array): CorpusImagePath {
+/** The fixture path of a buffer returned by {@link corpusImage}, if it is one. */
+export function corpusImagePath(
+    buffer: Uint8Array,
+): CorpusImagePath | undefined {
     for (const [path, candidate] of buffers) {
         if (candidate === buffer) return path
     }
-    throw new Error('the asset is not a corpus image (use corpusImage())')
+    return undefined
 }

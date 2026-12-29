@@ -6,7 +6,12 @@
 import { createElement, Fragment as ReactFragment, type ReactNode } from 'react'
 import { hostName } from '../../components/host.ts'
 import type { HostName } from '../../components/Types/host.types.ts'
-import { TocEntry, type TocEntryProps } from '../../index.ts'
+import {
+    QrCode,
+    type QrCodeProps,
+    TocEntry,
+    type TocEntryProps,
+} from '../../index.ts'
 import { pageVariantNames } from '../../ir/page-variants.ts'
 import { Fragment, isElement } from '../../jsx/element.ts'
 import * as components from '../../react/components.ts'
@@ -90,6 +95,9 @@ export function toReact(node: unknown): ReactNode {
     }
     if (node.type === TocEntry) {
         return createElement(components.TocEntry, node.props as TocEntryProps)
+    }
+    if (node.type === QrCode) {
+        return createElement(components.QrCode, node.props as QrCodeProps)
     }
     const name = hostName(node.type)
     if (name !== undefined) {

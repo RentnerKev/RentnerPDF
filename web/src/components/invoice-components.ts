@@ -1,4 +1,5 @@
 import { requireInvoice } from '../invoice/document.ts'
+import { paymentCode } from '../invoice/payment-code.ts'
 import {
     amountText,
     dateText,
@@ -26,7 +27,7 @@ import type {
 import { jsx } from '../jsx-runtime.ts'
 import { isRendering, useContext } from '../jsx/context.ts'
 import type { PdfElement } from '../jsx/Types/element.types.ts'
-import { Table, Text, View } from './components.ts'
+import { QrCode, Table, Text, View } from './components.ts'
 import { InvoiceContext } from './invoice-context.ts'
 import type { ComponentName } from './Types/unknown-properties.types.ts'
 import { forwardUnknown } from './unknown-properties.ts'
@@ -126,6 +127,25 @@ export function InvoicePaymentTerms(
         props,
         paymentLines(useInvoiceContext('InvoicePaymentTerms'), props),
     )
+}
+
+/**
+ * Shows the QR code with which a banking app fills in the transfer (EPC069-12,
+ * "GiroCode" in Germany). An invoice that nobody pays with a SEPA transfer in
+ * euros has none: a credit note, a direct debit, another currency or nothing
+ * to pay. @experimental
+ */
+export function InvoicePaymentCode(
+    props: InvoiceComponentProps,
+): PdfElement | null {
+    const code = paymentCode(useInvoiceContext('InvoicePaymentCode'))
+    return code === undefined
+        ? null
+        : jsx(QrCode, {
+              ...forwardUnknown('InvoicePaymentCode', props),
+              className: props.className,
+              ...code,
+          })
 }
 
 /** Shows invoice notes, including those implied by the tax data. @experimental */

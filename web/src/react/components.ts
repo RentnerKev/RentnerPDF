@@ -8,10 +8,11 @@ import type { ReactElement, ReactNode } from 'react'
 import { datasetOf } from '../components/dataset.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { hasNoChildren, regionVariant } from '../components/page-regions.ts'
+import { qrCodeParts } from '../components/qr-code.ts'
 import { markReactComponent } from '../components/react-component.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
 import { unknownProperties } from '../components/unknown-properties.ts'
-import type { HostName } from '../components/Types/host.types.ts'
+import type { ComponentName } from '../components/Types/unknown-properties.types.ts'
 import type {
     AnchorProps,
     CellProps,
@@ -30,6 +31,7 @@ import type {
     PageReferenceProps,
     PageProps,
     PageVariantProps,
+    QrCodeProps,
     RowProps,
     SvgProps,
     TableProps,
@@ -65,7 +67,7 @@ import {
     view,
 } from '../ir/factories.ts'
 import type { Attachment } from '../ir/ir.generated.ts'
-import type { LetterheadInput } from '../ir/Types/input.types.ts'
+import type { LetterheadInput, SvgNodeInput } from '../ir/Types/input.types.ts'
 import { attributeValue, markupProps } from './attributes.ts'
 import { CellColumnContext } from './cell-column.ts'
 import { InvoiceContext } from './invoice-context.ts'
@@ -310,14 +312,14 @@ function describe(node: ReactNode): string {
 }
 
 /** `Image`, `Svg`, `Anchor`, `PageBreak` and the placeholders render no children. */
-function noChildren(name: HostName, props: object): void {
+function noChildren(name: ComponentName, props: object): void {
     const children = (props as { children?: ReactNode }).children
     if (!hasNoChildren(children)) {
         throw invalid(`<${name}> has no children; found ${describe(children)}`)
     }
 }
 
-function useRenderRegistry(name: HostName): RenderRegistry {
+function useRenderRegistry(name: ComponentName): RenderRegistry {
     const registry = React.useContext(RegistryContext)
     if (registry === null) {
         throw invalid(
@@ -332,7 +334,7 @@ function useRenderRegistry(name: HostName): RenderRegistry {
  * The engine finds the element's path by its `debug` id.
  */
 function checked(
-    name: HostName,
+    name: ComponentName,
     props: object,
     element: ReactElement,
     registry: RenderRegistry,
@@ -347,7 +349,7 @@ function checked(
 
 /** Creates a component that renders markup with the render's registry. */
 function component<P extends object>(
-    name: HostName,
+    name: ComponentName,
     render: (props: P, registry: RenderRegistry) => ReactElement,
 ): (props: P) => ReactElement {
     function Host(props: P): ReactElement {
@@ -622,16 +624,35 @@ export const Image = /*#__PURE__*/ component<ImageProps>(
     },
 )
 
+function drawing(
+    registry: RenderRegistry,
+    { src, ...fields }: SvgNodeInput,
+): ReactElement {
+    return element0(registry, 'rpdf-svg', {
+        ...fields,
+        asset: registry.picture('svg', src, invalid),
+    })
+}
+
 /** An SVG drawn as vectors, from markup or `.svg` bytes; it sizes like an image. */
 export const Svg = /*#__PURE__*/ component<SvgProps>(
     'Svg',
     (props, registry) => {
         noChildren('Svg', props)
-        const { src, ...fields } = svg(props)
-        return element0(registry, 'rpdf-svg', {
-            ...fields,
-            asset: registry.picture('svg', src, invalid),
-        })
+        return drawing(registry, svg(props))
+    },
+)
+
+/**
+ * A QR code of a text, such as a link: the smallest one that holds it, drawn
+ * as sharp shapes in the text color of `className`. Without a width, one
+ * square measures 0.53 mm; keep at least 0.4 mm for phones.
+ */
+export const QrCode = /*#__PURE__*/ component<QrCodeProps>(
+    'QrCode',
+    (props, registry) => {
+        noChildren('QrCode', props)
+        return drawing(registry, svg(qrCodeParts(props)))
     },
 )
 

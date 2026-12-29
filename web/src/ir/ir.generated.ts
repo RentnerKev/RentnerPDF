@@ -544,7 +544,12 @@ markers?: ReadonlyArray<MarkerSet>,
  * `data-*` attributes, named without their prefix. The PDF never
  * contains them; a live preview reports them for clicks.
  */
-dataset?: Readonly<Record<string, string>>, };
+dataset?: Readonly<Record<string, string>>, 
+/**
+ * Paints a drawing of one filled path, such as a QR code, with the text
+ * color of the node instead of its own.
+ */
+tinted?: boolean, };
 
 export type Bookmark = { 
 /**

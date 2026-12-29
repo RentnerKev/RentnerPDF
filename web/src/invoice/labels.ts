@@ -170,6 +170,7 @@ const en = {
     mandateReference: 'Mandate reference',
     creditorId: 'Creditor ID',
     debitedAccount: 'Debited account',
+    paymentCode: 'QR code that fills in the transfer in a banking app',
     from: 'from',
     until: 'until',
     per: 'per',
@@ -201,6 +202,7 @@ const de: typeof en = {
     furtherDetails: 'Weitere Angaben',
     lineDetails: 'Details zu den Positionen',
     taxBasis: 'auf',
+    paymentCode: 'QR-Code, der die Überweisung in der Banking-App ausfüllt',
 }
 
 /** The labels of the invoice components and of `renderXmlInvoice()`. */

@@ -21,6 +21,22 @@ pub(crate) struct Drawing {
     pub(crate) ops: Vec<VectorOp>,
 }
 
+impl Drawing {
+    /// The path of a drawing that is nothing but one filled path.
+    pub(crate) fn only_fill(&self) -> Option<(&Arc<VectorPath>, FillRule)> {
+        match self.ops.as_slice() {
+            [
+                VectorOp::Path(PathItem {
+                    path,
+                    fill: Some(fill),
+                    stroke: None,
+                }),
+            ] => Some((path, fill.rule)),
+            _ => None,
+        }
+    }
+}
+
 /// One drawing operation; every push is ended by exactly one `Pop`.
 #[derive(Debug)]
 pub(crate) enum VectorOp {
@@ -52,6 +68,36 @@ impl From<Affine> for geometry::Affine {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct VectorPath {
     pub(crate) segments: Vec<Segment>,
+}
+
+impl VectorPath {
+    /// The path scaled by `(sx, sy)` and then moved to `(x, y)`.
+    pub(crate) fn placed(&self, (x, y): (f32, f32), (sx, sy): (f32, f32)) -> Self {
+        let place = |px: f32, py: f32| (x + px * sx, y + py * sy);
+        let segments = self.segments.iter().map(|segment| match *segment {
+            Segment::MoveTo(px, py) => {
+                let (px, py) = place(px, py);
+                Segment::MoveTo(px, py)
+            }
+            Segment::LineTo(px, py) => {
+                let (px, py) = place(px, py);
+                Segment::LineTo(px, py)
+            }
+            Segment::QuadTo(ax, ay, px, py) => {
+                let ((ax, ay), (px, py)) = (place(ax, ay), place(px, py));
+                Segment::QuadTo(ax, ay, px, py)
+            }
+            Segment::CubicTo(ax, ay, bx, by, px, py) => {
+                let ((ax, ay), (bx, by)) = (place(ax, ay), place(bx, by));
+                let (px, py) = place(px, py);
+                Segment::CubicTo(ax, ay, bx, by, px, py)
+            }
+            Segment::Close => Segment::Close,
+        });
+        Self {
+            segments: segments.collect(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

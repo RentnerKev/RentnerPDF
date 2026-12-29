@@ -636,8 +636,10 @@ impl Painter<'_, '_> {
             layout.border.bottom + layout.padding.bottom,
             layout.border.left + layout.padding.left,
         ]);
-        let round = !radii.is_zero();
-        if round {
+        let tinted = leaf.tinted(image_x, image_y, &placement);
+        // Other content brings its rectangular clip along.
+        let clips = !radii.is_zero() || (placement.clip && tinted.is_some());
+        if clips {
             let content = Bounds {
                 x: content_x,
                 y: content_y,
@@ -647,21 +649,24 @@ impl Painter<'_, '_> {
             self.items
                 .push(DisplayItem::PushClip(shapes::rounded_path(content, &radii)));
         }
-        self.items.push(DisplayItem::Image(Box::new(ImageItem {
-            asset: leaf.asset,
-            x: image_x,
-            y: image_y,
-            width: placement.width,
-            height: placement.height,
-            clip: placement.clip.then_some(Clip {
-                x: content_x,
-                y: content_y,
-                width,
-                height,
-            }),
-            path: self.tree.path(id),
-        })));
-        if round {
+        self.items.push(match tinted {
+            Some(path) => DisplayItem::Path(Box::new(path)),
+            None => DisplayItem::Image(Box::new(ImageItem {
+                asset: leaf.asset,
+                x: image_x,
+                y: image_y,
+                width: placement.width,
+                height: placement.height,
+                clip: placement.clip.then_some(Clip {
+                    x: content_x,
+                    y: content_y,
+                    width,
+                    height,
+                }),
+                path: self.tree.path(id),
+            })),
+        });
+        if clips {
             self.items.push(DisplayItem::PopClip);
         }
     }

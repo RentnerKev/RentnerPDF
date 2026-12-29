@@ -18,6 +18,7 @@ import {
     InvoiceLines,
     InvoiceNotes,
     InvoiceParty,
+    InvoicePaymentCode,
     InvoicePaymentTerms,
     InvoiceReferences,
     InvoiceTitle,
@@ -313,6 +314,7 @@ describe('unknown properties of the invoice components', () => {
             lines: [
                 { name: 'Work', quantity: 1, unitCode: 'HUR', unitPrice: 80 },
             ],
+            payment: { iban: 'DE02120300000000202051' },
             notes: ['Note'],
             purchaseOrderReference: 'PO-1',
         }),
@@ -323,6 +325,7 @@ describe('unknown properties of the invoice components', () => {
         'InvoiceLines',
         'InvoiceTotals',
         'InvoicePaymentTerms',
+        'InvoicePaymentCode',
         'InvoiceNotes',
         'InvoiceAmount',
         'InvoiceDate',
@@ -341,6 +344,7 @@ describe('unknown properties of the invoice components', () => {
                     <InvoiceLines {...x} />
                     <InvoiceTotals {...x} />
                     <InvoicePaymentTerms {...x} />
+                    <InvoicePaymentCode {...x} />
                     <InvoiceNotes {...x} />
                     <InvoiceAmount {...x} />
                     <InvoiceDate {...x} />
@@ -361,6 +365,7 @@ describe('unknown properties of the invoice components', () => {
                     react(React.InvoiceLines, x),
                     react(React.InvoiceTotals, x),
                     react(React.InvoicePaymentTerms, x),
+                    react(React.InvoicePaymentCode, x),
                     react(React.InvoiceNotes, x),
                     react(React.InvoiceAmount, x),
                     react(React.InvoiceDate, x),

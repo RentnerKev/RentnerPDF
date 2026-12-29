@@ -22,7 +22,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Styling](#styling): `className`, `style`, space and lines between children, underlines, alignment, invisible boxes, opacity, gradients, shadows, transforms, themes, editor support
 - [Tables](#tables): element tables, data tables and one line between cells
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
-- [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks)
+- [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks): pictures, drawings, [QR codes](#qr-codes), destinations
 - [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, truncated text, hyphenation, justification
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, attachments, XMP metadata
 - [E-invoices](#e-invoices): what is supported, writing, reading, validation and reports
@@ -646,7 +646,7 @@ let closedCode = ''
 
 ## Components
 
-The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `Header`, `Footer`, `View`, `Text`, `Image`, `Svg`, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
+The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `Header`, `Footer`, `View`, `Text`, `Image`, `Svg`, `QrCode`, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
 
 | Component                            | Props (besides `className`, `style`)                                                                                                                | Children                                                 |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
@@ -657,6 +657,7 @@ The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pd
 | `Text`                               | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                         | strings, numbers, inline `Text` and `Link`, placeholders |
 | `Image`                              | `src` (bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                             | –                                                        |
 | `Svg`                                | `src` (markup, bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                     | –                                                        |
+| `QrCode`                             | `value`, `alt`, `errorCorrection` (`'L'`, `'M'`, `'Q'`, `'H'`), `quietZone`, `role`, `id`, `bookmark`, `marker` ([QR codes](#qr-codes))             | –                                                        |
 | `Table`, `Row`, `Cell`               | see [Tables](#tables)                                                                                                                               | `Row`s, `Cell`s, content                                 |
 | `Link`                               | `href` or `src`; `View` props for block links                                                                                                       | content or inline text                                   |
 | `Anchor`                             | `id`, `bookmark`                                                                                                                                    | –                                                        |
@@ -664,7 +665,7 @@ The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pd
 | `Keep`                               | `withNext` and the `View` props                                                                                                                     | content                                                  |
 | `PageNumber`, `TotalPages`, `Marker` | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                     | –                                                        |
 
-"Content" is `View`, `Text`, `Image`, `Svg`, `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored.
+"Content" is `View`, `Text`, `Image`, `Svg`, `QrCode`, `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored.
 
 `@rentnerkev/pdf` and `@rentnerkev/pdf/react` export the types used by the props, including `Style`, `StyleLength`, `PageSize`, `Orientation`, `PageNumbering`, `PageNumberFormat`, `NumberFormat`, `RunningTotals`, `TableTotals`, `Standard`, `FacturX`, `Relationship`, `Dir` and `TextAlign`. The main entry exports the factories' input types (`DocumentInput`, `PageInput`, `NodeInput`, …) and the generated document and node types under `ir`. Input lists are readonly, so a `readonly NodeInput[]` can be passed as `children`. The package writes the columnar wire fields internally (`Document.channel`, `TableNode.rows`, `TableColumn.text` and `TableColumn.values`).
 
@@ -1572,6 +1573,45 @@ const navigation = (
 - `Link` wraps boxes or flows inline inside `Text`. Use `href` or `src` for the destination. If both are supplied, `href` wins. A `#id` destination jumps to a node with that `id` or to an `Anchor`. IDs also work from other documents (`contract.pdf#terms`). The viewer opens `https:`, `http:`, `mailto:` and `tel:` URIs.
 - `Text` with `role="h1"` … `"h6"` becomes a bookmark at its level. `bookmark="Title"` or `{ title, level }` adds or renames one; `false` removes it.
 
+### QR codes
+
+`QrCode` draws a text as a QR code, sharp at every size and without a library or a picture:
+
+<!-- snippet: web/src/tests/docs/usage/qr-codes.tsx#qr -->
+
+```tsx
+import { QrCode, Text, View } from '@rentnerkev/pdf'
+
+const guestNetwork = 'WIFI:T:WPA;S:Guests;P:example-password;;'
+
+const codes = (
+    <View className="flex items-start gap-4">
+        <QrCode
+            value="https://example.com/orders/2026-0042"
+            alt="Order 2026-0042 on our website"
+            className="w-[25mm]"
+        />
+        <View>
+            <QrCode
+                value={guestNetwork}
+                alt="Access to the guest network"
+                errorCorrection="Q"
+                className="w-[30mm] text-blue-900"
+            />
+            <Text className="text-xs">Scan for Wi-Fi</Text>
+        </View>
+    </View>
+)
+```
+
+- `value` is any text: a link, a number, a contact as a vCard, or the access to a Wi-Fi network. The code is always the smallest one that holds it, up to 2,331 bytes with the default level and 2,953 bytes with `errorCorrection="L"`. A longer text fails with `INVALID_DOCUMENT`. Umlauts and emoji take two to four bytes each.
+- `alt` is required and says where the code leads, because nobody can hear that from a pattern. Print the link or number as text as well, for those who cannot scan it.
+- `errorCorrection` is how much of the code may be dirty or covered: about 7% with `L`, 15% with `M` (the default), 25% with `Q` and 30% with `H`. A higher level makes the code larger.
+- Without a width, each square of the code measures 0.53 mm. Give it a width with `w-*` or `size-*`, but keep each square at 0.4 mm or more on paper: a link of 60 characters has 33 squares and 8 for the margin, so 17 mm at least. In a `flex flex-col`, the code grows to the width of the column like any picture, unless it has a width or `self-start`.
+- The squares have the text color, such as `text-blue-900`, and what is behind the code shows through between them. Keep the code much darker than its background. Many scanners cannot read a light code on a dark background.
+- A margin of four squares belongs to the code. `quietZone={false}` leaves it out where the page is empty around it anyway.
+- As a function, it is `qrCode({ value, alt })`. The [invoice components](recipes/zugferd.md#qr-code-for-the-transfer) have a code that fills in a transfer.
+
 ## Languages, scripts and typography
 
 ### Fonts and fallback
@@ -1949,7 +1989,7 @@ These changes can come in a minor release, so write your code for them:
 
 **Experimental:** `createInvoice()`, `validateInvoice()`, `invoiceToXml()`, `loadInvoiceValidation()`, `eInvoice` on `Document`, the invoice components and their types are exempt from SemVer in 1.x until promoted.
 
-`createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. One `tax` holds for every line without its own, amounts are numbers or decimal strings, and the PDF gets the issue date as its creation date. Lines and the whole invoice can have [discounts and charges, and an invoice a prepaid amount](recipes/zugferd.md#discounts-charges-and-a-down-payment). An invoice can also name its [order, contract, delivery address and article numbers](recipes/zugferd.md#order-delivery-and-item-details), be paid by [SEPA direct debit](recipes/zugferd.md#sepa-direct-debit), and [correct another one](recipes/zugferd.md#credit-notes-and-corrected-invoices). The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice and [what the components show](recipes/zugferd.md#what-the-components-show).
+`createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. One `tax` holds for every line without its own, amounts are numbers or decimal strings, and the PDF gets the issue date as its creation date. Lines and the whole invoice can have [discounts and charges, and an invoice a prepaid amount](recipes/zugferd.md#discounts-charges-and-a-down-payment). An invoice can also name its [order, contract, delivery address and article numbers](recipes/zugferd.md#order-delivery-and-item-details), be paid by [SEPA direct debit](recipes/zugferd.md#sepa-direct-debit), show a [QR code for the transfer](recipes/zugferd.md#qr-code-for-the-transfer), and [correct another one](recipes/zugferd.md#credit-notes-and-corrected-invoices). The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice and [what the components show](recipes/zugferd.md#what-the-components-show).
 
 Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule; `details.validation` is `'basic'` or `'full'` for the check that found it. Wrong values and broken basic rules are [all in one error](recipes/zugferd.md#mistakes-in-an-invoice), each with the path of the input. Asynchronous outputs such as `render()` load the validation in every runtime; on the native engine it runs off the event loop on the engine's threads, without waiting for the queued renders: while all `threads` render, one more thread validates. Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until `loadInvoiceValidation()` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
 
@@ -3271,7 +3311,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
 | Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
 | Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); columns inside of columns, lines between columns and boxes across them; baseline alignment in table cells and to the last baseline; `collapse`                                                                                       |
-| Graphics      | 3D transforms; text shadows and filters; `transform-box` in SVG; background images, repeating gradients and gradient text                                                                                                                                                                             |
+| Graphics      | 3D transforms; text shadows and filters; `transform-box` in SVG; background images, repeating gradients and gradient text; barcodes other than QR codes, such as EAN and Code 128 (pass them to `Svg`)                                                                                                |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                          |

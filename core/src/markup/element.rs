@@ -422,6 +422,8 @@ struct Replaced {
     bookmark: Option<crate::ir::BookmarkSetting>,
     markers: Vec<crate::ir::MarkerSet>,
     dataset: Option<crate::ir::Dataset>,
+    /// Only on SVG nodes.
+    tinted: Option<bool>,
 }
 
 fn replaced<'a>(
@@ -440,6 +442,7 @@ fn replaced<'a>(
             "bookmark" => set(&mut node.bookmark, values::json(value)),
             "markers" => values::json(value).map(|markers| node.markers = markers),
             "dataset" => set(&mut node.dataset, values::json(value)),
+            "tinted" if kind == Kind::Svg => set(&mut node.tinted, values::boolean(value)),
             _ => return None,
         })
     })?;
@@ -478,6 +481,7 @@ pub(super) fn svg<'a>(attributes: Attributes<'a, '_>) -> Result<(SvgNode, Debug<
             bookmark: node.bookmark,
             markers: node.markers,
             dataset: node.dataset,
+            tinted: node.tinted,
         },
         debug,
     ))

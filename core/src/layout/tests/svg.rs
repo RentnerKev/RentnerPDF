@@ -3,7 +3,7 @@
 //! `object-fit` or `object-position` say otherwise.
 
 use super::try_lay_out_with_assets;
-use crate::display::DisplayItem;
+use crate::display::{DisplayItem, Segment};
 use crate::limits::Limits;
 
 /// The image item of a page 200 pt wide with one SVG node.
@@ -123,4 +123,75 @@ fn object_fit_and_position_classes_win_over_preserve_aspect_ratio() {
         place("w-20 h-20 object-fill", r#"viewBox="0 0 20 10""#),
         (0.0, 0.0, 60.0, 60.0, false),
     );
+}
+
+/// The items of a page 200 pt wide with one tinted SVG node of `class`.
+fn tinted(class: &str, content: &str) -> Vec<DisplayItem> {
+    let json = format!(
+        r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":200}},"children":[{{"t":"svg","asset":0,"tinted":true,"className":"{class}"}}]}}]}}"#
+    );
+    let markup = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">{content}</svg>"#
+    );
+    let mut laid = try_lay_out_with_assets(&json, vec![markup.into_bytes()], &Limits::default())
+        .expect("layout");
+    let mut pages = laid.display().pages;
+    pages.swap_remove(0).items
+}
+
+#[test]
+fn a_tinted_path_has_the_text_color_and_the_size_of_its_box() {
+    // The box is twice the natural size: 60 pt instead of 30 pt wide.
+    let items = tinted(
+        "w-[60pt] mt-[5pt] text-[#ff0000]/50",
+        r#"<path d="M4 2h10v5z"/>"#,
+    );
+    let [DisplayItem::Path(path)] = items.as_slice() else {
+        panic!("one path");
+    };
+    assert_eq!(
+        path.path.segments,
+        [
+            Segment::MoveTo(6.0, 8.0),
+            Segment::LineTo(21.0, 8.0),
+            Segment::LineTo(21.0, 15.5),
+            Segment::Close,
+        ]
+    );
+    let fill = path.fill;
+    assert_eq!((fill.r, fill.g, fill.b), (1.0, 0.0, 0.0));
+    assert!((fill.opacity - 0.5).abs() < 0.01);
+}
+
+#[test]
+fn a_tinted_path_is_clipped_like_an_image() {
+    let items = tinted(
+        "w-[30pt] h-[30pt] object-cover text-[#ff0000]",
+        r#"<path d="M4 2h10v5z"/>"#,
+    );
+    assert!(matches!(
+        items.as_slice(),
+        [
+            DisplayItem::PushClip(_),
+            DisplayItem::Path(_),
+            DisplayItem::PopClip
+        ]
+    ));
+}
+
+#[test]
+fn black_and_other_drawings_stay_images() {
+    let path = r#"<path d="M4 2h10v5z"/>"#;
+    let two = r#"<path d="M4 2h10v5z"/><path d="M4 2h10v5z"/>"#;
+    let line = r#"<path d="M4 2h10v5z" stroke="blue"/>"#;
+    for (class, content) in [
+        ("", path),
+        ("text-[#ff0000]", two),
+        ("text-[#ff0000]", line),
+    ] {
+        assert!(matches!(
+            tinted(class, content).as_slice(),
+            [DisplayItem::Image(_)]
+        ));
+    }
 }

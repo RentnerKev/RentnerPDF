@@ -32,6 +32,17 @@ function hasCheckDigits(start: string, rest: string): boolean {
 }
 
 /**
+ * Whether a payment reference is a structured one (ISO 11649), such as
+ * "RF18539007547034", without white space and in capital letters.
+ */
+export function isCreditorReference(reference: string): boolean {
+    return (
+        /^RF\d{2}[A-Z\d]{1,21}$/u.test(reference) &&
+        hasCheckDigits(reference.slice(0, 4), reference.slice(4))
+    )
+}
+
+/**
  * Reports an IBAN that nobody can pay to: one with another form, a wrong
  * length for its country or wrong check digits. `iban` has no white space.
  * The messages do not repeat it, since they may end up in a log.

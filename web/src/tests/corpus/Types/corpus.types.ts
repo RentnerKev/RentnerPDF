@@ -15,9 +15,12 @@ export type CorpusImagePath =
     | 'images/transforms.svg'
     | 'pdf/letterhead.pdf'
 
-/** A buffer of the columnar channel of a corpus document, below `fixtures/`. */
+/**
+ * What a component makes for a corpus document, below `fixtures/`: a buffer of
+ * the columnar channel or the drawing of a QR code.
+ */
 export type CorpusChannelPath =
-    `channel/${string}.${'text' | 'ends' | 'values'}`
+    `channel/${string}.${'text' | 'ends' | 'values' | 'svg'}`
 
 /** A corpus document as committed in `fixtures/documents`. */
 export interface CorpusWire {
@@ -25,7 +28,7 @@ export interface CorpusWire {
     readonly ir: unknown
     /** The image and channel files below `fixtures/`, in asset index order. */
     readonly assets: readonly (CorpusImagePath | CorpusChannelPath)[]
-    /** The channel buffers to commit, by path. */
+    /** The buffers that components make, to commit by path. */
     readonly channel: ReadonlyMap<CorpusChannelPath, Uint8Array>
 }
 

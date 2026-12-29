@@ -716,6 +716,9 @@ pub struct SvgNode {
     /// `data-*` attributes, named without their prefix. The PDF never
     /// contains them; a live preview reports them for clicks.
     pub dataset: Option<Dataset>,
+    /// Paints a drawing of one filled path, such as a QR code, with the text
+    /// color of the node instead of its own.
+    pub tinted: Option<bool>,
 }
 
 wire_struct!(SvgNode {
@@ -728,4 +731,5 @@ wire_struct!(SvgNode {
     bookmark: "bookmark" => optional,
     markers: "markers" => default,
     dataset: "dataset" => optional,
+    tinted: "tinted" => optional,
 });

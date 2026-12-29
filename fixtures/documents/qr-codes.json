@@ -1,0 +1,266 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "QR codes",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "className": "p-[15mm] text-sm",
+            "header": {
+                "t": "view",
+                "className": "flex flex-row items-center justify-between px-[15mm] pt-[5mm]",
+                "children": [
+                    {
+                        "t": "text",
+                        "text": "Order 2026-0042"
+                    },
+                    {
+                        "t": "svg",
+                        "alt": "Our shop",
+                        "tinted": true,
+                        "className": "shrink-0 w-[9mm]",
+                        "asset": 7
+                    }
+                ]
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "QR codes",
+                    "className": "mt-6 text-xl font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-3 flex flex-row gap-6",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "items-start flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "svg",
+                                    "alt": "Order 2026-0042",
+                                    "tinted": true,
+                                    "className": "shrink-0",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Natural size",
+                                    "className": "text-xs text-gray-600"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "items-start flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "svg",
+                                    "alt": "Order 2026-0042",
+                                    "tinted": true,
+                                    "className": "shrink-0 text-blue-800",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "In a color",
+                                    "className": "text-xs text-gray-600"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "items-start flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "svg",
+                                    "alt": "Order 2026-0042",
+                                    "tinted": true,
+                                    "className": "shrink-0 rounded-lg bg-slate-900 text-white",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Light on dark",
+                                    "className": "text-xs text-gray-600"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "items-start flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "svg",
+                                    "alt": "Order 2026-0042",
+                                    "tinted": true,
+                                    "className": "shrink-0 bg-amber-100 text-black/70",
+                                    "asset": 0
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Transparent",
+                                    "className": "text-xs text-gray-600"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-row items-end gap-6",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "items-start flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "svg",
+                                    "alt": "Order 2026-0042",
+                                    "tinted": true,
+                                    "className": "shrink-0",
+                                    "asset": 1
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Level L",
+                                    "className": "text-xs text-gray-600"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "items-start flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "svg",
+                                    "alt": "Order 2026-0042",
+                                    "tinted": true,
+                                    "className": "shrink-0",
+                                    "asset": 2
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Level M",
+                                    "className": "text-xs text-gray-600"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "items-start flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "svg",
+                                    "alt": "Order 2026-0042",
+                                    "tinted": true,
+                                    "className": "shrink-0",
+                                    "asset": 3
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Level Q",
+                                    "className": "text-xs text-gray-600"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "items-start flex flex-col gap-1",
+                            "children": [
+                                {
+                                    "t": "svg",
+                                    "alt": "Order 2026-0042",
+                                    "tinted": true,
+                                    "className": "shrink-0",
+                                    "asset": 4
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Level H",
+                                    "className": "text-xs text-gray-600"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 flex flex-row items-center gap-4",
+                    "children": [
+                        {
+                            "t": "svg",
+                            "alt": "Contact data of Erika Beispiel",
+                            "tinted": true,
+                            "className": "shrink-0 w-[42mm] text-teal-900",
+                            "asset": 5
+                        },
+                        {
+                            "t": "text",
+                            "text": "Scan the code to save the contact. A long text next to the code does not make it smaller, because a scanner needs its squares to be large enough.",
+                            "className": "min-w-0"
+                        },
+                        {
+                            "t": "svg",
+                            "alt": "Rotated",
+                            "tinted": true,
+                            "className": "shrink-0 rotate-45 text-red-800",
+                            "asset": 6
+                        },
+                        {
+                            "t": "svg",
+                            "alt": "Cropped",
+                            "tinted": true,
+                            "className": "shrink-0 h-[10mm] w-[20mm] object-cover text-purple-800",
+                            "asset": 6
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "auto"
+                        }
+                    ],
+                    "cellClassName": "border p-2",
+                    "className": "mt-4 border",
+                    "children": [
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Order 2026-0042"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "svg",
+                                            "alt": "Order 2026-0042",
+                                            "tinted": true,
+                                            "className": "shrink-0 w-[20mm]",
+                                            "asset": 0
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,53 @@
+qr-codes: 1 page
+
+page 1: 595.28 x 841.89
+  text 85.04 73.52 w=83.20 noto sans 400 normal 10.50pt #000000 "Order 2026-0042"
+  image 484.73 56.69 25.51x25.51 asset=7
+  text 42.52 116.52 w=68.68 noto sans 700 normal 15.00pt #000000 "QR codes"
+  image 42.52 130.20 55.50x55.50 asset=0
+  text 42.52 198.20 w=49.89 noto sans 400 normal 9.00pt #4a5565 "Natural size"
+  path 122.02 136.20 43.50x43.50 722seg nonzero #193cb8
+  text 116.02 198.20 w=39.59 noto sans 400 normal 9.00pt #4a5565 "In a color"
+  path 189.52 130.20 55.50x55.50 10seg nonzero #0f172b
+  clip 189.52 130.20 55.50x55.50 10seg
+  path 195.52 136.20 43.50x43.50 722seg nonzero #ffffff
+  end clip
+  text 189.52 198.20 w=56.18 noto sans 400 normal 9.00pt #4a5565 "Light on dark"
+  rect 263.70 130.20 55.50x55.50 #fef3c6
+  path 269.70 136.20 43.50x43.50 722seg nonzero #000000/70%
+  text 263.70 198.20 w=51.02 noto sans 400 normal 9.00pt #4a5565 "Transparent"
+  image 42.52 218.70 43.50x43.50 asset=1
+  text 42.52 274.70 w=28.64 noto sans 400 normal 9.00pt #4a5565 "Level L"
+  image 104.02 218.70 43.50x43.50 asset=2
+  text 104.02 274.70 w=32.09 noto sans 400 normal 9.00pt #4a5565 "Level M"
+  image 165.52 212.70 49.50x49.50 asset=3
+  text 165.52 274.70 w=30.95 noto sans 400 normal 9.00pt #4a5565 "Level Q"
+  image 233.02 212.70 49.50x49.50 asset=4
+  text 233.02 274.70 w=30.59 noto sans 400 normal 9.00pt #4a5565 "Level H"
+  path 49.42 296.11 105.25x105.25 3244seg nonzero #0b4f4a
+  text 173.57 337.81 w=247.30 noto sans 400 normal 10.50pt #000000 "Scan the code to save the contact. A long text next"
+  text 173.57 352.81 w=233.01 noto sans 400 normal 10.50pt #000000 "to the code does not make it smaller, because a"
+  text 173.57 367.81 w=227.35 noto sans 400 normal 10.50pt #000000 "scanner needs its squares to be large enough."
+  transform 0.7071 0.7071 -0.7071 0.7071 382.00 -224.77
+  path 446.57 332.98 31.50x31.50 374seg nonzero #9f0712
+  end transform
+  clip 496.07 334.56 56.69x28.35 6seg
+  path 503.89 328.21 41.05x41.05 374seg nonzero #6e11b0
+  end clip
+  rect 42.52 420.26 510.24x0.75 #000000
+  rect 42.52 491.20 510.24x0.75 #000000
+  rect 42.52 420.26 0.75x71.69 #000000
+  rect 552.01 420.26 0.75x71.69 #000000
+  rect 43.27 421.01 438.55x0.75 #000000
+  rect 43.27 490.45 438.55x0.75 #000000
+  rect 43.27 421.01 0.75x70.19 #000000
+  rect 481.07 421.01 0.75x70.19 #000000
+  text 50.02 460.18 w=83.20 noto sans 400 normal 10.50pt #000000 "Order 2026-0042"
+  rect 481.82 421.01 70.19x0.75 #000000
+  rect 481.82 490.45 70.19x0.75 #000000
+  rect 481.82 421.01 0.75x70.19 #000000
+  rect 551.26 421.01 0.75x70.19 #000000
+  image 488.57 427.76 56.69x56.69 asset=0
+
+outline
+  "QR codes" page 1 42.52 100.20

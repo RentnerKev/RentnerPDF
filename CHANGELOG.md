@@ -2,6 +2,11 @@
 
 ## v1.5.0
 
+### QR codes
+
+- `<QrCode value="https://example.com" alt="Our website" />` draws a link, a contact or any other text as a QR code, on both JSX paths and as `qrCode()`. The package creates the code itself, without a library. It is sharp at every size, takes the text color, and has four levels of error correction ([guide](docs/usage.md#qr-codes)). [#567](https://github.com/RentnerKev/RentnerPDF/pull/567)
+- `<InvoicePaymentCode>` shows the QR code that fills in the transfer of an invoice in a banking app, with the account, the amount and the reference ([guide](docs/recipes/zugferd.md#qr-code-for-the-transfer)). [#567](https://github.com/RentnerKev/RentnerPDF/pull/567)
+
 ### E-invoices
 
 - **Rely on the functions for received invoices.** `readXmlInvoice()`, `validateXmlInvoice()`, `createXmlInvoiceReport()` and `renderXmlInvoice()` are no longer experimental, so SemVer applies to them, as it does to `getInvoiceFile()` ([what is promised](docs/usage.md#stable-functions-for-received-invoices)). They take an `ArrayBuffer` too, such as `await file.arrayBuffer()`. In their types, `rules` allows later versions of XRechnung, and the helper type `XmlInvoiceFields` is gone. Writing invoices stays experimental. [#565](https://github.com/RentnerKev/RentnerPDF/pull/565)

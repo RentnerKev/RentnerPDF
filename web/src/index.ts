@@ -12,6 +12,7 @@ export {
     PageBreak,
     PageNumber,
     PageReference,
+    QrCode,
     Svg,
     Row,
     Table,
@@ -26,6 +27,7 @@ export {
     InvoiceLines,
     InvoiceNotes,
     InvoiceParty,
+    InvoicePaymentCode,
     InvoicePaymentTerms,
     InvoiceReferences,
     InvoiceTitle,
@@ -67,6 +69,7 @@ export type {
     PageRegionProps,
     PageVariantName,
     PageVariantProps,
+    QrCodeProps,
     SvgAttributes,
     SvgProps,
     RowAttributes,
@@ -95,6 +98,7 @@ export type {
     ViewProps,
     ViewRole,
 } from './components/Types/props.types.ts'
+export type { QrErrorCorrection } from './qr/Types/qr.types.ts'
 export { createEngine } from './engine/create-engine.ts'
 export { createInvoice } from './invoice/create-invoice.ts'
 export { loadInvoiceValidation } from './invoice/generated-xml-validation.ts'
@@ -287,6 +291,7 @@ export {
     pageBreak,
     pageNumber,
     pageReference,
+    qrCode,
     svg,
     row,
     table,

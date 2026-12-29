@@ -24,6 +24,7 @@ interface ComponentProps {
     Text: Props.TextProps<ReactNode>
     Image: Props.ImageProps
     Svg: Props.SvgProps
+    QrCode: Props.QrCodeProps
     Link: Props.LinkProps<ReactNode>
     Anchor: Props.AnchorProps
     PageBreak: Props.PageBreakProps
@@ -42,6 +43,7 @@ interface ComponentProps {
     InvoiceLines: InvoiceProps.InvoiceTableProps
     InvoiceTotals: InvoiceProps.InvoiceTotalsProps
     InvoicePaymentTerms: InvoiceProps.InvoicePaymentTermsProps
+    InvoicePaymentCode: InvoiceProps.InvoiceComponentProps
     InvoiceNotes: InvoiceProps.InvoiceComponentProps
     InvoiceAmount: InvoiceProps.InvoiceAmountProps
     InvoiceDate: InvoiceProps.InvoiceDateProps
@@ -65,6 +67,7 @@ export const complete: {
     Text: true,
     Image: true,
     Svg: true,
+    QrCode: true,
     Link: true,
     Anchor: true,
     PageBreak: true,
@@ -83,6 +86,7 @@ export const complete: {
     InvoiceLines: true,
     InvoiceTotals: true,
     InvoicePaymentTerms: true,
+    InvoicePaymentCode: true,
     InvoiceNotes: true,
     InvoiceAmount: true,
     InvoiceDate: true,
