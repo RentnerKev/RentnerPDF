@@ -1,6 +1,6 @@
 # TanStack Start
 
-A DIN 5008 invoice as React components next to the app's own components, with the app's `cn()` and Tailwind tokens, served by a server route or a server function. The [fixture](../../tests/e2e/fixtures/tanstack-start) tests TanStack Start 1.170.1, React 19.3.1, Vite 8.4.1, Nitro 3.0.261103-rc and Tailwind CSS 4.3.5 on Linux and Windows. CI runs both Nitro presets away from the project with the matching native package and WebAssembly, and checks `vite dev`. The [example app](../../examples/tanstack-start/README.md) adds the [PDF viewer and a live preview](#pdf-viewer-and-live-preview); CI runs it in Chromium and Firefox.
+A DIN 5008 invoice as React components next to the app's own components, with the app's `cn()` and Tailwind tokens, served by a server route or a server function. The [fixture](../../tests/e2e/fixtures/tanstack-start) tests TanStack Start 1.170.3, React 19.3.1, Vite 8.4.6, Nitro 3.0.26122300 and Tailwind CSS 4.3.5 on Linux and Windows. CI runs both Nitro presets away from the project with the matching native package and WebAssembly, and checks `vite dev`. The [example app](../../examples/tanstack-start/README.md) adds the [PDF viewer and a live preview](#pdf-viewer-and-live-preview); CI runs it in Chromium and Firefox.
 
 ## Install
 

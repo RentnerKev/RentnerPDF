@@ -361,7 +361,10 @@ const pages: Record<string, TestModule> = {
     },
 }
 
-/** Runs generateBundle on a bundle of one chunk; returns the build error. */
+/**
+ * Runs generateBundle of the public function's plugin on a bundle of one
+ * chunk; returns the build error.
+ */
 function checkBundle(
     modules: Record<string, TestModule>,
     {
@@ -376,7 +379,10 @@ function checkBundle(
         isWorker?: boolean
     } = {},
 ): string | null {
-    const plugin = vitePlugin(client === undefined ? {} : { client })
+    // The public type hides the hooks, which Vite calls all the same.
+    const plugin = rentnerPdf(
+        client === undefined ? undefined : { client },
+    ) as ReturnType<typeof vitePlugin>
     plugin.configResolved({
         command,
         root: '/app',
