@@ -5,8 +5,12 @@ import { RentnerPdfError } from '../engine/errors.ts'
 import type { PdfElement } from '../jsx/Types/element.types.ts'
 import { sha256Hex } from './sha256.ts'
 import type { XmlInvoiceRenderOptions } from './Types/render-xml-invoice.types.ts'
-import type { XmlInvoiceReading } from './Types/xml-invoice.types.ts'
+import type {
+    XmlInvoiceReading,
+    XmlInvoiceSource,
+} from './Types/xml-invoice.types.ts'
 import { xmlInvoiceDocument } from './xml-invoice-document.ts'
+import { xmlInvoiceBytes } from './xml-invoice-source.ts'
 
 type Refused = Exclude<XmlInvoiceReading, { readonly status: 'ready' }>
 
@@ -48,9 +52,9 @@ function refusedError(fileName: string, reading: Refused): RentnerPdfError {
  * and rejects XML that the reader refuses with `INVOICE_INVALID`.
  */
 export async function xmlInvoiceView(
-    xml: string | Uint8Array,
+    xml: XmlInvoiceSource,
     options: Pick<XmlInvoiceRenderOptions, 'fileName' | 'locale' | 'signal'>,
-    read: (xml: string | Uint8Array) => Promise<XmlInvoiceReading>,
+    read: (xml: XmlInvoiceSource) => Promise<XmlInvoiceReading>,
 ): Promise<PdfElement> {
     const { fileName, locale = 'en', signal } = options
     if (typeof fileName !== 'string' || fileName.trim() === '') {
@@ -60,7 +64,7 @@ export async function xmlInvoiceView(
         throw new TypeError("options.locale must be 'en' or 'de'")
     }
     throwIfAborted(signal)
-    const bytes = typeof xml === 'string' ? new TextEncoder().encode(xml) : xml
+    const bytes = xmlInvoiceBytes(xml)
     const [reading, sha256] = await Promise.all([read(xml), sha256Hex(bytes)])
     throwIfAborted(signal)
     if (reading.status !== 'ready') throw refusedError(fileName, reading)

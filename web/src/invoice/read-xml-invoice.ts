@@ -2,13 +2,14 @@ import type { XmlInvoiceJsonReader } from './Types/xml-invoice-reader.types.ts'
 import type {
     XmlInvoiceReading,
     XmlInvoiceReadOptions,
+    XmlInvoiceSource,
 } from './Types/xml-invoice.types.ts'
 import { readWithin } from './wasm-invoice-reader.ts'
 import { runXmlInvoice, wasmUrlOf } from './xml-invoice-engine.ts'
 import { xmlInvoiceReader } from './xml-invoice-reader.ts'
 
 /**
- * @experimental Reads the business data of an electronic invoice from its
+ * Reads the business data of an electronic invoice from its
  * XML: the CII of Factur-X and ZUGFeRD 2.x from MINIMUM to EXTENDED and of
  * XRechnung, and UBL 2.1 invoices and credit notes. Bytes are decoded by
  * their byte order mark or encoding declaration, in UTF-8 without either.
@@ -24,7 +25,7 @@ import { xmlInvoiceReader } from './xml-invoice-reader.ts'
  * `validateXmlInvoice()` checks the rules.
  */
 export async function readXmlInvoice(
-    xml: string | Uint8Array,
+    xml: XmlInvoiceSource,
     options: XmlInvoiceReadOptions = {},
 ): Promise<XmlInvoiceReading> {
     return readXmlInvoiceFrom(wasmUrlOf(options), xml, options)
@@ -37,7 +38,7 @@ export async function readXmlInvoice(
  */
 export async function readXmlInvoiceFrom(
     wasm: URL | undefined,
-    xml: string | Uint8Array,
+    xml: XmlInvoiceSource,
     options: XmlInvoiceReadOptions = {},
     signal?: AbortSignal,
 ): Promise<XmlInvoiceReading> {
@@ -59,7 +60,7 @@ export async function readXmlInvoiceFrom(
  */
 export async function readXmlInvoiceWith(
     load: () => Promise<XmlInvoiceJsonReader>,
-    xml: string | Uint8Array,
+    xml: XmlInvoiceSource,
     options: XmlInvoiceReadOptions = {},
     signal?: AbortSignal,
 ): Promise<XmlInvoiceReading> {

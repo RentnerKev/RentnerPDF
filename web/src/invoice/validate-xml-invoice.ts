@@ -1,11 +1,14 @@
-import type { XmlInvoiceReadOptions } from './Types/xml-invoice.types.ts'
+import type {
+    XmlInvoiceReadOptions,
+    XmlInvoiceSource,
+} from './Types/xml-invoice.types.ts'
 import type { XmlInvoiceValidation } from './Types/xml-invoice-validation.types.ts'
 import { readWithin } from './wasm-invoice-reader.ts'
 import { runXmlInvoice, wasmUrlOf } from './xml-invoice-engine.ts'
 import { xmlInvoiceEngine } from './xml-invoice-reader.ts'
 
 /**
- * @experimental Validates the XML of an electronic invoice that someone
+ * Validates the XML of an electronic invoice that someone
  * sent you: EN 16931 in CII or UBL 2.1, such as Factur-X and ZUGFeRD 2.x of
  * the profiles BASIC, EN 16931 and EXTENDED, and XRechnung. It checks the
  * structure of the schema, the rules of the syntax binding, the business
@@ -24,7 +27,7 @@ import { xmlInvoiceEngine } from './xml-invoice-reader.ts'
  * with the same Rust engine and limits as `readXmlInvoice()`.
  */
 export async function validateXmlInvoice(
-    xml: string | Uint8Array,
+    xml: XmlInvoiceSource,
     options: XmlInvoiceReadOptions = {},
 ): Promise<XmlInvoiceValidation> {
     return (await runXmlInvoice(

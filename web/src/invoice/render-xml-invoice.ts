@@ -2,10 +2,11 @@ import { getDefaultEngine } from '../engine/render.ts'
 import type { PdfBytes } from '../engine/Types/render-result.types.ts'
 import { readXmlInvoice } from './read-xml-invoice.ts'
 import type { XmlInvoiceRenderOptions } from './Types/render-xml-invoice.types.ts'
+import type { XmlInvoiceSource } from './Types/xml-invoice.types.ts'
 import { xmlInvoiceView } from './xml-invoice-view.ts'
 
 /**
- * @experimental Renders an electronic invoice from its XML as a PDF for
+ * Renders an electronic invoice from its XML as a PDF for
  * reading, printing and forwarding: the CII of Factur-X, ZUGFeRD 2.x and
  * XRechnung, and UBL 2.1 invoices and credit notes, as `readXmlInvoice()`
  * reads them. The invoice components show the parties, line items, totals,
@@ -24,7 +25,7 @@ import { xmlInvoiceView } from './xml-invoice-view.ts'
  * with its `reason`, `message`, `line`, `column` and `encoding`.
  */
 export async function renderXmlInvoice(
-    xml: string | Uint8Array,
+    xml: XmlInvoiceSource,
     options: XmlInvoiceRenderOptions,
 ): Promise<PdfBytes> {
     const document = await xmlInvoiceView(xml, options, (input) =>

@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()`, the [e-invoice](#e-invoices) functions except `getInvoiceFile()`, and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
+> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()`, the functions, components and types that [write e-invoices](#written-invoices), and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -1896,7 +1896,7 @@ const filed = (
 
 ## E-invoices
 
-RentnerPDF writes electronic invoices of EN 16931 and reads, validates and shows the ones you receive: Factur-X and ZUGFeRD as PDF/A-3 with their XML, and XRechnung and other invoices as XML in CII or UBL 2.1. The functions of this section come from the root entry `@rentnerkev/pdf` and are experimental, except `getInvoiceFile()`. They read and validate with the Rust engine: the native addon in Node.js and Bun, and the WebAssembly module `rentnerpdf_invoice.wasm` elsewhere.
+RentnerPDF writes electronic invoices of EN 16931 and reads, validates and shows the ones you receive: Factur-X and ZUGFeRD as PDF/A-3 with their XML, and XRechnung and other invoices as XML in CII or UBL 2.1. The functions of this section come from the root entry `@rentnerkev/pdf`. Those for received invoices are [stable](#stable-functions-for-received-invoices), and those that write invoices are experimental. They read and validate with the Rust engine: the native addon in Node.js and Bun, and the WebAssembly module `rentnerpdf_invoice.wasm` elsewhere.
 
 | Task                                       | API                                                                   | Guide                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -1934,7 +1934,20 @@ What the checks do not cover:
 - The [comparison with the pages](#invoice-data) in the viewer is a heuristic: it looks for the main values of the XML in the text of the pages, can miss a value or take one from the wrong place, and cannot compare a scan. It is no part of the validation or of its report.
 - The data of EXTENDED beyond EN 16931 is neither shown nor checked against the rules of EXTENDED, and MINIMUM and BASIC WL are not validated.
 
+### Stable functions for received invoices
+
+`getInvoiceFile()`, `readXmlInvoice()`, `validateXmlInvoice()`, `createXmlInvoiceReport()` and `renderXmlInvoice()` are stable APIs with their types: SemVer applies to them in 1.x. Every field, option and status stays, and with it the `formatVersion` 1 of the [validation report](#validation-report).
+
+These changes can come in a minor release, so write your code for them:
+
+- **More to read:** new optional options and new fields of the invoice, the validation and the report.
+- **More values:** a `profile`, a `reason` of unreadable XML or a `code` in `unchecked` that did not exist before. Give a `switch` over them a `default` branch. The values of `status`, `syntax` and `severity` stay as they are.
+- **Newer rules:** the [rules and code lists](#e-invoice-support) follow new releases of the official ones. An invoice can then have other findings, and one that was valid can become invalid or the other way round. `rules` names another version of XRechnung, so ask for `rules.startsWith('XRechnung')`.
+- **Texts and looks:** the wording of messages, and the layout and labels of the PDF of `renderXmlInvoice()`.
+
 ### Written invoices
+
+**Experimental:** `createInvoice()`, `validateInvoice()`, `invoiceToXml()`, `loadInvoiceValidation()`, `eInvoice` on `Document`, the invoice components and their types are exempt from SemVer in 1.x until promoted.
 
 `createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. One `tax` holds for every line without its own, amounts are numbers or decimal strings, and the PDF gets the issue date as its creation date. Lines and the whole invoice can have [discounts and charges, and an invoice a prepaid amount](recipes/zugferd.md#discounts-charges-and-a-down-payment). An invoice can also name its [order, contract, delivery address and article numbers](recipes/zugferd.md#order-delivery-and-item-details), be paid by [SEPA direct debit](recipes/zugferd.md#sepa-direct-debit), and [correct another one](recipes/zugferd.md#credit-notes-and-corrected-invoices). The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice and [what the components show](recipes/zugferd.md#what-the-components-show).
 
@@ -1942,7 +1955,7 @@ Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they wri
 
 ### Read invoice XML
 
-`readXmlInvoice()` reads the XML of an invoice, as a string or as bytes, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The [invoice tab](#invoice-data) of the viewer shows this data. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes in the [encodings](#e-invoice-support) of the support table; XML in another one is unreadable with reason `encoding` and its label in `encoding`.
+`readXmlInvoice()` reads the XML of an invoice, as a string, a `Uint8Array` or an `ArrayBuffer`, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The [invoice tab](#invoice-data) of the viewer shows this data. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes in the [encodings](#e-invoice-support) of the support table; XML in another one is unreadable with reason `encoding` and its label in `encoding`.
 
 The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. For other browser code, the [Vite plugin](#browser-assets) serves it. Without the plugin, pass `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
 

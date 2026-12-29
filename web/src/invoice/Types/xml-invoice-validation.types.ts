@@ -6,16 +6,19 @@ import type {
 } from './xml-invoice.types.ts'
 
 /**
- * @experimental The rules that `validateXmlInvoice()` checked: those of
+ * The rules that `validateXmlInvoice()` checked: those of
  * EN 16931 with its syntax bindings, and for XRechnung those of XRechnung
  * 3.0.2 besides. The rules and code lists of EN 16931 are those of the CEN
  * validation artefacts 1.3.17, for XRechnung those of 1.3.16, which its
  * official configuration uses.
+ *
+ * A minor release can follow newer rules and then names another version of
+ * XRechnung, so ask for `rules.startsWith('XRechnung')`, not for a version.
  */
-export type XmlInvoiceRuleSet = 'EN 16931' | 'XRechnung 3.0.2'
+export type XmlInvoiceRuleSet = 'EN 16931' | `XRechnung ${string}`
 
 /**
- * @experimental A rule that the XML breaks, at the element that breaks it
+ * A rule that the XML breaks, at the element that breaks it
  * or at the group that lacks it.
  */
 export interface XmlInvoiceFinding extends XmlInvoiceLocation {
@@ -36,7 +39,10 @@ export interface XmlInvoiceFinding extends XmlInvoiceLocation {
     readonly message: string
 }
 
-/** @experimental What a validation did not check, and why. */
+/**
+ * What a validation did not check, and why. A minor release can add a
+ * `code`.
+ */
 export interface XmlInvoiceUnchecked {
     /**
      * - `profile-schema`: the stricter schema of a Factur-X profile
@@ -63,7 +69,7 @@ export interface XmlInvoiceUnchecked {
     readonly message: string
 }
 
-/** @experimental The findings of a validation of an EN 16931 invoice. */
+/** The findings of a validation of an EN 16931 invoice. */
 export interface XmlInvoiceValidationReport {
     /** `valid` without errors; warnings may remain. */
     readonly status: 'valid' | 'invalid'
@@ -82,7 +88,7 @@ export interface XmlInvoiceValidationReport {
     readonly truncated: boolean
 }
 
-/** @experimental The result of `validateXmlInvoice()`. */
+/** The result of `validateXmlInvoice()`. */
 export type XmlInvoiceValidation =
     | XmlInvoiceValidationReport
     /**

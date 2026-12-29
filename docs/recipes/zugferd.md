@@ -449,12 +449,12 @@ export async function readInvoiceXml(
 
 `engine.getInvoiceFile()` and the worker engine of `createWorkerEngine()` have the method too, with a `signal` option. A damaged or encrypted file rejects with `UNSUPPORTED_PDF`. The [limits](../usage.md#resource-limits) `maxAssetBytes` and `maxLetterheadParseBytes` apply to the size of the file and the work of reading its files.
 
-The result comes from the PDF as it is, so treat it like any other upload:
+The functions of this section and the next are [stable APIs](../usage.md#stable-functions-for-received-invoices). The result comes from the PDF as it is, so treat it like any other upload:
 
 - **The name** can be anything that ends in `.xml`, also with slashes. Do not use it as a path.
 - **The XML** is not checked. If its data is damaged, it is empty or differs from the original. Validate it before you use its amounts.
 
-The experimental `validateXmlInvoice()` checks such XML against the rules of its profile, as the [support table](../usage.md#e-invoice-support) lists them. Each finding names its rule, such as `BR-CO-10`, the business terms and the line, column and path in the XML, as [Validate invoice XML](../usage.md#validate-invoice-xml) describes.
+`validateXmlInvoice()` checks such XML against the rules of its profile, as the [support table](../usage.md#e-invoice-support) lists them. Each finding names its rule, such as `BR-CO-10`, the business terms and the line, column and path in the XML, as [Validate invoice XML](../usage.md#validate-invoice-xml) describes.
 
 <!-- snippet: web/src/tests/docs/recipes/zugferd-validate.ts#validate -->
 
@@ -484,7 +484,7 @@ export async function invoiceErrors(
 }
 ```
 
-The experimental `createXmlInvoiceReport()` turns a result into the JSON [validation report](../usage.md#validation-report) that the viewer's **Download report** saves: the file with its SHA-256 hash, the versions of RentnerPDF and of the rules, and each finding. This server example validates an upload, a Factur-X or ZUGFeRD PDF or an XML file such as an XRechnung, and stores the report beside it. Pass it the `File` of a form, such as `(await request.formData()).get('invoice')`:
+`createXmlInvoiceReport()` turns a result into the JSON [validation report](../usage.md#validation-report) that the viewer's **Download report** saves: the file with its SHA-256 hash, the versions of RentnerPDF and of the rules, and each finding. This server example validates an upload, a Factur-X or ZUGFeRD PDF or an XML file such as an XRechnung, and stores the report beside it. Pass it the `File` of a form, such as `(await request.formData()).get('invoice')`:
 
 <!-- snippet: web/src/tests/docs/recipes/zugferd-report.ts#report -->
 
@@ -526,7 +526,7 @@ The reader stops at 32 MiB of XML by default (`limits` of `validateXmlInvoice()`
 
 ## Invoices as XML
 
-An invoice that arrives as XML only, such as an XRechnung, has no pages to read or print. The experimental `renderXmlInvoice()` renders its content as a PDF. It reads CII or UBL 2.1 XML, as a string or as bytes, with `readXmlInvoice()` and lays it out with the invoice components, in English or, with `locale: 'de'`, in German.
+An invoice that arrives as XML only, such as an XRechnung, has no pages to read or print. `renderXmlInvoice()` renders its content as a PDF. It reads CII or UBL 2.1 XML, as a string or as bytes, with `readXmlInvoice()` and lays it out with the invoice components, in English or, with `locale: 'de'`, in German.
 
 <!-- snippet: web/src/tests/docs/recipes/zugferd-xml-view.ts#view -->
 

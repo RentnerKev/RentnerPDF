@@ -1,5 +1,6 @@
 // Compile-time checks for APIs promoted from experimental to stable
-// (tsconfig.type-tests.json). The interfaces below are copies of what was
+// (tsconfig.type-tests.json); promoted-invoices.ts has those for received
+// invoices. The interfaces below are copies of what was
 // promised in v1.4.0. New options, fields and stages may be added in 1.x; a
 // change that no longer fits a copy breaks applications.
 import type {

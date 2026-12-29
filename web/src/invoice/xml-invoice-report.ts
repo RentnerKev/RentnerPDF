@@ -4,10 +4,12 @@ import type {
     XmlInvoiceReport,
     XmlInvoiceReportOptions,
 } from './Types/xml-invoice-report.types.ts'
+import type { XmlInvoiceSource } from './Types/xml-invoice.types.ts'
 import type {
     XmlInvoiceRuleSet,
     XmlInvoiceValidation,
 } from './Types/xml-invoice-validation.types.ts'
+import { xmlInvoiceBytes } from './xml-invoice-source.ts'
 
 /**
  * What a validation is and is not. The viewer shows the same sentences
@@ -21,19 +23,28 @@ export const validationNote =
  * with; a test keeps them in step with the validators it pins. The XRechnung
  * configuration brings the CEN validation artefacts 1.3.16.
  */
-export const ruleReferences: Readonly<Record<XmlInvoiceRuleSet, string>> = {
+export const ruleReferences: Readonly<
+    Record<'EN 16931' | 'XRechnung 3.0.2', string>
+> = {
     'EN 16931': 'KoSIT Validator 1.6.3, CEN validation artefacts 1.3.17',
     'XRechnung 3.0.2':
         'KoSIT Validator 1.6.3, XRechnung configuration 3.0.2 (2026-08-31)',
 }
 
+/** The reference of a result: that of EN 16931 also if no rules applied. */
+function ruleReference(rules: XmlInvoiceRuleSet | undefined): string {
+    return rules === undefined || rules === 'EN 16931'
+        ? ruleReferences['EN 16931']
+        : ruleReferences['XRechnung 3.0.2']
+}
+
 /** The rules of a result: EN 16931, and XRechnung on top of it. */
 function checkedRules(rules: XmlInvoiceRuleSet): XmlInvoiceRuleSet[] {
-    return rules === 'XRechnung 3.0.2' ? ['EN 16931', rules] : [rules]
+    return rules === 'EN 16931' ? [rules] : ['EN 16931', rules]
 }
 
 /**
- * @experimental Builds the JSON report of a result of
+ * Builds the JSON report of a result of
  * `validateXmlInvoice()` for the XML it checked, so that the report can be
  * stored or sent and matched to its invoice: the status, profile and
  * syntax, the number of errors and warnings, every finding, the name, size
@@ -46,10 +57,10 @@ function checkedRules(rules: XmlInvoiceRuleSet): XmlInvoiceRuleSet[] {
  */
 export async function createXmlInvoiceReport(
     validation: XmlInvoiceValidation,
-    xml: string | Uint8Array,
+    xml: XmlInvoiceSource,
     options: XmlInvoiceReportOptions = {},
 ): Promise<XmlInvoiceReport> {
-    const bytes = typeof xml === 'string' ? new TextEncoder().encode(xml) : xml
+    const bytes = xmlInvoiceBytes(xml)
     const sha256 = await sha256Hex(bytes)
     const report =
         validation.status === 'valid' || validation.status === 'invalid'
@@ -81,7 +92,7 @@ export async function createXmlInvoiceReport(
         specificationId: described?.specificationId ?? null,
         rules: {
             checked: report ? checkedRules(report.rules) : [],
-            reference: ruleReferences[report?.rules ?? 'EN 16931'],
+            reference: ruleReference(report?.rules),
         },
         errors,
         warnings: findings.length - errors,
