@@ -262,7 +262,7 @@ describe('form fields', () => {
             const [own] = renderToIrSync(
                 onPage([<ButtonField {...props}>{children}</ButtonField>]),
             ).pages[0]!.children!
-            expect(own).toEqual(shown!)
+            expect(own).toEqual(shown)
         }
         const inReactToo = await Promise.all(
             empty.map((children) =>
