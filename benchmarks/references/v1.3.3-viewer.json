@@ -1,0 +1,420 @@
+{
+    "version": "1.3.3",
+    "baselineCommit": "63a944a378c7b1faecd146065ba58e14b21d5b91",
+    "run": "51622609797",
+    "browser": "159.0.8154.6",
+    "versions": {
+        "react-pdf": "11.1.0",
+        "pdfjs-dist": "6.5.438"
+    },
+    "firstPages": [
+        {
+            "link": "local",
+            "id": "s2",
+            "viewer": "rentner",
+            "median": 154.05,
+            "p90": 176.9
+        },
+        {
+            "link": "local",
+            "id": "s2",
+            "viewer": "iframe",
+            "median": 253.64999999999998,
+            "p90": 266.6
+        },
+        {
+            "link": "local",
+            "id": "s2",
+            "viewer": "react-pdf",
+            "median": 225.05,
+            "p90": 230.4
+        },
+        {
+            "link": "local",
+            "id": "s2",
+            "viewer": "pdfjs",
+            "median": 182.6,
+            "p90": 189.5
+        },
+        {
+            "link": "local",
+            "id": "s3",
+            "viewer": "rentner",
+            "median": 182.95,
+            "p90": 190.9
+        },
+        {
+            "link": "local",
+            "id": "s3",
+            "viewer": "iframe",
+            "median": 347.8,
+            "p90": 370.5
+        },
+        {
+            "link": "local",
+            "id": "s3",
+            "viewer": "react-pdf",
+            "median": 216.55,
+            "p90": 235.7
+        },
+        {
+            "link": "local",
+            "id": "s3",
+            "viewer": "pdfjs",
+            "median": 183.4,
+            "p90": 195.2
+        },
+        {
+            "link": "local",
+            "id": "s12",
+            "viewer": "rentner",
+            "median": 194.45,
+            "p90": 210.5
+        },
+        {
+            "link": "local",
+            "id": "s12",
+            "viewer": "iframe",
+            "median": 370.0,
+            "p90": 383.3
+        },
+        {
+            "link": "local",
+            "id": "s12",
+            "viewer": "react-pdf",
+            "median": 240.6,
+            "p90": 253.7
+        },
+        {
+            "link": "local",
+            "id": "s12",
+            "viewer": "pdfjs",
+            "median": 203.55,
+            "p90": 211.3
+        },
+        {
+            "link": "local",
+            "id": "s3-pdfmake",
+            "viewer": "rentner",
+            "median": 200.0,
+            "p90": 209.5
+        },
+        {
+            "link": "local",
+            "id": "s3-pdfmake",
+            "viewer": "iframe",
+            "median": 363.65,
+            "p90": 373.2
+        },
+        {
+            "link": "local",
+            "id": "s3-pdfmake",
+            "viewer": "react-pdf",
+            "median": 243.25,
+            "p90": 254.8
+        },
+        {
+            "link": "local",
+            "id": "s3-pdfmake",
+            "viewer": "pdfjs",
+            "median": 206.95,
+            "p90": 225.7
+        },
+        {
+            "link": "network",
+            "id": "s2",
+            "viewer": "rentner",
+            "median": 620.75,
+            "p90": 625.2
+        },
+        {
+            "link": "network",
+            "id": "s2",
+            "viewer": "iframe",
+            "median": 287.45000000000005,
+            "p90": 301.6
+        },
+        {
+            "link": "network",
+            "id": "s2",
+            "viewer": "react-pdf",
+            "median": 787.1500000000001,
+            "p90": 792.9
+        },
+        {
+            "link": "network",
+            "id": "s2",
+            "viewer": "pdfjs",
+            "median": 670.75,
+            "p90": 673.9
+        },
+        {
+            "link": "network",
+            "id": "s3",
+            "viewer": "rentner",
+            "median": 750.1500000000001,
+            "p90": 760.9
+        },
+        {
+            "link": "network",
+            "id": "s3",
+            "viewer": "iframe",
+            "median": 455.8,
+            "p90": 471
+        },
+        {
+            "link": "network",
+            "id": "s3",
+            "viewer": "react-pdf",
+            "median": 974.2,
+            "p90": 980.3
+        },
+        {
+            "link": "network",
+            "id": "s3",
+            "viewer": "pdfjs",
+            "median": 858.3,
+            "p90": 865.9
+        },
+        {
+            "link": "network",
+            "id": "s12",
+            "viewer": "rentner",
+            "median": 809.6,
+            "p90": 820.6
+        },
+        {
+            "link": "network",
+            "id": "s12",
+            "viewer": "iframe",
+            "median": 1552.0,
+            "p90": 1570.1
+        },
+        {
+            "link": "network",
+            "id": "s12",
+            "viewer": "react-pdf",
+            "median": 1117.0,
+            "p90": 1120.4
+        },
+        {
+            "link": "network",
+            "id": "s12",
+            "viewer": "pdfjs",
+            "median": 1001.6500000000001,
+            "p90": 1006.3
+        },
+        {
+            "link": "network",
+            "id": "s3-pdfmake",
+            "viewer": "rentner",
+            "median": 1180.45,
+            "p90": 1188.1
+        },
+        {
+            "link": "network",
+            "id": "s3-pdfmake",
+            "viewer": "iframe",
+            "median": 779.95,
+            "p90": 802.4
+        },
+        {
+            "link": "network",
+            "id": "s3-pdfmake",
+            "viewer": "react-pdf",
+            "median": 1424.1999999999998,
+            "p90": 1433.7
+        },
+        {
+            "link": "network",
+            "id": "s3-pdfmake",
+            "viewer": "pdfjs",
+            "median": 1318.05,
+            "p90": 1322.6
+        },
+        {
+            "link": "preload",
+            "id": "s2",
+            "viewer": "rentner",
+            "median": 550.2,
+            "p90": 558.7
+        },
+        {
+            "link": "preload",
+            "id": "s2",
+            "viewer": "react-pdf",
+            "median": 704.6500000000001,
+            "p90": 709.9
+        },
+        {
+            "link": "preload",
+            "id": "s2",
+            "viewer": "pdfjs",
+            "median": 604.1500000000001,
+            "p90": 610.8
+        },
+        {
+            "link": "preload",
+            "id": "s12",
+            "viewer": "rentner",
+            "median": 744.5999999999999,
+            "p90": 758.1
+        },
+        {
+            "link": "preload",
+            "id": "s12",
+            "viewer": "react-pdf",
+            "median": 1034.8,
+            "p90": 1051.1
+        },
+        {
+            "link": "preload",
+            "id": "s12",
+            "viewer": "pdfjs",
+            "median": 936.3499999999999,
+            "p90": 942.7
+        },
+        {
+            "link": "cached",
+            "id": "s2",
+            "viewer": "rentner",
+            "median": 188.64999999999998,
+            "p90": 195.3
+        },
+        {
+            "link": "cached",
+            "id": "s2",
+            "viewer": "iframe",
+            "median": 288.65,
+            "p90": 307.4
+        },
+        {
+            "link": "cached",
+            "id": "s2",
+            "viewer": "react-pdf",
+            "median": 260.65,
+            "p90": 274.2
+        },
+        {
+            "link": "cached",
+            "id": "s2",
+            "viewer": "pdfjs",
+            "median": 221.60000000000002,
+            "p90": 224.7
+        },
+        {
+            "link": "cached",
+            "id": "s12",
+            "viewer": "rentner",
+            "median": 449.15,
+            "p90": 473.6
+        },
+        {
+            "link": "cached",
+            "id": "s12",
+            "viewer": "iframe",
+            "median": 1545.3,
+            "p90": 1554.3
+        },
+        {
+            "link": "cached",
+            "id": "s12",
+            "viewer": "react-pdf",
+            "median": 581.3499999999999,
+            "p90": 592.7
+        },
+        {
+            "link": "cached",
+            "id": "s12",
+            "viewer": "pdfjs",
+            "median": 542.45,
+            "p90": 558.2
+        }
+    ],
+    "drawing": [
+        {
+            "scale": 1,
+            "id": "s3",
+            "viewer": "rentner",
+            "median": 4.85,
+            "p90": 4.96
+        },
+        {
+            "scale": 1,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "median": 6.66,
+            "p90": 6.72
+        },
+        {
+            "scale": 2,
+            "id": "s3",
+            "viewer": "rentner",
+            "median": 10.77,
+            "p90": 11.04
+        },
+        {
+            "scale": 2,
+            "id": "s3",
+            "viewer": "pdfjs",
+            "median": 9.655000000000001,
+            "p90": 9.89
+        },
+        {
+            "scale": 1,
+            "id": "s12",
+            "viewer": "rentner",
+            "median": 4.52,
+            "p90": 4.7
+        },
+        {
+            "scale": 1,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "median": 6.665,
+            "p90": 6.84
+        },
+        {
+            "scale": 2,
+            "id": "s12",
+            "viewer": "rentner",
+            "median": 10.504999999999999,
+            "p90": 10.64
+        },
+        {
+            "scale": 2,
+            "id": "s12",
+            "viewer": "pdfjs",
+            "median": 9.105,
+            "p90": 9.54
+        },
+        {
+            "scale": 1,
+            "id": "s3-pdfmake",
+            "viewer": "rentner",
+            "median": 7.42,
+            "p90": 7.52
+        },
+        {
+            "scale": 1,
+            "id": "s3-pdfmake",
+            "viewer": "pdfjs",
+            "median": 11.17,
+            "p90": 11.98
+        },
+        {
+            "scale": 2,
+            "id": "s3-pdfmake",
+            "viewer": "rentner",
+            "median": 13.754999999999999,
+            "p90": 14.03
+        },
+        {
+            "scale": 2,
+            "id": "s3-pdfmake",
+            "viewer": "pdfjs",
+            "median": 14.235,
+            "p90": 14.65
+        }
+    ]
+}
