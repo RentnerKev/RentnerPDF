@@ -15,6 +15,7 @@ use super::between::BetweenStyle;
 use super::candidate::{Base, CandidateError, parse_candidate};
 use super::computed::{Cascade, ComputedStyle, Origin};
 use super::decl::{Corner, Decl, Side, parse_font_variation_settings};
+use super::list::MarkerStyle;
 use super::suggest::suggest;
 use super::theme::Theme;
 use super::utilities::{Registry, UtilityError, unsupported};
@@ -174,6 +175,16 @@ fn parse_class(token: &str, registry: &Registry, theme: &Theme) -> ParsedClass {
         }
     };
     match resolved {
+        Ok(decls)
+            if conditions.contains(Conditions::MARKER) && !decls.iter().any(MarkerStyle::takes) =>
+        {
+            ParsedClass::dropped(
+                token,
+                WarningCode::NoEffect,
+                "has no effect: a list marker takes only a color, fonts and a line height",
+                None,
+            )
+        }
         Ok(decls) => ParsedClass {
             conditions,
             important: candidate.important,
@@ -386,7 +397,25 @@ impl ClassList {
         context: &NodeContext,
         inline: &[Decl],
     ) -> ComputedStyle {
-        let active = context.conditions();
+        let mut style = self.cascade(between, context.conditions(), context, inline);
+        if self.relevant.contains(Conditions::MARKER) {
+            let conditions = context.conditions().union(Conditions::MARKER);
+            let marker = self.cascade(None, conditions, context, &[]);
+            style.sets_inherited = true;
+            style.list.get_or_insert_default().marker = Some(MarkerStyle::of(marker));
+        }
+        style
+    }
+
+    /// The cascade for a node, or with [`Conditions::MARKER`] in `active`
+    /// for the markers of its list items.
+    fn cascade(
+        &self,
+        between: Option<&BetweenStyle>,
+        active: Conditions,
+        context: &NodeContext,
+        inline: &[Decl],
+    ) -> ComputedStyle {
         let direction = context.direction;
         let mut cascade = Cascade::default();
         let from_parent = |important| {
@@ -418,9 +447,12 @@ impl ClassList {
         rules: &'a [Rule],
         active: Conditions,
     ) -> impl Iterator<Item = &'a Decl> {
+        let of_marker = |conditions: Conditions| conditions.contains(Conditions::MARKER);
         rules
             .iter()
-            .filter(move |rule| active.contains(rule.conditions))
+            .filter(move |rule| {
+                active.contains(rule.conditions) && of_marker(active) == of_marker(rule.conditions)
+            })
             .flat_map(|rule| {
                 self.declarations
                     .get(rule.decls.clone())

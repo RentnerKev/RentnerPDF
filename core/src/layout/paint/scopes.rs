@@ -12,7 +12,7 @@ use crate::style::Overflow;
 
 /// An open transform, opacity group or overflow clip.
 pub(super) struct Scope {
-    id: BoxId,
+    pub(super) id: BoxId,
     pub(super) kind: ScopeKind,
     /// How many outlines were pending before it: those after are inside.
     outlines: usize,
@@ -174,6 +174,9 @@ impl Painter<'_, '_> {
             Some(ScopeKind::Opacity) => self.end_group(DisplayItem::PopOpacity),
             Some(ScopeKind::Hidden | ScopeKind::Clip(_)) => self.items.push(DisplayItem::PopClip),
             None => {}
+        }
+        if !self.pending_marks.is_empty() {
+            self.draw_pending_marks();
         }
     }
 

@@ -15,12 +15,13 @@ use crate::style::decl::{
     TextDecorationLine, TextDecorationStyle, TextOverflow, TextTransform,
     TextWrapStyle as SpecifiedTextWrapStyle,
 };
+use crate::style::list::{InheritedList, MarkerStyle};
 use crate::style::text_decoration::{DecorationFont, TextDecoration, TextDecorations};
 use crate::style::units::Length;
 use crate::text::{
-    FontStyle, FontVariation, Hyphens, MAX_FONT_SIZE, NumericVariants, ParagraphStyle, TextAlign,
-    TextDirection, TextIndent, TextWrapMode, TextWrapStyle, Truncation, WhiteSpaceCollapse,
-    first_strong_direction,
+    FontStyle, FontVariation, Hyphens, MAX_FONT_SIZE, NumericSpacing, NumericVariants,
+    ParagraphStyle, TextAlign, TextDirection, TextIndent, TextWrapMode, TextWrapStyle, Truncation,
+    WhiteSpaceCollapse, first_strong_direction,
 };
 
 /// Tailwind's preflight sets `line-height: 1.5` on the root element.
@@ -84,6 +85,8 @@ pub(super) struct Inherited {
     /// How the text in this box is cut. Not inherited: only text directly
     /// in the box takes it ([`Inherited::text_child`]).
     pub(super) truncation: Truncation,
+    /// The markers of list items; `None` for items without one.
+    pub(super) list: Option<Arc<InheritedList>>,
     /// Whether the node has columns or is in one.
     pub(super) columns: ColumnRole,
     /// `lang` of the nearest node that sets one, or the document's; only
@@ -179,6 +182,25 @@ fn own_truncation(style: &ComputedStyle) -> Option<Truncation> {
             && matches!(style.overflow, Some(Overflow::Hidden | Overflow::Clip)),
         max_lines: style.line_clamp.flatten(),
     })
+}
+
+/// The font size and line height that a style resolves to; `Err` with those
+/// that text cannot render.
+pub(super) struct TextSizes {
+    pub(super) font_size: Result<f32, f32>,
+    pub(super) line_height: Result<InheritedLineHeight, f32>,
+}
+
+impl TextSizes {
+    /// Those of a child of `parent` with `style`.
+    pub(super) fn of(style: &ComputedStyle, parent: &Inherited) -> Self {
+        let font_size = parent.child_font_size(style);
+        let used = font_size.unwrap_or(parent.font_size);
+        Self {
+            font_size,
+            line_height: parent.child_line_height(style, used),
+        }
+    }
 }
 
 impl Inherited {
@@ -400,9 +422,56 @@ impl Inherited {
             underline_offset,
             visible: style.visible.unwrap_or(self.visible),
             truncation,
+            list: match &style.list {
+                Some(own) => Some(Arc::new(InheritedList::child(self.list.as_deref(), own))),
+                None => self.list.clone(),
+            },
             columns,
             lang: new_lang.map_or_else(|| self.lang.clone(), |lang| Some(Arc::from(lang))),
         })
+    }
+
+    /// The values for the items of a list with the style `style`, whose
+    /// inherited values these are: the markers of a list around it end here.
+    pub(super) fn into_list(mut self, style: &ComputedStyle) -> Self {
+        if let Some(outer) = &self.list {
+            let own = style.list.as_deref();
+            let list = InheritedList {
+                kind: own.and_then(|own| own.kind.clone()).unwrap_or_default(),
+                position: own.and_then(|own| own.position).unwrap_or_default(),
+                marker: outer.marker.clone(),
+            };
+            self.list = Some(Arc::new(list));
+        }
+        self
+    }
+
+    /// The values for the marker of an item with these ones. They are those
+    /// that browsers set on every marker, below what `marker:*` classes set.
+    pub(super) fn list_marker(&self) -> Self {
+        let marker = self.list.as_ref().and_then(|list| list.marker.as_ref());
+        let own = marker.map(MarkerStyle::text).unwrap_or_default();
+        let mut text = self.span(&own, None).into_owned();
+        text.cached_text_style = Cell::new(None);
+        if own.numeric.is_none() {
+            text.numeric = NumericVariants {
+                spacing: NumericSpacing::Tabular,
+                ..NumericVariants::default()
+            };
+        }
+        text.dir = NodeDirection {
+            direction: Some(self.layout_direction()),
+            auto: false,
+        };
+        text.text_align = None;
+        text.text_indent = TextIndent::default();
+        text.text_transform = TextTransform::None;
+        text.white_space_collapse = WhiteSpaceCollapse::Preserve;
+        text.text_wrap_mode = TextWrapMode::NoWrap;
+        text.text_wrap_style = SpecifiedTextWrapStyle::Auto;
+        text.hyphens = SpecifiedHyphens::None;
+        text.decorations = TextDecorations::default();
+        text
     }
 
     /// The font size of a child with the computed style `style`; `Err` with

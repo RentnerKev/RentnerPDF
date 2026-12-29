@@ -522,7 +522,11 @@ function viewElement(
     props: ViewProps<ReactNode>,
     registry: RenderRegistry,
 ): ReactElement {
-    if (props.bookmark === undefined && props.marker === undefined) {
+    if (
+        props.bookmark === undefined &&
+        props.marker === undefined &&
+        props.start === undefined
+    ) {
         return rawElement1(
             registry,
             'rpdf-view',

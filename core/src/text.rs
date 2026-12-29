@@ -444,6 +444,7 @@ impl<'a> Typesetter<'a> {
             strut_descent: face.descent,
             single_line_hint: 0,
             ellipsis: None,
+            starts_with_marker: false,
         })
     }
 }

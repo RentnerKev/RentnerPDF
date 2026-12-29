@@ -1,0 +1,523 @@
+lists: 2 pages, PDF 1.7
+info
+  /Title "Lists"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Metadata stream
+    /Type /Metadata
+    /Subtype /XML
+    xmp
+      <?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+      <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="RentnerPDF">
+        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+          <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:xmpTPg="http://ns.adobe.com/xap/1.0/t/pg/">
+            <dc:title>
+              <rdf:Alt>
+                <rdf:li xml:lang="x-default">Lists</rdf:li>
+              </rdf:Alt>
+            </dc:title>
+            <pdf:Producer>RentnerPDF (version)</pdf:Producer>
+            <dc:language>
+              <rdf:Bag>
+                <rdf:li>en</rdf:li>
+              </rdf:Bag>
+            </dc:language>
+            <pdfuaid:part>1</pdfuaid:part>
+            <xmpTPg:NPages>2</xmpTPg:NPages>
+            <dc:format>application/pdf</dc:format>
+            <xmpMM:InstanceID>(file ID)</xmpMM:InstanceID>
+            <xmpMM:DocumentID>(file ID)</xmpMM:DocumentID>
+            <xmpMM:RenditionClass>proof</xmpMM:RenditionClass>
+            <pdf:PDFVersion>1.7</pdf:PDFVersion>
+          </rdf:Description>
+        </rdf:RDF>
+      </x:xmpmeta>
+      <?xpacket end="r"?>
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Count -2
+        /Dest [page 1 /XYZ 34.016 522.091 0]
+        /First
+          -
+            /Dest [page 1 /XYZ 34.016 218.107 0]
+            /Title "Nested"
+          -
+            /Dest [page 2 /XYZ 34.016 487.091 0]
+            /Title "Steps"
+        /Title "Lists"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Lists"
+          -
+            /Type /StructElem
+            /S /P
+            /K [1]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /L
+            /A
+              -
+                /ListNumbering /Disc
+                /O /List
+            /K
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /ActualText "•"
+                    /K [2]
+                    /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [3]
+                    /Pg page 1
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /ActualText "•"
+                    /K [4]
+                    /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [5]
+                    /Pg page 1
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /ActualText "•"
+                    /K [6]
+                    /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [7]
+                    /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [8]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /L
+            /A
+              -
+                /ListNumbering /Circle
+                /O /List
+            /K
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /ActualText "◦"
+                    /K [9]
+                    /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [10]
+                    /Pg page 1
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /ActualText "◦"
+                    /K [11]
+                    /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [12]
+                    /Pg page 1
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /ActualText "◦"
+                    /K [13]
+                    /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [14]
+                    /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [15]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /L
+            /A
+              -
+                /ListNumbering /Square
+                /O /List
+            /K
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /ActualText "▪"
+                    /K [16]
+                    /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [17]
+                    /Pg page 1
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /ActualText "▪"
+                    /K [18]
+                    /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [19]
+                    /Pg page 1
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /ActualText "▪"
+                    /K [20]
+                    /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [21]
+                    /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [22]
+            /Pg page 1
+          … 22 more items, FNV-1a 30a6f530842dc9b5
+          -
+            /Type /StructElem
+            /S /L
+            /A
+              -
+                /ListNumbering /Decimal
+                /O /List
+            /K
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /K [19]
+                    /Pg page 2
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [20]
+                    /Pg page 2
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /K [21]
+                    /Pg page 2
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [22]
+                    /Pg page 2
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /K [23]
+                    /Pg page 2
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [24]
+                    /Pg page 2
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /K [25]
+                    /Pg page 2
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [26]
+                    /Pg page 2
+          -
+            /Type /StructElem
+            /S /L
+            /A
+              -
+                /ListNumbering /None
+                /O /List
+            /K
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /K [27]
+                    /Pg page 2
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /P
+                        /K [28]
+                        /Pg page 2
+        /Lang "en"
+    /ParentTree 3 entries
+    /ParentTreeNextKey 3
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+  /ViewerPreferences
+    /DisplayDocTitle true
+page 1
+  /Type /Page
+  /Annots [@1]
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99c807b6f645b0
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [23 -240 723 761]
+              /FontFile2 stream
+                data 2640 bytes, FNV-1a eeca704e9218fba4
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [42 items, FNV-1a 716770bdc88510b2]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @3
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 8 bytes, FNV-1a 8cf51a8bfca3883d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-2 -240 854 765]
+              /FontFile2 stream
+                data 6580 bytes, FNV-1a 0eeaafc4d6bd6972
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [177 items, FNV-1a e07ed132f07fd3b5]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 1
+  /Tabs /S
+  text
+    "ManualLists of the device"
+    "Lists"
+    "list-disc"
+    "First item"
+    "Second item"
+    "Third item"
+    "list-[circle]"
+    "First item"
+    "Second item"
+    "Third item"
+    "list-[square]"
+    "First item"
+    "Second item"
+    "Third item"
+    "list-decimal"
+    "1. First item"
+    "2. Second item"
+    "3. Third item"
+    "list-[lower-alpha]"
+    "z. First item"
+    "aa. Second item"
+    "ab. Third item"
+    "list-[upper-roman]"
+    "VII. First item"
+    "VIII. Second item"
+    "IX. Third item"
+    "marker:*"
+    "1. First item"
+    "2. Second item"
+    "3. Third item"
+    "list-['»_']"
+    "» First item"
+    "» Second item"
+    "» Third item"
+    "A larger marker"
+    "1. First item"
+    "2. Second item"
+    "3. Third item"
+    "list-inside"
+    "98. Short"
+    "99. Longer, so that it"
+    "needs two lines"
+    "list-inside list-disc"
+    "Short"
+    "Longer, so that it"
+    "needs two lines"
+    "Right to left"
+    "1. First"
+    "2. Second"
+    "3. Third"
+    "Nested"
+    "1. Documents"
+    "Passport, details"
+    "In the first line of its parent"
+    "Below it"
+    "2. A box with a smaller text"
+    "and a second one."
+    "3. The first line of text is below the bar."
+    "4. "
+    "5. "
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @2
+      - @3
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 2
+  /Tabs /S
+  text
+    "ManualLists of the device"
+    "Counted, but without a marker"
+    "7. The marker stays on the left"
+    "Steps"
+    "1. Remove the cover and check the seal."
+    "2. Fill the tank up to the mark. The mark is on the left, below the valve, and the"
+    "water must not be warmer than 40 °C."
+    "3. Close the cover until it clicks."
+    "4. Switch the device on and wait for the green light."
+    "PartSteps"
+    "ValveOpenClean"
+    "01. Remove the cover and check the"
+    "seal."
+    "02. Fill the tank up to the mark. The"
+    "mark is on the left, below the valve,"
+    "and the water must not be warmer"
+    "than 40 °C."
+    "03. Close the cover until it clicks."
+    "04. Switch the device on and wait for the"
+    "green light."
+    "§1A marker of one's own, as before"

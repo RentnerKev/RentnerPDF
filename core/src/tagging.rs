@@ -91,8 +91,8 @@ impl Kind {
                  presentation, artifact"
             }
             Self::Text => {
-                "p, h1–h6, caption, blockquote, code, label, span, em, strong, note, reference, \
-                 formula, presentation, artifact"
+                "p, h1–h6, caption, blockquote, code, listitem, label, span, em, strong, note, \
+                 reference, formula, presentation, artifact"
             }
             Self::Image => "figure, artifact",
             Self::Table => "table, presentation, artifact",
@@ -135,7 +135,7 @@ fn parse(kind: Kind, role: &str) -> Option<Role> {
         (Kind::View, "div") => Role::Division,
         (Kind::View | Kind::Image, "figure") => Role::Figure,
         (Kind::View, "list") => Role::List,
-        (Kind::View, "listitem") => Role::ListItem,
+        (Kind::View | Kind::Text, "listitem") => Role::ListItem,
         (Kind::View | Kind::Text, "span") => Role::Standard(StandardRole::Span),
         (Kind::View | Kind::Text, "em") => Role::Standard(StandardRole::Em),
         (Kind::View | Kind::Text, "strong") => Role::Standard(StandardRole::Strong),

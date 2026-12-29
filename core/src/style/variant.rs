@@ -5,7 +5,7 @@ use super::document::ComputedId;
 
 /// Bit set of node conditions a class depends on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub(crate) struct Conditions(u8);
+pub(crate) struct Conditions(u16);
 
 impl Conditions {
     pub(crate) const NONE: Self = Self(0);
@@ -18,6 +18,9 @@ impl Conditions {
     pub(crate) const RTL: Self = Self(1 << 6);
     /// `print:` always matches but still sorts after base utilities, like in CSS.
     pub(crate) const PRINT: Self = Self(1 << 7);
+    /// `marker:` holds for no node: its rules are those of the markers of
+    /// list items, which have a cascade of their own.
+    pub(crate) const MARKER: Self = Self(1 << 8);
 
     pub(crate) const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
@@ -30,7 +33,7 @@ impl Conditions {
     /// Tailwind sorts variant rules by a bit mask of variant registration
     /// order; these bits follow that order (first, last, only, odd, even,
     /// ltr, rtl, print), so the numeric value is the cascade order.
-    pub(crate) const fn sort_key(self) -> u8 {
+    pub(crate) const fn sort_key(self) -> u16 {
         self.0
     }
 }
@@ -137,7 +140,6 @@ pub(crate) const INTERACTIVE: &[&str] = &[
     "details-content",
     "placeholder",
     "file",
-    "marker",
     "selection",
     "backdrop",
     "before",
@@ -205,6 +207,7 @@ pub(crate) fn classify(variant: &str) -> VariantKind {
         "ltr" => Some(Conditions::LTR),
         "rtl" => Some(Conditions::RTL),
         "print" => Some(Conditions::PRINT),
+        "marker" => Some(Conditions::MARKER),
         _ => None,
     };
     if let Some(conditions) = active {

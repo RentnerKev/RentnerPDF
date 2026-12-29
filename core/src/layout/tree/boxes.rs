@@ -57,6 +57,9 @@ impl Builder<'_> {
                         self.tree.node_mut(id).extras_mut().field = field;
                     }
                     self.markers(id, &view.markers, None);
+                    if let Some(marker) = style.marker {
+                        self.list_mark(id, marker, lang)?;
+                    }
                     self.children(id, &view.children, styles, lang)?;
                     id
                 }
@@ -161,6 +164,9 @@ impl Builder<'_> {
                         self.tree.reference_fields.push(id);
                     }
                     self.markers(id, &text.markers, Some(&text.text));
+                    if let Some(marker) = style.marker {
+                        self.list_mark(outer, marker, lang)?;
+                    }
                     outer
                 }
                 Node::Image(image) => {

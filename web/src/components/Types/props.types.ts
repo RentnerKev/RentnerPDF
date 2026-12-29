@@ -191,7 +191,9 @@ type TextStructureRole =
 
 /**
  * Structure roles of a `Text` in tagged PDF include paragraphs, headings,
- * list labels, inline emphasis, notes, references and formulas.
+ * list items and labels, inline emphasis, notes, references and formulas.
+ * A `listitem` directly in a `list` shows the marker that `list-disc` or
+ * another class sets.
  */
 export type TextRole =
     | 'p'
@@ -200,6 +202,7 @@ export type TextRole =
     | 'caption'
     | 'blockquote'
     | 'code'
+    | 'listitem'
     | 'label'
     | 'presentation'
     | 'none'
@@ -210,6 +213,7 @@ export type TextRole =
  * `div`, `blockquote`), a `figure` described by `alt`, a `list` of
  * `listitem`s, a `caption`, or a text role for a view whose texts form one
  * paragraph or heading. Without a role a view has no element of its own.
+ * A `list` numbers its items for classes such as `list-decimal`.
  */
 export type ViewRole =
     | 'section'
@@ -327,6 +331,11 @@ export interface TextMarkerAssignment {
 export interface ViewAttributes extends BoxAttributes, NavigationAttributes {
     /** Structure role for tagged PDF, for example `section` or `figure`. */
     readonly role?: ViewRole
+    /**
+     * The number of the first item of a `list`, as in `<ol start="5">`:
+     * a whole number, by default 1.
+     */
+    readonly start?: number
     /** Describes a `figure` or `formula`. An empty string marks a figure as decorative. */
     readonly alt?: string
     /** Language of this subtree as a BCP 47 tag. */
@@ -503,7 +512,7 @@ export interface QrCodeProps extends Omit<SvgAttributes, 'src' | 'alt'> {
 }
 
 /** What the box of every form field takes. Its `label` describes it. */
-export type FieldAttributes = Omit<ViewAttributes, 'role' | 'alt'>
+export type FieldAttributes = Omit<ViewAttributes, 'role' | 'alt' | 'start'>
 
 type FieldOf<Type extends Field['type']> = Omit<
     Extract<Field, { type: Type }>,
@@ -562,7 +571,7 @@ export type RunningTotalsInput = string | LabeledRunningTotals | RunningTotals
  */
 export interface TableBaseAttributes extends Omit<
     ViewAttributes,
-    'role' | 'alt'
+    'role' | 'alt' | 'start'
 > {
     /** Structure role for tagged PDF: `table` (default) or `presentation` for layout. */
     readonly role?: TableRole

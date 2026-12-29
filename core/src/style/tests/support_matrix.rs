@@ -133,6 +133,9 @@ fn describe(emit: Emit) -> &'static str {
         Emit::Widows | Emit::Orphans => "positive integer (RentnerPDF print utility)",
         Emit::LineClamp => "positive integer, `none`",
         Emit::Columns => "number, `auto`, `--container-*` widths, arbitrary (`[60mm]`, `[2_60mm]`)",
+        Emit::List => {
+            "arbitrary markers (`[square]`, `[lower-alpha]`, `[upper-roman]`, `['→_']`, …), `--list-style-type-*` keys"
+        }
     }
 }
 
@@ -231,14 +234,14 @@ fn variants_section(out: &mut String) {
     out.push_str("## Variants\n\n");
     out.push_str("| Variants | On paper |\n| --- | --- |\n");
     let active: Vec<&str> = [
-        "first", "last", "only", "odd", "even", "ltr", "rtl", "print",
+        "first", "last", "only", "odd", "even", "ltr", "rtl", "print", "marker",
     ]
     .into_iter()
     .filter(|name| matches!(variant::classify(name), variant::VariantKind::Active(_)))
     .collect();
     let _ = writeln!(
         out,
-        "| {} | Active: sibling position (`first`, `last`, `only`, `odd`, `even`), direction (`ltr`, `rtl`); `print` always matches. Stackable; variant rules follow base rules in Tailwind's order |",
+        "| {} | Active: sibling position (`first`, `last`, `only`, `odd`, `even`), direction (`ltr`, `rtl`); `print` always matches; `marker` styles the markers of list items. Stackable; variant rules follow base rules in Tailwind's order |",
         code_list(active, |name| format!("{name}:"))
     );
     let _ = writeln!(
@@ -321,7 +324,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 26] = [
+const NOTES: [(&[&str], &str); 27] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
         "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content makes the box taller, unless it has `min-h-0` or `overflow-hidden`; in a `flex-col` box, `max-w-*` limits that height too. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A grid item fills its column and is as tall as its ratio; with `mx-auto` or `w-fit` it is as tall as the row and as wide as its ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
@@ -458,6 +461,17 @@ const NOTES: [(&[&str], &str); 26] = [
     (
         &["columns-3", "columns-xs", "columns-auto"],
         "The content of a box, a text, a table cell or a page fills the columns of a page from the first to the last and goes on in the first column of the next page; at its end, the columns are balanced. `gap-*` and `gap-x-*` set the space between them, by default 1em. Flex and grid containers have no columns, as in CSS. Columns inside of columns give an `UNSUPPORTED_CLASS` warning.",
+    ),
+    (
+        &[
+            "list-disc",
+            "list-decimal",
+            "list-none",
+            "list-inside",
+            "list-outside",
+            "marker:text-red-500",
+        ],
+        "Set the markers of the items (`role=\"listitem\"`) of a `View` with `role=\"list\"`, which numbers them from `start`. `list-outside`, the default, needs space for them, such as `pl-6` on the list. A list inside of a list has no markers without a class of its own, as with Tailwind's preflight, and items with `flex` or `grid` have none, as in CSS. `marker:*` takes a color, fonts and a line height, on an item or around it. Without an item that takes the marker, there is a `NO_EFFECT` warning.",
     ),
     (
         &[

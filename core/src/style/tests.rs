@@ -21,6 +21,7 @@ mod fonts;
 mod gradients;
 mod indent;
 mod inline;
+mod lists;
 mod merge_fixture;
 mod outline;
 mod robustness;

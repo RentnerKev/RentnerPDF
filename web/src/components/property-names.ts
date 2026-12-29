@@ -1,6 +1,7 @@
 const BOX = 'className style dataset'
 const TARGET = `${BOX} id bookmark marker role`
-const VIEW = `${TARGET} alt lang dir`
+const TEXT = `${TARGET} alt lang dir`
+const VIEW = `${TEXT} start`
 const FIELD = `${BOX} id bookmark marker lang dir name label`
 const INPUT = `${FIELD} required readOnly`
 const INVOICE_TABLE = 'className cellClassName'
@@ -17,7 +18,7 @@ export const propertyNames = {
     Header: `${VIEW} on`,
     Footer: `${VIEW} on`,
     View: VIEW,
-    Text: VIEW,
+    Text: TEXT,
     Image: `${TARGET} alt src`,
     Svg: `${TARGET} alt src`,
     QrCode: `${TARGET} alt value errorCorrection quietZone`,

@@ -167,14 +167,11 @@ const seal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
 const content = [
     // stack → a view: a block box whose children stack
     view({}, [text('Muster GmbH'), text('Musterstraße 1')]),
-    // ul → a list of rows; the bullet is text you write
+    // ul → a list with list-disc; ol → list-decimal, start → start
     view(
-        { role: 'list', className: 'my-[6pt]' },
+        { role: 'list', className: 'my-[6pt] list-disc pl-[12pt]' },
         ['Consulting', 'Hosting'].map((item) =>
-            view({ role: 'listitem', className: 'flex gap-[4pt]' }, [
-                text({ role: 'label' }, '•'),
-                text(item),
-            ]),
+            text({ role: 'listitem' }, item),
         ),
     ),
     // image with fit: [120, 60] → both sizes and object-contain
@@ -209,7 +206,7 @@ const brochure = document({ title: 'Brochure', lang: 'en' }, [
 | Inline runs: `{ text: ['plain ', { text: 'bold', bold: true }] }`                                                           | Nest `<Text className="font-bold">bold</Text>` in a `Text` paragraph ([inline text](usage.md#inline-text))                         |
 | `stack`                                                                                                                     | `view()`: a block box whose children stack                                                                                         |
 | `columns` (`width: '*'`, `'auto'`, `120`), `columnGap`                                                                      | `view({ className: 'flex gap-[10pt]' })` with `flex-1`, no width class, `w-[120pt]`; or `grid grid-cols-[1fr_120pt]`               |
-| `ul`, `ol`                                                                                                                  | `view({ role: 'list' })` of `view({ role: 'listitem' })` rows with a `text({ role: 'label' })` you write; no automatic markers     |
+| `ul`, `ol` with `start`, `type`, `markerColor`                                                                              | `view({ role: 'list', className: 'list-disc pl-6' }, [text({ role: 'listitem' }, '…')])`, `list-decimal` ([lists](usage.md#lists)) |
 | `image` (`width`, `height`, `fit`, `cover`)                                                                                 | `image({ src })` with the `data:` URL or bytes, `w-*`, `h-*`, `object-contain`, `object-cover`; the same source is embedded once   |
 | `svg`                                                                                                                       | `svg({ src: markup })`                                                                                                             |
 | `canvas` (rectangles, lines, ellipses)                                                                                      | Boxes with `border-*` and `bg-*`, or the shapes as `svg()` markup                                                                  |

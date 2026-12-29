@@ -18,7 +18,7 @@ use super::model::{
     Cluster, Line, LineFragment, LineLayout, Run, ShapedParagraph, ShapedText, SmallOne,
 };
 use super::optimal;
-use super::style::{ParagraphStyle, TextAlign, TextWrapStyle};
+use super::style::{ParagraphStyle, TextAlign, TextWrapMode, TextWrapStyle};
 use super::truncate::Ellipsis;
 use crate::ir::OverflowWrap;
 pub(super) use intrinsic::intrinsic_sizes;
@@ -54,9 +54,16 @@ pub(crate) fn lay_out(
     let base = overflow.as_deref().unwrap_or(&text.paragraph);
     let use_discretionary = overflow.is_none() && measured.as_ref().is_none_or(|(_, used)| *used);
     let mut setup = BreakSetup::new(text, base, style, max_width, use_discretionary);
-    let mut ranges =
-        measured.map_or_else(|| setup.break_lines(style, max_width), |(ranges, _)| ranges);
+    let mut ranges = if let Some((ranges, _)) = measured {
+        if ranges.first().is_some_and(is_marker_line) {
+            setup.outdent();
+        }
+        ranges
+    } else {
+        setup.break_lines(style, max_width)
+    };
     let BreakSetup {
+        indent: text_indent,
         line_height,
         strut,
         justify,
@@ -70,7 +77,7 @@ pub(crate) fn lay_out(
     let indent = style.text_indent.resolve(max_width);
     let actual_measure = shape_measure
         .discretionary
-        .map(|_| Measure::new(shaped).indented(indent));
+        .map(|_| Measure::new(shaped).indented(text_indent));
     let measure = actual_measure.as_ref().unwrap_or(shape_measure);
     let count = ranges.len();
     let cuts: Vec<_> = text.ellipsis.as_deref().map_or_else(Vec::new, |ellipsis| {
@@ -138,6 +145,10 @@ pub(crate) fn lay_out(
 struct BreakSetup<'a> {
     paragraph: &'a ShapedParagraph,
     measure: Measure<'a>,
+    /// The indent of the line with the first word.
+    indent: f32,
+    /// The first line can end after the marker it is indented for.
+    can_end_after_marker: bool,
     line_height: f32,
     strut: (f32, f32),
     justify: bool,
@@ -157,13 +168,16 @@ impl<'a> BreakSetup<'a> {
             .as_deref()
             .filter(|_| max_width.is_finite() && use_discretionary);
         let emergency_wrap = style.overflow_wrap != OverflowWrap::Normal && max_width.is_finite();
-        let measure = Measure::with_discretionary(paragraph, discretionary, emergency_wrap)
-            .indented(style.text_indent.resolve(max_width));
+        let indent = style.text_indent.resolve(max_width);
+        let measure =
+            Measure::with_discretionary(paragraph, discretionary, emergency_wrap).indented(indent);
         let (line_height, strut) = line_metrics(text, style);
         let justify = style.text_align == TextAlign::Justify && max_width.is_finite();
         Self {
             paragraph,
             measure,
+            indent,
+            can_end_after_marker: can_end_after_marker(text, style),
             line_height,
             strut,
             justify,
@@ -174,10 +188,25 @@ impl<'a> BreakSetup<'a> {
     /// The lines that stay: all of them without a limit.
     fn break_lines(&mut self, style: &ParagraphStyle, max_width: f32) -> Vec<LineBreak> {
         let mut ranges = self.break_all_lines(style, max_width);
+        if self.can_end_after_marker
+            && ranges.first().is_some_and(|line| {
+                line.is_emergency() || self.measure.broken_line_width(line) > max_width + TOLERANCE
+            })
+        {
+            // The first word has more space on the next line.
+            self.outdent();
+            ranges = self.break_all_lines(style, max_width);
+            ranges.insert(0, LineBreak::regular(0..0));
+        }
         if let Some(max_lines) = self.max_lines {
             ranges.truncate(max_lines);
         }
         ranges
+    }
+
+    fn outdent(&mut self) {
+        self.measure.outdent();
+        self.indent = 0.0;
     }
 
     fn break_all_lines(&mut self, style: &ParagraphStyle, max_width: f32) -> Vec<LineBreak> {
@@ -199,8 +228,8 @@ impl<'a> BreakSetup<'a> {
             if width > max_width + TOLERANCE {
                 // Discretionary hyphenation coalesces parts of a word. When
                 // those parts still overflow, retry with its real boundaries.
-                let fallback = Measure::with_discretionary(self.paragraph, None, true)
-                    .indented(style.text_indent.resolve(max_width));
+                let fallback =
+                    Measure::with_discretionary(self.paragraph, None, true).indented(self.indent);
                 let alternate = line_ranges(
                     self.paragraph,
                     style.text_wrap_style,
@@ -216,6 +245,17 @@ impl<'a> BreakSetup<'a> {
         }
         ranges
     }
+}
+
+/// Whether the first line of `text` can end after the list marker that it is
+/// indented for.
+fn can_end_after_marker(text: &ShapedText, style: &ParagraphStyle) -> bool {
+    text.starts_with_marker && text.ellipsis.is_none() && style.text_wrap_mode == TextWrapMode::Wrap
+}
+
+/// Whether `line`, the first one, has nothing but the marker.
+fn is_marker_line(line: &LineBreak) -> bool {
+    line.clusters().is_empty()
 }
 
 fn overflow_shape(text: &ShapedText, width: f32) -> Option<Box<ShapedParagraph>> {

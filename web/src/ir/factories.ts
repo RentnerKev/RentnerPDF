@@ -378,6 +378,7 @@ export function box(
     const result: { t: 'view' } & ViewNodeInput = { t: 'view' }
     copyAttrs(result, attributes)
     navigation(result, attributes)
+    if (attributes.start !== undefined) result.start = attributes.start
     if (FIELD in attributes) result.field = attributes[FIELD] as Field
     if (children.length > 0) result.children = [...children]
     return result

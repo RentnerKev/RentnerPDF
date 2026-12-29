@@ -11,6 +11,7 @@ use super::decl::{
     Size, TextAlign, TextDecorationLine, TextTransform, TextWrapStyle, VerticalAlign,
     parse_font_stretch, parse_font_variation_settings,
 };
+use super::list::{LIST_STYLE_TYPES, ListStylePosition, ListStyleType};
 use super::theme::{Theme, is_line_height_multiplier, parse_font_family, parse_line_height};
 use super::units::Length;
 use super::utilities::{parse_length, parse_track_list};
@@ -496,6 +497,25 @@ impl Builder<'_> {
                 ir::TextWrapStyle::Pretty => TextWrapStyle::Pretty,
             }))
         });
+        self.single_property(
+            "listStyleType",
+            style.list_style_type.as_deref(),
+            |parser, text| {
+                ListStyleType::parse(&parser.css(text)?)
+                    .map(Decl::ListStyleType)
+                    .ok_or_else(|| format!("`{text}` is not a marker; use {LIST_STYLE_TYPES}"))
+            },
+        );
+        self.single_property(
+            "listStylePosition",
+            style.list_style_position,
+            |_, position| {
+                Ok(Decl::ListStylePosition(match position {
+                    ir::ListStylePosition::Outside => ListStylePosition::Outside,
+                    ir::ListStylePosition::Inside => ListStylePosition::Inside,
+                }))
+            },
+        );
     }
 
     fn paging(&mut self, style: &ir::Style) {

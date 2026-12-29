@@ -906,3 +906,115 @@ fn invisible_cells_are_empty_and_invisible_rows_are_left_out() {
     );
     assert_eq!(table("invisible"), "Document{Lang=en}");
 }
+
+/// The `/ActualText` of every `Lbl` of `pdf`, in UTF-16.
+fn actual_texts(pdf: &[u8]) -> Vec<Option<String>> {
+    let text = String::from_utf8_lossy(pdf);
+    structure::dictionaries(&text, "Lbl")
+        .into_iter()
+        .map(|label| {
+            let (_, text) = label.split_once("/ActualText")?;
+            Some(
+                text.split(['/', '>'])
+                    .next()?
+                    .trim_start_matches('<')
+                    .to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn list_markers_are_the_labels_of_their_items() {
+    let items = r#"[{"t":"text","role":"listitem","text":"One"},
+        {"t":"view","role":"listitem","children":[{"t":"text","text":"Two"},{"t":"text","text":"More"}]},
+        {"t":"text","role":"listitem","className":"list-none","text":"Three"},
+        {"t":"text","role":"listitem","className":"invisible","text":"Four"}]"#;
+    for (class, start, numbering, drawn) in [
+        ("list-decimal", 1, "Decimal", None),
+        ("list-[decimal-leading-zero]", 8, "Decimal", None),
+        // The first label, `i`, could be a roman number too.
+        ("list-[lower-alpha]", 9, "LowerAlpha", None),
+        ("list-[upper-alpha]", 1, "UpperAlpha", None),
+        ("list-[lower-roman]", 1, "LowerRoman", None),
+        ("list-[upper-roman]", 5, "UpperRoman", None),
+        ("list-['–']", 1, "None", None),
+        // Drawn ones have no characters to read, so the label has them.
+        ("list-disc", 1, "Disc", Some("FEFF2022")),
+        ("list-[circle]", 1, "Circle", Some("FEFF25E6")),
+        ("list-[square]", 1, "Square", Some("FEFF25AA")),
+    ] {
+        for place in ["", "list-inside"] {
+            let pdf = render(&tagged(&[&page(&format!(
+                r#"{{"t":"view","role":"list","className":"pl-6 {class} {place}","start":{start},"children":{items}}}"#
+            ))]));
+            assert_eq!(
+                outline(&pdf),
+                format!(
+                    "Document{{Lang=en}}(L{{ListNumbering={numbering}}}(LI(Lbl(mc) LBody(mc)) \
+                     LI(Lbl(mc) LBody(P(mc) P(mc))) LI(LBody(mc))))"
+                ),
+                "{class}"
+            );
+            let texts = actual_texts(&pdf);
+            assert_eq!(texts.len(), 2);
+            assert!(
+                texts.iter().all(|text| text.as_deref() == drawn),
+                "{class}: {texts:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn nested_lists_links_and_figures_keep_their_markers() {
+    let list = |class: &str, items: &str| {
+        format!(r#"{{"t":"view","role":"list","className":"pl-6 {class}","children":[{items}]}}"#)
+    };
+    let inner = list(
+        "list-disc",
+        r#"{"t":"text","role":"listitem","text":"Inner"},{"t":"text","role":"listitem","className":"list-[square]","text":"Other"}"#,
+    );
+    let items = format!(
+        r#"{{"t":"view","role":"listitem","children":[{{"t":"text","text":"Outer"}},{inner}]}},
+        {{"t":"view","role":"listitem","children":[]}},
+        {{"t":"text","role":"listitem","text":[{{"t":"span","href":"https://example.com","text":"Link"}}]}},
+        {{"t":"view","role":"listitem","href":"https://example.com","children":[{{"t":"text","text":"Box"}}]}}"#
+    );
+    let pdf = render(&tagged(&[&page(&list("list-decimal", &items))]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(L{ListNumbering=Decimal}(\
+         LI(Lbl(mc) LBody(P(mc) L{ListNumbering=None}(LI(Lbl(mc) LBody(mc)) LI(Lbl(mc) LBody(mc))))) \
+         LI(Lbl(mc)) \
+         LI(Lbl(mc) LBody(Link{Alt=Link}(mc annot))) \
+         LI(Lbl(mc) LBody(Link{Alt=Box}(mc annot)))))"
+    );
+    // In a figure and in an artifact, there are no list items.
+    let items = r#"{"t":"text","role":"listitem","text":"One"}"#;
+    let pdf = render(&tagged(&[&page(&format!(
+        r#"{{"t":"view","role":"figure","alt":"A list","children":[{}]}},{{"t":"view","role":"artifact","children":[{}]}}"#,
+        list("list-decimal", items),
+        list("list-disc", items)
+    ))]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(Figure{Alt=A list}(mc mc))"
+    );
+}
+
+#[test]
+fn list_markers_pass_the_checks_of_pdf_ua() {
+    let json = r#"{"v":1,"meta":{"title":"Report","lang":"en"},"standards":["pdf-ua-1"],"pages":[{"children":[
+        {"t":"view","role":"list","className":"list-decimal pl-6 marker:text-red-500","children":[
+            {"t":"text","role":"listitem","text":"One"},
+            {"t":"view","role":"listitem","children":[
+                {"t":"text","text":"Two"},
+                {"t":"view","role":"list","className":"list-disc pl-6","children":[{"t":"text","role":"listitem","text":"Inner"}]}]}]}]}]}"#;
+    let pdf = strict_engine().render(json).expect("a PDF/UA-1 document");
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(L{ListNumbering=Decimal}(LI(Lbl(mc) LBody(mc)) LI(Lbl(mc) LBody(P(mc) \
+         L{ListNumbering=Disc}(LI(Lbl(mc) LBody(mc)))))))"
+    );
+}

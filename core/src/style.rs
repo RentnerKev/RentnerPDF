@@ -20,6 +20,7 @@ mod decl;
 mod document;
 mod gradient;
 mod inline;
+mod list;
 mod position;
 mod shadow;
 mod suggest;
@@ -35,7 +36,7 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::{BuildHasher, RandomState};
 use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
-pub(crate) use align::{Align, Distribute};
+pub(crate) use align::{Align, Alignment, Distribute};
 pub(crate) use color::{Color, ColorKeyword, Rgba, lerp, parse_hex, parse_keyword};
 pub(crate) use computed::{ComputedStyle, Edges};
 pub(crate) use decl::{
@@ -45,10 +46,12 @@ pub(crate) use decl::{
     VerticalAlign,
 };
 pub(crate) use document::{
-    ColorId, ColumnRole, ColumnWidth, ComputedId, DocumentStyles, LineHeight, NodeStyle, PageStyle,
-    StylePools, StyledInline, TableStyle, TextStyle, TextStyleId, style_document,
+    ColorId, ColumnRole, ColumnWidth, ComputedId, DocumentStyles, LineHeight, ListMarkerId,
+    NodeStyle, PageStyle, StylePools, StyledInline, TableStyle, TextStyle, TextStyleId,
+    style_document,
 };
 pub(crate) use gradient::{Gradient, GradientShape, LinearDirection, RadialExtent, RadialSize};
+pub(crate) use list::{ListStylePosition, ListStyleType, MarkerContent, Numbering, Symbol};
 pub(crate) use shadow::BoxShadow;
 pub(crate) use suggest::closest;
 pub(crate) use text_decoration::{TextDecoration, TextDecorations};

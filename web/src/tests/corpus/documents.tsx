@@ -29,6 +29,7 @@ import { QrCodes } from './documents/qr-codes.tsx'
 import { S6Bidi } from './documents/s6-bidi.tsx'
 import { S6ComplexScripts } from './documents/s6-complex-scripts.tsx'
 import { S6Fonts } from './documents/s6-fonts.tsx'
+import { Lists } from './documents/lists.tsx'
 import { LongTables } from './documents/long-tables.tsx'
 import { LineBreaking } from './documents/s6-line-breaking.tsx'
 import { Shadows } from './documents/shadows.tsx'
@@ -153,6 +154,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'graphics',
         covers: 'letterhead PDF, SVG chart and seal (preserveAspectRatio, object-*), every object-fit mode and position, PNG alpha, GIF, WebP',
         element: <Graphics />,
+    },
+    {
+        name: 'lists',
+        covers: 'list markers: numbers, letters, symbols and texts, outside and inside, colors and fonts of their own, nested lists, items without text, a start number, right to left, and lists in a table, in columns, in a header and over a page break',
+        element: <Lists />,
     },
     {
         name: 'qr-codes',

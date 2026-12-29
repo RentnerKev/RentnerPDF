@@ -10,6 +10,7 @@
 
 mod field;
 mod inherited;
+mod list;
 mod pools;
 mod table;
 
@@ -22,9 +23,9 @@ use std::sync::Arc;
 pub(crate) use inherited::ColumnRole;
 use inherited::{
     DEFAULT_ORPHANS, DEFAULT_WIDOWS, Inherited, InheritedLineHeight, NodeDirection,
-    ROOT_LINE_HEIGHT, auto_direction, table_auto_direction,
+    ROOT_LINE_HEIGHT, TextSizes, auto_direction, table_auto_direction,
 };
-pub(crate) use pools::{ColorId, ComputedId, NodeStyle, StylePools, TextStyleId};
+pub(crate) use pools::{ColorId, ComputedId, ListMarkerId, NodeStyle, StylePools, TextStyleId};
 use pools::{StyleBuilder, UNSTYLED};
 pub(crate) use table::{ColumnWidth, TableStyle};
 
@@ -34,6 +35,7 @@ use super::decl::{
     Direction, FontStyle as SpecifiedFontStyle, Hyphens as SpecifiedHyphens, TextTransform,
     TextWrapStyle as SpecifiedTextWrapStyle,
 };
+use super::list::ListMarker;
 use super::text_decoration::TextDecorations;
 use super::units::Length;
 use super::variant::NodeContext;
@@ -140,6 +142,8 @@ pub(crate) fn style_document(
         reported: HashSet::new(),
         class_lists: HashMap::new(),
         styles: StyleBuilder::new(),
+        lists: Vec::new(),
+        marked_items: 0,
         generated_boxes: 0,
     };
     let mut root = Inherited {
@@ -175,6 +179,7 @@ pub(crate) fn style_document(
         underline_offset: None,
         visible: true,
         truncation: Truncation::default(),
+        list: None,
         columns: ColumnRole::Outside,
         lang: document.meta.lang.as_deref().map(Arc::from),
     };
@@ -349,6 +354,10 @@ struct Styler<'s> {
     /// An entry exists only after its class issues have been reported once.
     class_lists: HashMap<Box<str>, LocalClassEntry>,
     styles: StyleBuilder,
+    /// The number of the next item of every list around the node.
+    lists: Vec<i64>,
+    /// How many items took a marker so far, or would if they were shown.
+    marked_items: usize,
     generated_boxes: usize,
 }
 
@@ -410,9 +419,25 @@ impl Styler<'_> {
                     view.lang.as_deref(),
                     None,
                 );
-                let is_field = view.field.is_some();
-                nodes.push(self.styles.node(&inherited, style, is_field)?);
+                let role = view.role.as_deref();
+                let marked = self.marked_items;
+                let mut node = self.styles.node(&inherited, style, view.field.is_some())?;
+                node.marker = self.list_marker(role, style, &inherited, path)?;
+                nodes.push(node);
+                let is_list = self.open_list(view, path)?;
+                let inherited = if is_list {
+                    let computed = self.styles.pools.computed(style);
+                    Cow::Owned(inherited.into_owned().into_list(computed))
+                } else {
+                    inherited
+                };
                 self.children(&view.children, path, &inherited, style, nodes)?;
+                if is_list {
+                    self.lists.pop();
+                }
+                if !(is_list && view.children.is_empty()) {
+                    self.check_list(style, marked, path)?;
+                }
             }
             Node::Text(text) => {
                 let direction = parent.resolve_dir(text.dir, || {
@@ -436,6 +461,9 @@ impl Styler<'_> {
                 }
                 self.check_between(style, BetweenUse::of_text(&text.text), path)?;
                 let mut node = self.styles.node(&inherited, style, true)?;
+                let marked = self.marked_items;
+                node.marker = self.list_marker(text.role.as_deref(), style, &inherited, path)?;
+                self.check_list(style, marked, path)?;
                 let mut inline = Vec::new();
                 self.inline_styles(&text.text, path, &inherited, &mut inline)?;
                 if !inline.is_empty() {
@@ -583,7 +611,8 @@ impl Styler<'_> {
         if id == UNSTYLED {
             return Ok(id);
         }
-        self.check_text_size(parent, id, path)?;
+        let sizes = TextSizes::of(self.styles.pools.computed(id), parent);
+        self.check_text_size(parent, sizes, path)?;
         if parent.columns != ColumnRole::Outside {
             self.check_columns(id, path)?;
         }
@@ -722,20 +751,16 @@ impl Styler<'_> {
         })
     }
 
-    /// `INVALID_VALUE` for a font size or line height that the computed
-    /// style `style` resolves to below `parent` and text cannot render, as
-    /// for other invalid values: the node keeps its parent's value
+    /// `INVALID_VALUE` for a font size or line height in `sizes`, below
+    /// `parent`, that text cannot render, as for other invalid values: the node keeps its parent's value
     /// ([`Inherited::compute_child`]) instead of failing the render.
     fn check_text_size(
         &mut self,
         parent: &Inherited,
-        style: ComputedId,
+        sizes: TextSizes,
         path: &dyn Display,
     ) -> Result<(), Error> {
-        let computed = self.styles.pools.computed(style);
-        let font_size = parent.child_font_size(computed);
-        let line_height = parent.child_line_height(computed, font_size.unwrap_or(parent.font_size));
-        if let Err(points) = font_size {
+        if let Err(points) = sizes.font_size {
             let message = format!(
                 "font size {points} pt is outside 0 to {MAX_FONT_SIZE} pt; the inherited {} pt applies",
                 parent.font_size
@@ -743,7 +768,7 @@ impl Styler<'_> {
             let warning = Warning::new(WarningCode::InvalidValue, message);
             self.report(warning, "font-size", path)?;
         }
-        if let Err(points) = line_height {
+        if let Err(points) = sizes.line_height {
             let message =
                 format!("line height {points} pt is not finite; the inherited line height applies");
             let warning = Warning::new(WarningCode::InvalidValue, message);

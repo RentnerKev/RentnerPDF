@@ -1,0 +1,731 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Lists",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[12mm] text-[9pt] leading-[13pt]",
+            "header": {
+                "t": "view",
+                "className": "px-[12mm] pt-[5mm] pb-2 text-[7pt]",
+                "children": [
+                    {
+                        "t": "view",
+                        "className": "flex flex-row gap-6 list-disc list-inside",
+                        "role": "list",
+                        "children": [
+                            {
+                                "t": "text",
+                                "text": "Manual",
+                                "role": "listitem"
+                            },
+                            {
+                                "t": "text",
+                                "text": "Lists of the device",
+                                "role": "listitem"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Lists",
+                    "className": "mt-2 mb-3 text-lg font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "grid grid-cols-3 gap-x-6 gap-y-3",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "list-disc",
+                                    "className": "mb-1 text-xs text-gray-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-disc pl-5",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "First item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Second item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Third item",
+                                            "role": "listitem"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "list-[circle]",
+                                    "className": "mb-1 text-xs text-gray-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-[circle] pl-5",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "First item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Second item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Third item",
+                                            "role": "listitem"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "list-[square]",
+                                    "className": "mb-1 text-xs text-gray-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-[square] pl-5",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "First item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Second item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Third item",
+                                            "role": "listitem"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "list-decimal",
+                                    "className": "mb-1 text-xs text-gray-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-decimal pl-5",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "First item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Second item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Third item",
+                                            "role": "listitem"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "list-[lower-alpha]",
+                                    "className": "mb-1 text-xs text-gray-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-[lower-alpha] pl-5",
+                                    "role": "list",
+                                    "start": 26,
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "First item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Second item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Third item",
+                                            "role": "listitem"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "list-[upper-roman]",
+                                    "className": "mb-1 text-xs text-gray-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-[upper-roman] pl-7",
+                                    "role": "list",
+                                    "start": 7,
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "First item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Second item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Third item",
+                                            "role": "listitem"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "marker:*",
+                                    "className": "mb-1 text-xs text-gray-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-decimal pl-5 marker:font-bold marker:text-rose-600",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "First item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Second item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Third item",
+                                            "role": "listitem"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "list-['»_']",
+                                    "className": "mb-1 text-xs text-gray-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-['»_'] pl-5 marker:text-teal-600",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "First item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Second item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Third item",
+                                            "role": "listitem"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "A larger marker",
+                                    "className": "mb-1 text-xs text-gray-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-decimal pl-7 marker:text-xl marker:text-sky-700",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "First item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Second item",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Third item",
+                                            "role": "listitem"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "list-inside",
+                                    "className": "mb-1 text-xs text-gray-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-decimal list-inside",
+                                    "role": "list",
+                                    "start": 98,
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Short",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Longer, so that it needs two lines",
+                                            "role": "listitem"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "list-inside list-disc",
+                                    "className": "mb-1 text-xs text-gray-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-disc list-inside",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Short",
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Longer, so that it needs two lines",
+                                            "role": "listitem"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "dir": "rtl",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "break-inside-avoid",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Right to left",
+                                            "className": "mb-1 text-xs text-gray-500"
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "list-decimal pr-5 marker:text-rose-600",
+                                            "role": "list",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "First",
+                                                    "role": "listitem"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Second",
+                                                    "role": "listitem"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Third",
+                                                    "role": "listitem"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Nested",
+                    "className": "mt-4 mb-1 font-bold",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "list-decimal space-y-1 pl-5 marker:text-gray-500",
+                    "role": "list",
+                    "children": [
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Documents"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-disc pl-4",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": [
+                                                "Passport, ",
+                                                {
+                                                    "t": "span",
+                                                    "text": "details",
+                                                    "href": "https://example.com"
+                                                }
+                                            ],
+                                            "role": "listitem"
+                                        },
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "view",
+                                                    "className": "list-[circle] pl-4",
+                                                    "role": "list",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "In the first line of its parent",
+                                                            "role": "listitem"
+                                                        },
+                                                        {
+                                                            "t": "text",
+                                                            "text": "Below it",
+                                                            "role": "listitem"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "rounded-sm border border-gray-300 bg-gray-50 p-2",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "A box with a smaller text",
+                                    "className": "text-xs"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "and a second one.",
+                                    "className": "text-xs"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "mb-1 h-3 w-20 bg-teal-600"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "The first line of text is below the bar."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem"
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "h-6 w-20 bg-amber-500"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "text",
+                            "text": "Counted, but without a marker",
+                            "className": "list-none",
+                            "role": "listitem"
+                        },
+                        {
+                            "t": "text",
+                            "text": "The marker stays on the left",
+                            "className": "text-right",
+                            "role": "listitem"
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Steps",
+                    "className": "mt-4 mb-1 font-bold keep-with-next",
+                    "role": "h2"
+                },
+                {
+                    "t": "view",
+                    "className": "list-decimal space-y-1 pl-5",
+                    "role": "list",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Remove the cover and check the seal.",
+                            "role": "listitem"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Fill the tank up to the mark. The mark is on the left, below the valve, and the water must not be warmer than 40 °C.",
+                            "role": "listitem"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Close the cover until it clicks.",
+                            "role": "listitem"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Switch the device on and wait for the green light.",
+                            "role": "listitem"
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "40%"
+                        },
+                        {
+                            "width": "60%"
+                        }
+                    ],
+                    "className": "mt-4",
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "border border-gray-400 p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Part"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "border border-gray-400 p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Steps"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "className": "border border-gray-400 p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Valve"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "border border-gray-400 p-1.5",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "list-disc pl-4",
+                                            "role": "list",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Open",
+                                                    "role": "listitem"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Clean",
+                                                    "role": "listitem"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 columns-2 list-[decimal-leading-zero] gap-6 pl-6",
+                    "role": "list",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Remove the cover and check the seal.",
+                            "role": "listitem"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Fill the tank up to the mark. The mark is on the left, below the valve, and the water must not be warmer than 40 °C.",
+                            "role": "listitem"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Close the cover until it clicks.",
+                            "role": "listitem"
+                        },
+                        {
+                            "t": "text",
+                            "text": "Switch the device on and wait for the green light.",
+                            "role": "listitem"
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-4 space-y-1",
+                    "role": "list",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "flex flex-row gap-2",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "§1",
+                                    "className": "w-6 text-teal-700",
+                                    "role": "label"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "A marker of one's own, as before",
+                                    "className": "flex-1"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "standards": ["pdf-ua-1"]
+}

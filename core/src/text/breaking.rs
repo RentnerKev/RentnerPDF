@@ -139,6 +139,13 @@ impl<'a> Measure<'a> {
         self
     }
 
+    /// Takes the indent back: the first line has none.
+    pub(super) fn outdent(&mut self) {
+        if let Some(before) = self.buffers.advance.first_mut() {
+            *before = 0.0;
+        }
+    }
+
     /// End of the visible part of `start..end` (trailing hanging clusters removed).
     pub(crate) fn visible_end(&self, start: usize, end: usize) -> usize {
         self.buffers.visible[end].max(start)

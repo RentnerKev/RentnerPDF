@@ -4,6 +4,7 @@
 
 mod boxes;
 mod content;
+mod lists;
 mod node;
 mod page;
 mod sharing;
@@ -13,6 +14,8 @@ use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use lists::ListMarks;
+pub(super) use lists::{ListMark, MarkPlace, MarkShape};
 pub(super) use node::{BoxChildren, BoxKind, BoxNode, Breaks, PageTemplate};
 pub(crate) use node::{BoxId, Break};
 use sharing::ShapeReuse;
@@ -53,6 +56,8 @@ pub(super) struct BoxTree {
     pub(super) body_fields: Vec<BoxId>,
     /// Texts with page references, including those in page regions.
     pub(super) reference_fields: Vec<BoxId>,
+    /// The markers of list items.
+    pub(super) list_marks: ListMarks,
     /// Whether the content sets markers or has texts with placeholders.
     pub(super) has_dynamic_content: bool,
     /// The measurement cache of every box, by box index, while the
@@ -99,6 +104,7 @@ impl BoxTree {
                 max_text_bytes: text.limits.max_text_bytes,
                 body_fields: Vec::new(),
                 reference_fields: Vec::new(),
+                list_marks: ListMarks::default(),
                 has_dynamic_content: false,
                 caches: LayoutCaches::default(),
                 has_content_sizes: false,
@@ -122,12 +128,14 @@ impl BoxTree {
             languages: FxHashMap::default(),
             paragraphs: FxHashMap::default(),
             gradients: FxHashMap::default(),
+            mark_texts: FxHashMap::default(),
         };
         for (index, (page, page_style)) in document.pages.iter().zip(&styles.pages).enumerate() {
             builder.page(index, page, page_style, document.meta.lang.as_deref())?;
         }
         builder.shape_pending(parallel)?;
         builder.estimate_fields()?;
+        builder.place_list_marks();
         Ok(builder.tree)
     }
 
@@ -301,6 +309,8 @@ struct Builder<'a> {
     languages: FxHashMap<Box<str>, usize>,
     paragraphs: FxHashMap<(TextStyleId, usize), Arc<PreparedParagraph>>,
     gradients: FxHashMap<GradientKey, Option<Arc<Gradient>>>,
+    /// The texts of list markers by their style and text.
+    mark_texts: FxHashMap<(*const PreparedParagraph, Box<str>), Rc<TextLeaf>>,
 }
 
 /// What a gradient depends on besides the box: the computed style, the text
