@@ -256,7 +256,7 @@ export function Payment() {
 - The reference is `payment.reference`, or the number of the invoice without one. A creditor reference such as `RF18 5390 0754 7034` is written as a structured reference.
 - The code holds up to 70 characters of the name and 140 of the reference. Longer ones are shortened.
 - Without a transfer, the component draws nothing, so it can be part of every template. That is the case for a credit note, a direct debit, a currency other than the euro, an amount of zero, and an invoice without `payment.iban`.
-- Set `payment.bic` as well if the account is outside of the European Economic Area, for example in Switzerland.
+- An account outside of the European Economic Area, for example in Switzerland, needs `payment.bic` as well. Without it, there is no code.
 - Keep the code at 25 mm or wider. All rules for the size and color of a [QR code](../usage.md#qr-codes) apply.
 
 ## SEPA direct debit

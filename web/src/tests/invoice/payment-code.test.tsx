@@ -109,6 +109,35 @@ describe('InvoicePaymentCode', () => {
         ).toBe('a'.repeat(140))
     })
 
+    test('keeps room for the reference after a long name', () => {
+        for (const reference of ['RE-1', 'RF18539007547034']) {
+            const lines = content({
+                payment: {
+                    ...payment,
+                    bic: 'BYLADEM1001',
+                    accountName: '😀'.repeat(70),
+                    reference,
+                },
+            })
+            expect(lines?.[5]).toBe('😀'.repeat(35))
+            expect(lines?.at(-1)).toBe(reference)
+            const { length } = new TextEncoder().encode(lines?.join('\n'))
+            expect(length).toBeLessThanOrEqual(331)
+        }
+    })
+
+    test('an account outside of the EEA needs its BIC', () => {
+        const swiss = { iban: 'CH93 0076 2011 6238 5295 7' }
+        expect(content({ payment: swiss })).toBeUndefined()
+        expect(
+            content({ payment: { ...swiss, bic: 'POFICHBEXXX' } })?.slice(4, 7),
+        ).toEqual([
+            'POFICHBEXXX',
+            'Beispiel Großhandel GmbH',
+            'CH9300762011623852957',
+        ])
+    })
+
     test('an invoice that nobody pays by SEPA transfer has none', () => {
         const directDebit: InvoicePaymentInput = {
             meansCode: '59',

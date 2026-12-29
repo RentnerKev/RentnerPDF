@@ -649,6 +649,17 @@ impl Painter<'_, '_> {
             self.items
                 .push(DisplayItem::PushClip(shapes::rounded_path(content, &radii)));
         }
+        let is_cropped = leaf.tint_overflows();
+        if is_cropped {
+            let drawing = Bounds {
+                x: image_x,
+                y: image_y,
+                width: placement.width,
+                height: placement.height,
+            };
+            let path = shapes::rounded_path(drawing, &Radii::default());
+            self.items.push(DisplayItem::PushClip(path));
+        }
         self.items.push(match tinted {
             Some(path) => DisplayItem::Path(Box::new(path)),
             None => DisplayItem::Image(Box::new(ImageItem {
@@ -666,7 +677,7 @@ impl Painter<'_, '_> {
                 path: self.tree.path(id),
             })),
         });
-        if clips {
+        for _ in 0..u8::from(is_cropped) + u8::from(clips) {
             self.items.push(DisplayItem::PopClip);
         }
     }

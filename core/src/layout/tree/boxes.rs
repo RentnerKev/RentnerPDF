@@ -176,16 +176,18 @@ impl Builder<'_> {
                         Error::new(ErrorCode::Internal, "SVG asset was not loaded")
                     })?;
                     let color = self.pools.color(style.color);
-                    // Black is what the drawing has anyway. Drawn as an SVG,
-                    // the pages of a document share it.
-                    let is_tinted = svg.tinted == Some(true) && color != Rgba::BLACK;
-                    let tint = is_tinted.then(|| asset.drawing.only_fill()).flatten().map(
-                        |(path, rule)| Tint {
+                    // A black drawing in black text needs no other color.
+                    // Drawn as an SVG, the pages of a document share it.
+                    let tint = (svg.tinted == Some(true))
+                        .then(|| asset.drawing.only_fill())
+                        .flatten()
+                        .filter(|(_, own)| color != Rgba::BLACK || !own.is_black())
+                        .map(|(path, own)| Tint {
                             path: Arc::clone(path),
-                            rule,
+                            rule: own.rule,
                             fill: fill(color),
-                        },
-                    );
+                            overflows: !path.is_within(asset.width, asset.height),
+                        });
                     let natural = Natural {
                         width: asset.width,
                         height: asset.height,

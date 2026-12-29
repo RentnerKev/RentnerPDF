@@ -39,6 +39,8 @@ pub(super) struct Tint {
     pub(super) path: Arc<VectorPath>,
     pub(super) rule: FillRule,
     pub(super) fill: Fill,
+    /// Whether the path may leave the drawing, which clips it.
+    pub(super) overflows: bool,
 }
 
 pub(crate) struct ImageLeaf {
@@ -92,7 +94,9 @@ impl ImageLeaf {
     /// The content in the text color of the node, drawn at `x`, `y` with the
     /// size of `placement`; `None` for one with colors of its own.
     pub(super) fn tinted(&self, x: f32, y: f32, placement: &Placement) -> Option<FilledPath> {
-        let Tint { path, rule, fill } = self.tint.as_ref()?;
+        let Tint {
+            path, rule, fill, ..
+        } = self.tint.as_ref()?;
         let scale = (
             placement.width / self.natural.0 * PT_PER_PX,
             placement.height / self.natural.1 * PT_PER_PX,
@@ -102,6 +106,11 @@ impl ImageLeaf {
             rule: *rule,
             fill: *fill,
         })
+    }
+
+    /// Whether what [`Self::tinted`] paints has to be clipped to its place.
+    pub(super) fn tint_overflows(&self) -> bool {
+        self.tint.as_ref().is_some_and(|tint| tint.overflows)
     }
 
     /// Whether a layout request is about the smallest width of the boxes

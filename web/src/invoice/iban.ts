@@ -12,6 +12,15 @@ const lengths =
 const creditorIdLengths =
     'AT18 CH18 CY11 CZ12 DE18 DK19 EE20 ES16 FI15 FR13 GR12 HR18 HU16 IE13 IT23 LI18 LT16 LU26 LV18 MC13 MT17 NL19 NO16 PL17 PT13 SE17 SI15 SK18 SM23'
 
+/** The countries of the European Economic Area with an IBAN. */
+const eeaCountries =
+    'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'
+
+/** Whether the account of an IBAN in capital letters is in the EEA. */
+export function isInEea(iban: string): boolean {
+    return eeaCountries.includes(iban.slice(0, 2))
+}
+
 /** The length for the country at the start of `number`, if it is fixed. */
 function lengthIn(list: string, number: string): number | undefined {
     const length = new RegExp(`${number.slice(0, 2)}(\\d+)`, 'u').exec(list)

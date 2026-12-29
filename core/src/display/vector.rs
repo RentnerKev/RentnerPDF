@@ -23,7 +23,7 @@ pub(crate) struct Drawing {
 
 impl Drawing {
     /// The path of a drawing that is nothing but one filled path.
-    pub(crate) fn only_fill(&self) -> Option<(&Arc<VectorPath>, FillRule)> {
+    pub(crate) fn only_fill(&self) -> Option<(&Arc<VectorPath>, &VectorFill)> {
         match self.ops.as_slice() {
             [
                 VectorOp::Path(PathItem {
@@ -31,7 +31,7 @@ impl Drawing {
                     fill: Some(fill),
                     stroke: None,
                 }),
-            ] => Some((path, fill.rule)),
+            ] => Some((path, fill)),
             _ => None,
         }
     }
@@ -71,6 +71,20 @@ pub(crate) struct VectorPath {
 }
 
 impl VectorPath {
+    /// Whether nothing of the path is outside of `(0, 0, width, height)`,
+    /// where its control points count as well.
+    pub(crate) fn is_within(&self, width: f32, height: f32) -> bool {
+        let inside = |x: f32, y: f32| (0.0..=width).contains(&x) && (0.0..=height).contains(&y);
+        self.segments.iter().all(|segment| match *segment {
+            Segment::MoveTo(x, y) | Segment::LineTo(x, y) => inside(x, y),
+            Segment::QuadTo(ax, ay, x, y) => inside(ax, ay) && inside(x, y),
+            Segment::CubicTo(ax, ay, bx, by, x, y) => {
+                inside(ax, ay) && inside(bx, by) && inside(x, y)
+            }
+            Segment::Close => true,
+        })
+    }
+
     /// The path scaled by `(sx, sy)` and then moved to `(x, y)`.
     pub(crate) fn placed(&self, (x, y): (f32, f32), (sx, sy): (f32, f32)) -> Self {
         let place = |px: f32, py: f32| (x + px * sx, y + py * sy);
@@ -175,6 +189,12 @@ pub(crate) struct VectorFill {
     pub(crate) paint: Paint,
     pub(crate) opacity: f32,
     pub(crate) rule: FillRule,
+}
+
+impl VectorFill {
+    pub(crate) fn is_black(&self) -> bool {
+        self.paint == Paint::Color([0.0; 3]) && self.opacity >= 1.0
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

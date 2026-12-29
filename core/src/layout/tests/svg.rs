@@ -180,6 +180,61 @@ fn a_tinted_path_is_clipped_like_an_image() {
 }
 
 #[test]
+fn a_tinted_path_stays_inside_its_drawing() {
+    // The path is twice as wide as the drawing of 30 pt.
+    let items = tinted("text-[#ff0000]", r#"<path fill="red" d="M0 0h80v20H0z"/>"#);
+    let [
+        DisplayItem::PushClip(clip),
+        DisplayItem::Path(_),
+        DisplayItem::PopClip,
+    ] = items.as_slice()
+    else {
+        panic!("a clipped path");
+    };
+    assert_eq!(
+        clip.segments,
+        [
+            Segment::MoveTo(0.0, 0.0),
+            Segment::LineTo(30.0, 0.0),
+            Segment::LineTo(30.0, 15.0),
+            Segment::LineTo(0.0, 15.0),
+            Segment::LineTo(0.0, 0.0),
+            Segment::Close,
+        ]
+    );
+    // One clip for the drawing and one for the box that it fills.
+    let items = tinted(
+        "w-[30pt] h-[30pt] object-cover text-[#ff0000]",
+        r#"<path d="M0 0h80v20H0z"/>"#,
+    );
+    assert!(matches!(
+        items.as_slice(),
+        [
+            DisplayItem::PushClip(_),
+            DisplayItem::PushClip(_),
+            DisplayItem::Path(_),
+            DisplayItem::PopClip,
+            DisplayItem::PopClip,
+        ]
+    ));
+}
+
+#[test]
+fn black_text_paints_a_drawing_of_another_color() {
+    for path in [
+        r#"<path fill="red" d="M4 2h10v5z"/>"#,
+        r#"<path fill-opacity="0.5" d="M4 2h10v5z"/>"#,
+    ] {
+        let items = tinted("", path);
+        let [DisplayItem::Path(path)] = items.as_slice() else {
+            panic!("one path");
+        };
+        let fill = path.fill;
+        assert_eq!((fill.r, fill.g, fill.b, fill.opacity), (0.0, 0.0, 0.0, 1.0));
+    }
+}
+
+#[test]
 fn black_and_other_drawings_stay_images() {
     let path = r#"<path d="M4 2h10v5z"/>"#;
     let two = r#"<path d="M4 2h10v5z"/><path d="M4 2h10v5z"/>"#;

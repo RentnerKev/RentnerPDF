@@ -129,6 +129,13 @@ describe('QR codes', () => {
         }
     })
 
+    test('a huge text fails before it takes memory', () => {
+        const text = 'a'.repeat(100_000_000)
+        const start = performance.now()
+        expect(encodeQr(text, 'L')).toBeUndefined()
+        expect(performance.now() - start).toBeLessThan(100)
+    })
+
     test('changes the mode only where that makes the code smaller', () => {
         const texts = [
             'a12345',

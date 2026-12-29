@@ -131,7 +131,7 @@ export const InvoicePaymentTerms =
  * Shows the QR code with which a banking app fills in the transfer (EPC069-12,
  * "GiroCode" in Germany). An invoice that nobody pays with a SEPA transfer in
  * euros has none: a credit note, a direct debit, another currency or nothing
- * to pay. @experimental
+ * to pay. An account outside of the EEA needs the BIC as well. @experimental
  */
 export const InvoicePaymentCode =
     /*#__PURE__*/ invoiceComponent<InvoiceComponentProps>(
