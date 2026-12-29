@@ -574,7 +574,8 @@ pub(crate) fn hex(data: &[u8]) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn literal(token: &[u8]) -> Option<Vec<u8>> {
+/// The bytes of a literal string with its parentheses.
+pub(crate) fn literal(token: &[u8]) -> Option<Vec<u8>> {
     let raw = token.get(1..token.len() - 1)?;
     let mut bytes = Vec::new();
     let mut iter = raw.iter().copied().peekable();

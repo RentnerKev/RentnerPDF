@@ -1,6 +1,6 @@
 //! Exports of the native JavaScript module.
 
-use crate::{CancelToken, Error, ErrorCode, Limits, PageSelection};
+use crate::{CancelToken, Error, ErrorCode, Limits, PageSelection, PdfEncryption, Permissions};
 
 use super::completion::OutputKind;
 use super::js::{self, Callback, Env, Field, Result, Value};
@@ -246,6 +246,47 @@ callback!(MergePdfs, 3, |env, args| {
         .merge_pdfs(env, sources, &parts, cancel)
 });
 
+/// The protection of a PDF from the arguments after its bytes: the user
+/// password, the owner password, the permissions and the seed.
+fn protection<'js>(
+    env: &mut Env<'js>,
+    args: &js::Args<'js, 6>,
+) -> Result<impl FnOnce(Vec<u8>) -> PdfEncryption + use<>> {
+    let user = env.read_string(args.required(1)?)?;
+    let owner = env.read_string(args.required(2)?)?;
+    let permissions = options::integer(env.read_double(args.required(3)?)?, u32::MAX)
+        .map(Permissions::from_bits)
+        .ok_or(js::Error::Argument(
+            "the permissions must be a whole number",
+        ))?;
+    let seed = args.required(4)?;
+    env.require_byte_kind(seed)?;
+    let seed = env.inspect_bytes(seed)?;
+    let seed = env.snapshot_shared(seed)?;
+    let seed = <[u8; 32]>::try_from(env.bytes().view(seed)?)
+        .map_err(|_| js::Error::Argument("the seed must have 32 bytes"))?;
+    Ok(move |source| PdfEncryption::new(source, user, owner, seed).with_permissions(permissions))
+}
+
+callback!(EncryptPdf, 6, |env, args| {
+    let source = args.required(0)?;
+    env.require_byte_kind(source)?;
+    let protect = protection(env, &args)?;
+    let cancel = cancel(env, args.arg(5))?;
+    let source = env.inspect_bytes(source)?;
+    env.unwrap::<NativeEngine>(args.this)?
+        .encrypt_pdf(env, source, protect, cancel)
+});
+
+callback!(EncryptPdfSync, 6, |env, args| {
+    let source = args.required(0)?;
+    env.require_byte_kind(source)?;
+    let protect = protection(env, &args)?;
+    let source = env.inspect_bytes(source)?;
+    env.unwrap::<NativeEngine>(args.this)?
+        .encrypt_pdf_sync(env, source, protect)
+});
+
 callback!(GetInvoiceFile, 2, |env, args| {
     let source = args.required(0)?;
     env.require_byte_kind(source)?;
@@ -383,6 +424,8 @@ pub(super) fn module<'js>(env: &Env<'js>, exports: Value<'js>) -> Result<Value<'
         &[
             Field::method(c"close", Close),
             Field::getter(c"closed", IsClosed),
+            Field::method(c"encryptPdf", EncryptPdf),
+            Field::method(c"encryptPdfSync", EncryptPdfSync),
             Field::method(c"exportPages", ExportPages),
             Field::method(c"getInvoiceFile", GetInvoiceFile),
             Field::method(c"mergePdfs", MergePdfs),

@@ -12,6 +12,11 @@ import {
 } from '../engine/abort.ts'
 import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import {
+    backendEncryption,
+    beforeEncryption,
+    encryptResult,
+} from '../engine/encryption.ts'
+import {
     defineComponentStack,
     toRentnerPdfError,
     RentnerPdfError,
@@ -27,6 +32,7 @@ import { toRenderResult } from '../engine/render-result.ts'
 import type {
     Backend,
     BackendDebugPath,
+    BackendEncryption,
     BackendProgress,
     EncodedMarkup,
 } from '../engine/Types/backend.types.ts'
@@ -108,9 +114,15 @@ async function renderMarkup(
     signal: AbortSignal | undefined,
     validate?: EngineInternals['validate'],
     debugLayout?: boolean,
+    encrypted?: boolean,
 ): Promise<RenderedMarkup> {
     throwIfAborted(signal)
-    const registry = new RenderRegistry(validate, signal, debugLayout)
+    const registry = new RenderRegistry(
+        validate,
+        signal,
+        debugLayout,
+        encrypted,
+    )
     let failure: { readonly error: unknown } | undefined
     function fail(error: unknown, info?: ErrorInfo): void {
         failure ??= { error: toError(error, info?.componentStack ?? undefined) }
@@ -224,8 +236,10 @@ async function withEngine<T>(
         engine: EngineInternals,
         signal: AbortSignal,
         rendered: RenderedMarkup,
+        encryption: BackendEncryption | undefined,
     ) => Promise<T>,
 ): Promise<T> {
+    const encryption = backendEncryption(options.encryption)
     checkTimeout(options.timeoutMs)
     throwIfAborted(options.signal)
     const limit = deadline(options.signal, options.timeoutMs)
@@ -246,12 +260,13 @@ async function withEngine<T>(
                     prerender?.signal ?? signal,
                     engine.validate,
                     options.debugLayout ?? engine.debugLayout,
+                    encryption !== undefined,
                 )
             } finally {
                 prerender?.clear()
             }
             throwIfAborted(signal)
-            return run(engine, signal, rendered)
+            return run(engine, signal, rendered, encryption)
         })
     } finally {
         limit?.clear()
@@ -302,28 +317,33 @@ export async function renderToPdf(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<PdfBytes> {
-    return withEngine(element, options, async (engine, signal, rendered) => {
-        const listener = engine.report(options.onWarning)
-        if (listener === undefined) {
-            const pdf = await runMarkup(
+    return withEngine(
+        element,
+        options,
+        async (engine, signal, rendered, encryption) => {
+            const listener = engine.report(options.onWarning)
+            if (listener === undefined && encryption === undefined) {
+                const pdf = await runMarkup(
+                    engine,
+                    options,
+                    signal,
+                    rendered,
+                    (progress) =>
+                        engine.backend.renderMarkup(rendered, signal, progress),
+                )
+                return arrayBufferBytes(pdf)
+            }
+            const { pdf, warnings } = await runDetailed(
                 engine,
                 options,
                 signal,
                 rendered,
-                (progress) =>
-                    engine.backend.renderMarkup(rendered, signal, progress),
+                { encryption },
             )
-            return arrayBufferBytes(pdf)
-        }
-        const { pdf, warnings } = await runDetailed(
-            engine,
-            options,
-            signal,
-            rendered,
-        )
-        listener(warnings)
-        return pdf
-    })
+            listener?.(warnings)
+            return pdf
+        },
+    )
 }
 
 /** Renders the markup and reads the result with its warnings. */
@@ -332,7 +352,13 @@ async function runDetailed(
     options: RenderToPdfOptions,
     signal: AbortSignal,
     rendered: RenderedMarkup,
-    previewRequest?: string,
+    {
+        previewRequest,
+        encryption,
+    }: {
+        readonly previewRequest?: string
+        readonly encryption?: BackendEncryption | undefined
+    },
 ): Promise<RenderResult> {
     const { backend } = engine
     const result = await runMarkup(
@@ -340,15 +366,27 @@ async function runDetailed(
         options,
         signal,
         rendered,
-        (progress) =>
-            previewRequest === undefined
-                ? backend.renderMarkupDetailed(rendered, signal, progress)
-                : backend.renderMarkupPreview(
-                      rendered,
-                      previewRequest,
-                      signal,
-                      progress,
-                  ),
+        (progress) => {
+            if (previewRequest !== undefined)
+                return backend.renderMarkupPreview(
+                    rendered,
+                    previewRequest,
+                    signal,
+                    progress,
+                )
+            if (encryption === undefined)
+                return backend.renderMarkupDetailed(rendered, signal, progress)
+            return encryptResult(
+                backend.renderMarkupDetailed(
+                    rendered,
+                    signal,
+                    beforeEncryption(progress),
+                ),
+                backend,
+                encryption,
+                signal,
+            )
+        },
     )
     return toRenderResult(result, unknownPropertyWarnings(rendered, backend))
 }
@@ -361,12 +399,22 @@ export async function renderToPdfDetailed(
     element: ReactNode,
     options: RenderToPdfOptions = {},
 ): Promise<RenderResult> {
-    return withEngine(element, options, async (engine, signal, rendered) => {
-        const listener = engine.report(options.onWarning, true)
-        const result = await runDetailed(engine, options, signal, rendered)
-        listener?.(result.warnings)
-        return result
-    })
+    return withEngine(
+        element,
+        options,
+        async (engine, signal, rendered, encryption) => {
+            const listener = engine.report(options.onWarning, true)
+            const result = await runDetailed(
+                engine,
+                options,
+                signal,
+                rendered,
+                { encryption },
+            )
+            listener?.(result.warnings)
+            return result
+        },
+    )
 }
 
 /**
@@ -397,7 +445,7 @@ export async function renderToPreview(
             options,
             signal,
             rendered,
-            request,
+            { previewRequest: request },
         )
         listener?.(warnings)
         return localPreview(pdf)

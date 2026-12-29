@@ -140,7 +140,10 @@ export function pdfResponse(
     return respondTo(source, async (client) =>
         finishedPdfResponse(
             await renderWithin(options, client, (engine, signal) =>
-                engine.render(second as RenderInput, { signal }),
+                engine.render(second as RenderInput, {
+                    signal,
+                    encryption: options.encryption,
+                }),
             ),
             options,
         ),

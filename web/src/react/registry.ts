@@ -44,6 +44,8 @@ export class RenderRegistry {
 
     /** How the render checks the XML of an invoice with the full rules. */
     readonly invoiceCheck: InvoiceXmlCheck
+    /** Whether the PDF will be encrypted, which PDF/A forbids. */
+    readonly encrypted: boolean
 
     /** `debugLayout` of the render or its engine, before that of the document. */
     readonly debugLayout: boolean | undefined
@@ -52,9 +54,11 @@ export class RenderRegistry {
         validate?: InvoiceXmlCheck['validate'],
         signal?: AbortSignal,
         debugLayout?: boolean,
+        encrypted = false,
     ) {
         this.invoiceCheck = { sync: false, validate, signal }
         this.debugLayout = debugLayout
+        this.encrypted = encrypted
     }
 
     readonly #cells: ChannelCells = {

@@ -1,4 +1,5 @@
 import { utf8Encoder } from '../engine/bytes.ts'
+import { normalizePassword } from '../engine/password.ts'
 import { readBlob } from './blobs.ts'
 import { decrypt } from './security-module.ts'
 import type { ViewerRequest } from './Types/protocol.types.ts'
@@ -107,11 +108,11 @@ export async function open({
         pdf ??= await readBlob(source.pdf)
         // Without a password, try the empty one: it opens the files that only
         // have an owner password.
-        const decrypted = decrypt(
-            decryption,
-            pdf,
-            utf8Encoder().encode(password),
-        )
+        const prepared = normalizePassword(password ?? '')
+        let decrypted = decrypt(decryption, pdf, utf8Encoder().encode(prepared))
+        // Some programs hash the password as it was typed.
+        if (decrypted === passwordRequired && prepared !== (password ?? ''))
+            decrypted = decrypt(decryption, pdf, utf8Encoder().encode(password))
         pdf = undefined
         if (typeof decrypted === 'number') status = decrypted
         else {

@@ -38,8 +38,8 @@ use std::sync::Arc;
 use crate::buffers::{Buffers, MIN_BYTES};
 use crate::{
     CancelToken, Engine, EngineOptions, ErrorCode, FontSet, InputFormat, InvoiceFile,
-    InvoiceSearch, Limits, PageExport, PageSelection, PdfMerge, ProgressSink, RenderInput,
-    RenderOutput, invoice,
+    InvoiceSearch, Limits, PageExport, PageSelection, PdfEncryption, PdfMerge, ProgressSink,
+    RenderInput, RenderOutput, invoice,
 };
 
 use completion::{Completions, Output, OutputKind};
@@ -525,6 +525,44 @@ impl NativeEngine {
             let merge = merge?;
             guarded(|| engine.merge_pdfs(merge).map(Output::Pdf))
         })
+    }
+
+    /// Protects a PDF on the render threads. `protect` adds the passwords.
+    fn encrypt_pdf<'js>(
+        &self,
+        env: &mut Env<'js>,
+        source: ByteView<'js>,
+        protect: impl FnOnce(Vec<u8>) -> PdfEncryption,
+        cancel: Option<CancelToken>,
+    ) -> Result<Value<'js>> {
+        self.open()?;
+        let cancel = cancel.unwrap_or_default();
+        let encryption = match cancel.check() {
+            Err(error) => Err(error),
+            Ok(()) => {
+                let source = env.snapshot_shared(source)?;
+                let source = env.bytes().view(source)?.to_vec();
+                Ok(protect(source).with_cancel(cancel))
+            }
+        };
+        self.spawn(env, None, move |engine, _| {
+            let encryption = encryption?;
+            guarded(|| engine.encrypt_pdf(encryption).map(Output::Pdf))
+        })
+    }
+
+    /// Protects a PDF on the JavaScript thread.
+    fn encrypt_pdf_sync<'js>(
+        &self,
+        env: &mut Env<'js>,
+        source: ByteView<'js>,
+        protect: impl FnOnce(Vec<u8>) -> PdfEncryption,
+    ) -> Result<Value<'js>> {
+        let open = self.open()?;
+        let source = env.snapshot_shared(source)?;
+        let source = env.bytes().view(source)?.to_vec();
+        let pdf = guarded(|| open.engine.encrypt_pdf(protect(source)))?;
+        env.buffer_copy(&pdf)
     }
 
     /// Searches a PDF for its invoice on the render threads, like an export.

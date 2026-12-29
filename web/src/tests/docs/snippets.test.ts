@@ -51,6 +51,7 @@ import {
     totalsTable,
 } from '../../invoice/presentation.ts'
 import { renderToPdfDetailed } from '../../react.ts'
+import { decrypted, permissionEntry } from '../engine/decrypted.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
 import type {
     Context,
@@ -96,6 +97,7 @@ const modules = [
     'usage/accessibility.tsx',
     'usage/page-export.ts',
     'usage/merge-pdfs.ts',
+    'usage/encryption.tsx',
     'usage/notes.tsx',
     'usage/qr-codes.tsx',
     'usage/forms.tsx',
@@ -367,6 +369,31 @@ describe('usage snippets', () => {
     test('merging keeps the selection of every file', () => {
         const pdf = exported<Uint8Array>('usage/merge-pdfs.ts', 'pdf')
         expect(pageCount(pdf)).toBe(4)
+    })
+
+    test('PDFs open with their password or ask readers for restraint', async () => {
+        const module = 'usage/encryption.tsx'
+        const payslip = await exported<
+            (employee: {
+                name: string
+                pdfPassword: string
+            }) => Promise<Uint8Array>
+        >(
+            module,
+            'payslipPdf',
+        )({ name: 'Erika Musterfrau', pdfPassword: 'Grüße 2026' })
+        expect(decrypted(payslip, '')).toBeUndefined()
+        expect(decrypted(payslip, 'Grüße 2026')).toBeDefined()
+
+        const offer = exported<Uint8Array>('usage/merge-pdfs.ts', 'pdf')
+        const readOnly = await exported<
+            (pdf: Uint8Array, ownerPassword: string) => Promise<Uint8Array>
+        >(module, 'readOnly')(offer, 'change')
+        expect(decrypted(readOnly, '')).toBeDefined()
+        // Neither copying nor changes, comments, forms and pages.
+        expect(~permissionEntry(readOnly) & 0b1111_0011_1100).toBe(
+            0b0101_0011_1000,
+        )
     })
 
     test('errors, warnings, strict mode and diagnostics are as documented', () => {

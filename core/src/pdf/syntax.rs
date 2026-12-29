@@ -28,6 +28,7 @@ pub use content::content_work;
 pub(crate) use content::{charge_filters, content_names, decode_content, replace_names};
 pub use decode::{Filter, MAX_PREDICTOR_ROW, Params as FilterParams, Refusal};
 pub use filters::stage as decode_filter;
+pub(crate) use lexer::{Outcome, Span};
 pub(crate) use meter::{Exceeded, Meter};
 #[cfg(feature = "viewer")]
 pub(crate) use model::encrypted_xref_work;

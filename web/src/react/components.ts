@@ -54,6 +54,7 @@ import {
     isFileBytes,
     sourceMessages,
 } from '../engine/assets.ts'
+import { checkEncryptable } from '../engine/encryption.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import { prepareInvoiceDocument } from '../invoice/document.ts'
 import { pageVariantNames } from '../ir/page-variants.ts'
@@ -433,6 +434,7 @@ function documentFields(
         hyphenation,
         initialView,
     } = document(attributes)
+    if (registry.encrypted) checkEncryptable({ standards, facturX })
     const fields: Record<string, unknown> = {
         ...meta,
         standards,

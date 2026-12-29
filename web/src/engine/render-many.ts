@@ -1,7 +1,9 @@
 // renderMany bounds active renders and unread results together and yields
 // results in input order.
 import { throwIfAborted } from './abort.ts'
+import { backendEncryption } from './encryption.ts'
 import type { EngineLifecycle } from './lifecycle.ts'
+import type { BackendEncryption } from './Types/backend.types.ts'
 import type { RenderInput } from './Types/engine.types.ts'
 import type {
     BatchOptions,
@@ -14,7 +16,8 @@ import type { WarningReporter } from './Types/warning-reporter.types.ts'
 type BatchRender = (
     input: RenderInput,
     signal: AbortSignal,
-    onProgress?: (progress: RenderProgress) => void,
+    onProgress: ((progress: RenderProgress) => void) | undefined,
+    encryption: BackendEncryption | undefined,
 ) => Promise<RenderResult>
 
 /** A batch is one engine call. It starts when its first result is requested. */
@@ -43,6 +46,7 @@ export async function* renderBatch(
                 `concurrency must be a positive integer; got ${concurrency}`,
             )
         }
+        const encryption = backendEncryption(options.encryption)
         throwIfAborted(signal)
         const asyncInput = Symbol.asyncIterator in documents
         const iterator = asyncInput
@@ -74,6 +78,7 @@ export async function* renderBatch(
                         ((progress) => {
                             onProgress(Object.freeze({ ...progress, index }))
                         }),
+                    encryption,
                 )
                 report(
                     onWarning &&

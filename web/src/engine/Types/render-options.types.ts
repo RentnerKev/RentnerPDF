@@ -1,3 +1,4 @@
+import type { PdfEncryption } from './encryption.types.ts'
 import type { RenderResult, RenderWarning } from './render-result.types.ts'
 
 /**
@@ -97,10 +98,12 @@ export interface RenderOptions {
      * ```
      */
     readonly debugLayout?: boolean | undefined
+    /** Protects the PDF with a password. */
+    readonly encryption?: PdfEncryption | undefined
 }
 
 /** Options of `renderPreview` and `Engine.renderPreview`. */
-export interface PreviewOptions extends RenderOptions {
+export interface PreviewOptions extends Omit<RenderOptions, 'encryption'> {
     /**
      * What `PdfPreview` passed to its `render` function as `request`: the
      * pages it shows and what it has of them already. Send it along with
@@ -142,6 +145,11 @@ export interface BatchOptions {
      * was called for fails with that error.
      */
     readonly onWarning?: (warning: BatchWarning) => void
+    /**
+     * Protects every PDF of the batch with the same passwords. For a password
+     * of its own per document, call `render` for each.
+     */
+    readonly encryption?: PdfEncryption | undefined
 }
 
 /** A warning of a document of a batch. */

@@ -68,7 +68,7 @@ pub(super) fn is_regular(byte: u8) -> bool {
 /// How a scan ended: after a complete object, or where reading stopped
 /// without one (malformed input or the end of the data).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Outcome {
+pub(crate) enum Outcome {
     Done(usize),
     Failed(usize),
 }
@@ -84,14 +84,14 @@ impl Outcome {
 
 /// The data a scan reads and how far it may read.
 #[derive(Clone, Copy)]
-pub(super) struct Span<'a> {
-    pub(super) data: &'a [u8],
+pub(crate) struct Span<'a> {
+    pub(crate) data: &'a [u8],
     /// Exclusive bound from the budget, at most `data.len()`.
     pub(super) end: usize,
 }
 
 impl<'a> Span<'a> {
-    pub(super) fn new(data: &'a [u8], start: usize, budget: u64) -> Self {
+    pub(crate) fn new(data: &'a [u8], start: usize, budget: u64) -> Self {
         let end = usize::try_from(budget)
             .map_or(data.len(), |budget| start.saturating_add(budget))
             .min(data.len());
@@ -115,13 +115,13 @@ impl<'a> Span<'a> {
         }
     }
 
-    pub(super) fn starts_with(self, position: usize, tag: &[u8]) -> bool {
+    pub(crate) fn starts_with(self, position: usize, tag: &[u8]) -> bool {
         self.data
             .get(position..)
             .is_some_and(|rest| rest.starts_with(tag))
     }
 
-    pub(super) fn stream_start(self, position: usize) -> Option<usize> {
+    pub(crate) fn stream_start(self, position: usize) -> Option<usize> {
         if !self.starts_with(position, b"stream") {
             return None;
         }
@@ -136,7 +136,7 @@ impl<'a> Span<'a> {
     }
 
     /// The position after white space and comments.
-    pub(super) fn trivia(self, mut position: usize) -> Result<usize, Exceeded> {
+    pub(crate) fn trivia(self, mut position: usize) -> Result<usize, Exceeded> {
         while let Some(byte) = self.byte(position)? {
             if is_white(byte) {
                 position += 1;
@@ -163,7 +163,7 @@ impl<'a> Span<'a> {
     }
 
     /// The position after a run of regular characters.
-    fn regular(self, mut position: usize) -> Result<usize, Exceeded> {
+    pub(crate) fn regular(self, mut position: usize) -> Result<usize, Exceeded> {
         while let Some(byte) = self.byte(position)? {
             if !is_regular(byte) {
                 break;
@@ -357,7 +357,7 @@ impl<'a> Span<'a> {
     /// Digits at `start` as a number (saturating) and the position after
     /// them; `None` without digits.
     #[inline(always)]
-    pub(super) fn unsigned(self, start: usize) -> Result<Option<(u64, usize)>, Exceeded> {
+    pub(crate) fn unsigned(self, start: usize) -> Result<Option<(u64, usize)>, Exceeded> {
         let mut position = start;
         let mut value = 0_u64;
         while let Some(byte) = self.byte(position)? {
@@ -414,7 +414,7 @@ impl<'a> Span<'a> {
     }
 
     /// A value at `start`: a reference as one value, else one object.
-    pub(super) fn value(self, start: usize) -> Result<Outcome, Refusal> {
+    pub(crate) fn value(self, start: usize) -> Result<Outcome, Refusal> {
         if let Some((_, after)) = self.reference(start)? {
             return Ok(Outcome::Done(after));
         }

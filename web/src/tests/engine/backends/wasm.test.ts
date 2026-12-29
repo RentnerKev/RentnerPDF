@@ -127,6 +127,20 @@ function document(first: number) {
     return { ir: Uint8Array.of(first), assets: [] }
 }
 
+test('files from before 1.5 cannot encrypt and say so', async () => {
+    const { binding } = fakeBinding()
+    const backend = createWasmBackend(binding, backendOptions())
+    const encryption = {
+        userPassword: 'open',
+        ownerPassword: 'open',
+        permissions: 0,
+    }
+    const error = await backend
+        .encryptPdf(Uint8Array.of(1), encryption)
+        .catch((reason: unknown) => reason)
+    expect(String(error)).toContain('copy dist/wasm/pkg of the installed')
+})
+
 describe('WebAssembly backend: trap recovery', () => {
     test('a trap fails its call and the next call runs on a new instance', async () => {
         const { binding, log, state } = fakeBinding()

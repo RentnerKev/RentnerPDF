@@ -252,7 +252,7 @@ fn engines_report_their_limits_and_close() {
     runtime.last_handle = u32::MAX;
     let error = call(&mut runtime, 2, 0, &engine_request(false, &[]), &[]).expect_err("no handle");
     assert_eq!(error.code, "INTERNAL");
-    let error = call(&mut runtime, 16, 2, &none, &[]).expect_err("an unknown operation");
+    let error = call(&mut runtime, 17, 2, &none, &[]).expect_err("an unknown operation");
     assert_eq!(error.message, "unknown WebAssembly operation");
 }
 
@@ -654,6 +654,26 @@ fn selected_pages_become_a_new_document() {
     let request = Request::default().u32(1).u32(0).u32(0).u32(0);
     let error = call(&mut runtime, 13, engine, &request, &[b"text"]).expect_err("no PDF");
     assert_eq!(error.code, "UNSUPPORTED_PDF");
+}
+
+#[test]
+fn a_pdf_is_encrypted_with_the_seed_of_the_host() {
+    let (mut runtime, engine) = runtime();
+    let source = crate::Engine::new(crate::EngineOptions::default())
+        .unwrap()
+        .render(br#"{"v":1,"pages":[{}]}"#)
+        .expect("a PDF");
+    let request = Request::default().str("user").str("owner").u32(0);
+    let mut encrypt = |seed: &[u8]| {
+        call(&mut runtime, 16, engine, &request, &[&source, seed])
+            .map(|()| runtime.result.part(1).to_vec())
+    };
+    let first = encrypt(&[1; 32]).expect("an encrypted PDF");
+    assert!(first.windows(8).any(|bytes| bytes == b"/Encrypt"));
+    assert!(first == encrypt(&[1; 32]).expect("the same file"));
+    assert!(first != encrypt(&[2; 32]).expect("other keys"));
+    let error = encrypt(&[1; 31]).expect_err("a short seed");
+    assert!(error.message.contains("32 bytes"), "{}", error.message);
 }
 
 #[test]

@@ -280,11 +280,10 @@ Every field needs a `label` for screen readers, and `className` styles it. [Form
 
 ## No equivalent yet
 
-| React-PDF                                      | Status                                                                                                                                                               |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Canvas` (`paint` callback)                    | No callback: draw with `Svg` markup                                                                                                                                  |
-| `ownerPassword`, `userPassword`, `permissions` | Not supported yet                                                                                                                                                    |
-| A custom `hyphenationCallback`                 | No callback: `hyphens-auto` uses embedded patterns per language, and [`hyphenation`](usage.md#hyphenation-and-justification) on the `Document` takes your exceptions |
+| React-PDF                      | Status                                                                                                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Canvas` (`paint` callback)    | No callback: draw with `Svg` markup                                                                                                                                  |
+| A custom `hyphenationCallback` | No callback: `hyphens-auto` uses embedded patterns per language, and [`hyphenation`](usage.md#hyphenation-and-justification) on the `Document` takes your exceptions |
 
 ## Side by side: the S2 invoice
 

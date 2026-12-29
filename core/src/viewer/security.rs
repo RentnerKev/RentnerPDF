@@ -1,8 +1,7 @@
 //! Viewer-only password authentication. The reconstructed bytes stay inside
 //! the renderer, distinct from the original file handed back to applications.
 
-mod aes;
-mod hash;
+mod md5;
 mod rewrite;
 mod standard;
 
@@ -13,7 +12,7 @@ use crate::pdf::syntax::{Index, LoadPdfError, Refusal, encrypted_xref_work};
 use self::standard::Standard;
 use super::{Error, MAX_FILE_BYTES, MAX_PAGE_WORK};
 
-pub(super) fn decrypt(bytes: Vec<u8>, password: &str) -> Result<Vec<u8>, Error> {
+pub(crate) fn decrypt(bytes: Vec<u8>, password: &str) -> Result<Vec<u8>, Error> {
     if bytes.len() > MAX_FILE_BYTES {
         return Err(Error::Limit);
     }

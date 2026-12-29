@@ -267,6 +267,10 @@ export type {
 } from './engine/Types/invoice-file.types.ts'
 export type { Limits, LimitsInput } from './engine/Types/limits.types.ts'
 export type {
+    PdfEncryption,
+    PdfPermissions,
+} from './engine/Types/encryption.types.ts'
+export type {
     ExportPagesOptions,
     MergePdfsOptions,
     MergeSource,

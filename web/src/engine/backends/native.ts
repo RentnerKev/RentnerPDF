@@ -6,6 +6,7 @@ import { assertIrVersion } from '../../ir/version.ts'
 import type { NativeBinding } from '../../native/Types/loader.types.ts'
 import type { BackendTheme } from '../../theme/Types/theme.types.ts'
 import { subscribeAbort } from '../abort.ts'
+import { encryptionSeed } from '../encryption.ts'
 import type {
     Backend,
     BackendOptions,
@@ -135,6 +136,25 @@ export function createNativeBackend(
             cancellable((_: void, token) =>
                 native.mergePdfs(sources, parts, token),
             )(undefined, signal),
+        encryptPdf: (source, encryption, signal) =>
+            cancellable((_: void, token) =>
+                native.encryptPdf(
+                    source,
+                    encryption.userPassword,
+                    encryption.ownerPassword,
+                    encryption.permissions,
+                    encryptionSeed(),
+                    token,
+                ),
+            )(undefined, signal),
+        encryptPdfSync: (source, encryption) =>
+            native.encryptPdfSync(
+                source,
+                encryption.userPassword,
+                encryption.ownerPassword,
+                encryption.permissions,
+                encryptionSeed(),
+            ),
         getInvoiceFile: (source, signal) =>
             cancellable((_: void, token) =>
                 native.getInvoiceFile(source, token),

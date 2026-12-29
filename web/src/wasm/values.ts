@@ -323,6 +323,14 @@ export function createWasmValues(
                         parts,
                     ),
                 ),
+            encryptPdf: (source, encryption, seed) =>
+                invoke(() =>
+                    engine.encryptPdf(
+                        fixedView(source, byteViewLength(source)),
+                        encryption,
+                        seed,
+                    ),
+                ),
             getInvoiceFile: (source) =>
                 invoke(() =>
                     engine.getInvoiceFile(

@@ -1,4 +1,5 @@
 import type { PdfSource } from '../../ir/Types/input.types.ts'
+import type { PdfEncryption } from './encryption.types.ts'
 
 /** A clockwise turn in degrees, added to the rotation a page already has. */
 export type PageRotation = 0 | 90 | 180 | 270
@@ -35,6 +36,8 @@ export interface ExportPagesOptions {
      * aborted before it started stops it.
      */
     readonly signal?: AbortSignal
+    /** Protects the new PDF with a password. */
+    readonly encryption?: PdfEncryption | undefined
 }
 
 /**
@@ -53,4 +56,6 @@ export type MergeSource =
 export interface MergePdfsOptions {
     /** Cancels the merge, like the signal of `exportPages`. */
     readonly signal?: AbortSignal
+    /** Protects the new PDF with a password. */
+    readonly encryption?: PdfEncryption | undefined
 }

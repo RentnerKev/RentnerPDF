@@ -1,3 +1,4 @@
+import type { PdfEncryption } from './encryption.types.ts'
 import type { Engine } from './engine.types.ts'
 
 /** A finished PDF for `pdfResponse()`, or its stream from `renderToStream()`. */
@@ -35,4 +36,6 @@ export interface PdfRequestOptions extends PdfResponseOptions {
      * many milliseconds.
      */
     readonly timeoutMs?: number
+    /** Protects the PDF with a password. */
+    readonly encryption?: PdfEncryption | undefined
 }

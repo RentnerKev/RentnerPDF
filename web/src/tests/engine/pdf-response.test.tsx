@@ -20,6 +20,7 @@ import { toReact } from '../react/own-to-react.ts'
 import { same } from '../same-bytes.ts'
 import { settle } from '../settle.ts'
 import { longDocument } from './batch-documents.ts'
+import { decrypted } from './decrypted.ts'
 
 const pdf = new TextEncoder().encode('%PDF-1.7 sample')
 const url = 'http://localhost/invoice.pdf'
@@ -206,6 +207,16 @@ describe.each(entries)('the answer to a request: %s', (_entry, respond) => {
         })
         const expected = await engine.render(invoice())
         expect(same(await response.bytes(), expected)).toBe(true)
+    })
+
+    test('can be protected with a password', async () => {
+        const response = await respond(new Request(url), {
+            engine: engines.engine!,
+            encryption: { userPassword: 'open' },
+        })
+        const protectedPdf = await response.bytes()
+        expect(decrypted(protectedPdf, '')).toBeUndefined()
+        expect(decrypted(protectedPdf, 'open')).toBeDefined()
     })
 
     test('uses the default engine without one', async () => {

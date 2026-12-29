@@ -1,3 +1,4 @@
+import type { PdfEncryption } from '../../engine/Types/encryption.types.ts'
 import type { Engine } from '../../engine/Types/engine.types.ts'
 import type {
     PreviewOptions,
@@ -34,11 +35,15 @@ export interface RenderToPdfOptions {
     readonly onWarning?: RenderOptions['onWarning']
     /** Draws the boxes of the layout, like `RenderOptions.debugLayout`. */
     readonly debugLayout?: boolean | undefined
+    /** Protects the PDF with a password. */
+    readonly encryption?: PdfEncryption | undefined
 }
 
 /** Options of `renderToPreview`. */
 export interface RenderToPreviewOptions
-    extends RenderToPdfOptions, Pick<PreviewOptions, 'request'> {}
+    extends
+        Omit<RenderToPdfOptions, 'encryption'>,
+        Pick<PreviewOptions, 'request'> {}
 
 /** What a prerender produced: the markup and whether React postponed parts. */
 export interface Prerendered {

@@ -60,6 +60,7 @@ export function pdfResponse(
         finishedPdfResponse(
             await renderToPdf(second as ReactNode, {
                 ...renderOptions(options),
+                encryption: options.encryption,
                 signal,
             }),
             options,

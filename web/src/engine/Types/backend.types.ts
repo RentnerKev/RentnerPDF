@@ -80,6 +80,15 @@ export interface BackendRenderResult {
     readonly imageDiagnostics?: readonly BackendImageDiagnostic[]
 }
 
+/** A checked `PdfEncryption` as it crosses into the engine. */
+export interface BackendEncryption {
+    /** Prepared with SASLprep; empty for a PDF that opens without one. */
+    readonly userPassword: string
+    readonly ownerPassword: string
+    /** The bits of the entry `P` that are set. */
+    readonly permissions: number
+}
+
 /**
  * Receives a render's progress from either binding: the stage's number
  * (0 `read`, 1 `layout`, 2 `write`, 3 `finish`, 4 `done`), the page and the
@@ -171,6 +180,21 @@ export interface Backend {
         parts: number[],
         signal?: AbortSignal,
     ): Promise<Uint8Array>
+    /**
+     * `source`, which this engine wrote, protected with AES-256 and random
+     * keys of its own (`rentnerpdf::Engine::encrypt_pdf`).
+     */
+    encryptPdf(
+        this: void,
+        source: Uint8Array,
+        encryption: BackendEncryption,
+        signal?: AbortSignal,
+    ): Promise<Uint8Array>
+    encryptPdfSync(
+        this: void,
+        source: Uint8Array,
+        encryption: BackendEncryption,
+    ): Uint8Array
     /**
      * The embedded invoice XML of a PDF, undefined without one
      * (`rentnerpdf::Engine::invoice_file`).

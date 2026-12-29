@@ -37,6 +37,8 @@ pub use content::{
     TextRegion,
 };
 pub use layout::{LayoutDocument, LayoutFonts};
+#[cfg(test)]
+pub(crate) use security::decrypt;
 pub use standard_fonts::STANDARD_FONT_FILES;
 
 use std::fmt;
@@ -357,12 +359,6 @@ impl Document {
             rgba: canvas.finish()?,
         })
     }
-}
-
-/// Overwrite sensitive key or password material without allowing LLVM dead-store elimination.
-pub(crate) fn wipe(bytes: &mut [u8]) {
-    bytes.fill(0);
-    std::hint::black_box(bytes);
 }
 
 pub(super) const UPPER_HEX: &[u8; 16] = b"0123456789ABCDEF";

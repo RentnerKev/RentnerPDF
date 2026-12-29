@@ -247,8 +247,9 @@ const selections = [
         // form fields in the layout (#549): +901 B, 51,358 bytes. Lists and
         // images behind boxes (#550, #551): +1,024 B, 52,382 bytes. The boxes
         // of the layout and the start view (#554, #553): 52,771 bytes. Notes
-        // (#552): +939 B, 53,710 bytes.
-        budget: 53 * 1024,
+        // (#552): +939 B, 53,710 bytes. Password protection with the checks of
+        // its options (#547): about +3,800 B, 57,500 bytes.
+        budget: 56.75 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -260,8 +261,8 @@ const selections = [
         // 1.3.2: the embedded invoice XML of a PDF.
         // 1.4.0: function declarations: +266 B, 10,520 bytes. No more code
         // for WebAssembly files from before 1.2.0 (#537): -512 B, 10,162
-        // bytes.
-        budget: 10 * 1024 + 128,
+        // bytes. 1.5.0: password protection (#547): +469 B, 10,631 bytes.
+        budget: 10.5 * 1024,
         excluded: [
             'jsx/evaluate',
             'engine/encode',
@@ -358,8 +359,10 @@ const selections = [
         // bytes. 1.5.0: form fields in the layout (#549): +1,029 B, 61,188
         // bytes. Lists and images behind boxes (#550, #551): +896 B, 62,084
         // bytes. The boxes of the layout and the start view (#554, #553):
-        // 62,509 bytes. Notes (#552): +940 B, 63,449 bytes.
-        budget: 62 * 1024 + 512,
+        // 62,509 bytes. Notes (#552): +940 B, 63,449 bytes. Password
+        // protection with the checks of its options (#547): about +4,350 B,
+        // 67,800 bytes.
+        budget: 66.75 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
