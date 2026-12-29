@@ -247,6 +247,32 @@ test('applies the factor of the row to a viewer with another version', () => {
     )
 })
 
+/** The samples with a change to the first round of PDF.js. */
+function withChange<T extends { viewer: string; round: number }>(
+    all: readonly T[],
+    change: { ms: number } | { round: number },
+): T[] {
+    return all.map((sample) =>
+        sample.viewer === 'pdfjs' && sample.round === 0
+            ? Object.assign({}, sample, change)
+            : sample,
+    )
+}
+
+test('checks the samples of viewers that keep their published figures', () => {
+    for (const change of [{ ms: 0 }, { round: 1 }])
+        for (const changed of [
+            { ...slower, samples: withChange(slower.samples, change) },
+            {
+                ...slower,
+                drawing: { samples: withChange(drawing.samples, change) },
+            },
+        ])
+            expect(() =>
+                viewerSections(changed, commit, runUrl, repository, published),
+            ).toThrow('viewer')
+})
+
 test('rejects a projection without samples or figures of the previous release', () => {
     expect(() =>
         viewerSections(result, commit, runUrl, repository, published),

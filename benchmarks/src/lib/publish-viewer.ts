@@ -153,11 +153,12 @@ function projectedTimings(
     cell: Cell,
     isSameVersion: boolean,
 ): Timing {
-    if (!rows) return timings(samples, cell)
+    // Also checks the samples of a viewer that keeps its published figures.
+    const { median, p90 } = timings(samples, cell)
+    if (!rows) return { median, p90 }
     if (cell.viewer !== 'rentner' && isSameVersion)
         return publishedTiming(rows, cell)
     const factor = rowFactor(samples, rows, cell)
-    const { median, p90 } = timings(samples, cell)
     return { median: median * factor, p90: p90 * factor }
 }
 
@@ -366,7 +367,7 @@ export function viewerSections(
         '',
         firstPages([{ ...measured[0]!, ids: readmeDocuments }]),
         '',
-        `${method} over localhost.${published ? ` RentnerPDF is [projected](docs/benchmarks.md#viewer-projection) onto the published v${published.version} run, and the other viewers keep their figures from it.` : ''}`,
+        `${method} over localhost.${published ? ` RentnerPDF is [projected](docs/benchmarks.md#viewer-projection) onto the published v${published.version} run, and the other viewers keep their figures from it while their versions are the same.` : ''}`,
     ].join('\n')
     const report = [
         '## PDF viewers',
