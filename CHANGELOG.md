@@ -2,6 +2,13 @@
 
 ## v1.5.0
 
+### Fonts
+
+- `font-['Poppins'] font-semibold` finds the file with that weight, also if the web font names it `Poppins SemiBold` and does not say that the weights belong together. The same goes for italics and widths. Names such as `font-['Poppins_SemiBold']` keep working ([guide](docs/usage.md#fonts-and-fallback)). [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
+- If the first registered font is such a file, text without a family now uses all registered weights of its family. Before, it used that one file for every weight. [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
+- `font-thin` and `font-extralight` tell files apart that both state a weight of 250, as many Google Fonts do. [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
+- The `UNREGISTERED_FONT` warning lists the weights of the registered families. [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
+
 ### Images behind boxes
 
 - `background` puts an image or an SVG behind a `Page`, `View`, `Header`, `Footer`, `Link`, `Keep`, `Row` or `Cell`, for example a photo with a heading on it or a pattern of dots. `bg-cover`, `bg-contain`, `bg-size-[…]`, `bg-center` and the other places, `bg-no-repeat` and the other ways to repeat work as in Tailwind CSS. The PDF contains the image once, however often it is repeated ([guide](docs/usage.md#images-behind-boxes)). [#570](https://github.com/RentnerKev/RentnerPDF/pull/570)

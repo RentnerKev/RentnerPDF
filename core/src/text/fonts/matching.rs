@@ -191,11 +191,9 @@ impl FontRegistry {
     /// split the characters of one face. Empty when no font is registered.
     fn build_font_chain(&self, style: &ParagraphStyle) -> FontChain {
         let mut faces: Vec<FontInstance> = Vec::new();
-        let push = |faces: &mut Vec<FontInstance>, family: Option<&Family>| {
-            let Some(family) = family else {
-                return;
-            };
-            for (id, face, slant) in self.match_faces(family, style) {
+        let push = |faces: &mut Vec<FontInstance>, family: Option<&[FontId]>| {
+            let candidates = family.unwrap_or_default();
+            for (id, face, slant) in self.match_faces(candidates, style) {
                 if !faces.iter().any(|known| known.id == id) {
                     faces.push(FontInstance {
                         id,
@@ -204,7 +202,7 @@ impl FontRegistry {
                 }
             }
         };
-        let default = self.default_family();
+        let default = self.default_family().map(|family| family.faces.as_slice());
         for name in &style.font_family {
             let name = name.trim();
             if GENERIC_FAMILIES
@@ -213,15 +211,36 @@ impl FontRegistry {
             {
                 push(&mut faces, default);
             } else {
-                push(&mut faces, self.family(name));
+                push(&mut faces, self.family(name).map(|family| &*family.faces));
             }
         }
         let explicit = faces.len();
         push(&mut faces, default);
         for family in self.visible_families() {
-            push(&mut faces, Some(family));
+            push(&mut faces, Some(&family.faces));
+            for part in self.own_families(family) {
+                push(&mut faces, Some(&part));
+            }
         }
         FontChain { faces, explicit }
+    }
+
+    /// The faces of a family by the family names in their files, if there are
+    /// several. A file with another weight can have characters that the best
+    /// match lacks.
+    fn own_families(&self, family: &Family) -> Vec<Vec<FontId>> {
+        let mut parts: Vec<(Option<&str>, Vec<FontId>)> = Vec::new();
+        for &id in &family.faces {
+            let own = self.face(id).and_then(|face| face.own_family.as_deref());
+            match parts.iter_mut().find(|(name, _)| *name == own) {
+                Some((_, faces)) => faces.push(id),
+                None => parts.push((own, vec![id])),
+            }
+        }
+        if parts.len() < 2 {
+            return Vec::new();
+        }
+        parts.into_iter().map(|(_, faces)| faces).collect()
     }
 
     /// Promotes the rule families within the implicit part of the chain.
@@ -279,25 +298,26 @@ impl FontRegistry {
         self.family(&self.families.first()?.key)
     }
 
-    /// Families in registration order, without default families that a user
-    /// family of the same name replaces.
+    /// Families in registration order, without other names of their faces and
+    /// without default families that a user family of the same name replaces.
     pub(super) fn visible_families(&self) -> impl Iterator<Item = &Family> {
         self.families.iter().filter(|family| {
-            family.origin == FontOrigin::User
-                || !self
-                    .families
-                    .iter()
-                    .any(|other| other.origin == FontOrigin::User && other.key == family.key)
+            !family.is_alias
+                && (family.origin == FontOrigin::User
+                    || !self
+                        .families
+                        .iter()
+                        .any(|other| other.origin == FontOrigin::User && other.key == family.key))
         })
     }
 
-    /// CSS font matching within one family: the closest stretch first, then
-    /// the closest slant, then the closest weight. Returns every face that
-    /// matches equally well, in the order of registration, with the slant
-    /// that instantiates its variable axes.
+    /// CSS font matching within the faces of a family: the closest stretch
+    /// first, then the closest slant, then the closest weight. Returns every
+    /// face that matches equally well, in the order of registration, with the
+    /// slant that instantiates its variable axes.
     fn match_faces<'a>(
         &'a self,
-        family: &Family,
+        family: &[FontId],
         style: &ParagraphStyle,
     ) -> impl Iterator<Item = (FontId, &'a Face, FontStyle)> {
         let slant_order = match style.font_style {
@@ -307,7 +327,7 @@ impl FontRegistry {
         };
         let mut best: Option<MatchRank> = None;
         let mut matches = Vec::new();
-        for &id in &family.faces {
+        for &id in family {
             let Some(face) = self.face(id) else {
                 continue;
             };

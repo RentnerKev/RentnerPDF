@@ -11,6 +11,7 @@ import {
     Text,
 } from '../../index.ts'
 import { withCharacters } from '../fonts/characters.ts'
+import { renamed } from '../fonts/names.ts'
 import { woff } from '../fonts/woff.ts'
 import { woff2 } from '../fonts/woff2.ts'
 import { fixture, notoSans, pdfText } from '../fixtures.ts'
@@ -51,6 +52,33 @@ function sample(text: string) {
     )
 }
 
+/** The files of a family whose names have the weight in them. */
+const exampleFiles = [
+    renamed(notoSans, {
+        family: 'Example',
+        postScript: 'Example-Regular',
+        weight: 400,
+    }),
+    renamed(notoSans, {
+        family: 'Example SemiBold',
+        postScript: 'Example-SemiBold',
+        weight: 600,
+    }),
+]
+
+/** The PostScript name of the font that a line with these classes embeds. */
+async function embeddedFont(engine: Engine, className: string) {
+    const { pdf, warnings } = await engine.renderDetailed(
+        <Document>
+            <Page>
+                <Text className={className}>Total</Text>
+            </Page>
+        </Document>,
+    )
+    expect(warnings).toEqual([])
+    return /\/FontName\/[A-Z]{6}\+([\w-]+)/.exec(pdfText(pdf))?.[1]
+}
+
 async function rendered(options: EngineOptions, text: string) {
     const engine = await createEngine(options)
     try {
@@ -86,6 +114,36 @@ for (const backend of backends) {
                     )
                     expect(same(result.pdf, plain.pdf)).toBe(true)
                     expect(result.warnings).toEqual(plain.warnings)
+                }
+            },
+        )
+
+        test.each([
+            ['TrueType', (font: Uint8Array) => font],
+            ['WOFF', woff],
+            ['WOFF2', (font: Uint8Array) => woff2(font)],
+        ] as const)(
+            '%s files that name their weight as a family share one',
+            async (_format, pack) => {
+                const engine = await createEngine({
+                    backend,
+                    fonts: exampleFiles.map((font) => pack(font)),
+                })
+                try {
+                    const embedded = await Promise.all(
+                        [
+                            "font-['Example']",
+                            "font-['Example'] font-semibold",
+                            "font-['Example_SemiBold']",
+                        ].map((className) => embeddedFont(engine, className)),
+                    )
+                    expect(embedded).toEqual([
+                        'Example-Regular',
+                        'Example-SemiBold',
+                        'Example-SemiBold',
+                    ])
+                } finally {
+                    await engine.close()
                 }
             },
         )

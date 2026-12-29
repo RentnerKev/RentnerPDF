@@ -2,6 +2,8 @@
 //! falls back to the default family, which nobody would notice without a
 //! warning.
 
+use std::fmt::Write as _;
+
 use super::{Family, FontRegistry};
 use crate::style::closest;
 use crate::warning::{Warning, WarningCode};
@@ -45,16 +47,55 @@ impl FontRegistry {
             let face = self.face(*family.faces.first()?)?;
             Some(face.info.family())
         };
-        let registered: Vec<&str> = self.visible_families().filter_map(name).collect();
+        let mut registered = String::new();
+        for family in self.visible_families() {
+            let separator = if registered.is_empty() { "" } else { ", " };
+            let _ = write!(
+                registered,
+                "{separator}`{}` ({})",
+                name(family).unwrap_or_default(),
+                self.weights(family)
+            );
+        }
         let used = self.default_family().and_then(name).unwrap_or_default();
-        let suggestion = closest(family, registered.iter().copied()).map(str::to_owned);
+        let own_names = self
+            .faces
+            .iter()
+            .filter_map(|face| face.own_family.as_deref());
+        let names = self.visible_families().filter_map(name).chain(own_names);
+        let suggestion = closest(family, names).map(str::to_owned);
         Warning::new(
             WarningCode::UnregisteredFont,
             format!(
-                "no font of the family `{family}` is registered, so the text uses `{used}`; registered families: `{}`",
-                registered.join("`, `")
+                "no font of the family `{family}` is registered, so the text uses `{used}`; registered families: {registered}"
             ),
         )
         .with_suggestion(suggestion)
+    }
+
+    /// The weights of a family in ascending order: `400, 700`, and `300–800`
+    /// for a variable font.
+    fn weights(&self, family: &Family) -> String {
+        let mut weights: Vec<(u16, u16)> = family
+            .faces
+            .iter()
+            .filter_map(|&id| {
+                let (min, max) = self.face(id)?.capabilities.weight;
+                Some((min.round() as u16, max.round() as u16))
+            })
+            .collect();
+        weights.sort_unstable();
+        weights.dedup();
+        let weights: Vec<String> = weights
+            .into_iter()
+            .map(|(min, max)| {
+                if min == max {
+                    min.to_string()
+                } else {
+                    format!("{min}–{max}")
+                }
+            })
+            .collect();
+        weights.join(", ")
     }
 }
