@@ -1,10 +1,9 @@
-import { createEngine, themeFromCss, type Engine } from '@rentnerkev/pdf'
+import { createEngine, type Engine } from '@rentnerkev/pdf'
 import { pdfResponse, renderToPdfDetailed } from '@rentnerkev/pdf/react'
 import { createElement } from 'react'
 import { InvoiceDocument } from '../pdf/invoice.tsx'
 import { loadInvoice } from '../pdf/invoice-data.ts'
-// The app's tokens, read at build time: the server output needs no CSS files.
-import appCss from '../styles.css?raw'
+import { theme } from '../pdf.config.ts'
 
 type Backend = 'auto' | 'wasm'
 
@@ -14,28 +13,21 @@ const engines = new Map<Backend, Promise<Engine>>()
 export function pdfEngine(backend: Backend): Promise<Engine> {
     let engine = engines.get(backend)
     if (engine === undefined) {
-        engine = createEngine({
-            backend,
-            theme: themeFromCss(appCss, { source: 'src/styles.css' }),
-        })
+        engine = createEngine({ backend, theme })
         engines.set(backend, engine)
     }
     return engine
 }
 
 /** Answers a request with the PDF of the invoice. */
-export async function invoicePdfResponse(
+export function invoicePdfResponse(
     request: Request,
     number: string,
 ): Promise<Response> {
     return pdfResponse(
         request,
         createElement(InvoiceDocument, { invoice: loadInvoice(number) }),
-        {
-            engine: await pdfEngine('auto'),
-            filename: `${number}.pdf`,
-            timeoutMs: 10_000,
-        },
+        { filename: `${number}.pdf`, timeoutMs: 10_000 },
     )
 }
 

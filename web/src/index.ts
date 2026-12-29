@@ -116,6 +116,8 @@ export type {
 } from './components/Types/props.types.ts'
 export type { QrErrorCorrection } from './qr/Types/qr.types.ts'
 export { createEngine } from './engine/create-engine.ts'
+export { configurePdf } from './engine/pdf-config.ts'
+export type { PdfConfig } from './engine/Types/pdf-config.types.ts'
 export { createInvoice } from './invoice/create-invoice.ts'
 export { loadInvoiceValidation } from './invoice/generated-xml-validation.ts'
 export { invoiceToXml } from './invoice/invoice-to-xml.ts'

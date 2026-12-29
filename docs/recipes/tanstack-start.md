@@ -74,44 +74,34 @@ export function cn(...inputs: ClassValue[]): string {
 
 For completions in `cn()` and the table props, add to `.vscode/settings.json`: `"tailwindCSS.classFunctions": ["cn", "clsx", "twMerge"]` and `"tailwindCSS.classAttributes": ["class", "className", "rowClassName", "headerClassName", "cellClassName"]`. The `className` keys inside objects (data-table `columns`, `totals`, `runningTotals`) need `"tailwindCSS.experimental.classRegex": ["[cC]lassName:\\s*['\"]([^'\"]*)"]` as well.
 
-## The engine
+## Theme, fonts and limits
 
-`src/server/pdf-engine.ts`:
+[`configurePdf()`](../usage.md#one-setup-for-all-renders) sets up all renders. `src/pdf.config.ts`:
 
-<!-- snippet: web/src/tests/docs/recipes/tanstack-start/server/pdf-engine.ts#engine -->
+<!-- snippet: web/src/tests/docs/recipes/tanstack-start/pdf.config.ts#config -->
 
 ```ts
-import { createEngine, type Engine } from '@rentnerkev/pdf'
+import { configurePdf } from '@rentnerkev/pdf'
 import { themeFromCssFile } from '@rentnerkev/pdf/node'
 
-let engine: Promise<Engine> | undefined
-
-// One engine per server process, created on first use.
-export function pdfEngine(): Promise<Engine> {
-    return (engine ??= themeFromCssFile('src/styles.css').then((theme) =>
-        createEngine({ theme }),
-    ))
-}
+// The engine starts with the first render, and all renders share it.
+configurePdf(async () => ({
+    theme: await themeFromCssFile('src/styles.css'),
+}))
 ```
 
 `themeFromCssFile()` reads the CSS and its `@rentnerkev/*` imports at run time, relative to the working directory: right for `vite dev` and for servers started from the project directory. When only `.output` is deployed, read the CSS at build time instead; Vite inlines it into the server bundle:
 
-<!-- snippet: web/src/tests/docs/recipes/tanstack-start/server/pdf-engine-build-time.ts#engine -->
+<!-- snippet: web/src/tests/docs/recipes/tanstack-start/pdf.config.build-time.ts#config -->
 
 ```ts
-import { createEngine, themeFromCss, type Engine } from '@rentnerkev/pdf'
-import appCss from '../styles.css?raw'
+import { configurePdf, themeFromCss } from '@rentnerkev/pdf'
+import appCss from './styles.css?raw'
 
-let engine: Promise<Engine> | undefined
-
-export function pdfEngine(): Promise<Engine> {
-    return (engine ??= createEngine({
-        theme: themeFromCss(appCss, { source: 'src/styles.css' }),
-    }))
-}
+configurePdf({ theme: themeFromCss(appCss, { source: 'src/styles.css' }) })
 ```
 
-`themeFromCss()` does not follow `@import`s (it lists them in `engine.themeWarnings`), so keep the tokens the PDFs use in that file.
+`themeFromCss()` does not follow `@import`s (each one is an `INVALID_THEME` warning in the console of `vite dev`), so keep the tokens the PDFs use in that file.
 
 ## The document
 
@@ -197,7 +187,7 @@ export function InvoiceDocument({ invoice }: { invoice: Promise<Invoice> }) {
 
 `Invoice`, `InvoiceItem` and `loadInvoice()` are the app's own types and data access. The fixture's [`invoice.tsx`](../../tests/e2e/fixtures/tanstack-start/src/pdf/invoice.tsx) is the complete, tested version (address field, VAT, totals, context).
 
-Vite puts the logo into the server bundle, because a path for `readFile` breaks when only `.output` is deployed. `?raw` gives an SVG as markup. For a photo or a font, `?inline` gives a `data:` URL, which `<Image src>` and `createEngine({ fonts })` take as it is:
+Vite puts the logo into the server bundle, because a path for `readFile` breaks when only `.output` is deployed. `?raw` gives an SVG as markup. For a photo or a font, `?inline` gives a `data:` URL, which `<Image src>` and `configurePdf({ fonts })` take as it is:
 
 <!-- snippet: web/src/tests/docs/recipes/tanstack-start/pdf/team-photo.tsx#photo -->
 
@@ -217,24 +207,20 @@ export function TeamPhoto() {
 <!-- snippet: web/src/tests/docs/recipes/tanstack-start/server/invoice-pdf.ts#response -->
 
 ```ts
+import '../pdf.config.ts'
 import { pdfResponse } from '@rentnerkev/pdf/react'
 import { createElement } from 'react'
 import { loadInvoice } from '../pdf/invoice-data.ts'
 import { InvoiceDocument } from '../pdf/invoice.tsx'
-import { pdfEngine } from './pdf-engine.ts'
 
-export async function invoicePdfResponse(
+export function invoicePdfResponse(
     request: Request,
     number: string,
 ): Promise<Response> {
     return pdfResponse(
         request,
         createElement(InvoiceDocument, { invoice: loadInvoice(number) }),
-        {
-            engine: await pdfEngine(),
-            filename: `${number}.pdf`,
-            timeoutMs: 10_000,
-        },
+        { filename: `${number}.pdf`, timeoutMs: 10_000 },
     )
 }
 ```
@@ -280,33 +266,36 @@ The code below comes from the [example app](../../examples/tanstack-start/README
 
 ### Pages from the server
 
-`PdfPreview` shows the pages of a document while its data changes. A server route lays them out with the native engine, so the browser loads no WebAssembly. `src/server/invoice-preview.ts`:
+`PdfPreview` shows the pages of a document while its data changes. A server route lays them out with the native engine, so the browser loads no WebAssembly. `src/pdf.config.ts` limits the pages, because the route renders what a browser sends:
+
+<!-- snippet: examples/tanstack-start/src/pdf.config.ts -->
+
+```ts
+import { configurePdf } from '@rentnerkev/pdf'
+
+// Fonts, the theme and limits for every PDF that the server renders. The
+// preview renders what a browser sends, so its documents have a limit.
+configurePdf({ limits: { maxPages: 50 } })
+```
+
+`src/server/invoice-preview.ts`:
 
 <!-- snippet: examples/tanstack-start/src/server/invoice-preview.ts -->
 
 ```ts
-import { createEngine, previewResponse, type Engine } from '@rentnerkev/pdf'
+import '../pdf.config.ts'
+import { previewResponse } from '@rentnerkev/pdf'
 import { invoiceDocument } from '../pdf/invoice-document.ts'
 import { invoiceDraft } from '../pdf/invoice-draft.ts'
 
-// One engine per server process, shared by all requests.
-let engine: Promise<Engine> | undefined
-function pdfEngine(): Promise<Engine> {
-    return (engine ??= createEngine({ limits: { maxPages: 50 } }))
-}
-
 /** Lays out the pages of the posted draft that the preview asks for. */
-export async function invoicePreview(request: Request): Promise<Response> {
-    return previewResponse(
-        request,
-        (input) => {
-            const draft = invoiceDraft.safeParse(input)
-            return draft.success
-                ? invoiceDocument(draft.data)
-                : new Response('Invalid invoice', { status: 400 })
-        },
-        { engine: await pdfEngine() },
-    )
+export function invoicePreview(request: Request): Promise<Response> {
+    return previewResponse(request, (input) => {
+        const draft = invoiceDraft.safeParse(input)
+        return draft.success
+            ? invoiceDocument(draft.data)
+            : new Response('Invalid invoice', { status: 400 })
+    })
 }
 ```
 

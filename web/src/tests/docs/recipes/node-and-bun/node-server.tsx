@@ -3,12 +3,12 @@
 
 // #region server
 import { createServer } from 'node:http'
-import { engine } from './pdf/engine.ts'
+import { render } from '@rentnerkev/pdf'
 import { Invoice } from './pdf/invoice.tsx'
 
 createServer(async (request, response) => {
     if (request.url !== '/invoice.pdf') return response.writeHead(404).end()
-    const pdf = await engine.render(<Invoice number="RE-2026-0042" />)
+    const pdf = await render(<Invoice number="RE-2026-0042" />)
     response
         .writeHead(200, {
             'content-type': 'application/pdf',

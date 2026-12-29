@@ -1,6 +1,7 @@
 // The engine that `usePdf()` and `<PdfPreview document>` share without
 // `engine`: one worker for the page, and another one once that is of no use.
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test'
+import { configurePdf } from '../../index.ts'
 import { settle } from '../settle.ts'
 import { replaceWorker } from './fake-worker.ts'
 
@@ -9,6 +10,7 @@ beforeEach(() => {
     fake = replaceWorker()
 })
 afterEach(() => fake.restore())
+afterAll(() => configurePdf({}))
 
 let copies = 0
 /** A page of its own: the module keeps the engine of the page. */
@@ -57,5 +59,60 @@ test('a worker that breaks is replaced', async () => {
     // The broken one is closed, and later errors of it change nothing.
     expect(fake.started[0]?.terminated).toBe(true)
     fake.started[0]?.fail('again')
+    expect(await sharedWorkerEngine()).toBe(await next)
+})
+
+test('configurePdf() sets up the worker, which starts at once', async () => {
+    const { sharedWorkerEngine } = await newPage()
+    // The options of the server that a worker does not have change nothing.
+    configurePdf({ strict: true, backend: 'native', threads: 2 })
+    expect(fake.started).toEqual([])
+    const opening = sharedWorkerEngine()
+    expect(fake.started).toHaveLength(1)
+    expect(fake.started[0]?.init()).toMatchObject({
+        settings: { strict: true },
+        defaultFont: true,
+    })
+    fake.started[0]?.ready()
+    expect((await opening).backend).toBe('wasm')
+})
+
+test('a function loads the options with the first render', async () => {
+    const { sharedWorkerEngine } = await newPage()
+    let calls = 0
+    configurePdf(async () => {
+        calls += 1
+        if (calls === 1) throw new Error('the font is not there')
+        return { defaultFont: false }
+    })
+    expect(calls).toBe(0)
+    expect(String(await settle(sharedWorkerEngine()))).toBe(
+        'Error: the font is not there',
+    )
+    expect(fake.started).toEqual([])
+
+    const opening = sharedWorkerEngine()
+    await Bun.sleep(0)
+    expect(fake.started).toHaveLength(1)
+    expect(fake.started[0]?.init().defaultFont).toBe(false)
+    fake.started[0]?.ready()
+    expect(await sharedWorkerEngine()).toBe(await opening)
+    expect(calls).toBe(2)
+})
+
+test('other options start another worker for the next render', async () => {
+    const { sharedWorkerEngine } = await newPage()
+    configurePdf({ strict: true })
+    const opening = sharedWorkerEngine()
+    fake.started[0]?.ready()
+    const first = await opening
+    configurePdf({ strict: false })
+    expect(fake.started).toHaveLength(1)
+    const next = sharedWorkerEngine()
+    expect(fake.started[1]?.init().settings.strict).toBe(false)
+    fake.started[1]?.ready()
+    expect(await next).not.toBe(first)
+    expect(fake.started[0]?.terminated).toBe(true)
+    expect(fake.started[1]?.terminated).toBe(false)
     expect(await sharedWorkerEngine()).toBe(await next)
 })

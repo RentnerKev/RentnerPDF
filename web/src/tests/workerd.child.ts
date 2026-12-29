@@ -22,6 +22,7 @@ globalThis.fetch = (async () => {
 }) as unknown as typeof fetch
 
 const {
+    configurePdf,
     createEngine,
     document,
     exportPages,
@@ -54,8 +55,8 @@ const invoicePdf = await engine.render(
         [page({}, [text('Invoice')])],
     ),
 )
-// The root functions that render have no default engine in a Worker, but
-// take one where they have the option.
+// The root functions that render need fonts in a Worker: from an engine,
+// where they take one, or from configurePdf().
 const label = document({}, [page({}, [text('Hello')])])
 const request = new Request('http://localhost/label.pdf')
 const xml = fixture('zugferd/factur-x.xml')
@@ -88,6 +89,17 @@ await engine.close()
 const invoice = await getInvoiceFile(invoicePdf)
 const exported = await exportPages(invoicePdf, { pages: [0] })
 const merged = await mergePdfs([pdf, exported])
+// With configurePdf(), all of them use its options.
+configurePdf({ defaultFont: false, limits: { maxPages: 1 } })
+const limited = String(await settle(mergePdfs([pdf, pdf])))
+configurePdf({})
+const withoutFonts = String(await settle(render(label)))
+configurePdf(options)
+const configured = [
+    await render(label),
+    await pdfResponse(request, label).then((answer) => answer.bytes()),
+    await mergePdfs([pdf, pdf]),
+].map(isPdf)
 function isPdf(bytes: Uint8Array) {
     return new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-'
 }
@@ -107,5 +119,8 @@ console.log(
         answered,
         previewed,
         invoiceView,
+        limited,
+        withoutFonts,
+        configured,
     }),
 )

@@ -17,7 +17,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [IR versioning](#ir-versioning)
 - [Quick start](#quick-start)
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
-- [Engine](#engine): options, backends, cancellation, progress, batches, streams, HTTP responses, fonts at run time, closing
+- [Engine](#engine): one setup for all renders, options, backends, cancellation, progress, batches, streams, HTTP responses, fonts at run time, closing
 - [Components](#components): document, pages, boxes, text, page flow, columns, lists
 - [Styling](#styling): `className`, `style`, space and lines between children, underlines, alignment, invisible boxes, opacity, gradients, shadows, transforms, themes, editor support
 - [Tables](#tables): element tables, data tables and one line between cells
@@ -261,7 +261,7 @@ export async function answer(request: Request, id: string): Promise<Response> {
 
 - Keep the project's JSX setup; `react` and `react-dom` 19 are optional peer dependencies.
 - Load data with `use()` (inside or outside `<Suspense>`), not with `async` components. Every error React reports fails the render, also inside `<Suspense>`, with React's `componentStack`. `timeoutMs` and `signal` abort a render that takes too long (`ABORTED`), React and the engine alike.
-- `renderToPdfDetailed()` returns page count, warnings and wrap diagnostics like `engine.renderDetailed()`. Without `engine`, the default engine of `render()` is used.
+- `renderToPdfDetailed()` returns page count, warnings and wrap diagnostics like `engine.renderDetailed()`. Without `engine`, the engine of `render()` is used, with the options of [`configurePdf()`](#one-setup-for-all-renders).
 - Run servers with `NODE_ENV=production`: React's development build is about five times slower on element-heavy documents.
 - Effects never run and state keeps its initial value: a document is rendered once.
 
@@ -335,6 +335,48 @@ const ir = await renderToIr(
 ```
 
 ## Engine
+
+### One setup for all renders
+
+`render()`, `renderToPdf()`, `pdfResponse()` and the other functions of the package share one engine, which starts with the first render. `configurePdf()` gives it your fonts, theme and limits. Put the call into a file of its own, for example `pdf.config.ts`:
+
+<!-- snippet: web/src/tests/docs/usage/configure/pdf.config.ts#config -->
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { configurePdf } from '@rentnerkev/pdf'
+
+configurePdf(async () => ({
+    fonts: [
+        await readFile('fonts/Brand-Regular.ttf'),
+        await readFile('fonts/Brand-Bold.ttf'),
+    ],
+    theme: { '--color-brand': '#0f766e' },
+}))
+```
+
+Import this file where you render, and leave the options out everywhere else:
+
+<!-- snippet: web/src/tests/docs/usage/configure/route.tsx#route -->
+
+```tsx
+import './pdf.config.ts'
+import { pdfResponse } from '@rentnerkev/pdf'
+
+export function GET(request: Request): Promise<Response> {
+    return pdfResponse(request, <Invoice number="RE-1001" />)
+}
+```
+
+- **Options:** `configurePdf()` takes the [options of `createEngine()`](#your-own-engine), or a function that returns them. The function runs with the first render, not when your server starts. If it fails, for example because a font file is missing, the render fails with its error, and the next render tries again.
+- **Where to import it:** in every file that renders, or once where your server starts. The file runs only once, however many files import it.
+- **What it applies to:** every function that renders or reads a PDF without an `engine`, also from `@rentnerkev/pdf/react`, on Node.js, Bun and [Cloudflare Workers](recipes/cloudflare-workers.md). In the browser, it sets up the worker of `usePdf()`, `<PdfPreview document>` and `<PdfDownload>` ([own fonts in the browser](#browser-preview)). An `engine` that you pass wins.
+- **Mistakes in the theme** go to `onWarning`, or to the console during development.
+- Another call replaces all options for the renders that start afterwards.
+
+### Your own engine
+
+Create an engine yourself if you need several with different options, [add fonts later](#fonts-later-and-closing), render [many documents](#many-documents) or close it. Its methods render with it, and the functions take it as `engine`. `configurePdf()` does not change it.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#create -->
 
@@ -414,7 +456,7 @@ const { pageCount, warnings, diagnostics } = await engine.renderDetailed(letter)
 const sameBytes: Uint8Array = engine.renderSync(letter)
 ```
 
-`render(element)`, `renderDetailed()` and `renderToStream()` from `@rentnerkev/pdf` create a default engine (bundled fonts, default options) on first use and reuse it; use your own engine for fonts, themes or `strict`.
+`render(element)`, `renderDetailed()` and `renderToStream()` from `@rentnerkev/pdf` do the same with the engine of [`configurePdf()`](#one-setup-for-all-renders). Without a configuration, it has the bundled fonts and the default options.
 
 **Backends.** Both render the same input to the same bytes, except letterheads in documents with a `standard`: only the native engine draws them ([PDF/A](#pdfa-and-attachments)), the WebAssembly engine fails with `UNSUPPORTED_LETTERHEAD`. The native engine renders on its own threads, off the event loop: at most `threads` documents at once, further renders wait in order (`engine.stats().rendersQueued`). The WebAssembly engine renders on the calling thread: `render()` returns a promise but blocks the thread while it works. If its module crashes, the call rejects with `INTERNAL` (a bug in RentnerPDF) and the engine starts the module again for the next call; it registers the same font buffers again, so leave them unchanged.
 
@@ -603,7 +645,7 @@ export function letterPdf(request: Request): Promise<Response> {
 }
 ```
 
-- **With a request**, it renders the document, and stops the render when the client leaves. Nobody reads that answer, so it is an empty one with the status 499 and no error for your log. A render that fails, or takes longer than `timeoutMs`, rejects before anything is sent, so the framework answers with its error page. Without `engine`, it uses the engine of `render()`; Cloudflare Workers need their own.
+- **With a request**, it renders the document, and stops the render when the client leaves. Nobody reads that answer, so it is an empty one with the status 499 and no error for your log. A render that fails, or takes longer than `timeoutMs`, rejects before anything is sent, so the framework answers with its error page. Without `engine`, it uses the engine of `render()`; Cloudflare Workers need [`configurePdf()`](#one-setup-for-all-renders) with your fonts then.
 - **With a finished PDF**, `pdfResponse(pdf, { filename })` takes its bytes or a stream.
 - `filename` is any text: umlauts and emoji arrive, and characters that no file name can have, such as `/`, `"` and line breaks, become `_`. A very long name is shortened before its extension. The browser shows the PDF; `download: true` saves it as a file instead. Your own `headers` win over the ones that `pdfResponse()` sets, `content-type` and `content-disposition`.
 
@@ -1222,7 +1264,7 @@ const appEngine = await createEngine({
 - The reader takes `@theme` blocks, custom properties on `:root` and on `.rentner-pdf` (`scopes` option), and `@media print`; it never runs Tailwind. Keep dark web values on `:root` and paper values in `.rentner-pdf`; the shared `--rentner-*` tokens default to paper colors.
 - Override order: Tailwind default → `@rentnerkev/pdf/tailwind.css` → app CSS (`@theme`, `:root`, scopes) → JS overrides.
 - `themeFromCss(css)` works in any runtime; `themeFromCssFile()` (`@rentnerkev/pdf/node`) follows relative imports and `@rentnerkev/*` packages. `rootFontSize` changes what `1rem` is.
-- Broken CSS never throws: problems are `INVALID_THEME` warnings in `engine.themeWarnings`.
+- Broken CSS never throws: problems are `INVALID_THEME` warnings in `engine.themeWarnings`. With `configurePdf()`, they go to `onWarning`, or to the console during development.
 
 ### Editor support
 
@@ -3173,7 +3215,23 @@ export function InvoiceLink({ draft }: { draft: Draft }) {
 }
 ```
 
-For your own fonts, theme or limits, create the engine yourself and pass it as `engine`: `usePdf(document, { engine: pdfEngine })`, `<PdfPreview document={…} engine={pdfEngine} />` or `<PdfDownload document={…} engine={pdfEngine}>`. The variable keeps one engine for the page, because `usePdf()` calls the function for every render:
+For your own fonts, theme or limits, call [`configurePdf()`](#one-setup-for-all-renders) in a file that your page imports. The browser has no file system, so load the font from its URL:
+
+<!-- snippet: web/src/tests/docs/usage/preview/pdf.config.ts#config -->
+
+```ts
+import { configurePdf } from '@rentnerkev/pdf'
+
+configurePdf(async () => {
+    const font = await fetch('/fonts/Brand.woff2')
+    return {
+        fonts: [await font.arrayBuffer()],
+        theme: { '--color-brand': '#0f766e' },
+    }
+})
+```
+
+If you need several engines, create them yourself and pass one as `engine`: `usePdf(document, { engine: pdfEngine })`, `<PdfPreview document={…} engine={pdfEngine} />` or `<PdfDownload document={…} engine={pdfEngine}>`. The variable keeps one engine for the page, because `usePdf()` calls the function for every render:
 
 <!-- snippet: web/src/tests/docs/usage/preview/worker-engine.ts#engine -->
 

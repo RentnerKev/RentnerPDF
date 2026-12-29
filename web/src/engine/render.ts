@@ -1,7 +1,12 @@
 import { createEngine } from './create-engine.ts'
+import { openConfigured, pdfConfig } from './pdf-config.ts'
 import { pdfStream } from './render-stream.ts'
 import type { PdfSource } from '../ir/Types/input.types.ts'
-import type { Engine, RenderInput } from './Types/engine.types.ts'
+import type {
+    Engine,
+    EngineOptions,
+    RenderInput,
+} from './Types/engine.types.ts'
 import type {
     GetInvoiceFileOptions,
     InvoiceFile,
@@ -11,36 +16,50 @@ import type {
     MergePdfsOptions,
     MergeSource,
 } from './Types/page-export.types.ts'
+import type { ConfiguredEngine } from './Types/pdf-config.types.ts'
 import type {
     PreviewOptions,
     RenderOptions,
 } from './Types/render-options.types.ts'
 import type { PdfBytes, RenderResult } from './Types/render-result.types.ts'
 
-let createDefaultEngine: () => Promise<Engine> = createEngine
-let defaultEngine: Promise<Engine> | undefined
+/** Creates the default engine; without a configuration, it gets no options. */
+type CreateDefaultEngine = (
+    options: EngineOptions | undefined,
+) => Promise<Engine>
+
+let createDefaultEngine: CreateDefaultEngine = createEngine
+let shared: ConfiguredEngine<Engine> | undefined
 
 /** Lets an entry create the default engine in its own way. */
-export function useDefaultEngine(create: () => Promise<Engine>): void {
+export function useDefaultEngine(create: CreateDefaultEngine): void {
     createDefaultEngine = create
 }
 
 /**
- * The default engine, created on first use and reused: the bundled Noto Sans
- * fonts and default options. A failed creation is retried on the next call.
+ * The default engine, created on first use and reused: the options of
+ * `configurePdf()`, or else the bundled Noto Sans fonts and default options. A
+ * failed creation is retried on the next call.
  */
 export function getDefaultEngine(): Promise<Engine> {
-    defaultEngine ??= createDefaultEngine().catch((error: unknown) => {
-        defaultEngine = undefined
-        throw error
-    })
-    return defaultEngine
+    const config = pdfConfig()
+    // An engine with an older configuration finishes its renders.
+    if (shared !== undefined && shared.config === config) return shared.engine
+    const engine = openConfigured(config, createDefaultEngine).catch(
+        (error: unknown) => {
+            if (shared === opening) shared = undefined
+            throw error
+        },
+    )
+    const opening = { config, engine }
+    shared = opening
+    return engine
 }
 
 /**
- * Renders with a default engine that is created on first use and reused:
- * the bundled Noto Sans fonts and default options. For your own fonts or
- * `strict` mode, create an engine with `createEngine()`.
+ * Renders with a default engine that is created on first use and reused: it
+ * has the bundled Noto Sans fonts and default options, or your own ones from
+ * `configurePdf()`.
  */
 export async function render(
     input: RenderInput,

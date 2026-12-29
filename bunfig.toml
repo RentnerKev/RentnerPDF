@@ -132,6 +132,15 @@ files = ["examples/**"]
 rules = { "import/no-unassigned-import" = ["error", { allow = ["**/*.css"] }] }
 
 [[lint.overrides]]
+# These files import `pdf.config.ts`, which only calls `configurePdf()`.
+files = [
+    "examples/nextjs/src/app/api/**",
+    "examples/tanstack-start/src/server/**",
+    "web/src/tests/docs/**",
+]
+rules = { "import/no-unassigned-import" = "off" }
+
+[[lint.overrides]]
 # Type tests are compiled, never run; `void` marks values as used.
 files = ["web/src/tests/types/**"]
 rules = { "@typescript-eslint/no-meaningless-void-operator" = "off" }
