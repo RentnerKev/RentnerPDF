@@ -194,6 +194,8 @@ export interface Tiles {
     readonly resource: Resource
     /** The first one at the top left. */
     readonly rect: RectTuple
+    /** What is repeated of it: all, or a part that it covers. */
+    readonly cell: RectTuple
     /** How far the next ones are to the right and below. */
     readonly step: readonly [x: number, y: number]
     /** What they cover. */

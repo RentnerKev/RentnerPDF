@@ -279,6 +279,58 @@ describe('a wrong background', () => {
     })
 })
 
+function withHeader(header: PdfElement): PdfElement {
+    return (
+        <Document>
+            <Page>
+                {header}
+                <Text>Content</Text>
+            </Page>
+        </Document>
+    )
+}
+
+test('a header needs only an image', async () => {
+    const nodes = withHeader(<Header background={dots} className="h-6" />)
+    const [own, react, full, none] = await Promise.all([
+        engine('native').render(nodes),
+        renderToPdf(toReact(nodes), { engine: engine('native') }),
+        engine('native').render(
+            withHeader(
+                <Header background={dots} className="h-6">
+                    <View />
+                </Header>,
+            ),
+        ),
+        engine('native').render(withHeader(<Header className="h-6" />)),
+    ])
+    expect(same(own, react)).toBe(true)
+    expect(own.length).toBeGreaterThan(none.length)
+    expect(own.length).toBe(full.length)
+})
+
+test('a link in a text has no image', async () => {
+    const nodes = (
+        <Document>
+            <Page>
+                <Text>
+                    See{' '}
+                    <Link href="https://example.com" background={dots}>
+                        this
+                    </Link>
+                </Text>
+            </Page>
+        </Document>
+    )
+    const message = '<Link> does not accept `background` inside <Text>'
+    const own = await failure(() => engine('native').render(nodes))
+    expect(own.message).toContain(message)
+    const react = await failure(() =>
+        renderToPdf(toReact(nodes), { engine: engine('native') }),
+    )
+    expect(react.message).toContain(message)
+})
+
 test('a class for an image without one warns', async () => {
     const { warnings } = await engine('native').renderDetailed(
         <Document>

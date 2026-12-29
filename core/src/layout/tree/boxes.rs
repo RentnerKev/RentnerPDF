@@ -11,7 +11,7 @@ use super::{Builder, InlineParent, PendingPath, PendingText, PreparedBox, Prepar
 use crate::error::{Error, ErrorCode};
 use crate::forms::{FieldBox, is_block};
 use crate::ir::{Field, MarkerSet, Node, TextContent};
-use crate::layout::background::BackgroundImage;
+use crate::layout::background::{BackgroundImage, NaturalSize};
 use crate::layout::box_style::{BoxStyle, Display, NodeRole, StyleInput, convert};
 use crate::layout::fields::{FieldText, ResolvedText, Segment};
 use crate::layout::flow::Flow;
@@ -390,11 +390,11 @@ impl Builder<'_> {
         let Some(asset) = asset else {
             return Ok(None);
         };
-        let size = if let Some(svg) = self.assets.svg(asset) {
-            [svg.width, svg.height]
+        let natural = if let Some(svg) = self.assets.svg(asset) {
+            NaturalSize::of_svg(svg)
         } else if let Some(image) = self.assets.raster(asset) {
             // At most 2^32 pixels per side; f32 keeps 24 significant bits.
-            [image.width as f32, image.height as f32]
+            NaturalSize::of_raster([image.width as f32, image.height as f32])
         } else {
             return Err(Error::new(
                 ErrorCode::Internal,
@@ -402,7 +402,7 @@ impl Builder<'_> {
             ));
         };
         let placed = self.pools.computed(style.computed).background.as_deref();
-        let image = BackgroundImage::new(asset, size, placed, style.font_size);
+        let image = BackgroundImage::new(asset, natural, placed, style.font_size);
         Ok(Some(Arc::new(image)))
     }
 

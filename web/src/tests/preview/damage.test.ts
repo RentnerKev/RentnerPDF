@@ -80,6 +80,7 @@ function tiles(top: number): Op {
         op: 'tiles',
         resource: graphic,
         rect: [0, top, 10, 10],
+        cell: [0, top, 10, 10],
         step: [10, 10],
         area: [0, 20, 100, 40],
     }

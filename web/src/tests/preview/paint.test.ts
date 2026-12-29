@@ -703,6 +703,7 @@ describe('painting images', () => {
             op: 'tiles',
             resource: picture,
             rect: [10, 10, 5.1, 5.1],
+            cell: [10, 10, 5.1, 5.1],
             step: [5.1, 7.6],
             area: [12, 12, 40, 30],
         }
@@ -739,6 +740,27 @@ describe('painting images', () => {
         expect((repeated?.settings.fillStyle as FakePattern).image).toBe(image)
     })
 
+    test('a repeated image that covers its place is cut at the edges', () => {
+        const { calls } = paint([
+            {
+                op: 'tiles',
+                resource: picture,
+                rect: [0, 10, 40, 20],
+                cell: [10, 10, 20, 20],
+                step: [25, 20],
+                area: [10, 10, 100, 40],
+            },
+        ])
+        const { image, matrix } = calls[0]!.settings.fillStyle as FakePattern
+        expect(matrix).toMatchObject({ e: 10, f: 10 })
+        expect(image.calls).toMatchObject([
+            { name: 'save' },
+            { name: 'clip', args: [{ calls: ['R0 0 20 20'] }] },
+            { name: 'drawImage', args: [bitmap, -10, 0, 40, 20] },
+            { name: 'restore' },
+        ])
+    })
+
     test.each([
         ['tiny', 0.01, 1],
         ['huge', 5000, 4096],
@@ -750,6 +772,7 @@ describe('painting images', () => {
                     op: 'tiles',
                     resource: drawing,
                     rect: [0, 0, side, side],
+                    cell: [0, 0, side, side],
                     step: [side, side],
                     area: [0, 0, 100, 100],
                 },

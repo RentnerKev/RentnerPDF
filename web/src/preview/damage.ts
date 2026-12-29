@@ -62,6 +62,7 @@ function sameOp(a: Op, b: Op): boolean {
                 b.op === 'tiles' &&
                 a.resource === b.resource &&
                 sameList(a.rect, b.rect) &&
+                sameList(a.cell, b.cell) &&
                 sameList(a.step, b.step) &&
                 sameList(a.area, b.area)
             )

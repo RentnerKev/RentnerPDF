@@ -383,12 +383,14 @@ impl<'e, 'a> PageWriter<'e, 'a> {
     /// The text of an SVG is not for selection when it is repeated.
     fn tiles(&mut self, item: &TiledImage) -> Result<(), Error> {
         let TiledImage { image, step, area } = item;
+        let cell = item.cell();
         match self.encoder.image(image.asset)? {
             Some(resource) => {
                 self.ops.u8(op::TILES);
                 self.ops.count(self.resources.index(resource));
                 self.ops
                     .f32s(&[image.x, image.y, image.width, image.height]);
+                self.ops.f32s(&[cell.x, cell.y, cell.width, cell.height]);
                 self.ops.f32s(step);
                 self.ops.f32s(&[area.x, area.y, area.width, area.height]);
             }

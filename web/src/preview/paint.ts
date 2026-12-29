@@ -493,8 +493,10 @@ class Replay {
     }
 
     /** Fills the area with a pattern of the resource and its gap. */
-    #tiles({ resource, rect, step, area }: Tiles): void {
-        const [x, y, width, height] = rect
+    #tiles({ resource, rect, cell, step, area }: Tiles): void {
+        const [left, top, width, height] = rect
+        const [x, y, cellWidth, cellHeight] = cell
+        const drawing = [left - x, top - y, width, height] as const
         const [a, b, c, d] = this.#matrix
         // Whole pixels, so that no line shows between the images.
         const [columns, rows] = [
@@ -506,12 +508,21 @@ class Replay {
         const scale: Matrix = [columns / step[0], 0, 0, rows / step[1], 0, 0]
         const tile = this.#painter.scaled(
             resource,
-            [...scale, width, height, columns, rows],
+            [...scale, ...drawing, cellWidth, cellHeight, columns, rows],
             [columns, rows],
             (target) => {
                 const size = { width: columns, height: rows }
                 const replay = new Replay(this.#painter, target, scale, size)
-                replay.#draws(resource, [0, 0, width, height])
+                const isCut = cellWidth < width || cellHeight < height
+                if (isCut) {
+                    const path = new browser.Path2D()
+                    path.rect(0, 0, cellWidth, cellHeight)
+                    target.save()
+                    target.setTransform(...scale)
+                    target.clip(path)
+                }
+                replay.#draws(resource, drawing)
+                if (isCut) target.restore()
             },
         )
         const context = this.#context

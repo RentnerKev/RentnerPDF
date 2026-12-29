@@ -59,7 +59,8 @@ impl Painter<'_> {
 
         let tile = self.canvas.tile(size[0], size[1])?;
         let page = std::mem::replace(&mut self.canvas, tile);
-        let start = Affine::translate((-f64::from(item.image.x), -f64::from(item.image.y)));
+        let cell = item.cell();
+        let start = Affine::translate((-f64::from(cell.x), -f64::from(cell.y)));
         let drawn = self.image(&item.image, scale * start);
         let tile = std::mem::replace(&mut self.canvas, page);
         drawn?;

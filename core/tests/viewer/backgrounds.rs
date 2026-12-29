@@ -8,11 +8,13 @@ use crate::pixel;
 
 /// 15 × 15 pt with a red left and a blue right half.
 const HALVES: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="10" height="20" fill="#f00"/><rect x="10" width="10" height="20" fill="#00f"/></svg>"##;
+/// 30 × 15 pt, which covers squares: its middle half is blue, the rest red.
+const COVERS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" preserveAspectRatio="xMidYMid slice"><rect width="40" height="20" fill="#f00"/><rect x="10" width="20" height="20" fill="#00f"/></svg>"##;
 const PHOTO: &[u8] = include_bytes!("../../../fixtures/images/photo.jpg");
 const RGBA: &[u8] = include_bytes!("../../../fixtures/images/rgba.png");
 
 fn assets() -> Vec<Vec<u8>> {
-    vec![HALVES.into(), PHOTO.to_vec(), RGBA.to_vec()]
+    vec![HALVES.into(), PHOTO.to_vec(), RGBA.to_vec(), COVERS.into()]
 }
 
 /// A page with boxes of these classes and assets, in both viewers.
@@ -135,6 +137,30 @@ fn a_transform_and_an_opacity_apply_to_the_image() {
         &[((75, 10), RED), ((75, 40), BLUE), ((25, 60), RED)],
     );
     assert_colors("bg-cover opacity-50", &[((25, 50), [255, 127, 127])]);
+}
+
+#[test]
+fn a_drawing_that_covers_its_image_is_cut_at_the_edges() {
+    // Four images of 20 pt with 3.33 pt between them.
+    let class = "h-[90pt] w-[90pt] bg-size-[20pt_20pt] bg-repeat-space";
+    let boxes = [(class, 3)];
+    for (viewer, pixels) in render(r#"{"width":90,"height":90}"#, &boxes, 1.0)
+        .into_iter()
+        .enumerate()
+    {
+        for (x, y, expected) in [
+            (10, 10, BLUE),
+            (1, 1, BLUE),
+            (18, 18, BLUE),
+            (21, 10, WHITE),
+            (34, 34, BLUE),
+            (45, 45, WHITE),
+            (88, 88, BLUE),
+        ] {
+            let actual = pixels[y * 90 + x];
+            assert_eq!(actual[..3], expected, "{x}, {y} in viewer {viewer}");
+        }
+    }
 }
 
 #[test]

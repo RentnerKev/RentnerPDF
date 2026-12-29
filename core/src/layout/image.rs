@@ -242,21 +242,7 @@ impl ImageLeaf {
     /// Places the image in a content box of `width` × `height` points by
     /// `object-fit` and `object-position`.
     pub(super) fn placement(&self, width: f32, height: f32) -> Placement {
-        let (natural_width, natural_height) = self.natural;
-        let contain = (width / natural_width).min(height / natural_height);
-        let (drawn_width, drawn_height) = match self.fit {
-            ObjectFit::Fill => (width, height),
-            ObjectFit::Contain => (natural_width * contain, natural_height * contain),
-            ObjectFit::Cover => {
-                let cover = (width / natural_width).max(height / natural_height);
-                (natural_width * cover, natural_height * cover)
-            }
-            ObjectFit::None => (natural_width, natural_height),
-            ObjectFit::ScaleDown => {
-                let scale = contain.min(1.0);
-                (natural_width * scale, natural_height * scale)
-            }
-        };
+        let (drawn_width, drawn_height) = fitted(self.fit, self.natural, (width, height));
         let tolerance = super::flow::EPSILON;
         Placement {
             x: (width - drawn_width) * self.position.x,
@@ -266,6 +252,24 @@ impl ImageLeaf {
             clip: drawn_width > width + tolerance || drawn_height > height + tolerance,
         }
     }
+}
+
+/// The size of an image with the size `natural` in a box of `width` ×
+/// `height`.
+pub(super) fn fitted(
+    fit: ObjectFit,
+    natural: (f32, f32),
+    (width, height): (f32, f32),
+) -> (f32, f32) {
+    let (x, y) = (width / natural.0, height / natural.1);
+    let scale = match fit {
+        ObjectFit::Fill => return (width, height),
+        ObjectFit::Contain => x.min(y),
+        ObjectFit::Cover => x.max(y),
+        ObjectFit::None => return natural,
+        ObjectFit::ScaleDown => x.min(y).min(1.0),
+    };
+    (natural.0 * scale, natural.1 * scale)
 }
 
 /// The content-box size on one axis that gives the border box a size of

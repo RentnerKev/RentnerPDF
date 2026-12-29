@@ -587,7 +587,7 @@ function regionComponent(
         return React.createElement(
             'rpdf-slot',
             { name: variant === undefined ? region : `${variant}.${region}` },
-            hasNoChildren(props.children)
+            hasNoChildren(props.children) && props.background === undefined
                 ? null
                 : // The slot has no path of its own.
                   checked(name, props, viewElement(props, registry), registry),

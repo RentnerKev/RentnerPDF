@@ -1103,7 +1103,7 @@ const banner = (
 
 ### Images behind boxes
 
-`background` puts an image behind a box. It takes the same sources as `Image` and `Svg`: the bytes of a PNG, JPEG, GIF, WebP or `.svg` file, SVG markup, or a `data:` URL. It works on `Page`, `Header`, `Footer`, `View`, `Link`, `Keep`, `Row` and `Cell`, and classes of Tailwind CSS place the image.
+`background` puts an image behind a box. It takes the same sources as `Image` and `Svg`: the bytes of a PNG, JPEG, GIF, WebP or `.svg` file, SVG markup, or a `data:` URL. It works on `Page`, `Header`, `Footer`, `View`, `Link` outside of a text, `Keep`, `Row` and `Cell`, and classes of Tailwind CSS place the image.
 
 <!-- snippet: web/src/tests/docs/usage/styling.tsx#backgrounds -->
 
@@ -1129,7 +1129,7 @@ const cover = (
 
 - As in CSS, an image has its natural size and is repeated in both directions. `bg-no-repeat`, `bg-repeat-x` and `bg-repeat-y` limit that, `bg-repeat-space` puts gaps between whole images, and `bg-repeat-round` scales them until they fit.
 - `bg-cover`, `bg-contain` and `bg-size-[…]` set the size: `bg-size-[20mm]`, `bg-size-[50%_auto]`. `bg-center`, `bg-top-right` and the other sides place it, and so does `bg-position-[…]`: `bg-position-[25%_75%]`, `bg-position-[right_5mm_top_5mm]`.
-- With an SVG, the background is a pattern of dots, lines or marks that is sharp at every size.
+- With an SVG, the background is a pattern of dots, lines or marks that is sharp at every size. As in browsers, one with a `viewBox` keeps its ratio, and one without `width` and `height` is as large as fits into the box, like many icons.
 - The image lies above the background color and gradient and below the border and the content. It follows rounded corners, opacity and transforms. The size and the place refer to the box inside of its borders, as in CSS.
 - On a `Page`, the image covers every sheet on its own. A box that continues on the next page has one background over its whole height, and every page shows its part of it. On a `Row`, the image goes on behind all cells.
 - Repeating an image costs nothing: the PDF contains it once and repeats it with a pattern.
@@ -1519,7 +1519,7 @@ const report = (
 
 - `<Header>` and `<Footer>` repeat on every page the template creates, inside the page padding; the content takes the space between them. They take the props of `<View>`, so `mb-*` on the header and `mt-*` on the footer are the distance to the content.
 - They belong directly inside `<Page>`, also in a fragment or as the root of your own component such as `<ReportHeader />`. Their place among the other children does not matter.
-- `on="first"`, `"last"`, `"odd"` or `"even"` limits a header or footer to those pages. Without children, for example `<Header on="first" />`, these pages have none. A page takes its header and its footer from `last`, `first`, `odd`/`even`, then the one without `on`.
+- `on="first"`, `"last"`, `"odd"` or `"even"` limits a header or footer to those pages. Without children and `background`, for example `<Header on="first" />`, these pages have none. A page takes its header and its footer from `last`, `first`, `odd`/`even`, then the one without `on`.
 - The `Page` props `first`, `odd`, `even` and `last` change the `letterhead` on those pages in the same order; `null` removes it.
 - `<PageNumber />`, `<TotalPages />` and `<Marker name />` go inside `Text` (or a `Cell`) and become real text after pagination. `marker="chapter"` on a `Text` sets the running marker (like CSS `string-set`), and so does `marker={{ name, value }}` on a `View`, `Image`, `Svg` or `Table` where the box starts; `<Marker select="first" | "last" | "start" | "first-except" />` shows it.
 - `mirrorMargins` mirrors the margins for double-sided printing: on even pages the left and right page padding swap places, so the wider inner (binding) margin is on the right. Headers, footers and content keep their width and move with it.

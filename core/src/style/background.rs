@@ -64,8 +64,7 @@ pub(super) fn parse_size(text: &str, units: &UnitContext) -> Option<Decl> {
             return Some(None);
         }
         let length = parse_length(word, units)?;
-        let is_negative = length.pt < 0.0 || length.percent < 0.0 || length.em < 0.0;
-        (!is_negative).then_some(Some(length))
+        (!length.is_negative()).then_some(Some(length))
     };
     let size = match split_whitespace_top_level(text).as_slice() {
         [word] if word.eq_ignore_ascii_case("cover") => BackgroundSize::Cover,

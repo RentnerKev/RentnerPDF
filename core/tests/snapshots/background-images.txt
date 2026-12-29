@@ -15,7 +15,7 @@ page 1: 595.28 x 841.89
   text 436.79 146.72 w=65.90 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-no-repeat"
   tiles 28.35 154.89 24.00x18.00 every 26.54 25.02 in 28.35 154.89 130.15x68.03 asset 1
   text 28.35 231.25 w=74.75 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-repeat-space"
-  tiles 164.49 154.89 26.03x17.01 every 26.03 17.01 in 164.49 154.89 130.15x68.03 asset 1
+  tiles 166.17 154.89 22.68x17.01 every 26.03 17.01 in 164.49 154.89 130.15x68.03 asset 1
   text 164.49 231.25 w=75.65 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-repeat-round"
   tiles 281.71 143.91 24.00x18.00 every 24.00 18.00 in 300.64 154.89 130.15x68.03 asset 1
   text 300.64 231.25 w=85.50 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-repeat bg-center"
@@ -27,7 +27,7 @@ page 1: 595.28 x 841.89
   image 164.49 258.92 130.15x97.61 asset=2 clip 164.49 258.92 130.15x68.03
   text 164.49 335.28 w=73.89 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-cover bg-top"
   rect 300.64 258.92 130.15x68.03 #ffffff
-  tiles 300.64 258.92 90.71x68.03 every 90.71 68.03 in 300.64 258.92 130.15x68.03 asset 2
+  tiles 300.64 258.92 90.71x68.03 every 90.71 69.03 in 300.64 258.92 130.15x68.03 asset 2
   text 300.64 335.28 w=85.63 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-contain bg-white"
   rect 436.79 258.92 130.15x68.03 #ffffff
   image 456.51 258.92 90.71x68.03 asset=2
@@ -35,7 +35,7 @@ page 1: 595.28 x 841.89
   text 436.79 344.28 w=24.83 noto sans 400 normal 6.00pt #4a5565 "bg-white"
   tiles 28.35 352.45 28.35x21.26 every 28.35 21.26 in 28.35 352.45 130.15x68.03 asset 2
   text 28.35 428.81 w=72.82 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-size-[10mm]"
-  tiles 164.49 352.45 65.07x68.03 every 65.07 68.03 in 164.49 352.45 130.15x68.03 asset 2
+  tiles 164.49 352.45 65.07x68.03 every 65.07 69.03 in 164.49 352.45 130.15x68.03 asset 2
   text 164.49 428.81 w=84.53 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-size-[50%_100%]"
   tiles 300.64 352.45 29.93x22.45 every 30.93 22.45 in 300.64 352.45 29.93x68.03 asset 2
   text 300.64 428.81 w=116.33 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-size-[auto_33%] bg-repeat-y"
@@ -123,9 +123,9 @@ page 2: 595.28 x 841.89
   text 164.49 336.78 w=80.72 noto sans 400 normal 6.00pt #4a5565 "lossless.webp bg-size-[6mm]"
   tiles 300.64 260.42 17.01x17.01 every 17.01 17.01 in 300.64 260.42 130.15x68.03 asset 5
   text 300.64 336.78 w=70.60 noto sans 400 normal 6.00pt #4a5565 "frames.gif bg-size-[6mm]"
-  image 436.79 260.42 130.15x68.03 asset=6
+  image 436.79 261.90 130.15x65.07 asset=6
   text 436.79 336.78 w=86.42 noto sans 400 normal 6.00pt #4a5565 "chart.svg bg-size-[100%_100%]"
-  tiles 28.35 347.95 34.02x25.51 every 34.02 25.51 in 28.35 347.95 538.59x18.00 asset 1
+  tiles 28.35 347.95 34.02x25.51 every 34.02 26.51 in 28.35 347.95 538.59x18.00 asset 1
   text 34.35 360.06 w=75.90 noto sans 700 normal 8.00pt #000000 "Row with an image"
   text 227.42 360.06 w=50.14 noto sans 700 normal 8.00pt #000000 "that goes on"
   text 405.39 360.06 w=64.27 noto sans 700 normal 8.00pt #000000 "through its cells"

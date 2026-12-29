@@ -97,9 +97,10 @@ export function readOperation(
             const resource = tables.resources[reader.count()]
             if (resource === undefined) throw new Error('missing resource')
             const rect = reader.rect()
+            const cell = reader.rect()
             const step = [reader.f32(), reader.f32()] as const
             const area = reader.rect()
-            return { op: 'tiles', resource, rect, step, area }
+            return { op: 'tiles', resource, rect, cell, step, area }
         }
         case 14:
             return {

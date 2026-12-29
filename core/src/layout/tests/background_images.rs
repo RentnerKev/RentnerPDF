@@ -10,10 +10,14 @@ use crate::limits::Limits;
 const SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>"#;
 
 fn lay_out(page: &str, children: &str) -> Laid {
+    lay_out_with(SVG, page, children)
+}
+
+fn lay_out_with(svg: &str, page: &str, children: &str) -> Laid {
     let json = format!(
         r#"{{"v":1,"pages":[{{"size":{{"width":200,"height":100}},{page}"children":[{children}]}}]}}"#
     );
-    try_lay_out_with_assets(&json, vec![SVG.into()], &Limits::default())
+    try_lay_out_with_assets(&json, vec![svg.into()], &Limits::default())
         .unwrap_or_else(|error| panic!("layout failed: {error}"))
 }
 
@@ -60,7 +64,12 @@ fn drawn(page: &DisplayPage) -> Vec<Drawn> {
 
 /// The background of a box of 100 × 50 pt at the top left of the page.
 fn boxed(class: &str) -> Drawn {
-    let mut laid = lay_out("", &view(&format!("w-[100pt] h-[50pt] {class}"), ""));
+    boxed_with(SVG, class)
+}
+
+fn boxed_with(svg: &str, class: &str) -> Drawn {
+    let children = view(&format!("w-[100pt] h-[50pt] {class}"), "");
+    let mut laid = lay_out_with(svg, "", &children);
     let mut found = drawn(&laid.display().pages[0]);
     assert_eq!(found.len(), 1, "{class}");
     found.remove(0)
@@ -195,12 +204,96 @@ fn whole_images_get_another_size_or_space() {
 }
 
 #[test]
+fn a_drawing_keeps_the_ratio_of_its_view_box() {
+    // 30 × 15 pt.
+    let svg = |attributes: &str| {
+        format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" {attributes}><rect width="40" height="20"/></svg>"#
+        )
+    };
+    let single = "bg-no-repeat bg-size-[40pt_40pt]";
+    for (attributes, expected, clip) in [
+        ("", [0.0, 0.0, 40.0, 40.0], None),
+        (r#"viewBox="0 0 40 20""#, [0.0, 10.0, 40.0, 20.0], None),
+        (
+            r#"viewBox="0 0 40 20" preserveAspectRatio="none""#,
+            [0.0, 0.0, 40.0, 40.0],
+            None,
+        ),
+        (
+            r#"viewBox="0 0 40 20" preserveAspectRatio="xMidYMax meet""#,
+            [0.0, 20.0, 40.0, 20.0],
+            None,
+        ),
+        (
+            r#"viewBox="0 0 40 20" preserveAspectRatio="xMinYMin slice""#,
+            [0.0, 0.0, 80.0, 40.0],
+            Some([0.0, 0.0, 40.0, 40.0]),
+        ),
+    ] {
+        let svg = svg(attributes);
+        for rounded in ["", "rounded-[5pt]"] {
+            let found = boxed_with(&svg, &format!("{single} {rounded}"));
+            assert_near(&found.first, &expected, attributes);
+            assert_eq!(found.area, clip, "{attributes}");
+        }
+        // Each repeated image has the drawing in the same place.
+        let found = boxed_with(&svg, "bg-size-[40pt_40pt]");
+        assert_near(&found.first, &expected, attributes);
+        assert_near(&found.step.expect("several"), &[40.0, 40.0], attributes);
+    }
+}
+
+#[test]
+fn a_size_of_another_ratio_does_not_shrink_the_drawing() {
+    // The drawing of 40 × 20 fills the middle of 30 × 30 pt.
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 20"><rect width="40" height="20"/></svg>"#;
+    let found = boxed_with(svg, "bg-no-repeat bg-size-[80pt_40pt]");
+    assert_near(&found.first, &[0.0, -20.0, 80.0, 80.0], "twice as wide");
+    assert_near(
+        &found.area.expect("a clip"),
+        &[0.0, 0.0, 80.0, 40.0],
+        "twice as wide",
+    );
+}
+
+#[test]
+fn a_drawing_without_a_size_is_as_large_as_fits() {
+    for attributes in ["", r#"width="100%" height="100%""#] {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" {attributes}><rect width="24" height="24"/></svg>"#
+        );
+        let found = boxed_with(&svg, "");
+        assert_near(&found.first, &[0.0, 0.0, 50.0, 50.0], attributes);
+        assert_near(&found.step.expect("two"), &[50.0, 51.0], attributes);
+        let found = boxed_with(&svg, "bg-no-repeat bg-center bg-size-[10pt]");
+        assert_near(&found.first, &[45.0, 20.0, 10.0, 10.0], attributes);
+    }
+    // One side is enough for a size.
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20"><rect width="24" height="24"/></svg>"#;
+    assert_near(&boxed_with(svg, "").first, &[0.0, 0.0, 15.0, 15.0], "width");
+}
+
+#[test]
+fn a_size_can_be_the_rest_of_the_box() {
+    assert_single(
+        "bg-no-repeat bg-size-[calc(100%-20pt)_auto]",
+        [0.0, 0.0, 80.0, 40.0],
+        None,
+    );
+    let mut laid = lay_out("", &view("w-[10pt] h-[50pt] bg-size-[calc(100%-20pt)]", ""));
+    assert_eq!(drawn(&laid.display().pages[0]), []);
+}
+
+#[test]
 fn images_that_cannot_be_seen_are_left_out() {
     for class in [
         "bg-size-[0]",
         "bg-no-repeat bg-position-[200pt_0]",
         "invisible",
         "h-0",
+        "h-0 bg-no-repeat bg-center",
+        "w-0 bg-no-repeat bg-cover bg-center",
     ] {
         let mut laid = lay_out("", &view(&format!("w-[100pt] h-[50pt] {class}"), ""));
         assert_eq!(drawn(&laid.display().pages[0]), [], "{class}");

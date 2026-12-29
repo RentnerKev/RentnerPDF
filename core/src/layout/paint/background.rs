@@ -37,10 +37,14 @@ pub(super) fn image(
         (top, bottom) = (top.max(y.start), bottom.min(y.end()));
     }
     let is_single = x.is_single && y.is_single;
-    let is_cut = x.start < left - EPSILON
-        || y.start < top - EPSILON
-        || x.end() > right + EPSILON
-        || y.end() > bottom + EPSILON;
+    let [inner_x, inner_y, width, height] = placement.drawing;
+    let first = (x.start + inner_x, y.start + inner_y);
+    let is_cut = first.0 < left - EPSILON
+        || first.1 < top - EPSILON
+        || first.0 + width > right + EPSILON
+        || first.1 + height > bottom + EPSILON;
+    // An SVG that covers the image and is cut at its edges.
+    let is_larger = width > x.size + EPSILON || height > y.size + EPSILON;
     let is_round = !radii.is_zero();
     if is_round {
         items.push(DisplayItem::PushClip(shapes::rounded_path(bounds, radii)));
@@ -51,13 +55,23 @@ pub(super) fn image(
         width: right - left,
         height: bottom - top,
     };
+    let own_clip = if is_single {
+        (is_cut && (is_larger || !is_round)).then_some(clip.clone())
+    } else {
+        is_larger.then_some(Clip {
+            x: x.start,
+            y: y.start,
+            width: x.size,
+            height: y.size,
+        })
+    };
     let item = ImageItem {
         asset: image.asset,
-        x: x.start,
-        y: y.start,
-        width: x.size,
-        height: y.size,
-        clip: (is_single && is_cut && !is_round).then_some(clip.clone()),
+        x: first.0,
+        y: first.1,
+        width,
+        height,
+        clip: own_clip,
         path,
     };
     items.push(if is_single {

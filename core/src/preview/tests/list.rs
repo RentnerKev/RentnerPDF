@@ -274,7 +274,7 @@ fn ops(bytes: &[u8]) -> Vec<Op> {
             }
             16 => {
                 let index = reader.count();
-                reader.f32s(4);
+                reader.f32s(8);
                 let step = [reader.f32(), reader.f32()];
                 reader.f32s(4);
                 Op::Tiles(index, step)

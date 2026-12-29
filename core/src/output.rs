@@ -679,11 +679,13 @@ fn draw_tiles(
     let Some(area) = Rect::from_xywh(x, y, width, height) else {
         return Ok(());
     };
-    let image = ImageItem {
-        x: 0.0,
-        y: 0.0,
-        ..tiles.image.clone()
-    };
+    let start = tiles.cell();
+    let mut image = tiles.image.clone();
+    image.x -= start.x;
+    image.y -= start.y;
+    if let Some(clip) = &mut image.clip {
+        (clip.x, clip.y) = (0.0, 0.0);
+    }
     let mut builder = surface.stream_builder();
     let mut cell = builder.surface();
     let drawn = draw_image(
@@ -702,7 +704,7 @@ fn draw_tiles(
     surface.set_fill(Some(PdfFill {
         paint: Pattern {
             stream,
-            transform: geom::translate(tiles.image.x, tiles.image.y),
+            transform: geom::translate(start.x, start.y),
             width: step_x,
             height: step_y,
         }

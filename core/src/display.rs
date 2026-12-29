@@ -387,12 +387,25 @@ pub(crate) struct ImageItem {
 /// An image repeated over an area.
 #[derive(Clone)]
 pub(crate) struct TiledImage {
-    /// The first one, at the top left; it has no clip of its own.
+    /// The first one, at the top left. A clip of its own is repeated, too.
     pub(crate) image: ImageItem,
     /// How far the next ones are to the right and below.
     pub(crate) step: [f32; 2],
     /// What the images cover, cut at its edges.
     pub(crate) area: Clip,
+}
+
+impl TiledImage {
+    /// The part that is repeated: the image or, if it has one, its clip.
+    pub(crate) fn cell(&self) -> Clip {
+        let image = &self.image;
+        image.clip.clone().unwrap_or(Clip {
+            x: image.x,
+            y: image.y,
+            width: image.width,
+            height: image.height,
+        })
+    }
 }
 
 /// A clipping rectangle.
