@@ -7,6 +7,7 @@ import {
 import { assetUrl, resolveAssetBaseUrl } from '../engine/asset-base.ts'
 import { PdfPasswordError, ViewerClient } from './client-worker.ts'
 import { createDocument } from './document.ts'
+import { dropExpectedWorker, expectViewer } from './preload.ts'
 import { resolvePdfUrl, snapshot } from './source.ts'
 import { startEngine, stopEngine } from './startup.ts'
 import type { ViewerXmlFile, ViewerXmlInput } from './Types/document.types.ts'
@@ -15,7 +16,7 @@ import type {
     PdfSource,
     PdfViewerDocument,
 } from './Types/viewer.types.ts'
-import { isXmlSource } from './xml-source.ts'
+import { isXmlHead } from './xml-source.ts'
 
 /**
  * The invoice reader for the invoice tab: under `assetBaseUrl`, or the copy
@@ -53,19 +54,23 @@ export function openPdf(
 }
 
 /**
- * Loads the engine for a URL of `PdfViewer` before the viewer opens it. The
- * engine takes the longest, and waiting for the file costs a round trip and
- * the time of its server. If the file is XML, `openViewerSource()` stops it.
+ * Loads the engine, the worker and the start of the file for a URL of
+ * `PdfViewer` before the viewer opens it. The engine takes the longest, and
+ * waiting for the file costs a round trip and the time of its server. If the
+ * file is XML, `openViewerSource()` stops the engine and the worker.
  */
 export function expectPdf(
     source: PdfSource | undefined,
     assetBaseUrl: string | undefined,
+    rangeRequests = true,
 ): void {
     if (typeof source !== 'string' && !(source instanceof URL)) return
     try {
-        const { pathname } = resolvePdfUrl(source.toString())
-        if (!pathname.toLowerCase().endsWith('.xml'))
-            startEngine(resolveAssetBaseUrl(assetBaseUrl))
+        const { href, pathname } = resolvePdfUrl(source.toString())
+        if (pathname.toLowerCase().endsWith('.xml')) return
+        const base = resolveAssetBaseUrl(assetBaseUrl)
+        startEngine(base)
+        expectViewer(href, rangeRequests, base)
     } catch {
         // For example an invalid URL, which opening it reports.
     }
@@ -79,7 +84,7 @@ export async function openViewerSource(
     source: PdfSource,
     options: OpenPdfOptions,
 ): Promise<PdfViewerDocument | ViewerXmlFile> {
-    const opened = await openSource(source, options, isXmlSource)
+    const opened = await openSource(source, options, isXmlHead)
     return 'xml' in opened
         ? xmlFile(opened.xml, resolveAssetBaseUrl(options.assetBaseUrl))
         : opened
@@ -133,7 +138,7 @@ function openSource(
 function openSource(
     source: PdfSource,
     options: OpenPdfOptions,
-    isXml: (head: Blob) => Promise<boolean>,
+    isXml: (head: Uint8Array) => boolean,
 ): Promise<PdfViewerDocument | ViewerXmlInput>
 async function openSource(
     source: PdfSource,
@@ -146,7 +151,7 @@ async function openSource(
         rangeRequests = true,
         cacheBytes = 32 * 1024 * 1024,
     }: OpenPdfOptions,
-    isXml?: (head: Blob) => Promise<boolean>,
+    isXml?: (head: Uint8Array) => boolean,
 ): Promise<PdfViewerDocument | ViewerXmlInput> {
     throwIfAborted(signal)
     if (!Number.isSafeInteger(cacheBytes) || cacheBytes < 0)
@@ -177,6 +182,7 @@ async function openSource(
             // A path that does not name XML has started the engine: stop it.
             client.close()
             stopEngine(base)
+            dropExpectedWorker()
             return input
         }
         let supplied = password

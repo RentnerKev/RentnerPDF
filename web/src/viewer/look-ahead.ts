@@ -16,6 +16,17 @@ const besides = new Set([
     'Thumb',
 ])
 
+/** Entries whose object is a stream that does not lead any further. */
+const streams = new Set([
+    'CIDSet',
+    'CIDToGIDMap',
+    'Contents',
+    'FontFile',
+    'FontFile2',
+    'FontFile3',
+    'ToUnicode',
+])
+
 /** Names, the ends of dictionaries and arrays, and references. */
 const tokens =
     /\/([^\s/<>[\](){}%]+)|(<<|\[)|(>>|\])|(\d{1,10})\s{1,4}\d{1,5}\s{1,4}R\b/g
@@ -24,8 +35,8 @@ const tokens =
 function references(
     text: string,
     isWanted: (name: string) => boolean,
-): number[] {
-    const ids: number[] = []
+): { id: number; name: string }[] {
+    const found: { id: number; name: string }[] = []
     let name = ''
     // How deep the text is inside an entry that is not wanted.
     let depth = 0
@@ -35,32 +46,46 @@ function references(
             if (depth > 0 || (name !== '' && !isWanted(name))) depth++
         } else if (closes) {
             if (depth > 0) depth--
-        } else if (depth === 0 && isWanted(name)) ids.push(Number(id))
+        } else if (depth === 0 && isWanted(name))
+            found.push({ id: Number(id), name })
     }
-    return ids
+    return found
 }
 
 /**
  * What `text`, the dictionary of an object, needs next. The engine reads all
  * nodes of the page tree for the sizes of the pages, and the content of a
- * page only to draw it. The first child of a `first` node is one as well.
+ * page only to draw it.
  */
 export function lookAhead(kind: LookAheadKind, text: string): LookAhead[] {
     if (kind === 'catalog')
-        return references(text, (name) => name === 'Pages').map((id) => ({
+        return references(text, (name) => name === 'Pages').map(({ id }) => ({
             id,
             kind: 'first',
         }))
+    if (kind === 'below') return []
     const next: LookAhead[] = []
-    if (kind !== 'content' && text.includes('/Kids'))
-        for (const [i, id] of references(
+    const isParent = kind !== 'content' && text.includes('/Kids')
+    if (isParent)
+        for (const [i, { id }] of references(
             text,
             (name) => name === 'Kids',
         ).entries())
-            next.push({ id, kind: i === 0 ? kind : 'node' })
+            next.push({
+                id,
+                kind:
+                    (kind === 'first' && (['first', 'second'] as const)[i]) ||
+                    'node',
+            })
+    if (kind === 'second' && !isParent)
+        for (const { id } of references(text, (name) => name === 'Contents'))
+            next.push({ id, kind: 'below', isStream: true })
     // Pages inherit resources from the nodes above them.
-    if (kind !== 'node')
-        for (const id of references(text, (name) => !besides.has(name)))
-            next.push({ id, kind: 'content' })
+    if (kind === 'first' || kind === 'content')
+        for (const { id, name } of references(
+            text,
+            (entry) => !besides.has(entry),
+        ))
+            next.push({ id, kind: 'content', isStream: streams.has(name) })
     return next
 }

@@ -15,6 +15,8 @@ interface HeldWorker {
     readonly timer: Timer
     readonly base: string | undefined
     readonly worker: ViewerWorker
+    /** For a viewer whose file may still turn out to be XML. */
+    isExpected: boolean
 }
 interface HeldDownload {
     readonly timer: Timer
@@ -48,11 +50,19 @@ function dropDownload(): void {
     releaseDownload()?.controller.abort()
 }
 
-function holdWorker(base: string | undefined): void {
+function holdWorker(
+    base: string | undefined,
+    isExpected = false,
+): ViewerWorker {
     if (heldWorker && heldWorker.base !== base) dropWorker()
     if (!heldWorker) {
         const worker = createWorker(base)
-        heldWorker = { timer: setTimeout(dropWorker, keepMs), base, worker }
+        heldWorker = {
+            timer: setTimeout(dropWorker, keepMs),
+            base,
+            worker,
+            isExpected,
+        }
         // The viewer starts another worker, which reports the error.
         worker.addEventListener('error', (event) => {
             if (heldWorker?.worker !== worker) return
@@ -60,7 +70,8 @@ function holdWorker(base: string | undefined): void {
             dropWorker()
         })
     }
-    prepareEngine(heldWorker.worker, 'pdf', base)
+    heldWorker.isExpected &&= isExpected
+    return heldWorker.worker
 }
 
 /** The headers of the first request for a PDF. */
@@ -110,6 +121,26 @@ function holdDownload(
         }
     }
     if (signal) heldDownload.cleanups.push(subscribeAbort(signal, dropDownload))
+}
+
+/**
+ * Starts the worker and the file of a viewer that renders for the first time.
+ * It opens the file in an effect, after the browser has built the page. What
+ * waits for another viewer stays: this one then starts its own in the effect.
+ */
+export function expectViewer(
+    url: string,
+    ranged: boolean,
+    base: string | undefined,
+): void {
+    if ((globalThis as { document?: unknown }).document === undefined) return
+    if (!heldDownload) holdDownload(url, ranged, undefined)
+    if (!heldWorker) holdWorker(base, true)
+}
+
+/** Drops the worker of `expectViewer()`, because the file is XML. */
+export function dropExpectedWorker(): void {
+    if (heldWorker?.isExpected) dropWorker()
 }
 
 /** Hands over the worker that waits for a viewer with these files. */
@@ -171,7 +202,7 @@ export function preloadPdfViewer(
     try {
         const base = resolveAssetBaseUrl(assetBaseUrl)
         if (source !== undefined) holdDownload(source, rangeRequests, signal)
-        holdWorker(base)
+        prepareEngine(holdWorker(base), 'pdf', base)
     } catch {
         // For example an invalid URL, which the viewer reports.
     }

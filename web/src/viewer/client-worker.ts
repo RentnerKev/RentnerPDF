@@ -155,7 +155,8 @@ export class ViewerClient {
         password = this.#password,
     ): Promise<Float64Array<ArrayBuffer>> {
         if (!source) throw abortedError(undefined)
-        this.#source = source
+        // A worker that takes over reads the Blob, so the bytes can go.
+        this.#source = 'pdf' in source ? { pdf: source.pdf } : source
         const base = this.#base
         const worker = this.#start()
         const kind = 'pdf' in source ? 'pdf' : 'layout'

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { isXmlHead, isXmlSource } from '../../viewer/xml-source.ts'
+import { isXmlHead } from '../../viewer/xml-source.ts'
 import { fixture } from '../fixtures.ts'
 
 function latin1(text: string) {
@@ -68,7 +68,7 @@ test('leaves PDFs and other files to the PDF reader', () => {
     expect(isXmlHead(latin1('<?xml version="1.0"?><html/>'))).toBe(true)
 })
 
-test('decides on the first KiB', async () => {
+test('decides on the first KiB', () => {
     const xml = latin1(
         `<?xml version="1.0"?><Invoice>${'x'.repeat(2000)}%PDF-1.4</Invoice>`,
     )
@@ -81,8 +81,4 @@ test('decides on the first KiB', async () => {
             latin1(`<Invoice>${' '.repeat(1100)}xmlns="urn:x"</Invoice>`),
         ),
     ).toBe(false)
-    expect(await isXmlSource(new Blob([xml]))).toBe(true)
-    expect(await isXmlSource(new Blob([fixture('pdf/letterhead.pdf')]))).toBe(
-        false,
-    )
 })

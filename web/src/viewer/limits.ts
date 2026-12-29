@@ -12,6 +12,12 @@ export const maxPdfBytes = 128 * 1024 * 1024
  */
 export const headSize = 64 * 1024
 
+/** The size of the last part of a small PDF, whose table is short. */
+export const minTailSize = 16 * 1024
+
+/** The size of the parts for a stream, of which nothing else is needed. */
+export const streamBlockSize = 4 * 1024
+
 /** The size of the parts that later pages request. */
 export const blockSize = 256 * 1024
 

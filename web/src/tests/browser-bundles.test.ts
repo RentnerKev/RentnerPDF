@@ -70,8 +70,12 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // of the properties of every component and the check of each element for others
 // (#494): +2,329 B for openPdf, 57,864 bytes, and +2,390 B for PdfViewer,
 // 144,188 bytes.
-const viewerCoreBudget = 57 * 1024
-const viewerBudget = 141 * 1024
+// What lays out `{ document }`, such as the evaluation of JSX, comes with the
+// first source of that kind (#529). A viewer for PDFs reads the parts of the
+// first page from memory and starts its worker and file with its first render:
+// 28,082 bytes for openPdf and 114,656 bytes for PdfViewer.
+const viewerCoreBudget = 28 * 1024
+const viewerBudget = 113 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -86,8 +90,9 @@ const viewerBudget = 141 * 1024
 // +228 B, 95,543 bytes.
 // 1.4.0: the shared shell keeps a tab that makes way for the pages: +245 B,
 // 95,788 bytes. Opacity layers only have the rows of their content (#421):
-// +902 B, 96,690 bytes. Function declarations: +977 B, 97,667 bytes.
-const livePreviewBudget = 95 * 1024 + 512
+// +902 B, 96,690 bytes. Function declarations: +977 B, 97,667 bytes. What
+// lays out the document is a chunk of its own (#529): 93,082 bytes.
+const livePreviewBudget = 91 * 1024
 
 const selections = [
     {
@@ -312,9 +317,12 @@ for (const { entry, symbol, budget, excluded } of selections) {
                             { filter: /^selection\.ts$/ },
                             ({ path }) => ({ path, namespace: 'fixture' }),
                         )
-                        // Comes with the first use of its tab.
+                        // Come with the first use of the tab, and with the
+                        // first document that the viewer lays out.
                         builder.onResolve(
-                            { filter: /\/ViewerInvoice\.js$/ },
+                            {
+                                filter: /\/(?:ViewerInvoice|layout-source)\.js$/,
+                            },
                             ({ path, kind }) =>
                                 kind === 'dynamic-import'
                                     ? { path, external: true }
@@ -543,8 +551,9 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
     const entry = loadedWith(chunkOf('Components/PdfPreview/PdfPreview'))
     expect(total(entry)).toBeGreaterThan(1024)
     // 1.3.1: `usePdf()` keeps the render progress.
-    // 1.4.0: function declarations: +111 B, 5,962 bytes.
-    expect(total(entry)).toBeLessThanOrEqual(5 * 1024 + 896)
+    // 1.4.0: function declarations: +111 B, 5,962 bytes. The chunk for
+    // `{ document }` (#529): +73 B, 6,035 bytes.
+    expect(total(entry)).toBeLessThanOrEqual(6 * 1024)
     const preview = loadedWith(
         chunkOf('Components/PdfPreview/Components/LivePreview'),
     )
@@ -655,5 +664,7 @@ test('loads the PDF view of an XML source with its first PDF', async () => {
     ).toEqual([])
     expect(viewer.has(layout)).toBe(false)
     // 1.3.2: the invoice components and the labels of renderXmlInvoice().
-    expect(total(view)).toBeLessThanOrEqual(28 * 1024)
+    // 1.4.0: what they share with `{ document }` is no longer part of the
+    // viewer (#529): 33,428 bytes.
+    expect(total(view)).toBeLessThanOrEqual(33 * 1024)
 })
