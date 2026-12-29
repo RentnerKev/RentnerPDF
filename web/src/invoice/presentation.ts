@@ -6,6 +6,7 @@ import {
     invoiceNumberFormats,
     invoiceRateFormat,
 } from './format.ts'
+import { invoiceTypeCodes } from './codes.ts'
 import { invoiceLabels, type InvoiceLabels } from './labels.ts'
 import type {
     InvoiceAddress,
@@ -203,6 +204,17 @@ function periodLine(
     return label(labels.invoicingPeriod, periodText(labels, start, end))
 }
 
+/** The type and number of the invoice, for example "Credit note CN-42". */
+export function titleText(
+    presentation: InvoicePresentation,
+): string | undefined {
+    // The view of invoice XML writes its own title.
+    if ('rows' in presentation) return undefined
+    const { invoice, locale } = presentation
+    const code = invoiceTypeCodes[invoice.type]
+    return `${invoiceLabels(locale).documentTypes[code]} ${invoice.number}`
+}
+
 /** The numbers of the documents that belong to the invoice, and its period. */
 export function referenceLines(presentation: InvoicePresentation): string[] {
     // The view of invoice XML has a section of its own for these.
@@ -210,6 +222,14 @@ export function referenceLines(presentation: InvoicePresentation): string[] {
     const { invoice, locale } = presentation
     const labels = invoiceLabels(locale)
     return [
+        ...invoice.precedingInvoices.map(({ number, issueDate }) =>
+            label(
+                labels.precedingInvoice,
+                issueDate === undefined
+                    ? number
+                    : `${number} ${labels.dated} ${formatInvoiceDate(locale, issueDate)}`,
+            ),
+        ),
         label(labels.purchaseOrder, invoice.purchaseOrderReference),
         label(labels.salesOrder, invoice.salesOrderReference),
         label(labels.contract, invoice.contractReference),

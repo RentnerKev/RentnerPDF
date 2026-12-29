@@ -39,8 +39,19 @@ export interface InvoiceIssue {
     readonly message: string
 }
 
-/** @experimental Credit notes use positive quantities and amounts. */
-export type InvoiceType = 'invoice' | 'credit-note'
+/**
+ * @experimental Credit notes use positive quantities and amounts. A corrected
+ * invoice takes the place of one that was already sent: it contains all lines
+ * with their right values, not the difference.
+ */
+export type InvoiceType = 'invoice' | 'credit-note' | 'corrected-invoice'
+
+/** @experimental An invoice that another one corrects, credits or settles. */
+export interface InvoicePrecedingInvoice {
+    readonly number: string
+    /** Calendar date in YYYY-MM-DD format. */
+    readonly issueDate?: string
+}
 
 /** @experimental Standard, zero-rated, exempt or reverse-charge VAT. */
 export type InvoiceTaxCategory = 'S' | 'Z' | 'E' | 'AE'
@@ -234,6 +245,11 @@ export interface InvoiceInput {
     /** ISO 4217 currency code. */
     readonly currency: string
     readonly type?: InvoiceType
+    /**
+     * The invoices that this one corrects, credits or settles. A corrected
+     * invoice needs at least one.
+     */
+    readonly precedingInvoices?: readonly InvoicePrecedingInvoice[]
     readonly seller: InvoicePartyInput
     readonly buyer: Omit<InvoicePartyInput, 'taxRegistrationId'>
     readonly buyerReference?: string
@@ -340,6 +356,7 @@ export interface Invoice extends InvoiceInput {
         signal?: AbortSignal,
     ) => PreparedInvoiceDocument
     readonly type: InvoiceType
+    readonly precedingInvoices: readonly InvoicePrecedingInvoice[]
     readonly tax?: InvoiceTax
     readonly lines: readonly InvoiceLine[]
     readonly charges: readonly InvoiceCharge[]

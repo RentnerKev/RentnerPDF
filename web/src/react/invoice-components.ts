@@ -16,6 +16,7 @@ import {
     partyLines,
     paymentLines,
     referenceLines,
+    titleText,
     totalsTable,
 } from '../invoice/presentation.ts'
 import type {
@@ -65,6 +66,21 @@ function textGroup(
           )
 }
 
+/**
+ * Shows the type and number of the invoice as a heading, for example "Credit
+ * note CN-42". @experimental
+ */
+export const InvoiceTitle =
+    /*#__PURE__*/ invoiceComponent<InvoiceComponentProps>(
+        'InvoiceTitle',
+        (presentation, { className }) => {
+            const children = titleText(presentation)
+            return children === undefined
+                ? null
+                : createElement(Text, { role: 'h1', className, children })
+        },
+    )
+
 /** Shows the seller, the buyer or the delivery address. @experimental */
 export const InvoiceParty = /*#__PURE__*/ invoiceComponent<InvoicePartyProps>(
     'InvoiceParty',
@@ -73,9 +89,9 @@ export const InvoiceParty = /*#__PURE__*/ invoiceComponent<InvoicePartyProps>(
 )
 
 /**
- * Shows the numbers of the order, contract, project and despatch advice and
- * the invoicing period, as far as the invoice has them. The buyer reference
- * is part of `InvoiceParty`. @experimental
+ * Shows the preceding invoices, the numbers of the order, contract, project
+ * and despatch advice and the invoicing period, as far as the invoice has
+ * them. The buyer reference is part of `InvoiceParty`. @experimental
  */
 export const InvoiceReferences =
     /*#__PURE__*/ invoiceComponent<InvoiceComponentProps>(

@@ -66,6 +66,7 @@ describe('an unknown field', () => {
                 payment: { ...payment, ...extra },
                 delivery: { address: buyer.address, ...extra },
                 invoicingPeriod: { start: '2026-12-01', ...extra },
+                precedingInvoices: [{ number: 'INV-1', ...extra }],
                 tax: { ...line.tax, ...extra },
                 lines: [
                     line,
@@ -96,6 +97,7 @@ describe('an unknown field', () => {
                 'payment.extra',
                 'delivery.extra',
                 'invoicingPeriod.extra',
+                'precedingInvoices[0].extra',
                 'tax.extra',
                 'lines[1].extra',
                 'lines[1].tax.extra',

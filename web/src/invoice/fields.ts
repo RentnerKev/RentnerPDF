@@ -19,6 +19,7 @@ export const inputFields = {
         'invoicingPeriod',
         'currency',
         'type',
+        'precedingInvoices',
         'seller',
         'buyer',
         'buyerReference',
@@ -51,6 +52,7 @@ export const inputFields = {
     contact: ['name', 'telephone', 'email'],
     period: ['start', 'end'],
     delivery: ['partyName', 'address'],
+    precedingInvoice: ['number', 'issueDate'],
     tax: ['category', 'rate', 'exemptionReason', 'exemptionReasonCode'],
     line: [
         'id',

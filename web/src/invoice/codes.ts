@@ -2,11 +2,19 @@
 import { displayName } from './format.ts'
 import { germanInvoiceTerms } from './german-terms.ts'
 import { expected } from './issues.ts'
+import type { InvoiceType } from './Types/invoice.types.ts'
 import type { ReportMistake } from './Types/issue.types.ts'
 import type { CommonUnitCode } from './Types/unit-code.types.ts'
 import type { UnitName } from './Types/unit-name.types.ts'
 import { unitCodeGroups } from './unit-codes.generated.ts'
 import { unitNames } from './unit-names.ts'
+
+/** The code of UNTDID 1001 for each type of invoice. */
+export const invoiceTypeCodes = {
+    invoice: '380',
+    'credit-note': '381',
+    'corrected-invoice': '384',
+} as const satisfies Readonly<Record<InvoiceType, string>>
 
 /** Usual abbreviations of units in English and German, besides their names. */
 const unitAbbreviations: Readonly<Partial<Record<CommonUnitCode, string>>> = {

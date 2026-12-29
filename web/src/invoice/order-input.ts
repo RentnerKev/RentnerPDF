@@ -1,7 +1,8 @@
-// What an invoice and its lines say about the order: references, periods, the
-// delivery and the identifiers of an item.
+// What an invoice and its lines say about the order and other invoices:
+// references, periods, the delivery and the identifiers of an item.
 import { inputItemScheme } from './codes.ts'
 import {
+    inputArray,
     inputObject,
     inputText,
     invoiceAddress,
@@ -13,7 +14,9 @@ import type {
     InvoiceInput,
     InvoiceLineInput,
     InvoicePeriod,
+    InvoicePrecedingInvoice,
     InvoiceStandardId,
+    InvoiceType,
 } from './Types/invoice.types.ts'
 import type { ReportMistake } from './Types/issue.types.ts'
 
@@ -58,6 +61,37 @@ function readDelivery(
     )
     const address = invoiceAddress(delivery.address, 'delivery.address', report)
     return address && Object.freeze({ partyName, address })
+}
+
+/** The invoices that this one corrects or credits, or none. */
+export function readPrecedingInvoices(
+    value: InvoiceInput['precedingInvoices'],
+    type: InvoiceType,
+    report: ReportMistake,
+): readonly InvoicePrecedingInvoice[] {
+    const field = 'precedingInvoices'
+    const entries = value === undefined ? [] : inputArray(value, field, report)
+    if (type === 'corrected-invoice' && entries?.length === 0) {
+        report(
+            field,
+            'A corrected invoice needs the number of the invoice that it corrects',
+            'BR-DE-26',
+        )
+    }
+    const invoices: InvoicePrecedingInvoice[] = []
+    for (const [index, entry] of (entries ?? []).entries()) {
+        const path = `${field}[${index}]`
+        const input = inputObject(entry, 'precedingInvoice', path, report)
+        if (input === undefined) continue
+        const number = inputText(input.number, `${path}.number`, report)
+        const issueDate = optionalDate(
+            input.issueDate,
+            `${path}.issueDate`,
+            report,
+        )
+        invoices.push(Object.freeze({ number, issueDate }))
+    }
+    return Object.freeze(invoices)
 }
 
 /** What the whole invoice refers to, and its period and place of delivery. */

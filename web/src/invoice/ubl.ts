@@ -1,3 +1,4 @@
+import { invoiceTypeCodes } from './codes.ts'
 import type {
     Invoice,
     InvoiceAddress,
@@ -75,6 +76,14 @@ function ublReferences(invoice: Invoice, creditNote: boolean): string[] {
                   xmlText('cbc:ID', purchaseOrderReference ?? 'NA'),
                   xmlText('cbc:SalesOrderID', salesOrderReference),
               ]),
+        ...invoice.precedingInvoices.map(({ number, issueDate }) =>
+            xmlGroup('cac:BillingReference', [
+                xmlGroup('cac:InvoiceDocumentReference', [
+                    xmlText('cbc:ID', number),
+                    xmlText('cbc:IssueDate', issueDate),
+                ]),
+            ]),
+        ),
         ublReference(
             'cac:DespatchDocumentReference',
             invoice.despatchAdviceReference,
@@ -285,7 +294,7 @@ export function invoiceToUbl(invoice: Invoice): string {
             xmlText('cbc:DueDate', creditNote ? undefined : dueDate),
             xmlText(
                 creditNote ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode',
-                creditNote ? '381' : '380',
+                invoiceTypeCodes[invoice.type],
             ),
             ...invoice.notes.map((note) => xmlText('cbc:Note', note)),
             xmlText('cbc:DocumentCurrencyCode', currencyID),

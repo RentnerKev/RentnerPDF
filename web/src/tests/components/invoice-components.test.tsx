@@ -12,6 +12,7 @@ import {
     InvoiceParty,
     InvoicePaymentTerms,
     InvoiceReferences,
+    InvoiceTitle,
     InvoiceTotals,
     invoiceToXml,
     Page,
@@ -23,6 +24,7 @@ import {
     partyLines,
     paymentLines,
     referenceLines,
+    titleText,
     totalsTable,
 } from '../../invoice/presentation.ts'
 import type { Document as WireDocument } from '../../ir/ir.generated.ts'
@@ -948,6 +950,81 @@ describe('the order details of an invoice', () => {
             </Document>,
         )
         expect(pages[0]?.children ?? []).toEqual([])
+    })
+})
+
+describe('the title and the preceding invoices', () => {
+    const precedingInvoices = [
+        { number: 'INV-41', issueDate: '2026-11-30' },
+        { number: 'INV-40' },
+    ]
+    const correction = createInvoice({
+        ...input,
+        type: 'corrected-invoice',
+        precedingInvoices,
+        contractReference: 'C-3',
+    })
+    const credit = createInvoice({ ...input, type: 'credit-note' })
+
+    test('name the type of the document', () => {
+        const invoices = [createInvoice(input), credit, correction]
+        const titles = ['en', 'de-AT'].map((locale) =>
+            invoices.map((invoice) => titleText({ invoice, locale })),
+        )
+        const { number } = input
+        expect(titles).toEqual([
+            [
+                `Invoice ${number}`,
+                `Credit note ${number}`,
+                `Corrected invoice ${number}`,
+            ],
+            [
+                `Rechnung ${number}`,
+                `Gutschrift ${number}`,
+                `Rechnungskorrektur ${number}`,
+            ],
+        ])
+    })
+
+    test('stand before the other references', () => {
+        const invoice = correction
+        expect(referenceLines({ invoice, locale: 'en' })).toEqual([
+            'Preceding invoice: INV-41 of Nov 30, 2026',
+            'Preceding invoice: INV-40',
+            'Contract: C-3',
+        ])
+        expect(referenceLines({ invoice, locale: 'de' })[0]).toBe(
+            'Vorausgegangene Rechnung: INV-41 vom 30.11.2026',
+        )
+    })
+
+    test('render as a heading in both runtimes', async () => {
+        const eInvoice = { invoice: credit, profile: 'EN 16931' } as const
+        const own = JSON.stringify(
+            renderToIrSync(
+                <Document lang="de" eInvoice={eInvoice}>
+                    <Page>
+                        <InvoiceTitle className="text-lg" />
+                    </Page>
+                </Document>,
+            ).pages[0],
+        )
+        const { markup } = await renderToMarkup(
+            react(
+                React.Document,
+                { lang: 'de', eInvoice },
+                react(
+                    React.Page,
+                    {},
+                    react(React.InvoiceTitle, { className: 'text-lg' }),
+                ),
+            ),
+        )
+        for (const text of [own, utf8.decode(markup)]) {
+            expect(text).toContain(`Gutschrift ${input.number}`)
+            expect(text).toContain('text-lg')
+            expect(text).toContain('h1')
+        }
     })
 })
 

@@ -9,6 +9,7 @@ import {
     type XmlInvoice,
     type XmlInvoiceValue,
 } from '../../index.ts'
+import { invoiceTypeCodes } from '../../invoice/codes.ts'
 import { readXmlInvoiceFrom } from '../../invoice/read-xml-invoice.ts'
 import { fixture } from '../fixtures.ts'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'
@@ -333,7 +334,8 @@ describe('the invoice data of the XML', () => {
                         profile:
                             format === 'factur-x' ? 'EN 16931' : 'XRECHNUNG',
                         number: invoice.number,
-                        typeCode: credit ? '381' : '380',
+                        typeCode: invoiceTypeCodes[invoice.type],
+                        precedingInvoices: [...invoice.precedingInvoices],
                         issueDate: invoice.issueDate,
                         dueDate: invoice.dueDate,
                         currency: invoice.currency,
