@@ -10,6 +10,11 @@ import type {
 } from './Types/invoice.types.ts'
 import type { ReportMistake } from './Types/issue.types.ts'
 import type { DefaultTax, ReadTax, TaxGroups } from './Types/tax.types.ts'
+import {
+    exemptionCodes,
+    isTaxCategory,
+    knownCategories,
+} from './vat-categories.ts'
 
 function invoiceTax(
     value: InvoiceTaxInput,
@@ -19,20 +24,9 @@ function invoiceTax(
     const input = inputObject(value, 'tax', path, report)
     if (input === undefined) return undefined
     const { category } = input
-    const known =
-        category === 'S' ||
-        category === 'Z' ||
-        category === 'E' ||
-        category === 'AE'
-    if (!known) {
-        report(
-            `${path}.category`,
-            expected(
-                'VAT category "S" (standard rate), "Z" (zero rate), "E" (exempt) or "AE" (reverse charge)',
-                category,
-            ),
-        )
-    }
+    const known = isTaxCategory(category)
+    if (!known)
+        report(`${path}.category`, expected(knownCategories(), category))
     const reasonCode = optionalText(
         input.exemptionReasonCode,
         `${path}.exemptionReasonCode`,
@@ -51,8 +45,7 @@ function invoiceTax(
             category,
             rate: rate.text,
             exemptionReason,
-            exemptionReasonCode:
-                reasonCode ?? (category === 'AE' ? 'VATEX-EU-AE' : undefined),
+            exemptionReasonCode: reasonCode ?? exemptionCodes[category],
         }),
     }
 }

@@ -12,6 +12,7 @@ import type {
     InvoiceTax,
 } from './Types/invoice.types.ts'
 import { assertValidInvoice } from './validation.ts'
+import { itemRate } from './vat-categories.ts'
 import {
     billingProcess,
     en16931Guideline,
@@ -135,7 +136,7 @@ function ciiAllowance(
             : xmlGroup('ram:CategoryTradeTax', [
                   xmlText('ram:TypeCode', 'VAT'),
                   xmlText('ram:CategoryCode', tax.category),
-                  xmlText('ram:RateApplicablePercent', tax.rate),
+                  xmlText('ram:RateApplicablePercent', itemRate(tax)),
               ]),
     ])
 }
@@ -185,7 +186,7 @@ function ciiLine(line: Invoice['lines'][number]): string {
             xmlGroup('ram:ApplicableTradeTax', [
                 xmlText('ram:TypeCode', 'VAT'),
                 xmlText('ram:CategoryCode', line.tax.category),
-                xmlText('ram:RateApplicablePercent', line.tax.rate),
+                xmlText('ram:RateApplicablePercent', itemRate(line.tax)),
             ]),
             ciiPeriod(line.period),
             ...ciiAllowances(line),

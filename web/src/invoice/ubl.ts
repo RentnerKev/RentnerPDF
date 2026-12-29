@@ -6,6 +6,7 @@ import type {
     InvoicePeriod,
     InvoiceTax,
 } from './Types/invoice.types.ts'
+import { itemRate } from './vat-categories.ts'
 import {
     billingProcess,
     xmlDeclaration,
@@ -182,7 +183,7 @@ function ublAllowance(
             ? ''
             : xmlGroup('cac:TaxCategory', [
                   xmlText('cbc:ID', tax.category),
-                  xmlText('cbc:Percent', tax.rate),
+                  xmlText('cbc:Percent', itemRate(tax)),
                   ublTaxScheme('VAT'),
               ]),
     ])
@@ -217,7 +218,7 @@ function ublItem(line: Invoice['lines'][number]): string {
               ]),
         xmlGroup('cac:ClassifiedTaxCategory', [
             xmlText('cbc:ID', line.tax.category),
-            xmlText('cbc:Percent', line.tax.rate),
+            xmlText('cbc:Percent', itemRate(line.tax)),
             ublTaxScheme('VAT'),
         ]),
     ])

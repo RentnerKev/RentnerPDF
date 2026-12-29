@@ -53,8 +53,13 @@ export interface InvoicePrecedingInvoice {
     readonly issueDate?: string
 }
 
-/** @experimental Standard, zero-rated, exempt or reverse-charge VAT. */
-export type InvoiceTaxCategory = 'S' | 'Z' | 'E' | 'AE'
+/**
+ * @experimental The VAT category: standard rate (`S`), zero rate (`Z`),
+ * exempt (`E`), reverse charge (`AE`), intra-community supply (`K`), export
+ * outside the EU (`G`) or outside the scope of VAT (`O`). All but `S` have a
+ * rate of 0.
+ */
+export type InvoiceTaxCategory = 'S' | 'Z' | 'E' | 'AE' | 'K' | 'G' | 'O'
 
 /**
  * @experimental A decimal as a string or a number. A number counts with its
@@ -68,7 +73,12 @@ export interface InvoiceTaxInput {
     readonly category: InvoiceTaxCategory
     /** VAT percentage, for example 19 or '7.5'. */
     readonly rate: InvoiceDecimalInput
+    /** Why no VAT is charged. `E` needs a reason or its code. */
     readonly exemptionReason?: string
+    /**
+     * A code of the VATEX list. `AE`, `K`, `G` and `O` have one code each,
+     * which is set by default.
+     */
     readonly exemptionReasonCode?: string
 }
 

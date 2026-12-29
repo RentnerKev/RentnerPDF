@@ -44,6 +44,7 @@ import {
 } from '../../index.ts'
 import {
     lineTable,
+    noteLines,
     paymentLines,
     referenceLines,
     titleText,
@@ -116,6 +117,7 @@ const modules = [
     'recipes/zugferd-down-payment.ts',
     'recipes/zugferd-correction.ts',
     'recipes/zugferd-direct-debit.ts',
+    'recipes/zugferd-eu-delivery.ts',
     'recipes/zugferd-upload.ts',
     'recipes/zugferd-validate.ts',
     'recipes/zugferd-report.ts',
@@ -603,6 +605,25 @@ describe('recipe snippets', () => {
         expect(invoiceToXml(invoice, { format: 'factur-x' })).toContain(
             '<ram:IBANID>DE02120300000000202051<',
         )
+    })
+
+    test('the ZUGFeRD recipe writes a delivery to another EU country', () => {
+        const euDelivery = exported<
+            (order: Omit<InvoiceInput, 'buyer' | 'tax'>) => Invoice
+        >('recipes/zugferd-eu-delivery.ts', 'euDelivery')
+        const invoice = euDelivery({
+            ...recipeOrder,
+            lines: [
+                { name: 'Solar', quantity: 1, unitCode: 'C62', unitPrice: 9 },
+            ],
+        })
+        expect(invoiceToXml(invoice, { format: 'factur-x' })).toContain(
+            '<ram:ExemptionReasonCode>VATEX-EU-IC<',
+        )
+        const recipe = read('docs/recipes/zugferd.md')
+        for (const locale of ['de-DE', 'en'])
+            for (const note of noteLines({ invoice, locale }))
+                expect(recipe).toContain(`"${note}"`)
     })
 
     test('the ZUGFeRD recipe cancels and corrects an invoice', () => {

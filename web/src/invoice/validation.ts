@@ -7,8 +7,10 @@ import type {
     InvoiceLineCharge,
     InvoiceProfile,
     InvoiceTax,
+    InvoiceTaxCategory,
     InvoiceValidationOptions,
 } from './Types/invoice.types.ts'
+import { exemptionCodes } from './vat-categories.ts'
 
 /** Whether `profile` is one of the supported e-invoice profiles. */
 export function isInvoiceProfile(profile: unknown): profile is InvoiceProfile {
@@ -26,12 +28,70 @@ export function taxPath(
 
 type Report = (rule: string, path: string, message: string) => void
 
-/** The rules about the seller and about the rate, by what has the VAT. */
+/**
+ * The rules about the parties and about the rate, and the one that keeps the
+ * category O apart from the others, by what has the VAT.
+ */
 const taxRules = {
-    line: ['02', '05'],
-    allowance: ['03', '06'],
-    charge: ['04', '07'],
+    line: ['02', '05', 'BR-O-12'],
+    allowance: ['03', '06', 'BR-O-13'],
+    charge: ['04', '07', 'BR-O-14'],
 } as const
+
+function categoryRule(category: InvoiceTaxCategory, number: string): string {
+    return `BR-${category === 'K' ? 'IC' : category}-${number}`
+}
+
+/** The tax identifiers that a VAT category needs or excludes. */
+function validateParties(
+    { seller, buyer }: Invoice,
+    category: InvoiceTaxCategory,
+    rule: string,
+    report: Report,
+): void {
+    if (category === 'O') {
+        const message =
+            'An invoice outside the scope of VAT (category O) must not have VAT identifiers'
+        if (seller.vatId !== undefined) report(rule, 'seller.vatId', message)
+        if (buyer.vatId !== undefined) report(rule, 'buyer.vatId', message)
+        return
+    }
+    const isForeign = category === 'K' || category === 'G'
+    if (seller.vatId === undefined && isForeign) {
+        report(
+            rule,
+            'seller.vatId',
+            `VAT category ${category} requires the VAT identifier of the seller`,
+        )
+    } else if (
+        seller.vatId === undefined &&
+        seller.taxRegistrationId === undefined
+    ) {
+        report(
+            rule,
+            'seller.vatId',
+            'Specify a seller VAT or tax registration identifier',
+        )
+    }
+    if (category === 'K' && buyer.vatId === undefined) {
+        report(
+            rule,
+            'buyer.vatId',
+            'An intra-community supply requires the VAT identifier of the buyer',
+        )
+    }
+    if (
+        category === 'AE' &&
+        buyer.vatId === undefined &&
+        buyer.legalRegistrationId === undefined
+    ) {
+        report(
+            rule,
+            'buyer.vatId',
+            'Reverse charge requires a buyer VAT or legal registration identifier',
+        )
+    }
+}
 
 function validateTax(
     invoice: Invoice,
@@ -41,32 +101,21 @@ function validateTax(
     report: Report,
 ): void {
     const category = tax.category
-    const [registration, rate] = taxRules[origin]
-    const registrationRule = `BR-${category}-${registration}`
+    const [parties, rate, combination] = taxRules[origin]
+    validateParties(invoice, category, categoryRule(category, parties), report)
     if (
-        invoice.seller.vatId === undefined &&
-        invoice.seller.taxRegistrationId === undefined
+        category !== 'O' &&
+        invoice.taxBreakdown.some((entry) => entry.tax.category === 'O')
     ) {
         report(
-            registrationRule,
-            'seller.vatId',
-            'Specify a seller VAT or tax registration identifier',
-        )
-    }
-    if (
-        category === 'AE' &&
-        invoice.buyer.vatId === undefined &&
-        invoice.buyer.legalRegistrationId === undefined
-    ) {
-        report(
-            registrationRule,
-            'buyer.vatId',
-            'Reverse charge requires a buyer VAT or legal registration identifier',
+            combination,
+            `${path}.category`,
+            'VAT category O (outside the scope of VAT) excludes every other category in the same invoice',
         )
     }
     const zeroRate = tax.rate === '0'
     if (category === 'S' ? zeroRate : !zeroRate) {
-        const rateRule = `BR-${category}-${rate}`
+        const rateRule = categoryRule(category, rate)
         const message =
             category === 'S'
                 ? 'Standard-rated VAT requires a positive rate'
@@ -111,14 +160,19 @@ function validateBreakdown(
             }
             break
         case 'AE':
-            if (tax.exemptionReasonCode !== 'VATEX-EU-AE') {
+        case 'K':
+        case 'G':
+        case 'O': {
+            const code = exemptionCodes[tax.category]
+            if (tax.exemptionReasonCode !== code) {
                 report(
-                    'BR-AE-10',
+                    categoryRule(tax.category, '10'),
                     `${path}.exemptionReasonCode`,
-                    'Reverse charge requires the VATEX-EU-AE exemption reason code',
+                    `VAT category ${tax.category} requires the ${code} exemption reason code, which is the default`,
                 )
             }
             break
+        }
         case 'S':
         case 'Z':
             if (reasonPresent) {
@@ -129,6 +183,28 @@ function validateBreakdown(
                 )
             }
             break
+    }
+}
+
+/** An intra-community supply says when the goods arrived in which country. */
+function validateIntraCommunity(invoice: Invoice, report: Report): void {
+    if (invoice.taxBreakdown.every(({ tax }) => tax.category !== 'K')) return
+    if (
+        invoice.deliveryDate === undefined &&
+        invoice.invoicingPeriod === undefined
+    ) {
+        report(
+            'BR-IC-11',
+            'deliveryDate',
+            'An intra-community supply requires the delivery date or an invoicing period',
+        )
+    }
+    if (invoice.delivery?.address === undefined) {
+        report(
+            'BR-IC-12',
+            'delivery.address',
+            'An intra-community supply requires the delivery address with its country, even if it is the address of the buyer',
+        )
     }
 }
 
@@ -262,6 +338,7 @@ function collectIssues(
     for (const [index, { tax }] of invoice.taxBreakdown.entries()) {
         validateBreakdown(tax, `taxBreakdown[${index}].tax`, report)
     }
+    validateIntraCommunity(invoice, report)
     if (profile === 'XRECHNUNG') validateXRechnung(invoice, report)
     return [...issues.values()]
 }

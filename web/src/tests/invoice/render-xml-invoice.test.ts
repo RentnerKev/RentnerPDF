@@ -21,7 +21,7 @@ import {
 import { invoiceLabels } from '../../invoice/labels.ts'
 import { sha256, sha256Hex } from '../../invoice/sha256.ts'
 import { xmlInvoiceDocument } from '../../invoice/xml-invoice-document.ts'
-import { xmlInvoiceText } from '../../invoice/xml-invoice-text.ts'
+import { codeName, xmlInvoiceText } from '../../invoice/xml-invoice-text.ts'
 import { corpusWire } from '../corpus/wire.ts'
 import { fixture, pageCount, pdfText } from '../fixtures.ts'
 import { manyLinesInvoice } from '../react/Components/InvoiceView/many-lines.ts'
@@ -93,14 +93,18 @@ function shownValues(
 
 /**
  * The texts that may show `value`: as it is or formatted as a number,
- * percentage, amount, date or account in the document language.
+ * percentage, amount, date or account in the document language. A VAT
+ * category shows as its name.
  */
 function candidates(
     invoice: XmlInvoice,
     locale: 'en' | 'de',
+    key: string,
     value: XmlInvoiceValue,
 ): string[] {
     const labels = invoiceLabels(locale)
+    const category = codeName(labels.taxCategories, value.value)
+    if (key === 'category' && category !== undefined) return [category]
     const text = xmlInvoiceText(locale, labels, invoice.currency?.value)
     return [
         value.value,
@@ -147,8 +151,8 @@ async function missingValues(
     return shownValues(invoice)
         .filter(([, value]) => !implied.has(value))
         .filter(
-            ([, value]) =>
-                !candidates(invoice, locale, value).some((candidate) =>
+            ([key, value]) =>
+                !candidates(invoice, locale, key, value).some((candidate) =>
                     shown.includes(candidate),
                 ),
         )

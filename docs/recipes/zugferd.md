@@ -176,6 +176,53 @@ With the `tax` of 19 percent from above, `<InvoiceLines>` shows "Treuerabatt 10 
 - `prepaidAmount` includes VAT. It changes the amount due, but not the VAT of the invoice. Above the total, the amount due is negative, as EN 16931 allows.
 - `createInvoice()` does not split the down payment into net amount and VAT. If you have already sent an invoice with VAT for it, the final invoice may have to deduct both, in Germany by § 14 (5) UStG. Have a tax adviser check how your invoices show this.
 
+## VAT categories
+
+| `category` | For                                                                 | What the invoice needs                                                                                                             |
+| ---------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `S`        | VAT at a rate above 0                                               | The seller's `vatId` or `taxRegistrationId`                                                                                        |
+| `Z`        | Goods and services with a zero rate                                 | The same                                                                                                                           |
+| `E`        | Exemptions                                                          | The same, and an `exemptionReason` or its code                                                                                     |
+| `AE`       | Reverse charge                                                      | The same, and the buyer's `vatId` or `legalRegistrationId`                                                                         |
+| `K`        | Intra-community supplies: goods for companies in other EU countries | The `vatId` of both parties, `deliveryDate` or `invoicingPeriod`, and `delivery` with the address, even if it is that of the buyer |
+| `G`        | Exports to countries outside the EU                                 | The seller's `vatId`                                                                                                               |
+| `O`        | Sales outside the scope of VAT                                      | No `vatId` of either party, and no other category in the same invoice. The seller has an `id` or `legalRegistrationId` instead     |
+
+An invoice for goods that go to a company in Austria:
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-eu-delivery.ts#eu-delivery -->
+
+```ts
+import { createInvoice, type InvoiceInput } from '@rentnerkev/pdf'
+
+const buyer = {
+    name: 'Beispiel Handels GmbH',
+    address: {
+        line1: 'Beispielgasse 5',
+        postalCode: '1010',
+        city: 'Wien',
+        countryCode: 'AT',
+    },
+    vatId: 'ATU12345678',
+}
+
+export function euDelivery(order: Omit<InvoiceInput, 'buyer' | 'tax'>) {
+    return createInvoice({
+        ...order,
+        buyer,
+        // The VAT identifier of the seller is part of the order.
+        deliveryDate: '2026-11-30',
+        delivery: { address: buyer.address },
+        tax: { category: 'K', rate: 0 },
+    })
+}
+```
+
+- `AE`, `K`, `G` and `O` have one exemption reason code each, which the XML contains without further input. `<InvoiceNotes>` shows the reason in the language of the page, for `K` "Steuerfreie innergemeinschaftliche Lieferung" or "VAT-exempt intra-community supply". Your own `exemptionReason` appears below it and in the XML.
+- The outputs report what is missing together with all other mistakes, each with the path of the input, for example `delivery.address` with the rule `BR-IC-12`.
+- The categories for the Canary Islands, Ceuta and Melilla (`L` and `M`) are not supported.
+- The table describes the data, not which category applies to a sale. Have a tax adviser decide that.
+
 ## SEPA direct debit
 
 With the `meansCode` `'59'`, the seller collects the amount instead of waiting for a transfer:
@@ -332,7 +379,7 @@ The PDF viewer shows the data of such an invoice beside its pages, compares the 
 ## Amounts and validation
 
 - Quantities, unit prices, VAT rates, percentages and amounts are non-negative numbers or decimal strings. A number counts with its shortest decimal form, so `85.1` is exactly 85.1, and the amounts are calculated from these decimals without rounding errors. A number with more than 15 significant digits fails, because it is usually the result of a calculation with rounding errors, such as `0.1 + 0.2`: round it, or pass a decimal string. Use positive quantities and write [credits](#credit-notes-and-corrected-invoices) with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values, and the charges and allowances of the invoice count before VAT.
-- Use `S` for standard-rated VAT, `Z` for zero-rated VAT, `E` for exempt VAT and `AE` for reverse charge. Provide an exemption reason or reason code for `E`. Reverse-charge invoices need the seller's tax identifier and a buyer VAT or legal registration identifier.
+- The `category` of a `tax` is one of the [VAT categories](#vat-categories). Every category but `S` has a rate of 0.
 - `validateInvoice(invoice, { profile })` returns the violations of a basic set of rules on an `Invoice` object, each with the path of the input, such as `seller.vatId`, and a message. It runs synchronously in every runtime and loads nothing, so a form can show the issues while someone types. It keeps this set on purpose: the full rules check XML, name business terms and positions in the XML instead of input paths, and differ between CII and UBL.
 - `invoiceToXml()` and `eInvoice` on `Document` check the basic set first and then the XML they write with the full rules of `validateXmlInvoice()`: the schema structure, the syntax binding, EN 16931 with its code lists and, for XRechnung, the rules of XRechnung 3.0.2. Every sample invoice of the `Standards` workflow passes them. A broken rule throws or rejects with `INVOICE_INVALID`. `details.rule` names the first broken rule and `details.validation` the check that found it: `'basic'` with [every broken rule and its input](#mistakes-in-an-invoice), or `'full'` with every finding of the XML in `details.findings`, a JSON array of `XmlInvoiceFinding` objects (rule, severity, business terms, message, line, column and path). Warnings do not fail an output.
 - `validateXmlInvoice(xml)` checks XML itself, from RentnerPDF or any other producer. The reference validators remain the authority for generated documents.
