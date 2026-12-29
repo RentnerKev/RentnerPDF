@@ -3,8 +3,10 @@
 // is none comes back as undefined, a wrong value as a placeholder that no
 // invoice gets.
 import { inputCountry } from './codes.ts'
+import { reportUnknownFields } from './fields.ts'
 import { checkIban } from './iban.ts'
 import { expected } from './issues.ts'
+import type { InputKind } from './Types/fields.types.ts'
 import type {
     Invoice,
     InvoiceAddress,
@@ -18,13 +20,17 @@ import type { ReportMistake } from './Types/issue.types.ts'
 const xmlCharacters =
     /^[\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]+$/u
 
+/** The object at `path`, whose unknown fields are mistakes. */
 export function inputObject<T>(
     value: T,
+    kind: InputKind,
     path: string,
     report: ReportMistake,
 ): T | undefined {
-    if (value !== null && typeof value === 'object' && !Array.isArray(value))
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        reportUnknownFields(value, kind, path, report)
         return value
+    }
     report(path, expected('an object', value))
     return undefined
 }
@@ -106,7 +112,7 @@ function invoiceAddress(
     path: string,
     report: ReportMistake,
 ): InvoiceAddress | undefined {
-    const address = inputObject(value, path, report)
+    const address = inputObject(value, 'address', path, report)
     if (address === undefined) return undefined
     return Object.freeze({
         line1: optionalText(address.line1, `${path}.line1`, report),
@@ -127,7 +133,7 @@ function electronicAddress(
     report: ReportMistake,
 ): InvoiceElectronicAddress | undefined {
     if (value === undefined) return undefined
-    const address = inputObject(value, path, report)
+    const address = inputObject(value, 'electronicAddress', path, report)
     if (address === undefined) return undefined
     return Object.freeze({
         id: inputText(address.id, `${path}.id`, report),
@@ -141,7 +147,7 @@ function invoiceContact(
     report: ReportMistake,
 ): InvoiceContact | undefined {
     if (value === undefined) return undefined
-    const contact = inputObject(value, path, report)
+    const contact = inputObject(value, 'contact', path, report)
     if (contact === undefined) return undefined
     return Object.freeze({
         name: inputText(contact.name, `${path}.name`, report),
@@ -155,7 +161,7 @@ export function invoiceParty(
     role: 'seller' | 'buyer',
     report: ReportMistake,
 ): InvoicePartyInput | undefined {
-    const party = inputObject(value, role, report)
+    const party = inputObject(value, 'party', role, report)
     if (party === undefined) return undefined
     const taxRegistrationId = optionalText(
         party.taxRegistrationId,
@@ -194,7 +200,7 @@ export function invoicePayment(
     report: ReportMistake,
 ): Invoice['payment'] {
     if (value === undefined) return undefined
-    const payment = inputObject(value, 'payment', report)
+    const payment = inputObject(value, 'payment', 'payment', report)
     if (payment === undefined) return undefined
     const { meansCode = '58' } = payment
     if (meansCode !== '30' && meansCode !== '58') {

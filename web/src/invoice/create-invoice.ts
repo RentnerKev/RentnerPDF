@@ -94,7 +94,7 @@ function readInvoice(
     source: InvoiceInput,
     report: ReportMistake,
 ): Invoice | undefined {
-    const input = inputObject(source, 'invoice', report)
+    const input = inputObject(source, 'invoice', 'invoice', report)
     if (input === undefined) return undefined
     const number = inputText(input.number, 'number', report)
     const issueDate = inputDate(input.issueDate, 'issueDate', report)
@@ -146,8 +146,8 @@ function readInvoice(
  * @experimental Creates an immutable invoice. Line and VAT amounts are
  * rounded to two decimal places once and shared by every output.
  *
- * Wrong values throw one `INVOICE_INVALID` error that names each of them
- * with its path; `details.issues` lists them as JSON.
+ * Wrong values and unknown fields throw one `INVOICE_INVALID` error that
+ * names each of them with its path; `details.issues` lists them as JSON.
  */
 export function createInvoice(source: InvoiceInput): Invoice {
     const issues: InvoiceIssue[] = []

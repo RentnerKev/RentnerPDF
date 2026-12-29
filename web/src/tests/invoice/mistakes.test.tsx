@@ -224,6 +224,7 @@ describe('createInvoice', () => {
             issueDate: '1.12.2026',
             currency: 'Euro',
             payment: { iban: 'DE00120300000000202051' },
+            cashDiscount: 2,
         })
         expect(recipe.replaceAll('\r\n', '\n')).toContain(
             `\`\`\`text\n${message}\n\`\`\`\n`,
