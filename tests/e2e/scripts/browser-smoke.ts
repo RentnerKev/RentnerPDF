@@ -202,6 +202,10 @@ export const engineFiles = [
 const workerFileNames =
     /(?:rentnerpdf_w(?:orker|asm_bg)|NotoSans-\w+)(?:-[\w-]+)?\.(?:js|wasm|ttf)/g
 
+/** An import of that worker, which would load the engine on the page. */
+const workerImport =
+    /\b(?:import|from)\s*\(?\s*["'`][^"'`]*rentnerpdf_worker[\w-]*\.js/
+
 /**
  * Checks the production build: engine code only in the render workers, and
  * every engine file once.
@@ -252,6 +256,11 @@ export function checkBuild(dist: string): void {
             path: `assets/${name}`,
             text: readFileSync(join(assets, name), 'utf8'),
         }))
+    const importers = pages.filter(({ text }) => workerImport.test(text))
+    if (importers.length > 0)
+        throw new Error(
+            `The page bundles import the worker of the package:\n${importers.map(({ path }) => path).join('\n')}`,
+        )
     const starters = pages.filter(({ text }) => text.includes(packageWorker))
     if (starters.length !== 1)
         throw new Error(

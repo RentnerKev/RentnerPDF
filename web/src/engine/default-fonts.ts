@@ -10,13 +10,12 @@ async function fetchFont(url: URL): Promise<Uint8Array> {
     return new Uint8Array(await response.arrayBuffer())
 }
 
-export async function readFontFiles(
-    files: readonly URL[],
-): Promise<Uint8Array[]> {
-    if (files[0]?.protocol === 'file:') {
-        return Promise.all(files.map((url) => readFileUrl(url, 'fonts')))
-    }
-    return Promise.all(files.map(fetchFont))
+export function readFontFile(url: URL): Promise<Uint8Array> {
+    return url.protocol === 'file:' ? readFileUrl(url, 'fonts') : fetchFont(url)
+}
+
+export function readFontFiles(files: readonly URL[]): Promise<Uint8Array[]> {
+    return Promise.all(files.map(readFontFile))
 }
 
 /** Where the fonts were expected, for the error message. */

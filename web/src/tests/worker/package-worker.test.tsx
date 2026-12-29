@@ -94,29 +94,28 @@ describe('the worker of the package', () => {
         const folder = mkdtempSync(join(tmpdir(), 'rentnerpdf-worker-'))
         folders.push(folder)
         const base = pathToFileURL(`${folder}/`).href
-        const script = 'wasm/pkg/rentnerpdf_worker.js'
-        cpSync(new URL(script, source), join(folder, script))
-        for (const { file, message } of [
-            {
-                file: 'wasm/pkg/rentnerpdf_wasm_bg.wasm',
-                message: `Cannot load the RentnerPDF WebAssembly engine from ${base}wasm/pkg/rentnerpdf_wasm_bg.wasm`,
-            },
-            {
-                file: 'fonts',
-                message: `Cannot load the default fonts from ${base}fonts/NotoSans-Regular.ttf`,
-            },
-        ]) {
-            // eslint-disable-next-line no-await-in-loop -- The files arrive one by one.
+        const engine = 'wasm/pkg/rentnerpdf_wasm_bg.wasm'
+        for (const file of ['wasm/pkg/rentnerpdf_worker.js', engine, 'fonts'])
+            cpSync(new URL(file, source), join(folder, file), {
+                recursive: true,
+            })
+        for (const [what, file] of [
+            ['the RentnerPDF WebAssembly engine', engine],
+            ['a default font', 'fonts/NotoSans-Regular.ttf'],
+            ['a default font', 'fonts/NotoSans-BoldItalic.ttf'],
+        ] as const) {
+            rmSync(join(folder, file))
+            // eslint-disable-next-line no-await-in-loop -- One missing file at a time.
             const outcome = await settle(
                 createWorkerEngine({ assetBaseUrl: base }),
             )
             expect(outcome).toMatchObject({
                 name: 'RentnerPdfError',
-                message: expect.stringContaining(message),
+                message: expect.stringContaining(
+                    `Cannot load ${what} from ${base}${file}: `,
+                ),
             })
-            cpSync(new URL(file, source), join(folder, file), {
-                recursive: true,
-            })
+            cpSync(new URL(file, source), join(folder, file))
         }
         expect((await opened({ assetBaseUrl: base })).backend).toBe('wasm')
     })

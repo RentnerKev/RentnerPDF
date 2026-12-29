@@ -3,7 +3,7 @@
 // holds the TypeScript around the WebAssembly module and loads the module and
 // the fonts from the URLs that the page names.
 import { createWasmBackend } from '../engine/backends/wasm.ts'
-import { readFontFiles } from '../engine/default-fonts.ts'
+import { readFontFile } from '../engine/default-fonts.ts'
 import { engineError, errorMessage } from '../engine/errors.ts'
 import type { Backend } from '../engine/Types/backend.types.ts'
 import * as binding from '../wasm/abi.ts'
@@ -41,10 +41,10 @@ async function openBackend({
             binding.default({ module_or_path: module }),
         ),
         defaultFont
-            ? loaded(
-                  'the default fonts',
-                  files.fonts[0],
-                  readFontFiles(files.fonts.map((url) => new URL(url))),
+            ? Promise.all(
+                  files.fonts.map((url) =>
+                      loaded('a default font', url, readFontFile(new URL(url))),
+                  ),
               )
             : [],
     ])

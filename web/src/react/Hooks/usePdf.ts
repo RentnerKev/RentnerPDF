@@ -54,14 +54,15 @@ export function usePdf(
     const ownedUrls = useRef(new Set<string>())
     const completedRequest = useRef<{
         document: RenderInput
-        engine: PdfRendererSource | undefined
+        engine: PdfRendererSource | true | undefined
         delay: number
     }>(undefined)
-    // A callback can change on each parent render, so only another engine
-    // starts a new PDF render. Each one reads the committed engine when it
-    // starts, including after the debounce delay.
+    // A callback can change on each parent render, so all callbacks count as
+    // the same engine (`true`), and only another engine starts a new PDF
+    // render. Each one reads the committed engine when it starts, including
+    // after the debounce delay.
     const latestEngine = useLatest(engine)
-    const engineValue = typeof engine === 'function' ? undefined : engine
+    const engineValue = typeof engine === 'function' || engine
     // Adopting a changed document while rendering is React's pattern for
     // state derived from props; equal documents keep the old identity. The
     // status changes in the same render, so it never shows the previous

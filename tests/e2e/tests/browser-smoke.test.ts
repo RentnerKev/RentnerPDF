@@ -180,6 +180,20 @@ test('rejects engine code in a page, a worker without the engine and missing or 
             engineAssets,
             'assets/client-d4.js: rentnerpdf_wasm',
         ],
+        // The page may start the worker, but not load its code.
+        ...[
+            'import"./rentnerpdf_worker-test.js"',
+            'import{a}from"./rentnerpdf_worker-test.js"',
+            'export * from "./rentnerpdf_worker-test.js"',
+            'import(`./rentnerpdf_worker-test.js`)',
+        ].map((code): (typeof cases)[number] => [
+            {
+                'client-d4.js': `${starter}; ${code}`,
+                'pdf.worker-b2.js': worker,
+            },
+            engineAssets,
+            'The page bundles import the worker of the package:\nassets/client-d4.js',
+        ]),
         [
             {
                 'index-a1.js': 'const font = "NotoSans-Bold-test.ttf"',
