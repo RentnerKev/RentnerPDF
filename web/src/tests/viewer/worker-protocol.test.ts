@@ -260,7 +260,7 @@ describe('viewer worker messages', () => {
             type: 'opened',
             initialView,
         })
-        engine.close()
+        await engine.close()
         const ir = new Blob([JSON.stringify(document)])
         expect(await openLayout({ ir })).toMatchObject({
             type: 'opened',

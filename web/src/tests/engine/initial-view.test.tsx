@@ -94,7 +94,7 @@ test('both JSX paths write the same document', async () => {
     })
     expect(same(own, react)).toBe(true)
     expect(pdfText(own).includes('/ModDate(D:20261205100000Z)')).toBe(true)
-    engine.close()
+    await engine.close()
 })
 
 test('the print dialog is not possible in an archive', async () => {
@@ -104,5 +104,5 @@ test('the print dialog is not possible in an archive', async () => {
         { standard: 'pdf-a-3b', creationDate: '2026-12-01' },
     )
     expect(() => engine.renderSync(archive)).toThrow('print dialog')
-    engine.close()
+    await engine.close()
 })

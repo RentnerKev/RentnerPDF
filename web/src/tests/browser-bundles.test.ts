@@ -74,8 +74,10 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // first source of that kind (#529). A viewer for PDFs reads the parts of the
 // first page from memory and starts its worker and file with its first render:
 // 28,082 bytes for openPdf and 114,656 bytes for PdfViewer.
+// 1.5.0: the page, zoom and sidebar that a document asks for (#553): 115,741
+// bytes for PdfViewer.
 const viewerCoreBudget = 28 * 1024
-const viewerBudget = 113 * 1024
+const viewerBudget = 113.5 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
@@ -757,6 +759,6 @@ test('loads the PDF view of an XML source with its first PDF', async () => {
     // preceding invoices and the text of a direct debit: 35,617 bytes. What
     // the code of a transfer shares with it, such as the check of a creditor
     // reference (#548): 36,028 bytes. The properties of form fields (#549):
-    // 36,702 bytes.
-    expect(total(view)).toBeLessThanOrEqual(36 * 1024)
+    // 36,702 bytes. How a PDF opens (#553): 36,878 bytes.
+    expect(total(view)).toBeLessThanOrEqual(36.5 * 1024)
 })
