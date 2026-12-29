@@ -279,8 +279,9 @@ export function build(
         case 'Header':
         case 'Footer': {
             kind = 'region'
-            const { on, children } = props as HeaderProps<unknown>
-            const node = hasNoChildren(children)
+            const { on, children, background } = props as HeaderProps<unknown>
+            const isEmpty = hasNoChildren(children) && background === undefined
+            const node = isEmpty
                 ? undefined
                 : markUnknown(
                       name,

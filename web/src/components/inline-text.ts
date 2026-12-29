@@ -22,8 +22,16 @@ export function inlineTextFields(
     name: 'Text' | 'Link',
     source?: SourceLocation,
 ): Omit<Extract<TextPart, { t: 'span' }>, 't' | 'text'> {
-    for (const prop of ['id', 'bookmark', 'marker', 'dir', 'alt'] as const) {
-        if (attributes[prop] !== undefined) {
+    const given: Partial<Record<keyof LinkAttributes, unknown>> = attributes
+    for (const prop of [
+        'id',
+        'bookmark',
+        'marker',
+        'dir',
+        'alt',
+        'background',
+    ] as const) {
+        if (given[prop] !== undefined) {
             throw new RentnerPdfError(
                 'INVALID_DOCUMENT',
                 `<${name}> does not accept \`${prop}\` inside <Text>`,

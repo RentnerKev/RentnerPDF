@@ -1,0 +1,414 @@
+transparent-backgrounds: 1 page, PDF 1.7
+info
+  /Title "Transparent images behind boxes"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 3
+    /First
+      -
+        /Dest [page 1 /XYZ 28.346 566.934 0]
+        /Title "Alpha channel"
+      -
+        /Dest [page 1 /XYZ 28.346 444.902 0]
+        /Title "Faded, turned and mirrored"
+      -
+        /Dest [page 1 /XYZ 28.346 331.871 0]
+        /Title "Faded, turned and mirrored photos"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /ExtGState
+      -
+        /Type /ExtGState
+        /CA 0.4
+        /ca 0.4
+      -
+        /Type /ExtGState
+        /CA 0.6
+        /ca 0.6
+      -
+        /Type /ExtGState
+        /ca 0.4
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 3 bytes, FNV-1a f9982b1be47b9ec9
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 761]
+              /FontFile2 stream
+                data 2992 bytes, FNV-1a 7b714c8f1ce8833d
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [60 items, FNV-1a 5160ad62c9e26df8]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 70854caad9441a1e
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-55 -240 854 765]
+              /FontFile2 stream
+                data 4972 bytes, FNV-1a 5be75fb84db3e4bd
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [111 items, FNV-1a 5a690e58044f8345]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /Pattern
+      -
+        /Type /Pattern
+        /Matrix [86.209 0 0 -86.209 120.556 516.418]
+        /PatternType 2
+        /Shading
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /Bounds [0.031 0.063 0.125 0.25 0.375 0.5 0.75 0.875 0.938 0.969]
+            /Domain [0 1]
+            /Encode [0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1]
+            /FunctionType 3
+            /Functions
+              -
+                /C0 [0.455 0.831 1]
+                /C1 [0.482 0.827 1]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.482 0.827 1]
+                /C1 [0.51 0.824 0.988]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.51 0.824 0.988]
+                /C1 [0.561 0.812 0.969]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.561 0.812 0.969]
+                /C1 [0.647 0.792 0.929]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.647 0.792 0.929]
+                /C1 [0.722 0.769 0.886]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.722 0.769 0.886]
+                /C1 [0.788 0.745 0.847]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.788 0.745 0.847]
+                /C1 [0.91 0.694 0.765]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.91 0.694 0.765]
+                /C1 [0.965 0.663 0.722]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.965 0.663 0.722]
+                /C1 [0.988 0.647 0.702]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [0.988 0.647 0.702]
+                /C1 [1 0.639 0.69]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+              -
+                /C0 [1 0.639 0.69]
+                /C1 [1 0.631 0.678]
+                /Domain [0 1]
+                /FunctionType 2
+                /N 1
+                /Range [0 1 0 1 0 1]
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      - stream
+        /Type /Pattern
+        /BBox [0 0 14.173 10.63]
+        /Matrix [0.995 -0.105 -0.105 -0.995 124.347 319.69]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @1 stream
+              /Type /XObject
+              /Subtype /Image
+              /BitsPerComponent 8
+              /ColorSpace /DeviceRGB
+              /Height 24
+              /Width 32
+              encoded data [DctDecode] 1121 bytes, FNV-1a f47367cc62854632
+        /TilingType 1
+        /XStep 14.173
+        /YStep 10.63
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 19.843 19.843]
+        /Matrix [1 0 0 -1 290.801 564.607]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @2 stream
+              /Type /XObject
+              /Subtype /Image
+              /BitsPerComponent 8
+              /ColorSpace /DeviceRGB
+              /Height 20
+              /SMask stream
+                /Type /XObject
+                /Subtype /Image
+                /BitsPerComponent 8
+                /ColorSpace /DeviceGray
+                /Height 20
+                /Width 20
+                data 400 bytes, FNV-1a 0eeb856886b19115
+              /Width 20
+              data 1200 bytes, FNV-1a 6242c199c574ab30
+        /TilingType 1
+        /XStep 19.843
+        /YStep 19.843
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 22.122 24.094]
+        /Matrix [1 0 0 -1 212.765 550.434]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @2
+        /TilingType 1
+        /XStep 22.122
+        /YStep 24.094
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 22.677 22.677]
+        /Matrix [1 0 0 -1 28.346 550.434]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @2
+        /TilingType 1
+        /XStep 22.677
+        /YStep 22.677
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 31.105 25.016]
+        /Matrix [0.995 -0.105 -0.105 -0.995 124.347 432.721]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 31.105
+        /YStep 25.016
+        content
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - stream
+        /Type /XObject
+        /Subtype /Form
+        /BBox [28.346 166.878 114.556 234.909]
+        /Group
+          /Type /Group
+          /S /Transparency
+          /CS /DeviceRGB
+          /I true
+        /Resources
+          /Pattern
+            - stream
+              /Type /Pattern
+              /BBox [0 0 24 18]
+              /Matrix [1 0 0 1 28.346 166.878]
+              /PaintType 1
+              /PatternType 1
+              /Resources
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+              /TilingType 1
+              /XStep 24
+              /YStep 18
+              content
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        content
+      - stream
+        /Type /XObject
+        /Subtype /Form
+        /BBox [28.346 279.909 119.055 347.941]
+        /Group
+          /Type /Group
+          /S /Transparency
+          /CS /DeviceRGB
+          /I true
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @1
+        content
+      - stream
+        /Type /XObject
+        /Subtype /Form
+        /BBox [304.974 166.878 391.184 234.909]
+        /Group
+          /Type /Group
+          /S /Transparency
+          /CS /DeviceRGB
+          /I true
+        /Resources
+          /Pattern
+            - stream
+              /Type /Pattern
+              /BBox [0 0 24 18]
+              /Matrix [1 0 0 1 304.974 166.878]
+              /PaintType 1
+              /PatternType 1
+              /Resources
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+              /TilingType 1
+              /XStep 24
+              /YStep 18
+              content
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        content
+      - stream
+        /Type /XObject
+        /Subtype /Form
+        /BBox [304.974 279.909 391.184 347.941]
+        /Group
+          /Type /Group
+          /S /Transparency
+          /CS /DeviceRGB
+          /I true
+        /Resources
+          /Pattern
+            - stream
+              /Type /Pattern
+              /BBox [0 0 25.512 19.134]
+              /Matrix [1 0 0 1 304.974 279.909]
+              /PaintType 1
+              /PatternType 1
+              /Resources
+                /ProcSet [/PDF /Text /ImageC /ImageB]
+                /XObject
+                  - @1
+              /TilingType 1
+              /XStep 25.512
+              /YStep 19.134
+              content
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        content
+      - @2
+      - @1
+  text
+    "Alpha channel"
+    "rgba.png bg-size-[8mm] bg-"
+    "amber-200"
+    "rgba.png bg-cover bg-linear-"
+    "to-r from-sky-300 to-rose-300"
+    "rgba.png bg-size-[7mm] bg-"
+    "repeat-space bg-slate-800"
+    "rgba.png bg-size-[7mm]"
+    "border-[2mm] border-"
+    "black/40"
+    "Faded, turned and mirrored"
+    "arrow.svg opacity-40arrow.svg bg-repeat-space"
+    "rotate-6"
+    "arrow.svg -scale-x-100 bg-no-"
+    "repeat bg-white"
+    "arrow.svg skew-x-6 rounded-xl"
+    "opacity-60"
+    "Faded, turned and mirrored photos"
+    "photo.jpg opacity-40 bg-coverphoto.jpg bg-size-[5mm]"
+    "rotate-6"
+    "photo.jpg -scale-x-100 bg-"
+    "cover"
+    "photo.jpg bg-size-[9mm]"
+    "skew-x-6 rounded-xl"
+    "opacity-60"

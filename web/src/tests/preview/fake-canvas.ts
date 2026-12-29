@@ -38,6 +38,15 @@ export class FakeGradient {
         this.stops.push([offset, color])
 }
 
+export class FakePattern {
+    matrix: MatrixInit | undefined
+    constructor(
+        readonly image: FakeCanvas,
+        readonly repetition: string,
+    ) {}
+    setTransform = (matrix: MatrixInit) => (this.matrix = matrix)
+}
+
 export class FakeCanvas {
     /** The names of the drawing calls since the last reset. */
     readonly drawn: string[] = []
@@ -60,6 +69,9 @@ export class FakeCanvas {
                     return (_x: number, _y: number, w: number, h: number) => ({
                         data: new Uint8ClampedArray(w * h * 4),
                     })
+                if (name === 'createPattern')
+                    return (image: FakeCanvas, repetition: string) =>
+                        new FakePattern(image, repetition)
                 if (name.startsWith('create'))
                     return (...geometry: number[]) =>
                         new FakeGradient(name, geometry)

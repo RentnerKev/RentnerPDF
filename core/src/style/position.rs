@@ -69,6 +69,32 @@ fn parse_edge_offset(side: &str, distance: &str, units: &UnitContext) -> Option<
     Some((horizontal, length))
 }
 
+/// The `background-position`: a `<position>` or three values, a side with its
+/// distance and a keyword for the other axis, such as `right 5mm top`.
+pub(super) fn parse_background_position(
+    words: &[&str],
+    units: &UnitContext,
+) -> Option<[Length; 2]> {
+    let [first, second, third] = words else {
+        return parse_position(words, units);
+    };
+    let (edge, other) = if let Some(edge) = parse_edge_offset(first, second, units) {
+        (edge, third)
+    } else {
+        (parse_edge_offset(second, third, units)?, first)
+    };
+    let other = parse_offset(other, units).filter(|other| other.is_keyword)?;
+    let (horizontal, length) = edge;
+    if other.horizontal == Some(horizontal) {
+        return None;
+    }
+    Some(if horizontal {
+        [length, other.length]
+    } else {
+        [other.length, length]
+    })
+}
+
 /// A CSS `<position>` of one, two or four values.
 pub(crate) fn parse_position(words: &[&str], units: &UnitContext) -> Option<[Length; 2]> {
     match words {

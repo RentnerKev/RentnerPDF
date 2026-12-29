@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use crate::display::{Fill, LinkTarget};
 use crate::forms::FieldBox;
+use crate::layout::background::BackgroundImage;
 use crate::layout::box_style::{BoxStyle, Display};
 use crate::layout::columns::UsedColumns;
 use crate::layout::flow::Flow;
@@ -446,6 +447,8 @@ pub(in crate::layout) struct PageTemplate {
     pub(in crate::layout) background: Option<Fill>,
     /// Painted over the background color, once per page.
     pub(in crate::layout) gradient: Option<Arc<Gradient>>,
+    /// Painted over the gradient, once per page.
+    pub(in crate::layout) image: Option<Arc<BackgroundImage>>,
     /// The opacity of each page with everything on it.
     pub(in crate::layout) opacity: f32,
     /// How far content, headers and footers move right on even pages of the

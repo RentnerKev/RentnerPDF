@@ -74,6 +74,7 @@ pub(crate) enum ColumnWidth {
 struct RowStyle<'a> {
     class_name: Option<&'a str>,
     context: &'a NodeContext,
+    has_image: bool,
     path: &'a dyn Display,
 }
 
@@ -205,6 +206,7 @@ impl Styler<'_> {
         let row_style = RowStyle {
             class_name: row.class_name.as_deref(),
             context,
+            has_image: row.background.is_some(),
             path: row_path,
         };
         let values = self.row_start(&row_style, row.style.as_deref(), inherited, nodes)?;
@@ -247,6 +249,10 @@ impl Styler<'_> {
             row_inherited,
             at.path,
         )?;
+        // Classes of the table and the column are for all of their cells.
+        if class_name == cell.class_name.as_deref().map(Cow::Borrowed) {
+            self.check_background(style, cell.background.is_some(), at.path)?;
+        }
         let cell_inherited = row_inherited.child_with(
             self.styles.pools.computed(style),
             Some(cell_direction),
@@ -288,6 +294,7 @@ impl Styler<'_> {
                 RowStyle {
                     class_name: totals.class_name.as_deref(),
                     context: &context,
+                    has_image: false,
                     path: totals_path,
                 },
                 &format_args!("{path}.cellClassName"),
@@ -377,6 +384,7 @@ impl Styler<'_> {
                         RowStyle {
                             class_name: table.header_class_name.as_deref(),
                             context: &context,
+                            has_image: false,
                             path: row_path,
                         },
                         path,
@@ -398,6 +406,7 @@ impl Styler<'_> {
                                 RowStyle {
                                     class_name: table.row_class_name.as_deref(),
                                     context: &context,
+                                    has_image: false,
                                     path: row_path,
                                 },
                                 path,
@@ -420,6 +429,7 @@ impl Styler<'_> {
                             RowStyle {
                                 class_name: totals.class_name.as_deref(),
                                 context: &context,
+                                has_image: false,
                                 path: &format_args!("{path}.totals"),
                             },
                             &format_args!("{path}.cellClassName"),
@@ -515,6 +525,7 @@ impl Styler<'_> {
     ) -> Result<RowValues<'i>, Error> {
         let style = self.node(row.class_name, style, row.context, inherited, row.path)?;
         self.check_between(style, BetweenUse::TableParts, row.path)?;
+        self.check_background(style, row.has_image, row.path)?;
         let row_inherited = inherited.child(self.styles.pools.computed(style));
         nodes.push(self.styles.node(&row_inherited, style, false)?);
         Ok(RowValues {

@@ -31,6 +31,7 @@ import type {
 import type {
     AttachmentSource,
     CellNodeInput,
+    BackgroundSource,
     ImageSource,
     LetterheadInput,
     SvgSource,
@@ -79,6 +80,18 @@ export interface BoxAttributes {
     readonly className?: string
     /** Typed style properties; they win over `className` like inline styles. */
     readonly style?: Style
+}
+
+/** The image behind a box. */
+export interface BackgroundAttributes {
+    /**
+     * An image behind the content and above the `bg-*` color, as with
+     * `background-image` in CSS: SVG markup, the bytes of an image or `.svg`
+     * file, or a `data:` URL with them. Classes such as `bg-cover`,
+     * `bg-center` and `bg-no-repeat` place it; without them, it is repeated
+     * in its natural size. It is decoration: use an `Image` for content.
+     */
+    readonly background?: BackgroundSource
 }
 
 /** Document metadata. */
@@ -252,7 +265,7 @@ export type TableRole = 'table' | 'presentation' | 'none' | 'artifact'
 /** Structure roles of a `Cell`: a header (`th`) or data (`td`) cell. */
 export type CellRole = 'th' | 'td'
 
-export interface PageAttributes extends BoxAttributes {
+export interface PageAttributes extends BoxAttributes, BackgroundAttributes {
     /**
      * A named size from `A0` to `A6`, `B4`, `B5`, `Letter`, `Legal` or
      * `Tabloid`, or `{ width: '100mm', height: '62mm' }` in `mm`, `cm`, `in`,
@@ -328,7 +341,8 @@ export interface TextMarkerAssignment {
     readonly value?: string
 }
 
-export interface ViewAttributes extends BoxAttributes, NavigationAttributes {
+export interface ViewAttributes
+    extends BoxAttributes, NavigationAttributes, BackgroundAttributes {
     /** Structure role for tagged PDF, for example `section` or `figure`. */
     readonly role?: ViewRole
     /**
@@ -512,7 +526,10 @@ export interface QrCodeProps extends Omit<SvgAttributes, 'src' | 'alt'> {
 }
 
 /** What the box of every form field takes. Its `label` describes it. */
-export type FieldAttributes = Omit<ViewAttributes, 'role' | 'alt' | 'start'>
+export type FieldAttributes = Omit<
+    ViewAttributes,
+    'role' | 'alt' | 'start' | 'background'
+>
 
 type FieldOf<Type extends Field['type']> = Omit<
     Extract<Field, { type: Type }>,
@@ -571,7 +588,7 @@ export type RunningTotalsInput = string | LabeledRunningTotals | RunningTotals
  */
 export interface TableBaseAttributes extends Omit<
     ViewAttributes,
-    'role' | 'alt' | 'start'
+    'role' | 'alt' | 'start' | 'background'
 > {
     /** Structure role for tagged PDF: `table` (default) or `presentation` for layout. */
     readonly role?: TableRole
@@ -750,7 +767,8 @@ export interface DataTableAttributes<
     readonly totals?: string | TableTotals
 }
 
-export interface RowAttributes extends BoxAttributes, DatasetAttributes {
+export interface RowAttributes
+    extends BoxAttributes, DatasetAttributes, BackgroundAttributes {
     /** A header row: first in the table and repeated on every page. */
     readonly header?: boolean
     /** A footer row: last in the table and repeated on every page. */
@@ -764,7 +782,8 @@ export interface RowAttributes extends BoxAttributes, DatasetAttributes {
     readonly before?: number
 }
 
-export interface CellAttributes extends BoxAttributes, DatasetAttributes {
+export interface CellAttributes
+    extends BoxAttributes, DatasetAttributes, BackgroundAttributes {
     /** Columns the cell spans (1 to 1,000). */
     readonly colSpan?: number
     /** Rows the cell spans within its header, body or footer rows. */

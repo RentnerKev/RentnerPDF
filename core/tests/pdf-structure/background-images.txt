@@ -1,0 +1,1035 @@
+background-images: 3 pages, PDF 1.7
+info
+  /Title "Images behind boxes"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Metadata stream
+    /Type /Metadata
+    /Subtype /XML
+    xmp
+      <?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+      <x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="RentnerPDF">
+        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+          <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmlns:xmpTPg="http://ns.adobe.com/xap/1.0/t/pg/">
+            <dc:title>
+              <rdf:Alt>
+                <rdf:li xml:lang="x-default">Images behind boxes</rdf:li>
+              </rdf:Alt>
+            </dc:title>
+            <pdf:Producer>RentnerPDF (version)</pdf:Producer>
+            <dc:language>
+              <rdf:Bag>
+                <rdf:li>en</rdf:li>
+              </rdf:Bag>
+            </dc:language>
+            <pdfuaid:part>1</pdfuaid:part>
+            <xmpTPg:NPages>3</xmpTPg:NPages>
+            <dc:format>application/pdf</dc:format>
+            <xmpMM:InstanceID>(file ID)</xmpMM:InstanceID>
+            <xmpMM:DocumentID>(file ID)</xmpMM:DocumentID>
+            <xmpMM:RenditionClass>proof</xmpMM:RenditionClass>
+            <pdf:PDFVersion>1.7</pdf:PDFVersion>
+          </rdf:Description>
+        </rdf:RDF>
+      </x:xmpmeta>
+      <?xpacket end="r"?>
+  /Outlines
+    /Type /Outlines
+    /Count 4
+    /First
+      -
+        /Dest [page 1 /XYZ 28.346 788.032 0]
+        /Title "Repeated"
+      -
+        /Dest [page 1 /XYZ 28.346 599.469 0]
+        /Title "Sizes"
+      -
+        /Dest [page 1 /XYZ 28.346 392.906 0]
+        /Title "Places"
+      -
+        /Dest [page 2 /XYZ 28.346 788.032 0]
+        /Title "Corners and borders"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /IDTree
+      /Names
+        - "UTH107"
+        - @1
+          /Type /StructElem
+          /S /TH
+          /A
+            -
+              /O /Table
+              /Scope /Column
+          /ID "UTH107"
+          /K [9]
+          /Pg page 3
+        - "UTH108"
+        - @2
+          /Type /StructElem
+          /S /TH
+          /A
+            -
+              /O /Table
+              /Scope /Column
+          /ID "UTH108"
+          /K [10]
+          /Pg page 3
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K [0]
+            /Pg page 1
+            /T "Repeated"
+          -
+            /Type /StructElem
+            /S /P
+            /K [1]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [2]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [3]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [4]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [5]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [6]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [7]
+            /Pg page 1
+          … 35 more items, FNV-1a fb6308ea241e08a6
+          -
+            /Type /StructElem
+            /S /L
+            /A
+              -
+                /ListNumbering /None
+                /O /List
+            /K
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [21]
+                    /Pg page 2
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [22]
+                    /Pg page 2
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [23]
+                    /Pg page 2
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [24]
+                    /Pg page 2
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [25]
+                    /Pg page 2
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [26]
+                    /Pg page 2
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [27]
+                    /Pg page 2
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [28]
+                    /Pg page 2
+              … 16 more items, FNV-1a 6383105a638ceeea
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [7]
+                    /Pg page 3
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K [8]
+                    /Pg page 3
+          -
+            /Type /StructElem
+            /S /Table
+            /K
+              -
+                /Type /StructElem
+                /S /THead
+                /K
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K [@1 @2]
+              -
+                /Type /StructElem
+                /S /TBody
+                /K
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH107"]
+                            /O /Table
+                        /K [11]
+                        /Pg page 3
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH108"]
+                            /O /Table
+                        /K [12]
+                        /Pg page 3
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH107"]
+                            /O /Table
+                        /K [13]
+                        /Pg page 3
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH108"]
+                            /O /Table
+                        /K [14]
+                        /Pg page 3
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /ColSpan 2
+                            /Headers ["UTH107" "UTH108"]
+                            /O /Table
+                        /K [15]
+                        /Pg page 3
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH107"]
+                            /O /Table
+                        /K [16]
+                        /Pg page 3
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH108"]
+                            /O /Table
+                        /K [17]
+                        /Pg page 3
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH107"]
+                            /O /Table
+                        /K [18]
+                        /Pg page 3
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH108"]
+                            /O /Table
+                        /K [19]
+                        /Pg page 3
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH107"]
+                            /O /Table
+                        /K [20]
+                        /Pg page 3
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH108"]
+                            /O /Table
+                        /K [21]
+                        /Pg page 3
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH107"]
+                            /O /Table
+                        /K [22]
+                        /Pg page 3
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH108"]
+                            /O /Table
+                        /K [23]
+                        /Pg page 3
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH107"]
+                            /O /Table
+                        /K [24]
+                        /Pg page 3
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH108"]
+                            /O /Table
+                        /K [25]
+                        /Pg page 3
+                  … 17 more items, FNV-1a 6e9bb213075958a2
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH107"]
+                            /O /Table
+                        /K [60]
+                        /Pg page 3
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH108"]
+                            /O /Table
+                        /K [61]
+                        /Pg page 3
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH107"]
+                            /O /Table
+                        /K [62]
+                        /Pg page 3
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /A
+                          -
+                            /Headers ["UTH108"]
+                            /O /Table
+                        /K [63]
+                        /Pg page 3
+        /Lang "en"
+    /ParentTree 4 entries
+    /ParentTreeNextKey 4
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+  /ViewerPreferences
+    /DisplayDocTitle true
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @4
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f77653e2a3b04
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [10 -240 904 765]
+              /FontFile2 stream
+                data 3872 bytes, FNV-1a 158a619cd9dd9de8
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [87 items, FNV-1a 11ca7d3a2b7a1e38]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @5
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 7654364f2e7c102d
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-55 -240 854 765]
+              /FontFile2 stream
+                data 5884 bytes, FNV-1a 5fd9b62f12d61b9a
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [141 items, FNV-1a c83f7a337bc8e7d2]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /Pattern
+      - @6 stream
+        /Type /Pattern
+        /BBox [0 0 14.173 14.173]
+        /Matrix [1 0 0 -1 0 841.89]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 14.173
+        /YStep 14.173
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 24 18]
+        /Matrix [1 0 0 -1 28.346 771.532]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 24
+        /YStep 18
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 24 18]
+        /Matrix [1 0 0 -1 281.713 697.985]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 24
+        /YStep 18
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 24 19]
+        /Matrix [1 0 0 -1 164.493 771.532]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 24
+        /YStep 19
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 24 19]
+        /Matrix [1 0 0 -1 422.934 636.969]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 24
+        /YStep 19
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 25 18]
+        /Matrix [1 0 0 -1 300.64 771.532]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 25
+        /YStep 18
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 26.029 17.008]
+        /Matrix [1 0 0 -1 166.169 687]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 26.029
+        /YStep 17.008
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 26.537 25.016]
+        /Matrix [1 0 0 -1 28.346 687]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 26.537
+        /YStep 25.016
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 28.346 21.26]
+        /Matrix [1 0 0 -1 28.346 489.437]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @7 stream
+              /Type /XObject
+              /Subtype /Image
+              /BitsPerComponent 8
+              /ColorSpace /DeviceRGB
+              /Height 24
+              /Width 32
+              encoded data [DctDecode] 1121 bytes, FNV-1a f47367cc62854632
+        /TilingType 1
+        /XStep 28.346
+        /YStep 21.26
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 30.934 22.45]
+        /Matrix [1 0 0 -1 300.64 489.437]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @7
+        /TilingType 1
+        /XStep 30.934
+        /YStep 22.45
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 65.073 69.031]
+        /Matrix [1 0 0 -1 164.493 489.437]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @7
+        /TilingType 1
+        /XStep 65.073
+        /YStep 69.031
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 8.689 6.85]
+        /Matrix [1 0 0 -1 436.787 489.437]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @7
+        /TilingType 1
+        /XStep 8.689
+        /YStep 6.85
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 90.709 69.031]
+        /Matrix [1 0 0 -1 300.64 582.969]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @7
+        /TilingType 1
+        /XStep 90.709
+        /YStep 69.031
+        content
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @7
+  /StructParents 0
+  /Tabs /S
+  text
+    "The image of the header is on every page."
+    "Repeated"
+    "arrow.svg bg-repeatarrow.svg bg-repeat-xarrow.svg bg-repeat-yarrow.svg bg-no-repeat"
+    "arrow.svg bg-repeat-spacearrow.svg bg-repeat-roundarrow.svg bg-repeat bg-centerarrow.svg bg-repeat-x bg-bottom-right"
+    "Sizes"
+    "photo.jpg bg-coverphoto.jpg bg-cover bg-topphoto.jpg bg-contain bg-whitephoto.jpg bg-contain bg-no-repeat bg-center"
+    "bg-white"
+    "photo.jpg bg-size-[10mm]photo.jpg bg-size-[50%_100%]photo.jpg bg-size-[auto_33%] bg-repeat-yphoto.jpg bg-size-[3mm] bg-repeat-space bg-"
+    "white"
+    "Places"
+    "arrow.svg bg-no-repeat bg-top-left bg-whitearrow.svg bg-no-repeat bg-top bg-whitearrow.svg bg-no-repeat bg-right bg-whitearrow.svg bg-no-repeat bg-bottom-left bg-"
+    "white"
+    "arrow.svg bg-no-repeat bg-position-"
+    "[2mm_4mm] bg-white"
+    "arrow.svg bg-no-repeat bg-position-"
+    "[25%_75%] bg-white"
+    "arrow.svg bg-no-repeat bg-position-"
+    "[right_3mm_top_1mm] bg-white"
+    "arrow.svg bg-no-repeat bg-position-"
+    "[-4mm_50%] bg-white"
+page 2
+  /Type /Page
+  /Annots [@3]
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @4
+      - @5
+    /Pattern
+      -
+        /Type /Pattern
+        /Matrix [16.268 0 0 -21.691 453.055 547.453]
+        /PatternType 2
+        /Shading @8
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 0 1]
+          /Extend [true true]
+          /Function
+            /C0 [0.145 0.388 0.922]
+            /C1 [0.576 0.773 0.992]
+            /Domain [0 1]
+            /FunctionType 2
+            /N 1
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [16.268 0 0 -27.114 507.283 552.876]
+        /PatternType 2
+        /Shading @8
+      -
+        /Type /Pattern
+        /Matrix [16.268 0 0 -35.248 480.169 561.01]
+        /PatternType 2
+        /Shading @8
+      -
+        /Type /Pattern
+        /Matrix [16.268 0 0 -43.382 534.397 569.144]
+        /PatternType 2
+        /Shading @8
+      - stream
+        /Type /Pattern
+        /BBox [0 0 124.147 93.11]
+        /Matrix [1 0 0 -1 315.64 861.642]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @7
+        /TilingType 1
+        /XStep 124.147
+        /YStep 93.11
+        content
+      - @6
+      - stream
+        /Type /Pattern
+        /BBox [0 0 17.008 12.756]
+        /Matrix [1 0 0 -1 300.64 771.532]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @7
+        /TilingType 1
+        /XStep 17.008
+        /YStep 12.756
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 17.008 17.008]
+        /Matrix [1 0 0 -1 300.64 581.469]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - stream
+              /Type /XObject
+              /Subtype /Image
+              /BitsPerComponent 8
+              /ColorSpace /DeviceRGB
+              /Height 16
+              /Width 16
+              data 768 bytes, FNV-1a 638cf6eddd95abfd
+        /TilingType 1
+        /XStep 17.008
+        /YStep 17.008
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 17.008 8.504]
+        /Matrix [1 0 0 -1 164.493 581.469]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - stream
+              /Type /XObject
+              /Subtype /Image
+              /BitsPerComponent 8
+              /ColorSpace /DeviceRGB
+              /Height 12
+              /Width 24
+              data 864 bytes, FNV-1a ccf0653a064dd542
+        /TilingType 1
+        /XStep 17.008
+        /YStep 8.504
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 17.008 8.504]
+        /Matrix [1 0 0 -1 28.346 581.469]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - stream
+              /Type /XObject
+              /Subtype /Image
+              /BitsPerComponent 8
+              /ColorSpace /DeviceRGB
+              /Height 20
+              /Width 40
+              data 2400 bytes, FNV-1a e32722ace3b0bbbf
+        /TilingType 1
+        /XStep 17.008
+        /YStep 8.504
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 22.677 17.008]
+        /Matrix [1 0 0 -1 153.155 678]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+          /XObject
+            - @7
+        /TilingType 1
+        /XStep 22.677
+        /YStep 17.008
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 26.512 19.134]
+        /Matrix [1 0 0 -1 28.346 415.937]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 26.512
+        /YStep 19.134
+        content
+      - stream
+        /Type /Pattern
+        /BBox [0 0 34.016 26.512]
+        /Matrix [1 0 0 -1 28.346 493.937]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 34.016
+        /YStep 26.512
+        content
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @7
+  /StructParents 2
+  /Tabs /S
+  text
+    "The image of the header is on every page."
+    "Corners and borders"
+    "photo.jpg bg-cover rounded-xlphoto.jpg bg-cover rounded-fullphoto.jpg bg-size-[6mm] rounded-tl-[12mm]"
+    "rounded-br-[12mm]"
+    "photo.jpg bg-cover border-4 border-double"
+    "border-sky-800"
+    "photo.jpg bg-no-repeat border-[3mm] border-"
+    "dashed border-amber-600"
+    "photo.jpg bg-size-[8mm] border-l-[4mm]"
+    "border-emerald-600"
+    "photo.jpg bg-cover shadow-"
+    "[2mm_2mm_0_#64748b]"
+    "photo.jpg bg-cover outline-2 outline-offset-2"
+    "outline-rose-600"
+    "rgb.png bg-size-[6mm]lossless.webp bg-size-[6mm]frames.gif bg-size-[6mm]"
+    "Quarterly revenue"
+    "chart.svg bg-size-[100%_100%]"
+    "Row with an imagethat goes onthrough its cells"
+    "OneCell with an imageThree"
+    "A link with its arrow"
+    "The images go on after the page break."
+    "Article 1"
+    "Article 2"
+    "Article 3"
+    "Article 4"
+    "Article 5"
+    "Article 6"
+    "Article 7"
+    "Article 8"
+    "Article 9"
+    "Article 10"
+    "Article 11"
+    "Article 12"
+    "Article 13"
+    "Article 14"
+    "Article 15"
+    "Article 16"
+    "Article 17"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @5
+    /Pattern
+      - stream
+        /Type /Pattern
+        /BBox [0 0 12 12]
+        /Matrix [1 0 0 -1 28.346 536.032]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 12
+        /YStep 12
+        content
+      - @6
+      - stream
+        /Type /Pattern
+        /BBox [0 0 26.512 19.134]
+        /Matrix [1 0 0 -1 28.346 792.945]
+        /PaintType 1
+        /PatternType 1
+        /Resources
+          /ProcSet [/PDF /Text /ImageC /ImageB]
+        /TilingType 1
+        /XStep 26.512
+        /YStep 19.134
+        content
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 3
+  /Tabs /S
+  text
+    "The image of the header is on every page."
+    "Article 18"
+    "Article 19"
+    "Article 20"
+    "Article 21"
+    "Article 22"
+    "Article 23"
+    "Article 24"
+    "Article 25"
+    "Article 26"
+    "ArticlePrice"
+    "Article 112.50 €"
+    "Article 214.49 €"
+    "A row between the articles"
+    "Article 316.48 €"
+    "Article 418.47 €"
+    "Article 520.46 €"
+    "Article 622.45 €"
+    "Article 724.44 €"
+    "Article 826.43 €"
+    "Article 928.42 €"
+    "Article 1030.41 €"
+    "Article 1132.40 €"
+    "Article 1234.39 €"
+    "Article 1336.38 €"
+    "Article 1438.37 €"
+    "Article 1540.36 €"
+    "Article 1642.35 €"
+    "Article 1744.34 €"
+    "Article 1846.33 €"
+    "Article 1948.32 €"
+    "Article 2050.31 €"
+    "Article 2152.30 €"
+    "Article 2254.29 €"
+    "Article 2356.28 €"
+    "Article 2458.27 €"
+    "Article 2560.26 €"
+    "Article 2662.25 €"

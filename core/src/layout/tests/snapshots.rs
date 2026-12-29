@@ -183,6 +183,24 @@ fn dump(name: &str, list: &DisplayList, fonts: &FontRegistry) -> String {
                         color(rect.fill)
                     );
                 }
+                DisplayItem::Tiles(tiles) => {
+                    let (image, area) = (&tiles.image, &tiles.area);
+                    let _ = writeln!(
+                        out,
+                        "  tiles {:.2} {:.2} {:.2}x{:.2} every {:.2} {:.2} in {:.2} {:.2} {:.2}x{:.2} asset {}",
+                        image.x,
+                        image.y,
+                        image.width,
+                        image.height,
+                        tiles.step[0],
+                        tiles.step[1],
+                        area.x,
+                        area.y,
+                        area.width,
+                        area.height,
+                        image.asset
+                    );
+                }
                 DisplayItem::Glyphs(run) => {
                     let run = page.glyphs.get(run);
                     let mut face = faces.get(run.font.id.index()).map_or_else(

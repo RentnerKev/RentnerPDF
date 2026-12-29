@@ -2,6 +2,7 @@
 
 use crate::ir::{OverflowWrap, WordBreak};
 use crate::style::align::{Align, Alignment, Distribute};
+use crate::style::background::{BackgroundDecl, BackgroundRepeat, BackgroundSize};
 use crate::style::between::BetweenDecl;
 use crate::style::decl::{
     AspectRatio, BorderStyle, BreakBetween, BreakInside, Decl, Display, FlexDirection, FlexWrap,
@@ -30,6 +31,19 @@ const AUTO: Size = Size::Auto;
 /// `transform-origin` in percent of the box.
 const fn origin(x: f32, y: f32) -> TransformDecl {
     TransformDecl::Origin([Length::percent(x), Length::percent(y)])
+}
+
+/// `background-position` in percent of the free space.
+const fn place(x: f32, y: f32) -> BackgroundDecl {
+    BackgroundDecl::Position([Length::percent(x), Length::percent(y)])
+}
+
+const fn background_size(size: BackgroundSize) -> BackgroundDecl {
+    BackgroundDecl::Size(size)
+}
+
+const fn repeat(x: BackgroundRepeat, y: BackgroundRepeat) -> BackgroundDecl {
+    BackgroundDecl::Repeat([x, y])
 }
 
 pub(crate) const STATIC: &[Static] = &[
@@ -645,6 +659,75 @@ pub(crate) const STATIC: &[Static] = &[
         &[Decl::NumericVariant(NumericVariant::StackedFractions)],
     ),
     utility("bg-none", &[Decl::BackgroundImage(None)]),
+    // The image behind a box.
+    utility(
+        "bg-auto",
+        &[Decl::Background(background_size(BackgroundSize::Auto))],
+    ),
+    utility(
+        "bg-cover",
+        &[Decl::Background(background_size(BackgroundSize::Cover))],
+    ),
+    utility(
+        "bg-contain",
+        &[Decl::Background(background_size(BackgroundSize::Contain))],
+    ),
+    utility(
+        "bg-repeat",
+        &[Decl::Background(repeat(
+            BackgroundRepeat::Repeat,
+            BackgroundRepeat::Repeat,
+        ))],
+    ),
+    utility(
+        "bg-no-repeat",
+        &[Decl::Background(repeat(
+            BackgroundRepeat::Once,
+            BackgroundRepeat::Once,
+        ))],
+    ),
+    utility(
+        "bg-repeat-x",
+        &[Decl::Background(repeat(
+            BackgroundRepeat::Repeat,
+            BackgroundRepeat::Once,
+        ))],
+    ),
+    utility(
+        "bg-repeat-y",
+        &[Decl::Background(repeat(
+            BackgroundRepeat::Once,
+            BackgroundRepeat::Repeat,
+        ))],
+    ),
+    utility(
+        "bg-repeat-round",
+        &[Decl::Background(repeat(
+            BackgroundRepeat::Round,
+            BackgroundRepeat::Round,
+        ))],
+    ),
+    utility(
+        "bg-repeat-space",
+        &[Decl::Background(repeat(
+            BackgroundRepeat::Space,
+            BackgroundRepeat::Space,
+        ))],
+    ),
+    utility("bg-center", &[Decl::Background(place(50.0, 50.0))]),
+    utility("bg-top", &[Decl::Background(place(50.0, 0.0))]),
+    utility("bg-bottom", &[Decl::Background(place(50.0, 100.0))]),
+    utility("bg-left", &[Decl::Background(place(0.0, 50.0))]),
+    utility("bg-right", &[Decl::Background(place(100.0, 50.0))]),
+    utility("bg-top-left", &[Decl::Background(place(0.0, 0.0))]),
+    utility("bg-top-right", &[Decl::Background(place(100.0, 0.0))]),
+    utility("bg-bottom-left", &[Decl::Background(place(0.0, 100.0))]),
+    utility("bg-bottom-right", &[Decl::Background(place(100.0, 100.0))]),
+    // The names before Tailwind CSS 4.1.
+    utility("bg-left-top", &[Decl::Background(place(0.0, 0.0))]),
+    utility("bg-right-top", &[Decl::Background(place(100.0, 0.0))]),
+    utility("bg-left-bottom", &[Decl::Background(place(0.0, 100.0))]),
+    utility("bg-right-bottom", &[Decl::Background(place(100.0, 100.0))]),
     utility("list-none", &[Decl::ListStyleType(ListStyleType::None)]),
     utility(
         "list-disc",

@@ -24,6 +24,8 @@ pub(super) mod op {
     /// An isolated group with a blend mode.
     pub(in crate::preview) const PUSH_LAYER: u8 = 14;
     pub(in crate::preview) const SHADOW: u8 = 15;
+    /// A resource repeated over a rectangle.
+    pub(in crate::preview) const TILES: u8 = 16;
 }
 
 #[derive(Default)]

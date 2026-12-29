@@ -125,6 +125,7 @@ impl Builder<'_> {
             content_bottom,
             background: style.background.map(fill),
             gradient,
+            image: self.background_image(page.background, &style.node)?,
             opacity: self
                 .pools
                 .computed(style.node.computed)

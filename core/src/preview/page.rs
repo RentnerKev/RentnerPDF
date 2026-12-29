@@ -5,7 +5,7 @@ use std::borrow::Cow;
 
 use crate::display::{
     DisplayItem, DisplayPage, Fill, FillRule, GlyphRunRef, ImageItem, LineJoin, LinkTarget,
-    PdfPageItem, Segment, VectorOp, VectorPath,
+    PdfPageItem, Segment, TiledImage, VectorOp, VectorPath,
 };
 use crate::error::{Error, ErrorCode};
 use crate::geometry::{Affine, BezPath, Rect, TurnedRect};
@@ -222,6 +222,7 @@ impl<'e, 'a> PageWriter<'e, 'a> {
             }
             DisplayItem::Image(item) => self.image(item)?,
             DisplayItem::PdfPage(item) => self.letterhead(item)?,
+            DisplayItem::Tiles(item) => self.tiles(item)?,
             DisplayItem::PushClip(path) => {
                 out.u8(op::PUSH_CLIP);
                 out.u8(0);
@@ -375,6 +376,25 @@ impl<'e, 'a> PageWriter<'e, 'a> {
                     * Affine::scale_non_uniform(f64::from(scale.0), f64::from(scale.1));
                 self.image_text(&svg.drawing.ops, transform);
             }
+        }
+        Ok(())
+    }
+
+    /// The text of an SVG is not for selection when it is repeated.
+    fn tiles(&mut self, item: &TiledImage) -> Result<(), Error> {
+        let TiledImage { image, step, area } = item;
+        let cell = item.cell();
+        match self.encoder.image(image.asset)? {
+            Some(resource) => {
+                self.ops.u8(op::TILES);
+                self.ops.count(self.resources.index(resource));
+                self.ops
+                    .f32s(&[image.x, image.y, image.width, image.height]);
+                self.ops.f32s(&[cell.x, cell.y, cell.width, cell.height]);
+                self.ops.f32s(step);
+                self.ops.f32s(&[area.x, area.y, area.width, area.height]);
+            }
+            None => self.encoder.unsupported = true,
         }
         Ok(())
     }

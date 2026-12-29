@@ -72,6 +72,12 @@ impl Painter<'_> {
                     item.width,
                     item.height,
                 ))),
+                DisplayItem::Tiles(item) => Some(transform.transform_rect_bbox(rectangle(
+                    item.area.x,
+                    item.area.y,
+                    item.area.width,
+                    item.area.height,
+                ))),
                 DisplayItem::Path(item) => crate::output::vector_path(&item.path)
                     .map(|path| transform.transform_rect_bbox(path.bounding_box())),
                 DisplayItem::Gradient(item) => crate::output::vector_path(&item.path)

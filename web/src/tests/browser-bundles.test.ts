@@ -94,7 +94,8 @@ const viewerBudget = 113 * 1024
 // lays out the document is a chunk of its own (#529): 93,082 bytes. The engine
 // of the page on demand (#530) and what shows a failed render (#532): +938 B,
 // 94,020 bytes.
-const livePreviewBudget = 92 * 1024
+// 1.5.0: repeated images behind boxes (#551): +1,062 B, 95,082 bytes.
+const livePreviewBudget = 94 * 1024
 
 const selections = [
     {
@@ -115,8 +116,9 @@ const selections = [
         symbol: 'QrCode',
         // 1.5.0: 13,783 bytes, of which 8.1 KB are the code (#548). Only
         // documents that use it load it. The names of the properties of form
-        // fields (#549): 14,457 bytes.
-        budget: 14.25 * 1024,
+        // fields (#549): 14,457 bytes. Those of lists and backgrounds (#550,
+        // #551): 14,656 bytes.
+        budget: 14.5 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
@@ -237,8 +239,9 @@ const selections = [
         // The worker of the package: what starts it and the URLs of the
         // files that it loads (#530): +1,572 B, 50,346 bytes. Callbacks that
         // do not keep the input in memory (#529): +91 B, 50,457 bytes. 1.5.0:
-        // form fields in the layout (#549): +901 B, 51,358 bytes.
-        budget: 50 * 1024 + 512,
+        // form fields in the layout (#549): +901 B, 51,358 bytes. Lists and
+        // images behind boxes (#550, #551): +1,024 B, 52,382 bytes.
+        budget: 51 * 1024 + 512,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -346,8 +349,9 @@ const selections = [
         // keep the input in memory (#529): +400 B, 60,743 bytes. No more code
         // for WebAssembly files from before 1.2.0 (#537): -509 B, 60,159
         // bytes. 1.5.0: form fields in the layout (#549): +1,029 B, 61,188
+        // bytes. Lists and images behind boxes (#550, #551): +896 B, 62,084
         // bytes.
-        budget: 60 * 1024,
+        budget: 61 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

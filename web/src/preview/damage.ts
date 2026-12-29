@@ -57,6 +57,15 @@ function sameOp(a: Op, b: Op): boolean {
                 a.resource === b.resource &&
                 sameList(a.rect, b.rect)
             )
+        case 'tiles':
+            return (
+                b.op === 'tiles' &&
+                a.resource === b.resource &&
+                sameList(a.rect, b.rect) &&
+                sameList(a.cell, b.cell) &&
+                sameList(a.step, b.step) &&
+                sameList(a.area, b.area)
+            )
         case 'transform':
             return b.op === 'transform' && sameList(a.matrix, b.matrix)
         case 'layer':
@@ -89,11 +98,17 @@ export function resourceArea(
     ]
 }
 
+function areaOf(op: Op): RectTuple | undefined {
+    if (op.op === 'rect') return op.rect
+    if (op.op === 'tiles') return op.area
+    return op.op === 'resource' ? resourceArea(op.resource, op.rect) : undefined
+}
+
 /** The extent of a drawing operation in its scope; scopes have none. */
 function extentOf(op: Op): Extent | undefined {
-    if (op.op === 'rect' || op.op === 'resource') {
-        const [x, y, width, height] =
-            op.op === 'rect' ? op.rect : resourceArea(op.resource, op.rect)
+    const area = areaOf(op)
+    if (area !== undefined) {
+        const [x, y, width, height] = area
         return {
             left: Math.min(x, x + width),
             right: Math.max(x, x + width),

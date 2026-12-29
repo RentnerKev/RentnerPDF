@@ -353,6 +353,7 @@ export type {
 export type {
     AttachmentInput,
     AttachmentSource,
+    BackgroundSource,
     CellNodeInput,
     DocumentInput,
     ImageNodeInput,

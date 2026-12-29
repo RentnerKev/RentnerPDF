@@ -1,0 +1,249 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Transparent images behind boxes",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-[10mm] text-[8pt]",
+            "children": [
+                {
+                    "t": "view",
+                    "className": "mb-3 break-inside-avoid",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Alpha channel",
+                            "className": "mb-1 text-[9pt] font-bold",
+                            "role": "h1"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-4 gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] bg-size-[8mm] bg-amber-200",
+                                            "background": 0
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "rgba.png bg-size-[8mm] bg-amber-200",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] bg-cover bg-linear-to-r from-sky-300 to-rose-300",
+                                            "background": 0
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "rgba.png bg-cover bg-linear-to-r from-sky-300 to-rose-300",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] bg-size-[7mm] bg-repeat-space bg-slate-800",
+                                            "background": 0
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "rgba.png bg-size-[7mm] bg-repeat-space bg-slate-800",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] bg-size-[7mm] border-[2mm] border-black/40",
+                                            "background": 0
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "rgba.png bg-size-[7mm] border-[2mm] border-black/40",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mb-3 break-inside-avoid",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Faded, turned and mirrored",
+                            "className": "mb-1 text-[9pt] font-bold",
+                            "role": "h1"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-4 gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] opacity-40",
+                                            "background": 1
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "arrow.svg opacity-40",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] bg-repeat-space rotate-6",
+                                            "background": 1
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "arrow.svg bg-repeat-space rotate-6",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] -scale-x-100 bg-no-repeat bg-white",
+                                            "background": 1
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "arrow.svg -scale-x-100 bg-no-repeat bg-white",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] skew-x-6 rounded-xl opacity-60",
+                                            "background": 1
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "arrow.svg skew-x-6 rounded-xl opacity-60",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mb-3 break-inside-avoid",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Faded, turned and mirrored photos",
+                            "className": "mb-1 text-[9pt] font-bold",
+                            "role": "h1"
+                        },
+                        {
+                            "t": "view",
+                            "className": "grid grid-cols-4 gap-2",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] opacity-40 bg-cover",
+                                            "background": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "photo.jpg opacity-40 bg-cover",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] bg-size-[5mm] rotate-6",
+                                            "background": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "photo.jpg bg-size-[5mm] rotate-6",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] -scale-x-100 bg-cover",
+                                            "background": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "photo.jpg -scale-x-100 bg-cover",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "h-[24mm] bg-size-[9mm] skew-x-6 rounded-xl opacity-60",
+                                            "background": 2
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "photo.jpg bg-size-[9mm] skew-x-6 rounded-xl opacity-60",
+                                            "className": "mt-0.5 text-[6pt] text-gray-600"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

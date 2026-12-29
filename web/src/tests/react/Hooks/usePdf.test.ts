@@ -507,8 +507,10 @@ clientTest(
         }
         try {
             await withReactRoot(async (root) => {
-                await act(() => root.render(createElement(Probe)))
+                // Checked before the wait, in which the timers may run.
+                const mounted = act(() => root.render(createElement(Probe)))
                 expect(fake.started).toEqual([])
+                await mounted
                 await act(async () => {
                     await until(() => fake.started.length === 1)
                     const [worker] = fake.started

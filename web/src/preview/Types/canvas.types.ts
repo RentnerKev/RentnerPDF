@@ -55,9 +55,21 @@ export interface Canvas {
     ): Context | null
 }
 
+/** An image that a fill repeats. */
+export interface Pattern {
+    setTransform(matrix: {
+        readonly a: number
+        readonly b: number
+        readonly c: number
+        readonly d: number
+        readonly e: number
+        readonly f: number
+    }): void
+}
+
 export interface Context {
     readonly canvas: Canvas
-    fillStyle: string | CanvasGradient
+    fillStyle: string | CanvasGradient | Pattern
     strokeStyle: string | CanvasGradient
     globalAlpha: number
     globalCompositeOperation: string
@@ -121,4 +133,5 @@ export interface Context {
         r2: number,
     ): CanvasGradient
     createConicGradient(angle: number, x: number, y: number): CanvasGradient
+    createPattern(image: Canvas, repetition: 'repeat'): Pattern | null
 }

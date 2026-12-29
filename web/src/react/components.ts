@@ -74,7 +74,11 @@ import {
     view,
 } from '../ir/factories.ts'
 import type { Attachment, Field } from '../ir/ir.generated.ts'
-import type { LetterheadInput, SvgNodeInput } from '../ir/Types/input.types.ts'
+import type {
+    BackgroundSource,
+    LetterheadInput,
+    SvgNodeInput,
+} from '../ir/Types/input.types.ts'
 import { attributeValue, markupProps } from './attributes.ts'
 import { CellColumnContext } from './cell-column.ts'
 import { InvoiceContext } from './invoice-context.ts'
@@ -215,7 +219,23 @@ function simpleBoxProps(
     return out
 }
 
-function rowProps(props: RowProps<ReactNode>): Record<string, string> | null {
+/** `fields` with the asset index of the image in its `background`. */
+function withBackground(
+    registry: RenderRegistry,
+    fields: { background?: BackgroundSource },
+): object {
+    const { background } = fields
+    if (background === undefined) return fields
+    return {
+        ...fields,
+        background: registry.picture('background', background, invalid),
+    }
+}
+
+function rowProps(
+    props: RowProps<ReactNode>,
+    registry: RenderRegistry,
+): Record<string, string> | null {
     let out: Record<string, string> | null = null
     if (props.header !== undefined) {
         out ??= {}
@@ -237,6 +257,12 @@ function rowProps(props: RowProps<ReactNode>): Record<string, string> | null {
         out ??= {}
         out['style-json'] = JSON.stringify(props.style)
     }
+    if (props.background !== undefined) {
+        out ??= {}
+        out.background = String(
+            registry.picture('background', props.background, invalid),
+        )
+    }
     const dataset = datasetOf(props)
     if (dataset !== undefined) {
         out ??= {}
@@ -248,6 +274,7 @@ function rowProps(props: RowProps<ReactNode>): Record<string, string> | null {
 function cellProps(
     props: CellProps<ReactNode>,
     column: number | undefined,
+    registry: RenderRegistry,
 ): Record<string, string> | null {
     let out: Record<string, string> | null = null
     if (props.colSpan !== undefined) {
@@ -273,6 +300,12 @@ function cellProps(
     if (props.role !== undefined) {
         out ??= {}
         out.role = attributeValue(props.role)
+    }
+    if (props.background !== undefined) {
+        out ??= {}
+        out.background = String(
+            registry.picture('background', props.background, invalid),
+        )
     }
     if (props.scope !== undefined) {
         out ??= {}
@@ -477,7 +510,9 @@ export const Page = /*#__PURE__*/ component<PageProps<ReactNode>>(
             letterhead,
             ...attributes
         } = props
-        const fields: Record<string, unknown> = page(attributes)
+        const fields: Record<string, unknown> = {
+            ...withBackground(registry, page(attributes)),
+        }
         if (letterhead !== undefined) {
             fields.letterhead = letterheadFields(registry, letterhead)
         }
@@ -525,7 +560,8 @@ function viewElement(
     if (
         props.bookmark === undefined &&
         props.marker === undefined &&
-        props.start === undefined
+        props.start === undefined &&
+        props.background === undefined
     ) {
         return rawElement1(
             registry,
@@ -534,7 +570,8 @@ function viewElement(
             props.children,
         )
     }
-    return element1(registry, 'rpdf-view', view(props), props.children)
+    const fields = withBackground(registry, view(props))
+    return element1(registry, 'rpdf-view', fields, props.children)
 }
 
 /** The page's slot with a view, or empty: these pages have no header or footer. */
@@ -550,7 +587,7 @@ function regionComponent(
         return React.createElement(
             'rpdf-slot',
             { name: variant === undefined ? region : `${variant}.${region}` },
-            hasNoChildren(props.children)
+            hasNoChildren(props.children) && props.background === undefined
                 ? null
                 : // The slot has no path of its own.
                   checked(name, props, viewElement(props, registry), registry),
@@ -745,7 +782,8 @@ export const Link = /*#__PURE__*/ component<LinkProps<ReactNode>>(
             }
             return element1(registry, 'rpdf-span', fields, props.children)
         }
-        return element1(registry, 'rpdf-view', link(props), props.children)
+        const fields = withBackground(registry, link(props))
+        return element1(registry, 'rpdf-view', fields, props.children)
     },
 )
 
@@ -774,7 +812,12 @@ export const PageBreak = /*#__PURE__*/ component<PageBreakProps>(
 export const Keep = /*#__PURE__*/ component<KeepProps<ReactNode>>(
     'Keep',
     (props, registry) =>
-        element1(registry, 'rpdf-view', keep(props), props.children),
+        element1(
+            registry,
+            'rpdf-view',
+            withBackground(registry, keep(props)),
+            props.children,
+        ),
 )
 
 /**
@@ -849,7 +892,7 @@ export const Row = /*#__PURE__*/ component<RowProps<ReactNode>>(
         return rawElement1(
             registry,
             'rpdf-row',
-            rowProps(props),
+            rowProps(props, registry),
             // Its cells are row cells, also inside a custom cell.
             column === undefined
                 ? children
@@ -874,7 +917,7 @@ export const Cell = /*#__PURE__*/ component<CellProps<ReactNode>>(
         return rawElement1(
             registry,
             'rpdf-cell',
-            cellProps(props, column),
+            cellProps(props, column, registry),
             props.children,
         )
     },

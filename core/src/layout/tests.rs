@@ -11,6 +11,7 @@
 
 mod alignment;
 mod aspect_ratio;
+mod background_images;
 mod baselines;
 mod blank_pages;
 mod collapsed_borders;

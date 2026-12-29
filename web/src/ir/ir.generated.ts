@@ -365,6 +365,12 @@ className?: string,
  */
 style?: Style, 
 /**
+ * Index of an image or SVG in the asset buffers, drawn behind the
+ * content of every page, above its background color. The `bg-*` classes
+ * for size, position and repetition place it.
+ */
+background?: number, 
+/**
  * A page of an existing PDF drawn behind the content of every page of
  * this template, for example company stationery.
  */
@@ -467,6 +473,12 @@ className?: string,
  * Typed style properties; they win over `className` like inline styles.
  */
 style?: Style, 
+/**
+ * Index of an image or SVG in the asset buffers, drawn behind the
+ * content of the box, above its background color. The `bg-*` classes
+ * for size, position and repetition place it.
+ */
+background?: number, 
 /**
  * Structure role for tagged PDF: `section`, `article`, `part`, `div`,
  * `blockquote`, `caption`, `figure` (with `alt`), `list`, `listitem`,
@@ -942,6 +954,12 @@ className?: string,
  */
 style?: Style, 
 /**
+ * Index of an image or SVG in the asset buffers, drawn behind the
+ * content of the row, above its background color. The `bg-*` classes
+ * for size, position and repetition place it.
+ */
+background?: number, 
+/**
  * Data tables: a body row goes before data row `before` (0 to
  * `rows`); without it, after the last data row. Rows with the same
  * place keep their order.
@@ -978,6 +996,12 @@ className?: string,
  * Typed style properties; they win over `className` like inline styles.
  */
 style?: Style, 
+/**
+ * Index of an image or SVG in the asset buffers, drawn behind the
+ * content of the cell, above its background color. The `bg-*` classes
+ * for size, position and repetition place it.
+ */
+background?: number, 
 /**
  * Structure role for tagged PDF: `th` for a header cell or `td` for a
  * data cell. Cells of header rows default to `th`, other cells to `td`.

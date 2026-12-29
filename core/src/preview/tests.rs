@@ -497,6 +497,35 @@ fn an_svg_image_is_a_graphic_with_selectable_text() {
 }
 
 #[test]
+fn a_repeated_background_is_one_operation() {
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">
+        <text x="4" y="15" font-size="12">Mark</text></svg>"#;
+    let json = document(&[concat!(
+        r#"{"t":"view","background":0,"className":"w-[100pt] h-[50pt]"},"#,
+        r#"{"t":"view","background":0,"className":"w-[100pt] h-[50pt] bg-cover"}"#,
+    )]);
+    let bytes = engine(&[NOTO])
+        .draw_list(
+            RenderInput::new(json.as_bytes()),
+            &[svg.to_vec()],
+            &PreviewRequest::default(),
+        )
+        .expect("a layout")
+        .expect("a draw list");
+    let all = List::read(&bytes);
+    assert_eq!(all.resources.len(), 1);
+    let content = all.pages[0].content.as_ref().expect("content");
+    let images: Vec<_> = content
+        .ops
+        .iter()
+        .filter(|op| matches!(op, Op::Tiles(..) | Op::Resource(_)))
+        .collect();
+    assert_eq!(images, [&Op::Tiles(0, [30.0, 15.0]), &Op::Resource(0)]);
+    // A pattern has no text to select.
+    assert_eq!(content.texts, ["Mark"]);
+}
+
+#[test]
 fn previews_report_the_warnings_of_a_render() {
     let engine = engine(&[NOTO]);
     let json = document(&[
@@ -513,7 +542,7 @@ fn previews_report_the_warnings_of_a_render() {
         codes,
         ["UNKNOWN_CLASS", "UNREGISTERED_FONT", "MISSING_GLYPH"]
     );
-    for request in ["", "AgAB"] {
+    for request in ["", "AwAB"] {
         let preview = engine
             .render_preview_detailed(RenderInput::new(json.as_bytes()), request)
             .expect("a preview");
@@ -528,11 +557,11 @@ fn another_version_and_the_pdf_flag_return_the_pdf() {
     let json = document(&[r#"{"t":"text","text":"a"}"#]);
     let render = |request: &str| engine.render_preview(RenderInput::new(json.as_bytes()), request);
     assert!(render("").expect("a list").starts_with(b"RPDL"));
-    // Version 2 with the flag, then an earlier and a later version.
-    assert_eq!(PREVIEW_VERSION, 2);
-    for request in ["AgAB", "AQA", "AwA"] {
+    // Version 3 with the flag, then an earlier and a later version.
+    assert_eq!(PREVIEW_VERSION, 3);
+    for request in ["AwAB", "AgA", "BAA"] {
         assert!(render(request).expect("a PDF").starts_with(b"%PDF"));
     }
-    let error = render("AgAA").expect_err("a truncated request");
+    let error = render("AwAA").expect_err("a truncated request");
     assert_eq!(error.code(), ErrorCode::InvalidDocument);
 }

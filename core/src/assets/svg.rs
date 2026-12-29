@@ -27,6 +27,11 @@ pub(crate) struct SvgImage {
     /// Natural width and height in CSS pixels (SVG user units).
     pub(crate) width: f32,
     pub(crate) height: f32,
+    /// Whether that size is its own and not the one of its `viewBox`.
+    pub(crate) is_sized: bool,
+    /// The size of its `viewBox`. A drawing without one has no ratio to keep
+    /// behind a box.
+    pub(crate) view_box: Option<(f32, f32)>,
     /// How the SVG fits a box of another aspect ratio when no `object-fit`
     /// says otherwise: its `preserveAspectRatio` (default: centered,
     /// contained).
@@ -68,6 +73,8 @@ pub(crate) fn read(
         drawing: converted.drawing,
         width: converted.width,
         height: converted.height,
+        is_sized: converted.is_sized || converted.view_box.is_none(),
+        view_box: converted.view_box,
         fit,
         position,
         warnings: converted.warnings,

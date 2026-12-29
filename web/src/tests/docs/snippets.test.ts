@@ -169,6 +169,7 @@ beforeAll(async () => {
         copyFileSync(join(root, from), join(workspace, to))
     }
     copy('fixtures/images/rgb.png', 'logo.png')
+    copy('fixtures/images/photo.jpg', 'cover.jpg')
     copy('fixtures/pdf/letterhead.pdf', 'letterhead.pdf')
     copy('fixtures/e-invoices/all-fields-credit-note.ubl.xml', 'xrechnung.xml')
     copy('web/src/fonts/NotoSans-Regular.ttf', 'fonts/Brand-Regular.ttf')

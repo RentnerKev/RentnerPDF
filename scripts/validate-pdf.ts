@@ -77,12 +77,14 @@ const flavours: ReadonlyMap<string, Standard> = new Map([
  */
 const transparency = 'PDF/A-1 forbids transparency'
 const pdfA1Refusals: Readonly<Record<string, string>> = {
+    'background-images': transparency,
     'flex-grid': transparency,
     graphics: transparency,
     opacity: transparency,
     'qr-codes': transparency,
     themes: transparency,
     's6-fonts': transparency,
+    'transparent-backgrounds': transparency,
     'transparent-gradients': transparency,
     transforms: transparency,
     shadows: transparency,

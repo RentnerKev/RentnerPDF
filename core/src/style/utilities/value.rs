@@ -12,6 +12,7 @@ mod text;
 
 use std::borrow::Cow;
 
+use super::background::{self, background};
 use super::gradient::{gradient, gradient_alias, gradient_stop};
 use super::shadow::{ring, ring_offset, shadow};
 use super::table::Emit;
@@ -180,13 +181,9 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
         Emit::MaxHeight => Ok(vec![Decl::MaxHeight(size(request, SizeKind::Max)?)]),
         Emit::Aspect => Ok(vec![Decl::AspectRatio(aspect_ratio(request)?)]),
         Emit::Basis => Ok(vec![Decl::FlexBasis(size(request, SizeKind::Normal)?)]),
-        Emit::Background => match color(request)? {
-            Some(value) => Ok(vec![Decl::BackgroundColor(value)]),
-            None if matches!(request.value, ValueSpec::Named(_)) => invalid("not a theme color"),
-            None => Err(UtilityError::Unsupported(
-                "background images are not supported; use bg-linear-*, bg-radial-* or bg-conic-* for gradients".into(),
-            )),
-        },
+        Emit::Background => background(request),
+        Emit::BackgroundSize => background::size(request),
+        Emit::BackgroundPosition => background::position(request),
         Emit::Gradient(kind) => gradient(request, kind),
         Emit::GradientAlias => gradient_alias(request),
         Emit::GradientStop(stop) => gradient_stop(request, stop),

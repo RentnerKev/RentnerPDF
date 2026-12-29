@@ -1,0 +1,79 @@
+transparent-backgrounds: 1 page
+
+page 1: 419.53 x 595.28
+  text 28.35 38.59 w=63.82 noto sans 700 normal 9.00pt #000000 "Alpha channel"
+  rect 28.35 44.85 86.21x68.03 #fee685
+  tiles 28.35 44.85 22.68x22.68 every 22.68 22.68 in 28.35 44.85 86.21x68.03 asset 0
+  text 28.35 121.21 w=78.76 noto sans 400 normal 6.00pt #4a5565 "rgba.png bg-size-[8mm] bg-"
+  text 28.35 130.21 w=30.76 noto sans 400 normal 6.00pt #4a5565 "amber-200"
+  gradient 120.56 44.85 86.21x68.03 6seg linear [86.21 0.00 -0.00 86.21 120.56 78.86] #74d4ff 0.000, #7bd3ff 0.031, #82d2fc 0.062, #8fcff7 0.125, #a5caed 0.250, #b8c4e2 0.375, #c9bed8 0.500, #e8b1c3 0.750, #f6a9b8 0.875, #fca5b3 0.938, #ffa3b0 0.969, #ffa1ad 1.000
+  image 120.56 44.85 86.21x86.21 asset=0 clip 120.56 44.85 86.21x68.03
+  text 120.56 121.21 w=80.87 noto sans 400 normal 6.00pt #4a5565 "rgba.png bg-cover bg-linear-"
+  text 120.56 130.21 w=82.49 noto sans 400 normal 6.00pt #4a5565 "to-r from-sky-300 to-rose-300"
+  rect 212.77 44.85 86.21x68.03 #1d293d
+  tiles 212.77 44.85 19.84x19.84 every 22.12 24.09 in 212.77 44.85 86.21x68.03 asset 0
+  text 212.77 121.21 w=78.76 noto sans 400 normal 6.00pt #4a5565 "rgba.png bg-size-[7mm] bg-"
+  text 212.77 130.21 w=72.91 noto sans 400 normal 6.00pt #4a5565 "repeat-space bg-slate-800"
+  tiles 290.80 30.67 19.84x19.84 every 19.84 19.84 in 304.97 44.85 86.21x68.03 asset 0
+  rect 310.64 44.85 74.87x5.67 #000000/40%
+  rect 310.64 107.21 74.87x5.67 #000000/40%
+  rect 304.97 44.85 5.67x68.03 #000000/40%
+  rect 385.51 44.85 5.67x68.03 #000000/40%
+  text 304.97 121.21 w=67.89 noto sans 400 normal 6.00pt #4a5565 "rgba.png bg-size-[7mm]"
+  text 304.97 130.21 w=62.48 noto sans 400 normal 6.00pt #4a5565 "border-[2mm] border-"
+  text 304.97 139.21 w=23.78 noto sans 400 normal 6.00pt #4a5565 "black/40"
+  text 28.35 160.62 w=124.15 noto sans 700 normal 9.00pt #000000 "Faded, turned and mirrored"
+  opacity 0.400
+  tiles 28.35 166.88 24.00x18.00 every 24.00 18.00 in 28.35 166.88 86.21x68.03 asset 1
+  end opacity
+  text 28.35 243.24 w=58.10 noto sans 400 normal 6.00pt #4a5565 "arrow.svg opacity-40"
+  transform 0.9945 0.1045 -0.1045 0.9945 21.90 -16.01
+  tiles 120.56 166.88 24.00x18.00 every 31.10 25.02 in 120.56 166.88 86.21x68.03 asset 1
+  end transform
+  text 120.56 243.24 w=74.75 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-repeat-space"
+  text 120.56 252.24 w=22.43 noto sans 400 normal 6.00pt #4a5565 "rotate-6"
+  transform -1.0000 0.0000 0.0000 1.0000 511.74 0.00
+  rect 212.77 166.88 86.21x68.03 #ffffff
+  image 212.77 166.88 24.00x18.00 asset=1
+  end transform
+  text 212.77 243.24 w=82.43 noto sans 400 normal 6.00pt #4a5565 "arrow.svg -scale-x-100 bg-no-"
+  text 212.77 252.24 w=44.74 noto sans 400 normal 6.00pt #4a5565 "repeat bg-white"
+  transform 1.0000 0.0000 0.1051 1.0000 -21.11 0.00
+  opacity 0.600
+  clip 304.97 166.88 86.21x68.03 10seg
+  tiles 304.97 166.88 24.00x18.00 every 24.00 18.00 in 304.97 166.88 86.21x68.03 asset 1
+  end clip
+  end opacity
+  end transform
+  text 304.97 243.24 w=85.88 noto sans 400 normal 6.00pt #4a5565 "arrow.svg skew-x-6 rounded-xl"
+  text 304.97 252.24 w=29.14 noto sans 400 normal 6.00pt #4a5565 "opacity-60"
+  text 28.35 273.65 w=157.70 noto sans 700 normal 9.00pt #000000 "Faded, turned and mirrored photos"
+  opacity 0.400
+  image 28.35 279.91 90.71x68.03 asset=2 clip 28.35 279.91 86.21x68.03
+  end opacity
+  text 28.35 356.27 w=84.23 noto sans 400 normal 6.00pt #4a5565 "photo.jpg opacity-40 bg-cover"
+  transform 0.9945 0.1045 -0.1045 0.9945 33.71 -15.39
+  tiles 120.56 279.91 14.17x10.63 every 14.17 10.63 in 120.56 279.91 86.21x68.03 asset 2
+  end transform
+  text 120.56 356.27 w=69.39 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-size-[5mm]"
+  text 120.56 365.27 w=22.43 noto sans 400 normal 6.00pt #4a5565 "rotate-6"
+  transform -1.0000 0.0000 0.0000 1.0000 511.74 0.00
+  image 212.77 279.91 90.71x68.03 asset=2 clip 212.77 279.91 86.21x68.03
+  end transform
+  text 212.77 356.27 w=73.11 noto sans 400 normal 6.00pt #4a5565 "photo.jpg -scale-x-100 bg-"
+  text 212.77 365.27 w=15.30 noto sans 400 normal 6.00pt #4a5565 "cover"
+  transform 1.0000 0.0000 0.1051 1.0000 -32.99 0.00
+  opacity 0.600
+  clip 304.97 279.91 86.21x68.03 10seg
+  tiles 304.97 279.91 25.51x19.13 every 25.51 19.13 in 304.97 279.91 86.21x68.03 asset 2
+  end clip
+  end opacity
+  end transform
+  text 304.97 356.27 w=69.39 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-size-[9mm]"
+  text 304.97 365.27 w=56.91 noto sans 400 normal 6.00pt #4a5565 "skew-x-6 rounded-xl"
+  text 304.97 374.27 w=29.14 noto sans 400 normal 6.00pt #4a5565 "opacity-60"
+
+outline
+  "Alpha channel" page 1 28.35 28.35
+  "Faded, turned and mirrored" page 1 28.35 150.38
+  "Faded, turned and mirrored photos" page 1 28.35 263.41

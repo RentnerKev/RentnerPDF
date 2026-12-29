@@ -204,6 +204,7 @@ pub(crate) fn style_document(
             &root,
             path,
         )?;
+        styler.check_background(style, page.background.is_some(), path)?;
         let computed = styler.styles.pools.computed(style);
         let inherited = root.child_with(computed, None, None, None);
         let (width, _) = page.dimensions();
@@ -417,6 +418,7 @@ impl Styler<'_> {
                     let computed = field::with_defaults(own, field, direction.layout());
                     style = self.styles.add_computed(Arc::new(computed))?;
                 }
+                self.check_background(style, view.background.is_some(), path)?;
                 let inherited = parent.child_with(
                     self.styles.pools.computed(style),
                     Some(direction),
@@ -464,6 +466,7 @@ impl Styler<'_> {
                     self.check_hyphenation(inherited.lang.as_deref(), path)?;
                 }
                 self.check_between(style, BetweenUse::of_text(&text.text), path)?;
+                self.check_background(style, false, path)?;
                 let mut node = self.styles.node(&inherited, style, true)?;
                 let marked = self.marked_items;
                 node.marker = self.list_marker(text.role.as_deref(), style, &inherited, path)?;
@@ -489,6 +492,7 @@ impl Styler<'_> {
                     path,
                 )?;
                 self.check_between(style, BetweenUse::NoChildren, path)?;
+                self.check_background(style, false, path)?;
                 let inherited = parent.child(self.styles.pools.computed(style));
                 nodes.push(self.styles.node(&inherited, style, false)?);
             }
@@ -503,6 +507,7 @@ impl Styler<'_> {
                     path,
                 )?;
                 self.check_between(style, BetweenUse::TableParts, path)?;
+                self.check_background(style, false, path)?;
                 // Cells inherit the table's direction, not `auto` itself.
                 let inherited = parent.table_child(
                     self.styles.pools.computed(style),
@@ -554,6 +559,7 @@ impl Styler<'_> {
                 path,
             )?;
             self.check_between(style, BetweenUse::of_text(&span.text), path)?;
+            self.check_background(style, false, path)?;
             let computed = self.styles.pools.computed(style);
             let inherited = parent.span(computed, span.lang.as_deref());
             let background = computed
@@ -668,6 +674,26 @@ impl Styler<'_> {
             BetweenUse::TableParts => return Ok(()),
         };
         self.report(Warning::new(code, message), "between", path)
+    }
+
+    /// Reports the classes that place an image on a node without one.
+    pub(super) fn check_background(
+        &mut self,
+        style: ComputedId,
+        has_image: bool,
+        path: &dyn Display,
+    ) -> Result<(), Error> {
+        if has_image || self.styles.pools.computed(style).background.is_none() {
+            return Ok(());
+        }
+        self.report(
+            Warning::new(
+                WarningCode::NoEffect,
+                "`bg-cover` and other classes that place an image have no effect here; name the image with the `background` property of a `View`, `Page`, `Row` or `Cell`",
+            ),
+            "background",
+            path,
+        )
     }
 
     /// The computed style of one node from its class list and typed style.

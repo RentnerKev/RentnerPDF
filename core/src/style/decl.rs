@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use super::align::{Align, Distribute};
+use super::background::BackgroundDecl;
 use super::between::BetweenDecl;
 use super::color::Color;
 use super::gradient::{GradientImage, GradientStop, StopColor};
@@ -442,6 +443,8 @@ pub(crate) enum Decl {
     /// The color of `from-*`, `via-*` or `to-*`; `None` for `via-none`.
     GradientColor(GradientStop, Option<Box<StopColor>>),
     GradientPosition(GradientStop, Length),
+    /// How the image of the node's `background` lies behind its box.
+    Background(BackgroundDecl),
     Opacity(f32),
     /// `visibility`: `false` for `hidden`.
     Visible(bool),

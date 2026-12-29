@@ -1,0 +1,243 @@
+background-images: 3 pages
+
+page 1: 595.28 x 841.89
+  tiles 0.00 0.00 14.17x14.17 every 14.17 14.17 in 0.00 0.00 595.28x841.89 asset 0
+  image 532.92 28.35 34.02x25.51 asset=1
+  text 28.35 37.45 w=157.60 noto sans 400 normal 8.00pt #000000 "The image of the header is on every page."
+  text 28.35 64.10 w=42.70 noto sans 700 normal 9.00pt #000000 "Repeated"
+  tiles 28.35 70.36 24.00x18.00 every 24.00 18.00 in 28.35 70.36 130.15x68.03 asset 1
+  text 28.35 146.72 w=56.63 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-repeat"
+  tiles 164.49 70.36 24.00x18.00 every 24.00 19.00 in 164.49 70.36 130.15x18.00 asset 1
+  text 164.49 146.72 w=61.73 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-repeat-x"
+  tiles 300.64 70.36 24.00x18.00 every 25.00 18.00 in 300.64 70.36 24.00x68.03 asset 1
+  text 300.64 146.72 w=61.62 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-repeat-y"
+  image 436.79 70.36 24.00x18.00 asset=1
+  text 436.79 146.72 w=65.90 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-no-repeat"
+  tiles 28.35 154.89 24.00x18.00 every 26.54 25.02 in 28.35 154.89 130.15x68.03 asset 1
+  text 28.35 231.25 w=74.75 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-repeat-space"
+  tiles 166.17 154.89 22.68x17.01 every 26.03 17.01 in 164.49 154.89 130.15x68.03 asset 1
+  text 164.49 231.25 w=75.65 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-repeat-round"
+  tiles 281.71 143.91 24.00x18.00 every 24.00 18.00 in 300.64 154.89 130.15x68.03 asset 1
+  text 300.64 231.25 w=85.50 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-repeat bg-center"
+  tiles 422.93 204.92 24.00x18.00 every 24.00 19.00 in 436.79 204.92 130.15x18.00 asset 1
+  text 436.79 231.25 w=109.02 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-repeat-x bg-bottom-right"
+  text 28.35 252.66 w=21.98 noto sans 700 normal 9.00pt #000000 "Sizes"
+  image 28.35 258.92 130.15x97.61 asset=2 clip 28.35 258.92 130.15x68.03
+  text 28.35 335.28 w=53.53 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-cover"
+  image 164.49 258.92 130.15x97.61 asset=2 clip 164.49 258.92 130.15x68.03
+  text 164.49 335.28 w=73.89 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-cover bg-top"
+  rect 300.64 258.92 130.15x68.03 #ffffff
+  tiles 300.64 258.92 90.71x68.03 every 90.71 69.03 in 300.64 258.92 130.15x68.03 asset 2
+  text 300.64 335.28 w=85.63 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-contain bg-white"
+  rect 436.79 258.92 130.15x68.03 #ffffff
+  image 456.51 258.92 90.71x68.03 asset=2
+  text 436.79 335.28 w=126.60 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-contain bg-no-repeat bg-center"
+  text 436.79 344.28 w=24.83 noto sans 400 normal 6.00pt #4a5565 "bg-white"
+  tiles 28.35 352.45 28.35x21.26 every 28.35 21.26 in 28.35 352.45 130.15x68.03 asset 2
+  text 28.35 428.81 w=72.82 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-size-[10mm]"
+  tiles 164.49 352.45 65.07x68.03 every 65.07 69.03 in 164.49 352.45 130.15x68.03 asset 2
+  text 164.49 428.81 w=84.53 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-size-[50%_100%]"
+  tiles 300.64 352.45 29.93x22.45 every 30.93 22.45 in 300.64 352.45 29.93x68.03 asset 2
+  text 300.64 428.81 w=116.33 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-size-[auto_33%] bg-repeat-y"
+  rect 436.79 352.45 130.15x68.03 #ffffff
+  tiles 436.79 352.45 8.50x6.38 every 8.69 6.85 in 436.79 352.45 130.15x68.03 asset 2
+  text 436.79 428.81 w=127.61 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-size-[3mm] bg-repeat-space bg-"
+  text 436.79 437.81 w=15.52 noto sans 400 normal 6.00pt #4a5565 "white"
+  text 28.35 459.23 w=28.20 noto sans 700 normal 9.00pt #000000 "Places"
+  rect 28.35 465.48 130.15x68.03 #ffffff
+  image 28.35 465.48 24.00x18.00 asset=1
+  text 28.35 541.84 w=123.74 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-no-repeat bg-top-left bg-white"
+  rect 164.49 465.48 130.15x68.03 #ffffff
+  image 217.57 465.48 24.00x18.00 asset=1
+  text 164.49 541.84 w=112.65 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-no-repeat bg-top bg-white"
+  rect 300.64 465.48 130.15x68.03 #ffffff
+  image 406.79 490.50 24.00x18.00 asset=1
+  text 300.64 541.84 w=116.75 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-no-repeat bg-right bg-white"
+  rect 436.79 465.48 130.15x68.03 #ffffff
+  image 436.79 515.52 24.00x18.00 asset=1
+  text 436.79 541.84 w=119.63 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-no-repeat bg-bottom-left bg-"
+  text 436.79 550.84 w=15.52 noto sans 400 normal 6.00pt #4a5565 "white"
+  rect 28.35 559.02 130.15x68.03 #ffffff
+  image 34.02 570.35 24.00x18.00 asset=1
+  text 28.35 635.38 w=101.50 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-no-repeat bg-position-"
+  text 28.35 644.38 w=62.31 noto sans 400 normal 6.00pt #4a5565 "[2mm_4mm] bg-white"
+  rect 164.49 559.02 130.15x68.03 #ffffff
+  image 191.03 596.54 24.00x18.00 asset=1
+  text 164.49 635.38 w=101.50 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-no-repeat bg-position-"
+  text 164.49 644.38 w=56.71 noto sans 400 normal 6.00pt #4a5565 "[25%_75%] bg-white"
+  rect 300.64 559.02 130.15x68.03 #ffffff
+  image 398.28 561.85 24.00x18.00 asset=1
+  text 300.64 635.38 w=101.50 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-no-repeat bg-position-"
+  text 300.64 644.38 w=90.71 noto sans 400 normal 6.00pt #4a5565 "[right_3mm_top_1mm] bg-white"
+  rect 436.79 559.02 130.15x68.03 #ffffff
+  image 425.45 584.03 24.00x18.00 asset=1 clip 436.79 584.03 12.66x18.00
+  text 436.79 635.38 w=101.50 noto sans 400 normal 6.00pt #4a5565 "arrow.svg bg-no-repeat bg-position-"
+  text 436.79 644.38 w=61.44 noto sans 400 normal 6.00pt #4a5565 "[-4mm_50%] bg-white"
+
+page 2: 595.28 x 841.89
+  tiles 0.00 0.00 14.17x14.17 every 14.17 14.17 in 0.00 0.00 595.28x841.89 asset 0
+  image 532.92 28.35 34.02x25.51 asset=1
+  text 28.35 37.45 w=157.60 noto sans 400 normal 8.00pt #000000 "The image of the header is on every page."
+  text 28.35 64.10 w=91.56 noto sans 700 normal 9.00pt #000000 "Corners and borders"
+  clip 28.35 70.36 130.15x68.03 10seg
+  image 28.35 70.36 130.15x97.61 asset=2
+  end clip
+  text 28.35 146.72 w=85.91 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-cover rounded-xl"
+  clip 164.49 70.36 130.15x68.03 10seg
+  image 164.49 70.36 130.15x97.61 asset=2
+  end clip
+  text 164.49 146.72 w=90.06 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-cover rounded-full"
+  clip 300.64 70.36 130.15x68.03 8seg
+  tiles 300.64 70.36 17.01x12.76 every 17.01 12.76 in 300.64 70.36 130.15x68.03 asset 2
+  end clip
+  text 300.64 146.72 w=124.73 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-size-[6mm] rounded-tl-[12mm]"
+  text 300.64 155.72 w=56.23 noto sans 400 normal 6.00pt #4a5565 "rounded-br-[12mm]"
+  tiles 315.64 -19.75 124.15x93.11 every 124.15 93.11 in 436.79 70.36 130.15x68.03 asset 2
+  path 436.79 70.36 130.15x68.03 12seg evenodd #00598a
+  path 438.79 72.36 126.15x64.03 12seg evenodd #00598a
+  text 436.79 146.72 w=122.06 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-cover border-4 border-double"
+  text 436.79 155.72 w=42.53 noto sans 400 normal 6.00pt #4a5565 "border-sky-800"
+  image 36.85 172.39 24.00x18.00 asset=2
+  stroke 28.35 168.14 130.15x0.00 2seg w=8.50 Butt #e17100 dash [17.01 11.28] 0.000
+  stroke 154.24 163.89 0.00x68.03 2seg w=8.50 Butt #e17100 dash [17.01 8.50] 0.000
+  stroke 28.35 227.67 130.15x0.00 2seg w=8.50 Butt #e17100 dash [17.01 11.28] 0.000
+  stroke 32.60 163.89 0.00x68.03 2seg w=8.50 Butt #e17100 dash [17.01 8.50] 0.000
+  text 28.35 240.25 w=129.89 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-no-repeat border-[3mm] border-"
+  text 28.35 249.25 w=74.19 noto sans 400 normal 6.00pt #4a5565 "dashed border-amber-600"
+  tiles 153.15 163.89 22.68x17.01 every 22.68 17.01 in 164.49 163.89 130.15x68.03 asset 2
+  rect 164.49 163.89 11.34x68.03 #009966
+  text 164.49 240.25 w=114.19 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-size-[8mm] border-l-[4mm]"
+  text 164.49 249.25 w=56.73 noto sans 400 normal 6.00pt #4a5565 "border-emerald-600"
+  clip 299.64 162.89 137.82x75.70 11seg
+  rect 306.31 169.56 130.15x68.03 #64748b
+  end clip
+  image 300.64 163.89 130.15x97.61 asset=2 clip 300.64 163.89 130.15x68.03
+  text 300.64 240.25 w=78.89 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-cover shadow-"
+  text 300.64 249.25 w=69.40 noto sans 400 normal 6.00pt #4a5565 "[2mm_2mm_0_#64748b]"
+  image 436.79 163.89 130.15x97.61 asset=2 clip 436.79 163.89 130.15x68.03
+  text 436.79 240.25 w=124.88 noto sans 400 normal 6.00pt #4a5565 "photo.jpg bg-cover outline-2 outline-offset-2"
+  text 436.79 249.25 w=46.10 noto sans 400 normal 6.00pt #4a5565 "outline-rose-600"
+  tiles 28.35 260.42 17.01x8.50 every 17.01 8.50 in 28.35 260.42 130.15x68.03 asset 3
+  text 28.35 336.78 w=64.52 noto sans 400 normal 6.00pt #4a5565 "rgb.png bg-size-[6mm]"
+  tiles 164.49 260.42 17.01x8.50 every 17.01 8.50 in 164.49 260.42 130.15x68.03 asset 4
+  text 164.49 336.78 w=80.72 noto sans 400 normal 6.00pt #4a5565 "lossless.webp bg-size-[6mm]"
+  tiles 300.64 260.42 17.01x17.01 every 17.01 17.01 in 300.64 260.42 130.15x68.03 asset 5
+  text 300.64 336.78 w=70.60 noto sans 400 normal 6.00pt #4a5565 "frames.gif bg-size-[6mm]"
+  image 436.79 261.90 130.15x65.07 asset=6
+  text 436.79 336.78 w=86.42 noto sans 400 normal 6.00pt #4a5565 "chart.svg bg-size-[100%_100%]"
+  tiles 28.35 347.95 34.02x25.51 every 34.02 26.51 in 28.35 347.95 538.59x18.00 asset 1
+  text 34.35 360.06 w=75.90 noto sans 700 normal 8.00pt #000000 "Row with an image"
+  text 227.42 360.06 w=50.14 noto sans 700 normal 8.00pt #000000 "that goes on"
+  text 405.39 360.06 w=64.27 noto sans 700 normal 8.00pt #000000 "through its cells"
+  rect 28.35 365.95 538.59x18.00 #ffffff
+  text 34.35 378.06 w=15.70 noto sans 400 normal 8.00pt #000000 "One"
+  image 221.42 308.22 177.96x133.47 asset=2 clip 221.42 365.95 177.96x18.00
+  text 227.42 378.06 w=69.02 noto sans 400 normal 8.00pt #ffffff "Cell with an image"
+  text 405.39 378.06 w=21.56 noto sans 400 normal 8.00pt #000000 "Three"
+  rect 28.35 392.95 538.59x24.00 #ffffff
+  image 542.93 395.95 24.00x18.00 asset=1
+  text 34.35 408.06 w=73.65 noto sans 400 normal 8.00pt #000000 "A link with its arrow"
+  rect 28.35 425.95 538.59x387.59 #ffffff
+  tiles 28.35 425.95 25.51x19.13 every 26.51 19.13 in 28.35 425.95 25.51x387.59 asset 1
+  text 62.36 435.06 w=156.33 noto sans 700 normal 8.00pt #000000 "The images go on after the page break."
+  text 62.36 454.56 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 1"
+  text 62.36 475.56 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 2"
+  text 62.36 496.56 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 3"
+  text 62.36 517.56 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 4"
+  text 62.36 538.56 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 5"
+  text 62.36 559.56 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 6"
+  text 62.36 580.56 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 7"
+  text 62.36 601.56 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 8"
+  text 62.36 622.56 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 9"
+  text 62.36 643.56 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 10"
+  text 62.36 664.56 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 11"
+  text 62.36 685.56 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 12"
+  text 62.36 706.56 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 13"
+  text 62.36 727.56 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 14"
+  text 62.36 748.56 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 15"
+  text 62.36 769.56 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 16"
+  text 62.36 790.56 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 17"
+  rect 433.79 160.89 136.15x1.50 #ec003f
+  rect 433.79 233.42 136.15x1.50 #ec003f
+  rect 433.79 160.89 1.50x74.03 #ec003f
+  rect 568.43 160.89 1.50x74.03 #ec003f
+  link 28.35 392.95 538.59x24.00 -> https://example.com
+
+page 3: 595.28 x 841.89
+  tiles 0.00 0.00 14.17x14.17 every 14.17 14.17 in 0.00 0.00 595.28x841.89 asset 0
+  image 532.92 28.35 34.02x25.51 asset=1
+  text 28.35 37.45 w=157.60 noto sans 400 normal 8.00pt #000000 "The image of the header is on every page."
+  rect 28.35 53.86 538.59x189.00 #ffffff
+  tiles 28.35 48.94 25.51x19.13 every 26.51 19.13 in 28.35 53.86 25.51x189.00 asset 1
+  text 62.36 67.46 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 18"
+  text 62.36 88.46 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 19"
+  text 62.36 109.46 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 20"
+  text 62.36 130.46 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 21"
+  text 62.36 151.46 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 22"
+  text 62.36 172.46 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 23"
+  text 62.36 193.46 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 24"
+  text 62.36 214.46 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 25"
+  text 62.36 235.46 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 26"
+  text 34.35 263.96 w=23.78 noto sans 400 normal 8.00pt #000000 "Article"
+  text 542.37 263.96 w=18.56 noto sans 400 normal 8.00pt #000000 "Price"
+  text 34.35 281.96 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 1"
+  text 533.83 281.96 w=27.10 noto sans 400 normal 8.00pt #000000 "12.50 €"
+  text 34.35 299.96 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 2"
+  text 533.83 299.96 w=27.10 noto sans 400 normal 8.00pt #000000 "14.49 €"
+  rect 28.35 305.86 538.59x18.00 #dff2fe
+  tiles 28.35 305.86 12.00x12.00 every 12.00 12.00 in 28.35 305.86 538.59x18.00 asset 0
+  text 34.35 317.96 w=99.46 noto sans 400 normal 8.00pt #000000 "A row between the articles"
+  text 34.35 335.96 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 3"
+  text 533.83 335.96 w=27.10 noto sans 400 normal 8.00pt #000000 "16.48 €"
+  text 34.35 353.96 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 4"
+  text 533.83 353.96 w=27.10 noto sans 400 normal 8.00pt #000000 "18.47 €"
+  text 34.35 371.96 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 5"
+  text 533.83 371.96 w=27.10 noto sans 400 normal 8.00pt #000000 "20.46 €"
+  text 34.35 389.96 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 6"
+  text 533.83 389.96 w=27.10 noto sans 400 normal 8.00pt #000000 "22.45 €"
+  text 34.35 407.96 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 7"
+  text 533.83 407.96 w=27.10 noto sans 400 normal 8.00pt #000000 "24.44 €"
+  text 34.35 425.96 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 8"
+  text 533.83 425.96 w=27.10 noto sans 400 normal 8.00pt #000000 "26.43 €"
+  text 34.35 443.96 w=30.44 noto sans 400 normal 8.00pt #000000 "Article 9"
+  text 533.83 443.96 w=27.10 noto sans 400 normal 8.00pt #000000 "28.42 €"
+  text 34.35 461.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 10"
+  text 533.83 461.96 w=27.10 noto sans 400 normal 8.00pt #000000 "30.41 €"
+  text 34.35 479.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 11"
+  text 533.83 479.96 w=27.10 noto sans 400 normal 8.00pt #000000 "32.40 €"
+  text 34.35 497.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 12"
+  text 533.83 497.96 w=27.10 noto sans 400 normal 8.00pt #000000 "34.39 €"
+  text 34.35 515.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 13"
+  text 533.83 515.96 w=27.10 noto sans 400 normal 8.00pt #000000 "36.38 €"
+  text 34.35 533.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 14"
+  text 533.83 533.96 w=27.10 noto sans 400 normal 8.00pt #000000 "38.37 €"
+  text 34.35 551.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 15"
+  text 533.83 551.96 w=27.10 noto sans 400 normal 8.00pt #000000 "40.36 €"
+  text 34.35 569.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 16"
+  text 533.83 569.96 w=27.10 noto sans 400 normal 8.00pt #000000 "42.35 €"
+  text 34.35 587.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 17"
+  text 533.83 587.96 w=27.10 noto sans 400 normal 8.00pt #000000 "44.34 €"
+  text 34.35 605.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 18"
+  text 533.83 605.96 w=27.10 noto sans 400 normal 8.00pt #000000 "46.33 €"
+  text 34.35 623.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 19"
+  text 533.83 623.96 w=27.10 noto sans 400 normal 8.00pt #000000 "48.32 €"
+  text 34.35 641.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 20"
+  text 533.83 641.96 w=27.10 noto sans 400 normal 8.00pt #000000 "50.31 €"
+  text 34.35 659.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 21"
+  text 533.83 659.96 w=27.10 noto sans 400 normal 8.00pt #000000 "52.30 €"
+  text 34.35 677.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 22"
+  text 533.83 677.96 w=27.10 noto sans 400 normal 8.00pt #000000 "54.29 €"
+  text 34.35 695.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 23"
+  text 533.83 695.96 w=27.10 noto sans 400 normal 8.00pt #000000 "56.28 €"
+  text 34.35 713.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 24"
+  text 533.83 713.96 w=27.10 noto sans 400 normal 8.00pt #000000 "58.27 €"
+  text 34.35 731.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 25"
+  text 533.83 731.96 w=27.10 noto sans 400 normal 8.00pt #000000 "60.26 €"
+  text 34.35 749.96 w=35.02 noto sans 400 normal 8.00pt #000000 "Article 26"
+  text 533.83 749.96 w=27.10 noto sans 400 normal 8.00pt #000000 "62.25 €"
+
+outline
+  "Repeated" page 1 28.35 53.86
+  "Sizes" page 1 28.35 242.42
+  "Places" page 1 28.35 448.98
+  "Corners and borders" page 2 28.35 53.86

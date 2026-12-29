@@ -85,6 +85,10 @@ pub(crate) struct Converted {
     /// Natural size in user units (CSS pixels).
     pub(crate) width: f32,
     pub(crate) height: f32,
+    /// Whether the root has a width or a height that is not a share.
+    pub(crate) is_sized: bool,
+    /// The size of the root's `viewBox`, which can keep its ratio.
+    pub(crate) view_box: Option<(f32, f32)>,
     /// The root's `preserveAspectRatio`.
     pub(crate) aspect: AspectRatio,
     /// `UNSUPPORTED_SVG_FEATURE` messages, one per feature.
@@ -595,12 +599,20 @@ fn draw(
         drawing,
         width: width as f32,
         height: height as f32,
+        is_sized: has_length(root, "width") || has_length(root, "height"),
+        view_box: view_box.map(|view_box| (view_box.width as f32, view_box.height as f32)),
         aspect,
         warnings,
         unregistered_families,
         cost,
         pixels: remaining_pixels - pixels_left,
     })
+}
+
+/// Whether attribute `name` of the root `<svg>` is a length, not a share.
+fn has_length(root: Node<'_, '_>, name: &str) -> bool {
+    let length = root.attribute(name).and_then(number::parse_length);
+    length.is_some_and(|length| !matches!(length.unit, number::Unit::Percent))
 }
 
 /// The natural size of the root `<svg>`: `width` and `height`, derived from
