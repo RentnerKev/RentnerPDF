@@ -7,6 +7,7 @@ use super::align::{Align, Distribute};
 use super::between::BetweenDecl;
 use super::color::Color;
 use super::gradient::{GradientImage, GradientStop, StopColor};
+use super::list::{ListStylePosition, ListStyleType};
 use super::shadow::ShadowDecl;
 use super::transform::TransformDecl;
 use super::units::Length;
@@ -505,6 +506,8 @@ pub(crate) enum Decl {
     /// `line-clamp`: the lines a text keeps; `None` for `none`.
     LineClamp(Option<u16>),
     Columns(Columns),
+    ListStyleType(ListStyleType),
+    ListStylePosition(ListStylePosition),
     BreakBefore(BreakBetween),
     BreakAfter(BreakBetween),
     BreakInside(BreakInside),

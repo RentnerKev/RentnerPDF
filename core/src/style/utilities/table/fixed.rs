@@ -9,6 +9,7 @@ use crate::style::decl::{
     Overflow, Position, Size, TextAlign, TextDecorationLine, TextDecorationStyle, TextOverflow,
     TextTransform, TextWrapStyle, VerticalAlign,
 };
+use crate::style::list::{ListStylePosition, ListStyleType, Numbering, Symbol};
 use crate::style::shadow::{ShadowDecl, ShadowSide};
 use crate::style::transform::{Axis, TransformDecl};
 use crate::style::units::Length;
@@ -644,6 +645,25 @@ pub(crate) const STATIC: &[Static] = &[
         &[Decl::NumericVariant(NumericVariant::StackedFractions)],
     ),
     utility("bg-none", &[Decl::BackgroundImage(None)]),
+    utility("list-none", &[Decl::ListStyleType(ListStyleType::None)]),
+    utility(
+        "list-disc",
+        &[Decl::ListStyleType(ListStyleType::Symbol(Symbol::Disc))],
+    ),
+    utility(
+        "list-decimal",
+        &[Decl::ListStyleType(ListStyleType::Numbers(
+            Numbering::Decimal,
+        ))],
+    ),
+    utility(
+        "list-inside",
+        &[Decl::ListStylePosition(ListStylePosition::Inside)],
+    ),
+    utility(
+        "list-outside",
+        &[Decl::ListStylePosition(ListStylePosition::Outside)],
+    ),
     utility("visible", &[Decl::Visible(true)]),
     utility("invisible", &[Decl::Visible(false)]),
     utility("overflow-visible", &[Decl::Overflow(Overflow::Visible)]),

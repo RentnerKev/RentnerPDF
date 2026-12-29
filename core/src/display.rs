@@ -80,7 +80,12 @@ impl DisplayPage {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum ContentKey {
     Box(u32),
-    Inline { paragraph: u32, index: u32 },
+    Inline {
+        paragraph: u32,
+        index: u32,
+    },
+    /// The marker of a list item.
+    Marker(u32),
 }
 
 /// What the items of a [`MarkSpan`] are in a tagged document.
@@ -166,7 +171,12 @@ pub(crate) enum ElementKind {
     Standard(StandardRole),
     List(ListNumbering),
     ListItem,
-    Label(String),
+    /// The label of a list item with its text, which is drawn as a shape if
+    /// `is_drawn`.
+    Label {
+        text: String,
+        is_drawn: bool,
+    },
     ListBody,
     Figure(Option<FigureBounds>),
     Table,

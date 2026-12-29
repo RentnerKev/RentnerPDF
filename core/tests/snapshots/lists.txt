@@ -1,0 +1,181 @@
+lists: 2 pages
+
+page 1: 419.53 x 595.28
+  path 68.03 53.66 2.49x2.49 10seg nonzero #000000
+  text 78.28 57.40 w=24.66 noto sans 400 normal 7.00pt #000000 "Manual"
+  path 120.94 53.66 2.49x2.49 10seg nonzero #000000
+  text 131.18 57.40 w=58.39 noto sans 400 normal 7.00pt #000000 "Lists of the device"
+  text 34.02 88.93 w=31.00 noto sans 700 normal 13.50pt #000000 "Lists"
+  text 34.02 112.68 w=31.59 noto sans 400 normal 9.00pt #6a7282 "list-disc"
+  path 37.35 123.37 3.21x3.21 10seg nonzero #000000
+  text 49.02 128.18 w=39.67 noto sans 400 normal 9.00pt #000000 "First item"
+  path 37.35 136.37 3.21x3.21 10seg nonzero #000000
+  text 49.02 141.18 w=52.28 noto sans 400 normal 9.00pt #000000 "Second item"
+  path 37.35 149.37 3.21x3.21 10seg nonzero #000000
+  text 49.02 154.18 w=43.36 noto sans 400 normal 9.00pt #000000 "Third item"
+  text 157.18 112.68 w=42.92 noto sans 400 normal 9.00pt #6a7282 "list-[circle]"
+  stroke 160.52 123.37 3.21x3.21 10seg w=0.75 Butt #000000
+  text 172.18 128.18 w=39.67 noto sans 400 normal 9.00pt #000000 "First item"
+  stroke 160.52 136.37 3.21x3.21 10seg w=0.75 Butt #000000
+  text 172.18 141.18 w=52.28 noto sans 400 normal 9.00pt #000000 "Second item"
+  stroke 160.52 149.37 3.21x3.21 10seg w=0.75 Butt #000000
+  text 172.18 154.18 w=43.36 noto sans 400 normal 9.00pt #000000 "Third item"
+  text 280.35 112.68 w=50.09 noto sans 400 normal 9.00pt #6a7282 "list-[square]"
+  path 283.68 123.37 3.21x3.21 6seg nonzero #000000
+  text 295.35 128.18 w=39.67 noto sans 400 normal 9.00pt #000000 "First item"
+  path 283.68 136.37 3.21x3.21 6seg nonzero #000000
+  text 295.35 141.18 w=52.28 noto sans 400 normal 9.00pt #000000 "Second item"
+  path 283.68 149.37 3.21x3.21 6seg nonzero #000000
+  text 295.35 154.18 w=43.36 noto sans 400 normal 9.00pt #000000 "Third item"
+  text 34.02 175.68 w=48.14 noto sans 400 normal 9.00pt #6a7282 "list-decimal"
+  text 39.12 191.18 w=9.90 noto sans 400 normal 9.00pt #000000 "1. "
+  text 49.02 191.18 w=39.67 noto sans 400 normal 9.00pt #000000 "First item"
+  text 39.12 204.18 w=9.90 noto sans 400 normal 9.00pt #000000 "2. "
+  text 49.02 204.18 w=52.28 noto sans 400 normal 9.00pt #000000 "Second item"
+  text 39.12 217.18 w=9.90 noto sans 400 normal 9.00pt #000000 "3. "
+  text 49.02 217.18 w=43.36 noto sans 400 normal 9.00pt #000000 "Third item"
+  text 157.18 175.68 w=70.89 noto sans 400 normal 9.00pt #6a7282 "list-[lower-alpha]"
+  text 163.20 191.18 w=8.98 noto sans 400 normal 9.00pt #000000 "z. "
+  text 172.18 191.18 w=39.67 noto sans 400 normal 9.00pt #000000 "First item"
+  text 157.33 204.18 w=14.85 noto sans 400 normal 9.00pt #000000 "aa. "
+  text 172.18 204.18 w=52.28 noto sans 400 normal 9.00pt #000000 "Second item"
+  text 156.85 217.18 w=15.34 noto sans 400 normal 9.00pt #000000 "ab. "
+  text 172.18 217.18 w=43.36 noto sans 400 normal 9.00pt #000000 "Third item"
+  text 280.35 175.68 w=77.36 noto sans 400 normal 9.00pt #6a7282 "list-[upper-roman]"
+  text 285.09 191.18 w=16.25 noto sans 400 normal 9.00pt #000000 "VII. "
+  text 301.35 191.18 w=39.67 noto sans 400 normal 9.00pt #000000 "First item"
+  text 282.04 204.18 w=19.31 noto sans 400 normal 9.00pt #000000 "VIII. "
+  text 301.35 204.18 w=52.28 noto sans 400 normal 9.00pt #000000 "Second item"
+  text 288.27 217.18 w=13.08 noto sans 400 normal 9.00pt #000000 "IX. "
+  text 301.35 217.18 w=43.36 noto sans 400 normal 9.00pt #000000 "Third item"
+  text 34.02 238.68 w=38.15 noto sans 400 normal 9.00pt #6a7282 "marker:*"
+  text 39.00 254.18 w=10.02 noto sans 700 normal 9.00pt #ec003f "1. "
+  text 49.02 254.18 w=39.67 noto sans 400 normal 9.00pt #000000 "First item"
+  text 39.00 267.18 w=10.02 noto sans 700 normal 9.00pt #ec003f "2. "
+  text 49.02 267.18 w=52.28 noto sans 400 normal 9.00pt #000000 "Second item"
+  text 39.00 280.18 w=10.02 noto sans 700 normal 9.00pt #ec003f "3. "
+  text 49.02 280.18 w=43.36 noto sans 400 normal 9.00pt #000000 "Third item"
+  text 157.18 238.68 w=33.65 noto sans 400 normal 9.00pt #6a7282 "list-['»_']"
+  text 165.26 254.18 w=6.92 noto sans 400 normal 9.00pt #009689 "» "
+  text 172.18 254.18 w=39.67 noto sans 400 normal 9.00pt #000000 "First item"
+  text 165.26 267.18 w=6.92 noto sans 400 normal 9.00pt #009689 "» "
+  text 172.18 267.18 w=52.28 noto sans 400 normal 9.00pt #000000 "Second item"
+  text 165.26 280.18 w=6.92 noto sans 400 normal 9.00pt #009689 "» "
+  text 172.18 280.18 w=43.36 noto sans 400 normal 9.00pt #000000 "Third item"
+  text 280.35 238.68 w=66.54 noto sans 400 normal 9.00pt #6a7282 "A larger marker"
+  text 284.85 260.51 w=16.50 noto sans 400 normal 15.00pt #0069a8 "1. "
+  text 301.35 260.51 w=39.67 noto sans 400 normal 9.00pt #000000 "First item"
+  text 284.85 279.84 w=16.50 noto sans 400 normal 15.00pt #0069a8 "2. "
+  text 301.35 279.84 w=52.28 noto sans 400 normal 9.00pt #000000 "Second item"
+  text 284.85 299.16 w=16.50 noto sans 400 normal 15.00pt #0069a8 "3. "
+  text 301.35 299.16 w=43.36 noto sans 400 normal 9.00pt #000000 "Third item"
+  text 34.02 320.66 w=40.23 noto sans 400 normal 9.00pt #6a7282 "list-inside"
+  text 34.02 336.16 w=15.05 noto sans 400 normal 9.00pt #000000 "98. "
+  text 49.06 336.16 w=22.91 noto sans 400 normal 9.00pt #000000 "Short"
+  text 34.02 349.16 w=15.05 noto sans 400 normal 9.00pt #000000 "99. "
+  text 49.06 349.16 w=70.48 noto sans 400 normal 9.00pt #000000 "Longer, so that it"
+  text 34.02 362.16 w=65.60 noto sans 400 normal 9.00pt #000000 "needs two lines"
+  text 157.18 320.66 w=74.16 noto sans 400 normal 9.00pt #6a7282 "list-inside list-disc"
+  path 157.18 331.35 3.21x3.21 10seg nonzero #000000
+  text 170.14 336.16 w=22.91 noto sans 400 normal 9.00pt #000000 "Short"
+  path 157.18 344.35 3.21x3.21 10seg nonzero #000000
+  text 170.14 349.16 w=70.48 noto sans 400 normal 9.00pt #000000 "Longer, so that it"
+  text 157.18 362.16 w=65.60 noto sans 400 normal 9.00pt #000000 "needs two lines"
+  text 336.13 320.66 w=49.38 noto sans 400 normal 9.00pt #6a7282 "Right to left"
+  text 375.27 336.16 w=5.15 noto sans 400 normal 9.00pt #ec003f "1"
+  text 372.85 336.16 w=2.41 noto sans 400 normal 9.00pt #ec003f "."
+  text 370.51 336.16 w=2.34 noto sans 400 normal 9.00pt #ec003f " "
+  text 352.24 336.16 w=18.27 noto sans 400 normal 9.00pt #000000 "First"
+  text 375.27 349.16 w=5.15 noto sans 400 normal 9.00pt #ec003f "2"
+  text 372.85 349.16 w=2.41 noto sans 400 normal 9.00pt #ec003f "."
+  text 370.51 349.16 w=2.34 noto sans 400 normal 9.00pt #ec003f " "
+  text 339.64 349.16 w=30.88 noto sans 400 normal 9.00pt #000000 "Second"
+  text 375.27 362.16 w=5.15 noto sans 400 normal 9.00pt #ec003f "3"
+  text 372.85 362.16 w=2.41 noto sans 400 normal 9.00pt #ec003f "."
+  text 370.51 362.16 w=2.34 noto sans 400 normal 9.00pt #ec003f " "
+  text 348.55 362.16 w=21.96 noto sans 400 normal 9.00pt #000000 "Third"
+  text 34.02 387.16 w=32.18 noto sans 700 normal 9.00pt #000000 "Nested"
+  text 39.12 403.16 w=9.90 noto sans 400 normal 9.00pt #6a7282 "1. "
+  text 49.02 403.16 w=48.51 noto sans 400 normal 9.00pt #000000 "Documents"
+  path 49.35 411.35 3.21x3.21 10seg nonzero #6a7282
+  text 61.02 416.16 w=41.81 noto sans 400 normal 9.00pt #000000 "Passport, "
+  text 102.83 416.16 w=27.86 noto sans 400 normal 9.00pt #000000 "details"
+  path 49.35 424.35 3.21x3.21 10seg nonzero #6a7282
+  stroke 61.35 424.35 3.21x3.21 10seg w=0.75 Butt #6a7282
+  text 73.02 429.16 w=114.95 noto sans 400 normal 9.00pt #000000 "In the first line of its parent"
+  stroke 61.35 437.35 3.21x3.21 10seg w=0.75 Butt #6a7282
+  text 73.02 442.16 w=33.50 noto sans 400 normal 9.00pt #000000 "Below it"
+  path 49.02 448.17 336.50x38.00 10seg nonzero #f9fafb
+  path 49.02 448.17 336.50x38.00 20seg evenodd #d1d5dc
+  text 39.12 464.91 w=9.90 noto sans 400 normal 9.00pt #6a7282 "2. "
+  text 55.77 464.91 w=103.64 noto sans 400 normal 9.00pt #000000 "A box with a smaller text"
+  text 55.77 476.91 w=76.96 noto sans 400 normal 9.00pt #000000 "and a second one."
+  rect 49.02 489.17 60.00x9.00 #009689
+  text 39.12 511.16 w=9.90 noto sans 400 normal 9.00pt #6a7282 "3. "
+  text 49.02 511.16 w=152.10 noto sans 400 normal 9.00pt #000000 "The first line of text is below the bar."
+  text 39.12 527.16 w=9.90 noto sans 400 normal 9.00pt #6a7282 "4. "
+  text 39.12 543.16 w=9.90 noto sans 400 normal 9.00pt #6a7282 "5. "
+  rect 49.02 533.17 60.00x18.00 #fd9a00
+  link 102.83 406.17 27.86x13.00 -> https://example.com
+
+page 2: 419.53 x 595.28
+  path 68.03 53.66 2.49x2.49 10seg nonzero #000000
+  text 78.28 57.40 w=24.66 noto sans 400 normal 7.00pt #000000 "Manual"
+  path 120.94 53.66 2.49x2.49 10seg nonzero #000000
+  text 131.18 57.40 w=58.39 noto sans 400 normal 7.00pt #000000 "Lists of the device"
+  text 49.02 77.18 w=130.53 noto sans 400 normal 9.00pt #000000 "Counted, but without a marker"
+  text 39.12 93.18 w=9.90 noto sans 400 normal 9.00pt #6a7282 "7. "
+  text 267.25 93.18 w=118.27 noto sans 400 normal 9.00pt #000000 "The marker stays on the left"
+  text 34.02 118.18 w=24.44 noto sans 700 normal 9.00pt #000000 "Steps"
+  text 39.12 134.18 w=9.90 noto sans 400 normal 9.00pt #000000 "1. "
+  text 49.02 134.18 w=158.17 noto sans 400 normal 9.00pt #000000 "Remove the cover and check the seal."
+  text 39.12 150.18 w=9.90 noto sans 400 normal 9.00pt #000000 "2. "
+  text 49.02 150.18 w=320.55 noto sans 400 normal 9.00pt #000000 "Fill the tank up to the mark. The mark is on the left, below the valve, and the"
+  text 49.02 163.18 w=161.67 noto sans 400 normal 9.00pt #000000 "water must not be warmer than 40 °C."
+  text 39.12 179.18 w=9.90 noto sans 400 normal 9.00pt #000000 "3. "
+  text 49.02 179.18 w=120.78 noto sans 400 normal 9.00pt #000000 "Close the cover until it clicks."
+  text 39.12 195.18 w=9.90 noto sans 400 normal 9.00pt #000000 "4. "
+  text 49.02 195.18 w=206.32 noto sans 400 normal 9.00pt #000000 "Switch the device on and wait for the green light."
+  rect 34.02 210.19 140.60x0.75 #99a1af
+  rect 34.02 232.94 140.60x0.75 #99a1af
+  rect 34.02 210.19 0.75x23.50 #99a1af
+  rect 173.87 210.19 0.75x23.50 #99a1af
+  text 39.27 225.43 w=17.46 noto sans 400 normal 9.00pt #000000 "Part"
+  rect 174.62 210.19 210.90x0.75 #99a1af
+  rect 174.62 232.94 210.90x0.75 #99a1af
+  rect 174.62 210.19 0.75x23.50 #99a1af
+  rect 384.76 210.19 0.75x23.50 #99a1af
+  text 179.87 225.43 w=23.11 noto sans 400 normal 9.00pt #000000 "Steps"
+  rect 34.02 233.69 140.60x0.75 #99a1af
+  rect 34.02 269.44 140.60x0.75 #99a1af
+  rect 34.02 233.69 0.75x36.50 #99a1af
+  rect 173.87 233.69 0.75x36.50 #99a1af
+  text 39.27 255.43 w=22.24 noto sans 400 normal 9.00pt #000000 "Valve"
+  rect 174.62 233.69 210.90x0.75 #99a1af
+  rect 174.62 269.44 210.90x0.75 #99a1af
+  rect 174.62 233.69 0.75x36.50 #99a1af
+  rect 384.76 233.69 0.75x36.50 #99a1af
+  path 180.20 244.12 3.21x3.21 10seg nonzero #000000
+  text 191.87 248.93 w=23.20 noto sans 400 normal 9.00pt #000000 "Open"
+  path 180.20 257.12 3.21x3.21 10seg nonzero #000000
+  text 191.87 261.93 w=23.70 noto sans 400 normal 9.00pt #000000 "Clean"
+  text 36.97 292.18 w=15.05 noto sans 400 normal 9.00pt #000000 "01. "
+  text 52.02 292.18 w=136.66 noto sans 400 normal 9.00pt #000000 "Remove the cover and check the"
+  text 52.02 305.18 w=19.17 noto sans 400 normal 9.00pt #000000 "seal."
+  text 36.97 318.18 w=15.05 noto sans 400 normal 9.00pt #000000 "02. "
+  text 52.02 318.18 w=134.29 noto sans 400 normal 9.00pt #000000 "Fill the tank up to the mark. The"
+  text 52.02 331.18 w=149.21 noto sans 400 normal 9.00pt #000000 "mark is on the left, below the valve,"
+  text 227.76 292.18 w=147.69 noto sans 400 normal 9.00pt #000000 "and the water must not be warmer"
+  text 227.76 305.18 w=46.35 noto sans 400 normal 9.00pt #000000 "than 40 °C."
+  text 212.72 318.18 w=15.05 noto sans 400 normal 9.00pt #000000 "03. "
+  text 227.76 318.18 w=120.78 noto sans 400 normal 9.00pt #000000 "Close the cover until it clicks."
+  text 212.72 331.18 w=15.05 noto sans 400 normal 9.00pt #000000 "04. "
+  text 227.76 331.18 w=155.45 noto sans 400 normal 9.00pt #000000 "Switch the device on and wait for the"
+  text 227.76 344.18 w=48.53 noto sans 400 normal 9.00pt #000000 "green light."
+  text 34.02 369.18 w=9.77 noto sans 400 normal 9.00pt #00786f "§1"
+  text 58.02 369.18 w=138.61 noto sans 400 normal 9.00pt #000000 "A marker of one's own, as before"
+
+outline
+  "Lists" page 1 34.02 73.19
+    "Nested" page 1 34.02 377.17
+    "Steps" page 2 34.02 108.19

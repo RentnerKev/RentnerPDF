@@ -22,6 +22,7 @@ mod direction;
 mod gradients;
 mod indent;
 mod invariants;
+mod lists;
 mod long_tables;
 mod nesting;
 mod opacity;
@@ -150,6 +151,11 @@ fn try_lay_out_with_assets(
 impl Laid {
     /// The display list, with headers and footers (once per `Laid`).
     fn display(&mut self) -> crate::display::DisplayList {
+        self.display_pages(&(0..usize::MAX))
+    }
+
+    /// The pages in `range` only, as for the live preview.
+    fn display_pages(&mut self, range: &std::ops::Range<usize>) -> crate::display::DisplayList {
         let regions = self.regions.take().expect("painted once");
         let text_limits = Limits::default();
         let text = text_context(FONTS.registry(), &text_limits);
@@ -168,7 +174,7 @@ impl Laid {
             &self.facts,
             text,
             None,
-            &(0..usize::MAX),
+            range,
             &mut |_, page| {
                 pages.push(std::mem::take(page));
                 Ok(())

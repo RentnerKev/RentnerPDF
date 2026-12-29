@@ -4,8 +4,8 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use super::text::PreparedParagraph;
-use super::tree::{BoxId, BoxTree};
+use super::text::{PreparedParagraph, TextLeaf};
+use super::tree::{BoxId, BoxTree, ListMark, MarkShape};
 use crate::assets::Assets;
 use crate::hash::FxHashSet;
 use crate::text::FontRegistry;
@@ -18,6 +18,7 @@ pub(super) fn font_warnings(tree: &BoxTree, fonts: &FontRegistry, assets: &Asset
         .texts
         .iter()
         .any(|leaf| leaf.inline.is_some() || !leaf.paragraph.style.font_family.is_empty())
+        || marker_texts(tree).any(|leaf| !leaf.paragraph.style.font_family.is_empty())
         || assets
             .svgs()
             .any(|(_, svg)| !svg.unregistered_families.is_empty());
@@ -26,10 +27,29 @@ pub(super) fn font_warnings(tree: &BoxTree, fonts: &FontRegistry, assets: &Asset
     } else {
         Vec::new()
     };
-    if tree.texts.iter().any(|leaf| !leaf.missing().is_empty()) {
+    let mut texts = tree.texts.iter().chain(marker_texts(tree));
+    if texts.any(|leaf| !leaf.missing().is_empty()) {
         warnings.append(&mut missing_glyphs(tree));
     }
     warnings
+}
+
+/// The text of list marker `mark`.
+fn text_of(mark: &ListMark) -> Option<&TextLeaf> {
+    match &mark.shape {
+        MarkShape::Text(leaf) => Some(leaf),
+        MarkShape::Symbol { .. } => None,
+    }
+}
+
+/// The texts of all list markers.
+fn marker_texts(tree: &BoxTree) -> impl Iterator<Item = &TextLeaf> {
+    tree.list_marks.iter().filter_map(text_of)
+}
+
+/// The text of the list marker of box `id`.
+fn marker_text(tree: &BoxTree, id: BoxId) -> Option<&TextLeaf> {
+    tree.list_marks.of(id).and_then(text_of)
 }
 
 /// An `UNREGISTERED_FONT` warning for every family that text or an SVG asks
@@ -41,38 +61,37 @@ fn unregistered_families(tree: &BoxTree, fonts: &FontRegistry, assets: &Assets) 
     let mut svgs: FxHashSet<u32> = FxHashSet::default();
     let mut reported: HashSet<String> = HashSet::new();
     let mut warnings = Vec::new();
+    let mut report = |id: BoxId, family: &str| {
+        if reported.insert(family.to_ascii_lowercase()) {
+            warnings.push(fonts.unregistered_warning(family).at(tree.path(id)));
+        }
+    };
     for (index, node) in tree.nodes.iter().enumerate() {
-        let mut report = |family: &str| {
-            if reported.insert(family.to_ascii_lowercase()) {
-                let path = tree.path(BoxId::from_index(index));
-                warnings.push(fonts.unregistered_warning(family).at(path));
-            }
-        };
+        let id = BoxId::from_index(index);
         if let Some(asset) = node.image_asset() {
             if let Some(svg) = assets.svg(asset)
                 && svgs.insert(asset)
             {
                 for family in &svg.unregistered_families {
-                    report(family);
+                    report(id, family);
                 }
             }
             continue;
         }
-        let Some(leaf_index) = node.text_index() else {
-            continue;
-        };
-        let leaf = tree.text_at(leaf_index);
+        let marker = marker_text(tree, id).map(|leaf| &leaf.paragraph);
+        let leaf = node.text_index().map(|index| tree.text_at(index));
         let spans = leaf
-            .inline
-            .iter()
+            .and_then(|leaf| leaf.inline.as_ref())
+            .into_iter()
             .flat_map(|inline| inline.styles.iter().map(|style| &style.paragraph));
-        for paragraph in std::iter::once(&leaf.paragraph).chain(spans) {
+        let own = leaf.map(|leaf| &leaf.paragraph);
+        for paragraph in marker.into_iter().chain(own).chain(spans) {
             let families = &paragraph.style.font_family;
             if families.is_empty() || !paragraphs.insert(Arc::as_ptr(paragraph)) {
                 continue;
             }
             if let Some(family) = fonts.unregistered_family(families) {
-                report(family);
+                report(id, family);
             }
         }
     }
@@ -88,11 +107,13 @@ const MAX_LISTED_CHARACTERS: usize = 16;
 fn missing_glyphs(tree: &BoxTree) -> Vec<Warning> {
     let mut reported: HashSet<char> = HashSet::new();
     let mut warnings = Vec::new();
-    for (index, node) in tree.nodes.iter().enumerate() {
-        let Some(leaf_index) = node.text_index() else {
-            continue;
-        };
-        let leaf = tree.text_at(leaf_index);
+    let texts = tree.nodes.iter().enumerate().flat_map(|(index, node)| {
+        let id = BoxId::from_index(index);
+        let own = node.text_index().map(|index| tree.text_at(index));
+        let texts = marker_text(tree, id).into_iter().chain(own);
+        texts.map(move |leaf| (id, leaf))
+    });
+    for (id, leaf) in texts {
         let new: Vec<char> = leaf
             .missing()
             .iter()
@@ -114,7 +135,6 @@ fn missing_glyphs(tree: &BoxTree) -> Vec<Warning> {
             "no registered font covers {}; register a font that does (they draw as empty boxes)",
             listed.join(", ")
         );
-        let id = BoxId::from_index(index);
         warnings.push(Warning::new(WarningCode::MissingGlyph, message).at(tree.path(id)));
     }
     warnings

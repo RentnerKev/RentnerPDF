@@ -103,7 +103,7 @@ impl Tagging {
         // Repeated region links use their first painted label, in box order.
         let mut region_kids: Vec<_> = region_kids.into_iter().collect();
         region_kids.sort_unstable_by_key(|(key, _)| match *key {
-            ContentKey::Box(index) => (index, None),
+            ContentKey::Box(index) | ContentKey::Marker(index) => (index, None),
             ContentKey::Inline { paragraph, index } => (paragraph, Some(index)),
         });
         for (key, (kind, alt)) in region_kids {
@@ -124,6 +124,11 @@ impl Tagging {
 /// The content key of box `id`.
 pub(super) fn key(id: BoxId) -> ContentKey {
     ContentKey::Box(u32::try_from(id.index()).unwrap_or(u32::MAX))
+}
+
+/// The content key of the marker of list item `id`.
+pub(super) fn marker_key(id: BoxId) -> ContentKey {
+    ContentKey::Marker(u32::try_from(id.index()).unwrap_or(u32::MAX))
 }
 
 /// A paragraph's stable key for an inline text leaf or link owner.
@@ -147,6 +152,7 @@ pub(super) fn build(
         artifact: vec![false; tree.nodes.len()],
         links: HashMap::new(),
         figures: HashMap::new(),
+        markers: HashMap::new(),
     };
     let scope = Scope {
         holds_text: false,
@@ -229,6 +235,9 @@ struct Builder<'t> {
     artifact: Vec<bool>,
     links: HashMap<BoxId, String>,
     figures: HashMap<BoxId, usize>,
+    /// How the labels that are list markers number their items; `None` for
+    /// numbers that are decimal only because the system cannot write them.
+    markers: HashMap<usize, Option<ListNumbering>>,
 }
 
 impl<'t> Builder<'t> {
@@ -300,9 +309,22 @@ impl<'t> Builder<'t> {
             for &child in self.children(id).iter() {
                 self.artifact_subtree(child, out);
             }
-            out.push(self.form_field(id, field, scope.element_lang()));
+            if !self.tree.list_marks.is_empty() {
+                self.loose_marker(id, role, scope, out);
+            }
+            if role == Role::ListItem && scope.list {
+                let form = self.form_field(id, field, None);
+                let alt = tag.and_then(|tag| tag.alt.clone());
+                out.push(self.item(id, scope.element_lang(), alt, vec![form]));
+            } else {
+                out.push(self.form_field(id, field, scope.element_lang()));
+            }
             return;
         }
+        // An item is around its link, with its marker next to it.
+        let is_item = role == Role::ListItem
+            && scope.list
+            && (matches!(node.kind, BoxKind::Text(_)) || self.tree.list_mark(id).is_some());
         // What is visible in an invisible link does not make it one.
         if let Some(target) = node.link() {
             let alt = link_alt(self.tree, id, target, Some(&self.final_fields));
@@ -315,20 +337,24 @@ impl<'t> Builder<'t> {
                 Role::Transparent if scope.toc => Some(StandardRole::TocItem),
                 _ => None,
             };
-            let content_role = if outer.is_some() {
+            let content_role = if outer.is_some() || is_item {
                 Role::Transparent
             } else {
                 role
             };
             self.node(id, node, content_role, scope.inside(true), &mut kids);
             kids.push(Kid::Annotations(key(id)));
-            let lang = if outer.is_none() {
+            let lang = if outer.is_none() && !is_item {
                 scope.element_lang()
             } else {
                 None
             };
             let link = self.element(ElementKind::Link, lang, Some(alt), kids);
-            if let Some(outer) = outer {
+            if is_item {
+                let alt = tag.and_then(|tag| tag.alt.clone());
+                let item = self.item(id, scope.element_lang(), alt, vec![link]);
+                out.push(item);
+            } else if let Some(outer) = outer {
                 let alt = tag.and_then(|tag| tag.alt.clone());
                 out.push(self.element(
                     ElementKind::Standard(outer),
@@ -354,6 +380,9 @@ impl<'t> Builder<'t> {
         out: &mut Vec<Kid>,
     ) {
         let alt = node.tag().and_then(|tag| tag.alt.clone());
+        if !self.tree.list_marks.is_empty() {
+            self.loose_marker(id, role, scope, out);
+        }
         match &node.kind {
             BoxKind::Text(leaf_index) => {
                 let leaf = self.tree.text_at(*leaf_index);
@@ -376,6 +405,30 @@ impl<'t> Builder<'t> {
             BoxKind::Container => self.container(id, role, alt, scope, out),
             // An invisible one.
             BoxKind::Field(_) => {}
+        }
+    }
+
+    /// The marker of an item that is no list item in the structure: it is in
+    /// a graphic, or in another element inside of the list.
+    fn loose_marker(&mut self, id: BoxId, role: Role, scope: Scope<'t>, out: &mut Vec<Kid>) {
+        let is_in_item = scope.list && scope.graphic.is_none();
+        let Some(mark) = self
+            .tree
+            .list_mark(id)
+            .filter(|_| role == Role::ListItem && !is_in_item && self.tree.node(id).visible)
+        else {
+            return;
+        };
+        let content = Kid::Content(marker_key(mark.item));
+        match scope.graphic {
+            Some(graphic) => {
+                if let Graphic::Figure(figure) = graphic {
+                    self.figures.insert(mark.item, figure);
+                }
+                out.push(content);
+            }
+            None if scope.holds_text => out.push(content),
+            None => out.push(self.element(ElementKind::Paragraph, None, None, vec![content])),
         }
     }
 
@@ -404,6 +457,7 @@ impl<'t> Builder<'t> {
         scope: Scope<'t>,
         out: &mut Vec<Kid>,
     ) {
+        let is_item = role == Role::ListItem && scope.list && scope.graphic.is_none();
         let kind = match role {
             _ if scope.graphic.is_some() => None,
             Role::Text if scope.holds_text => None,
@@ -424,6 +478,11 @@ impl<'t> Builder<'t> {
             self.inline_siblings(id, leaf, &mut next, None, scope.lang)
         });
         match (kind, content) {
+            (Some(_), content) if is_item => {
+                let content = content.unwrap_or_else(|| vec![Kid::Content(key(id))]);
+                let item = self.item(id, scope.element_lang(), alt, content);
+                out.push(item);
+            }
             (Some(kind), content) => {
                 let content = content.unwrap_or_else(|| vec![Kid::Content(key(id))]);
                 out.push(self.element(kind, scope.element_lang(), alt, content));
@@ -545,7 +604,7 @@ impl<'t> Builder<'t> {
                 };
                 self.transparent(id, inner, &mut kids);
                 let kids = self.list_kids(kids);
-                let numbering = list::numbering(&self.elements, &kids);
+                let numbering = self.numbering(&kids);
                 self.elements[list].kind = ElementKind::List(numbering);
                 self.set_kids(list, kids);
                 out.push(Kid::Element(list));
@@ -553,7 +612,7 @@ impl<'t> Builder<'t> {
             }
             Role::ListItem if scope.list => {
                 let item = self.push(ElementKind::ListItem, scope.element_lang(), alt);
-                let mut kids = Vec::new();
+                let mut kids = Vec::from_iter(self.marker(id));
                 let inner = Scope {
                     list_item: true,
                     ..scope.inside(false)
@@ -629,13 +688,29 @@ impl<'t> Builder<'t> {
             .collect()
     }
 
+    /// Item `id` of a list with its marker and the body `kids`.
+    fn item(
+        &mut self,
+        id: BoxId,
+        lang: Option<String>,
+        alt: Option<String>,
+        body: Vec<Kid>,
+    ) -> Kid {
+        let item = self.push(ElementKind::ListItem, lang, alt);
+        let mut kids = Vec::from_iter(self.marker(id));
+        kids.extend(body);
+        let kids = self.item_kids(kids);
+        self.set_kids(item, kids);
+        Kid::Element(item)
+    }
+
     /// A list item's children: labels stay, the rest goes into bodies.
     fn item_kids(&mut self, kids: Vec<Kid>) -> Vec<Kid> {
         let mut result = Vec::new();
         let mut body = Vec::new();
         for kid in kids {
             let is_label = matches!(kid, Kid::Element(element)
-                if self.elements.get(element).is_some_and(|element| matches!(element.kind, ElementKind::Label(_))));
+                if self.elements.get(element).is_some_and(|element| matches!(element.kind, ElementKind::Label { .. })));
             if is_label {
                 if !body.is_empty() {
                     let kids = std::mem::take(&mut body);
@@ -653,7 +728,10 @@ impl<'t> Builder<'t> {
     }
 
     fn label(&self, id: BoxId) -> ElementKind {
-        ElementKind::Label(text_of(self.tree, id, Some(&self.final_fields)))
+        ElementKind::Label {
+            text: text_of(self.tree, id, Some(&self.final_fields)),
+            is_drawn: false,
+        }
     }
 
     /// Marks the subtree of `id` as artifacts; its links get elements of

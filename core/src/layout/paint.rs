@@ -36,6 +36,7 @@
 
 mod gradient;
 mod inline;
+mod lists;
 mod marks;
 mod repeats;
 mod scopes;
@@ -49,6 +50,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
 use gradient::Slices;
+use lists::PendingMark;
 pub(super) use repeats::count_images;
 use scopes::{PendingOutline, Scope};
 pub(crate) use shapes::BorderLine;
@@ -132,8 +134,10 @@ pub(super) fn paint_subtree(
         figures: None,
         artifact: Some(placement.artifact),
         seen: &mut seen,
+        repeated: None,
         scopes: Vec::new(),
         outlines: Vec::new(),
+        pending_marks: Vec::new(),
         slices: None,
         column_parts: None,
     };
@@ -194,6 +198,12 @@ pub(super) fn paint(
     let mut glyphs = PageGlyphs::default();
     for (index, page) in pagination.pages.iter().enumerate() {
         if !pages.contains(&index) {
+            if index < pages.start && !tree.list_marks.is_empty() {
+                let atomic =
+                    |fragment: &&Fragment| matches!(fragment.kind, FragmentKind::Atomic { .. });
+                let atomic = page.fragments.iter().filter(atomic);
+                seen.extend(atomic.map(|fragment| fragment.node));
+            }
             continue;
         }
         text.cancel.check()?;
@@ -226,8 +236,10 @@ pub(super) fn paint(
             figures: tags.is_some().then_some(&mut figures),
             artifact: None,
             seen: &mut seen,
+            repeated: None,
             scopes: Vec::new(),
             outlines: Vec::new(),
+            pending_marks: Vec::new(),
             slices: Some(&mut slices),
             column_parts: None,
         };
@@ -412,10 +424,14 @@ struct Painter<'t, 'f> {
     artifact: Option<ArtifactKind>,
     /// Atomic boxes painted before, on any page.
     seen: &'t mut HashSet<BoxId>,
+    /// The header or footer row that is painted again on a later page.
+    repeated: Option<BoxId>,
     /// The open transforms, opacity groups and clips, outermost first.
     scopes: Vec<Scope>,
     /// Outlines still to be drawn, in the order of their boxes.
     outlines: Vec<PendingOutline>,
+    /// List markers that wait for the end of a scope.
+    pending_marks: Vec<PendingMark<'t>>,
     /// `None` for headers and footers, whose boxes are never split by pages.
     slices: Option<&'t mut Slices<'f>>,
     /// The split boxes of the box with columns that is painted whole.
@@ -478,11 +494,14 @@ impl Painter<'_, '_> {
             }
             FragmentKind::Atomic { .. } => {
                 // A header or footer row painted again on a later page.
-                let repeated = self.tags.is_some() && !self.seen.insert(fragment.node);
-                if repeated {
+                let matters = self.tags.is_some()
+                    || (self.artifact.is_none() && !self.tree.list_marks.is_empty());
+                if matters && !self.seen.insert(fragment.node) {
+                    let outer = self.repeated.replace(fragment.node);
                     self.as_artifact(ArtifactKind::Pagination, |painter| {
                         painter.subtree(fragment.node, fragment.x, fragment.y);
                     });
+                    self.repeated = outer;
                 } else {
                     self.subtree(fragment.node, fragment.x, fragment.y);
                 }
@@ -528,6 +547,9 @@ impl Painter<'_, '_> {
         }
         if node.style.overflow != Overflow::Visible {
             self.push_overflow_clip(id, bounds, first, last);
+        }
+        if first && !self.tree.list_marks.is_empty() {
+            self.box_marks(id, bounds);
         }
     }
 

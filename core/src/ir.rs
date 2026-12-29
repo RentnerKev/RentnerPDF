@@ -34,8 +34,8 @@ pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
     FlexWrap, FontStretch, FontStyle, FontSynthesis, Hyphens, JustifyContent, LineHeight,
-    ObjectFit, ObjectPosition, OverflowWrap, Style, StyleLength, TextAlign, TextDecoration,
-    TextTransform, TextWrapStyle, VerticalAlign, WhiteSpace, WordBreak,
+    ListStylePosition, ObjectFit, ObjectPosition, OverflowWrap, Style, StyleLength, TextAlign,
+    TextDecoration, TextTransform, TextWrapStyle, VerticalAlign, WhiteSpace, WordBreak,
 };
 pub use table::{
     CellNode, ChannelRange, HeaderScope, NumberFormat, RowChild, RowNode, RunningTotals,
@@ -569,6 +569,8 @@ pub struct ViewNode {
     pub dataset: Option<Dataset>,
     /// Makes the box a field of a form. Only a button has children.
     pub field: Option<Box<Field>>,
+    /// The number of the first item of a `role="list"`, by default 1.
+    pub start: Option<i32>,
 }
 
 wire_struct!(ViewNode {
@@ -585,6 +587,7 @@ wire_struct!(ViewNode {
     markers: "markers" => default,
     dataset: "dataset" => optional,
     field: "field" => optional,
+    start: "start" => optional,
 });
 
 /// A paragraph of text; `\n` starts a new line.
@@ -598,9 +601,10 @@ pub struct TextNode {
     /// Typed style properties; they win over `className` like inline styles.
     pub style: Option<Box<Style>>,
     /// Structure role for tagged PDF: `p` (the default), `h1`–`h6`,
-    /// `caption`, `blockquote`, `code`, `label` (a list item's bullet or
-    /// number), `presentation` (the text belongs to the enclosing element)
-    /// or `artifact` (decoration, left out of the structure).
+    /// `caption`, `blockquote`, `code`, `listitem` (an item of a `list`),
+    /// `label` (a list item's bullet or number), `presentation` (the text
+    /// belongs to the enclosing element) or `artifact` (decoration, left out
+    /// of the structure).
     pub role: Option<String>,
     /// Language of this text as a BCP 47 tag.
     pub lang: Option<String>,

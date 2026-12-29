@@ -86,6 +86,8 @@ pub(crate) enum Emit {
     Orphans,
     LineClamp,
     Columns,
+    /// The markers of list items.
+    List,
 }
 
 /// A functional utility root, for example `p` in `p-4`.
@@ -280,4 +282,5 @@ pub(crate) const FUNCTIONAL: &[Functional] = &[
     functional("orphans", Emit::Orphans),
     functional("line-clamp", Emit::LineClamp),
     functional("columns", Emit::Columns),
+    functional("list", Emit::List),
 ];

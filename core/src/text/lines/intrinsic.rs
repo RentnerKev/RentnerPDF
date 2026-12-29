@@ -2,7 +2,10 @@
 
 use std::cell::RefCell;
 
-use super::{extend_line_box, lay_out, line_metrics, overflow_shape, visible_runs};
+use super::{
+    Struts, can_end_after_marker, extend_line_box, lay_out, line_metrics, overflow_shape,
+    visible_runs,
+};
 use crate::ir::OverflowWrap;
 use crate::text::bidi::reorder_visual;
 use crate::text::breaking::{LineBreak, Measure, TOLERANCE, greedy_lines};
@@ -168,22 +171,29 @@ fn uncut_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32)
     let emergency_wrap = style.overflow_wrap == OverflowWrap::Anywhere;
     // A percentage counts as zero here (CSS Text 3, §8.1).
     let indent = style.text_indent.resolve(f32::INFINITY);
+    // The narrowest box has a line for the marker and one for the first word.
+    let (first_indent, marker) = if can_end_after_marker(text, style) {
+        (0.0, indent)
+    } else {
+        (indent, 0.0)
+    };
     let minimum = |measure: &Measure<'_>| {
         greedy_lines(measure, 0.0)
             .map(|line| measure.broken_line_width(&line))
-            .fold(0.0, f32::max)
+            .fold(marker, f32::max)
     };
     let alternate_min = if emergency_wrap {
         overflow_shape(text, 0.0)
             .as_deref()
             .map_or(f32::INFINITY, |shape| {
-                minimum(&Measure::with_discretionary(shape, None, true).indented(indent))
+                minimum(&Measure::with_discretionary(shape, None, true).indented(first_indent))
             })
     } else {
         f32::INFINITY
     };
     if !rtl
         && style.text_indent.is_zero()
+        && text.marker_below.is_none()
         && text.discretionary.is_none()
         && shaped.hyphens.is_empty()
         && let Some((min, width, height, hint)) =
@@ -202,11 +212,15 @@ fn uncut_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32)
     // and trailing spaces, without keeping every unbreakable segment.
     let original = Measure::new(shaped).indented(indent);
     let min = if emergency_wrap {
-        minimum(&Measure::with_discretionary(shaped, None, true).indented(indent))
+        minimum(&Measure::with_discretionary(shaped, None, true).indented(first_indent))
     } else if let Some(discretionary) = text.discretionary.as_deref() {
-        minimum(&Measure::with_discretionary(shaped, Some(discretionary), false).indented(indent))
-    } else {
+        minimum(
+            &Measure::with_discretionary(shaped, Some(discretionary), false).indented(first_indent),
+        )
+    } else if first_indent == indent {
         minimum(&original)
+    } else {
+        minimum(&Measure::new(shaped).indented(first_indent))
     };
 
     let (mut width, mut height) = (0.0_f32, 0.0);
@@ -215,9 +229,13 @@ fn uncut_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32)
     } else {
         Vec::new()
     };
-    for line in greedy_lines(&original, f32::INFINITY).map(LineBreak::clusters) {
+    let struts = Struts::new(text, strut);
+    for (index, line) in greedy_lines(&original, f32::INFINITY)
+        .map(LineBreak::clusters)
+        .enumerate()
+    {
         let visible_end = original.visible_end(line.start, line.end);
-        let mut line_box = strut;
+        let mut line_box = struts.of_line(index);
         let mut line_width = 0.0;
         let ranges = visible_runs(shaped, line.start..visible_end);
         // Keep visual-order rounding in mixed-direction lines without

@@ -92,12 +92,15 @@ impl Painter<'_, '_> {
         range: Range<usize>,
     ) {
         let node = self.tree.node(id);
-        if !(node.visible || leaf.inline.as_ref().is_some_and(|inline| inline.is_shown())) {
-            return;
-        }
         let layout = &node.layout;
         let content_x = x + layout.border.left + layout.padding.left;
         let lines = &leaf.lines.lines;
+        if range.start == 0 && !self.tree.list_marks.is_empty() {
+            self.text_marks(id, x, lines.first(), (content_x, top));
+        }
+        if !(node.visible || leaf.inline.as_ref().is_some_and(|inline| inline.is_shown())) {
+            return;
+        }
         let Some(first_top) = lines.get(range.start).map(|line| line.top) else {
             return;
         };

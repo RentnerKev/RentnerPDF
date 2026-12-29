@@ -511,7 +511,11 @@ dataset?: Readonly<Record<string, string>>,
 /**
  * Makes the box a field of a form. Only a button has children.
  */
-field?: Field, };
+field?: Field, 
+/**
+ * The number of the first item of a `role="list"`, by default 1.
+ */
+start?: number, };
 
 export type TextNode = { 
 /**
@@ -529,9 +533,10 @@ className?: string,
 style?: Style, 
 /**
  * Structure role for tagged PDF: `p` (the default), `h1`–`h6`,
- * `caption`, `blockquote`, `code`, `label` (a list item's bullet or
- * number), `presentation` (the text belongs to the enclosing element)
- * or `artifact` (decoration, left out of the structure).
+ * `caption`, `blockquote`, `code`, `listitem` (an item of a `list`),
+ * `label` (a list item's bullet or number), `presentation` (the text
+ * belongs to the enclosing element) or `artifact` (decoration, left out
+ * of the structure).
  */
 role?: string, 
 /**
@@ -1067,7 +1072,18 @@ hyphens?: Hyphens,
  * How lines are chosen: `pretty` breaks the whole paragraph at once
  * (Knuth–Plass), `balance` evens out the line lengths.
  */
-textWrapStyle?: TextWrapStyle, breakBefore?: BreakBetween, breakAfter?: BreakBetween, breakInside?: BreakInside, widows?: number, orphans?: number, 
+textWrapStyle?: TextWrapStyle, 
+/**
+ * The marker of the items of a `role="list"`: `"disc"`, `"circle"`,
+ * `"square"`, `"decimal"`, `"decimal-leading-zero"`, `"lower-alpha"`,
+ * `"upper-alpha"`, `"lower-roman"`, `"upper-roman"`, a quoted string such
+ * as `"'→ '"`, or `"none"`.
+ */
+listStyleType?: string, 
+/**
+ * Whether the marker is in front of the item or starts its first line.
+ */
+listStylePosition?: ListStylePosition, breakBefore?: BreakBetween, breakAfter?: BreakBetween, breakInside?: BreakInside, widows?: number, orphans?: number, 
 /**
  * How an image fills its content box.
  */
@@ -1121,6 +1137,8 @@ export type WordBreak = "normal" | "break-all" | "keep-all";
 export type OverflowWrap = "normal" | "break-word" | "anywhere";
 
 export type TextWrapStyle = "auto" | "balance" | "pretty";
+
+export type ListStylePosition = "outside" | "inside";
 
 export type BreakBetween = "auto" | "avoid" | "avoid-page" | "page" | "left" | "right" | "column" | "all";
 

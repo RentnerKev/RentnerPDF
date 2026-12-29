@@ -6,6 +6,7 @@ mod columns;
 mod decoration;
 mod grid;
 mod length;
+mod list;
 mod number;
 mod text;
 
@@ -30,6 +31,7 @@ use grid::{grid_line, grid_template, span};
 pub(crate) use length::parse_length;
 use length::{SizeKind, aspect_fraction, aspect_ratio, fraction, size, spacing};
 pub(super) use length::{arbitrary_length, is_bare_number, spacing_fraction_full};
+use list::list_style_type;
 pub(super) use number::whole_number;
 use number::{line_count, number, number_or_one, percentage_fraction, signed_integer};
 use text::{font, font_stretch, leading, text, tracking};
@@ -286,6 +288,7 @@ pub(crate) fn resolve(request: &Request<'_, '_>) -> Resolved {
             ]),
         },
         Emit::Columns => Ok(vec![Decl::Columns(columns(request)?)]),
+        Emit::List => Ok(vec![Decl::ListStyleType(list_style_type(request)?)]),
     }
 }
 

@@ -7,7 +7,7 @@ use std::num::NonZeroU32;
 use std::sync::{Arc, LazyLock};
 
 use super::inherited::{ColumnRole, Inherited, InheritedLineHeight};
-use super::{Rgba, StyledInline, TableStyle, TextStyle};
+use super::{ListMarker, Rgba, StyledInline, TableStyle, TextStyle};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{OverflowWrap, WordBreak};
 use crate::style::computed::ComputedStyle;
@@ -26,6 +26,9 @@ pub(crate) struct InlineStyleId(NonZeroU32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct TableStyleId(NonZeroU32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ListMarkerId(NonZeroU32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ColorId(u32);
@@ -55,6 +58,8 @@ pub(crate) struct NodeStyle {
     pub(crate) text: Option<TextStyleId>,
     pub(crate) inline: Option<InlineStyleId>,
     pub(crate) table: Option<TableStyleId>,
+    /// The marker of a list item.
+    pub(crate) marker: Option<ListMarkerId>,
 }
 
 pub(crate) struct StylePools {
@@ -62,6 +67,7 @@ pub(crate) struct StylePools {
     text: Vec<TextStyle>,
     inline: Vec<Box<[StyledInline]>>,
     tables: Vec<TableStyle>,
+    markers: Vec<ListMarker>,
     colors: Vec<Rgba>,
 }
 
@@ -80,6 +86,10 @@ impl StylePools {
 
     pub(crate) fn table(&self, id: TableStyleId) -> &TableStyle {
         &self.tables[id.0.get() as usize - 1]
+    }
+
+    pub(crate) fn marker(&self, id: ListMarkerId) -> &ListMarker {
+        &self.markers[id.0.get() as usize - 1]
     }
 
     pub(crate) fn color(&self, id: ColorId) -> Rgba {
@@ -273,6 +283,7 @@ impl StyleBuilder {
                 text: Vec::new(),
                 inline: Vec::new(),
                 tables: Vec::new(),
+                markers: Vec::new(),
                 colors: Vec::new(),
             },
             texts: HashMap::new(),
@@ -293,6 +304,12 @@ impl StyleBuilder {
     pub(super) fn add_table(&mut self, table: TableStyle) -> Result<TableStyleId, Error> {
         let id = TableStyleId(next_nonzero_index(self.pools.tables.len())?);
         self.pools.tables.push(table);
+        Ok(id)
+    }
+
+    pub(super) fn add_marker(&mut self, marker: ListMarker) -> Result<ListMarkerId, Error> {
+        let id = ListMarkerId(next_nonzero_index(self.pools.markers.len())?);
+        self.pools.markers.push(marker);
         Ok(id)
     }
 
@@ -323,6 +340,7 @@ impl StyleBuilder {
             text: text.then(|| self.text(inherited)).transpose()?,
             inline: None,
             table: None,
+            marker: None,
         })
     }
 

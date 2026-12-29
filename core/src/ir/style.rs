@@ -169,6 +169,13 @@ pub struct Style {
     /// How lines are chosen: `pretty` breaks the whole paragraph at once
     /// (Knuth–Plass), `balance` evens out the line lengths.
     pub text_wrap_style: Option<TextWrapStyle>,
+    /// The marker of the items of a `role="list"`: `"disc"`, `"circle"`,
+    /// `"square"`, `"decimal"`, `"decimal-leading-zero"`, `"lower-alpha"`,
+    /// `"upper-alpha"`, `"lower-roman"`, `"upper-roman"`, a quoted string such
+    /// as `"'→ '"`, or `"none"`.
+    pub list_style_type: Option<String>,
+    /// Whether the marker is in front of the item or starts its first line.
+    pub list_style_position: Option<ListStylePosition>,
     pub break_before: Option<BreakBetween>,
     pub break_after: Option<BreakBetween>,
     pub break_inside: Option<BreakInside>,
@@ -238,6 +245,8 @@ wire_struct!(Style {
     overflow_wrap: "overflowWrap" => optional,
     hyphens: "hyphens" => optional,
     text_wrap_style: "textWrapStyle" => optional,
+    list_style_type: "listStyleType" => optional,
+    list_style_position: "listStylePosition" => optional,
     break_before: "breakBefore" => optional,
     break_after: "breakAfter" => optional,
     break_inside: "breakInside" => optional,
@@ -290,6 +299,7 @@ impl Style {
             self.color.as_deref(),
             self.font_family.as_deref(),
             self.font_variation_settings.as_deref(),
+            self.list_style_type.as_deref(),
             match &self.line_height {
                 Some(LineHeight::Css(css)) => Some(css.as_str()),
                 _ => None,
@@ -680,6 +690,18 @@ wire_keyword!(TextWrapStyle {
     "auto" => Auto,
     "balance" => Balance,
     "pretty" => Pretty,
+});
+
+/// `list-style-position`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ListStylePosition {
+    Outside,
+    Inside,
+}
+
+wire_keyword!(ListStylePosition {
+    "outside" => Outside,
+    "inside" => Inside,
 });
 
 /// `break-before` / `break-after` (CSS Fragmentation 3).

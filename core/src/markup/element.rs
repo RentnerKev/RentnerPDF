@@ -369,6 +369,7 @@ pub(super) fn view<'a>(attributes: Attributes<'a, '_>) -> Result<(ViewNode, Debu
             "markers" => values::json(value).map(|markers| view.markers = markers),
             "dataset" => set(&mut view.dataset, values::json(value)),
             "field" => set(&mut view.field, values::json(value)),
+            "start" => set(&mut view.start, values::json(value)),
             _ => return None,
         })
     })?;

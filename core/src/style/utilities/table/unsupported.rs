@@ -54,8 +54,12 @@ pub(crate) const UNSUPPORTED: &[Unsupported] = &[
         "use object-contain, object-cover, object-fill, object-none, object-scale-down or a keyword position such as object-top-left",
     ),
     unsupported(
-        "list-",
-        "list markers are not drawn; write the marker as a Text with role=\"label\" in a View with role=\"listitem\"",
+        "list-image-",
+        "images as list markers are not supported; use list-[...] with a string, or an Image in an item with flex",
+    ),
+    unsupported(
+        "list-item",
+        "a View or Text with role=\"listitem\" inside a View with role=\"list\" is a list item",
     ),
     unsupported(
         "align-",

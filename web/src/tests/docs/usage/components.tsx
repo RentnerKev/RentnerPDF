@@ -104,6 +104,22 @@ const terms = (
 )
 // #endregion columns
 
+// #region lists
+const instructions = (
+    <View role="list" className="list-decimal space-y-1 pl-6">
+        <Text role="listitem">Remove the cover.</Text>
+        <View role="listitem">
+            <Text>Clean these parts:</Text>
+            <View role="list" className="list-disc pl-5 marker:text-sky-700">
+                <Text role="listitem">the filter</Text>
+                <Text role="listitem">the valve</Text>
+            </View>
+        </View>
+        <Text role="listitem">Close the cover.</Text>
+    </View>
+)
+// #endregion lists
+
 // #region document
 const pdf = await render(
     <Document
@@ -120,6 +136,7 @@ const pdf = await render(
             {layout}
             {flow}
             {terms}
+            {instructions}
             {paymentNote}
         </Page>
     </Document>,

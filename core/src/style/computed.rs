@@ -14,6 +14,7 @@ use super::decl::{
     VerticalAlign,
 };
 use super::gradient::GradientStyle;
+use super::list::ListStyle;
 use super::shadow::ShadowStyle;
 use super::transform::TransformStyle;
 use super::units::Length;
@@ -174,6 +175,8 @@ pub(crate) struct ComputedStyle {
     /// `line-clamp`; `Some(None)` is `none`.
     pub(crate) line_clamp: Option<Option<u16>>,
     pub(crate) columns: Option<Columns>,
+    /// Boxed, since few boxes have one.
+    pub(crate) list: Option<Box<ListStyle>>,
     pub(crate) break_before: Option<BreakBetween>,
     pub(crate) break_after: Option<BreakBetween>,
     pub(crate) break_inside: Option<BreakInside>,
@@ -317,6 +320,12 @@ impl ComputedStyle {
             Decl::TextOverflow(value) => self.text_overflow = Some(*value),
             Decl::LineClamp(value) => self.line_clamp = Some(*value),
             Decl::Columns(value) => self.columns = Some(*value),
+            Decl::ListStyleType(value) => {
+                self.list.get_or_insert_default().kind = Some(value.clone());
+            }
+            Decl::ListStylePosition(value) => {
+                self.list.get_or_insert_default().position = Some(*value);
+            }
             Decl::BreakBefore(value) => self.break_before = Some(*value),
             Decl::BreakAfter(value) => self.break_after = Some(*value),
             Decl::BreakInside(value) => self.break_inside = Some(*value),
@@ -438,7 +447,8 @@ impl Cascade {
             || style.text_wrap_style.is_some()
             || style.widows.is_some()
             || style.orphans.is_some()
-            || style.numeric.is_some();
+            || style.numeric.is_some()
+            || style.list.is_some();
         style
     }
 }

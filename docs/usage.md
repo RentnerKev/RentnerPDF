@@ -18,7 +18,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Quick start](#quick-start)
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
 - [Engine](#engine): options, backends, cancellation, progress, batches, streams, HTTP responses, fonts at run time, closing
-- [Components](#components): document, pages, boxes, text, page flow, columns
+- [Components](#components): document, pages, boxes, text, page flow, columns, lists
 - [Styling](#styling): `className`, `style`, space and lines between children, underlines, alignment, invisible boxes, opacity, gradients, shadows, transforms, themes, editor support
 - [Tables](#tables): element tables, data tables and one line between cells
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
@@ -690,6 +690,7 @@ const pdf = await render(
             {layout}
             {flow}
             {terms}
+            {instructions}
             {paymentNote}
         </Page>
     </Document>,
@@ -848,6 +849,44 @@ const terms = (
 - Columns inside of columns are not supported: they give an `UNSUPPORTED_CLASS` warning, an error in [strict mode](#strict-mode), and the content stays in the column around it. As in CSS, `columns-*` has no effect on flex and grid containers, and none on `Table` and `Row`.
 - Two differences from browsers: balanced columns keep `widows-*` and `orphans-*`, even if that makes them taller. If the content does not fit into a box with a fixed height, the columns reach over its bottom edge instead of going on beside it.
 - Lines between columns (`column-rule`) and boxes across all columns (`column-span`) are not supported.
+
+### Lists
+
+A `View` with `role="list"` numbers the items in it, each a `Text` or `View` with `role="listitem"`. The classes of Tailwind CSS v4 set the markers: `list-disc`, `list-decimal`, `list-none`, or another CSS type in brackets.
+
+<!-- snippet: web/src/tests/docs/usage/components.tsx#lists -->
+
+```tsx
+const instructions = (
+    <View role="list" className="list-decimal space-y-1 pl-6">
+        <Text role="listitem">Remove the cover.</Text>
+        <View role="listitem">
+            <Text>Clean these parts:</Text>
+            <View role="list" className="list-disc pl-5 marker:text-sky-700">
+                <Text role="listitem">the filter</Text>
+                <Text role="listitem">the valve</Text>
+            </View>
+        </View>
+        <Text role="listitem">Close the cover.</Text>
+    </View>
+)
+```
+
+| Class                                         | Marker                                                                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list-disc`, `list-[circle]`, `list-[square]` | A symbol that is drawn, so every font works                                                                                                             |
+| `list-decimal`, `list-[…]`                    | The number of the item, with `decimal-leading-zero`, `lower-alpha`, `upper-alpha`, `lower-roman` or `upper-roman` too, as in `list-[lower-alpha]`       |
+| `list-['–_']`                                 | The text between the quotes, with `_` for a space                                                                                                       |
+| `list-outside`, `list-inside`                 | In front of the item (the default), or at the start of its first line                                                                                   |
+| `marker:*`                                    | Color, font, size, weight and line height of the markers, for example `marker:text-sky-700 marker:font-bold`; without it they look like the item's text |
+
+- Markers in front of the items need room: give the list a padding such as `pl-6`. As in browsers, an item with `overflow-hidden` or `truncate` cuts its own marker off. Put such a text into a `<View role="listitem">` instead.
+- `start` is the number of the first item, for example to go on after another list. An item without a marker (`list-none`) still counts.
+- A list in an item has markers only if it has a class for them, as with Tailwind's preflight. If the item starts with that list, both markers are on the same line.
+- An item can hold several boxes: the marker is on the first line of text, and an item without text has a line for it. An item that goes on on the next page shows its marker once.
+- As in CSS, an item with `flex` or `grid` has no marker and is not counted. Put the flex box into the item instead, or write a marker of your own with `<Text role="label">`.
+- [Tagged PDFs](#accessibility) get a list with labels and the way it is numbered, without anything else to set.
+- One difference from browsers: with `list-inside`, the marker of an item with boxes starts the first line of its text. Browsers give it a line of its own, which items without text have here too.
 
 ## Styling
 
@@ -2349,11 +2388,9 @@ const report = (
             <Text>Revenue grew in every region.</Text>
             <Svg src={chart} alt="Bar chart: revenue rose each quarter" />
             <Image src={logo} alt="" className="w-16" />
-            <View role="list">
-                <View role="listitem" className="flex gap-2">
-                    <Text role="label">1.</Text>
-                    <Text>The north opened two sites.</Text>
-                </View>
+            <View role="list" className="list-decimal pl-6">
+                <Text role="listitem">The north opened two sites.</Text>
+                <Text role="listitem">The south has a new partner.</Text>
             </View>
             <Table>
                 <Row header>
@@ -2377,7 +2414,8 @@ const report = (
 ```
 
 - **Reading order** is the order of your elements, not where they end up on the page (`order-*`, absolute positioning). A paragraph or table that continues on the next page stays one element.
-- **Roles:** an outer `Text` is a paragraph unless its `role` says `h1`–`h6`, `caption`, `blockquote`, `code` or `label`; a `View` has no element of its own unless its `role` is `section`, `article`, `part`, `div`, `blockquote`, `figure` (with `alt`), `list`, `listitem` or a text role. Unknown roles are `UNKNOWN_ROLE` warnings.
+- **Roles:** an outer `Text` is a paragraph unless its `role` says `h1`–`h6`, `caption`, `blockquote`, `code`, `listitem` or `label`; a `View` has no element of its own unless its `role` is `section`, `article`, `part`, `div`, `blockquote`, `figure` (with `alt`), `list`, `listitem` or a text role. Unknown roles are `UNKNOWN_ROLE` warnings.
+- **Lists:** the markers of a [list](#lists) are the labels of its items, and the kind of marker says how the list is numbered. With markers of your own (`<Text role="label">`), the labels say it.
 - **Images and SVGs** are figures and need `alt`. `alt=""` or `role="artifact"` marks decoration. A missing `alt` is a `MISSING_ALT_TEXT` warning, an `INVALID_DOCUMENT` error in strict mode and a `STANDARD_VIOLATION` in PDF/UA-1. A `View role="figure" alt="…"` describes a chart built from several elements.
 - **Tables:** header rows hold column headers; `<Cell role="th">` in a body row is a row header. `scope="col" | "row" | "both"` overrides that. `role="presentation"` on a `Table` that only arranges content leaves the table structure out.
 - **Artifacts:** headers, footers and their page numbers, page backgrounds, borders and backgrounds of boxes, text decoration lines, header rows repeated on later pages and running totals are left out of the structure, as is anything with `role="artifact"`.
@@ -3432,7 +3470,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Graphics      | 3D transforms; text shadows and filters; `transform-box` in SVG; background images, repeating gradients and gradient text; barcodes other than QR codes, such as EAN and Code 128 (pass them to `Svg`)                                                                                                |
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
-| Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`; list numbering detection                                                                                                                                                                          |
+| Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`                                                                                                                                                                                                    |
 | PDF features  | Encryption, additional annotation types, and merging other PDFs beyond letterhead pages                                                                                                                                                                                                               |
 | Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                          |
 | Runtimes      | Edge runtimes other than Cloudflare Workers with Wrangler (Next.js' edge runtime, Nitro's `cloudflare-*` presets); bundler plugins other than the one for Vite that serve the engine files in browser builds ([manual setup](#copy-the-engine-files)); React documents in the worker engine           |

@@ -23,6 +23,7 @@ pub(crate) fn single_line_layout(
     }
     if style.text_wrap_style == TextWrapStyle::Pretty
         || !style.text_indent.is_zero()
+        || text.marker_below.is_some()
         || !max_content.is_finite()
         || max_content > max_width + TOLERANCE
     {
