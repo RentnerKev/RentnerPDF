@@ -65,6 +65,15 @@ function fieldPath(kind: InputKind, path: string, name: string): string {
     return isPlain ? `${path}.${field}` : path + field
 }
 
+/** Whether a field has a value. A getter that throws is no reason to stop. */
+function hasValue(value: object, name: string): boolean {
+    try {
+        return Reflect.get(value, name) !== undefined
+    } catch {
+        return true
+    }
+}
+
 /** Reports the fields of the object at `path` that its kind does not have. */
 export function reportUnknownFields(
     value: object,
@@ -76,11 +85,9 @@ export function reportUnknownFields(
     for (const name in value) {
         if (known.includes(name) || calculatedFields[kind]?.includes(name))
             continue
-        if (Reflect.get(value, name) === undefined) continue
+        if (!hasValue(value, name)) continue
         // A field that is there as well was not meant.
-        const missing = known.filter(
-            (field) => Reflect.get(value, field) === undefined,
-        )
+        const missing = known.filter((field) => !hasValue(value, field))
         const meant = closestName(name, missing)
         report(
             fieldPath(kind, path, name),

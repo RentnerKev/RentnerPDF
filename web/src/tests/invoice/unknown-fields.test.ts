@@ -123,6 +123,19 @@ describe('an unknown field', () => {
         expect(pathsOf({ lines: [row] })).toEqual(['lines[0].discount'])
     })
 
+    test('is reported when its getter throws', () => {
+        const row = Object.defineProperty({ ...line }, 'customer', {
+            enumerable: true,
+            get() {
+                throw new Error('Not loaded')
+            },
+        })
+        expect(pathsOf({ lines: [row], note: 'x' })).toEqual([
+            'note',
+            'lines[0].customer',
+        ])
+    })
+
     test('has a path for any name', () => {
         const names = {
             größe: 'größe',
