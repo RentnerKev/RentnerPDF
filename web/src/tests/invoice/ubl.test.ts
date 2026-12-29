@@ -86,6 +86,7 @@ const invoiceSequence = [
     'cbc:BuyerReference',
     'cac:InvoicePeriod',
     'cac:OrderReference',
+    'cac:BillingReference',
     'cac:DespatchDocumentReference',
     'cac:ContractDocumentReference',
     'cac:AdditionalDocumentReference',

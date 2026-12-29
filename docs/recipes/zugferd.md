@@ -206,12 +206,73 @@ Many buyers, public authorities among them, only accept an invoice that names th
 - UBL requires the number of the purchase order as soon as an invoice has a `salesOrderReference`. Without one, the XML contains `NA` in its place, as [Peppol](https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-OrderReference/) asks for. CII has no such rule.
 - `readXmlInvoice()` uses the same names for what it reads, except in the `item` of a line: `sellerId` and `buyerId` there are `sellerItemId` and `buyerItemId` here.
 
+## Credit notes and corrected invoices
+
+An invoice that the buyer already has is not changed. A second document corrects it. `type` says what this document is, and `precedingInvoices` names the invoice that it corrects:
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-correction.ts#correction -->
+
+```ts
+import { createInvoice, type Invoice, type InvoiceInput } from '@rentnerkev/pdf'
+
+/** Cancels an invoice: the buyer gets all of its lines back. */
+export function creditNoteOf(
+    invoice: Invoice,
+    number: string,
+    issueDate: string,
+) {
+    return createInvoice({
+        ...invoice,
+        type: 'credit-note',
+        number,
+        issueDate,
+        precedingInvoices: [
+            { number: invoice.number, issueDate: invoice.issueDate },
+        ],
+        // The payment goes the other way.
+        prepaidAmount: undefined,
+        payment: undefined,
+        dueDate: undefined,
+        paymentTerms: 'Wir überweisen den Betrag auf Ihr Konto.',
+    })
+}
+
+/** The whole invoice again, with other values such as its lines. */
+export function correctionOf(
+    invoice: Invoice,
+    changes: Partial<InvoiceInput> & Pick<InvoiceInput, 'number' | 'issueDate'>,
+) {
+    return createInvoice({
+        ...invoice,
+        ...changes,
+        type: 'corrected-invoice',
+        precedingInvoices: [
+            { number: invoice.number, issueDate: invoice.issueDate },
+        ],
+    })
+}
+```
+
+| `type`                | Code | What it contains                                                                           | Title of `<InvoiceTitle>` in German |
+| --------------------- | ---- | ------------------------------------------------------------------------------------------ | ----------------------------------- |
+| `'credit-note'`       | 381  | What the buyer gets back: all lines to cancel an invoice, or only some of them             | Gutschrift                          |
+| `'corrected-invoice'` | 384  | The whole invoice again with its right values. It takes the place of the one that was sent | Rechnungskorrektur                  |
+
+- Both use positive quantities and amounts. A corrected invoice does not contain the difference to the first one.
+- A corrected invoice needs `precedingInvoices` in every format. Without it, `createInvoice()` fails with `BR-DE-26`, because nobody would know what is corrected. In XML that `validateXmlInvoice()` checks, the same rule is a warning, as in XRechnung itself. On a credit note and an invoice it is optional. An invoice can use it for the invoice of a down payment, for example.
+- The `issueDate` of a preceding invoice is optional, but it helps the buyer to find it.
+- XRechnung needs payment instructions on a credit note as well. Keep `payment` there.
+- `<InvoiceReferences>` shows "Vorausgegangene Rechnung: RE-2026-0042 vom 01.12.2026".
+- CII, and with it a PDF with an invoice, has room for one preceding invoice. The format `xrechnung-ubl` can name several.
+- This describes the documents, not when tax law asks for which one. Have a tax adviser check how you correct invoices, in Germany for example by § 31 (5) UStDV and because "Gutschrift" also means an invoice that the buyer writes (§ 14 (2) UStG).
+
 ## What the components show
 
 The components write their labels in German for a German `lang` of the document and in English for any other. Numbers, dates and the names of countries follow the language itself.
 
 - `<InvoiceLines>` names the unit of a quantity in the singular or plural: "1 Einheit" and "3 Stunden" above, "1 unit" and "3 hours" in English. It knows the common units, the same as the [viewer](../usage.md#invoice-data); any other code stays as it is, such as "3 XBX". The XML keeps the code.
 - `<InvoiceLines>` lists the charges and allowances of a line below its name, and an allowance has a minus sign.
+- `<InvoiceTitle>` shows the type and the number of the invoice as a heading, such as "Rechnung RE-2026-0042". Use a `<Text role="h1">` instead for another title.
 - `<InvoiceTotals>` names what a charge is for. Several charges share one row with their sum. The prepaid amount has a row of its own.
 - `<InvoiceTotals>` leaves out a total that only repeats the row before it: the total excluding VAT without charges and allowances, the total VAT with one VAT rate, and the total including VAT while it is the amount due. The invoice above has three rows: "Positionssumme", "USt. 19 %" and "Zahlbetrag". `<InvoiceTotals allRows />` shows every total.
 - `<InvoiceParty>` ends the address with the name of the country, such as "Österreich", only if the seller, the buyer and the delivery are not all in one country. `heading={false}` leaves out its first line, "Verkäufer", "Käufer" or "Lieferung an", for example in an address field.
@@ -230,7 +291,7 @@ The PDF viewer shows the data of such an invoice beside its pages, compares the 
 
 ## Amounts and validation
 
-- Quantities, unit prices, VAT rates, percentages and amounts are non-negative numbers or decimal strings. A number counts with its shortest decimal form, so `85.1` is exactly 85.1, and the amounts are calculated from these decimals without rounding errors. A number with more than 15 significant digits fails, because it is usually the result of a calculation with rounding errors, such as `0.1 + 0.2`: round it, or pass a decimal string. Use positive quantities and represent credits with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values, and the charges and allowances of the invoice count before VAT.
+- Quantities, unit prices, VAT rates, percentages and amounts are non-negative numbers or decimal strings. A number counts with its shortest decimal form, so `85.1` is exactly 85.1, and the amounts are calculated from these decimals without rounding errors. A number with more than 15 significant digits fails, because it is usually the result of a calculation with rounding errors, such as `0.1 + 0.2`: round it, or pass a decimal string. Use positive quantities and write [credits](#credit-notes-and-corrected-invoices) with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values, and the charges and allowances of the invoice count before VAT.
 - Use `S` for standard-rated VAT, `Z` for zero-rated VAT, `E` for exempt VAT and `AE` for reverse charge. Provide an exemption reason or reason code for `E`. Reverse-charge invoices need the seller's tax identifier and a buyer VAT or legal registration identifier.
 - `validateInvoice(invoice, { profile })` returns the violations of a basic set of rules on an `Invoice` object, each with the path of the input, such as `seller.vatId`, and a message. It runs synchronously in every runtime and loads nothing, so a form can show the issues while someone types. It keeps this set on purpose: the full rules check XML, name business terms and positions in the XML instead of input paths, and differ between CII and UBL.
 - `invoiceToXml()` and `eInvoice` on `Document` check the basic set first and then the XML they write with the full rules of `validateXmlInvoice()`: the schema structure, the syntax binding, EN 16931 with its code lists and, for XRechnung, the rules of XRechnung 3.0.2. Every sample invoice of the `Standards` workflow passes them. A broken rule throws or rejects with `INVOICE_INVALID`. `details.rule` names the first broken rule and `details.validation` the check that found it: `'basic'` with [every broken rule and its input](#mistakes-in-an-invoice), or `'full'` with every finding of the XML in `details.findings`, a JSON array of `XmlInvoiceFinding` objects (rule, severity, business terms, message, line, column and path). Warnings do not fail an output.
@@ -250,7 +311,7 @@ Unknown field, which createInvoice() would leave out (at cashDiscount)
 
 - `path` and `details.rule` are those of the first mistake. `details.issues` lists all of them as the JSON of an `InvoiceIssue[]` with `rule`, `path` and `message`, for example to mark the fields of a form: `JSON.parse(error.details.issues)`. The rule is `INVOICE_INPUT` for a value that `createInvoice()` cannot use.
 - An unknown field is a mistake in every object of the input, because the invoice would lack its value. TypeScript does not see it in data of a database or in a spread object. Take out what belongs to your application first, for example with `const { createdAt, ...buyer } = customer`. A field with the value `undefined` does not count.
-- A finished invoice can be the input of another one, such as `createInvoice({ ...invoice, number, type: 'credit-note' })`. The amounts in its `totals`, its `taxBreakdown`, the `netAmount` of its lines and the amounts of percentages are calculated again.
+- A finished invoice can be the input of another one, such as [its credit note](#credit-notes-and-corrected-invoices). The amounts in its `totals`, its `taxBreakdown`, the `netAmount` of its lines and the amounts of percentages are calculated again.
 - An IBAN needs the length of its country and matching check digits, which the rules of EN 16931 do not check. White space in it is allowed.
 - A `unitCode` has to be on the list of EN 16931.
 

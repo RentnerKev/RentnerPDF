@@ -1,9 +1,13 @@
+import { invoiceTypeCodes } from './codes.ts'
+import { inputRule } from './issues.ts'
 import { invoiceProfileCache } from './profile-cache.ts'
 import type {
     Invoice,
     InvoiceAddress,
+    InvoiceIssue,
     InvoiceLineAllowance,
     InvoicePeriod,
+    InvoicePrecedingInvoice,
     InvoiceProfile,
     InvoiceTax,
 } from './Types/invoice.types.ts'
@@ -39,6 +43,24 @@ function ciiReference(name: string, id: string | undefined): string {
     return id === undefined
         ? ''
         : xmlGroup(name, [xmlText('ram:IssuerAssignedID', id)])
+}
+
+function ciiPrecedingInvoice({
+    number,
+    issueDate,
+}: InvoicePrecedingInvoice): string {
+    return xmlGroup('ram:InvoiceReferencedDocument', [
+        xmlText('ram:IssuerAssignedID', number),
+        issueDate === undefined
+            ? ''
+            : xmlGroup('ram:FormattedIssueDateTime', [
+                  xmlText('qdt:DateTimeString', issueDate.replaceAll('-', ''), {
+                      'xmlns:qdt':
+                          'urn:un:unece:uncefact:data:standard:QualifiedDataType:100',
+                      format: '102',
+                  }),
+              ]),
+    ])
 }
 
 function ciiAddress(address: InvoiceAddress): string {
@@ -235,6 +257,7 @@ function ciiSettlement(invoice: Invoice): string {
             xmlText('ram:TotalPrepaidAmount', invoice.prepaidAmount),
             xmlText('ram:DuePayableAmount', totals.payableAmount),
         ]),
+        ...invoice.precedingInvoices.map(ciiPrecedingInvoice),
     ])
 }
 
@@ -309,10 +332,7 @@ function invoiceToCii(invoice: Invoice, profile: InvoiceProfile): string {
             ]),
             xmlGroup('rsm:ExchangedDocument', [
                 xmlText('ram:ID', invoice.number),
-                xmlText(
-                    'ram:TypeCode',
-                    invoice.type === 'credit-note' ? '381' : '380',
-                ),
+                xmlText('ram:TypeCode', invoiceTypeCodes[invoice.type]),
                 ciiDate('ram:IssueDateTime', invoice.issueDate),
                 ...invoice.notes.map((note) =>
                     xmlGroup('ram:IncludedNote', [
@@ -339,6 +359,19 @@ function invoiceToCii(invoice: Invoice, profile: InvoiceProfile): string {
     return xmlDeclaration + root
 }
 
+/** The CII schema of EN 16931 and XRechnung has one preceding invoice at most. */
+function ciiIssues({ precedingInvoices }: Invoice): readonly InvoiceIssue[] {
+    if (precedingInvoices.length < 2) return []
+    return [
+        {
+            rule: inputRule,
+            path: 'precedingInvoices',
+            message:
+                'CII, the syntax of a PDF with an invoice, has room for one preceding invoice. Write several with the format "xrechnung-ubl"',
+        },
+    ]
+}
+
 /** Validates and serializes a CII invoice for either supported profile. */
 export function validatedInvoiceToCii(
     invoice: Invoice,
@@ -346,7 +379,7 @@ export function validatedInvoiceToCii(
 ): string {
     const cache = invoiceProfileCache(invoice, profile)
     if (cache?.cii !== undefined) return cache.cii
-    assertValidInvoice(invoice, profile)
+    assertValidInvoice(invoice, profile, ciiIssues)
     const cii = invoiceToCii(invoice, profile)
     if (cache !== undefined) cache.cii = cii
     return cii

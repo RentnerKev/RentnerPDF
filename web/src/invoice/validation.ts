@@ -277,12 +277,21 @@ export function validateInvoice(
     )
 }
 
-/** Throws one error that names every basic rule the invoice breaks. */
+/**
+ * Throws one error that names every basic rule the invoice breaks, and the
+ * `syntaxIssues`: what the syntax of the output cannot express.
+ */
 export function assertValidInvoice(
     invoice: Invoice,
     profile: InvoiceProfile,
+    syntaxIssues: (invoice: Invoice) => readonly InvoiceIssue[] = () => [],
 ): void {
-    const issues = validationIssues(invoice, profile)
+    const found = validationIssues(invoice, profile)
+    // Without an invoice from createInvoice(), nothing else can be checked.
+    const issues =
+        found[0]?.rule === inputRule
+            ? found
+            : [...found, ...syntaxIssues(invoice)]
     const [first] = issues
     if (first === undefined) return
     throw invoiceErrors(

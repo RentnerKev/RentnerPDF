@@ -1,6 +1,6 @@
 import type { DocumentAttributes } from '../components/Types/props.types.ts'
 import { readAllowances } from './allowances.ts'
-import { inputCurrency } from './codes.ts'
+import { inputCurrency, invoiceTypeCodes } from './codes.ts'
 import { decimalAmount, readCents } from './decimal.ts'
 import { invoiceDocumentAttributes } from './document-attributes.ts'
 import { invoiceDocument } from './document-symbol.ts'
@@ -16,7 +16,7 @@ import {
 } from './input.ts'
 import { expected, inputRule, invoiceErrors } from './issues.ts'
 import { readLines } from './lines.ts'
-import { readOrder } from './order-input.ts'
+import { readOrder, readPrecedingInvoices } from './order-input.ts'
 import { registerInvoice } from './profile-cache.ts'
 import { defaultTax, taxBreakdown } from './tax.ts'
 import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'
@@ -127,8 +127,17 @@ function readInvoice(
     )
     const currency = inputCurrency(input.currency, 'currency', report)
     const { type = 'invoice' } = input
-    if (type !== 'invoice' && type !== 'credit-note')
-        report('type', expected('"invoice" or "credit-note"', type))
+    if (typeof type !== 'string' || !Object.hasOwn(invoiceTypeCodes, type)) {
+        report(
+            'type',
+            expected('"invoice", "credit-note" or "corrected-invoice"', type),
+        )
+    }
+    const precedingInvoices = readPrecedingInvoices(
+        input.precedingInvoices,
+        type,
+        report,
+    )
     const seller = invoiceParty(input.seller, 'seller', report)
     const buyer = invoiceParty(input.buyer, 'buyer', report)
     const payment = invoicePayment(input.payment, report)
@@ -154,6 +163,7 @@ function readInvoice(
         deliveryDate,
         currency,
         type,
+        precedingInvoices,
         seller,
         buyer,
         buyerReference,

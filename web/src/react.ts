@@ -34,6 +34,7 @@ export {
     InvoiceParty,
     InvoicePaymentTerms,
     InvoiceReferences,
+    InvoiceTitle,
     InvoiceTotals,
 } from './react/invoice-components.ts'
 export type {

@@ -36,12 +36,18 @@ import type {
     XmlInvoiceReport,
 } from '../../index.ts'
 import {
+    createInvoice,
     getInvoiceFile,
     invoiceToXml,
     render,
     validateXmlInvoice,
 } from '../../index.ts'
-import { lineTable, totalsTable } from '../../invoice/presentation.ts'
+import {
+    lineTable,
+    referenceLines,
+    titleText,
+    totalsTable,
+} from '../../invoice/presentation.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
 import type {
@@ -107,12 +113,30 @@ const modules = [
     'migration/pdfkit.tsx',
     'recipes/zugferd.tsx',
     'recipes/zugferd-down-payment.ts',
+    'recipes/zugferd-correction.ts',
     'recipes/zugferd-upload.ts',
     'recipes/zugferd-validate.ts',
     'recipes/zugferd-report.ts',
     'recipes/zugferd-xml-view.ts',
     'recipes/node-and-bun/frameworks.tsx',
 ] as const
+
+const recipeParty = {
+    name: 'Muster IT GmbH',
+    address: { city: 'Musterstadt', postalCode: '12345', countryCode: 'DE' },
+    vatId: 'DE123456789',
+}
+
+/** What the invoices of the ZUGFeRD recipe have in common. */
+const recipeOrder: Omit<InvoiceInput, 'lines'> = {
+    number: 'RE-2026-0043',
+    issueDate: '2026-12-01',
+    dueDate: '2026-12-15',
+    currency: 'EUR',
+    seller: recipeParty,
+    buyer: recipeParty,
+    tax: { category: 'S', rate: 19 },
+}
 
 type Module = Record<string, unknown>
 const loaded = new Map<string, Module>()
@@ -560,28 +584,54 @@ describe('recipe snippets', () => {
         )
     })
 
+    test('the ZUGFeRD recipe cancels and corrects an invoice', () => {
+        const module = 'recipes/zugferd-correction.ts'
+        const creditNoteOf = exported<
+            (invoice: Invoice, number: string, issueDate: string) => Invoice
+        >(module, 'creditNoteOf')
+        const correctionOf = exported<
+            (invoice: Invoice, changes: Partial<InvoiceInput>) => Invoice
+        >(module, 'correctionOf')
+        const line = {
+            name: 'Einrichtung Firewall',
+            quantity: 3,
+            unitCode: 'HUR',
+            unitPrice: 85,
+        }
+        const invoice = createInvoice({
+            ...recipeOrder,
+            number: 'RE-2026-0042',
+            lines: [line],
+            prepaidAmount: 50,
+        })
+
+        const credit = creditNoteOf(invoice, 'GS-2026-0007', '2026-12-10')
+        expect(credit.totals.payableAmount).toBe(invoice.totals.taxInclusive)
+        const correction = correctionOf(invoice, {
+            number: 'RE-2026-0051',
+            issueDate: '2026-12-10',
+            lines: [{ ...line, quantity: 2 }],
+        })
+        expect(correction.totals.lineNetAmount).toBe('170.00')
+
+        const recipe = read('docs/recipes/zugferd.md')
+        const code = { [credit.number]: '381', [correction.number]: '384' }
+        for (const document of [credit, correction]) {
+            const xml = invoiceToXml(document, { format: 'factur-x' })
+            expect(xml).toContain(`>${code[document.number]}</ram:TypeCode>`)
+            const shown = { invoice: document, locale: 'de-DE' }
+            const [reference] = referenceLines(shown)
+            const [title] = titleText(shown)!.split(' ')
+            expect(recipe).toContain(`"${reference}"`)
+            expect(recipe).toContain(`| ${title}`)
+        }
+    })
+
     test('the ZUGFeRD recipe shows the rows of an invoice with a down payment', () => {
         const finalInvoice = exported<
             (order: Omit<InvoiceInput, 'lines'>) => Invoice
         >('recipes/zugferd-down-payment.ts', 'finalInvoice')
-        const party = {
-            name: 'Muster IT GmbH',
-            address: {
-                city: 'Musterstadt',
-                postalCode: '12345',
-                countryCode: 'DE',
-            },
-            vatId: 'DE123456789',
-        }
-        const invoice = finalInvoice({
-            number: 'RE-2026-0043',
-            issueDate: '2026-12-01',
-            dueDate: '2026-12-15',
-            currency: 'EUR',
-            seller: party,
-            buyer: party,
-            tax: { category: 'S', rate: 19 },
-        })
+        const invoice = finalInvoice(recipeOrder)
         expect(invoiceToXml(invoice, { format: 'factur-x' })).toContain(
             '<ram:TotalPrepaidAmount>50.00<',
         )

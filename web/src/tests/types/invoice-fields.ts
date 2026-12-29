@@ -14,6 +14,7 @@ interface InputTypes {
     contact: Input.InvoiceContact
     period: Input.InvoicePeriod
     delivery: Input.InvoiceDelivery
+    precedingInvoice: Input.InvoicePrecedingInvoice
     standardId: Input.InvoiceStandardId
     tax: Input.InvoiceTaxInput
     line: Input.InvoiceLineInput
@@ -40,6 +41,7 @@ export const complete: {
     contact: true,
     period: true,
     delivery: true,
+    precedingInvoice: true,
     standardId: true,
     tax: true,
     line: true,

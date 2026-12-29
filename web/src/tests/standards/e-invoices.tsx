@@ -8,10 +8,11 @@ import {
     InvoiceParty,
     InvoicePaymentTerms,
     InvoiceReferences,
+    InvoiceTitle,
     type InvoiceTax,
     InvoiceTotals,
+    type InvoiceType,
     Page,
-    Text,
 } from '@rentnerkev/pdf'
 
 const header = {
@@ -242,13 +243,34 @@ const cases: Readonly<Record<string, InvoiceInput>> = {
         delivery: { address: order.delivery.address },
         lines: [{ ...service, sellerItemId: 'SRV-1' }],
     },
+    'corrected-invoice': {
+        ...header,
+        number: 'INV-2026-11',
+        type: 'corrected-invoice',
+        precedingInvoices: [{ number: 'INV-2026-01', issueDate: '2026-11-30' }],
+        lines: [{ ...service, quantity: 1 }],
+    },
+    'credit-note-of-an-invoice': {
+        ...header,
+        number: 'CN-2026-12',
+        type: 'credit-note',
+        // The date is only necessary if the number is not unique.
+        precedingInvoices: [{ number: 'INV-2026-01' }],
+        lines: [service],
+    },
+}
+
+const titles: Readonly<Record<InvoiceType, string>> = {
+    invoice: 'Invoice',
+    'credit-note': 'Credit note',
+    'corrected-invoice': 'Corrected invoice',
 }
 
 /** The sample invoices with a document in `lang`, which the workflow validates in English. */
 export function eInvoiceSamples(lang = 'en') {
     return Object.entries(cases).map(([name, input]) => {
         const invoice = createInvoice(input)
-        const title = `${invoice.type === 'credit-note' ? 'Credit note' : 'Invoice'} ${invoice.number}`
+        const title = `${titles[invoice.type]} ${invoice.number}`
         const document = (
             <Document
                 title={title}
@@ -257,9 +279,7 @@ export function eInvoiceSamples(lang = 'en') {
                 eInvoice={{ invoice, profile: 'EN 16931' }}
             >
                 <Page size="A4" className="p-[20mm] text-[10pt]">
-                    <Text role="h1" className="mb-4 text-lg font-bold">
-                        {title}
-                    </Text>
+                    <InvoiceTitle className="mb-4 text-lg font-bold" />
                     <InvoiceDate />
                     <InvoiceParty party="seller" />
                     <InvoiceParty party="buyer" />

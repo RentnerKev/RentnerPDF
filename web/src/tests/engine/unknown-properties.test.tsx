@@ -20,6 +20,7 @@ import {
     InvoiceParty,
     InvoicePaymentTerms,
     InvoiceReferences,
+    InvoiceTitle,
     InvoiceTotals,
     Keep,
     keep,
@@ -326,6 +327,7 @@ describe('unknown properties of the invoice components', () => {
         'InvoiceAmount',
         'InvoiceDate',
         'InvoiceReferences',
+        'InvoiceTitle',
     ].map(
         (name, index) =>
             `pages[0].children[${index}]: <${name}> clasName (className)`,
@@ -343,6 +345,7 @@ describe('unknown properties of the invoice components', () => {
                     <InvoiceAmount {...x} />
                     <InvoiceDate {...x} />
                     <InvoiceReferences {...x} />
+                    <InvoiceTitle {...x} />
                 </Page>
             </Document>,
         )
@@ -362,6 +365,7 @@ describe('unknown properties of the invoice components', () => {
                     react(React.InvoiceAmount, x),
                     react(React.InvoiceDate, x),
                     react(React.InvoiceReferences, x),
+                    react(React.InvoiceTitle, x),
                 ),
             ),
             { engine: engines.native! },

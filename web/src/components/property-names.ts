@@ -30,6 +30,7 @@ export const propertyNames = {
     TotalPages: 'scope format',
     Marker: 'name select',
     TocEntry: `${VIEW} label target format`,
+    InvoiceTitle: 'className',
     InvoiceParty: 'className party heading',
     InvoiceReferences: 'className',
     InvoiceLines: INVOICE_TABLE,
