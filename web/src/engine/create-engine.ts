@@ -4,6 +4,7 @@ import type { Evaluated } from '../jsx/Types/evaluate.types.ts'
 import { raceAbort, throwIfAborted } from './abort.ts'
 import { arrayBufferBytes } from './array-buffer-bytes.ts'
 import { loadBackend } from './backend.ts'
+import { withDebugLayout } from './debug-layout.ts'
 import { loadDefaultFonts } from './default-fonts.ts'
 import { withEncodedDocument } from './encode.ts'
 import { rememberAssetBase } from './engine-asset-base.ts'
@@ -82,6 +83,7 @@ export async function createEngine(
 ): Promise<Engine> {
     const prepared = prepareEngineOptions(options)
     const report = warningReporter(options.onWarning)
+    const { debugLayout } = options
     rememberAssetBase(prepared.assetBaseUrl)
     const lifecycle = new EngineLifecycle()
     const loadingBackend = loadBackend(options.backend ?? 'auto', {
@@ -172,11 +174,13 @@ export async function createEngine(
         input: RenderInput,
         signal: AbortSignal | undefined,
         onProgress?: (progress: RenderProgress) => void,
+        showLayout?: boolean,
     ) => Promise<R> {
         return (
             input: RenderInput,
             signal: AbortSignal | undefined,
             onProgress?: (progress: RenderProgress) => void,
+            showLayout: boolean | undefined = debugLayout,
         ): Promise<R> =>
             lifecycle.run(signal, async (call) => {
                 throwIfAborted(call)
@@ -187,7 +191,8 @@ export async function createEngine(
                     validate &&
                         invoiceScope({ sync: false, validate, signal: call }),
                 )
-                const { document, locate } = evaluated
+                const { locate } = evaluated
+                const document = withDebugLayout(evaluated.document, showLayout)
                 throwIfAborted(call)
                 let work: Promise<T>
                 try {
@@ -226,10 +231,13 @@ export async function createEngine(
     // that waits keeps its parameters, and with them the input, in memory.
     async function renderReported(
         input: RenderInput,
-        { signal, onProgress, onWarning }: RenderOptions = {},
+        { signal, onProgress, onWarning, debugLayout: own }: RenderOptions = {},
     ): Promise<PdfBytes> {
         const listener = report(onWarning)
-        return reportedPdf(renderDetailed(input, signal, onProgress), listener)
+        return reportedPdf(
+            renderDetailed(input, signal, onProgress, own),
+            listener,
+        )
     }
     const isReported = report(undefined) !== undefined
 
@@ -239,15 +247,20 @@ export async function createEngine(
     ): Promise<PdfBytes> {
         return isReported || renderOptions?.onWarning !== undefined
             ? renderReported(input, renderOptions)
-            : render(input, renderOptions?.signal, renderOptions?.onProgress)
+            : render(
+                  input,
+                  renderOptions?.signal,
+                  renderOptions?.onProgress,
+                  renderOptions?.debugLayout,
+              )
     }
 
     async function renderResult(
         input: RenderInput,
-        { signal, onProgress, onWarning }: RenderOptions = {},
+        { signal, onProgress, onWarning, debugLayout: own }: RenderOptions = {},
     ): Promise<RenderResult> {
         const listener = report(onWarning, true)
-        const rendering = renderDetailed(input, signal, onProgress)
+        const rendering = renderDetailed(input, signal, onProgress, own)
         return listener === undefined
             ? rendering
             : reported(rendering, listener)
@@ -255,7 +268,7 @@ export async function createEngine(
 
     function renderSync(
         input: RenderInput,
-        { signal, onWarning }: RenderOptions = {},
+        { signal, onWarning, debugLayout: own }: RenderOptions = {},
     ): PdfBytes {
         lifecycle.assertOpen()
         throwIfAborted(signal)
@@ -264,7 +277,7 @@ export async function createEngine(
         function encoded<T>(run: (document: EncodedDocument) => T): T {
             try {
                 return withEncodedDocument(
-                    evaluated.document,
+                    withDebugLayout(evaluated.document, own ?? debugLayout),
                     run,
                     synchronousHandoff,
                 )
@@ -284,7 +297,13 @@ export async function createEngine(
 
     async function renderPreview(
         input: RenderInput,
-        { signal, onProgress, onWarning, request = '' }: PreviewOptions = {},
+        {
+            signal,
+            onProgress,
+            onWarning,
+            debugLayout: own,
+            request = '',
+        }: PreviewOptions = {},
     ): Promise<PdfBytes> {
         const listener = report(onWarning)
         const renderFor = renderInput(
@@ -292,9 +311,10 @@ export async function createEngine(
                 backend.renderPreview(document, request, call, progress),
             detailedReader,
         )
-        return reportedPdf(renderFor(input, signal, onProgress), listener).then(
-            localPreview,
-        )
+        return reportedPdf(
+            renderFor(input, signal, onProgress, own),
+            listener,
+        ).then(localPreview)
     }
 
     const batchThreads = backend.name === 'wasm' ? 0 : backend.threads
@@ -420,6 +440,12 @@ export async function createEngine(
     }
     // `@rentnerkev/pdf/react` renders markup through the same backend and
     // lifecycle.
-    registerBackend(engine, { backend, lifecycle, validate, report })
+    registerBackend(engine, {
+        backend,
+        lifecycle,
+        validate,
+        report,
+        debugLayout,
+    })
     return engine
 }

@@ -82,13 +82,18 @@ function toError(error: unknown, stack?: string): unknown {
  */
 export async function renderToMarkup(
     element: ReactNode,
-    { signal, timeoutMs }: RenderToPdfOptions = {},
+    { signal, timeoutMs, debugLayout }: RenderToPdfOptions = {},
 ): Promise<RenderedMarkup> {
     checkTimeout(timeoutMs)
     throwIfAborted(signal)
     const limit = deadline(signal, timeoutMs, 'the React render')
     try {
-        return await renderMarkup(element, limit?.signal)
+        return await renderMarkup(
+            element,
+            limit?.signal,
+            undefined,
+            debugLayout,
+        )
     } finally {
         limit?.clear()
     }
@@ -102,9 +107,10 @@ async function renderMarkup(
     element: ReactNode,
     signal: AbortSignal | undefined,
     validate?: EngineInternals['validate'],
+    debugLayout?: boolean,
 ): Promise<RenderedMarkup> {
     throwIfAborted(signal)
-    const registry = new RenderRegistry(validate, signal)
+    const registry = new RenderRegistry(validate, signal, debugLayout)
     let failure: { readonly error: unknown } | undefined
     function fail(error: unknown, info?: ErrorInfo): void {
         failure ??= { error: toError(error, info?.componentStack ?? undefined) }
@@ -239,6 +245,7 @@ async function withEngine<T>(
                     element,
                     prerender?.signal ?? signal,
                     engine.validate,
+                    options.debugLayout ?? engine.debugLayout,
                 )
             } finally {
                 prerender?.clear()

@@ -58,6 +58,17 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
             path,
         ));
     }
+    if let Some(standard) = document.standards.first()
+        && document.shows_layout()
+    {
+        return Err(violation(
+            format!(
+                "`debugLayout` draws over the pages, which a file with {} must not have: leave one of them out",
+                standard.as_str()
+            ),
+            "debugLayout",
+        ));
+    }
     let mut pdfa: Option<Standard> = None;
     for (index, standard) in document.standards.iter().enumerate() {
         if standard.pdfa_part().is_none()

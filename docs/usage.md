@@ -31,7 +31,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Merge PDFs](#merge-pdfs): order, page selections, forms and bookmarks
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
 - [Browser preview](#browser-preview): [live preview](#live-preview) while editing, [PDF viewer](#pdf-viewer), [PDF files and download buttons](#pdf-files-in-the-page) from a Web Worker, [browser assets](#browser-assets)
-- [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics): error codes, [setup mistakes](#setup-mistakes), warnings, strict mode
+- [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics): error codes, [setup mistakes](#setup-mistakes), warnings, strict mode, [the boxes of the layout](#see-the-boxes-of-the-layout)
 - [Limits](#limits): resource limits and what is not supported yet
 - [Performance](#performance)
 - [Playground](#playground)
@@ -3418,7 +3418,7 @@ const { warnings } = await engine.renderDetailed(typo)
 //  { code: 'IGNORED_VARIANT', className: 'hover:underline', path, source, … }]
 ```
 
-Each warning includes a `code`, a `message` and the node's `path`. Class warnings can also include `className` and a `suggestion`; warnings about fonts and properties a `suggestion`. The development JSX runtime can add the `source`. Warning codes include `UNKNOWN_CLASS` (with a `suggestion` if a close match exists), `INVALID_VALUE`, `UNSUPPORTED_CLASS`, `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH`, `UNREGISTERED_FONT` (a `font-family` without a registered font), `UNSUPPORTED_SVG_FEATURE` and `UNKNOWN_PROPERTY`. `engine.themeWarnings` uses `INVALID_THEME`. Tagged documents also use `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
+Each warning includes a `code`, a `message` and the node's `path`. Class warnings can also include `className` and a `suggestion`; warnings about fonts and properties a `suggestion`. The development JSX runtime can add the `source`. Warning codes include `UNKNOWN_CLASS` (with a `suggestion` if a close match exists), `INVALID_VALUE`, `UNSUPPORTED_CLASS`, `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH`, `UNREGISTERED_FONT` (a `font-family` without a registered font), `UNSUPPORTED_SVG_FEATURE`, `UNKNOWN_PROPERTY` and `DEBUG_LAYOUT` (the pages show [the boxes of the layout](#see-the-boxes-of-the-layout)). `engine.themeWarnings` uses `INVALID_THEME`. Tagged documents also use `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
 
 `UNKNOWN_PROPERTY` is a property that a component does not know, for example `language` instead of `lang` in a spread prop or in JavaScript, where the type checker does not see it. The message names the component, and a close match is the `suggestion`. An event handler such as `onClick` gives this warning too, because a PDF has no events. `key`, `ref`, `children`, `data-*` attributes and properties with the value `undefined` do not. A property that repeats, for example in every row of a table, is reported once, at its first element. It works for the components of both runtimes and for the factories.
 
@@ -3454,7 +3454,7 @@ await logging.render(typo)
 
 ### Strict mode
 
-`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors. `MISSING_GLYPH` becomes `FONT_NOT_FOUND`, and `UNSUPPORTED_SVG_FEATURE` becomes `UNSUPPORTED_IMAGE`. In tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` become `INVALID_DOCUMENT`. `IGNORED_VARIANT`, `NO_EFFECT`, `UNREGISTERED_FONT` and `UNKNOWN_PROPERTY` stay warnings, so components shared with a web UI also render. The `warning` field on a strict-mode error identifies the original warning code.
+`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors. `MISSING_GLYPH` becomes `FONT_NOT_FOUND`, and `UNSUPPORTED_SVG_FEATURE` becomes `UNSUPPORTED_IMAGE`. In tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` become `INVALID_DOCUMENT`. `IGNORED_VARIANT`, `NO_EFFECT`, `UNREGISTERED_FONT`, `UNKNOWN_PROPERTY` and `DEBUG_LAYOUT` stay warnings, so components shared with a web UI also render. The `warning` field on a strict-mode error identifies the original warning code.
 
 <!-- snippet: web/src/tests/docs/usage/errors.tsx#strict -->
 
@@ -3498,6 +3498,45 @@ const { diagnostics } = await engine.renderDetailed(
 ```
 
 Reasons: `KEEP_WITH_NEXT`, `KEEP_TOGETHER`, `KEEP_TOGETHER_TOO_TALL` (split anyway), `WIDOWS_ORPHANS`, `DOES_NOT_FIT` (also where a table breaks) and `FORCED_OVERSIZE` (taller than a page, overflows).
+
+### See the boxes of the layout
+
+`debugLayout` draws the boxes of the layout over the pages. It shows why something is where it is: which box has too much padding, where a margin comes from, or how wide a column is.
+
+<!-- snippet: web/src/tests/docs/usage/errors.tsx#debug-layout -->
+
+```tsx
+const framed = await render(
+    <Document>
+        <Page className="p-page">
+            <View className="mb-4 border p-4">
+                <Text>Why is this text here?</Text>
+            </View>
+        </Page>
+    </Document>,
+    { debugLayout: true },
+)
+```
+
+| On the page                                 | Meaning                                                                                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Solid line                                  | The edge of a box: blue for `View` and the page, pink for `Text`, purple for tables, rows and cells, cyan for images, SVGs and form fields |
+| Green area with a dotted line on the inside | Padding, and the content in the middle. A box with columns has a dotted line around each column                                            |
+| Orange area with a dashed line around it    | Margin                                                                                                                                     |
+| Box without a line at the top or bottom     | It goes on on another page or in another column                                                                                            |
+
+- **For all renders:** as an option of [`configurePdf()`](#one-setup-for-all-renders), `createEngine()` or `createWorkerEngine()`, it applies to every render and to the [live preview](#live-preview). `<Document debugLayout>` turns it on for one document. A render wins over its engine, and the engine over the document, so `debugLayout: false` of the engine keeps the boxes out of production.
+
+<!-- snippet: web/src/tests/docs/usage/errors.tsx#debug-layout-engine -->
+
+```tsx
+import { configurePdf } from '@rentnerkev/pdf'
+
+configurePdf({ debugLayout: process.env.PDF_LAYOUT === '1' })
+```
+
+- **The layout stays the same.** The lines lie on top of everything, also where `overflow-hidden` cuts something off. They turn with `rotate-*` and are artifacts in a tagged PDF.
+- **Not in a finished document:** the result has a `DEBUG_LAYOUT` warning, also in strict mode, and a document with a [`standard`](#pdfa-and-attachments) fails with `STANDARD_VIOLATION`.
 
 ### Raster image diagnostics
 

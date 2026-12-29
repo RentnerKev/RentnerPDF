@@ -93,6 +93,13 @@ export interface EngineOptions {
      */
     onWarning?: (warning: RenderWarning) => void
     /**
+     * Draws the boxes of the layout over the pages of every render, see
+     * `RenderOptions.debugLayout`. It replaces that of the document, so
+     * `false` keeps the boxes out of production. Set it with
+     * `configurePdf()` to see them in the live preview, too.
+     */
+    debugLayout?: boolean | undefined
+    /**
      * The app's design tokens on top of Tailwind's default theme (D-22):
      * `themeFromCss()` / `themeFromCssFile()` results, JS overrides such as
      * `{ '--color-brand': '#0f766e' }`, or a list of both. Override order:

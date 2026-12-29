@@ -151,6 +151,15 @@ export interface DocumentAttributes {
      */
     readonly tagged?: boolean
     /**
+     * Draws the boxes of the layout over the pages, with their padding and
+     * margin, to see why something is where it is. The layout stays the
+     * same. The option `debugLayout` of a render or of `configurePdf()` does
+     * the same without a change of the document, and it wins over this one.
+     * The result has a `DEBUG_LAYOUT` warning, so it does not get into
+     * production unnoticed. A `standard` makes it an error.
+     */
+    readonly debugLayout?: boolean
+    /**
      * Files embedded in the PDF, such as the XML of an electronic invoice:
      * `{ name: 'factur-x.xml', src: xml, mimeType: 'text/xml',
      * description: 'Factur-X invoice', relationship: 'Alternative' }`.

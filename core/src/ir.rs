@@ -76,6 +76,10 @@ pub struct Document {
     /// and false otherwise. The standards `pdf-ua-1`,
     /// `pdf-a-1a`, `pdf-a-2a` and `pdf-a-3a` imply it.
     pub tagged: Option<bool>,
+    /// Draws the boxes of the layout over the pages, with their padding and
+    /// margin, to find mistakes. The layout stays the same. The result has
+    /// a `DEBUG_LAYOUT` warning, and a `standards` entry makes it an error.
+    pub debug_layout: Option<bool>,
 }
 
 wire_struct!(Document {
@@ -89,6 +93,7 @@ wire_struct!(Document {
     form_fields: "formFields" => default,
     factur_x: "facturX" => optional,
     tagged: "tagged" => optional,
+    debug_layout: "debugLayout" => optional,
 });
 
 impl Document {
@@ -96,6 +101,11 @@ impl Document {
     /// layout and output limits when it renders a document.
     pub fn from_json(input: &[u8]) -> Result<Self, crate::Error> {
         crate::decode::read_ir(input)
+    }
+
+    /// Whether the pages show the boxes of the layout (`debugLayout`).
+    pub(crate) fn shows_layout(&self) -> bool {
+        self.debug_layout == Some(true)
     }
 
     /// Whether the PDF gets a structure tree (`tagged`, PDF/UA-1 or an

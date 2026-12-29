@@ -90,4 +90,23 @@ const { diagnostics } = await engine.renderDetailed(
 //    message: '…', source: { fileName, lineNumber, columnNumber } }]
 // #endregion diagnostics
 
-export { diagnostics, log, report, strictCode, strictWarning, warnings }
+// #region debug-layout
+const framed = await render(
+    <Document>
+        <Page className="p-page">
+            <View className="mb-4 border p-4">
+                <Text>Why is this text here?</Text>
+            </View>
+        </Page>
+    </Document>,
+    { debugLayout: true },
+)
+// #endregion debug-layout
+
+// #region debug-layout-engine
+import { configurePdf } from '@rentnerkev/pdf'
+
+configurePdf({ debugLayout: process.env.PDF_LAYOUT === '1' })
+// #endregion debug-layout-engine
+
+export { diagnostics, framed, log, report, strictCode, strictWarning, warnings }

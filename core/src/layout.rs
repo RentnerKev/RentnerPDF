@@ -61,7 +61,7 @@ use crate::ir::Document;
 use crate::parallel::Parallel;
 use crate::style::DocumentStyles;
 use crate::text::{TextContext, Typesetter};
-use crate::warning::Warning;
+use crate::warning::{Warning, WarningCode};
 use fields::Facts;
 use flow::EPSILON;
 use font_warnings::font_warnings;
@@ -209,7 +209,11 @@ pub(crate) fn prepare(
             )
         })
         .collect();
-    let warnings = font_warnings(&tree, text.fonts, assets);
+    let mut warnings = font_warnings(&tree, text.fonts, assets);
+    if tree.shows_frames {
+        let message = "the pages show the boxes of the layout: turn `debugLayout` off for a finished document";
+        warnings.push(Warning::new(WarningCode::DebugLayout, message));
+    }
     Ok(Prepared {
         tree,
         pagination,

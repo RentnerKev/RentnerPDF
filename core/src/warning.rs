@@ -50,6 +50,9 @@ pub enum WarningCode {
     /// [`ErrorCode::UnsupportedImage`](crate::ErrorCode::UnsupportedImage)
     /// error.
     UnsupportedSvgFeature,
+    /// The pages show the boxes of the layout (`debugLayout`), which a
+    /// finished document must not have. It stays a warning in `strict` mode.
+    DebugLayout,
 }
 
 impl WarningCode {
@@ -68,6 +71,7 @@ impl WarningCode {
             Self::MissingGlyph => "MISSING_GLYPH",
             Self::UnregisteredFont => "UNREGISTERED_FONT",
             Self::UnsupportedSvgFeature => "UNSUPPORTED_SVG_FEATURE",
+            Self::DebugLayout => "DEBUG_LAYOUT",
         }
     }
 
@@ -78,7 +82,8 @@ impl WarningCode {
     /// `MISSING_GLYPH` into [`ErrorCode::FontNotFound`](crate::ErrorCode::FontNotFound),
     /// `UNSUPPORTED_SVG_FEATURE` into [`ErrorCode::UnsupportedImage`](crate::ErrorCode::UnsupportedImage).
     /// `IGNORED_VARIANT`, `NO_EFFECT` and `UNREGISTERED_FONT` stay warnings, so
-    /// components shared with a web UI also render in strict mode.
+    /// components shared with a web UI also render in strict mode, and so
+    /// does `DEBUG_LAYOUT`.
     #[must_use]
     pub fn is_strict_error(self) -> bool {
         matches!(

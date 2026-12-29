@@ -71,7 +71,7 @@ const header = (
 ```
 
 - `@media` queries in React-PDF styles have no equivalent: responsive variants (`md:`) never match on paper.
-- `debug` has no equivalent; `renderDetailed()` returns warnings for classes and wrap diagnostics for page breaks ([usage](usage.md#errors-warnings-and-diagnostics)).
+- `debug` of a component becomes `debugLayout` of the `Document`, a render or `configurePdf()`, which shows [the boxes of the whole document](usage.md#see-the-boxes-of-the-layout) with their padding and margin. `renderDetailed()` also returns warnings for classes and wrap diagnostics for page breaks ([usage](usage.md#errors-warnings-and-diagnostics)).
 
 ## Fonts
 

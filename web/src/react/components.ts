@@ -427,6 +427,7 @@ function documentFields(
         formFields,
         facturX,
         tagged,
+        debugLayout,
         hyphenation,
     } = document(attributes)
     const fields: Record<string, unknown> = {
@@ -435,6 +436,7 @@ function documentFields(
         formFields,
         facturX,
         tagged,
+        debugLayout: registry.debugLayout ?? debugLayout,
         hyphenation,
     }
     if (attachments !== undefined) {

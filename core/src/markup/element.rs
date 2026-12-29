@@ -247,10 +247,12 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, 
         form_fields: Vec::new(),
         factur_x: None,
         tagged: None,
+        debug_layout: None,
     };
     let debug = read(Kind::Document, attributes, &mut |name, value| {
         Some(match name {
             "tagged" => set(&mut document.tagged, values::boolean(value)),
+            "debug-layout" => set(&mut document.debug_layout, values::boolean(value)),
             "hyphenation" => set(&mut document.hyphenation, values::json(value)),
             "title" => set(&mut meta.title, values::string(value)),
             "author" => set(&mut meta.author, values::string(value)),

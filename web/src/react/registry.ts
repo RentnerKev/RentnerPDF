@@ -45,8 +45,16 @@ export class RenderRegistry {
     /** How the render checks the XML of an invoice with the full rules. */
     readonly invoiceCheck: InvoiceXmlCheck
 
-    constructor(validate?: InvoiceXmlCheck['validate'], signal?: AbortSignal) {
+    /** `debugLayout` of the render or its engine, before that of the document. */
+    readonly debugLayout: boolean | undefined
+
+    constructor(
+        validate?: InvoiceXmlCheck['validate'],
+        signal?: AbortSignal,
+        debugLayout?: boolean,
+    ) {
         this.invoiceCheck = { sync: false, validate, signal }
+        this.debugLayout = debugLayout
     }
 
     readonly #cells: ChannelCells = {

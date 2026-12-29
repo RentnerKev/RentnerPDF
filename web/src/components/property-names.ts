@@ -13,7 +13,7 @@ const INVOICE_TABLE = 'className cellClassName'
  */
 export const propertyNames = {
     Document:
-        'title author subject keywords lang dir hyphenation creator creationDate xmp standard tagged attachments formFields facturX eInvoice',
+        'title author subject keywords lang dir hyphenation creator creationDate xmp standard tagged debugLayout attachments formFields facturX eInvoice',
     Page: 'className style background size orientation letterhead numbering mirrorMargins header footer first odd even last',
     Header: `${VIEW} on`,
     Footer: `${VIEW} on`,

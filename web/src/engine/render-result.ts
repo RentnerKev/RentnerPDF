@@ -30,6 +30,7 @@ const warningCodes: ReadonlySet<string> =
         'UNREGISTERED_FONT',
         'UNKNOWN_PROPERTY',
         'UNSUPPORTED_SVG_FEATURE',
+        'DEBUG_LAYOUT',
     ])
 
 export function isWarningCode(value: string): value is RentnerPdfWarningCode {

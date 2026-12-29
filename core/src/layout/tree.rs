@@ -76,6 +76,8 @@ pub(super) struct BoxTree {
     /// Whether painting records where the elements with an `id` or `data-*`
     /// attributes are. Only a live preview needs it.
     pub(super) records_elements: bool,
+    /// Whether painting draws the frames of all boxes over the pages.
+    pub(super) shows_frames: bool,
 }
 
 impl BoxTree {
@@ -112,6 +114,7 @@ impl BoxTree {
                 has_opacities: false,
                 has_baselines: false,
                 records_elements: false,
+                shows_frames: document.shows_layout(),
             },
             typesetter: Typesetter::new(text),
             text,

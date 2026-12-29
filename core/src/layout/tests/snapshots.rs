@@ -585,6 +585,33 @@ fn display_lists_match_the_snapshots() {
 }
 
 #[test]
+fn frames_only_add_to_the_pages() {
+    for mut document in corpus() {
+        // A standard does not allow frames.
+        let ir: serde_json::Value = serde_json::from_slice(&document.json).expect("JSON");
+        if ir.get("standards").is_some() {
+            continue;
+        }
+        let plain = snapshot(&document);
+        // An abridged snapshot ends with a hash of all pages.
+        if plain.contains("FNV-1a") {
+            continue;
+        }
+        document.json.splice(..1, *b"{\"debugLayout\":true,");
+        let framed = snapshot(&document);
+        let mut lines = framed.lines();
+        for line in plain.lines() {
+            assert!(
+                lines.any(|other| other == line),
+                "{}: {line} is missing or out of order",
+                document.name
+            );
+        }
+        assert!(framed.len() > plain.len(), "{}", document.name);
+    }
+}
+
+#[test]
 fn the_snapshot_diff_shows_changed_lines_with_context() {
     let expected = "a\nb\nc\nd\ne\nf\ng\n";
     let actual = "a\nb\nc\nD\ne\nf\ng\nh\n";

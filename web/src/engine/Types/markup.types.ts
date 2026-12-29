@@ -11,4 +11,6 @@ export interface EngineInternals {
     readonly validate: XmlInvoiceThreadValidator | undefined
     /** Passes on the warnings of a render (`onWarning`). */
     readonly report: WarningReporter
+    /** `EngineOptions.debugLayout`. */
+    readonly debugLayout: boolean | undefined
 }

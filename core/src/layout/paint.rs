@@ -28,6 +28,9 @@
 //! them ends, before the next positioned box and at the end of the page, so
 //! that no background of a later box covers them.
 //!
+//! With `debugLayout`, the frames of all boxes come last on every page
+//! (`frames`).
+//!
 //! In tagged documents every item belongs to a [`MarkSpan`]: the content of
 //! a box (a leaf of the structure tree) or an artifact. Backgrounds,
 //! borders, the page background and letterhead, headers and footers,
@@ -35,6 +38,7 @@
 //! box painted again) are artifacts.
 
 mod background;
+mod frames;
 mod gradient;
 mod inline;
 mod lists;
@@ -50,6 +54,7 @@ mod text_lines;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
+use frames::Frame;
 use gradient::Slices;
 use lists::PendingMark;
 pub(super) use repeats::count_images;
@@ -141,9 +146,11 @@ pub(super) fn paint_subtree(
         pending_marks: Vec::new(),
         slices: None,
         column_parts: None,
+        frames: Vec::new(),
     };
     painter.subtree(id, x, y);
     painter.draw_outlines(0);
+    painter.draw_frames();
     if let Some(error) = painter.error {
         return Err(error);
     }
@@ -243,6 +250,7 @@ pub(super) fn paint(
             pending_marks: Vec::new(),
             slices: Some(&mut slices),
             column_parts: None,
+            frames: Vec::new(),
         };
         let faded = template.opacity < 1.0;
         if faded {
@@ -355,6 +363,10 @@ pub(super) fn paint(
         if faded {
             painter.end_group(DisplayItem::PopOpacity);
         }
+        if tree.shows_frames {
+            painter.page_frame(page, template);
+            painter.draw_frames();
+        }
         if let Some(error) = painter.error {
             return Err(error);
         }
@@ -449,6 +461,8 @@ struct Painter<'t, 'f> {
     slices: Option<&'t mut Slices<'f>>,
     /// The split boxes of the box with columns that is painted whole.
     column_parts: Option<gradient::Parts>,
+    /// The boxes on the page whose frames are drawn at its end.
+    frames: Vec<Frame>,
 }
 
 impl Painter<'_, '_> {
@@ -545,6 +559,9 @@ impl Painter<'_, '_> {
         let node = self.tree.node(id);
         if self.tree.has_transforms {
             self.push_transform(id, bounds);
+        }
+        if self.tree.shows_frames {
+            self.frame(id, bounds, (first, last));
         }
         if node.nav().is_some() {
             self.navigate(id, bounds.x, bounds.y, bounds.height);
