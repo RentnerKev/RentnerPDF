@@ -44,7 +44,7 @@ describe('the imports from the package', () => {
         for (const name of [
             '@rentnerkev/pdf/viewer',
             '@rentnerkev/pdf/vite',
-            '@rentnerkev/pdf/tailwind-merge',
+            '@rentnerkev/pdf/viewer/core',
             '@rentnerkev/pdf-tools',
         ])
             expect(packageImports(`import { a } from '${name}'`)).toEqual([])

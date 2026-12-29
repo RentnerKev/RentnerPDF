@@ -309,6 +309,7 @@ describe('AI entry in the compiled package', () => {
         }
         for (const [subpath, symbol] of [
             ['.', 'createEngine'],
+            ['.', 'createWorkerEngine'],
             ['.', 'Document'],
             ['.', 'ir'],
             ['./react', 'renderToPdf'],
@@ -318,7 +319,6 @@ describe('AI entry in the compiled package', () => {
             ['./viewer', 'PdfViewer'],
             ['./viewer', 'PdfViewerProvider'],
             ['./viewer/core', 'openPdf'],
-            ['./worker', 'createWorkerEngine'],
         ] as const)
             expect(
                 ai.getPackageApi({ subpath, symbol }).declarations.length,

@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { createEngine, type EngineOptions } from '../../index.ts'
-import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
+import {
+    createEngine,
+    createWorkerEngine,
+    type EngineOptions,
+    serveRenderWorker,
+} from '../../index.ts'
 import { fixture, fixtureDocument, notoSans, pdfText } from '../fixtures.ts'
 
 const options: EngineOptions = {

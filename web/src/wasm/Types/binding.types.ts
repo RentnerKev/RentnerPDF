@@ -59,16 +59,17 @@ export interface WasmRenderReport {
     image?(value: BackendImageDiagnostic): void
 }
 
-/** Values supplied by either the current glue or a same-IR override. */
+/** The glue without its value conversions, which take it as an argument. */
 export type RawWasmBinding = Omit<
     typeof import('../abi.ts'),
-    'createWasmValues' | 'resetWasm'
-> & {
-    readonly resetWasm?: () => void
-    readonly __wbg_reset_state?: () => void
-}
+    'createWasmValues'
+>
 
-/** Bundles with the typed value boundary include its adapter in the glue. */
+/**
+ * The glue as it loads: from the package, or from files copied out of
+ * another version. Those from before 1.2.0 have no value conversions, and
+ * the backend refuses them.
+ */
 export type WasmBinding = RawWasmBinding & {
     readonly createWasmValues?: typeof import('../values.ts').createWasmValues
 }
@@ -87,7 +88,7 @@ export type WasmModuleSource =
 /** A font in registration order, identified as a user or default font. */
 export type RegisteredFont = readonly [bytes: Uint8Array, isDefault: boolean]
 
-/** Values the WASM backend uses, regardless of the installed glue version. */
+/** What the backend uses of an engine, with the glue of 1.2.0 or later. */
 export interface WasmEngine {
     readonly maxInputBytes: number
     readonly maxAssetBytes: number

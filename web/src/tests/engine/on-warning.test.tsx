@@ -3,18 +3,19 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import {
     createEngine,
+    createWorkerEngine,
     Document,
     type Engine,
     type EngineOptions,
     Page,
     type RenderOptions,
     type RenderWarning,
+    serveRenderWorker,
     Text,
     View,
+    type WorkerEngine,
 } from '../../index.ts'
 import * as React from '../../react.ts'
-import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
-import type { WorkerEngine } from '../../worker.ts'
 import { toReact } from '../react/own-to-react.ts'
 import { same } from '../same-bytes.ts'
 
