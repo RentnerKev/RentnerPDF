@@ -108,8 +108,10 @@ export type {
     InvoiceCharge,
     InvoiceChargeInput,
     InvoiceContact,
+    InvoiceCreditTransferInput,
     InvoiceDecimalInput,
     InvoiceDelivery,
+    InvoiceDirectDebitInput,
     InvoiceElectronicAddress,
     InvoiceInput,
     InvoiceIssue,
@@ -142,6 +144,7 @@ export type {
     InvoiceComponentProps,
     InvoiceDateProps,
     InvoicePartyProps,
+    InvoicePaymentTermsProps,
     InvoiceTableProps,
     InvoiceTotalsProps,
 } from './invoice/Types/presentation.types.ts'

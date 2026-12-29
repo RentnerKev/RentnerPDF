@@ -219,8 +219,8 @@ export interface InvoiceChargeInput extends InvoiceAllowanceInput {
     readonly reasonCode?: string
 }
 
-/** @experimental */
-export interface InvoicePaymentInput {
+/** @experimental The buyer transfers the amount to an account of the seller. */
+export interface InvoiceCreditTransferInput {
     /** Credit transfer (30) or SEPA credit transfer (58, the default). */
     readonly meansCode?: '30' | '58'
     /** With or without spaces. Its length and check digits must be right. */
@@ -228,7 +228,39 @@ export interface InvoicePaymentInput {
     readonly accountName?: string
     readonly bic?: string
     readonly reference?: string
+    readonly mandateReference?: never
+    readonly creditorId?: never
+    readonly debitedIban?: never
 }
+
+/**
+ * @experimental The seller collects the amount from the account of the buyer,
+ * on the due date if the invoice has one.
+ */
+export interface InvoiceDirectDebitInput {
+    /** SEPA direct debit (59). */
+    readonly meansCode: '59'
+    /** The reference of the mandate that the buyer has given. */
+    readonly mandateReference: string
+    /**
+     * The SEPA creditor identifier of the seller, with or without spaces. Its
+     * length and check digits must be right.
+     */
+    readonly creditorId: string
+    /**
+     * The account of the buyer, with or without spaces. XRechnung requires it.
+     * Its length and check digits must be right.
+     */
+    readonly debitedIban?: string
+    readonly reference?: string
+    readonly iban?: never
+    readonly accountName?: never
+    readonly bic?: never
+}
+
+/** @experimental How the invoice is paid; `meansCode` decides on the fields. */
+export type InvoicePaymentInput =
+    InvoiceCreditTransferInput | InvoiceDirectDebitInput
 
 /** @experimental */
 export interface InvoiceInput {
@@ -362,7 +394,9 @@ export interface Invoice extends InvoiceInput {
     readonly charges: readonly InvoiceCharge[]
     readonly allowances: readonly InvoiceAllowance[]
     readonly prepaidAmount?: string
-    readonly payment?: InvoicePaymentInput & { readonly meansCode: '30' | '58' }
+    readonly payment?:
+        | (InvoiceCreditTransferInput & { readonly meansCode: '30' | '58' })
+        | InvoiceDirectDebitInput
     readonly notes: readonly string[]
     readonly taxBreakdown: readonly InvoiceTaxSubtotal[]
     readonly totals: InvoiceTotals

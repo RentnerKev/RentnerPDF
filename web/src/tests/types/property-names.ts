@@ -41,7 +41,7 @@ interface ComponentProps {
     InvoiceReferences: InvoiceProps.InvoiceComponentProps
     InvoiceLines: InvoiceProps.InvoiceTableProps
     InvoiceTotals: InvoiceProps.InvoiceTotalsProps
-    InvoicePaymentTerms: InvoiceProps.InvoiceComponentProps
+    InvoicePaymentTerms: InvoiceProps.InvoicePaymentTermsProps
     InvoiceNotes: InvoiceProps.InvoiceComponentProps
     InvoiceAmount: InvoiceProps.InvoiceAmountProps
     InvoiceDate: InvoiceProps.InvoiceDateProps

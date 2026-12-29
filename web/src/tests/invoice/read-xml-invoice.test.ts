@@ -355,9 +355,13 @@ describe('the invoice data of the XML', () => {
                             means: [
                                 {
                                     typeCode: invoice.payment?.meansCode,
-                                    creditTransfer: {
-                                        accountId: invoice.payment?.iban,
-                                    },
+                                    creditTransfer:
+                                        invoice.payment?.meansCode === '59'
+                                            ? undefined
+                                            : {
+                                                  accountId:
+                                                      invoice.payment?.iban,
+                                              },
                                 },
                             ],
                         },

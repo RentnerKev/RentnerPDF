@@ -709,6 +709,7 @@ test('loads the PDF view of an XML source with its first PDF', async () => {
     // 1.4.0: what they share with `{ document }` is no longer part of the
     // viewer (#529): 33,428 bytes.
     // 1.5.0: the rows of charges, allowances and prepaid amounts: 34,113 bytes.
-    // The delivery address, references and item details: 34,864 bytes.
-    expect(total(view)).toBeLessThanOrEqual(34.25 * 1024)
+    // The delivery address, references and item details: 34,864 bytes. The
+    // preceding invoices and the text of a direct debit: 35,617 bytes.
+    expect(total(view)).toBeLessThanOrEqual(35 * 1024)
 })

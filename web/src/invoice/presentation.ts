@@ -9,6 +9,7 @@ import {
 import { invoiceTypeCodes } from './codes.ts'
 import { invoiceLabels, type InvoiceLabels } from './labels.ts'
 import type {
+    Invoice,
     InvoiceAddress,
     InvoiceLine,
     InvoiceLineAllowance,
@@ -21,6 +22,7 @@ import type {
     InvoiceLineRow,
     InvoiceModelPresentation,
     InvoicePartyProps,
+    InvoicePaymentTermsProps,
     InvoicePresentation,
     InvoiceTotalRow,
     InvoiceTotalsProps,
@@ -419,19 +421,49 @@ function invoiceTotalRows(
     return data
 }
 
-export function paymentLines(presentation: InvoicePresentation): string[] {
+/** The first and last characters of an IBAN, for example "DE02 … 2051". */
+function shortIban(iban: string): string {
+    return `${iban.slice(0, 4)} … ${iban.slice(-4)}`
+}
+
+/**
+ * When the amount is due, or that it will be collected. A credit note and an
+ * invoice without an amount due collect nothing.
+ */
+function dueLine(
+    { type, totals, payment }: Invoice,
+    dueDate: string | undefined,
+    labels: InvoiceLabels,
+): string | undefined {
+    const isCollected =
+        payment?.meansCode === '59' &&
+        type !== 'credit-note' &&
+        /^[^-]*[1-9]/u.test(totals.payableAmount)
+    if (!isCollected) return label(labels.dueDate, dueDate)
+    return dueDate === undefined
+        ? labels.collection
+        : labels.collectionOn.replace('{date}', () => dueDate)
+}
+
+export function paymentLines(
+    presentation: InvoicePresentation,
+    { fullDebitedIban = false }: InvoicePaymentTermsProps = {},
+): string[] {
     if ('rows' in presentation) return [...presentation.rows.payment]
     const { invoice, locale } = presentation
     const labels = invoiceLabels(locale)
     const { dueDate, paymentTerms, payment } = invoice
+    const { iban, debitedIban } = payment ?? {}
+    const showDebited = fullDebitedIban ? formatIban : shortIban
     return [
         paymentTerms,
-        dueDate === undefined
-            ? undefined
-            : label(labels.dueDate, formatInvoiceDate(locale, dueDate)),
+        dueLine(invoice, dueDate && formatInvoiceDate(locale, dueDate), labels),
         label(labels.accountName, payment?.accountName),
-        label('IBAN', payment && formatIban(payment.iban)),
+        label('IBAN', iban && formatIban(iban)),
         label('BIC', payment?.bic),
+        label(labels.mandateReference, payment?.mandateReference),
+        label(labels.creditorId, payment?.creditorId),
+        label(labels.debitedAccount, debitedIban && showDebited(debitedIban)),
         label(labels.paymentReference, payment?.reference),
     ].filter(isString)
 }

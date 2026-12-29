@@ -36,6 +36,9 @@ const en = {
     taxInclusive: 'Total including VAT',
     payableAmount: 'Amount due',
     dueDate: 'Due date',
+    collection: 'The amount due will be collected by SEPA direct debit.',
+    collectionOn:
+        'The amount due will be collected by SEPA direct debit on {date}.',
     accountName: 'Account holder',
     paymentReference: 'Payment reference',
     reverseCharge: 'Reverse charge',
@@ -174,6 +177,9 @@ const de: typeof en = {
     reverseCharge: 'Steuerschuldnerschaft des Leistungsempfängers',
     invoice: 'Rechnung',
     creditNote: 'Gutschrift',
+    collection: 'Der Zahlbetrag wird per SEPA-Lastschrift eingezogen.',
+    collectionOn:
+        'Der Zahlbetrag wird am {date} per SEPA-Lastschrift eingezogen.',
     viewNotice:
         'Diese PDF-Datei zeigt den Inhalt einer elektronischen Rechnung zum Lesen und Drucken. Die Originalrechnung ist die unten genannte XML-Datei; diese PDF-Datei enthält keine maschinenlesbaren Rechnungsdaten.',
     viewFooter: 'Ansicht der elektronischen Rechnung',

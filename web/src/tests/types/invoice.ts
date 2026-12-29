@@ -4,6 +4,7 @@ import type {
     Invoice,
     InvoiceInput,
     InvoiceLineInput,
+    InvoicePaymentInput,
     InvoiceUnitCode,
 } from '../../index.ts'
 
@@ -31,6 +32,34 @@ export const common: Record<CommonCodes, true> = {
 export const other: InvoiceUnitCode = 'XBX'
 // @ts-expect-error: a unit code is text
 export const wrong: InvoiceUnitCode = 62
+
+// The means of payment decide on the other fields.
+const iban = 'DE02120300000000202051'
+const creditorId = 'DE98ZZZ09999999999'
+export const payments: InvoicePaymentInput[] = [
+    { iban },
+    { meansCode: '30', iban, bic: 'BYLADEM1001', accountName: 'Example' },
+    { meansCode: '59', mandateReference: 'M-1042', creditorId },
+    {
+        meansCode: '59',
+        mandateReference: 'M-1042',
+        creditorId,
+        debitedIban: iban,
+        reference: 'INV-42',
+    },
+]
+export const wrongPayments: InvoicePaymentInput[] = [
+    // @ts-expect-error: a transfer needs the account of the seller
+    { meansCode: '58' },
+    // @ts-expect-error: a transfer has no mandate
+    { iban, mandateReference: 'M-1042' },
+    // @ts-expect-error: a direct debit needs its code
+    { mandateReference: 'M-1042', creditorId },
+    // @ts-expect-error: a direct debit needs a mandate
+    { meansCode: '59', creditorId },
+    // @ts-expect-error: a direct debit has no account of the seller
+    { meansCode: '59', mandateReference: 'M-1042', creditorId, iban },
+]
 
 // An invoice has decimal strings and the VAT of every line, whatever its input.
 export function invoiceValues(invoice: Invoice): string[] {

@@ -43,6 +43,7 @@ export type {
     InvoiceComponentProps,
     InvoiceDateProps,
     InvoicePartyProps,
+    InvoicePaymentTermsProps,
     InvoiceTableProps,
     InvoiceTotalsProps,
 } from './invoice/Types/presentation.types.ts'

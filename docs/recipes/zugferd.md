@@ -176,6 +176,46 @@ With the `tax` of 19 percent from above, `<InvoiceLines>` shows "Treuerabatt 10 
 - `prepaidAmount` includes VAT. It changes the amount due, but not the VAT of the invoice. Above the total, the amount due is negative, as EN 16931 allows.
 - `createInvoice()` does not split the down payment into net amount and VAT. If you have already sent an invoice with VAT for it, the final invoice may have to deduct both, in Germany by § 14 (5) UStG. Have a tax adviser check how your invoices show this.
 
+## SEPA direct debit
+
+With the `meansCode` `'59'`, the seller collects the amount instead of waiting for a transfer:
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-direct-debit.ts#direct-debit -->
+
+```ts
+import { createInvoice, type InvoiceInput } from '@rentnerkev/pdf'
+
+/** The invoice of a customer who has given a SEPA mandate. */
+export function collectedInvoice(order: Omit<InvoiceInput, 'payment'>) {
+    return createInvoice({
+        ...order,
+        // The day on which the amount is collected.
+        dueDate: '2026-12-15',
+        paymentTerms: undefined,
+        payment: {
+            meansCode: '59',
+            mandateReference: 'M-1042',
+            creditorId: 'DE98 ZZZ 09999999999',
+            debitedIban: 'DE02 1203 0000 0000 2020 51',
+        },
+    })
+}
+```
+
+`<InvoicePaymentTerms>` then shows:
+
+```text
+Der Zahlbetrag wird am 15.12.2026 per SEPA-Lastschrift eingezogen.
+Mandatsreferenz: M-1042
+Gläubiger-ID: DE98ZZZ09999999999
+Belastetes Konto: DE02 … 2051
+```
+
+- The page shows only the first and last characters of the buyer's account, because an invoice passes through many hands. `<InvoicePaymentTerms fullDebitedIban />` shows all of them. The XML always contains the full account.
+- `debitedIban` is optional in the profile `EN 16931` and required in XRechnung.
+- `createInvoice()` checks the length and the check digits of the creditor identifier and the account. The length of the creditor identifier is fixed for most countries, by the [overview of the European Payments Council](https://www.europeanpaymentscouncil.eu/document-library/guidance-documents/creditor-identifier-overview).
+- A direct debit has no `iban`, `bic` or `accountName` of the seller, and a transfer has no mandate. TypeScript and `createInvoice()` report a field that does not belong to the `meansCode`.
+
 ## Order, delivery and item details
 
 Many buyers, public authorities among them, only accept an invoice that names their order. These fields are optional. The brackets contain their business terms in EN 16931:
@@ -276,7 +316,7 @@ The components write their labels in German for a German `lang` of the document 
 - `<InvoiceTotals>` names what a charge is for. Several charges share one row with their sum. The prepaid amount has a row of its own.
 - `<InvoiceTotals>` leaves out a total that only repeats the row before it: the total excluding VAT without charges and allowances, the total VAT with one VAT rate, and the total including VAT while it is the amount due. The invoice above has three rows: "Positionssumme", "USt. 19 %" and "Zahlbetrag". `<InvoiceTotals allRows />` shows every total.
 - `<InvoiceParty>` ends the address with the name of the country, such as "Österreich", only if the seller, the buyer and the delivery are not all in one country. `heading={false}` leaves out its first line, "Verkäufer", "Käufer" or "Lieferung an", for example in an address field.
-- `<InvoicePaymentTerms>` shows the IBAN in groups of four characters.
+- `<InvoicePaymentTerms>` shows the IBAN in groups of four characters, and for a [direct debit](#sepa-direct-debit) when the amount will be collected.
 - The cells of both tables have the class `px-1`, which keeps the columns apart. `cellClassName` replaces it, for example with `cellClassName="border-b border-gray-200 px-2 py-1"`.
 
 ## Output options
@@ -312,7 +352,7 @@ Unknown field, which createInvoice() would leave out (at cashDiscount)
 - `path` and `details.rule` are those of the first mistake. `details.issues` lists all of them as the JSON of an `InvoiceIssue[]` with `rule`, `path` and `message`, for example to mark the fields of a form: `JSON.parse(error.details.issues)`. The rule is `INVOICE_INPUT` for a value that `createInvoice()` cannot use.
 - An unknown field is a mistake in every object of the input, because the invoice would lack its value. TypeScript does not see it in data of a database or in a spread object. Take out what belongs to your application first, for example with `const { createdAt, ...buyer } = customer`. A field with the value `undefined` does not count.
 - A finished invoice can be the input of another one, such as [its credit note](#credit-notes-and-corrected-invoices). The amounts in its `totals`, its `taxBreakdown`, the `netAmount` of its lines and the amounts of percentages are calculated again.
-- An IBAN needs the length of its country and matching check digits, which the rules of EN 16931 do not check. White space in it is allowed.
+- An IBAN and a creditor identifier need the length of their country and matching check digits, which the rules of EN 16931 do not check. White space in them is allowed.
 - A `unitCode` has to be on the list of EN 16931.
 
 ### The full validation

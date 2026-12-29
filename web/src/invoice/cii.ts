@@ -210,6 +210,17 @@ function ciiTaxSubtotal(subtotal: Invoice['taxBreakdown'][number]): string {
 }
 
 function ciiPayment(payment: NonNullable<Invoice['payment']>): string {
+    const { debitedIban } = payment
+    if (payment.meansCode === '59') {
+        return xmlGroup('ram:SpecifiedTradeSettlementPaymentMeans', [
+            xmlText('ram:TypeCode', payment.meansCode),
+            debitedIban === undefined
+                ? ''
+                : xmlGroup('ram:PayerPartyDebtorFinancialAccount', [
+                      xmlText('ram:IBANID', debitedIban),
+                  ]),
+        ])
+    }
     return xmlGroup('ram:SpecifiedTradeSettlementPaymentMeans', [
         xmlText('ram:TypeCode', payment.meansCode),
         xmlGroup('ram:PayeePartyCreditorFinancialAccount', [
@@ -226,20 +237,25 @@ function ciiPayment(payment: NonNullable<Invoice['payment']>): string {
 
 function ciiSettlement(invoice: Invoice): string {
     const { currency, dueDate, payment, paymentTerms, totals } = invoice
+    const mandateReference = payment?.mandateReference
     return xmlGroup('ram:ApplicableHeaderTradeSettlement', [
+        xmlText('ram:CreditorReferenceID', payment?.creditorId),
         xmlText('ram:PaymentReference', payment?.reference),
         xmlText('ram:InvoiceCurrencyCode', currency),
         payment === undefined ? '' : ciiPayment(payment),
         ...invoice.taxBreakdown.map(ciiTaxSubtotal),
         ciiPeriod(invoice.invoicingPeriod),
         ...ciiAllowances(invoice),
-        dueDate === undefined && paymentTerms === undefined
+        dueDate === undefined &&
+        paymentTerms === undefined &&
+        mandateReference === undefined
             ? ''
             : xmlGroup('ram:SpecifiedTradePaymentTerms', [
                   xmlText('ram:Description', paymentTerms),
                   dueDate === undefined
                       ? ''
                       : ciiDate('ram:DueDateDateTime', dueDate),
+                  xmlText('ram:DirectDebitMandateID', mandateReference),
               ]),
         xmlGroup('ram:SpecifiedTradeSettlementHeaderMonetarySummation', [
             xmlText('ram:LineTotalAmount', totals.lineNetAmount),

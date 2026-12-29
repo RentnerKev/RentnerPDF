@@ -45,6 +45,16 @@ export interface InvoicePartyProps extends InvoiceComponentProps {
     readonly heading?: boolean
 }
 
+/** Styling of the payment details and how to show the account. @experimental */
+export interface InvoicePaymentTermsProps extends InvoiceComponentProps {
+    /**
+     * Shows the account of the buyer in full. By default, a direct debit shows
+     * only its first and last characters, because an invoice passes through
+     * many hands. The XML always has the full account.
+     */
+    readonly fullDebitedIban?: boolean
+}
+
 /** Selects the computed amount to show. @experimental */
 export interface InvoiceAmountProps extends InvoiceComponentProps {
     /** Defaults to the amount payable. */

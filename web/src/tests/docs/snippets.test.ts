@@ -44,6 +44,7 @@ import {
 } from '../../index.ts'
 import {
     lineTable,
+    paymentLines,
     referenceLines,
     titleText,
     totalsTable,
@@ -114,6 +115,7 @@ const modules = [
     'recipes/zugferd.tsx',
     'recipes/zugferd-down-payment.ts',
     'recipes/zugferd-correction.ts',
+    'recipes/zugferd-direct-debit.ts',
     'recipes/zugferd-upload.ts',
     'recipes/zugferd-validate.ts',
     'recipes/zugferd-report.ts',
@@ -581,6 +583,25 @@ describe('recipe snippets', () => {
         expect(text).toContain('/AFRelationship/Alternative')
         expect(text).toContain(
             '<fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>',
+        )
+    })
+
+    test('the ZUGFeRD recipe shows the text of a direct debit', () => {
+        const collectedInvoice = exported<
+            (order: Omit<InvoiceInput, 'payment'>) => Invoice
+        >('recipes/zugferd-direct-debit.ts', 'collectedInvoice')
+        const invoice = collectedInvoice({
+            ...recipeOrder,
+            lines: [
+                { name: 'Hosting', quantity: 1, unitCode: 'MON', unitPrice: 9 },
+            ],
+        })
+        const shown = paymentLines({ invoice, locale: 'de-DE' })
+        expect(read('docs/recipes/zugferd.md')).toContain(
+            `\n\`\`\`text\n${shown.join('\n')}\n\`\`\`\n`,
+        )
+        expect(invoiceToXml(invoice, { format: 'factur-x' })).toContain(
+            '<ram:IBANID>DE02120300000000202051<',
         )
     })
 

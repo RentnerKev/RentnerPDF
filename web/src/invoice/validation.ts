@@ -136,6 +136,16 @@ function validateXRechnung(invoice: Invoice, report: Report): void {
     if (invoice.payment === undefined) {
         report('BR-DE-1', 'payment', 'XRechnung requires payment instructions')
     }
+    if (
+        invoice.payment?.meansCode === '59' &&
+        invoice.payment.debitedIban === undefined
+    ) {
+        report(
+            'BR-DE-31',
+            'payment.debitedIban',
+            'XRechnung requires the account of the buyer for a direct debit',
+        )
+    }
     if (invoice.seller.contact === undefined) {
         report(
             'BR-DE-2',

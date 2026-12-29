@@ -20,13 +20,19 @@ interface InputTypes {
     line: Input.InvoiceLineInput
     allowance: Input.InvoiceAllowanceInput
     lineAllowance: Input.InvoiceLineAllowanceInput
-    payment: Input.InvoicePaymentInput
+    creditTransfer: Input.InvoiceCreditTransferInput
+    directDebit: Input.InvoiceDirectDebitInput
 }
+
+/** The fields of a type that can have a value: not those of type `never`. */
+type FieldsOf<Type> = {
+    [Name in keyof Type]-?: [Type[Name]] extends [undefined] ? never : Name
+}[keyof Type]
 
 /** The fields that only one of the two has. */
 type Difference<Kind extends InputKind> =
-    | Exclude<Names<Kind>, keyof InputTypes[Kind]>
-    | Exclude<keyof InputTypes[Kind], Names<Kind>>
+    | Exclude<Names<Kind>, FieldsOf<InputTypes[Kind]>>
+    | Exclude<FieldsOf<InputTypes[Kind]>, Names<Kind>>
 
 // An error here names the fields that are missing or too many.
 export const complete: {
@@ -47,7 +53,8 @@ export const complete: {
     line: true,
     allowance: true,
     lineAllowance: true,
-    payment: true,
+    creditTransfer: true,
+    directDebit: true,
 }
 
 /** Charges are read as allowances, so they must have the same fields. */
