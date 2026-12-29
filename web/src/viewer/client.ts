@@ -182,7 +182,8 @@ async function openSource(
             // A path that does not name XML has started the engine: stop it.
             client.close()
             stopEngine(base)
-            dropExpectedWorker()
+            if (typeof source === 'string' || source instanceof URL)
+                dropExpectedWorker(resolvePdfUrl(source.toString()).href, base)
             return input
         }
         let supplied = password

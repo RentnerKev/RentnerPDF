@@ -1,4 +1,4 @@
-import { subscribeAbort, throwIfAborted } from '../engine/abort.ts'
+import { raceAbort, subscribeAbort, throwIfAborted } from '../engine/abort.ts'
 import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { concatBytes } from '../engine/bytes.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
@@ -305,6 +305,9 @@ export async function snapshot(
     }
     prepare?.('layout')
     // Most viewers show PDFs, which need none of the code for elements.
-    const { layoutInput } = await import('./layout-source.ts')
+    const { layoutInput } = await raceAbort(
+        import('./layout-source.ts'),
+        signal,
+    )
     return { layout: await layoutInput(source, signal) }
 }

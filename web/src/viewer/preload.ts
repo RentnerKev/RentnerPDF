@@ -15,8 +15,8 @@ interface HeldWorker {
     readonly timer: Timer
     readonly base: string | undefined
     readonly worker: ViewerWorker
-    /** For a viewer whose file may still turn out to be XML. */
-    isExpected: boolean
+    /** The URL of the only viewer it waits for, whose file may be XML. */
+    expectedFor: string | undefined
 }
 interface HeldDownload {
     readonly timer: Timer
@@ -52,7 +52,7 @@ function dropDownload(): void {
 
 function holdWorker(
     base: string | undefined,
-    isExpected = false,
+    expectedFor?: string,
 ): ViewerWorker {
     if (heldWorker && heldWorker.base !== base) dropWorker()
     if (!heldWorker) {
@@ -61,7 +61,7 @@ function holdWorker(
             timer: setTimeout(dropWorker, keepMs),
             base,
             worker,
-            isExpected,
+            expectedFor,
         }
         // The viewer starts another worker, which reports the error.
         worker.addEventListener('error', (event) => {
@@ -70,7 +70,7 @@ function holdWorker(
             dropWorker()
         })
     }
-    heldWorker.isExpected &&= isExpected
+    if (expectedFor === undefined) heldWorker.expectedFor = undefined
     return heldWorker.worker
 }
 
@@ -135,12 +135,16 @@ export function expectViewer(
 ): void {
     if ((globalThis as { document?: unknown }).document === undefined) return
     if (!heldDownload) holdDownload(url, ranged, undefined)
-    if (!heldWorker) holdWorker(base, true)
+    if (!heldWorker) holdWorker(base, url)
 }
 
-/** Drops the worker of `expectViewer()`, because the file is XML. */
-export function dropExpectedWorker(): void {
-    if (heldWorker?.isExpected) dropWorker()
+/** Drops the worker of `expectViewer()`, because the file at `url` is XML. */
+export function dropExpectedWorker(
+    url: string,
+    base: string | undefined,
+): void {
+    if (heldWorker?.expectedFor === url && heldWorker.base === base)
+        dropWorker()
 }
 
 /** Hands over the worker that waits for a viewer with these files. */

@@ -360,14 +360,22 @@ test('XML drops the worker that PdfViewer started, but no other', async () => {
         'api/invoices/7 bytes=0-65535',
     ])
 
-    // The worker of a preload waits for the next PDF.
-    expectPdf(invoice, undefined)
-    preloadPdfViewer()
+    // Another viewer still waits for the worker.
+    expectPdf(url, undefined)
     await openViewerSource(invoice, {})
+    await openViewerSource(new Blob(['<?xml version="1.0"?><Invoice/>']), {})
     expect(workers.map(({ isTerminated }) => isTerminated)).toEqual([
         true,
         false,
     ])
+    jest.advanceTimersByTime(tooLong)
+    workers = []
+
+    // The worker of a preload waits for the next PDF.
+    expectPdf(invoice, undefined)
+    preloadPdfViewer()
+    await openViewerSource(invoice, {})
+    expect(workers.map(({ isTerminated }) => isTerminated)).toEqual([false])
 })
 
 test('does nothing on a server', () => {

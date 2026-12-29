@@ -168,6 +168,28 @@ test('aborts a fetch still waiting for HTTP headers', async () => {
     }
 })
 
+test('does not wait for the code of a layout after an abort', async () => {
+    const controller = new AbortController()
+    let isRead = false
+    const pending = snapshot(
+        {
+            document: { pages: [] },
+            get fonts() {
+                isRead = true
+                return []
+            },
+        },
+        controller.signal,
+    )
+    controller.abort('source replaced')
+    await expect(pending).rejects.toMatchObject({
+        code: 'ABORTED',
+        cause: 'source replaced',
+    })
+    await import('../../viewer/layout-source.ts')
+    expect(isRead).toBe(false)
+})
+
 test('reports progress with an accurate final size for unknown-length downloads', async () => {
     const stream = new ReadableStream({
         start(controller) {

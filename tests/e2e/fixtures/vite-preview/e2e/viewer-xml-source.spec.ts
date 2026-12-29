@@ -209,12 +209,15 @@ test('recognizes XML from a URL by its content and names the saved file', async 
             contentType: 'application/octet-stream',
         }),
     )
-    // The engine starts before the response tells what the file is.
+    // The engine and the worker start before the response tells what the file
+    // is.
     await page.route(pdfReader, () => {})
     const stopped: string[] = []
     page.on('requestfailed', (request) => stopped.push(request.url()))
     await openSources(page, '&fileName=RE-2026-0101')
     const loaded = watch(page)
+    let closed = 0
+    page.on('worker', (worker) => worker.on('close', () => closed++))
     await page.evaluate(() => window.openViewerSource('/api/invoices/101'))
     await expect(fields(page).first()).toHaveText('Invoice numberRE-2026-0101')
     const [file] = await Promise.all([
@@ -222,9 +225,13 @@ test('recognizes XML from a URL by its content and names the saved file', async 
         button(page, 'Download XML').click(),
     ])
     expect(file.suggestedFilename()).toBe('RE-2026-0101.xml')
-    expect(loaded.workers).toEqual([])
-    expect(loaded.engine()).toHaveLength(1)
-    expect(stopped).toEqual([expect.stringMatching(pdfReader)])
+    // Firefox reports no worker that ends before its script has run.
+    expect(loaded.workers.length).toBeLessThanOrEqual(1)
+    await expect.poll(() => closed).toBe(loaded.workers.length)
+    expect(loaded.engine().filter((path) => pdfReader.test(path))).toHaveLength(
+        1,
+    )
+    expect(stopped.filter((url) => pdfReader.test(url))).toHaveLength(1)
 })
 
 /** Saves the report of the validation: its name and its JSON. */
@@ -367,7 +374,7 @@ async function holdResponse(page: Page, path: string, body: string | Buffer) {
     return () => release?.()
 }
 
-test('starts the worker with the first bytes of a URL that names no PDF', async ({
+test('starts the engine and the worker while a URL that names no PDF is pending', async ({
     page,
 }) => {
     const release = await holdResponse(page, '/api/documents/7', pdf)
@@ -377,11 +384,10 @@ test('starts the worker with the first bytes of a URL that names no PDF', async 
         page.waitForRequest('**/api/documents/7'),
         page.evaluate(() => window.openViewerSource('/api/documents/7')),
     ])
-    // The engine is on its way, but invoice XML would need no worker.
     await expect
-        .poll(() => loaded.engine())
-        .toEqual([expect.stringMatching(/rentnerpdf_viewer.*\.wasm$/)])
-    expect(loaded.workers).toEqual([])
+        .poll(() => loaded.engine().filter((path) => pdfReader.test(path)))
+        .toHaveLength(1)
+    await expect.poll(() => loaded.workers).toHaveLength(1)
     release()
     await expect(canvas(page, 1)).toBeVisible()
     expect(loaded.workers).toHaveLength(1)

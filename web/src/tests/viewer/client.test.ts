@@ -22,7 +22,6 @@ import type {
     ViewerRequest,
     ViewerResponse,
 } from '../../viewer/Types/protocol.types.ts'
-import { dropExpectedWorker } from '../../viewer/preload.ts'
 import type { PdfViewerDocument } from '../../viewer/Types/viewer.types.ts'
 import { xmlInvoiceLayout } from '../../viewer/xml-invoice-layout.ts'
 import { fixture } from '../fixtures.ts'
@@ -415,7 +414,6 @@ async function onPage(
             () => opened(),
             async () => {
                 await task(engines)
-                dropExpectedWorker()
             },
         )
     } finally {
