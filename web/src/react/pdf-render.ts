@@ -30,7 +30,7 @@ export function debounceDelay(debounceMs: number | undefined): number {
 }
 
 /** The renderer that an application passed, or else the page's own. */
-async function resolveRenderer(
+export async function resolveRenderer(
     engine: PdfRendererSource | undefined,
 ): Promise<PdfRenderer> {
     // On demand, so an application with its own engine never loads it.

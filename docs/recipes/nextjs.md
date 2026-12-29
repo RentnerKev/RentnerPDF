@@ -212,4 +212,4 @@ export default function SampleViewer() {
 }
 ```
 
-**The pitfall:** `PdfViewer` or `usePdf()` in a component that Next.js also renders on the server. The build fails with `TypeError: Cannot read properties of null (reading 'useRef')`, because packages in `serverExternalPackages` load React from `node_modules` while Next.js renders with its own copy. Load such a component with `next/dynamic` and `ssr: false` as above, from a file of your app: Turbopack cannot do this with `import('@rentnerkev/pdf/viewer')` itself. `PdfPreview` needs no `ssr: false`.
+**The pitfall:** `PdfViewer` or `usePdf()` in a component that Next.js also renders on the server. The build fails with `TypeError: Cannot read properties of null (reading 'useRef')`, because packages in `serverExternalPackages` load React from `node_modules` while Next.js renders with its own copy. Load such a component with `next/dynamic` and `ssr: false` as above, from a file of your app: Turbopack cannot do this with `import('@rentnerkev/pdf/viewer')` itself. `PdfPreview` and `PdfDownload` need no `ssr: false`.

@@ -82,7 +82,7 @@ test('TypeScript 5.7 consumes the emitted declarations in NodeNext and Bundler',
                 "import { createEngine, createWorkerEngine, document, isLineCount, page, rentnerPdfMergeConfig, serveRenderWorker, text, type RentnerPdfClassGroupId, type RentnerPdfMergeConfig, type WorkerEngine, type WorkerEngineOptions } from '@rentnerkev/pdf'",
                 "import * as worker from '@rentnerkev/pdf/worker'",
                 "import * as tailwindMerge from '@rentnerkev/pdf/tailwind-merge'",
-                "import { PdfPreview, usePdf, viewerGerman, type PdfLivePreviewProps, type PdfViewerProps, type PdfViewerProviderProps } from '@rentnerkev/pdf/react'",
+                "import { PdfDownload, PdfPreview, usePdf, viewerGerman, type PdfDownloadProps, type PdfLivePreviewProps, type PdfViewerProps, type PdfViewerProviderProps } from '@rentnerkev/pdf/react'",
                 'const doc = document({}, [page({}, [text("TypeScript 5.7")])])',
                 'const engine = await createEngine({ backend: "wasm" })',
                 'const typed: Uint8Array = await engine.render(doc)',
@@ -93,7 +93,8 @@ test('TypeScript 5.7 consumes the emitted declarations in NodeNext and Bundler',
                 // `language={german ? viewerGerman : undefined}`, as in the docs.
                 'const language = Math.random() < 0.5 ? viewerGerman : undefined',
                 "const languages: [Pick<PdfViewerProps, 'language'>, Pick<PdfViewerProviderProps, 'language'>, Pick<PdfLivePreviewProps<string>, 'language'>] = [{ language }, { language }, { language }]",
-                'export { aliases, languages, PdfPreview, sameTypes, typed, usePdf }',
+                "const download: PdfDownloadProps = { document: doc, fileName: 'invoice.pdf', error: (error) => String(error) }",
+                'export { aliases, download, languages, PdfDownload, PdfPreview, sameTypes, typed, usePdf }',
             ].join('\n'),
         )
         for (const [module, moduleResolution, exact] of [

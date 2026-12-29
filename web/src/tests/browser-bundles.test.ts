@@ -103,6 +103,17 @@ const selections = [
         excluded: [...engineModules, 'react/render', 'react/static'],
     },
     {
+        entry: 'react',
+        symbol: 'PdfDownload',
+        budget: 2.5 * 1024,
+        excluded: [
+            ...engineModules,
+            'react/render',
+            'react/static',
+            'react/Components/PdfViewer/PdfViewer.js',
+        ],
+    },
+    {
         entry: 'viewer',
         symbol: 'PdfViewerProvider',
         budget: 2 * 1024,
