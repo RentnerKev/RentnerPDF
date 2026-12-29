@@ -1,6 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties } from 'react'
 import type { PreviewRender } from '../../../../preview/Types/session.types.ts'
 import type { PdfPageBox } from '../../../../viewer/core.ts'
+import type { PlaceholderProps } from '../../../Types/preview.types.ts'
 import type { PdfViewerProps } from '../../PdfViewer/Types/viewer.types.ts'
 
 /**
@@ -15,24 +16,27 @@ export interface PdfPreviewElement extends PdfPageBox {
     readonly page: number
 }
 
-export interface PdfLivePreviewProps<Input> extends Pick<
-    PdfViewerProps,
-    | 'classNames'
-    | 'theme'
-    | 'unstyled'
-    | 'language'
-    | 'nonce'
-    | 'toolbarIcons'
-    | 'toolbarSelect'
-    | 'tooltip'
-    | 'initialScale'
-    | 'scale'
-    | 'onScaleChange'
-    | 'initialPageMode'
-    | 'fileName'
-    | 'assetBaseUrl'
-    | 'onError'
-> {
+export interface PdfLivePreviewProps<Input>
+    extends
+        PlaceholderProps,
+        Pick<
+            PdfViewerProps,
+            | 'classNames'
+            | 'theme'
+            | 'unstyled'
+            | 'language'
+            | 'nonce'
+            | 'toolbarIcons'
+            | 'toolbarSelect'
+            | 'tooltip'
+            | 'initialScale'
+            | 'scale'
+            | 'onScaleChange'
+            | 'initialPageMode'
+            | 'fileName'
+            | 'assetBaseUrl'
+            | 'onError'
+        > {
     /**
      * The data of the document, for example a form's values. The preview
      * renders again when its content changes: plain objects, arrays, dates
@@ -59,8 +63,6 @@ export interface PdfLivePreviewProps<Input> extends Pick<
     readonly toolbar?: PdfViewerProps['toolbar']
     /** The viewer's sidebar, loaded on demand. Defaults to none. */
     readonly sidebar?: PdfViewerProps['sidebar']
-    /** Shown until the first pages are ready. Defaults to nothing. */
-    readonly fallback?: ReactNode
     /** The accessible name. Defaults to "PDF preview" in English. */
     readonly title?: string
     readonly className?: string

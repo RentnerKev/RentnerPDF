@@ -95,6 +95,7 @@ export function schedulePdfRender({
     debounceMs,
     update,
     onRendered,
+    onError,
 }: PdfRenderSchedule): () => void {
     const controller = new AbortController()
     const { signal } = controller
@@ -113,7 +114,9 @@ export function schedulePdfRender({
             update(rendered(result))
             onRendered?.()
         } catch (error) {
-            if (!signal.aborted) update(failed(error))
+            if (signal.aborted) return
+            update(failed(error))
+            onError?.(error)
         }
     }
     const timer = setTimeout(() => {

@@ -1,16 +1,9 @@
-import { type RenderInput, RentnerPdfError } from '@rentnerkev/pdf'
+import type { RenderInput } from '@rentnerkev/pdf'
 import { usePdf } from '@rentnerkev/pdf/react'
+import { errorText } from '../error-text.ts'
 import { loggedEngine } from '../renderer-log.ts'
 
 const statusEngine = loggedEngine('status')
-
-function errorText(error: unknown): string {
-    return error instanceof RentnerPdfError
-        ? error.code
-        : error === undefined
-          ? ''
-          : String(error)
-}
 
 /** `usePdf` itself: status, page count, error and a download link. */
 export function InvoiceStatus({ document }: { document: RenderInput }) {

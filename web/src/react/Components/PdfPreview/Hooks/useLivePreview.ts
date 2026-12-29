@@ -21,6 +21,7 @@ export function useLivePreview<Input>({
 }: PdfLivePreviewProps<Input>) {
     const [current, setCurrent] = useState({ input, render })
     const [snapshot, setSnapshot] = useState<PreviewSnapshot>()
+    const [failure, setFailure] = useState<{ readonly error?: unknown }>({})
     const latest = useLatest({ render, assetBaseUrl, onElementClick })
     const handleError = useViewerErrors(onError)
     // Another function does the same work, another URL does not.
@@ -45,7 +46,10 @@ export function useLivePreview<Input>({
                 isRemote: (shown) => typeof shown.render === 'string',
                 assetBaseUrl: () => latest.current.assetBaseUrl,
                 onChange: setSnapshot,
-                onError: handleError,
+                onError(error) {
+                    setFailure({ error })
+                    handleError(error)
+                },
             }),
     )
     const [handleElement] = useState(
@@ -75,6 +79,7 @@ export function useLivePreview<Input>({
         state: {
             document: state,
             pdf: snapshot?.kind === 'pdf' ? snapshot.pdf : undefined,
+            failure,
         },
         handler: {
             handleError,

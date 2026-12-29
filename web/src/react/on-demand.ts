@@ -1,15 +1,17 @@
 import {
     createElement,
     useCallback,
+    useState,
     useSyncExternalStore,
     type ComponentType,
     type ReactNode,
 } from 'react'
-import { useViewerErrors } from './Hooks/useViewerErrors.ts'
+import { useLatest } from './Hooks/useLatest.ts'
+import { placeholder } from './placeholder.ts'
+import type { PlaceholderProps } from './Types/preview.types.ts'
 
-interface OnDemandProps {
-    /** Shown until the code has arrived. */
-    readonly fallback?: ReactNode
+/** Shows `fallback` until the code has arrived, or `error` if it does not. */
+interface OnDemandProps extends PlaceholderProps {
     /** Called when the code cannot be loaded; the next mount tries again. */
     readonly onError?: (error: unknown) => void
 }
@@ -32,7 +34,8 @@ export function onDemand<Props extends object>(
     }
 
     return function OnDemand(props: Props & OnDemandProps): ReactNode {
-        const handleError = useViewerErrors(props.onError)
+        const [state, setState] = useState<{ readonly error?: unknown }>({})
+        const onError = useLatest(props.onError)
         const subscribe = useCallback(
             (onChange: () => void): (() => void) => {
                 let isCurrent = true
@@ -41,20 +44,24 @@ export function onDemand<Props extends object>(
                         Loaded ??= await load()
                         if (isCurrent) onChange()
                     } catch (error) {
-                        if (isCurrent) handleError(error)
+                        if (!isCurrent) return
+                        setState({ error })
+                        onError.current?.(error)
                     }
                 })()
                 return () => {
                     isCurrent = false
                 }
             },
-            [handleError],
+            [onError],
         )
         const Component = useSyncExternalStore(
             subscribe,
             getLoaded,
             getServerLoaded,
         )
-        return Component ? createElement(Component, props) : props.fallback
+        return Component
+            ? createElement(Component, props)
+            : placeholder(props, state)
     }
 }

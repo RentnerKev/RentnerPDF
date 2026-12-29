@@ -1,5 +1,6 @@
 import { createElement, type ReactNode } from 'react'
 import { onDemand } from '../../on-demand.ts'
+import { placeholder } from '../../placeholder.ts'
 import type { PdfLivePreviewProps } from './Types/live-preview.types.ts'
 import type { PdfPreviewProps } from '../../Types/preview.types.ts'
 import { usePdf } from '../../Hooks/usePdf.ts'
@@ -33,6 +34,10 @@ const LivePreview = /* @__PURE__ */ onDemand<PdfLivePreviewProps<unknown>>(
  * history stays empty. A missing document shows the fallback. Other props go
  * to the `<iframe>`.
  *
+ * Both forms show `fallback` until there are pages, and `error` instead once
+ * a render has failed. After a later failure the previous pages stay.
+ * `onError` gets every error.
+ *
  * ```tsx
  * <PdfPreview document={<Invoice invoice={invoice} />} className="h-full w-full" />
  * ```
@@ -57,14 +62,16 @@ function PdfFilePreview({
     document,
     engine,
     debounceMs,
-    fallback = null,
+    onError,
+    fallback,
+    error,
     title = 'PDF preview',
     ...frame
 }: PdfPreviewProps): ReactNode {
-    const { state } = usePdf(document, { engine, debounceMs })
+    const { state } = usePdf(document, { engine, debounceMs, onError })
 
     return state.url === undefined
-        ? fallback
+        ? placeholder({ fallback, error }, state)
         : createElement('iframe', {
               ...frame,
               key: state.url,

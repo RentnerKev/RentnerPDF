@@ -48,9 +48,13 @@ export function App() {
                 />
                 Broken document
             </label>
+            <output data-testid="reported">{state.errors.join()}</output>
             {state.mounted && (
                 <Activity mode={state.visible ? 'visible' : 'hidden'}>
-                    <InvoicePreview document={state.document} />
+                    <InvoicePreview
+                        document={state.document}
+                        onError={handler.reportError}
+                    />
                     <InvoiceStatus document={state.document} />
                 </Activity>
             )}

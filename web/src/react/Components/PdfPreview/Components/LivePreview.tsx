@@ -4,6 +4,7 @@ import { useLivePreview } from '../Hooks/useLivePreview.ts'
 import { usePdfFrame } from '../Hooks/usePdfFrame.ts'
 import { usePdfViewerAppearance } from '../../PdfViewer/Hooks/usePdfViewerAppearance.ts'
 import { onDemand } from '../../../on-demand.ts'
+import { placeholder } from '../../../placeholder.ts'
 import { ElementContext, PageElements } from './PageElements.tsx'
 import type { PdfLivePreviewProps } from '../Types/live-preview.types.ts'
 import type { ViewerTools } from '../../PdfViewer/Types/viewer.types.ts'
@@ -63,7 +64,8 @@ export function LivePreview<Input>(
         render: _render,
         assetBaseUrl: _assetBaseUrl,
         onElementClick: _onElementClick,
-        fallback = null,
+        fallback,
+        error,
         toolbar = false,
         sidebar = false,
         ...viewer
@@ -82,7 +84,8 @@ export function LivePreview<Input>(
                 fallback={fallback}
             />
         )
-    if (state.document === undefined) return fallback
+    if (state.document === undefined)
+        return placeholder({ fallback, error }, state.failure)
     return (
         <ElementContext value={handler.handleElement}>
             <ViewerShell
