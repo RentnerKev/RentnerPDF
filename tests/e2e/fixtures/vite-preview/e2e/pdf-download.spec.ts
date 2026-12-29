@@ -27,9 +27,12 @@ test('a click renders the document and saves the PDF', async ({ page }) => {
     const workers: string[] = []
     page.on('worker', (worker) => workers.push(worker.url()))
     // Holds the engine back until the test has seen the busy button.
-    const seen = Promise.withResolvers<void>()
+    let release!: () => void
+    const seen = new Promise<void>((resolve) => {
+        release = resolve
+    })
     await page.route(/rentnerpdf_worker/, async (route) => {
-        await seen.promise
+        await seen
         await route.continue()
     })
     await page.goto('/built-in.html')
@@ -39,7 +42,7 @@ test('a click renders the document and saves the PDF', async ({ page }) => {
     const first = download(page)
     await expect(button(page)).toHaveText('Rendering …')
     await expect(button(page)).toHaveAttribute('aria-busy', 'true')
-    seen.resolve()
+    release()
     const { name, bytes } = await first
     expect(name).toBe('invoice.pdf')
     expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
