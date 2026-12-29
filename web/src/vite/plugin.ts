@@ -20,6 +20,7 @@ import type {
     NitroLike,
     RentnerPdfViteOptions,
     RentnerPdfVitePlugin,
+    RentnerPdfVitePluginHooks,
     ResolveContextLike,
 } from './Types/plugin.types.ts'
 
@@ -85,39 +86,10 @@ function isClient(
         : environment.config.consumer === 'client'
 }
 
-/**
- * The optional Vite plugin (D-23). In Nitro builds (TanStack Start, Nitro
- * with Vite) it keeps `@rentnerkev/pdf`, `react` and `react-dom` external
- * and traced into the server output. In client builds it checks the
- * generated bundle: engine code that survives tree shaking
- * (`createEngine()`, `render()`, `renderToPdf()`) is a build error that
- * names the importing modules, while components, factories, `usePdf()`,
- * `<PdfPreview>` and `createWorkerEngine()` stay allowed, and so do worker
- * bundles that call `serveRenderWorker()`. `client: 'allow'` permits
- * WebAssembly rendering in the browser. `@rentnerkev/pdf/node` and
- * `@rentnerkev/pdf/ai` always fail in client builds.
- *
- * The plugin also serves the files for rendering in a browser, the worker,
- * the WebAssembly modules and the default fonts of the installed version: in
- * `vite dev`, and as assets of a client build whose pages or workers load
- * them. `createWorkerEngine()` needs no `assetBaseUrl` then.
- *
- * In `vite dev`, an open page follows the changes of a PDF document, also of
- * one that only the server renders: `<PdfViewer>` loads its URL again, and
- * `<PdfPreview>` renders again. The page itself does not reload.
- *
- * ```ts
- * import { rentnerPdf } from '@rentnerkev/pdf/vite'
- *
- * export default defineConfig({ plugins: [rentnerPdf(), tanstackStart(), nitro()] })
- * ```
- *
- * @experimental Exempt from SemVer in 1.x until promoted: it follows
- * Nitro's module API, which still changes quickly.
- */
-export function rentnerPdf(
+/** The plugin with the hooks that Vite and Nitro call. */
+export function vitePlugin(
     options: RentnerPdfViteOptions = {},
-): RentnerPdfVitePlugin {
+): RentnerPdfVitePluginHooks {
     let build = false
     /** Whether open pages hear of changes. */
     let hot = false
@@ -212,4 +184,40 @@ export function rentnerPdf(
             this.error(clientEngineMessage([...importers]))
         },
     }
+}
+
+/**
+ * The optional Vite plugin (D-23). In Nitro builds (TanStack Start, Nitro
+ * with Vite) it keeps `@rentnerkev/pdf`, `react` and `react-dom` external
+ * and traced into the server output. In client builds it checks the
+ * generated bundle: engine code that survives tree shaking
+ * (`createEngine()`, `render()`, `renderToPdf()`) is a build error that
+ * names the importing modules, while components, factories, `usePdf()`,
+ * `<PdfPreview>` and `createWorkerEngine()` stay allowed, and so do worker
+ * bundles that call `serveRenderWorker()`. `client: 'allow'` permits
+ * WebAssembly rendering in the browser. `@rentnerkev/pdf/node` and
+ * `@rentnerkev/pdf/ai` always fail in client builds.
+ *
+ * The plugin also serves the files for rendering in a browser, the worker,
+ * the WebAssembly modules and the default fonts of the installed version: in
+ * `vite dev`, and as assets of a client build whose pages or workers load
+ * them. `createWorkerEngine()` needs no `assetBaseUrl` then.
+ *
+ * In `vite dev`, an open page follows the changes of a PDF document, also of
+ * one that only the server renders: `<PdfViewer>` loads its URL again, and
+ * `<PdfPreview>` renders again. The page itself does not reload.
+ *
+ * ```ts
+ * import { rentnerPdf } from '@rentnerkev/pdf/vite'
+ *
+ * export default defineConfig({ plugins: [rentnerPdf(), tanstackStart(), nitro()] })
+ * ```
+ *
+ * The configuration stays as it is when Vite or Nitro change: then the
+ * plugin follows them in a new version.
+ */
+export function rentnerPdf(
+    options?: RentnerPdfViteOptions,
+): RentnerPdfVitePlugin {
+    return vitePlugin(options)
 }
