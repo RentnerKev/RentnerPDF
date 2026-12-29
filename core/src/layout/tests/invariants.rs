@@ -374,11 +374,17 @@ fn widows_and_orphans(laid: &Laid) -> Check {
             usize::from(node.breaks.widows),
             usize::from(node.breaks.orphans),
         );
+        // Lines that go on in the next column stay on their page: a column can
+        // be too short for all of them, so all columns of a page count.
+        let on_page = |page: usize| {
+            let lines = fragments.iter().filter(|(other, _)| *other == page);
+            lines.map(|(_, lines)| lines.len()).sum::<usize>()
+        };
         for pair in fragments.windows(2) {
             let [(before_page, before), (after_page, after)] = pair else {
                 continue;
             };
-            if before.len() >= orphans && after.len() >= widows {
+            if on_page(*before_page) >= orphans && on_page(*after_page) >= widows {
                 continue;
             }
             if before_page == after_page {
