@@ -1,7 +1,7 @@
 import type { Engine } from '../../engine/Types/engine.types.ts'
 import type { XmlInvoiceReadOptions } from './xml-invoice.types.ts'
 
-/** @experimental Options of `renderXmlInvoice()`. */
+/** Options of `renderXmlInvoice()`. */
 export interface XmlInvoiceRenderOptions extends XmlInvoiceReadOptions {
     /**
      * The name of the XML file, which the first page names as the original

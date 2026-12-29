@@ -9,7 +9,9 @@ import type {
 import type {
     XmlInvoiceLimits,
     XmlInvoiceReadOptions,
+    XmlInvoiceSource,
 } from './Types/xml-invoice.types.ts'
+import { xmlInvoiceInput } from './xml-invoice-source.ts'
 
 const defaultLimits: XmlInvoiceReadLimits = {
     maxInputBytes: 32 * 1024 * 1024,
@@ -69,12 +71,13 @@ export function wasmUrlOf(options: XmlInvoiceReadOptions): URL | undefined {
  */
 export async function runXmlInvoice(
     load: () => Promise<XmlInvoiceJsonReader>,
-    xml: string | Uint8Array,
+    xml: XmlInvoiceSource,
     options: XmlInvoiceReadOptions,
     signal?: AbortSignal,
 ): Promise<unknown> {
+    const input = xmlInvoiceInput(xml)
     const limits = limitsOf(options.limits)
-    const size = typeof xml === 'string' ? xml.length : xml.byteLength
+    const size = input.length
     if (size > limits.maxInputBytes)
         return {
             status: 'unreadable',
@@ -84,7 +87,7 @@ export async function runXmlInvoice(
     const run = await load()
     // Loading can take a while: skip the XML of a request given up meanwhile.
     signal?.throwIfAborted()
-    const result: unknown = JSON.parse(await run(xml, limits))
+    const result: unknown = JSON.parse(await run(input, limits))
     withUndefined(result)
     return result
 }

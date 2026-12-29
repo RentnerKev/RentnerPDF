@@ -1,13 +1,15 @@
-import type {
-    InvoiceAddress,
-    InvoiceContact,
-    InvoicePartyInput,
-    InvoiceTax,
-    InvoiceTotals,
-} from './invoice.types.ts'
+// The types of received invoices are stable (SemVer). They share none with
+// the experimental input of createInvoice(), so that it can change without
+// them.
 
 /**
- * @experimental Resource limits of `readXmlInvoice()` and
+ * The XML of an invoice: text, or bytes such as the file of an upload or the
+ * `xml` of `getInvoiceFile()`.
+ */
+export type XmlInvoiceSource = string | Uint8Array | ArrayBuffer
+
+/**
+ * Resource limits of `readXmlInvoice()` and
  * `validateXmlInvoice()`. Absent fields keep
  * their defaults; `Infinity` lifts one. Besides, the model of the invoice
  * may take at most sixteen bytes per byte of the XML as `maxInputBytes`
@@ -25,7 +27,7 @@ export interface XmlInvoiceLimits {
     readonly maxAttributes?: number
 }
 
-/** @experimental Options of `readXmlInvoice()` and `validateXmlInvoice()`. */
+/** Options of `readXmlInvoice()` and `validateXmlInvoice()`. */
 export interface XmlInvoiceReadOptions {
     readonly limits?: XmlInvoiceLimits
     /**
@@ -38,17 +40,20 @@ export interface XmlInvoiceReadOptions {
 }
 
 /**
- * @experimental The syntax of EN 16931 that the XML uses: Cross Industry
+ * The syntax of EN 16931 that the XML uses: Cross Industry
  * Invoice (Factur-X, ZUGFeRD 2.x and XRechnung CII) or a UBL 2.1 invoice or
  * credit note.
  */
 export type XmlInvoiceSyntax = 'cii' | 'ubl-invoice' | 'ubl-credit-note'
 
-/** @experimental A known profile, recognized by the specification identifier (BT-24). */
+/**
+ * A known profile, recognized by the specification identifier (BT-24). A
+ * minor release can recognize more of them.
+ */
 export type XmlInvoiceProfile =
     'MINIMUM' | 'BASIC WL' | 'BASIC' | 'EN 16931' | 'EXTENDED' | 'XRECHNUNG'
 
-/** @experimental Where an element of the XML starts. */
+/** Where an element of the XML starts. */
 export interface XmlInvoiceLocation {
     /** One-based line of the start tag. */
     readonly line: number
@@ -64,7 +69,7 @@ export interface XmlInvoiceLocation {
 }
 
 /**
- * @experimental A value of the XML: of an element, or of an attribute,
+ * A value of the XML: of an element, or of an attribute,
  * which has the location of its element and an `@name` step in its path.
  */
 export interface XmlInvoiceValue extends XmlInvoiceLocation {
@@ -77,77 +82,76 @@ export interface XmlInvoiceValue extends XmlInvoiceLocation {
     readonly text: string
 }
 
-/** @experimental An amount and its `currencyID`. */
+/** An amount and its `currencyID`. */
 export interface XmlInvoiceAmount extends XmlInvoiceValue {
     readonly currency: XmlInvoiceValue | undefined
 }
 
-/** @experimental A quantity and its unit of measure. */
+/** A quantity and its unit of measure. */
 export interface XmlInvoiceQuantity extends XmlInvoiceValue {
     readonly unitCode: XmlInvoiceValue | undefined
 }
 
-/** @experimental An identifier and its scheme, for example a GLN and '0088'. */
+/** An identifier and its scheme, for example a GLN and '0088'. */
 export interface XmlInvoiceIdentifier extends XmlInvoiceValue {
     readonly scheme: XmlInvoiceValue | undefined
 }
 
 /**
- * @experimental An item classification identifier (BT-158) with its list
+ * An item classification identifier (BT-158) with its list
  * as scheme and the version of the list.
  */
 export interface XmlInvoiceClassification extends XmlInvoiceIdentifier {
     readonly schemeVersion: XmlInvoiceValue | undefined
 }
 
-/** @experimental A date and, in CII, its format code. */
+/** A date and, in CII, its format code. */
 export interface XmlInvoiceDate extends XmlInvoiceValue {
     readonly format: XmlInvoiceValue | undefined
 }
 
-/** @experimental A Base64 attachment of a supporting document. */
+/** A Base64 attachment of a supporting document. */
 export interface XmlInvoiceBinaryObject extends XmlInvoiceValue {
     readonly mimeCode: XmlInvoiceValue | undefined
     readonly filename: XmlInvoiceValue | undefined
 }
 
-/**
- * @experimental The fields of a type of the invoice that `createInvoice()`
- * takes, as values of the XML, each of them possibly absent.
- */
-export type XmlInvoiceFields<Fields, Value = XmlInvoiceValue> = Readonly<
-    Record<keyof Fields, Value | undefined>
->
-
-/** @experimental Postal address (BG-5, BG-8, BG-12, BG-15). */
-export interface XmlInvoiceAddress
-    extends XmlInvoiceLocation, XmlInvoiceFields<InvoiceAddress> {
+/** Postal address (BG-5, BG-8, BG-12, BG-15). */
+export interface XmlInvoiceAddress extends XmlInvoiceLocation {
+    readonly line1: XmlInvoiceValue | undefined
+    readonly line2: XmlInvoiceValue | undefined
     /** BT-162 and its counterparts. */
     readonly line3: XmlInvoiceValue | undefined
+    readonly city: XmlInvoiceValue | undefined
+    readonly postalCode: XmlInvoiceValue | undefined
     /** Country subdivision (BT-39 and its counterparts). */
     readonly subdivision: XmlInvoiceValue | undefined
+    readonly countryCode: XmlInvoiceValue | undefined
 }
 
-/** @experimental Contact (BG-6, BG-9). */
-export interface XmlInvoiceContact
-    extends XmlInvoiceLocation, XmlInvoiceFields<InvoiceContact> {}
+/** Contact (BG-6, BG-9). */
+export interface XmlInvoiceContact extends XmlInvoiceLocation {
+    readonly name: XmlInvoiceValue | undefined
+    readonly telephone: XmlInvoiceValue | undefined
+    readonly email: XmlInvoiceValue | undefined
+}
 
 /**
- * @experimental A party: seller (BG-4), buyer (BG-7), payee (BG-10) or tax
+ * A party: seller (BG-4), buyer (BG-7), payee (BG-10) or tax
  * representative of the seller (BG-11), as far as the syntax has its fields.
  */
-export interface XmlInvoiceParty
-    extends
-        XmlInvoiceLocation,
-        XmlInvoiceFields<
-            Pick<InvoicePartyInput, 'name' | 'vatId' | 'taxRegistrationId'>
-        > {
+export interface XmlInvoiceParty extends XmlInvoiceLocation {
+    readonly name: XmlInvoiceValue | undefined
     /** Party identifiers (BT-29, BT-46, BT-60). */
     readonly ids: readonly XmlInvoiceIdentifier[]
     /** Trading name (BT-28, BT-45). */
     readonly tradingName: XmlInvoiceValue | undefined
     /** Legal registration identifier (BT-30, BT-47, BT-61). */
     readonly legalRegistrationId: XmlInvoiceIdentifier | undefined
+    /** VAT identifier (BT-31, BT-48, BT-63). */
+    readonly vatId: XmlInvoiceValue | undefined
+    /** Tax registration identifier of the seller (BT-32). */
+    readonly taxRegistrationId: XmlInvoiceValue | undefined
     /** Additional legal information (BT-33). */
     readonly additionalLegalInformation: XmlInvoiceValue | undefined
     /** Electronic address (BT-34, BT-49). */
@@ -156,19 +160,19 @@ export interface XmlInvoiceParty
     readonly contact: XmlInvoiceContact | undefined
 }
 
-/** @experimental Invoice note (BG-1). UBL has no subject code. */
+/** Invoice note (BG-1). UBL has no subject code. */
 export interface XmlInvoiceNote extends XmlInvoiceLocation {
     readonly subjectCode: XmlInvoiceValue | undefined
     readonly content: XmlInvoiceValue | undefined
 }
 
-/** @experimental Preceding invoice reference (BG-3). */
+/** Preceding invoice reference (BG-3). */
 export interface XmlInvoicePrecedingInvoice extends XmlInvoiceLocation {
     readonly number: XmlInvoiceValue | undefined
     readonly issueDate: XmlInvoiceDate | undefined
 }
 
-/** @experimental Additional supporting document (BG-24). */
+/** Additional supporting document (BG-24). */
 export interface XmlInvoiceSupportingDocument extends XmlInvoiceLocation {
     readonly id: XmlInvoiceValue | undefined
     readonly description: XmlInvoiceValue | undefined
@@ -177,14 +181,14 @@ export interface XmlInvoiceSupportingDocument extends XmlInvoiceLocation {
     readonly attachment: XmlInvoiceBinaryObject | undefined
 }
 
-/** @experimental Invoicing period of the document (BG-14) or of a line (BG-26). */
+/** Invoicing period of the document (BG-14) or of a line (BG-26). */
 export interface XmlInvoicePeriod extends XmlInvoiceLocation {
     readonly start: XmlInvoiceDate | undefined
     readonly end: XmlInvoiceDate | undefined
 }
 
 /**
- * @experimental Delivery information (BG-13) with the deliver-to address
+ * Delivery information (BG-13) with the deliver-to address
  * (BG-15), absent without any of its values.
  */
 export interface XmlInvoiceDelivery extends XmlInvoiceLocation {
@@ -197,7 +201,7 @@ export interface XmlInvoiceDelivery extends XmlInvoiceLocation {
     readonly address: XmlInvoiceAddress | undefined
 }
 
-/** @experimental Credit transfer (BG-17). */
+/** Credit transfer (BG-17). */
 export interface XmlInvoiceCreditTransfer {
     /** Payment account identifier, for example an IBAN (BT-84). */
     readonly accountId: XmlInvoiceValue | undefined
@@ -206,14 +210,14 @@ export interface XmlInvoiceCreditTransfer {
     readonly providerId: XmlInvoiceValue | undefined
 }
 
-/** @experimental Payment card information (BG-18). */
+/** Payment card information (BG-18). */
 export interface XmlInvoicePaymentCard {
     /** Primary account number, usually masked (BT-87). */
     readonly number: XmlInvoiceValue | undefined
     readonly holderName: XmlInvoiceValue | undefined
 }
 
-/** @experimental Direct debit (BG-19). */
+/** Direct debit (BG-19). */
 export interface XmlInvoiceDirectDebit {
     readonly mandateReference: XmlInvoiceValue | undefined
     /** Bank assigned creditor identifier (BT-90). */
@@ -221,7 +225,7 @@ export interface XmlInvoiceDirectDebit {
     readonly debitedAccountId: XmlInvoiceValue | undefined
 }
 
-/** @experimental One payment means of the XML with its type code (BT-81). */
+/** One payment means of the XML with its type code (BT-81). */
 export interface XmlInvoicePaymentMeans extends XmlInvoiceLocation {
     readonly typeCode: XmlInvoiceValue | undefined
     /** Payment means text (BT-82). */
@@ -230,7 +234,7 @@ export interface XmlInvoicePaymentMeans extends XmlInvoiceLocation {
     readonly card: XmlInvoicePaymentCard | undefined
 }
 
-/** @experimental Payment instructions (BG-16). */
+/** Payment instructions (BG-16). */
 export interface XmlInvoicePayment {
     readonly means: readonly XmlInvoicePaymentMeans[]
     /** Remittance information (BT-83). */
@@ -239,16 +243,23 @@ export interface XmlInvoicePayment {
 }
 
 /**
- * @experimental VAT category of a line, an allowance or charge, or a VAT
+ * VAT category of a line, an allowance or charge, or a VAT
  * breakdown, with the tax scheme or type code ('VAT') of the syntax.
  */
-export interface XmlInvoiceTax
-    extends XmlInvoiceLocation, XmlInvoiceFields<InvoiceTax> {
+export interface XmlInvoiceTax extends XmlInvoiceLocation {
+    /** VAT category code, such as 'S' for the standard rate. */
+    readonly category: XmlInvoiceValue | undefined
+    /** VAT percentage. */
+    readonly rate: XmlInvoiceValue | undefined
+    /** VAT exemption reason text (BT-120), only in the VAT breakdown. */
+    readonly exemptionReason: XmlInvoiceValue | undefined
+    /** VAT exemption reason code (BT-121), only in the VAT breakdown. */
+    readonly exemptionReasonCode: XmlInvoiceValue | undefined
     readonly scheme: XmlInvoiceValue | undefined
 }
 
 /**
- * @experimental Allowance or charge of the document (BG-20, BG-21) or of a
+ * Allowance or charge of the document (BG-20, BG-21) or of a
  * line (BG-27, BG-28). An indicator other than 'true' or '1' counts as an
  * allowance.
  */
@@ -263,24 +274,38 @@ export interface XmlInvoiceAllowanceCharge extends XmlInvoiceLocation {
     readonly tax: XmlInvoiceTax | undefined
 }
 
-/** @experimental VAT breakdown (BG-23). */
+/** VAT breakdown (BG-23). */
 export interface XmlInvoiceTaxSubtotal extends XmlInvoiceLocation {
     readonly tax: XmlInvoiceTax | undefined
     readonly taxableAmount: XmlInvoiceAmount | undefined
     readonly taxAmount: XmlInvoiceAmount | undefined
 }
 
-/** @experimental Document totals (BG-22). */
-export interface XmlInvoiceTotals extends XmlInvoiceFields<
-    InvoiceTotals,
-    XmlInvoiceAmount
-> {
+/** Document totals (BG-22). */
+export interface XmlInvoiceTotals {
+    /** Sum of the line net amounts (BT-106). */
+    readonly lineNetAmount: XmlInvoiceAmount | undefined
+    /** Sum of the allowances of the document (BT-107). */
+    readonly allowanceTotal: XmlInvoiceAmount | undefined
+    /** Sum of the charges of the document (BT-108). */
+    readonly chargeTotal: XmlInvoiceAmount | undefined
+    /** Total without VAT (BT-109). */
+    readonly taxExclusive: XmlInvoiceAmount | undefined
+    /** Total VAT amount (BT-110). */
+    readonly taxTotal: XmlInvoiceAmount | undefined
     /** Invoice total VAT amount in the VAT accounting currency (BT-111). */
     readonly taxTotalInTaxCurrency: XmlInvoiceAmount | undefined
+    /** Total with VAT (BT-112). */
+    readonly taxInclusive: XmlInvoiceAmount | undefined
+    /** Paid amount (BT-113). */
+    readonly prepaidAmount: XmlInvoiceAmount | undefined
+    /** Rounding amount (BT-114). */
     readonly roundingAmount: XmlInvoiceAmount | undefined
+    /** Amount due for payment (BT-115). */
+    readonly payableAmount: XmlInvoiceAmount | undefined
 }
 
-/** @experimental Price details of a line (BG-29). */
+/** Price details of a line (BG-29). */
 export interface XmlInvoicePrice {
     readonly netPrice: XmlInvoiceAmount | undefined
     /** Item price discount (BT-147). */
@@ -289,13 +314,13 @@ export interface XmlInvoicePrice {
     readonly baseQuantity: XmlInvoiceQuantity | undefined
 }
 
-/** @experimental Item attribute (BG-32). */
+/** Item attribute (BG-32). */
 export interface XmlInvoiceItemAttribute extends XmlInvoiceLocation {
     readonly name: XmlInvoiceValue | undefined
     readonly value: XmlInvoiceValue | undefined
 }
 
-/** @experimental Item information (BG-31). */
+/** Item information (BG-31). */
 export interface XmlInvoiceItem extends XmlInvoiceLocation {
     readonly name: XmlInvoiceValue | undefined
     readonly description: XmlInvoiceValue | undefined
@@ -307,7 +332,7 @@ export interface XmlInvoiceItem extends XmlInvoiceLocation {
     readonly attributes: readonly XmlInvoiceItemAttribute[]
 }
 
-/** @experimental Invoice line (BG-25). */
+/** Invoice line (BG-25). */
 export interface XmlInvoiceLine extends XmlInvoiceLocation {
     readonly id: XmlInvoiceValue | undefined
     readonly note: XmlInvoiceValue | undefined
@@ -327,7 +352,7 @@ export interface XmlInvoiceLine extends XmlInvoiceLocation {
 }
 
 /**
- * @experimental The business data of an electronic invoice as its XML has
+ * The business data of an electronic invoice as its XML has
  * it, in the groups of EN 16931. Values are not checked against the rules
  * of the profile. A group that one element holds is absent without it;
  * repeated groups are in the order of the XML.
@@ -386,7 +411,10 @@ export interface XmlInvoice extends XmlInvoiceLocation {
     readonly lines: readonly XmlInvoiceLine[]
 }
 
-/** @experimental The result of `readXmlInvoice()`. */
+/**
+ * The result of `readXmlInvoice()`. The three statuses stay in 1.x; a minor
+ * release can add a `reason`.
+ */
 export type XmlInvoiceReading =
     | { readonly status: 'ready'; readonly invoice: XmlInvoice }
     /** XML of another kind or version, for example ZUGFeRD 1.0 or Order-X. */

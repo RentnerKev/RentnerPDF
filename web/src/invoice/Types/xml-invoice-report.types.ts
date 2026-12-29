@@ -9,14 +9,14 @@ import type {
     XmlInvoiceValidation,
 } from './xml-invoice-validation.types.ts'
 
-/** @experimental Options of `createXmlInvoiceReport()`. */
+/** Options of `createXmlInvoiceReport()`. */
 export interface XmlInvoiceReportOptions {
     /** The name of the checked XML file, such as `RE-2026-0042.xml`. */
     readonly fileName?: string
 }
 
 /**
- * @experimental The JSON report of a validation by `validateXmlInvoice()`,
+ * The JSON report of a validation by `validateXmlInvoice()`,
  * with what matches it to its invoice. `createXmlInvoiceReport()` builds
  * it with its keys in this order and `null` for what a result does not
  * have, so `JSON.stringify()` writes the same text for the same input.
