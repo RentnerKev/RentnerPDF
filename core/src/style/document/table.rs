@@ -79,6 +79,7 @@ struct RowStyle<'a> {
 
 /// What the cells of a row take from it.
 struct RowValues<'i> {
+    style: ComputedId,
     inherited: Cow<'i, Inherited>,
     /// The row's style if it puts lines between its cells.
     between: Option<ComputedId>,
@@ -256,7 +257,9 @@ impl Styler<'_> {
         if at.text {
             nodes.push(self.styles.node(&cell_inherited, UNSTYLED, true)?);
         } else {
-            self.children(&cell.children, at.path, &cell_inherited, style, nodes)?;
+            self.inside(row.style, |styler| {
+                styler.children(&cell.children, at.path, &cell_inherited, style, nodes)
+            })?;
         }
         Ok(())
     }
@@ -515,6 +518,7 @@ impl Styler<'_> {
         let row_inherited = inherited.child(self.styles.pools.computed(style));
         nodes.push(self.styles.node(&row_inherited, style, false)?);
         Ok(RowValues {
+            style,
             inherited: row_inherited,
             between: self.between(style),
         })

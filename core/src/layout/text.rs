@@ -141,8 +141,9 @@ pub(super) struct PreparedParagraph {
     /// Which lines of the paragraph's text end with an ellipsis.
     pub(super) truncation: Truncation,
     ellipsis: OnceLock<Arc<Ellipsis>>,
-    /// The text starts after a list marker in its first line.
-    after_marker: bool,
+    /// The text starts after a list marker in its first line, which reaches
+    /// this far below the baseline.
+    marker_below: Option<f32>,
 }
 
 impl PreparedParagraph {
@@ -209,7 +210,7 @@ pub(super) fn shape_parts(
     if paragraph.truncation.is_active() {
         shaped.set_ellipsis(paragraph.ellipsis(typesetter)?);
     }
-    shaped.starts_with_marker = paragraph.after_marker;
+    shaped.marker_below = paragraph.marker_below;
     let (min_content, max_content, max_content_height) = shaped.intrinsic_sizes(&paragraph.style);
     Ok(Shaped {
         min_content,
@@ -326,14 +327,16 @@ impl TextLeaf {
         self.measured_lines = None;
     }
 
-    /// Starts the first line `width` points later, for a list marker.
-    pub(super) fn indent(&mut self, width: f32) {
+    /// Starts the first line `width` points later, for a list marker that
+    /// reaches `below` its baseline.
+    pub(super) fn indent(&mut self, width: f32, below: f32) {
         let own = &self.paragraph;
         let mut style = own.style.clone();
         style.text_indent.points += width;
+        let below = own.marker_below.map_or(below, |own| own.max(below));
         if let Some(text) = &mut self.shaped {
             let text = Arc::make_mut(text);
-            text.starts_with_marker = true;
+            text.marker_below = Some(below);
             let sizes = text.intrinsic_sizes(&style);
             (self.min_content, self.max_content, self.max_content_height) = sizes;
         }
@@ -343,7 +346,7 @@ impl TextLeaf {
             transform: own.transform,
             truncation: own.truncation,
             ellipsis: own.ellipsis.clone(),
-            after_marker: true,
+            marker_below: Some(below),
         });
     }
 
@@ -503,6 +506,11 @@ impl TextLeaf {
         height
     }
 
+    /// The baseline of a line of the paragraph without any text.
+    pub(super) fn empty_baseline(&self) -> f32 {
+        self.shaped().empty_baseline(&self.paragraph.style)
+    }
+
     /// The first baseline at content width `width`, from the top of the
     /// content.
     pub(super) fn first_baseline(&mut self, width: f32) -> Option<f32> {
@@ -528,7 +536,7 @@ impl TextLeaf {
         // holds the full line.
         if self.lines.lines.len() == 1
             && shaped.ellipsis.is_none()
-            && !shaped.starts_with_marker
+            && shaped.marker_below.is_none()
             && !shaped.has_alternate_shape()
             && clusters.windows(2).all(|pair| {
                 !pair[0].is_hard_break() && !pair[1].break_before() && !pair[1].emergency_before()
@@ -608,6 +616,6 @@ pub(super) fn prepare_paragraph(
         transform: text.text_transform,
         truncation: text.truncation,
         ellipsis: OnceLock::new(),
-        after_marker: false,
+        marker_below: None,
     })
 }

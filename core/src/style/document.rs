@@ -143,6 +143,7 @@ pub(crate) fn style_document(
         class_lists: HashMap::new(),
         styles: StyleBuilder::new(),
         lists: Vec::new(),
+        in_hidden: false,
         marked_items: 0,
         generated_boxes: 0,
     };
@@ -356,6 +357,8 @@ struct Styler<'s> {
     styles: StyleBuilder,
     /// The number of the next item of every list around the node.
     lists: Vec<i64>,
+    /// Whether the node is in a hidden one.
+    in_hidden: bool,
     /// How many items took a marker so far, or would if they were shown.
     marked_items: usize,
     generated_boxes: usize,
@@ -372,13 +375,14 @@ impl Styler<'_> {
     ) -> Result<(), Error> {
         let count = children.len();
         let between = self.between(parent_style);
-        for (index, child) in children.iter().enumerate() {
-            let path = &format_args!("{parent_path}.children[{index}]");
-            let context = NodeContext::new(index, count, parent.layout_direction())
-                .with_between(between, index + 1 == count);
-            self.node_styles(child, path, &context, parent, nodes)?;
-        }
-        Ok(())
+        self.inside(parent_style, |styler| {
+            children.iter().enumerate().try_for_each(|(index, child)| {
+                let path = &format_args!("{parent_path}.children[{index}]");
+                let context = NodeContext::new(index, count, parent.layout_direction())
+                    .with_between(between, index + 1 == count);
+                styler.node_styles(child, path, &context, parent, nodes)
+            })
+        })
     }
 
     /// The style `parent` if it puts space or lines between its children.
@@ -510,7 +514,9 @@ impl Styler<'_> {
                 );
                 let index = nodes.len();
                 nodes.push(self.styles.node(&inherited, style, false)?);
-                let table_style = self.table(table, path, &inherited, style, nodes)?;
+                let table_style = self.inside(style, |styler| {
+                    styler.table(table, path, &inherited, style, nodes)
+                })?;
                 if let Some(node) = nodes.get_mut(index) {
                     node.table = Some(self.styles.add_table(table_style)?);
                 }

@@ -60,11 +60,13 @@ impl Styler<'_> {
                     | Display::None
             )
         );
-        if display == Some(Display::None) && !self.lists.is_empty() {
+        let is_hidden = self.in_hidden || display == Some(Display::None);
+        if is_hidden && !self.lists.is_empty() {
             // It would take the marker if it was shown.
             self.marked_items += 1;
         }
-        let Some(next) = self.lists.last_mut().filter(|_| is_block) else {
+        let is_shown = is_block && !is_hidden;
+        let Some(next) = self.lists.last_mut().filter(|_| is_shown) else {
             return Ok(None);
         };
         let ordinal = *next;
@@ -86,9 +88,25 @@ impl Styler<'_> {
             content,
             position: list.position,
             kind: list.kind.clone(),
+            is_fallback: list.kind.is_fallback(ordinal),
             text,
         };
         self.styles.add_marker(marker).map(Some)
+    }
+
+    /// Styles with `style` what is in a box with the style `parent`. In a
+    /// hidden box, items are not counted.
+    pub(super) fn inside<T>(
+        &mut self,
+        parent: ComputedId,
+        style: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let is_hidden = self.styles.pools.computed(parent).display == Some(Display::None);
+        let outer = self.in_hidden;
+        self.in_hidden |= is_hidden;
+        let result = style(self);
+        self.in_hidden = outer;
+        result
     }
 
     /// Reports a marker that the node with the style `style` sets while no

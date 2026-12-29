@@ -96,6 +96,11 @@ impl ListStyleType {
             Self::Text(text) => MarkerContent::Text(Arc::clone(text)),
         })
     }
+
+    /// Whether the number `ordinal` is decimal although this type is not.
+    pub(super) fn is_fallback(&self, ordinal: i64) -> bool {
+        matches!(self, Self::Numbers(numbering) if numbering.write(ordinal).is_none())
+    }
 }
 
 impl Symbol {
@@ -112,20 +117,22 @@ impl Symbol {
 impl Numbering {
     /// The number with its full stop and the space before the content.
     fn marker(self, ordinal: i64) -> String {
-        let letters = |first| alphabetic(ordinal, first);
-        let mut marker = match self {
-            Self::Decimal => None,
+        // Numbers that a system cannot write are decimal, as in CSS.
+        let mut marker = self.write(ordinal).unwrap_or_else(|| ordinal.to_string());
+        marker.push_str(". ");
+        marker
+    }
+
+    fn write(self, ordinal: i64) -> Option<String> {
+        match self {
+            Self::Decimal => Some(ordinal.to_string()),
             // The sign counts as one of the two places, as in CSS.
             Self::DecimalLeadingZero => Some(format!("{ordinal:02}")),
-            Self::LowerAlpha => letters(b'a'),
-            Self::UpperAlpha => letters(b'A'),
+            Self::LowerAlpha => alphabetic(ordinal, b'a'),
+            Self::UpperAlpha => alphabetic(ordinal, b'A'),
             Self::LowerRoman => roman(ordinal),
             Self::UpperRoman => roman(ordinal).map(|roman| roman.to_ascii_uppercase()),
         }
-        // Numbers that a system cannot write are decimal, as in CSS.
-        .unwrap_or_else(|| ordinal.to_string());
-        marker.push_str(". ");
-        marker
     }
 }
 
@@ -290,6 +297,8 @@ pub(crate) struct ListMarker {
     pub(crate) position: ListStylePosition,
     /// What the content was written with.
     pub(crate) kind: ListStyleType,
+    /// Whether the number is decimal because `kind` cannot write it.
+    pub(crate) is_fallback: bool,
     /// The style of the text, whose color and font size a symbol takes.
     pub(crate) text: TextStyleId,
 }
@@ -303,63 +312,4 @@ pub(crate) enum MarkerContent {
 
 #[cfg(test)]
 #[allow(clippy::expect_used, reason = "test code asserts invariants")]
-mod tests {
-    use super::*;
-
-    fn marker(kind: &str, ordinal: i64) -> String {
-        let kind = ListStyleType::parse(kind).expect("a type of CSS");
-        match kind.content(ordinal) {
-            Some(MarkerContent::Text(text)) => text.to_string(),
-            Some(MarkerContent::Symbol(symbol)) => symbol.character().into(),
-            None => "no marker".into(),
-        }
-    }
-
-    #[test]
-    fn numbers_are_written_as_in_css() {
-        for (kind, ordinal, expected) in [
-            ("decimal", 1, "1. "),
-            ("decimal", -3, "-3. "),
-            ("decimal-leading-zero", 7, "07. "),
-            ("decimal-leading-zero", 107, "107. "),
-            ("decimal-leading-zero", -7, "-7. "),
-            ("lower-alpha", 1, "a. "),
-            ("lower-latin", 26, "z. "),
-            ("lower-alpha", 27, "aa. "),
-            ("upper-alpha", 28, "AB. "),
-            ("upper-latin", 703, "AAA. "),
-            ("lower-alpha", 0, "0. "),
-            ("lower-alpha", -1, "-1. "),
-            ("lower-roman", 1994, "mcmxciv. "),
-            ("upper-roman", 3999, "MMMCMXCIX. "),
-            ("upper-roman", 4000, "4000. "),
-            ("lower-roman", 0, "0. "),
-            ("decimal", i64::MIN, "-9223372036854775808. "),
-            ("lower-alpha", i64::MAX, "crpxnlskvljfhg. "),
-        ] {
-            assert_eq!(marker(kind, ordinal), expected, "{kind} {ordinal}");
-        }
-    }
-
-    #[test]
-    fn strings_are_shown_as_they_are() {
-        assert_eq!(marker("\"– \"", 4), "– ");
-        assert_eq!(marker(" '→' ", 4), "→");
-        assert_eq!(marker("''", 4), "no marker");
-        assert_eq!(marker("none", 4), "no marker");
-        assert_eq!(marker("DISC", 4), "•");
-        for invalid in [
-            "",
-            "\"",
-            "'a",
-            "'a'b'",
-            "disc circle",
-            "'a\nb'",
-            "lower-greek",
-        ] {
-            assert_eq!(ListStyleType::parse(invalid), None, "{invalid}");
-        }
-        let long = format!("'{}'", "x".repeat(MAX_STRING_BYTES + 1));
-        assert_eq!(ListStyleType::parse(&long), None);
-    }
-}
+mod tests;

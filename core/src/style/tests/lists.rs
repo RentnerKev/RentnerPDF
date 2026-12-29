@@ -48,6 +48,44 @@ fn items(count: usize) -> String {
 }
 
 #[test]
+fn items_in_a_hidden_box_are_not_counted() {
+    let hidden = |class: &str, children: &str| {
+        format!(r#"{{"t":"view","className":"{class}","children":[{children}]}}"#)
+    };
+    let decimal = r#""className":"list-decimal""#;
+    let table = |table: &str, row: &str, cell: &str| {
+        format!(
+            r#"{{"t":"table","className":"{table}","children":[{{"t":"row","className":"{row}","children":[{{"t":"cell","className":"{cell}","children":[{}]}}]}}]}}"#,
+            item("")
+        )
+    };
+    for before in [
+        hidden("hidden", &item("")),
+        hidden("hidden", &hidden("", &items(2))),
+        table("hidden", "", ""),
+        table("", "hidden", ""),
+        table("", "", "hidden"),
+    ] {
+        let content = list(decimal, &format!("{before},{}", item("")));
+        assert_eq!(markers(&content), ["1. "], "{before}");
+    }
+    let shown = format!("{},{}", hidden("invisible", &item("")), item(""));
+    assert_eq!(markers(&list(decimal, &shown)), ["1. ", "2. "]);
+    // A list with nothing but hidden items still has markers.
+    assert!(markers(&list(decimal, &hidden("hidden", &item("")))).is_empty());
+}
+
+#[test]
+fn quoted_markers_are_shown_as_they_are() {
+    for content in [
+        list(r#""style":{"listStyleType":"'var(--missing)'"}"#, &item("")),
+        list(r#""className":"list-['var(--missing)']""#, &item("")),
+    ] {
+        assert_eq!(markers(&content), ["var(--missing)"], "{content}");
+    }
+}
+
+#[test]
 fn classes_set_the_marker_as_in_tailwind() {
     let system = system();
     let kind = |classes| style(&system, classes).list.and_then(|list| list.kind);

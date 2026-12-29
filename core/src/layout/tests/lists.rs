@@ -572,6 +572,12 @@ fn a_taller_marker_moves_the_text_down() {
         &baselines("list-decimal list-inside", &[item(tall), item("")]),
         &[25.5, 47.25],
     );
+    // The space below is in the first line, not below all of them.
+    let two = r#"{"t":"text","role":"listitem","className":"marker:text-[30px] whitespace-pre-line","text":"One\nTwo"}"#;
+    close(
+        &baselines("list-decimal list-inside", &[two.to_owned(), item("")]),
+        &[25.5, 47.25, 65.25],
+    );
     // Several on one line need the space below once.
     let nested = |inner: String| list("list-decimal list-inside", "", &[item_with("", &inner)]);
     close(
@@ -729,6 +735,80 @@ fn the_marker_of_a_field_is_beside_its_text() {
     // middle.
     assert!((height - (19.5 + 20.25)).abs() < 0.1, "{marks:?}");
     assert!((marks[2].2 - marks[1].2 - 66.0).abs() < 0.1, "{marks:?}");
+}
+
+#[test]
+fn a_field_that_is_an_item_is_beside_its_marker() {
+    let field = |attributes: &str| {
+        format!(
+            r#"{{"t":"view","role":"listitem"{attributes},"field":{{"type":"text","name":"name","label":"Name"}}}}"#
+        )
+    };
+    let place = |json: &str| {
+        let list = prepared(&document(json));
+        let page = &list.pages[0];
+        let marks = marks_of(page);
+        let area = page.fields.first().expect("a field");
+        let rect = area.rect;
+        (marks, [rect.x, rect.x + rect.width])
+    };
+    let (marks, widget) = place(&list("list-decimal list-inside", "", &[field("")]));
+    assert!(marks[0].1.abs() < 0.01, "{marks:?}");
+    assert!(widget[0] > 10.0 && widget[1] < 300.1, "{widget:?}");
+    let alone = widget[0];
+    // An item around it has its marker there too.
+    let inner = list("list-decimal list-inside", "", &[field("")]);
+    let outer = list("list-decimal list-inside", "", &[item_with("", &inner)]);
+    let (marks, widget) = place(&outer);
+    assert_eq!(marks.len(), 2, "{marks:?}");
+    assert!(marks[1].1 > marks[0].1 + 10.0, "{marks:?}");
+    let distance = widget[0] - marks[1].1;
+    assert!((distance - alone).abs() < 0.01, "{marks:?} {widget:?}");
+    // From right to left, the marker is on the other side.
+    let (marks, widget) = place(&list(
+        "list-decimal list-inside",
+        r#","dir":"rtl""#,
+        &[field("")],
+    ));
+    assert!(widget[0] < 2.0 && widget[1] < 290.0, "{widget:?}");
+    assert!(marks[0].1 >= widget[1] - 0.01, "{marks:?} {widget:?}");
+}
+
+#[test]
+fn text_that_is_empty_on_one_page_keeps_the_line_of_its_marker() {
+    // The header shows the title that a page goes on with, so the first page
+    // has none.
+    let running = r#"{"t":"text","className":"CLASS","role":"listitem","text":[{"t":"marker","name":"title","select":"first-except"}]}"#;
+    let content = r#"{"t":"view","className":"h-[50pt]","markers":[{"name":"title","value":"Title"}]},{"t":"view","className":"break-before-page h-[50pt]"}"#;
+    for (class, line) in [("", 18.0), ("leading-10", 30.0)] {
+        for place in ["list-outside", "list-inside"] {
+            let running = running.replace("CLASS", class);
+            let text = running.replace(r#""role":"listitem","#, "");
+            for running in [running, item_with("", &text)] {
+                let list = list(
+                    &format!("list-decimal {place} pl-6"),
+                    "",
+                    &[running, item("")],
+                );
+                let json = format!(
+                    r#"{{"v":1,"pages":[{{"size":{{"width":300,"height":250}},"header":{list},"children":[{content}]}}]}}"#
+                );
+                let list = prepared(&json);
+                assert_eq!(list.pages.len(), 2, "{class} {place}");
+                let marks: Vec<_> = list.pages.iter().map(marks_of).collect();
+                // Both pages have both markers in the same places.
+                assert_eq!(marks[0], marks[1], "{class} {place}");
+                assert_eq!(marks[0].len(), 2, "{class} {place}");
+                let down = marks[0][1].2 - marks[0][0].2;
+                assert!((down - line).abs() < 6.1, "{class} {place}: {down}");
+                let texts = texts_of(&list.pages[1]);
+                assert!((texts[0].1 - marks[1][0].2).abs() < 0.01, "{texts:?}");
+                if place == "list-inside" {
+                    assert!(texts[0].0 > marks[1][0].1 + 5.0, "{texts:?}");
+                }
+            }
+        }
+    }
 }
 
 #[test]

@@ -66,7 +66,7 @@ pub(crate) fn lay_out(
     let BreakSetup {
         indent: text_indent,
         line_height,
-        strut,
+        struts,
         justify,
         ..
     } = setup;
@@ -91,6 +91,7 @@ pub(crate) fn lay_out(
         .into_iter()
         .enumerate()
         .map(|(index, line)| {
+            let strut = struts.of_line(index);
             if let Some(ellipsis) = text.ellipsis.as_deref()
                 && let Some(&Some(end)) = cuts.get(index)
             {
@@ -153,7 +154,7 @@ struct BreakSetup<'a> {
     /// The first line can end after the marker it is indented for.
     can_end_after_marker: bool,
     line_height: f32,
-    strut: (f32, f32),
+    struts: Struts,
     justify: bool,
     max_lines: Option<usize>,
 }
@@ -183,7 +184,7 @@ impl<'a> BreakSetup<'a> {
             indent,
             can_end_after_marker: can_end_after_marker(text, style),
             line_height,
-            strut,
+            struts: Struts::new(text, strut),
             justify,
             max_lines: text.ellipsis.as_deref().and_then(Ellipsis::max_lines),
         }
@@ -256,10 +257,35 @@ impl<'a> BreakSetup<'a> {
     }
 }
 
+/// The least space above and below the baselines of the lines of a paragraph.
+#[derive(Clone, Copy)]
+struct Struts {
+    first: (f32, f32),
+    others: (f32, f32),
+}
+
+impl Struts {
+    /// A list marker in the first line of `text` can reach further down than
+    /// `strut`. The space for one that reaches further up is above the box.
+    fn new(text: &ShapedText, strut: (f32, f32)) -> Self {
+        let below = text.marker_below.unwrap_or(strut.1);
+        Self {
+            first: (strut.0, strut.1.max(below)),
+            others: strut,
+        }
+    }
+
+    const fn of_line(self, index: usize) -> (f32, f32) {
+        if index == 0 { self.first } else { self.others }
+    }
+}
+
 /// Whether the first line of `text` can end after the list marker that it is
 /// indented for.
 fn can_end_after_marker(text: &ShapedText, style: &ParagraphStyle) -> bool {
-    text.starts_with_marker && text.ellipsis.is_none() && style.text_wrap_mode == TextWrapMode::Wrap
+    text.marker_below.is_some()
+        && text.ellipsis.is_none()
+        && style.text_wrap_mode == TextWrapMode::Wrap
 }
 
 /// Whether `line`, the first one, has nothing but the marker.
@@ -283,17 +309,19 @@ pub(super) fn measure_lines(
     let mut setup = BreakSetup::new(text, shaped, style, max_width, overflow.is_none());
     let ranges = setup.break_lines(style, max_width);
     let BreakSetup {
-        line_height, strut, ..
+        line_height,
+        struts,
+        ..
     } = setup;
     let measure = &setup.measure;
     let mut height = 0.0;
     let ellipsis = text.ellipsis.as_deref();
     let mut cuts = ellipsis.map(|ellipsis| ellipsis.cuts(measure, &ranges, max_width));
-    for line in &ranges {
+    for (index, line) in ranges.iter().enumerate() {
         let clusters = line.clusters();
         let cut = cuts.as_mut().and_then(Iterator::next).flatten();
         let visible_end = cut.unwrap_or_else(|| measure.visible_end(clusters.start, clusters.end));
-        let (mut above, mut below) = strut;
+        let (mut above, mut below) = struts.of_line(index);
         if cut.is_some() {
             for run in ellipsis.map_or(&[][..], Ellipsis::runs) {
                 (above, below) = extend_line_box((above, below), run, line_height);
@@ -371,6 +399,12 @@ fn line_metrics(text: &ShapedText, style: &ParagraphStyle) -> (f32, (f32, f32)) 
         line_height,
     );
     (line_height, strut)
+}
+
+/// The baseline of a line of `text` in its own font alone.
+pub(super) fn empty_baseline(text: &ShapedText, style: &ParagraphStyle) -> f32 {
+    let (_, (above, _)) = line_metrics(text, style);
+    above
 }
 
 /// Space above and below the baseline that a font occupies on a line.

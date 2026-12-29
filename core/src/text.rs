@@ -444,7 +444,7 @@ impl<'a> Typesetter<'a> {
             strut_descent: face.descent,
             single_line_hint: 0,
             ellipsis: None,
-            starts_with_marker: false,
+            marker_below: None,
         })
     }
 }
@@ -478,6 +478,11 @@ impl ShapedText {
     /// Min-content width, max-content width and max-content height.
     pub(crate) fn intrinsic_sizes(&mut self, style: &ParagraphStyle) -> (f32, f32, f32) {
         lines::intrinsic_sizes(self, style)
+    }
+
+    /// The baseline of a line without any text.
+    pub(crate) fn empty_baseline(&self, style: &ParagraphStyle) -> f32 {
+        lines::empty_baseline(self, style)
     }
 
     /// Cuts lines as `ellipsis` says.

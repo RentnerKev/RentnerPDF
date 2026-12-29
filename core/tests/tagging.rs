@@ -967,6 +967,46 @@ fn list_markers_are_the_labels_of_their_items() {
 }
 
 #[test]
+fn lists_say_how_their_numbers_are_written() {
+    let items = |count: usize| {
+        let item = r#"{"t":"text","role":"listitem","text":"One"}"#;
+        vec![item; count].join(",")
+    };
+    for (class, start, count, numbering) in [
+        // Numbers that the system cannot write are decimal.
+        ("list-[upper-roman]", 4000, 1, "Decimal"),
+        ("list-[lower-alpha]", 0, 1, "Decimal"),
+        // Next to others, they do not change what the list is numbered with.
+        ("list-[upper-roman]", 3999, 2, "UpperRoman"),
+        ("list-[lower-alpha]", -1, 3, "LowerAlpha"),
+    ] {
+        let pdf = render(&tagged(&[&page(&format!(
+            r#"{{"t":"view","role":"list","className":"pl-6 {class}","start":{start},"children":[{}]}}"#,
+            items(count)
+        ))]));
+        let start = format!("Document{{Lang=en}}(L{{ListNumbering={numbering}}}(");
+        assert!(
+            outline(&pdf).starts_with(&start),
+            "{class}: {}",
+            outline(&pdf)
+        );
+    }
+}
+
+#[test]
+fn a_field_that_is_an_item_has_its_marker_as_label() {
+    let field =
+        r#"{"t":"view","role":"listitem","field":{"type":"text","name":"name","label":"Name"}}"#;
+    for (class, label) in [("list-decimal", "Lbl(mc) "), ("", "")] {
+        let pdf = render(&tagged(&[&page(&format!(
+            r#"{{"t":"view","role":"list","className":"pl-6 {class}","children":[{field}]}}"#
+        ))]));
+        let item = format!("(LI({label}LBody(Form{{Alt=Name}}(annot)))))");
+        assert!(outline(&pdf).ends_with(&item), "{}", outline(&pdf));
+    }
+}
+
+#[test]
 fn nested_lists_links_and_figures_keep_their_markers() {
     let list = |class: &str, items: &str| {
         format!(r#"{{"t":"view","role":"list","className":"pl-6 {class}","children":[{items}]}}"#)

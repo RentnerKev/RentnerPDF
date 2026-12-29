@@ -882,7 +882,7 @@ const instructions = (
 
 - Markers in front of the items need room: give the list a padding such as `pl-6`. As in browsers, an item with `overflow-hidden` or `truncate` cuts its own marker off. Put such a text into a `<View role="listitem">` instead.
 - `start` is the number of the first item, for example to go on after another list. An item without a marker (`list-none`) still counts.
-- A list in an item has markers only if it has a class for them, as with Tailwind's preflight. Its first marker is on the same line as that of the item around it.
+- A list in an item has markers only if it has a class for them, as with Tailwind's preflight. If the item starts with that list, both markers are on the same line.
 - An item can hold several boxes: the marker is on the first line of text, and an item without text has a line for it. An item that goes on on the next page shows its marker once.
 - As in CSS, an item with `flex` or `grid` has no marker and is not counted. Put the flex box into the item instead, or write a marker of your own with `<Text role="label">`.
 - [Tagged PDFs](#accessibility) get a list with labels and the way it is numbered, without anything else to set.

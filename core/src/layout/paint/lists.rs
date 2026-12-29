@@ -122,9 +122,18 @@ impl Painter<'_, '_> {
             |line| line.rtl,
         );
         let (left, width) = line.map_or((0.0, width), |line| (line.x, line.width));
-        let start = content.0 + if rtl { left + width } else { left };
+        let mut start = content.0 + if rtl { left + width } else { left };
+        let mut baseline = line.map(|line| line.baseline);
+        // On this page, the placeholders of the text show nothing.
+        if line.is_none()
+            && let Some(leaf) = self.tree.text(id).filter(|leaf| leaf.fields.is_some())
+        {
+            let indent = leaf.paragraph.style.text_indent.resolve(width);
+            start += if rtl { -indent } else { indent };
+            baseline = Some(leaf.empty_baseline());
+        }
         let first = FirstLine {
-            baseline: line.map(|line| content.1 + line.baseline),
+            baseline: baseline.map(|baseline| content.1 + baseline),
             top: content.1,
             start,
             rtl,
@@ -139,11 +148,13 @@ impl Painter<'_, '_> {
         let layout = &node.layout;
         let top = bounds.y + layout.border.top + layout.padding.top;
         let rtl = node.style.direction == Direction::Rtl;
-        let left = bounds.x + layout.border.left + layout.padding.left;
-        let right = bounds.x + bounds.width - layout.border.right - layout.padding.right;
+        let mut left = bounds.x + layout.border.left + layout.padding.left;
+        let mut right = bounds.x + bounds.width - layout.border.right - layout.padding.right;
         let baseline = match &node.kind {
             BoxKind::Text(_) => return,
             BoxKind::Field(field) => {
+                // A marker inside of the item is beside the field.
+                (left, right) = (bounds.x, bounds.x + bounds.width);
                 let bottom =
                     bounds.y + bounds.height - layout.border.bottom - layout.padding.bottom;
                 field

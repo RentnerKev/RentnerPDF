@@ -265,7 +265,8 @@ pub(crate) struct ShapedText {
     /// Cuts lines that are too long or too many.
     pub(crate) ellipsis: Option<Arc<Ellipsis>>,
     /// The first line is indented for a list marker, after which it can end.
-    pub(crate) starts_with_marker: bool,
+    /// The marker reaches this far below the baseline.
+    pub(crate) marker_below: Option<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use super::text::{PreparedParagraph, TextLeaf};
-use super::tree::{BoxId, BoxTree, MarkShape};
+use super::tree::{BoxId, BoxTree, ListMark, MarkShape};
 use crate::assets::Assets;
 use crate::hash::FxHashSet;
 use crate::text::FontRegistry;
@@ -18,7 +18,7 @@ pub(super) fn font_warnings(tree: &BoxTree, fonts: &FontRegistry, assets: &Asset
         .texts
         .iter()
         .any(|leaf| leaf.inline.is_some() || !leaf.paragraph.style.font_family.is_empty())
-        || marker_texts(tree).any(|(_, leaf)| !leaf.paragraph.style.font_family.is_empty())
+        || marker_texts(tree).any(|leaf| !leaf.paragraph.style.font_family.is_empty())
         || assets
             .svgs()
             .any(|(_, svg)| !svg.unregistered_families.is_empty());
@@ -27,22 +27,29 @@ pub(super) fn font_warnings(tree: &BoxTree, fonts: &FontRegistry, assets: &Asset
     } else {
         Vec::new()
     };
-    let mut texts = tree
-        .texts
-        .iter()
-        .chain(marker_texts(tree).map(|(_, leaf)| leaf));
+    let mut texts = tree.texts.iter().chain(marker_texts(tree));
     if texts.any(|leaf| !leaf.missing().is_empty()) {
         warnings.append(&mut missing_glyphs(tree));
     }
     warnings
 }
 
-/// The texts of list markers with their items.
-fn marker_texts(tree: &BoxTree) -> impl Iterator<Item = (BoxId, &TextLeaf)> {
-    tree.list_marks.iter().filter_map(|mark| match &mark.shape {
-        MarkShape::Text(leaf) => Some((mark.item, &**leaf)),
+/// The text of list marker `mark`.
+fn text_of(mark: &ListMark) -> Option<&TextLeaf> {
+    match &mark.shape {
+        MarkShape::Text(leaf) => Some(leaf),
         MarkShape::Symbol { .. } => None,
-    })
+    }
+}
+
+/// The texts of all list markers.
+fn marker_texts(tree: &BoxTree) -> impl Iterator<Item = &TextLeaf> {
+    tree.list_marks.iter().filter_map(text_of)
+}
+
+/// The text of the list marker of box `id`.
+fn marker_text(tree: &BoxTree, id: BoxId) -> Option<&TextLeaf> {
+    tree.list_marks.of(id).and_then(text_of)
 }
 
 /// An `UNREGISTERED_FONT` warning for every family that text or an SVG asks
@@ -71,15 +78,14 @@ fn unregistered_families(tree: &BoxTree, fonts: &FontRegistry, assets: &Assets) 
             }
             continue;
         }
-        let Some(leaf_index) = node.text_index() else {
-            continue;
-        };
-        let leaf = tree.text_at(leaf_index);
+        let marker = marker_text(tree, id).map(|leaf| &leaf.paragraph);
+        let leaf = node.text_index().map(|index| tree.text_at(index));
         let spans = leaf
-            .inline
-            .iter()
+            .and_then(|leaf| leaf.inline.as_ref())
+            .into_iter()
             .flat_map(|inline| inline.styles.iter().map(|style| &style.paragraph));
-        for paragraph in std::iter::once(&leaf.paragraph).chain(spans) {
+        let own = leaf.map(|leaf| &leaf.paragraph);
+        for paragraph in marker.into_iter().chain(own).chain(spans) {
             let families = &paragraph.style.font_family;
             if families.is_empty() || !paragraphs.insert(Arc::as_ptr(paragraph)) {
                 continue;
@@ -87,15 +93,6 @@ fn unregistered_families(tree: &BoxTree, fonts: &FontRegistry, assets: &Assets) 
             if let Some(family) = fonts.unregistered_family(families) {
                 report(id, family);
             }
-        }
-    }
-    for (id, leaf) in marker_texts(tree) {
-        let families = &leaf.paragraph.style.font_family;
-        if !families.is_empty()
-            && paragraphs.insert(Arc::as_ptr(&leaf.paragraph))
-            && let Some(family) = fonts.unregistered_family(families)
-        {
-            report(id, family);
         }
     }
     warnings
@@ -110,11 +107,13 @@ const MAX_LISTED_CHARACTERS: usize = 16;
 fn missing_glyphs(tree: &BoxTree) -> Vec<Warning> {
     let mut reported: HashSet<char> = HashSet::new();
     let mut warnings = Vec::new();
-    let texts = tree.nodes.iter().enumerate().filter_map(|(index, node)| {
-        let leaf = tree.text_at(node.text_index()?);
-        Some((BoxId::from_index(index), leaf))
+    let texts = tree.nodes.iter().enumerate().flat_map(|(index, node)| {
+        let id = BoxId::from_index(index);
+        let own = node.text_index().map(|index| tree.text_at(index));
+        let texts = marker_text(tree, id).into_iter().chain(own);
+        texts.map(move |leaf| (id, leaf))
     });
-    for (id, leaf) in texts.chain(marker_texts(tree)) {
+    for (id, leaf) in texts {
         let new: Vec<char> = leaf
             .missing()
             .iter()

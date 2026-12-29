@@ -3,7 +3,8 @@
 //! As in browsers, a marker is on the first line of text in its item, however
 //! deep that is, and the first lines of nested items share theirs. An item
 //! without any text has a line of its own for the marker. A marker that is
-//! taller than its line moves the text down.
+//! taller than its line moves the text down, and a form field makes room for
+//! one beside it.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -16,8 +17,8 @@ use crate::layout::box_style::{BoxStyle, Dimension};
 use crate::layout::paint_style::fill;
 use crate::layout::text::{PreparedParagraph, TextLeaf};
 use crate::style::{
-    Align, Alignment, ListMarkerId, ListStylePosition, ListStyleType, MarkerContent, Symbol,
-    TextStyleId,
+    Align, Alignment, Direction, ListMarkerId, ListStylePosition, ListStyleType, MarkerContent,
+    Symbol, TextStyleId,
 };
 
 /// The space that browsers leave between a symbol and the item after it, next
@@ -32,6 +33,8 @@ pub(in crate::layout) struct ListMark {
     pub(in crate::layout) item: BoxId,
     /// What the content of the marker was written with.
     pub(in crate::layout) kind: ListStyleType,
+    /// Whether the number is decimal because `kind` cannot write it.
+    pub(in crate::layout) is_fallback: bool,
     pub(in crate::layout) shape: MarkShape,
     pub(in crate::layout) place: MarkPlace,
     /// Height and baseline of a line with nothing but the marker.
@@ -112,11 +115,6 @@ impl ListMarks {
         self.marks.is_empty()
     }
 
-    /// Every marker.
-    pub(in crate::layout) fn iter(&self) -> impl Iterator<Item = &ListMark> {
-        self.marks.iter()
-    }
-
     /// The baseline of the line that box `id` has just for its marker.
     pub(in crate::layout) fn own_baseline(&self, id: BoxId) -> f32 {
         self.of(id).map_or(0.0, |mark| mark.line.1)
@@ -132,7 +130,13 @@ impl ListMarks {
             .filter_map(|&(_, mark)| self.marks.get(mark))
     }
 
-    fn of(&self, id: BoxId) -> Option<&ListMark> {
+    /// Every marker.
+    pub(in crate::layout) fn iter(&self) -> impl Iterator<Item = &ListMark> {
+        self.marks.iter()
+    }
+
+    /// The marker of item `id`.
+    pub(in crate::layout) fn of(&self, id: BoxId) -> Option<&ListMark> {
         let index = self.marks.binary_search_by_key(&id, |mark| mark.item);
         self.marks.get(index.ok()?)
     }
@@ -150,7 +154,11 @@ impl BoxTree {
             }
             let has_line = match &node.kind {
                 BoxKind::Text(leaf) => {
-                    !self.text_at(*leaf).shaped().paragraph.text.is_empty() || own.contains_key(&id)
+                    let leaf = self.text_at(*leaf);
+                    // What placeholders show can be empty on one page only.
+                    !leaf.shaped().paragraph.text.is_empty()
+                        || leaf.fields.is_some()
+                        || own.contains_key(&id)
                 }
                 BoxKind::Field(field) => field.baseline.is_some(),
                 BoxKind::Container | BoxKind::Image(_) | BoxKind::Table(_) => own.contains_key(&id),
@@ -269,6 +277,7 @@ impl Builder<'_> {
         self.tree.list_marks.marks.push(ListMark {
             item,
             kind: marker.kind.clone(),
+            is_fallback: marker.is_fallback,
             shape,
             place: match marker.position {
                 ListStylePosition::Outside => MarkPlace::Outside,
@@ -321,8 +330,6 @@ impl Builder<'_> {
         let mut list_marks = std::mem::take(&mut self.tree.list_marks);
         // The items with a line just for markers, and the baselines there.
         let mut own_lines = HashMap::new();
-        // The space below texts that taller markers in their lines got.
-        let mut below = HashMap::new();
         // Inner items first: the outer ones share their lines.
         for (index, mark) in list_marks.marks.iter_mut().enumerate().rev() {
             let is_inside = mark.place != MarkPlace::Outside;
@@ -334,16 +341,17 @@ impl Builder<'_> {
             if let Some(line) = line {
                 let own = own_lines.get(&line).copied();
                 self.make_room(mark, line, own);
-                if is_inside && own.is_none() {
-                    if let Some(leaf) = self.tree.text_mut(line) {
-                        leaf.indent(mark.advance());
-                    }
-                    self.make_room_below(mark, line, below.entry(line).or_default());
+                if is_inside
+                    && own.is_none()
+                    && let Some(leaf) = self.tree.text_mut(line)
+                {
+                    leaf.indent(mark.advance(), mark.line.0 - mark.line.1);
                 }
+                self.keep_line(mark, line);
             } else {
                 let is_blank = self.tree.is_blank(mark.item);
                 if is_blank || !is_inside {
-                    self.leave_line(mark, is_blank);
+                    self.leave_line(mark.item, mark.line.0, is_blank);
                 } else {
                     // The marker has the first line, above the content.
                     let style = Rc::make_mut(&mut self.tree.node_mut(mark.item).style);
@@ -354,7 +362,11 @@ impl Builder<'_> {
                     own_lines.insert(mark.item, mark.line.1);
                 }
             }
-            list_marks.lines.push((line.unwrap_or(mark.item), index));
+            let line = line.unwrap_or(mark.item);
+            if is_inside {
+                self.push_field(line, mark.advance());
+            }
+            list_marks.lines.push((line, index));
         }
         list_marks.lines.sort_unstable();
         let ListMarks { marks, lines } = &mut list_marks;
@@ -365,9 +377,10 @@ impl Builder<'_> {
                     .is_some_and(|mark| mark.place != MarkPlace::Outside)
             };
             let inside: Vec<_> = line.iter().filter(inside).map(|line| line.1).collect();
-            // The start of the text, or of a line without any.
+            // The start of the text or field, or of a line without any.
+            let is_field = |id| matches!(self.tree.node(id).kind, BoxKind::Field(_));
             let mut back = match line.first() {
-                Some((id, _)) if own_lines.contains_key(id) => {
+                Some((id, _)) if own_lines.contains_key(id) && !is_field(*id) => {
                     let advances = inside.iter().filter_map(|&index| marks.get(index));
                     -advances.map(ListMark::advance).sum::<f32>()
                 }
@@ -438,25 +451,39 @@ impl Builder<'_> {
         widen(space, missing);
     }
 
-    /// Makes text box `line` taller where the marker in its first line
-    /// reaches further down than the text. `added` is what others there got.
-    fn make_room_below(&mut self, mark: &ListMark, line: BoxId, added: &mut f32) {
-        let BoxKind::Text(leaf) = &self.tree.node(line).kind else {
+    /// Leaves the first line of text box `line` to `mark` on pages where the
+    /// placeholders of the text are empty.
+    fn keep_line(&mut self, mark: &ListMark, line: BoxId) {
+        let Some(leaf) = self.tree.text(line).filter(|leaf| leaf.fields.is_some()) else {
             return;
         };
-        let (height, baseline) = self.empty_line(&self.tree.text_at(*leaf).paragraph);
-        let missing = (mark.line.0 - mark.line.1) - (height - baseline) - *added;
-        if missing > 0.01 {
-            *added += missing;
-            let style = Rc::make_mut(&mut self.tree.node_mut(line).style);
-            widen(&mut style.padding.bottom, missing);
-        }
+        let (height, baseline) = self.empty_line(&leaf.paragraph);
+        let below = match mark.place {
+            MarkPlace::Outside => height - baseline,
+            MarkPlace::Inside(_) => (height - baseline).max(mark.line.0 - mark.line.1),
+        };
+        self.leave_line(line, baseline + below, true);
     }
 
-    /// Makes the item of `mark`, which has no text, at least as tall as a
-    /// line with the marker. A height of its own wins if it `is_blank`.
-    fn leave_line(&mut self, mark: &ListMark, is_blank: bool) {
-        let node = self.tree.node_mut(mark.item);
+    /// Moves form field `id` aside for a marker of the width `advance` in its
+    /// line: only the value can be in the field.
+    fn push_field(&mut self, id: BoxId, advance: f32) {
+        let node = self.tree.node_mut(id);
+        if !matches!(node.kind, BoxKind::Field(_)) {
+            return;
+        }
+        let style = Rc::make_mut(&mut node.style);
+        let start = match style.direction {
+            Direction::Ltr => &mut style.margin.left,
+            Direction::Rtl => &mut style.margin.right,
+        };
+        widen(start, advance);
+    }
+
+    /// Makes box `id`, which has no text, at least as tall as a line of the
+    /// height `line`. A height of its own wins if it `is_blank`.
+    fn leave_line(&mut self, id: BoxId, line: f32, is_blank: bool) {
+        let node = self.tree.node_mut(id);
         let style = &node.style;
         // A share of the height around the item can be nothing.
         let fixed = |dimension| match dimension {
@@ -469,7 +496,7 @@ impl Builder<'_> {
         if is_blank && fixed(style.size.height).is_some() {
             return;
         }
-        let mut height = mark.line.0 + edges(style);
+        let mut height = line + edges(style);
         if is_blank && let Some(most) = fixed(style.max_size.height) {
             height = height.min(most);
         }

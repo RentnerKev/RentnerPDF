@@ -54,6 +54,25 @@ fn a_family_without_a_font_names_what_is_registered() {
 }
 
 #[test]
+fn list_markers_warn_at_their_item_before_the_text_after_it() {
+    let list = |marker: &str, class: &str| {
+        document(&format!(
+            r#"{{"t":"view","role":"list","className":"{marker}","children":[{{"t":"text","role":"listitem","text":"a"}},{{"t":"text","role":"listitem","className":"list-none {class}","text":"日"}}]}}"#
+        ))
+    };
+    let item = Some("pages[0].children[0].children[0]");
+    let family = list("list-decimal marker:font-['Inter']", "font-['Inter']").replace('日', "a");
+    let warnings = font_warnings(&engine(), &family, Vec::new());
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert_eq!(warnings[0].path(), item);
+    let output = engine().render_detailed(list("list-['日']", "").as_bytes());
+    let warnings = output.expect("render").warnings;
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert_eq!(warnings[0].code(), WarningCode::MissingGlyph);
+    assert_eq!(warnings[0].path(), item);
+}
+
+#[test]
 fn a_misspelled_family_has_a_suggestion() {
     for (class, suggestion) in [
         ("font-['Open_Sanz']", "Open Sans"),

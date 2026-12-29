@@ -39,6 +39,7 @@ impl Builder<'_> {
         let label = self.push(kind, None, None);
         self.set_kids(label, vec![Kid::Content(marker_key(mark.item))]);
         if let Some(numbering) = numbering {
+            let numbering = (!mark.is_fallback).then_some(numbering);
             self.markers.insert(label, numbering);
         }
         Some(Kid::Element(label))
@@ -47,16 +48,25 @@ impl Builder<'_> {
     /// What numbers the items `kids` of a list: their markers where all of
     /// them have the same kind, or what their labels look like.
     pub(super) fn numbering(&self, kids: &[Kid]) -> ListNumbering {
-        let mut markers = kids
-            .iter()
-            .filter_map(|kid| label(&self.elements, kid))
-            .map(|label| self.markers.get(&label));
-        if let Some(Some(first)) = markers.next()
-            && markers.all(|marker| marker == Some(first))
-        {
-            return *first;
+        self.marker_numbering(kids)
+            .unwrap_or_else(|| numbering(&self.elements, kids))
+    }
+
+    /// What all markers of the items `kids` have in common. The decimal
+    /// numbers in place of others only count if there are no others.
+    fn marker_numbering(&self, kids: &[Kid]) -> Option<ListNumbering> {
+        let mut common = None;
+        let mut has_marker = false;
+        for label in kids.iter().filter_map(|kid| label(&self.elements, kid)) {
+            let marker = *self.markers.get(&label)?;
+            has_marker = true;
+            if marker.is_some() && *common.get_or_insert(marker) != marker {
+                return None;
+            }
         }
-        numbering(&self.elements, kids)
+        common
+            .flatten()
+            .or(has_marker.then_some(ListNumbering::Decimal))
     }
 }
 

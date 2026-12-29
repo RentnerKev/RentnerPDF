@@ -235,8 +235,9 @@ struct Builder<'t> {
     artifact: Vec<bool>,
     links: HashMap<BoxId, String>,
     figures: HashMap<BoxId, usize>,
-    /// How the labels that are list markers number their items.
-    markers: HashMap<usize, ListNumbering>,
+    /// How the labels that are list markers number their items; `None` for
+    /// numbers that are decimal only because the system cannot write them.
+    markers: HashMap<usize, Option<ListNumbering>>,
 }
 
 impl<'t> Builder<'t> {
@@ -308,7 +309,16 @@ impl<'t> Builder<'t> {
             for &child in self.children(id).iter() {
                 self.artifact_subtree(child, out);
             }
-            out.push(self.form_field(id, field, scope.element_lang()));
+            if !self.tree.list_marks.is_empty() {
+                self.loose_marker(id, role, scope, out);
+            }
+            if role == Role::ListItem && scope.list {
+                let form = self.form_field(id, field, None);
+                let alt = tag.and_then(|tag| tag.alt.clone());
+                out.push(self.item(id, scope.element_lang(), alt, vec![form]));
+            } else {
+                out.push(self.form_field(id, field, scope.element_lang()));
+            }
             return;
         }
         // An item is around its link, with its marker next to it.

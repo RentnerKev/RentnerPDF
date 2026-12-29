@@ -305,9 +305,42 @@ impl Substitution<'_, '_> {
     }
 }
 
-/// Finds the next `var(` or `--theme(` call; returns the text before it, its
-/// byte offset and the length of the function name including `(`.
+/// Finds the next `var(` or `--theme(` call that is not in a quoted string;
+/// returns the text before it, its byte offset and the length of the function
+/// name including `(`.
 fn find_var_call(text: &str) -> Option<((&str, usize), usize)> {
+    let mut start = 0;
+    loop {
+        let (index, len) = next_var_call(text.get(start..)?)?;
+        let call = start + index;
+        match end_of_string(text.get(start..)?, index) {
+            Some(end) => start += end,
+            None => return Some(((text.get(..call)?, call), len)),
+        }
+    }
+}
+
+/// The end of the quoted string in `text` around byte `index`, if there is
+/// one. A quote without a second one does not start a string.
+fn end_of_string(text: &str, index: usize) -> Option<usize> {
+    let mut start = 0;
+    loop {
+        let rest = text.get(start..index)?;
+        let open = start + rest.find(['"', '\''])?;
+        let quote = char::from(*text.as_bytes().get(open)?);
+        let inner = text.get(open + 1..)?;
+        let end = match inner.find(quote) {
+            Some(end) => open + 1 + end + 1,
+            None => open + 1,
+        };
+        if end > index {
+            return Some(end);
+        }
+        start = end;
+    }
+}
+
+fn next_var_call(text: &str) -> Option<(usize, usize)> {
     let var_index = text.find("var(").filter(|&index| {
         // `--theme(` must not match as `var(`; `--var(` is not a CSS function either.
         index == 0
@@ -317,13 +350,12 @@ fn find_var_call(text: &str) -> Option<((&str, usize), usize)> {
                 .is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'-')
     });
     let theme_index = text.find("--theme(");
-    let (index, len) = match (var_index, theme_index) {
-        (Some(var), Some(theme)) if theme < var => (theme, "--theme(".len()),
-        (Some(var), _) => (var, "var(".len()),
-        (None, Some(theme)) => (theme, "--theme(".len()),
-        (None, None) => return None,
-    };
-    Some(((text.get(..index)?, index), len))
+    match (var_index, theme_index) {
+        (Some(var), Some(theme)) if theme < var => Some((theme, "--theme(".len())),
+        (Some(var), _) => Some((var, "var(".len())),
+        (None, Some(theme)) => Some((theme, "--theme(".len())),
+        (None, None) => None,
+    }
 }
 
 /// Index of the `)` closing an already opened parenthesis.

@@ -3,7 +3,8 @@
 use std::cell::RefCell;
 
 use super::{
-    can_end_after_marker, extend_line_box, lay_out, line_metrics, overflow_shape, visible_runs,
+    Struts, can_end_after_marker, extend_line_box, lay_out, line_metrics, overflow_shape,
+    visible_runs,
 };
 use crate::ir::OverflowWrap;
 use crate::text::bidi::reorder_visual;
@@ -192,6 +193,7 @@ fn uncut_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32)
     };
     if !rtl
         && style.text_indent.is_zero()
+        && text.marker_below.is_none()
         && text.discretionary.is_none()
         && shaped.hyphens.is_empty()
         && let Some((min, width, height, hint)) =
@@ -227,9 +229,13 @@ fn uncut_sizes(text: &mut ShapedText, style: &ParagraphStyle) -> (f32, f32, f32)
     } else {
         Vec::new()
     };
-    for line in greedy_lines(&original, f32::INFINITY).map(LineBreak::clusters) {
+    let struts = Struts::new(text, strut);
+    for (index, line) in greedy_lines(&original, f32::INFINITY)
+        .map(LineBreak::clusters)
+        .enumerate()
+    {
         let visible_end = original.visible_end(line.start, line.end);
-        let mut line_box = strut;
+        let mut line_box = struts.of_line(index);
         let mut line_width = 0.0;
         let ranges = visible_runs(shaped, line.start..visible_end);
         // Keep visual-order rounding in mixed-direction lines without
