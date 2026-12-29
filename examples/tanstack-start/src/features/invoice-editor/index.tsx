@@ -24,6 +24,11 @@ export function InvoiceEditor({
                 fileName={`invoice-${state.draft.number}.pdf`}
                 className="h-full w-full"
                 fallback={<p className="p-6">Rendering …</p>}
+                error={(error) => (
+                    <p role="alert" className="p-6">
+                        {String(error)}
+                    </p>
+                )}
             />
         </div>
     )

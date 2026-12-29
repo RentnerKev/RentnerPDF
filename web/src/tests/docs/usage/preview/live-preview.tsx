@@ -22,6 +22,7 @@ export function InvoiceEditorPreview({
             toolbar
             className="h-full w-full"
             fallback={<p>Rendering …</p>}
+            error={(error) => <p role="alert">{String(error)}</p>}
         />
     )
 }

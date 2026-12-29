@@ -21,14 +21,14 @@ function bytesOf(value: object): Uint8Array | undefined {
  * Whether two render inputs describe the same document: elements with the
  * same component types and equal props, IR nodes with equal fields, bytes
  * (images, fonts) with equal content, and dates with equal timestamps.
- * Functions, promises and other
- * objects compare by identity.
+ * Functions, promises and other objects compare by identity. `active` holds
+ * the pairs around `a` and `b`, for the calls of this function to itself.
  */
-export function sameDocument(a: unknown, b: unknown): boolean {
-    return equal(a, b)
-}
-
-function equal(a: unknown, b: unknown, parents?: object[]): boolean {
+export function sameDocument(
+    a: unknown,
+    b: unknown,
+    active: object[] = [],
+): boolean {
     if (Object.is(a, b)) return true
     if (
         typeof a !== 'object' ||
@@ -39,9 +39,8 @@ function equal(a: unknown, b: unknown, parents?: object[]): boolean {
         return false
     }
     if (a instanceof Date && b instanceof Date) {
-        return Number.isNaN(a.getTime())
-            ? Number.isNaN(b.getTime())
-            : a.getTime() === b.getTime()
+        // Two invalid dates are equal too.
+        return Object.is(a.getTime(), b.getTime())
     }
     const bytes = bytesOf(a)
     if (bytes !== undefined) {
@@ -55,7 +54,6 @@ function equal(a: unknown, b: unknown, parents?: object[]): boolean {
     ) {
         return false
     }
-    const active = parents ?? []
     // A repeated pair on the current path closes a cycle. A shared subtree
     // reached along a different path still gets compared at that position.
     for (let index = active.length - 2; index >= 0; index -= 2) {
@@ -67,7 +65,7 @@ function equal(a: unknown, b: unknown, parents?: object[]): boolean {
         const other = b as unknown[]
         same =
             a.length === other.length &&
-            a.every((item, index) => equal(item, other[index], active))
+            a.every((item, index) => sameDocument(item, other[index], active))
     } else {
         const keys = Reflect.ownKeys(a)
         same =
@@ -75,7 +73,11 @@ function equal(a: unknown, b: unknown, parents?: object[]): boolean {
             keys.every(
                 (key) =>
                     Object.hasOwn(b, key) &&
-                    equal(Reflect.get(a, key), Reflect.get(b, key), active),
+                    sameDocument(
+                        Reflect.get(a, key),
+                        Reflect.get(b, key),
+                        active,
+                    ),
             )
     }
     active.length -= 2

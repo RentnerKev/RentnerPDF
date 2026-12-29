@@ -47,6 +47,11 @@ export interface UsePdfOptions {
      * 200; `0` renders at once.
      */
     readonly debounceMs?: number
+    /**
+     * Called when a render fails, with the `error` of the state. The PDF of
+     * an earlier document stays.
+     */
+    readonly onError?: ((error: unknown) => void) | undefined
 }
 
 /**
@@ -79,7 +84,8 @@ export interface UsePdfState {
     readonly diagnostics: readonly WrapDiagnostic[]
     /**
      * Why the latest document failed (`status: 'failed'`): a
-     * `RentnerPdfError` or what a component threw.
+     * `RentnerPdfError` or what a component threw. It stays until a newer
+     * document has rendered.
      */
     readonly error?: unknown
 }
@@ -106,16 +112,31 @@ export interface PdfRenderSchedule {
     readonly debounceMs: number
     readonly update: PdfStateUpdate
     readonly onRendered?: () => void
+    readonly onError?: (error: unknown) => void
+}
+
+/** What a preview shows as long as it has no pages. */
+export interface PlaceholderProps {
+    /** Shown until there is something to show. Defaults to nothing. */
+    readonly fallback?: ReactNode
+    /**
+     * Shown instead of `fallback` when a render fails before there is
+     * something to show, until one succeeds: a node, or a function of the
+     * error. Without it, `fallback` stays.
+     */
+    readonly error?: ReactNode | ((error: unknown) => ReactNode)
 }
 
 export interface PdfPreviewProps
     extends
         UsePdfOptions,
-        Omit<IframeHTMLAttributes<HTMLIFrameElement>, 'src' | 'children'> {
+        PlaceholderProps,
+        Omit<
+            IframeHTMLAttributes<HTMLIFrameElement>,
+            'src' | 'children' | 'onError'
+        > {
     /** The document to show; a missing document shows `fallback`. */
     readonly document: RenderInput | null | undefined
-    /** Shown when no PDF is available. Defaults to nothing. */
-    readonly fallback?: ReactNode
     /**
      * The accessible name of the frame. Defaults to "PDF preview" in every
      * language, so pass another one, such as `viewerGerman.previewTitle`.

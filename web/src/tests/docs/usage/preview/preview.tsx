@@ -16,6 +16,7 @@ export function InvoicePreview({ draft }: { draft: Draft }) {
             title={`Invoice ${draft.number}`}
             className="h-full w-full"
             fallback={<p>Rendering …</p>}
+            error={(error) => <p role="alert">{String(error)}</p>}
         />
     )
 }

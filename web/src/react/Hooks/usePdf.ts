@@ -39,7 +39,7 @@ import { useLatest } from './useLatest.ts'
  */
 export function usePdf(
     document: RenderInput | null | undefined,
-    { engine, debounceMs }: UsePdfOptions = {},
+    { engine, debounceMs, onError }: UsePdfOptions = {},
 ): UsePdfResult {
     const delay = debounceDelay(debounceMs)
     const [current, setCurrent] = useState(document)
@@ -61,7 +61,7 @@ export function usePdf(
     // the same engine (`true`), and only another engine starts a new PDF
     // render. Each one reads the committed engine when it starts, including
     // after the debounce delay.
-    const latestEngine = useLatest(engine)
+    const latest = useLatest({ engine, onError })
     const engineValue = typeof engine === 'function' || engine
     // Adopting a changed document while rendering is React's pattern for
     // state derived from props; equal documents keep the old identity. The
@@ -87,7 +87,7 @@ export function usePdf(
         if (current === null || current === undefined) return undefined
         return schedulePdfRender({
             document: current,
-            engine: () => latestEngine.current,
+            engine: () => latest.current.engine,
             debounceMs: delay,
             onRendered: () => {
                 completedRequest.current = {
@@ -100,8 +100,9 @@ export function usePdf(
                 setRenderState((previous) =>
                     previous.status === 'idle' ? previous : change(previous),
                 ),
+            onError: (error) => latest.current.onError?.(error),
         })
-    }, [current, engineValue, delay, latestEngine])
+    }, [current, engineValue, delay, latest])
 
     useLayoutEffect(() => {
         const urls = ownedUrls.current

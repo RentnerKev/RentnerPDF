@@ -106,9 +106,24 @@ test('a failing document keeps the previous PDF', async ({ page }) => {
     await expect(page.getByTestId('error')).toHaveText('UNSUPPORTED_IMAGE')
     await expect(preview(page)).toHaveAttribute('src', url)
     expect(await served(page, url)).toBe('pdf')
+    await expect(page.getByTestId('reported')).toHaveText('UNSUPPORTED_IMAGE')
+    await expect(page.getByRole('alert')).toHaveCount(0)
     await page.getByLabel('Broken document').uncheck()
     await expect(status(page)).toHaveText('done')
     await expect(page.getByTestId('error')).toHaveText('')
+})
+
+test('a document that fails at first shows its error until it is right', async ({
+    page,
+}) => {
+    await page.goto('/?broken')
+    await expect(page.getByRole('alert')).toHaveText('UNSUPPORTED_IMAGE')
+    await expect(page.getByTestId('fallback')).toHaveCount(0)
+    await expect(preview(page)).toHaveCount(0)
+    await page.getByLabel('Broken document').uncheck()
+    await previewUrl(page)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByTestId('reported')).toHaveText('UNSUPPORTED_IMAGE')
 })
 
 test('a hidden Activity keeps its PDF; revealing it renders nothing again', async ({
