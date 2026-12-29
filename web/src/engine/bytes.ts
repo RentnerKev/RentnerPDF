@@ -8,40 +8,28 @@ export function utf8Encoder(): TextEncoder {
     return (utf8 ??= new TextEncoder())
 }
 
-/** Whether two byte views hold the same bytes, compared a word at a time. */
+/**
+ * Whether two byte views hold the same bytes. Compares a word at a time when
+ * both views start at a word of their buffer, as they nearly always do.
+ */
 export function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
     const length = left.byteLength
     if (length !== right.byteLength) return false
-    const words = Math.floor(length / 4)
-    if (words !== 0) {
-        if (((left.byteOffset | right.byteOffset) & 3) === 0) {
-            const leftWords = new Uint32Array(
-                left.buffer,
-                left.byteOffset,
-                words,
-            )
-            const rightWords = new Uint32Array(
-                right.buffer,
-                right.byteOffset,
-                words,
-            )
-            for (let index = 0; index < words; index += 1) {
-                if (leftWords[index] !== rightWords[index]) return false
-            }
-        } else {
-            const leftView = new DataView(left.buffer, left.byteOffset, length)
-            const rightView = new DataView(
-                right.buffer,
-                right.byteOffset,
-                length,
-            )
-            for (let offset = 0; offset < words * 4; offset += 4) {
-                if (leftView.getUint32(offset) !== rightView.getUint32(offset))
-                    return false
-            }
+    let index = 0
+    if (((left.byteOffset | right.byteOffset) & 3) === 0) {
+        const words = Math.floor(length / 4)
+        const leftWords = new Uint32Array(left.buffer, left.byteOffset, words)
+        const rightWords = new Uint32Array(
+            right.buffer,
+            right.byteOffset,
+            words,
+        )
+        for (; index < words; index += 1) {
+            if (leftWords[index] !== rightWords[index]) return false
         }
+        index *= 4
     }
-    for (let index = words * 4; index < length; index += 1) {
+    for (; index < length; index += 1) {
         if (left[index] !== right[index]) return false
     }
     return true

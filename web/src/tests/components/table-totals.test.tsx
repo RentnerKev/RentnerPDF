@@ -167,13 +167,12 @@ describe('labels of totals and running totals', () => {
 
     test('running totals without a label are an error', async () => {
         const missing = ledger({ className } as unknown as RunningTotals)
-        for (const render of [
-            native.render(missing),
+        await expect(native.render(missing)).rejects.toThrow(
+            'carryForwardLabel',
+        )
+        await expect(
             renderToPdf(toReact(missing), { engine: native }),
-        ]) {
-            // eslint-disable-next-line no-await-in-loop -- one error per runtime
-            await expect(render).rejects.toThrow('carryForwardLabel')
-        }
+        ).rejects.toThrow('carryForwardLabel')
     })
 })
 

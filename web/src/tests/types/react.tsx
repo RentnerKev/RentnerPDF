@@ -6,6 +6,7 @@ import {
     createContext,
     type ReactElement,
     type ReactNode,
+    type SyntheticEvent,
     use,
     useContext,
 } from 'react'
@@ -267,6 +268,65 @@ export async function previewed(
     )
 }
 
+// Without an engine, the page shares one in the worker of the package.
+export function usePreviews(
+    input: own.RenderInput | null,
+    engine: own.WorkerEngine,
+) {
+    void react.usePdf(input).state.url
+    void react.usePdf(undefined, { debounceMs: 0 })
+    void react.usePdf(input, { engine: undefined })
+    void react.usePdf(input, { engine })
+    void react.usePdf(input, { engine: Promise.resolve(engine) })
+    void react.usePdf(input, { engine: () => own.createWorkerEngine() })
+    void react.usePdf(input, { onError: (error: unknown) => error })
+    // @ts-expect-error -- the options of an engine belong to the engine.
+    void react.usePdf(input, { fonts: [] })
+    return [
+        <react.PdfPreview document={input} />,
+        <react.PdfPreview document={input} engine={engine} title="PDF" />,
+        <react.PdfPreview
+            document={input}
+            fallback={<p>Rendering …</p>}
+            error={(error) => <p role="alert">{String(error)}</p>}
+            onError={console.error}
+        />,
+        <react.PdfPreview
+            document={input}
+            // @ts-expect-error -- it reports renders, not events of the iframe.
+            onError={(event: SyntheticEvent) => event.preventDefault()}
+        />,
+        // @ts-expect-error -- an engine renders, a worker does not.
+        <react.PdfPreview document={input} engine={new Worker('/w.js')} />,
+    ]
+}
+
+/** The button takes what a `<button>` takes, and what to show meanwhile. */
+export function downloads(
+    input: own.RenderInput | null,
+    engine: own.WorkerEngine,
+) {
+    return [
+        <react.PdfDownload document={input}>Download</react.PdfDownload>,
+        <react.PdfDownload
+            document={input}
+            fileName="invoice.pdf"
+            engine={engine}
+            fallback={<em>Rendering …</em>}
+            error={(error) => <p role="alert">{String(error)}</p>}
+            className="primary"
+            disabled
+            aria-label="Download the invoice"
+            onClick={(event) => event.preventDefault()}
+        />,
+        <react.PdfDownload document={input} error="Please try again" />,
+        // @ts-expect-error -- it needs a document, or null while there is none.
+        <react.PdfDownload fileName="invoice.pdf" />,
+        // @ts-expect-error -- it never submits a form.
+        <react.PdfDownload document={input} type="submit" />,
+    ]
+}
+
 export const previews = [
     <react.PdfPreview input={{ number: '1' }} render="/api/preview" />,
     <react.PdfPreview
@@ -275,6 +335,14 @@ export const previews = [
             fetch(`/api/preview/${number}?${request}`, { signal })
         }
     />,
+    <react.PdfPreview
+        input={{ number: '1' }}
+        render="/api/preview"
+        fallback="Rendering …"
+        error={(error) => <p role="alert">{String(error)}</p>}
+        onError={console.error}
+    />,
+    <react.PdfPreview input={{}} render="/api/preview" error="Try again" />,
     // @ts-expect-error -- a URL is text, as in `fetch()` of a route.
     <react.PdfPreview input={{}} render={new URL('https://example.com')} />,
     // @ts-expect-error -- the route needs the data of the document.

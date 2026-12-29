@@ -30,11 +30,11 @@ import type {
     PdfBytes,
     RenderProgress,
     RenderResult,
+    WorkerEngine,
     XmlInvoiceReport,
 } from '../../index.ts'
 import { getInvoiceFile, render, validateXmlInvoice } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
-import type { WorkerEngine } from '../../worker.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
 import type {
     Context,
@@ -85,6 +85,9 @@ const modules = [
     'usage/performance.tsx',
     'usage/standards.tsx',
     'usage/preview/preview.tsx',
+    'usage/preview/download.tsx',
+    'usage/preview/pdf-link.tsx',
+    'usage/preview/worker-engine.ts',
     'usage/preview/live-preview.tsx',
     'usage/preview/viewer-forms.tsx',
     'usage/preview/preview-route.ts',
@@ -381,31 +384,35 @@ describe('usage snippets', () => {
 describe('browser preview snippets', () => {
     const draft = { number: '2026-001', customer: 'Beispiel AG' }
 
-    test('server rendering shows the fallback', () => {
-        const module = 'usage/preview/preview.tsx'
-        for (const name of ['InvoicePreview', 'InvoiceDownload']) {
-            const component = exported<(props: { draft: unknown }) => null>(
-                module,
-                name,
-            )
-            expect(
-                renderToString(createElement(component, { draft })),
-            ).toContain('Rendering …')
-        }
+    test.each([
+        ['preview.tsx', 'InvoicePreview', '<p>Rendering …</p>'],
+        [
+            'download.tsx',
+            'InvoiceDownload',
+            '<button type="button">Download</button>',
+        ],
+        ['pdf-link.tsx', 'InvoiceLink', '<p>Rendering …</p>'],
+    ])('a server renders %s without an engine', (module, name, markup) => {
+        const component = exported<(props: { draft: unknown }) => null>(
+            `usage/preview/${module}`,
+            name,
+        )
+        expect(renderToString(createElement(component, { draft }))).toBe(markup)
     })
 
-    test('the worker engine renders the document in a Worker', async () => {
-        const engine = await exported<() => Promise<WorkerEngine>>(
-            'usage/preview/preview.tsx',
-            'pdfEngine',
-        )()
-        const { invoiceDocument } =
-            await import('./usage/preview/invoice-document.ts')
-        const result = await engine.renderDetailed(invoiceDocument(draft))
-        expect(isPdf(result.pdf)).toBe(true)
-        expect(result.warnings).toEqual([])
-        await engine.close()
-    })
+    for (const name of ['pdfEngine', 'engineInOwnWorker'])
+        test(`${name}() renders the document in a Worker`, async () => {
+            const engine = await exported<() => Promise<WorkerEngine>>(
+                'usage/preview/worker-engine.ts',
+                name,
+            )()
+            const { invoiceDocument } =
+                await import('./usage/preview/invoice-document.ts')
+            const result = await engine.renderDetailed(invoiceDocument(draft))
+            expect(isPdf(result.pdf)).toBe(true)
+            expect(result.warnings).toEqual([])
+            await engine.close()
+        })
 })
 
 describe('live preview snippets', () => {

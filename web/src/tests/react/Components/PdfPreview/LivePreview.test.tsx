@@ -345,6 +345,34 @@ clientTest('a failed render keeps the last pages', async () => {
     })
 })
 
+clientTest('an error replaces the fallback until there are pages', async () => {
+    const failure = new Error('The server is away')
+    async function render(form: Form, options: PreviewRenderOptions) {
+        if (form.lines[0] === 'Fail') throw failure
+        return renderForm(form, options)
+    }
+    const input = { lines: ['Fail'] }
+    await withPreview({ input, render }, async (preview) => {
+        const { container, errors, update, until } = preview
+        await until(() => errors.length > 0)
+        // Without an error of its own, the fallback stays.
+        expect(container.textContent).toBe('Rendering …')
+        await update({ error: <p>Please try again</p> })
+        expect(container.textContent).toBe('Please try again')
+        await update({ error: (error) => <p>{String(error)}</p> })
+        expect(container.textContent).toBe(String(failure))
+
+        await update({ input: { lines: ['Again'] } })
+        await until(() => isShown(preview))
+        expect(container.textContent).not.toContain(String(failure))
+        await update({ input })
+        await until(() => errors.length > 1)
+        expect(container.textContent).toContain('Again')
+        expect(container.textContent).not.toContain(String(failure))
+        expect(errors).toEqual([failure, failure])
+    })
+})
+
 /** Answers requests as routes do, and remembers their URLs and inputs. */
 function serveRoutes() {
     const requests: { url: string; input: unknown }[] = []

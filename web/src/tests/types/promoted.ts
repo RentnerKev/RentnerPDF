@@ -16,6 +16,7 @@ import type {
 } from '../../index.ts'
 import { getInvoiceFile } from '../../index.ts'
 import type { RenderToPdfOptions } from '../../react.ts'
+import { rentnerPdf, type RentnerPdfViteOptions } from '../../vite.ts'
 import * as workerd from '../../workerd.ts'
 
 /** What a callback for progress can read. */
@@ -41,6 +42,11 @@ type PromisedInvoiceSearch = (
     source: Uint8Array | ArrayBuffer,
     options?: { readonly signal?: AbortSignal },
 ) => Promise<PromisedInvoiceFile | undefined>
+
+/** What a Vite configuration passes to the plugin. */
+interface PromisedViteOptions {
+    readonly client?: 'error' | 'allow'
+}
 
 declare const engine: Engine
 declare const document: DocumentInput
@@ -95,3 +101,14 @@ invoice satisfies PromisedInvoiceFile
 export const search = {
     signal: AbortSignal.timeout(1),
 } satisfies GetInvoiceFileOptions
+
+// `rentnerPdf()` of the Vite plugin: an object for `plugins`.
+rentnerPdf satisfies (options?: PromisedViteOptions) => {
+    readonly name: string
+}
+declare const viteOptions: PromisedViteOptions
+viteOptions satisfies RentnerPdfViteOptions
+// @ts-expect-error: a typing mistake would keep the default
+rentnerPdf({ client: 'allowed' })
+// @ts-expect-error: the hooks follow Vite and are internal
+void rentnerPdf().transform

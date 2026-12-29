@@ -59,6 +59,7 @@ function Editor() {
                     input={draft}
                     render={renderDraft}
                     fallback={<p>Rendering…</p>}
+                    error={(error) => <p role="alert">{String(error)}</p>}
                     toolbar={hasTools}
                     sidebar={hasTools}
                     initialScale={initialScale}

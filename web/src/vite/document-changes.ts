@@ -20,6 +20,7 @@ const packageEntry = /(['"])@rentnerkev\/pdf(?:\/(?:node|react|signing))?\1/g
 const pageImports: ReadonlySet<string> = new Set<
     keyof typeof Root | keyof typeof React
 >([
+    'PdfDownload',
     'PdfPreview',
     'PdfViewer',
     'PdfViewerProvider',

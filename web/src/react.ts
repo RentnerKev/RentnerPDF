@@ -1,8 +1,9 @@
 // `@rentnerkev/pdf/react` (D-09): React components with the same names and
 // props as the own JSX runtime's, rendered with the app's own `react` and
 // `react-dom` (optional peer dependencies) through `renderToPdf`, and the
-// canvas viewer `PdfViewer`. The browser preview helpers `usePdf` and
-// `PdfPreview` are experimental and exempt from SemVer in 1.x until promoted.
+// canvas viewer `PdfViewer`. `usePdf`, `PdfPreview` and `PdfDownload` render in
+// the browser; they are experimental and exempt from SemVer in 1.x until
+// promoted.
 export {
     Anchor,
     Cell,
@@ -51,11 +52,13 @@ export {
 export { pdfResponse } from './react/pdf-response.ts'
 export { previewResponse } from './react/preview-response.ts'
 export { formatAmount, numberFormat } from './ir/number-format.ts'
+export { PdfDownload } from './react/Components/PdfDownload/PdfDownload.ts'
 export { PdfPreview } from './react/Components/PdfPreview/PdfPreview.ts'
 export { PdfViewer } from './react/Components/PdfViewer/PdfViewer.tsx'
 export { PdfViewerProvider } from './react/Components/PdfViewer/PdfViewerProvider.tsx'
 export { viewerGerman } from './react/Components/PdfViewer/viewer-german.ts'
 export { usePdf } from './react/Hooks/usePdf.ts'
+export type { PdfDownloadProps } from './react/Components/PdfDownload/Types/pdf-download.types.ts'
 export type {
     PdfLivePreviewProps,
     PdfPreviewElement,

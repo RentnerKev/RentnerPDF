@@ -344,7 +344,8 @@ export type {
     Provider,
     ProviderProps,
 } from './jsx/Types/context.types.ts'
-// The tailwind-merge config, also at `@rentnerkev/pdf/tailwind-merge`.
+// The config object for tailwind-merge's `extendTailwindMerge`, without a
+// dependency on tailwind-merge.
 export { isLineCount, rentnerPdfMergeConfig } from './tailwind/merge-config.ts'
 export type {
     ClassDefinition,
@@ -368,8 +369,10 @@ export type {
     SourceLocation,
 } from './jsx/Types/element.types.ts'
 export type { WasmModuleSource } from './wasm/Types/binding.types.ts'
-// The render worker, also at `@rentnerkev/pdf/worker`. Experimental: its API
-// and protocol are exempt from SemVer in 1.x until promoted.
+// The WebAssembly engine in a Web Worker for browsers: `createWorkerEngine`
+// runs on the page, `serveRenderWorker` inside the worker module. Neither
+// touches browser APIs when the module loads. Experimental: the API and its
+// protocol are exempt from SemVer in 1.x until promoted.
 export { createWorkerEngine } from './worker/client.ts'
 export { serveRenderWorker } from './worker/serve.ts'
 export type {

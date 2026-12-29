@@ -142,6 +142,43 @@ const checks = {
         }
     },
 
+    /** The worker of the package: no `worker`, also with other options. */
+    async packageWorker() {
+        const document = invoiceDocument(draft())
+        const [packaged, own, directory] = await Promise.all([
+            createWorkerEngine(),
+            createPdfEngine(),
+            createWorkerEngine({ assetBaseUrl: ASSET_BASE_URL }),
+        ])
+        const font = await fetch('/NotoColorEmoji-COLRv1-Subset.ttf')
+        const fonts = await createWorkerEngine({
+            fonts: [new Uint8Array(await font.arrayBuffer())],
+        })
+        try {
+            const [pdf, expected, fromDirectory, ownFonts] = await Promise.all([
+                packaged.render(document),
+                own.render(document),
+                directory.render(document),
+                fonts.render(document),
+            ])
+            return {
+                backend: packaged.backend,
+                header: header(pdf),
+                sameAsOwnWorker:
+                    pdf.length === expected.length &&
+                    pdf.every((byte, index) => byte === expected[index]),
+                fromDirectory: header(fromDirectory),
+                ownFonts: header(ownFonts),
+            }
+        } finally {
+            await Promise.all(
+                [packaged, own, directory, fonts].map((engine) =>
+                    engine.close(),
+                ),
+            )
+        }
+    },
+
     /** The package's files in a directory of the app: `assetBaseUrl`. */
     async assetDirectory() {
         const engine = await createPdfEngine({ assetBaseUrl: ASSET_BASE_URL })

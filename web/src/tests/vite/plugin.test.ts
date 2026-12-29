@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { rentnerPdf } from '../../vite.ts'
 import { packageRoot } from '../../vite/client-bundle.ts'
-import { NITRO_TRACE_DEPS } from '../../vite/plugin.ts'
+import { NITRO_TRACE_DEPS, vitePlugin } from '../../vite/plugin.ts'
 import type { NitroOptionsLike } from '../../vite/Types/plugin.types.ts'
 
 // A throwaway project with React installed and one without it.
@@ -31,8 +31,14 @@ afterAll(() => {
         rmSync(project, { recursive: true, force: true })
 })
 
+test('the public function returns the plugin with its hooks', () => {
+    const plugin = rentnerPdf()
+    expect(plugin.name).toBe('rentnerpdf')
+    expect(Object.keys(plugin)).toEqual(Object.keys(vitePlugin()))
+})
+
 function setup(options: NitroOptionsLike): NitroOptionsLike {
-    rentnerPdf().nitro.setup({ options })
+    vitePlugin().nitro.setup({ options })
     return options
 }
 
@@ -56,7 +62,7 @@ describe('Nitro module', () => {
             '@rentnerkev/pdf',
             'react-dom',
         ])
-        rentnerPdf().nitro.setup({ options })
+        vitePlugin().nitro.setup({ options })
         expect(options.traceDeps).toHaveLength(5)
     })
 
@@ -75,7 +81,7 @@ function resolve(
     ssr?: boolean,
     client?: 'error' | 'allow',
 ): string | null {
-    const plugin = rentnerPdf(client === undefined ? {} : { client })
+    const plugin = vitePlugin(client === undefined ? {} : { client })
     plugin.configResolved({ command })
     try {
         void plugin.resolveId.call(
@@ -115,8 +121,6 @@ describe('server entries in client builds', () => {
         for (const source of [
             '@rentnerkev/pdf',
             '@rentnerkev/pdf/react',
-            '@rentnerkev/pdf/worker',
-            '@rentnerkev/pdf/tailwind-merge',
             '@rentnerkev/pdf/tailwind.css',
             '@rentnerkev/pdf/jsx-runtime',
             'react',
@@ -137,7 +141,7 @@ const pageModules = `${packageRoot}vite/page/`
 
 /** The modules that one server resolves, and those it asks Vite for. */
 function devServer(command: 'build' | 'serve' = 'serve', hmr?: boolean) {
-    const plugin = rentnerPdf()
+    const plugin = vitePlugin()
     plugin.configResolved({ command, server: { hmr } })
     const asked: string[] = []
     function resolveIn(
@@ -181,7 +185,6 @@ describe('the pages of the dev server', () => {
         for (const source of [
             '@rentnerkev/pdf',
             '@rentnerkev/pdf/viewer/core',
-            '@rentnerkev/pdf/worker',
             'react',
         ])
             expect(resolveIn('client', source)).toBeNull()
@@ -220,7 +223,7 @@ describe('the pages of the dev server', () => {
             ['serve', ['rentnerpdf:document-change']],
             ['build', []],
         ] as const) {
-            const plugin = rentnerPdf()
+            const plugin = vitePlugin()
             plugin.configResolved({ command })
             const events: string[] = []
             const moduleGraph = { getModuleById: () => undefined }
@@ -327,20 +330,20 @@ const clientSafe: Record<string, TestModule> = {
     },
     [`${pdf}/worker/client.js`]: {
         exports: ['createWorkerEngine'],
-        importers: [`${pdf}/worker.js`],
+        importers: [`${pdf}/index.js`],
     },
 }
 
 const entries: Record<string, TestModule> = {
     [`${pdf}/index.js`]: {
         rendered: 0,
-        importers: ['/app/src/routes/outline.tsx', '/app/src/routes/admin.tsx'],
+        importers: [
+            '/app/src/routes/outline.tsx',
+            '/app/src/routes/preview.tsx',
+            '/app/src/routes/admin.tsx',
+        ],
     },
     [`${pdf}/react.js`]: {
-        rendered: 0,
-        importers: ['/app/src/routes/preview.tsx'],
-    },
-    [`${pdf}/worker.js`]: {
         rendered: 0,
         importers: ['/app/src/routes/preview.tsx'],
     },
@@ -351,7 +354,7 @@ const pages: Record<string, TestModule> = {
         code: "import { Document, Page, Text, renderToIrSync } from '@rentnerkev/pdf'",
     },
     '/app/src/routes/preview.tsx': {
-        code: "import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'\nimport { createWorkerEngine } from '@rentnerkev/pdf/worker'",
+        code: "import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'\nimport { createWorkerEngine } from '@rentnerkev/pdf'",
     },
     '/app/src/routes/admin.tsx?tsr-split=component': {
         code: "import { createEngine } from '@rentnerkev/pdf'\nawait createEngine()",
@@ -373,7 +376,7 @@ function checkBundle(
         isWorker?: boolean
     } = {},
 ): string | null {
-    const plugin = rentnerPdf(client === undefined ? {} : { client })
+    const plugin = vitePlugin(client === undefined ? {} : { client })
     plugin.configResolved({
         command,
         root: '/app',

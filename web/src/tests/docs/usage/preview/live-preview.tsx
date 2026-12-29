@@ -22,6 +22,7 @@ export function InvoiceEditorPreview({
             toolbar
             className="h-full w-full"
             fallback={<p>Rendering …</p>}
+            error={(error) => <p role="alert">{String(error)}</p>}
         />
     )
 }
@@ -46,7 +47,7 @@ export function fetchPreview(
 
 // #region worker
 import { invoiceDocument } from './invoice-document.ts'
-import { pdfEngine } from './preview.tsx'
+import { pdfEngine } from './worker-engine.ts'
 
 export async function renderInWorker(
     draft: Draft,

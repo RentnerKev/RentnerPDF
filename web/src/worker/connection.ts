@@ -13,6 +13,7 @@ import type { BackendProgress } from '../engine/Types/backend.types.ts'
 import type {
     PendingRequest,
     WorkerConnection,
+    WorkerConnectionOptions,
     WorkerRequestFactory,
 } from './Types/connection.types.ts'
 import type { WorkerReply } from './Types/protocol.types.ts'
@@ -21,7 +22,12 @@ import type {
     RenderWorkerPort,
 } from './Types/worker-engine.types.ts'
 
-function failureMessage(event: RenderWorkerEvent): string {
+function failureMessage(
+    event: RenderWorkerEvent,
+    missing: string | undefined,
+): string {
+    // Browsers report a script that did not load without a message.
+    if (event.type === 'error' && !event.message && missing) return missing
     return typeof event.message === 'string' && event.message !== ''
         ? `the render worker failed: ${event.message}`
         : 'the render worker failed, or a message could not be read'
@@ -36,10 +42,14 @@ function settle(request: PendingRequest, outcome: () => void): void {
 }
 
 /** Connects to a worker that runs `serveRenderWorker()`. */
-export function connectWorker(port: RenderWorkerPort): WorkerConnection {
+export function connectWorker(
+    port: RenderWorkerPort,
+    { missing, onBroken }: WorkerConnectionOptions = {},
+): WorkerConnection {
     const waiting: PendingRequest[] = []
     let active: PendingRequest | undefined
     let closed: { readonly reason: unknown } | undefined
+    let answered = false
     let nextId = 1
 
     function post(): void {
@@ -67,6 +77,7 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
     function onMessage(event: RenderWorkerEvent): void {
         const { data } = event
         if (!isWorkerResponse(data) || data.id !== active?.id) return
+        answered = true
         if (data.type === 'progress') {
             if (!active.settled) {
                 const { stage, page, pages, fraction } = data
@@ -109,7 +120,8 @@ export function connectWorker(port: RenderWorkerPort): WorkerConnection {
     // need not report it on the page as well (Firefox does by default).
     function onFailure(event: RenderWorkerEvent): void {
         event.preventDefault?.()
-        close(new Error(failureMessage(event)))
+        close(new Error(failureMessage(event, answered ? undefined : missing)))
+        onBroken?.()
     }
 
     port.addEventListener('message', onMessage)

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { rentnerPdf } from '../../vite.ts'
+import { vitePlugin } from '../../vite/plugin.ts'
 import { packageRoot } from '../../vite/client-bundle.ts'
 import type { RenderChunkContextLike } from '../../vite/Types/engine-files.types.ts'
 
@@ -16,6 +16,7 @@ const engineFiles = [
     'wasm/pkg/rentnerpdf_invoice.wasm',
     'wasm/pkg/rentnerpdf_wasm.js',
     'wasm/pkg/rentnerpdf_wasm_bg.wasm',
+    'wasm/pkg/rentnerpdf_worker.js',
 ].map((path) => ({
     name: path.replace(/^.*\//, ''),
     path,
@@ -46,7 +47,7 @@ function renderInWorker(
     code: string,
     { id = packageModule, fileName = 'assets/pdf.worker.js' } = {},
 ) {
-    const plugin = rentnerPdf().config().worker.plugins()[0]!
+    const plugin = vitePlugin().config().worker.plugins()[0]!
     const { context, emitted } = chunkContext('client')
     const transformed = plugin.transform(code, id)?.code ?? code
     const rendered = plugin.renderChunk.call(context, transformed, { fileName })
@@ -63,7 +64,7 @@ describe('engine files in a build', () => {
             .filter((path) => /^(?!tests|playground).*\.ts$/.test(path))
             .map((path) => readFileSync(new URL(path, source), 'utf8'))
             .filter((code) => /@vite-ignore \*\/ '\.\.?\/\w+\//.test(code))
-        expect(modules).toHaveLength(3)
+        expect(modules).toHaveLength(4)
 
         const { code, emitted } = renderInWorker(modules.join('\n'))
         const sorted = emitted.toSorted((left, right) =>
@@ -124,7 +125,7 @@ describe('engine files in a build', () => {
             { consumer: undefined, ssr: false, files: 1 },
             { consumer: undefined, ssr: true, files: 0 },
         ] as const) {
-            const plugin = rentnerPdf()
+            const plugin = vitePlugin()
             plugin.configResolved({ command: 'build', build: { ssr } })
             const { context, emitted } = chunkContext(consumer)
             const marked = plugin.transform.call(context, code, packageModule, {
@@ -138,7 +139,7 @@ describe('engine files in a build', () => {
     })
 
     test('keep their URLs in vite dev', () => {
-        const plugin = rentnerPdf()
+        const plugin = vitePlugin()
         plugin.configResolved({ command: 'serve' })
         const { context } = chunkContext('client')
         const code = "new URL(/* @vite-ignore */ '../fonts/NotoSans-Bold.ttf')"
@@ -153,7 +154,7 @@ function served(
 ) {
     const request = { url }
     let passedOn = 0
-    rentnerPdf().configureServer({
+    vitePlugin().configureServer({
         config: { base, root, cacheDir },
         middlewares: {
             use: (handler) => handler(request, {}, () => (passedOn += 1)),

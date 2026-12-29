@@ -91,8 +91,10 @@ const viewerBudget = 113 * 1024
 // 1.4.0: the shared shell keeps a tab that makes way for the pages: +245 B,
 // 95,788 bytes. Opacity layers only have the rows of their content (#421):
 // +902 B, 96,690 bytes. Function declarations: +977 B, 97,667 bytes. What
-// lays out the document is a chunk of its own (#529): 93,082 bytes.
-const livePreviewBudget = 91 * 1024
+// lays out the document is a chunk of its own (#529): 93,082 bytes. The engine
+// of the page on demand (#530) and what shows a failed render (#532): +938 B,
+// 94,020 bytes.
+const livePreviewBudget = 92 * 1024
 
 const selections = [
     {
@@ -106,6 +108,17 @@ const selections = [
         symbol: 'usePdf',
         budget: 4 * 1024,
         excluded: [...engineModules, 'react/render', 'react/static'],
+    },
+    {
+        entry: 'react',
+        symbol: 'PdfDownload',
+        budget: 2.5 * 1024,
+        excluded: [
+            ...engineModules,
+            'react/render',
+            'react/static',
+            'react/Components/PdfViewer/PdfViewer.js',
+        ],
     },
     {
         entry: 'viewer',
@@ -177,37 +190,40 @@ const selections = [
             'react/static',
         ],
     },
-    ...['index', 'worker'].flatMap((entry) => [
-        {
-            entry,
-            symbol: 'createWorkerEngine',
-            // 1.4.0: `Header` and `Footer` (#497): +1,488 B, 42,413 bytes.
-            // Labels of `totals` and `runningTotals` (#496): +197 B, 42,610
-            // bytes. `data:` URLs (#499): +950 B, 43,559 bytes. Messages for
-            // values that are no document (#487): +581 B, 44,140 bytes.
-            // Warnings for unknown properties with a suggestion (#494):
-            // +3,791 B, 47,931 bytes. `onWarning` and the warnings in the
-            // console during development (#488): +844 B, 48,774 bytes.
-            budget: 48 * 1024,
-            excluded: [...engineModules, 'worker/serve', 'invoice/'],
-        },
-        {
-            entry,
-            symbol: 'serveRenderWorker',
-            // 1.2.1: the loader reads file: URLs and keeps the asset query,
-            // and the WebAssembly engine keeps copies of the fonts.
-            // 1.3.1: draw lists for the canvas preview, page export and merging.
-            // 1.3.2: the embedded invoice XML of a PDF.
-            // 1.4.0: function declarations: +266 B, 10,520 bytes.
-            budget: 10 * 1024 + 512,
-            excluded: [
-                'jsx/evaluate',
-                'engine/encode',
-                'worker/client',
-                'invoice/',
-            ],
-        },
-    ]),
+    {
+        entry: 'index',
+        symbol: 'createWorkerEngine',
+        // 1.4.0: `Header` and `Footer` (#497): +1,488 B, 42,413 bytes.
+        // Labels of `totals` and `runningTotals` (#496): +197 B, 42,610
+        // bytes. `data:` URLs (#499): +950 B, 43,559 bytes. Messages for
+        // values that are no document (#487): +581 B, 44,140 bytes.
+        // Warnings for unknown properties with a suggestion (#494):
+        // +3,791 B, 47,931 bytes. `onWarning` and the warnings in the
+        // console during development (#488): +844 B, 48,774 bytes.
+        // The worker of the package: what starts it and the URLs of the
+        // files that it loads (#530): +1,572 B, 50,346 bytes. Callbacks that
+        // do not keep the input in memory (#529): +91 B, 50,457 bytes.
+        budget: 49 * 1024 + 512,
+        excluded: [...engineModules, 'worker/serve', 'invoice/'],
+    },
+    {
+        entry: 'index',
+        symbol: 'serveRenderWorker',
+        // 1.2.1: the loader reads file: URLs and keeps the asset query,
+        // and the WebAssembly engine keeps copies of the fonts.
+        // 1.3.1: draw lists for the canvas preview, page export and merging.
+        // 1.3.2: the embedded invoice XML of a PDF.
+        // 1.4.0: function declarations: +266 B, 10,520 bytes. No more code
+        // for WebAssembly files from before 1.2.0 (#537): -512 B, 10,162
+        // bytes.
+        budget: 10 * 1024 + 128,
+        excluded: [
+            'jsx/evaluate',
+            'engine/encode',
+            'worker/client',
+            'invoice/',
+        ],
+    },
     {
         entry: 'index',
         symbol: 'readXmlInvoice',
@@ -262,12 +278,12 @@ const selections = [
             'invoice/xml-invoice-engine',
         ],
     },
-    ...['index', 'tailwind-merge'].map((entry) => ({
-        entry,
+    {
+        entry: 'index',
         symbol: 'rentnerPdfMergeConfig',
         budget: 1024,
         excluded: ['engine/', 'native/', 'wasm/', 'jsx/', 'components/'],
-    })),
+    },
     {
         entry: 'index',
         symbol: 'createEngine',
@@ -291,8 +307,10 @@ const selections = [
         // unknown properties with a suggestion (#494): +3,739 B, 58,855
         // bytes. `onWarning` and the warnings in the console during
         // development (#488): +1,488 B, 60,343 bytes. Callbacks that do not
-        // keep the input in memory (#529): +400 B, 60,743 bytes.
-        budget: 60 * 1024,
+        // keep the input in memory (#529): +400 B, 60,743 bytes. No more code
+        // for WebAssembly files from before 1.2.0 (#537): -509 B, 60,159
+        // bytes.
+        budget: 59 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
@@ -317,11 +335,12 @@ for (const { entry, symbol, budget, excluded } of selections) {
                             { filter: /^selection\.ts$/ },
                             ({ path }) => ({ path, namespace: 'fixture' }),
                         )
-                        // Come with the first use of the tab, and with the
-                        // first document that the viewer lays out.
+                        // Come with the first use of the tab, with the first
+                        // document that the viewer lays out, and with the
+                        // first render of the page's own engine.
                         builder.onResolve(
                             {
-                                filter: /\/(?:ViewerInvoice|layout-source)\.js$/,
+                                filter: /\/(?:ViewerInvoice|layout-source|shared-engine)\.js$/,
                             },
                             ({ path, kind }) =>
                                 kind === 'dynamic-import'
@@ -385,7 +404,15 @@ for (const { entry, symbol, budget, excluded } of selections) {
         } else {
             expect(code).not.toContain('rentnerpdf_viewer')
         }
-        if (symbol === 'serveRenderWorker' || symbol === 'createEngine') {
+        // Only the page starts the worker of the package.
+        expect(code.includes('rentnerpdf_worker.js')).toBe(
+            symbol === 'createWorkerEngine',
+        )
+        if (
+            symbol === 'serveRenderWorker' ||
+            symbol === 'createEngine' ||
+            symbol === 'createWorkerEngine'
+        ) {
             expect(code).toContain('rentnerpdf_wasm_bg.wasm')
             expect(code).toMatch(defaultFontAsset)
         } else {
@@ -551,9 +578,10 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
     const entry = loadedWith(chunkOf('Components/PdfPreview/PdfPreview'))
     expect(total(entry)).toBeGreaterThan(1024)
     // 1.3.1: `usePdf()` keeps the render progress.
-    // 1.4.0: function declarations: +111 B, 5,962 bytes. The chunk for
-    // `{ document }` (#529): +73 B, 6,035 bytes.
-    expect(total(entry)).toBeLessThanOrEqual(6 * 1024)
+    // 1.4.0: function declarations: +111 B, 5,962 bytes. The engine of the
+    // page is loaded on demand (#530): +158 B, 6,120 bytes. The chunk for
+    // `{ document }` (#529): +43 B, 6,163 bytes.
+    expect(total(entry)).toBeLessThanOrEqual(6 * 1024 + 128)
     const preview = loadedWith(
         chunkOf('Components/PdfPreview/Components/LivePreview'),
     )
@@ -563,6 +591,20 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
         expect(
             preview.has(chunkOf(`Components/PdfViewer/Components/${tool}`)),
         ).toBe(false)
+})
+
+test('loads the engine of the page with the first render of usePdf()', async () => {
+    const { chunkOf, loadedWith, modulesOf } = await splitBuild('Hooks/usePdf')
+    const hook = loadedWith(chunkOf('Hooks/usePdf'))
+    const engine = chunkOf('shared-engine', 'worker')
+    expect(hook.has(engine)).toBe(false)
+    expect(modulesOf(hook).join('\n')).not.toMatch(/dist\/(?:worker|wasm)\//)
+    // The engine itself comes with the worker, never with the page.
+    const loaded = modulesOf(loadedWith(engine)).join('\n')
+    expect(loaded).toContain('dist/worker/package-worker.js')
+    expect(loaded).not.toMatch(
+        /dist\/(?:wasm\/loader|engine\/(?:backends|default-fonts)|worker\/serve)/,
+    )
 })
 
 test('loads the invoice tab of PdfViewer on demand', async () => {

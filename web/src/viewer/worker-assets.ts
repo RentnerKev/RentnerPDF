@@ -1,5 +1,6 @@
 // The files that the worker loads: its WebAssembly modules and the fonts.
-import { defaultFontFiles, readFontFiles } from '../engine/default-fonts.ts'
+import { defaultFontFiles } from '../engine/default-font-urls.ts'
+import { readFontFiles } from '../engine/default-fonts.ts'
 import { engineError } from '../engine/errors.ts'
 import { compile } from '../wasm/instance.ts'
 

@@ -188,10 +188,13 @@ test.describe('with the engine on a server', () => {
         await expect(page.getByTestId('element')).toContainText('"page":3')
     })
 
-    test('keeps the last pages when a request fails', async ({ page }) => {
-        let isBroken = false
+    test('shows an error, and keeps the last pages once there are some', async ({
+        page,
+    }) => {
+        let brokenStatus: number | undefined = 500
         await page.route('**/live-preview', async (route) => {
-            if (isBroken) return route.fulfill({ status: 500 })
+            if (brokenStatus !== undefined)
+                return route.fulfill({ status: brokenStatus })
             const { draft, request } = route
                 .request()
                 .postDataJSON() as PreviewBody
@@ -200,13 +203,22 @@ test.describe('with the engine on a server', () => {
             })
             return route.fulfill({ body: Buffer.from(bytes) })
         })
-        await open(page, 'route=server')
+        const alert = page.getByRole('alert')
+        await page.goto('/live.html?route=server')
+        await expect(alert).toContainText('500')
+        await expect(page.getByText('Rendering…')).toHaveCount(0)
+        brokenStatus = undefined
+        await page.getByLabel('Customer').fill('Right')
+        await expect(pageText(page)).toContainText('Right')
+        await expect(alert).toHaveCount(0)
+
         const before = await pixels(firstCanvas(page))
-        isBroken = true
+        brokenStatus = 503
         await page.getByLabel('Customer').fill('Lost')
-        await expect(page.getByTestId('error')).toContainText('500')
+        await expect(page.getByTestId('error')).toContainText('503')
+        await expect(alert).toHaveCount(0)
         expect(await pixels(firstCanvas(page))).toBe(before)
-        isBroken = false
+        brokenStatus = undefined
         await page.getByLabel('Customer').fill('Found again')
         await expect(pageText(page)).toContainText('Found again')
     })

@@ -5,7 +5,7 @@
 // to a build whose output still holds the code that loads it.
 import { readFileSync } from 'node:fs'
 import { posix } from 'node:path'
-import { defaultFontFiles } from '../engine/default-fonts.ts'
+import { defaultFontFiles } from '../engine/default-font-urls.ts'
 import { packageModulePath, packageRoot } from './client-bundle.ts'
 import type {
     DevServerLike,
@@ -21,6 +21,7 @@ const engineFiles: ReadonlyMap<string, string> = new Map([
         'rentnerpdf_wasm.js',
         'rentnerpdf_wasm_bg.wasm',
         'rentnerpdf_invoice.wasm',
+        'rentnerpdf_worker.js',
     ].map((name) => [name, `${packageRoot}wasm/pkg/${name}`] as const),
     ...defaultFontFiles.map(
         (name) => [name, `${packageRoot}fonts/${name}`] as const,

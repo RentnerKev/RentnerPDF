@@ -29,10 +29,16 @@ export function debounceDelay(debounceMs: number | undefined): number {
     return delay
 }
 
-async function resolveRenderer(
-    engine: PdfRendererSource,
+/** The renderer that an application passed, or else the page's own. */
+export async function resolveRenderer(
+    engine: PdfRendererSource | undefined,
 ): Promise<PdfRenderer> {
-    return typeof engine === 'function' ? engine() : engine
+    // On demand, so an application with its own engine never loads it.
+    return engine === undefined
+        ? (await import('../worker/shared-engine.ts')).sharedWorkerEngine()
+        : typeof engine === 'function'
+          ? engine()
+          : engine
 }
 
 /** `status` changes; everything else stays (React skips the update). */
@@ -89,13 +95,14 @@ export function schedulePdfRender({
     debounceMs,
     update,
     onRendered,
+    onError,
 }: PdfRenderSchedule): () => void {
     const controller = new AbortController()
     const { signal } = controller
     update(startRendering)
     async function run(): Promise<void> {
         try {
-            const renderer = await resolveRenderer(engine)
+            const renderer = await resolveRenderer(engine())
             if (signal.aborted) return
             const result = await renderer.renderDetailed(document, {
                 signal,
@@ -107,7 +114,9 @@ export function schedulePdfRender({
             update(rendered(result))
             onRendered?.()
         } catch (error) {
-            if (!signal.aborted) update(failed(error))
+            if (signal.aborted) return
+            update(failed(error))
+            onError?.(error)
         }
     }
     const timer = setTimeout(() => {
