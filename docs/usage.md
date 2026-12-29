@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `previewResponse()`, `renderPreview()` and `renderToPreview()`, `@rentnerkev/pdf/vite`, the [e-invoice](#e-invoices) functions except `getInvoiceFile()`, and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
+> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()`, `@rentnerkev/pdf/vite`, the [e-invoice](#e-invoices) functions except `getInvoiceFile()`, and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -30,7 +30,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Export pages of a PDF](#export-pages-of-a-pdf): selection, order and rotation
 - [Merge PDFs](#merge-pdfs): order, page selections, forms and bookmarks
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
-- [Browser preview](#browser-preview): [live preview](#live-preview) while editing, [PDF viewer](#pdf-viewer), Web Worker, `usePdf()`, [browser assets](#browser-assets)
+- [Browser preview](#browser-preview): [live preview](#live-preview) while editing, [PDF viewer](#pdf-viewer), [PDF files and download buttons](#pdf-files-in-the-page) from a Web Worker, [browser assets](#browser-assets)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics): error codes, [setup mistakes](#setup-mistakes), warnings, strict mode
 - [Limits](#limits): resource limits and what is not supported yet
 - [Performance](#performance)
@@ -2215,11 +2215,11 @@ const report = (
 
 ## Browser preview
 
-`<PdfPreview>` from `@rentnerkev/pdf/react` shows a document while someone edits it: as a [live preview](#live-preview) with pages from your server or from the browser, or as [PDF files](#pdf-files-in-the-page) in the browser's own viewer. [`PdfViewer`](#pdf-viewer) shows finished PDFs. The [Next.js example](../examples/nextjs/README.md) and the [TanStack Start example](../examples/tanstack-start/README.md) are apps with both that you can run.
+`<PdfPreview>` from `@rentnerkev/pdf/react` shows a document while someone edits it: as a [live preview](#live-preview) with pages from your server or from the browser, or as [PDF files](#pdf-files-in-the-page) in the browser's own viewer. `<PdfDownload>` is a [button that saves a document](#pdf-files-in-the-page) without a server. [`PdfViewer`](#pdf-viewer) shows finished PDFs. The [Next.js example](../examples/nextjs/README.md) and the [TanStack Start example](../examples/tanstack-start/README.md) are apps with both that you can run.
 
-**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()`, `<PdfPreview>`, `previewResponse()`, `renderPreview()` and `renderToPreview()` are exempt from SemVer in 1.x until promoted. The worker functions are also exported from `@rentnerkev/pdf/worker`, which stays in 1.x as an alias of the root. `usePdf()` and `<PdfPreview>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
+**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()` are exempt from SemVer in 1.x until promoted. The worker functions are also exported from `@rentnerkev/pdf/worker`, which stays in 1.x as an alias of the root. `usePdf()`, `<PdfPreview>` and `<PdfDownload>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
 
-They are promoted to stable APIs in a minor release once the browser check in CI (Chromium and Firefox) has passed on `main` for a whole minor release in which the worker protocol (`rentnerpdf-worker/1`), the options and state of `usePdf()` and the props of `<PdfPreview>` did not change, and no open issue asks for an incompatible change to them.
+They are promoted to stable APIs in a minor release once the browser check in CI (Chromium and Firefox) has passed on `main` for a whole minor release in which the worker protocol (`rentnerpdf-worker/1`), the options and state of `usePdf()` and the props of `<PdfPreview>` and `<PdfDownload>` did not change, and no open issue asks for an incompatible change to them.
 
 ### Live preview
 
@@ -2820,7 +2820,7 @@ For such a source, the browser loads only the WebAssembly module of the reader, 
 
 ### PDF files in the page
 
-In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `<PdfPreview document>` and `usePdf()` start it with the first document, and all of them on a page share it. The worker comes with the package; the [files it loads](#browser-assets) come from the Vite plugin or from Next.js.
+In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `<PdfPreview document>`, `<PdfDownload>` and `usePdf()` start it with the first document that renders, and all of them on a page share it. The worker comes with the package; the [files it loads](#browser-assets) come from the Vite plugin or from Next.js.
 
 Build the PDF document with the factories. The React preview uses the application's JSX configuration.
 
@@ -2864,7 +2864,7 @@ The preview in the React app:
 <!-- snippet: web/src/tests/docs/usage/preview/preview.tsx#preview -->
 
 ```tsx
-import { PdfPreview, usePdf } from '@rentnerkev/pdf/react'
+import { PdfPreview } from '@rentnerkev/pdf/react'
 import { invoiceDocument, type Draft } from './invoice-document.ts'
 
 // The browser's PDF viewer in an <iframe>; it renders again once the draft
@@ -2879,21 +2879,54 @@ export function InvoicePreview({ draft }: { draft: Draft }) {
         />
     )
 }
+```
 
-// The hook behind it: status, page count, warnings, errors and the URL.
+A button that renders the document in the browser and downloads the PDF:
+
+<!-- snippet: web/src/tests/docs/usage/preview/download.tsx#download -->
+
+```tsx
+import { PdfDownload } from '@rentnerkev/pdf/react'
+import { invoiceDocument, type Draft } from './invoice-document.ts'
+
 export function InvoiceDownload({ draft }: { draft: Draft }) {
+    return (
+        <PdfDownload
+            document={invoiceDocument(draft)}
+            fileName={`invoice-${draft.number}.pdf`}
+            fallback="Rendering …"
+            error={(error) => <p role="alert">{String(error)}</p>}
+        >
+            Download
+        </PdfDownload>
+    )
+}
+```
+
+Nothing renders before the click, so a page with the button loads neither the engine nor the fonts until then. When your server renders the PDF, it needs no component: `<a href="/api/invoices/42" download>` with a route that answers with [`pdfResponse()`](#pdf-responses) is enough. `<PdfDownload>` is for documents that should not go through a server, such as a draft that is not saved yet.
+
+`usePdf()` is the hook behind the preview, for an interface of your own, for example with the page count or the [progress](#progress):
+
+<!-- snippet: web/src/tests/docs/usage/preview/pdf-link.tsx#link -->
+
+```tsx
+import { usePdf } from '@rentnerkev/pdf/react'
+import { invoiceDocument, type Draft } from './invoice-document.ts'
+
+// Renders as soon as the page shows it, because the text needs the PDF.
+export function InvoiceLink({ draft }: { draft: Draft }) {
     const { state } = usePdf(invoiceDocument(draft))
     if (state.status === 'failed') return <p>{String(state.error)}</p>
     if (state.url === undefined) return <p>Rendering …</p>
     return (
         <a href={state.url} download={`invoice-${draft.number}.pdf`}>
-            Download ({state.pageCount} pages)
+            Invoice ({state.pageCount} pages)
         </a>
     )
 }
 ```
 
-For your own fonts, theme or limits, create the engine yourself and pass it as `engine`: `usePdf(document, { engine: pdfEngine })` or `<PdfPreview document={…} engine={pdfEngine} />`. The variable keeps one engine for the page, because `usePdf()` calls the function for every render:
+For your own fonts, theme or limits, create the engine yourself and pass it as `engine`: `usePdf(document, { engine: pdfEngine })`, `<PdfPreview document={…} engine={pdfEngine} />` or `<PdfDownload document={…} engine={pdfEngine}>`. The variable keeps one engine for the page, because `usePdf()` calls the function for every render:
 
 <!-- snippet: web/src/tests/docs/usage/preview/worker-engine.ts#engine -->
 
@@ -2913,6 +2946,7 @@ export function pdfEngine(): Promise<WorkerEngine> {
 - Components are evaluated on the page. The encoder transfers the buffers it creates to the worker, and the worker transfers the PDF buffer back. Caller-owned buffers are copied once the components are evaluated (fonts when `registerFont()` is called), so they stay usable on the page and later changes do not reach a render that waits for the worker. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `registerFont()` and `close()` work as on [`createEngine()`](#fonts-later-and-closing); `close()` also stops the worker.
 - `usePdf(document, { engine, debounceMs })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`, and while a render runs its [`progress`](#progress). The previous PDF stays visible while a newer one renders or fails. The hook revokes its object URL when the PDF is replaced and on unmount. Without `engine`, the document renders with the engine that the page shares, which starts with the first render and never on a server. If it cannot start or its worker fails, the next render starts another one. As `engine`, pass an object with `renderDetailed()`, a promise of one, or a factory. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
 - `<PdfPreview>` with `document` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it; `fallback` shows until the first PDF. The accessible name of the frame is "PDF preview" in every language: pass another one as `title`, such as `title={viewerGerman.previewTitle}`. What the frame shows comes from the browser, in the browser's language.
+- `<PdfDownload>` is a `<button type="button">` and passes other props, such as `className`, `disabled` and `onClick`, to it. A click renders the current `document` and saves it as `fileName`; `onClick` runs first, and `event.preventDefault()` keeps the download from starting. While the PDF renders, the button shows `fallback` instead of its content, has `aria-busy` and `aria-disabled` and ignores further clicks; for a style, use the class `aria-busy:opacity-50`. `error` is a node or a function of the error and appears after the button when the render fails, until the next click tries again; without it, the error goes to the console. A missing document disables the button, and leaving the page cancels the render.
 - The worker engine needs neither cross-origin isolation (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers) nor `SharedArrayBuffer`; the browser check in CI runs without them. It needs module workers (`{ type: 'module' }`). A Content Security Policy of the page has to allow the worker (`worker-src 'self'`); one that the server sends with the worker's script has to allow WebAssembly (`script-src 'wasm-unsafe-eval'`). A worker that fails to load, or whose module throws at the top, rejects `createWorkerEngine()` and every waiting render. If a file of the engine cannot load, the error names it.
 
 #### Your own worker

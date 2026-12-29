@@ -288,6 +288,32 @@ export function usePreviews(
     ]
 }
 
+/** The button takes what a `<button>` takes, and what to show meanwhile. */
+export function downloads(
+    input: own.RenderInput | null,
+    engine: own.WorkerEngine,
+) {
+    return [
+        <react.PdfDownload document={input}>Download</react.PdfDownload>,
+        <react.PdfDownload
+            document={input}
+            fileName="invoice.pdf"
+            engine={engine}
+            fallback={<em>Rendering …</em>}
+            error={(error) => <p role="alert">{String(error)}</p>}
+            className="primary"
+            disabled
+            aria-label="Download the invoice"
+            onClick={(event) => event.preventDefault()}
+        />,
+        <react.PdfDownload document={input} error="Please try again" />,
+        // @ts-expect-error -- it needs a document, or null while there is none.
+        <react.PdfDownload fileName="invoice.pdf" />,
+        // @ts-expect-error -- it never submits a form.
+        <react.PdfDownload document={input} type="submit" />,
+    ]
+}
+
 export const previews = [
     <react.PdfPreview input={{ number: '1' }} render="/api/preview" />,
     <react.PdfPreview

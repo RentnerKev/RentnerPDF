@@ -1,5 +1,5 @@
-// The engine behind `usePdf()` and `<PdfPreview document>` without `engine`:
-// one for the page, started by the first render.
+// The engine behind `usePdf()`, `<PdfPreview document>` and `<PdfDownload>`
+// without `engine`: one for the page, started by the first render.
 import { openWorkerEngine } from './client.ts'
 import type { WorkerEngine } from './Types/worker-engine.types.ts'
 

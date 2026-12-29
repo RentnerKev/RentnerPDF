@@ -85,6 +85,8 @@ const modules = [
     'usage/performance.tsx',
     'usage/standards.tsx',
     'usage/preview/preview.tsx',
+    'usage/preview/download.tsx',
+    'usage/preview/pdf-link.tsx',
     'usage/preview/worker-engine.ts',
     'usage/preview/live-preview.tsx',
     'usage/preview/viewer-forms.tsx',
@@ -382,17 +384,20 @@ describe('usage snippets', () => {
 describe('browser preview snippets', () => {
     const draft = { number: '2026-001', customer: 'Beispiel AG' }
 
-    test('server rendering shows the fallback', () => {
-        const module = 'usage/preview/preview.tsx'
-        for (const name of ['InvoicePreview', 'InvoiceDownload']) {
-            const component = exported<(props: { draft: unknown }) => null>(
-                module,
-                name,
-            )
-            expect(
-                renderToString(createElement(component, { draft })),
-            ).toContain('Rendering …')
-        }
+    test.each([
+        ['preview.tsx', 'InvoicePreview', '<p>Rendering …</p>'],
+        [
+            'download.tsx',
+            'InvoiceDownload',
+            '<button type="button">Download</button>',
+        ],
+        ['pdf-link.tsx', 'InvoiceLink', '<p>Rendering …</p>'],
+    ])('a server renders %s without an engine', (module, name, markup) => {
+        const component = exported<(props: { draft: unknown }) => null>(
+            `usage/preview/${module}`,
+            name,
+        )
+        expect(renderToString(createElement(component, { draft }))).toBe(markup)
     })
 
     for (const name of ['pdfEngine', 'engineInOwnWorker'])

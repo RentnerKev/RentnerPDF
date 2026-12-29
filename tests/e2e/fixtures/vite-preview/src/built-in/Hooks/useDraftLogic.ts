@@ -8,14 +8,19 @@ export function useDraftLogic() {
     const [shown, setShown] = useState(false)
 
     // Two pages.
-    const draft = { number: 'RE-2026-0042', customer, items: 60, loadMs: 0 }
+    const draft = invoiceDocument({
+        number: 'RE-2026-0042',
+        customer,
+        items: 60,
+        loadMs: 0,
+    })
 
     function changeCustomer(event: ChangeEvent<HTMLInputElement>): void {
         setCustomer(event.target.value)
     }
 
     return {
-        state: { customer, document: shown ? invoiceDocument(draft) : null },
+        state: { customer, draft, document: shown ? draft : null },
         handler: { changeCustomer, show: () => setShown(true) },
     }
 }
