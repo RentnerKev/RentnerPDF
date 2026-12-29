@@ -25,6 +25,7 @@ import type {
     InvoiceDateProps,
     InvoiceLineRow,
     InvoicePartyProps,
+    InvoicePaymentTermsProps,
     InvoicePresentation,
     InvoiceTableProps,
     InvoiceTotalRow,
@@ -114,12 +115,15 @@ export const InvoiceTotals = /*#__PURE__*/ invoiceComponent<InvoiceTotalsProps>(
         createElement(Table<InvoiceTotalRow>, totalsTable(presentation, props)),
 )
 
-/** Shows payment terms, due date and available transfer details. @experimental */
+/**
+ * Shows the payment terms, the due date and the details of the credit transfer
+ * or direct debit. @experimental
+ */
 export const InvoicePaymentTerms =
-    /*#__PURE__*/ invoiceComponent<InvoiceComponentProps>(
+    /*#__PURE__*/ invoiceComponent<InvoicePaymentTermsProps>(
         'InvoicePaymentTerms',
-        (presentation, { className }) =>
-            textGroup(className, paymentLines(presentation)),
+        (presentation, props) =>
+            textGroup(props.className, paymentLines(presentation, props)),
     )
 
 /** Shows invoice notes, including those implied by the tax data. @experimental */

@@ -35,7 +35,7 @@ export const propertyNames = {
     InvoiceReferences: 'className',
     InvoiceLines: INVOICE_TABLE,
     InvoiceTotals: `${INVOICE_TABLE} allRows`,
-    InvoicePaymentTerms: 'className',
+    InvoicePaymentTerms: 'className fullDebitedIban',
     InvoiceNotes: 'className',
     InvoiceAmount: 'className field',
     InvoiceDate: 'className field',

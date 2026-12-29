@@ -4,16 +4,13 @@
 // invoice gets.
 import { inputCountry } from './codes.ts'
 import { reportUnknownFields } from './fields.ts'
-import { checkIban } from './iban.ts'
 import { expected } from './issues.ts'
 import type { InputKind } from './Types/fields.types.ts'
 import type {
-    Invoice,
     InvoiceAddress,
     InvoiceContact,
     InvoiceElectronicAddress,
     InvoicePartyInput,
-    InvoicePaymentInput,
 } from './Types/invoice.types.ts'
 import type { ReportMistake } from './Types/issue.types.ts'
 
@@ -193,36 +190,4 @@ export function invoiceParty(
         contact: invoiceContact(party.contact, `${role}.contact`, report),
     }
     return address && Object.freeze({ id, name, address, ...others })
-}
-
-export function invoicePayment(
-    value: InvoicePaymentInput | undefined,
-    report: ReportMistake,
-): Invoice['payment'] {
-    if (value === undefined) return undefined
-    const payment = inputObject(value, 'payment', 'payment', report)
-    if (payment === undefined) return undefined
-    const { meansCode = '58' } = payment
-    if (meansCode !== '30' && meansCode !== '58') {
-        report(
-            'payment.meansCode',
-            expected('credit transfer code "30" or "58"', meansCode),
-        )
-    }
-    const iban = inputText(payment.iban, 'payment.iban', report).replace(
-        /\s/gu,
-        '',
-    )
-    if (iban !== '') checkIban(iban, 'payment.iban', report)
-    return Object.freeze({
-        meansCode,
-        iban,
-        accountName: optionalText(
-            payment.accountName,
-            'payment.accountName',
-            report,
-        ),
-        bic: optionalText(payment.bic, 'payment.bic', report),
-        reference: optionalText(payment.reference, 'payment.reference', report),
-    })
 }

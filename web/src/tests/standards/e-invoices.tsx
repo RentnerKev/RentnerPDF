@@ -258,6 +258,19 @@ const cases: Readonly<Record<string, InvoiceInput>> = {
         precedingInvoices: [{ number: 'INV-2026-01' }],
         lines: [service],
     },
+    'direct-debit': {
+        ...header,
+        number: 'INV-2026-13',
+        paymentTerms: undefined,
+        payment: {
+            meansCode: '59',
+            mandateReference: 'M-2026-1042',
+            creditorId: 'DE98 ZZZ 09999999999',
+            debitedIban: 'DE02 1203 0000 0000 2020 51',
+            reference: 'INV-2026-13',
+        },
+        lines: [service],
+    },
 }
 
 const titles: Readonly<Record<InvoiceType, string>> = {

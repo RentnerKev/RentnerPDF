@@ -10,13 +10,13 @@ import {
     inputObject,
     inputText,
     invoiceParty,
-    invoicePayment,
     optionalDate,
     optionalText,
 } from './input.ts'
 import { expected, inputRule, invoiceErrors } from './issues.ts'
 import { readLines } from './lines.ts'
 import { readOrder, readPrecedingInvoices } from './order-input.ts'
+import { invoicePayment } from './payment.ts'
 import { registerInvoice } from './profile-cache.ts'
 import { defaultTax, taxBreakdown } from './tax.ts'
 import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'

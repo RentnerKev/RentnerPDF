@@ -17,6 +17,7 @@ import type {
     InvoiceDateProps,
     InvoiceLineRow,
     InvoicePartyProps,
+    InvoicePaymentTermsProps,
     InvoicePresentation,
     InvoiceTableProps,
     InvoiceTotalRow,
@@ -113,14 +114,17 @@ export function InvoiceTotals(props: InvoiceTotalsProps): PdfElement {
     })
 }
 
-/** Shows payment terms, due date and available transfer details. @experimental */
+/**
+ * Shows the payment terms, the due date and the details of the credit transfer
+ * or direct debit. @experimental
+ */
 export function InvoicePaymentTerms(
-    props: InvoiceComponentProps,
+    props: InvoicePaymentTermsProps,
 ): PdfElement | null {
     return textGroup(
         'InvoicePaymentTerms',
         props,
-        paymentLines(useInvoiceContext('InvoicePaymentTerms')),
+        paymentLines(useInvoiceContext('InvoicePaymentTerms'), props),
     )
 }
 

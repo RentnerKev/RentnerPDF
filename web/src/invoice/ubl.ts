@@ -122,7 +122,12 @@ function ublDelivery({ delivery, deliveryDate }: Invoice): string {
     ])
 }
 
-function ublParty(name: string, party: Invoice['seller']): string {
+/** `creditorId` is the SEPA creditor identifier of a seller who collects. */
+function ublParty(
+    name: string,
+    party: Invoice['seller'],
+    creditorId?: string,
+): string {
     const { address, contact, electronicAddress } = party
     return xmlGroup(name, [
         xmlGroup('cac:Party', [
@@ -135,6 +140,11 @@ function ublParty(name: string, party: Invoice['seller']): string {
                 ? ''
                 : xmlGroup('cac:PartyIdentification', [
                       xmlText('cbc:ID', party.id),
+                  ]),
+            creditorId === undefined
+                ? ''
+                : xmlGroup('cac:PartyIdentification', [
+                      xmlText('cbc:ID', creditorId, { schemeID: 'SEPA' }),
                   ]),
             ublAddress('cac:PostalAddress', address),
             ublTaxRegistration(party.vatId, 'VAT'),
@@ -261,15 +271,24 @@ function ublPayment(
         xmlText('cbc:PaymentMeansCode', payment.meansCode),
         xmlText('cbc:PaymentDueDate', dueDate),
         xmlText('cbc:PaymentID', payment.reference),
-        xmlGroup('cac:PayeeFinancialAccount', [
-            xmlText('cbc:ID', payment.iban),
-            xmlText('cbc:Name', payment.accountName),
-            payment.bic === undefined
-                ? ''
-                : xmlGroup('cac:FinancialInstitutionBranch', [
-                      xmlText('cbc:ID', payment.bic),
-                  ]),
-        ]),
+        payment.meansCode === '59'
+            ? xmlGroup('cac:PaymentMandate', [
+                  xmlText('cbc:ID', payment.mandateReference),
+                  payment.debitedIban === undefined
+                      ? ''
+                      : xmlGroup('cac:PayerFinancialAccount', [
+                            xmlText('cbc:ID', payment.debitedIban),
+                        ]),
+              ])
+            : xmlGroup('cac:PayeeFinancialAccount', [
+                  xmlText('cbc:ID', payment.iban),
+                  xmlText('cbc:Name', payment.accountName),
+                  payment.bic === undefined
+                      ? ''
+                      : xmlGroup('cac:FinancialInstitutionBranch', [
+                            xmlText('cbc:ID', payment.bic),
+                        ]),
+              ]),
     ])
 }
 
@@ -301,7 +320,11 @@ export function invoiceToUbl(invoice: Invoice): string {
             xmlText('cbc:BuyerReference', invoice.buyerReference),
             ublPeriod(invoice.invoicingPeriod),
             ...ublReferences(invoice, creditNote),
-            ublParty('cac:AccountingSupplierParty', invoice.seller),
+            ublParty(
+                'cac:AccountingSupplierParty',
+                invoice.seller,
+                payment?.creditorId,
+            ),
             ublParty('cac:AccountingCustomerParty', invoice.buyer),
             ublDelivery(invoice),
             payment === undefined

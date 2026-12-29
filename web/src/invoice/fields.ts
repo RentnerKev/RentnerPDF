@@ -73,7 +73,14 @@ export const inputFields = {
     /** Also a charge, which has the same fields. */
     allowance: ['amount', 'tax', 'reason', 'reasonCode'],
     lineAllowance: ['amount', 'percentage', 'reason', 'reasonCode'],
-    payment: ['meansCode', 'iban', 'accountName', 'bic', 'reference'],
+    creditTransfer: ['meansCode', 'iban', 'accountName', 'bic', 'reference'],
+    directDebit: [
+        'meansCode',
+        'mandateReference',
+        'creditorId',
+        'debitedIban',
+        'reference',
+    ],
 } as const
 
 /**
