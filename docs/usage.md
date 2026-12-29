@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()`, `@rentnerkev/pdf/vite`, the [e-invoice](#e-invoices) functions except `getInvoiceFile()`, and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
+> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()`, the [e-invoice](#e-invoices) functions except `getInvoiceFile()`, and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -2999,13 +2999,15 @@ The worker engine and `createEngine({ backend: 'wasm' })` in a browser need the 
 
 The Vite plugin serves the files of the installed version in `vite dev` and adds them to the client build, with any `base`. There is nothing to turn on: a build gets the files when the code of a page or a worker can load them after tree shaking, for example with `usePdf()`, `<PdfPreview>` or `createWorkerEngine()`. Pages that call `readXmlInvoice()`, `validateXmlInvoice()` or `createInvoice()` get only `rentnerpdf_invoice.wasm`. An app that renders only on the server ships no more files, and the browser downloads a file only when it needs it: a live preview with pages from a route never loads the engine. A worker imported with `?worker&inline` has no URL of its own that the files could be next to, so it still needs copies.
 
+`rentnerPdf()` is a stable API: its name, the option `client` with `'error'` (the default) and `'allow'`, and what it does. It keeps the package external and complete in Nitro builds, rejects engine code in client bundles, serves the engine files, and refreshes open pages in `vite dev`. When Vite or Nitro change, a new version of RentnerPDF adapts the plugin, and your configuration stays as it is. Not part of the promise are the hooks of the returned object, the wording of messages, the names of the emitted files, and that a released version works with every later version of Vite or Nitro: [Compatibility](#compatibility) names the tested versions.
+
 Server bundles keep `@rentnerkev/pdf` external to preserve its access to the optional addon, WebAssembly and fonts. Nitro does this through the [Vite plugin](recipes/tanstack-start.md#configuration) (`traceDeps`) and Next.js through `serverExternalPackages` ([recipe](recipes/nextjs.md)). An esbuild Node ESM bundle can use `--external:@rentnerkev/pdf` and load the installed packages at runtime.
 
 Not in this release:
 
 - **React documents in the worker:** documents written with `@rentnerkev/pdf/react` components render on the server only; previews in the browser use the own JSX runtime or the factories, and a server route can call `renderToPreview()`.
 - **Interrupting a running render** inside the worker (it needs `SharedArrayBuffer` and cross-origin isolation).
-- **Rendering on the page by default** in TanStack Start and other Nitro apps: the Vite plugin (**experimental**: it follows Nitro's fast-moving module API) fails client builds that keep `createEngine()`, `render()` or `renderToPdf()` after tree shaking, and `rentnerPdf({ client: 'allow' })` permits them. Components, factories, `usePdf()`, `<PdfPreview>`, `PdfViewer` and `createWorkerEngine()` need no option ([recipe](recipes/tanstack-start.md#configuration)).
+- **Rendering on the page by default** in TanStack Start and other Nitro apps: the Vite plugin fails client builds that keep `createEngine()`, `render()` or `renderToPdf()` after tree shaking, and `rentnerPdf({ client: 'allow' })` permits them. Components, factories, `usePdf()`, `<PdfPreview>`, `PdfViewer` and `createWorkerEngine()` need no option ([recipe](recipes/tanstack-start.md#configuration)).
 
 #### Copy the engine files
 

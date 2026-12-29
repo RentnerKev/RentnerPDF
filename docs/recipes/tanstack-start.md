@@ -10,7 +10,7 @@ bun add @rentnerkev/pdf clsx tailwind-merge
 
 ## Configuration
 
-Add the plugin to `vite.config.ts`, before the framework plugins. It is **experimental**: it follows Nitro's module API, which still changes quickly, so it is exempt from SemVer in 1.x until promoted.
+Add the plugin to `vite.config.ts`, before the framework plugins. It is a [stable API](../usage.md#browser-assets): when Nitro's module API changes, a new version of RentnerPDF follows it, and this configuration stays as it is.
 
 <!-- snippet: tests/e2e/fixtures/tanstack-start/vite.config.ts -->
 

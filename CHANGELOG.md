@@ -2,6 +2,10 @@
 
 ## v1.4.0
 
+### Stable APIs
+
+- `rentnerPdf()` from `@rentnerkev/pdf/vite` follows SemVer from this release on, with its option `client` and the default `'error'`. When Vite or Nitro change, the plugin adapts and your configuration stays as it is. The hooks of the returned object are internal and no longer part of its type, so a new version of Vite cannot break the type check of your configuration. The guide says [what is promised](docs/usage.md#browser-assets). [#533](https://github.com/RentnerKev/RentnerPDF/issues/533)
+
 ### Pages and tables
 
 - `<Header>` and `<Footer>` are written inside `<Page>`, also as the root of your own component such as `<ReportHeader />`. `on="first"`, `"last"`, `"odd"` or `"even"` limits them to those pages, and without children these pages have none. The props `header`, `footer`, `first`, `last`, `odd` and `even` of `<Page>` keep working ([guide](docs/usage.md#page-templates-and-placeholders)). [#507](https://github.com/RentnerKev/RentnerPDF/pull/507)

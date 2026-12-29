@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { rentnerPdf } from '../../vite.ts'
 import { packageRoot } from '../../vite/client-bundle.ts'
-import { NITRO_TRACE_DEPS } from '../../vite/plugin.ts'
+import { NITRO_TRACE_DEPS, vitePlugin } from '../../vite/plugin.ts'
 import type { NitroOptionsLike } from '../../vite/Types/plugin.types.ts'
 
 // A throwaway project with React installed and one without it.
@@ -31,8 +31,14 @@ afterAll(() => {
         rmSync(project, { recursive: true, force: true })
 })
 
+test('the public function returns the plugin with its hooks', () => {
+    const plugin = rentnerPdf()
+    expect(plugin.name).toBe('rentnerpdf')
+    expect(Object.keys(plugin)).toEqual(Object.keys(vitePlugin()))
+})
+
 function setup(options: NitroOptionsLike): NitroOptionsLike {
-    rentnerPdf().nitro.setup({ options })
+    vitePlugin().nitro.setup({ options })
     return options
 }
 
@@ -56,7 +62,7 @@ describe('Nitro module', () => {
             '@rentnerkev/pdf',
             'react-dom',
         ])
-        rentnerPdf().nitro.setup({ options })
+        vitePlugin().nitro.setup({ options })
         expect(options.traceDeps).toHaveLength(5)
     })
 
@@ -75,7 +81,7 @@ function resolve(
     ssr?: boolean,
     client?: 'error' | 'allow',
 ): string | null {
-    const plugin = rentnerPdf(client === undefined ? {} : { client })
+    const plugin = vitePlugin(client === undefined ? {} : { client })
     plugin.configResolved({ command })
     try {
         void plugin.resolveId.call(
@@ -137,7 +143,7 @@ const pageModules = `${packageRoot}vite/page/`
 
 /** The modules that one server resolves, and those it asks Vite for. */
 function devServer(command: 'build' | 'serve' = 'serve', hmr?: boolean) {
-    const plugin = rentnerPdf()
+    const plugin = vitePlugin()
     plugin.configResolved({ command, server: { hmr } })
     const asked: string[] = []
     function resolveIn(
@@ -220,7 +226,7 @@ describe('the pages of the dev server', () => {
             ['serve', ['rentnerpdf:document-change']],
             ['build', []],
         ] as const) {
-            const plugin = rentnerPdf()
+            const plugin = vitePlugin()
             plugin.configResolved({ command })
             const events: string[] = []
             const moduleGraph = { getModuleById: () => undefined }
@@ -373,7 +379,7 @@ function checkBundle(
         isWorker?: boolean
     } = {},
 ): string | null {
-    const plugin = rentnerPdf(client === undefined ? {} : { client })
+    const plugin = vitePlugin(client === undefined ? {} : { client })
     plugin.configResolved({
         command,
         root: '/app',

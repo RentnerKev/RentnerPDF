@@ -100,9 +100,18 @@ export interface RentnerPdfViteOptions {
     readonly client?: 'error' | 'allow'
 }
 
-/** The Vite plugin `rentnerPdf()` returns. */
+/**
+ * What `rentnerPdf()` returns, for `plugins` in the Vite configuration. The
+ * hooks and other properties of the object are internal and follow Vite and
+ * Nitro. They are not part of this type, so a new version of Vite cannot
+ * break the type check of a configuration.
+ */
 export interface RentnerPdfVitePlugin {
     readonly name: 'rentnerpdf'
+}
+
+/** The hooks of the plugin. */
+export interface RentnerPdfVitePluginHooks extends RentnerPdfVitePlugin {
     readonly enforce: 'pre'
     readonly nitro: RentnerPdfNitroModule
     config(): {
