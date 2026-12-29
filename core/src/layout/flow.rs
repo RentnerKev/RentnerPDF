@@ -140,7 +140,9 @@ impl BoxTree {
         let definite_height = keeps_ratio || limited_height || !node.style.size.height.is_auto();
         let is_root = node.parent.is_none();
         let content_end = match &node.kind {
-            BoxKind::Image(_) => return flow,
+            BoxKind::Image(_) | BoxKind::Field(_) => return flow,
+            // Nor is a button split.
+            BoxKind::Container if node.field().is_some() => return flow,
             BoxKind::Table(_) => {
                 let Some(table) = self.table_flow(BoxId::from_index(index)) else {
                     return flow;

@@ -29,8 +29,9 @@ function place(box: PdfPageBox, scale: number): CSSProperties {
 }
 
 /**
- * Makes a page's elements clickable and its checkboxes readable. It renders
- * with its page: a page can arrive while all of these props stay the same.
+ * Makes a page's elements clickable and its checkboxes and radio buttons
+ * readable. It renders with its page: a page can arrive while all of these
+ * props stay the same.
  */
 export function PageElements({
     part,
@@ -46,10 +47,11 @@ export function PageElements({
     const { index, scale } = props
     return (
         <>
-            {state.checkboxes.map(({ name, label, value, ...box }) => (
+            {state.choices.map(({ name, label, type, value, ...box }, key) => (
                 <span
-                    key={name}
-                    role="checkbox"
+                    // The radio buttons of a group have one name.
+                    key={key}
+                    role={type}
                     aria-checked={value !== ''}
                     aria-readonly="true"
                     aria-label={label || name}

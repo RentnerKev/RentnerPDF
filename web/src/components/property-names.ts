@@ -1,6 +1,8 @@
 const BOX = 'className style dataset'
 const TARGET = `${BOX} id bookmark marker role`
 const VIEW = `${TARGET} alt lang dir`
+const FIELD = `${BOX} id bookmark marker lang dir name label`
+const INPUT = `${FIELD} required readOnly`
 const INVOICE_TABLE = 'className cellClassName'
 
 /**
@@ -19,6 +21,12 @@ export const propertyNames = {
     Image: `${TARGET} alt src`,
     Svg: `${TARGET} alt src`,
     QrCode: `${TARGET} alt value errorCorrection quietZone`,
+    TextField: `${INPUT} value multiline rows password maxLength`,
+    CheckboxField: `${INPUT} checked`,
+    RadioField: `${INPUT} value checked`,
+    SelectField: `${INPUT} options value editable`,
+    ListField: `${INPUT} options values multiple rows`,
+    ButtonField: `${FIELD} action url`,
     Link: `${VIEW} href src`,
     Anchor: 'id bookmark',
     PageBreak: '',

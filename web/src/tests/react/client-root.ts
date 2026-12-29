@@ -124,6 +124,10 @@ export class HostElement extends EventTarget {
         return this.findAll((element) => element.tagName === 'OPTION')
     }
 
+    get selectedOptions(): HostElement[] {
+        return this.options.filter((option) => option.selected)
+    }
+
     get hidden(): boolean {
         return this.getAttribute('hidden') !== undefined
     }

@@ -15,6 +15,7 @@ pub(crate) use vector::{
     VectorFill, VectorOp, VectorPath, VectorStroke,
 };
 
+use crate::forms::FieldArea;
 use crate::ir::{FontSynthesis, HeaderScope, PageNumberFormat};
 use crate::navigation::ElementData;
 use crate::shadow::BlurredBox;
@@ -51,6 +52,8 @@ pub(crate) struct DisplayPage {
     pub(crate) marks: Vec<MarkSpan>,
     /// Clickable areas, written as link annotations.
     pub(crate) links: Vec<LinkArea>,
+    /// The fields of the layout, written as widget annotations.
+    pub(crate) fields: Vec<FieldArea>,
     /// Live previews: where the elements with an `id` or `data-*` attributes
     /// are, in paint order.
     #[cfg_attr(
@@ -184,6 +187,8 @@ pub(crate) enum ElementKind {
         headers: Option<Box<[usize]>>,
     },
     Link,
+    /// A field of a form, with its widget as only child.
+    Form,
 }
 
 /// A figure's content rectangle on a single page, in display coordinates.

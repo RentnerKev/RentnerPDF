@@ -16,6 +16,7 @@ use crate::pdf::syntax::object::{Array, Dict, MaybeRef, ObjRef, Object};
 
 use super::revision::Update;
 use super::{Document, Error, MAX_REGION_BYTES, clipped_rect};
+use appearance::TextStyle;
 
 const MAX_FORM_WORK: usize = 16 * 1024 * 1024;
 const MAX_WIDGETS: usize = 8192;
@@ -65,7 +66,9 @@ pub struct FieldRegion {
     pub name: String,
     /// Widget kind.
     pub field_type: FieldType,
-    /// Field value or selected export token. An unselected button has an empty value.
+    /// Field value or selected export token. An unselected button has an empty
+    /// value, a list with several values has one per line, and a password is
+    /// left out.
     pub value: String,
     /// Alternate field name intended for users.
     pub label: Option<String>,
@@ -87,6 +90,8 @@ pub struct FieldRegion {
     pub editable: bool,
     /// Whether a choice field is a list box.
     pub list: bool,
+    /// Whether several choices of a list can be selected.
+    pub multiple: bool,
     /// Whether a radio field prohibits clearing its selected button.
     pub no_toggle_to_off: bool,
 }
@@ -98,6 +103,7 @@ struct Widget {
     annotation: Dict,
     annotation_ref: Option<ObjRef>,
     on_state: Option<Vec<u8>>,
+    text: TextStyle,
     // Appearance streams use the unrotated dimensions in PDF user space.
     width: f64,
     height: f64,
@@ -107,6 +113,8 @@ type FieldObject = (Dict, Option<ObjRef>);
 
 pub(super) struct Reader<'a> {
     document: &'a Document,
+    /// The `AcroForm` with the defaults of its fields.
+    form: Dict,
     remaining: usize,
     widgets: usize,
     parents: FxHashMap<ObjRef, Dict>,
@@ -123,13 +131,15 @@ impl<'a> Reader<'a> {
         if form.get_raw::<Object>(b"XFA").is_some() || form.get::<Array>(b"Fields").is_none() {
             return Ok(None);
         }
+        let bytes = catalog.data().len().saturating_add(form.data().len());
         let mut reader = Self {
             document,
+            form,
             remaining: MAX_FORM_WORK,
             widgets: 0,
             parents: FxHashMap::default(),
         };
-        reader.charge(catalog.data().len().saturating_add(form.data().len()))?;
+        reader.charge(bytes)?;
         Ok(Some(reader))
     }
 
@@ -369,14 +379,18 @@ impl<'a> Reader<'a> {
             None
         };
         let password = field_type == FieldType::Text && flags & PASSWORD != 0;
+        let list = field_type == FieldType::Select && flags & COMBO == 0;
+        let multiple = list && flags & MULTI_SELECT != 0;
         let value = match (!password).then(|| get(b"V")).flatten() {
             Some(Object::Name(value)) if button => button_value(&self.state(value)?),
             Some(Object::Array(values)) if field_type == FieldType::Select => {
                 self.charge(values.data().len())?;
-                match values.iter::<Object>().next() {
-                    Some(value) => self.string(value)?.unwrap_or_default(),
-                    None => String::new(),
+                let limit = if multiple { MAX_OPTIONS } else { 1 };
+                let mut selected = Vec::new();
+                for value in values.iter::<Object>().take(limit) {
+                    selected.extend(self.string(value)?);
                 }
+                selected.join("\n")
             }
             Some(value) => self.string(value)?.unwrap_or_default(),
             None if button => match appearance_state {
@@ -391,8 +405,8 @@ impl<'a> Reader<'a> {
             Vec::new()
         };
         let read_only = flags & READ_ONLY != 0
-            || password
-            || (field_type == FieldType::Select && flags & MULTI_SELECT != 0)
+            // A value with a line break cannot be one of several lines.
+            || (multiple && options.iter().any(|option| option.value.contains('\n')))
             || (field_type == FieldType::Text && flags & (FILE_SELECT | RICH_TEXT) != 0)
             || field_ref.is_none()
             || annotation_ref.is_none();
@@ -404,6 +418,13 @@ impl<'a> Reader<'a> {
                     .filter(|&maximum| maximum != 0)
             })
             .flatten();
+        // Only the appearance of a new value needs the style.
+        let text = if include_label || button {
+            TextStyle::default()
+        } else {
+            let own = |key| get(key).or_else(|| self.form.get::<Object>(key));
+            TextStyle::new(own(b"DA"), own(b"Q"))
+        };
         Ok(Some(Widget {
             region: FieldRegion {
                 rect,
@@ -420,7 +441,8 @@ impl<'a> Reader<'a> {
                 options,
                 editable: field_type == FieldType::Select
                     && flags & (COMBO | EDIT) == (COMBO | EDIT),
-                list: field_type == FieldType::Select && flags & COMBO == 0,
+                list,
+                multiple,
                 no_toggle_to_off: field_type == FieldType::Radio && flags & NO_TOGGLE_TO_OFF != 0,
             },
             field,
@@ -428,6 +450,7 @@ impl<'a> Reader<'a> {
             annotation,
             annotation_ref,
             on_state,
+            text,
             width: rect.width(),
             height: rect.height(),
         }))

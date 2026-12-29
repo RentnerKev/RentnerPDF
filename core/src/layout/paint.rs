@@ -65,10 +65,12 @@ use super::structure::Tagging;
 use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{
-    ArtifactKind, Clip, DisplayItem, DisplayPage, ElementArea, FigureBounds, Fill, FilledRect,
-    ImageItem, LinkArea, Mark, MarkSpan, PageGlyphs, PageLabel, PdfPageItem, Position, Structure,
+    ArtifactKind, Clip, ContentKey, DisplayItem, DisplayPage, ElementArea, ElementKind,
+    FigureBounds, Fill, FilledRect, ImageItem, LinkArea, Mark, MarkSpan, PageGlyphs, PageLabel,
+    PdfPageItem, Position, Structure,
 };
 use crate::error::Error;
+use crate::forms::FieldArea;
 use crate::style::Overflow;
 use crate::text::{TextContext, Typesetter};
 
@@ -93,6 +95,7 @@ pub(super) struct PagePaint {
     glyphs: PageGlyphs,
     pub(super) marks: Vec<MarkSpan>,
     pub(super) links: Vec<LinkArea>,
+    pub(super) forms: Vec<FieldArea>,
     elements: Vec<ElementArea>,
 }
 
@@ -118,6 +121,7 @@ pub(super) fn paint_subtree(
         glyphs: PageGlyphs::default(),
         marks: Vec::new(),
         links: Vec::new(),
+        forms: Vec::new(),
         elements: Vec::new(),
         error: None,
         texts: &[],
@@ -143,6 +147,7 @@ pub(super) fn paint_subtree(
         glyphs: painter.glyphs,
         marks: painter.marks,
         links: painter.links,
+        forms: painter.forms,
         elements: painter.elements,
     })
 }
@@ -172,7 +177,7 @@ pub(super) fn paint(
     const ITEM_CAPACITY: usize = 4_096;
     let mut regions = RegionCache::default();
     let mut region_typesetter = Typesetter::new(text);
-    let mut region_links = BTreeMap::new();
+    let mut region_kids = BTreeMap::new();
     let labeled = tree
         .templates
         .iter()
@@ -210,6 +215,7 @@ pub(super) fn paint(
             glyphs,
             marks: Vec::new(),
             links: Vec::new(),
+            forms: Vec::new(),
             elements: Vec::new(),
             texts,
             error: None,
@@ -279,11 +285,7 @@ pub(super) fn paint(
             match region {
                 PreparedRegion::Static(paint) => {
                     if tags.is_some() {
-                        for link in &paint.links {
-                            region_links
-                                .entry(link.key)
-                                .or_insert_with(|| link.alt.clone());
-                        }
+                        region_annotations(&mut region_kids, &paint.links, &paint.forms);
                     }
                     painter.extend_ref(paint)?;
                 }
@@ -292,7 +294,7 @@ pub(super) fn paint(
                     position,
                     artifact,
                 } => {
-                    let links_before = painter.links.len();
+                    let before = (painter.links.len(), painter.forms.len());
                     let saved_fields = painter.fields.take();
                     let saved_tags = painter.tags.take();
                     let saved_figures = painter.figures.take();
@@ -314,11 +316,8 @@ pub(super) fn paint(
                         return Err(error);
                     }
                     if tags.is_some() {
-                        for link in &painter.links[links_before..] {
-                            region_links
-                                .entry(link.key)
-                                .or_insert_with(|| link.alt.clone());
-                        }
+                        let links = &painter.links[before.0..];
+                        region_annotations(&mut region_kids, links, &painter.forms[before.1..]);
                     }
                 }
             }
@@ -349,6 +348,7 @@ pub(super) fn paint(
             glyphs: painter.glyphs,
             marks: painter.marks,
             links: painter.links,
+            fields: painter.forms,
             elements: painter.elements,
             label,
         };
@@ -360,7 +360,26 @@ pub(super) fn paint(
         }
         glyphs = display.glyphs.recycle();
     }
-    Ok(tags.map(|tags| tags.into_structure(figures, region_links)))
+    Ok(tags.map(|tags| tags.into_structure(figures, region_kids)))
+}
+
+/// Keeps what links and fields in headers and footers are called. They get
+/// elements of their own, because the text around them is not in the tree.
+fn region_annotations(
+    kids: &mut BTreeMap<ContentKey, (ElementKind, Option<String>)>,
+    links: &[LinkArea],
+    fields: &[FieldArea],
+) {
+    for link in links {
+        kids.entry(link.key)
+            .or_insert_with(|| (ElementKind::Link, link.alt.clone()));
+    }
+    for area in fields {
+        kids.entry(area.key).or_insert_with(|| {
+            let label = area.field.field.label().to_owned();
+            (ElementKind::Form, Some(label))
+        });
+    }
 }
 
 struct Painter<'t, 'f> {
@@ -373,6 +392,8 @@ struct Painter<'t, 'f> {
     /// Tagged documents: the marks of `items`.
     marks: Vec<MarkSpan>,
     links: Vec<LinkArea>,
+    /// Fields of a form.
+    forms: Vec<FieldArea>,
     elements: Vec<ElementArea>,
     texts: &'t [TextLeaf],
     /// Text boxes painted with another text while painting a running-total
@@ -501,6 +522,9 @@ impl Painter<'_, '_> {
         }
         if node.decoration.is_some() {
             self.decoration(id, bounds.x, bounds.y, bounds.height, first, last);
+        }
+        if let Some(field) = node.field() {
+            self.form_field(id, field, bounds);
         }
         if node.style.overflow != Overflow::Visible {
             self.push_overflow_clip(id, bounds, first, last);
@@ -743,7 +767,7 @@ impl Painter<'_, '_> {
                 self.lines(id, leaf, x, top, 0..leaf.lines.lines.len());
             }
             BoxKind::Image(leaf) if node.visible => self.image(id, leaf, x, y),
-            BoxKind::Image(_) | BoxKind::Container => {}
+            BoxKind::Image(_) | BoxKind::Field(_) | BoxKind::Container => {}
             BoxKind::Table(table) => {
                 // Rows first, then cells, so cells spanning rows stay on top.
                 // A row that is a group comes with its cells.
@@ -758,7 +782,11 @@ impl Painter<'_, '_> {
                 }
             }
         }
-        if !has_hoisted && matches!(node.kind, BoxKind::Text(_) | BoxKind::Image(_)) {
+        let is_leaf = matches!(
+            node.kind,
+            BoxKind::Text(_) | BoxKind::Image(_) | BoxKind::Field(_)
+        );
+        if !has_hoisted && is_leaf {
             self.pop_scopes(outer_scopes);
             return;
         }

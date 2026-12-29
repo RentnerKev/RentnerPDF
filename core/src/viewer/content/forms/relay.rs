@@ -11,6 +11,8 @@ use crate::fonts::sfnt::Tag;
 
 use super::super::input::Input;
 use super::Error;
+#[cfg(any(rentnerpdf_layout_viewer, test))]
+use super::shaped::Align;
 use super::shaped::{Face, FontFiles, Glyph, Line, Request, Run, Shape};
 
 /// The reader's side. Without an answer, a value stays empty and becomes a
@@ -61,6 +63,7 @@ impl Shape for Relay {
             number(out, value);
         }
         word(out, usize::from(request.multiline));
+        word(out, request.align as usize);
         Ok(Vec::new())
     }
 }
@@ -85,6 +88,7 @@ pub(in crate::viewer) fn answer(
             size: input.number()?,
             line_height: input.number()?,
             multiline: input.word()? != 0,
+            align: Align::new(input.word()? as u32),
         };
         match shaper.shape(&fonts, &request) {
             Ok(lines) => {

@@ -172,9 +172,172 @@ relationship?: Relationship,
  */
 modificationDate?: string, };
 
-export type FormField = { "type": "text", name: string, label: string, page: number, rect: FormRect, value?: string, } | { "type": "checkbox", name: string, label: string, page: number, rect: FormRect, checked?: boolean, };
+export type FormField = Field & { 
+/**
+ * The number of the page, counted from 1.
+ */
+page: number, rect: FormRect, };
 
 export type FormRect = { x: number, y: number, width: number, height: number, };
+
+export type Field = { "type": "text", 
+/**
+ * Names the field in the data of the form; unique in the document and
+ * without periods.
+ */
+name: string, 
+/**
+ * Says what to enter, for assistive technology and as a tooltip.
+ */
+label: string, value?: string, 
+/**
+ * Whether the text can have several lines.
+ */
+multiline?: boolean, 
+/**
+ * Lines that the field shows if nothing else sets its height: 1, or 3
+ * with `multiline`. Only for fields in the layout.
+ */
+rows?: number, 
+/**
+ * Whether readers show dots instead of the characters. The PDF contains
+ * the value as it is.
+ */
+password?: boolean, 
+/**
+ * The most characters that can be entered.
+ */
+maxLength?: number, 
+/**
+ * Whether the form needs a value before it is submitted.
+ */
+required?: boolean, 
+/**
+ * Whether readers refuse to change the value.
+ */
+readOnly?: boolean, } | { "type": "checkbox", 
+/**
+ * Names the field in the data of the form; unique in the document and
+ * without periods.
+ */
+name: string, 
+/**
+ * Says what the box is about, for assistive technology and as a tooltip.
+ */
+label: string, checked?: boolean, 
+/**
+ * Whether the form needs the tick before it is submitted.
+ */
+required?: boolean, 
+/**
+ * Whether readers refuse to change the box.
+ */
+readOnly?: boolean, } | { "type": "radio", 
+/**
+ * Names the group in the data of the form. All choices of a group have
+ * the same name.
+ */
+name: string, 
+/**
+ * The value of the group while this choice is selected; unique in the
+ * group.
+ */
+value: string, 
+/**
+ * Says what this choice is, for assistive technology and as a tooltip.
+ */
+label: string, checked?: boolean, 
+/**
+ * Whether the form needs a choice before it is submitted. It applies to
+ * the group if one of its choices has it.
+ */
+required?: boolean, 
+/**
+ * Whether readers refuse to change the group. It applies to the group if
+ * one of its choices has it.
+ */
+readOnly?: boolean, } | { "type": "select", 
+/**
+ * Names the field in the data of the form; unique in the document and
+ * without periods.
+ */
+name: string, 
+/**
+ * Says what to choose, for assistive technology and as a tooltip.
+ */
+label: string, options: ReadonlyArray<FieldOption>, 
+/**
+ * The value of the option that is selected at first.
+ */
+value?: string, 
+/**
+ * Whether a value that is not in the list can be entered.
+ */
+editable?: boolean, 
+/**
+ * Whether the form needs a value before it is submitted.
+ */
+required?: boolean, 
+/**
+ * Whether readers refuse to change the value.
+ */
+readOnly?: boolean, } | { "type": "list", 
+/**
+ * Names the field in the data of the form; unique in the document and
+ * without periods.
+ */
+name: string, 
+/**
+ * Says what to choose, for assistive technology and as a tooltip.
+ */
+label: string, options: ReadonlyArray<FieldOption>, 
+/**
+ * The values of the options that are selected at first.
+ */
+values?: ReadonlyArray<string>, 
+/**
+ * Whether several options can be selected.
+ */
+multiple?: boolean, 
+/**
+ * Options that the field shows if nothing else sets its height: up to 4.
+ * Only for fields in the layout.
+ */
+rows?: number, 
+/**
+ * Whether the form needs a choice before it is submitted.
+ */
+required?: boolean, 
+/**
+ * Whether readers refuse to change the selection.
+ */
+readOnly?: boolean, } | { "type": "button", 
+/**
+ * Names the button; unique in the document and without periods.
+ */
+name: string, 
+/**
+ * The text on the button, unless a view has content of its own.
+ */
+label: string, action: ButtonAction, 
+/**
+ * Where `submit` sends the form: an `http` or `https` address.
+ */
+url?: string, };
+
+export type FieldOption = string | LabeledOption;
+
+export type LabeledOption = { 
+/**
+ * The value in the data of the form.
+ */
+value: string, 
+/**
+ * The text that readers show.
+ */
+label: string, };
+
+export type ButtonAction = "reset" | "submit";
 
 export type Relationship = "Source" | "Data" | "Alternative" | "Supplement" | "Unspecified";
 
@@ -344,7 +507,11 @@ markers?: ReadonlyArray<MarkerSet>,
  * `data-*` attributes, named without their prefix. The PDF never
  * contains them; a live preview reports them for clicks.
  */
-dataset?: Readonly<Record<string, string>>, };
+dataset?: Readonly<Record<string, string>>, 
+/**
+ * Makes the box a field of a form. Only a button has children.
+ */
+field?: Field, };
 
 export type TextNode = { 
 /**

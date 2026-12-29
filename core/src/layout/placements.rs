@@ -329,7 +329,7 @@ pub(super) fn painted_children(
                 }
             }
         }
-        BoxKind::Text(_) | BoxKind::Image(_) => {}
+        BoxKind::Text(_) | BoxKind::Image(_) | BoxKind::Field(_) => {}
     }
     hoisted_children(tree, id, x, y, visit);
 }

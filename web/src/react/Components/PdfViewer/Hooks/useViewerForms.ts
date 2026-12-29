@@ -25,14 +25,7 @@ export function useViewerForms(
 
     const change = useCallback(
         (field: PdfFormField, value: string) => {
-            if (
-                !pdf ||
-                !session ||
-                pdf.isEncrypted ||
-                field.readOnly ||
-                field.password
-            )
-                return
+            if (!pdf || !session || pdf.isEncrypted || field.readOnly) return
             const next = { ...valuesRef.current, [field.name]: value }
             if (value === field.value) delete next[field.name]
             Object.freeze(next)

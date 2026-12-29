@@ -8,6 +8,7 @@
 //! and `currentColor`, and the inherited text properties, which feed the text
 //! pipeline's [`ParagraphStyle`].
 
+mod field;
 mod inherited;
 mod pools;
 mod table;
@@ -391,20 +392,26 @@ impl Styler<'_> {
             Node::View(view) => {
                 let direction = parent.resolve_dir(view.dir, || auto_direction(&view.children));
                 let context = context.with_direction(direction.layout());
-                let style = self.node(
+                let mut style = self.node(
                     view.class_name.as_deref(),
                     view.style.as_deref(),
                     &context,
                     parent,
                     path,
                 )?;
+                if let Some(field) = view.field.as_deref() {
+                    let own = self.styles.pools.computed(style);
+                    let computed = field::with_defaults(own, field, direction.layout());
+                    style = self.styles.add_computed(Arc::new(computed))?;
+                }
                 let inherited = parent.child_with(
                     self.styles.pools.computed(style),
                     Some(direction),
                     view.lang.as_deref(),
                     None,
                 );
-                nodes.push(self.styles.node(&inherited, style, false)?);
+                let is_field = view.field.is_some();
+                nodes.push(self.styles.node(&inherited, style, is_field)?);
                 self.children(&view.children, path, &inherited, style, nodes)?;
             }
             Node::Text(text) => {

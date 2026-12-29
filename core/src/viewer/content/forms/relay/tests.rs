@@ -38,6 +38,7 @@ fn request(text: &str) -> Request {
         size: 12.0,
         line_height: 14.4,
         multiline: true,
+        align: Align::Center,
     }
 }
 

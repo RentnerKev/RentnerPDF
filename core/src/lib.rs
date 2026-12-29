@@ -58,8 +58,10 @@ mod flags;
 #[forbid(unsafe_code)]
 pub mod fonts;
 #[forbid(unsafe_code)]
-pub mod geometry;
+mod forms;
 #[forbid(unsafe_code)]
+pub mod geometry;
+
 mod hash;
 #[cfg(any(
     not(target_arch = "wasm32"),

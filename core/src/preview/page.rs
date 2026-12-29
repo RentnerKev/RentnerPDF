@@ -124,7 +124,10 @@ impl<'e, 'a> PageWriter<'e, 'a> {
 
     pub(super) fn page(&mut self, page: &DisplayPage) -> Result<(), Error> {
         for item in &page.items {
-            self.item(item, page)?;
+            match item {
+                DisplayItem::Glyphs(run) => self.glyphs(&page.glyphs.get(run))?,
+                item => self.shape(item)?,
+            }
         }
         for link in &page.links {
             let target = match &link.target {
@@ -171,7 +174,8 @@ impl<'e, 'a> PageWriter<'e, 'a> {
         Ok(())
     }
 
-    fn item(&mut self, item: &DisplayItem, page: &DisplayPage) -> Result<(), Error> {
+    /// Anything but the text of a page.
+    pub(super) fn shape(&mut self, item: &DisplayItem) -> Result<(), Error> {
         let out = &mut self.ops;
         match item {
             DisplayItem::Rect(rect) => {
@@ -181,7 +185,8 @@ impl<'e, 'a> PageWriter<'e, 'a> {
                     out.fill(rect.fill);
                 }
             }
-            DisplayItem::Glyphs(run) => self.glyphs(&page.glyphs.get(run))?,
+            // Their text is in the page.
+            DisplayItem::Glyphs(_) => {}
             DisplayItem::Path(item) => {
                 if let Some(path) = vector_path(&item.path) {
                     out.u8(op::FILL);

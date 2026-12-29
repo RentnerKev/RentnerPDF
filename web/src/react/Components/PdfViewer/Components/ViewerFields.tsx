@@ -9,6 +9,11 @@ import {
 import type { PdfFormField, PdfFormValues } from '../../../../viewer/core.ts'
 import type { ViewerPart } from '../viewer-styles.ts'
 
+/** The part of a form control or an option that the types of React lack. */
+interface Input {
+    readonly value: string
+}
+
 interface FieldProps {
     readonly fields: readonly PdfFormField[]
     readonly values: PdfFormValues
@@ -49,10 +54,11 @@ export const ViewerFields = memo(function ViewerFields({
                 const props = {
                     style,
                     form: id + '-isolated',
-                    disabled: field.readOnly || field.password,
+                    disabled: field.readOnly,
                     'aria-label': field.label || field.name,
                     'aria-required': field.required,
-                    autoComplete: 'off',
+                    // Browsers must not put a saved password into the PDF.
+                    autoComplete: field.password ? 'new-password' : 'off',
                 }
                 function change(
                     e: ChangeEvent<
@@ -61,9 +67,18 @@ export const ViewerFields = memo(function ViewerFields({
                         | HTMLSelectElement
                     >,
                 ) {
+                    const { value, selectedOptions } =
+                        e.currentTarget as unknown as Input & {
+                            readonly selectedOptions: ArrayLike<Input>
+                        }
                     onChange(
                         field,
-                        (e.currentTarget as unknown as { value: string }).value,
+                        field.multiple
+                            ? Array.from(
+                                  selectedOptions,
+                                  (option) => option.value,
+                              ).join('\n')
+                            : value,
                     )
                 }
                 if (field.type === 'checkbox' || field.type === 'radio') {
@@ -116,12 +131,15 @@ export const ViewerFields = memo(function ViewerFields({
                             </span>
                         )
                     }
+                    const { multiple } = field
+                    const selected = multiple ? value.split('\n') : value
                     return (
                         <select
                             key={index}
                             {...props}
                             {...selectPart}
-                            value={value}
+                            multiple={multiple}
+                            value={selected}
                             onChange={change}
                             size={
                                 field.list
@@ -129,9 +147,10 @@ export const ViewerFields = memo(function ViewerFields({
                                     : undefined
                             }
                         >
-                            {!options.some(
-                                (option) => option.value === value,
-                            ) && <option value={value}>{value}</option>}
+                            {!multiple &&
+                                !options.some(
+                                    (option) => option.value === value,
+                                ) && <option value={value}>{value}</option>}
                             {options.map((option, i) => (
                                 <option key={i} value={option.value}>
                                     {option.label}

@@ -1,31 +1,31 @@
-//! AcroForm field and widget dictionaries, including their initial appearance.
+//! The fields of a form: their widgets with the initial appearance.
 
-use super::geom::{PathBuilder, Rect};
-use crate::pdf::Page;
-use crate::pdf::Stream;
-use crate::pdf::Surface;
-use crate::pdf::annotation::Annotation;
-use crate::pdf::form::{FieldTree, FormField, kind, variable_text::VariableAppearance};
-use crate::pdf::rgb;
+use super::geom::Rect;
+use crate::pdf::annotation::{Annotation, WidgetAction, WidgetAnnotation};
+use crate::pdf::form::{
+    Alignment, FieldKind, FieldTree, FormField as PdfField, VariableAppearance, VariableText,
+};
 use crate::pdf::tagging::Identifier;
-use crate::pdf::{Fill, Stroke};
+use crate::pdf::{NormalizedF32, Page, Stream, Surface, rgb};
 
-use super::draw_glyph_run;
-use super::vector::Fonts;
-use crate::display::Fill as TextFill;
+use super::vector::{self, Fonts};
+use super::{draw_glyph_run, draw_rect, draw_stroke, pdf_fill};
+use crate::display::ContentKey;
 use crate::error::{Error, ErrorCode};
-use crate::ir::FormField as Field;
-use crate::text::{ParagraphStyle, Typesetter};
+use crate::forms::{FieldItem, Look, Placed};
+use crate::hash::FxHashMap;
+use crate::ir::{ButtonAction, Field, FieldOption, FormField};
+use crate::text::{TextAlign, Typesetter};
 
 /// Validate the actual output geometry and preserve declaration order within each page.
 pub(crate) fn placements(
-    fields: &[Field],
+    fields: &[FormField],
     page_count: usize,
     page_size: impl Fn(usize) -> Option<(f32, f32)>,
-) -> Result<Vec<(usize, &Field)>, Error> {
+) -> Result<Vec<(usize, &FormField)>, Error> {
     let mut placed = Vec::with_capacity(fields.len());
     for (index, field) in fields.iter().enumerate() {
-        let (_, _, number, rect) = field.placement();
+        let (number, rect) = (field.page, field.rect);
         let page_index = (number - 1) as usize;
         let Some((width, height)) = page_size(page_index) else {
             return Err(Error::new(
@@ -50,135 +50,239 @@ pub(crate) fn placements(
     Ok(placed)
 }
 
-/// The font size of a text field's value.
-pub(crate) fn text_size(height: f32) -> f32 {
-    (height * 0.65).min(12.0)
+/// The fields of the document in the order in which their first widget was
+/// painted. A field that repeats on every page and a group of choices have
+/// several widgets.
+#[derive(Default)]
+pub(super) struct Fields {
+    fields: Vec<PdfField>,
+    names: FxHashMap<String, usize>,
 }
 
-/// The page surface owns appearance builders. Keep each widget paired with
-/// its field until the surface is finished and the page can accept annotations.
-pub(super) enum Widget {
-    Text(FormField<kind::Text>, Annotation),
-    Checkbox(FormField<kind::Checkbox>, Annotation),
+/// The page surface owns the builders of the appearances: a widget waits
+/// until the surface is finished and the page can accept annotations.
+pub(super) struct Widget<'a> {
+    field: &'a Field,
+    pub(super) key: Option<ContentKey>,
+    text: VariableText,
+    annotation: Annotation,
 }
 
-impl Widget {
-    pub(super) fn attach(self, page: &mut Page<'_>, fields: &mut FieldTree) -> Identifier {
-        match self {
-            Self::Text(mut field, widget) => {
-                let id = page.add_widget_annotation(&mut field, widget);
-                fields.push(field);
-                id
-            }
-            Self::Checkbox(mut field, widget) => {
-                let id = page.add_widget_annotation(&mut field, widget);
-                fields.push(field);
-                id
-            }
-        }
+impl<'a> Widget<'a> {
+    pub(super) fn label(&self) -> &'a str {
+        self.field.label()
     }
 }
 
-pub(super) fn widget(
-    field: &Field,
+impl Fields {
+    pub(super) fn attach(&mut self, page: &mut Page<'_>, widget: Widget<'_>) -> Identifier {
+        let Widget {
+            field,
+            text,
+            annotation,
+            ..
+        } = widget;
+        let name = field.name();
+        let index = match self.names.get(name) {
+            Some(index) => *index,
+            None => {
+                self.names.insert(name.to_owned(), self.fields.len());
+                self.fields.push(pdf_field(field, text));
+                self.fields.len() - 1
+            }
+        };
+        let owner = &mut self.fields[index];
+        if let Field::Radio(choice) = field {
+            // The first choices do not know which one is selected.
+            if let FieldKind::Radio { selected } = &mut owner.kind
+                && choice.checked
+            {
+                *selected = Some(choice.value.clone());
+            }
+            owner.required |= choice.required;
+            owner.read_only |= choice.read_only;
+        }
+        page.add_widget_annotation(owner, annotation)
+    }
+
+    /// The fields as a tree; `None` without fields.
+    pub(super) fn into_tree(self) -> Option<FieldTree> {
+        if self.fields.is_empty() {
+            return None;
+        }
+        let mut tree = FieldTree::new();
+        for field in self.fields {
+            tree.push(field);
+        }
+        Some(tree)
+    }
+}
+
+fn pdf_field(field: &Field, style: VariableText) -> PdfField {
+    let options = |options: &[FieldOption]| {
+        options
+            .iter()
+            .map(|option| (option.value().to_owned(), option.label().to_owned()))
+            .collect()
+    };
+    let (required, read_only, kind) = match field {
+        Field::Text(text) => {
+            let kind = FieldKind::Text {
+                value: text.value.clone(),
+                multiline: text.multiline,
+                password: text.password,
+                max_length: text.max_length.and_then(|length| length.try_into().ok()),
+                style,
+            };
+            (text.required, text.read_only, kind)
+        }
+        Field::Checkbox(checkbox) => {
+            let checked = checkbox.checked;
+            let kind = FieldKind::Checkbox { checked };
+            (checkbox.required, checkbox.read_only, kind)
+        }
+        Field::Radio(_) => (false, false, FieldKind::Radio { selected: None }),
+        Field::Select(select) => {
+            let kind = FieldKind::Choice {
+                options: options(&select.options),
+                values: select.value.iter().cloned().collect(),
+                combo: true,
+                editable: select.editable,
+                multiple: false,
+                style,
+            };
+            (select.required, select.read_only, kind)
+        }
+        Field::List(list) => {
+            let kind = FieldKind::Choice {
+                options: options(&list.options),
+                values: list.values.clone(),
+                combo: false,
+                editable: false,
+                multiple: list.multiple,
+                style,
+            };
+            (list.required, list.read_only, kind)
+        }
+        Field::Button(_) => (false, false, FieldKind::Push),
+    };
+    // The label of a choice belongs to its widget: the group has its name.
+    let label = match field {
+        Field::Radio(choice) => &choice.name,
+        _ => field.label(),
+    };
+    PdfField {
+        required,
+        read_only,
+        ..PdfField::new(field.name().to_owned(), label.to_owned(), kind)
+    }
+}
+
+pub(super) fn widget<'a>(
+    placed: &Placed<'a>,
     surface: &mut Surface<'_>,
     typesetter: &mut Typesetter<'_>,
     fonts: &mut Fonts<'_>,
-) -> Result<Widget, Error> {
-    let (name, label, _, area) = field.placement();
+) -> Result<Widget<'a>, Error> {
+    let area = placed.rect;
     let rect = Rect::from_xywh(area.x, area.y, area.width, area.height)
         .ok_or_else(|| Error::new(ErrorCode::InvalidDocument, "invalid field rectangle"))?;
     let bounds = Rect::from_xywh(0.0, 0.0, rect.width(), rect.height())
         .ok_or_else(|| Error::new(ErrorCode::InvalidDocument, "empty field rectangle"))?;
-    match field {
-        Field::Text { value, .. } => {
-            let size = text_size(bounds.height());
-            let field = FormField::text(name.to_owned())
-                .with_alt_name(Some(label.to_owned()))
-                .with_value(Some(value.clone()))
-                .with_default_value(Some(value.clone()))
-                .with_appearance(VariableAppearance {
-                    font_size: size,
-                    ..Default::default()
-                });
-            let runs = if value.is_empty() {
-                Vec::new()
-            } else {
-                let style = ParagraphStyle {
-                    font_size: size,
-                    ..Default::default()
-                };
-                let (shaped, line) = typesetter.shape_line(value, &style)?;
-                let baseline = (bounds.height() - line.height()) * 0.5 + line.baseline();
-                let fill = TextFill {
-                    r: 0.0,
-                    g: 0.0,
-                    b: 0.0,
-                    opacity: 1.0,
-                };
-                shaped
-                    .paragraph
-                    .glyph_runs(&line, (bounds.width() * 0.1).min(3.0), baseline, fill)?
-                    .into_iter()
-                    .map(|run| Ok((fonts.get(&run.font)?, run)))
-                    .collect::<Result<Vec<_>, Error>>()?
-            };
-            let stream = appearance(surface, bounds, |inner| {
-                inner.start_variable_text();
-                for (font, run) in runs {
-                    draw_glyph_run(inner, &run.as_ref(), font);
-                }
-                inner.end_variable_text();
-            });
-            let widget = field.new_widget(rect.to_pdf(), stream);
-            Ok(Widget::Text(field, widget.into()))
+    let field = placed.field;
+    let frame = placed.frame((0.0, 0.0));
+    let items = placed.items((0.0, 0.0), typesetter)?;
+    let is_variable = matches!(field, Field::Text(_) | Field::Select(_) | Field::List(_));
+    let mut draw = |surface: &mut Surface<'_>, items: &[FieldItem], is_variable: bool| {
+        let mut builder = surface.stream_builder();
+        let mut inner = builder.surface_with_bbox(bounds.to_pdf());
+        draw_items(&mut inner, &frame, fonts)?;
+        if is_variable {
+            inner.start_variable_text();
         }
-        Field::Checkbox { checked, .. } => {
-            let field = FormField::checkbox(name.to_owned(), *checked)
-                .with_alt_name(Some(label.to_owned()))
-                .with_default_checked(Some(*checked));
-            let off = appearance(surface, bounds, |_| {});
-            let on = appearance(surface, bounds, |inner| {
-                let (w, h) = (bounds.width(), bounds.height());
-                let mut check = PathBuilder::new();
-                check.move_to(0.18 * w, 0.50 * h);
-                check.line_to(0.40 * w, 0.73 * h);
-                check.line_to(0.82 * w, 0.25 * h);
-                if let Some(path) = check.finish() {
-                    inner.set_fill(None);
-                    inner.set_stroke(Some(Stroke {
-                        width: w.min(h) * 0.12,
-                        ..Default::default()
-                    }));
-                    inner.draw_path(&path);
-                }
-            });
-            let widget = field.new_widget(rect.to_pdf(), off, on);
-            Ok(Widget::Checkbox(field, widget.into()))
+        draw_items(&mut inner, items, fonts)?;
+        if is_variable {
+            inner.end_variable_text();
         }
+        inner.finish();
+        Ok::<Stream, Error>(builder.finish())
+    };
+    let shown = draw(surface, &items, is_variable)?;
+    let annotation = match field {
+        Field::Checkbox(checkbox) => {
+            let empty = draw(surface, &[], false)?;
+            let state = crate::pdf::form::YES;
+            WidgetAnnotation::dual(rect.to_pdf(), checkbox.checked, state, empty, shown)
+        }
+        Field::Radio(choice) => {
+            let empty = draw(surface, &[], false)?;
+            WidgetAnnotation::dual(rect.to_pdf(), choice.checked, &choice.value, empty, shown)
+                .with_alt_name(choice.label.clone())
+        }
+        Field::Button(button) => {
+            let widget = WidgetAnnotation::simple(rect.to_pdf(), shown);
+            widget.with_action(match button.action {
+                ButtonAction::Reset => WidgetAction::Reset,
+                ButtonAction::Submit => {
+                    let url = button.url.as_deref().unwrap_or_default().into();
+                    WidgetAction::Submit(crate::navigation::ascii_uri(&url).to_string())
+                }
+            })
+        }
+        _ => {
+            let widget = WidgetAnnotation::simple(rect.to_pdf(), shown);
+            match placed.look {
+                Look::Framed => widget,
+                Look::Styled { .. } => widget.bare(),
+            }
+        }
+    };
+    Ok(Widget {
+        field,
+        key: placed.key,
+        text: variable_text(placed),
+        annotation: annotation.into(),
+    })
+}
+
+/// What viewers need to draw the text again after a change.
+fn variable_text(placed: &Placed<'_>) -> VariableText {
+    let (font_size, fill) = placed.typed_text();
+    let is_black = fill.r == 0.0 && fill.g == 0.0 && fill.b == 0.0;
+    let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let color = rgb::Color::new(channel(fill.r), channel(fill.g), channel(fill.b));
+    VariableText {
+        appearance: VariableAppearance {
+            font_size,
+            paint: (!is_black).then(|| color.into()),
+            opacity: NormalizedF32::new(fill.opacity).unwrap_or(NormalizedF32::ONE),
+            ..VariableAppearance::default()
+        },
+        alignment: match placed.alignment() {
+            TextAlign::Center => Alignment::Center,
+            TextAlign::Right => Alignment::Right,
+            _ => Alignment::Left,
+        },
     }
 }
 
-fn appearance(
+fn draw_items(
     surface: &mut Surface<'_>,
-    bounds: Rect,
-    draw: impl FnOnce(&mut Surface<'_>),
-) -> Stream {
-    let mut builder = surface.stream_builder();
-    let mut inner = builder.surface_with_bbox(bounds.to_pdf());
-    if let Some(path) = bounds.path() {
-        inner.set_fill(Some(Fill {
-            paint: rgb::Color::white().into(),
-            ..Default::default()
-        }));
-        inner.set_stroke(Some(Stroke {
-            width: bounds.width().min(bounds.height()).min(1.5),
-            ..Default::default()
-        }));
-        inner.draw_path(&path);
-        inner.set_stroke(None);
+    items: &[FieldItem],
+    fonts: &mut Fonts<'_>,
+) -> Result<(), Error> {
+    for item in items {
+        match item {
+            FieldItem::Rect(rect) => draw_rect(surface, rect),
+            FieldItem::Path(item) => {
+                if let Some(path) = vector::build(&item.path) {
+                    surface.set_fill(Some(pdf_fill(item.fill)));
+                    surface.draw_path(&path);
+                }
+            }
+            FieldItem::Stroke(item) => draw_stroke(surface, item),
+            FieldItem::Glyphs(run) => draw_glyph_run(surface, &run.as_ref(), fonts.get(&run.font)?),
+        }
     }
-    draw(&mut inner);
-    inner.finish();
-    builder.finish()
+    Ok(())
 }

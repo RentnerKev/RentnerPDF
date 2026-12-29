@@ -47,13 +47,18 @@ export interface PdfInvoiceFile {
     readonly xml: Blob
 }
 
-/** Values keyed by fully qualified AcroForm name. Buttons use their PDF export value, or an empty string when off. */
+/**
+ * Values keyed by fully qualified AcroForm name. Buttons use their PDF export
+ * value, or an empty string when off. A list with `multiple` has one value per
+ * line.
+ */
 export type PdfFormValues = Readonly<Record<string, string>>
 
 export interface PdfFormField extends PdfPageBox {
     readonly name: string
     readonly label?: string
     readonly type: 'text' | 'checkbox' | 'radio' | 'select'
+    /** Empty for a `password`, also if the PDF contains one. */
     readonly value: string
     readonly readOnly?: boolean
     readonly required?: boolean
@@ -63,6 +68,8 @@ export interface PdfFormField extends PdfPageBox {
     readonly exportValue?: string
     readonly editable?: boolean
     readonly list?: boolean
+    /** Whether several `options` can be selected. */
+    readonly multiple?: boolean
     readonly noToggleToOff?: boolean
     readonly options?: readonly {
         readonly label: string

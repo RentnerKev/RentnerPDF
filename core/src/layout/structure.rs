@@ -22,6 +22,7 @@ use super::inline::{InlineContent, InlineTagKind};
 use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxNode, BoxTree};
 use crate::display::{ContentKey, Element, ElementKind, FigureBounds, Kid, LinkTarget, Structure};
+use crate::forms::FieldBox;
 use crate::ir::{CellNode, HeaderScope, Node};
 use crate::tagging::{Role, StandardRole, cell_role, node_role};
 
@@ -92,7 +93,7 @@ impl Tagging {
     pub(super) fn into_structure(
         mut self,
         bounds: HashMap<usize, Option<FigureBounds>>,
-        region_links: BTreeMap<ContentKey, Option<String>>,
+        region_kids: BTreeMap<ContentKey, (ElementKind, Option<String>)>,
     ) -> Structure {
         for (index, bounds) in bounds {
             if let ElementKind::Figure(figure) = &mut self.structure.elements[index].kind {
@@ -100,17 +101,17 @@ impl Tagging {
             }
         }
         // Repeated region links use their first painted label, in box order.
-        let mut region_links: Vec<_> = region_links.into_iter().collect();
-        region_links.sort_unstable_by_key(|(key, _)| match *key {
+        let mut region_kids: Vec<_> = region_kids.into_iter().collect();
+        region_kids.sort_unstable_by_key(|(key, _)| match *key {
             ContentKey::Box(index) => (index, None),
             ContentKey::Inline { paragraph, index } => (paragraph, Some(index)),
         });
-        for (key, alt) in region_links {
+        for (key, (kind, alt)) in region_kids {
             self.structure
                 .roots
                 .push(Kid::Element(self.structure.elements.len()));
             self.structure.elements.push(Element {
-                kind: ElementKind::Link,
+                kind,
                 lang: None,
                 alt,
                 kids: vec![Kid::Annotations(key)],
@@ -244,7 +245,7 @@ impl<'t> Builder<'t> {
             (None, BoxKind::Text(_)) => Role::Text,
             (None, BoxKind::Image(_)) => Role::Figure,
             (None, BoxKind::Table(_)) => Role::Table,
-            (None, BoxKind::Container) => Role::Transparent,
+            (None, BoxKind::Container | BoxKind::Field(_)) => Role::Transparent,
         }
     }
 
@@ -294,6 +295,14 @@ impl<'t> Builder<'t> {
             lang: tag.and_then(|tag| tag.lang.as_deref()).or(scope.lang),
             ..scope
         };
+        if let Some(field) = node.field() {
+            // The label says what the content of a button shows.
+            for &child in self.children(id).iter() {
+                self.artifact_subtree(child, out);
+            }
+            out.push(self.form_field(id, field, scope.element_lang()));
+            return;
+        }
         // What is visible in an invisible link does not make it one.
         if let Some(target) = node.link() {
             let alt = link_alt(self.tree, id, target, Some(&self.final_fields));
@@ -365,7 +374,16 @@ impl<'t> Builder<'t> {
             }
             BoxKind::Table(_) => self.transparent(id, scope, out),
             BoxKind::Container => self.container(id, role, alt, scope, out),
+            // An invisible one.
+            BoxKind::Field(_) => {}
         }
+    }
+
+    /// The element of a form field, which holds only its widget.
+    fn form_field(&mut self, id: BoxId, field: &FieldBox, lang: Option<String>) -> Kid {
+        let label = field.field.label().to_owned();
+        let widgets = vec![Kid::Annotations(key(id))];
+        self.element(ElementKind::Form, lang, Some(label), widgets)
     }
 
     /// The children of `id` as content of the enclosing element.
@@ -649,6 +667,9 @@ impl<'t> Builder<'t> {
             }
             if let Some(flag) = self.artifact.get_mut(current.index()) {
                 *flag = true;
+            }
+            if let Some(field) = node.field() {
+                out.push(self.form_field(current, field, None));
             }
             if let Some(target) = node.link() {
                 let alt = link_alt(self.tree, current, target, Some(&self.final_fields));

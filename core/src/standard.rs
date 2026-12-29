@@ -48,14 +48,14 @@ use crate::ir::{Attachment, Document, Relationship, Standard};
 /// [`ErrorCode::StandardViolation`] for content the standard forbids.
 pub(crate) fn validate(document: &Document) -> Result<(), Error> {
     if let Some(standard) = document.standards.first()
-        && !document.form_fields.is_empty()
+        && let Some(path) = crate::forms::first_field(document)
     {
         return Err(violation(
             format!(
                 "interactive form fields are not supported with {}",
                 standard.as_str()
             ),
-            "formFields[0]",
+            path,
         ));
     }
     let mut pdfa: Option<Standard> = None;

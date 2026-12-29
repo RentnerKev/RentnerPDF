@@ -90,6 +90,36 @@ pub(in crate::viewer) struct Request {
     pub(super) size: f32,
     pub(super) line_height: f32,
     pub(super) multiline: bool,
+    pub(super) align: Align,
+}
+
+/// Where the lines of a field are, the `Q` of its dictionary.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Align {
+    /// On the left, or on the right for text from right to left.
+    #[default]
+    Start,
+    Center,
+    Right,
+}
+
+impl Align {
+    pub(super) fn new(quadding: u32) -> Self {
+        match quadding {
+            1 => Self::Center,
+            2 => Self::Right,
+            _ => Self::Start,
+        }
+    }
+
+    /// The part of the free space that comes before a line.
+    pub(super) fn before(self) -> f64 {
+        match self {
+            Self::Start => 0.0,
+            Self::Center => 0.5,
+            Self::Right => 1.0,
+        }
+    }
 }
 
 /// A line with its logical text.
@@ -150,7 +180,8 @@ impl Writer {
         }
     }
 
-    /// Writes the lines from `x` and the first `baseline` down.
+    /// Writes the lines from `x` and the first `baseline` down, in the
+    /// current color.
     pub(super) fn write(
         &mut self,
         content: &mut String,
@@ -168,7 +199,7 @@ impl Writer {
             // Several glyphs can stand for one character and the other way
             // round, so the text goes with them.
             write_actual_text(content, &line.text);
-            content.push_str("0 g BT\n");
+            content.push_str("BT\n");
             for run in &line.runs {
                 let font = self.embedded(&run.face, update)?;
                 let resource = Resource::Composite(font.reference);

@@ -163,8 +163,8 @@ export function usePageElements(
             elements,
             labels,
             active,
-            checkboxes:
-                page?.fields.filter(({ type }) => type === 'checkbox') ?? [],
+            // Checkboxes and radio buttons; the page has the text of the others.
+            choices: page?.fields.filter(({ type }) => type !== 'text') ?? [],
         },
         handler: {
             handleKey,

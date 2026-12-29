@@ -178,3 +178,290 @@ fn no_fields_preserves_bytes_and_explicitly_untagged_fields_have_no_struct_paren
     input.as_object_mut().unwrap().remove("formFields");
     assert_eq!(empty, engine.render(input.to_string().as_str()).unwrap());
 }
+
+/// A page with fields in the layout.
+fn layout(fields: &[Value]) -> Value {
+    let children: Vec<_> = fields
+        .iter()
+        .map(|field| json!({"t":"view","field":field}))
+        .collect();
+    json!({
+        "v":1,"meta":{"title":"Form","lang":"en"},
+        "pages":[{"size":{"width":300,"height":400},"children":children}]
+    })
+}
+
+fn render(input: &Value) -> Pdf {
+    let bytes = common::engine().render(input.to_string().as_str()).unwrap();
+    Pdf::new(bytes).unwrap()
+}
+
+/// The fields of the form by their names.
+fn with_fields<T>(pdf: &Pdf, read: impl Fn(&str, &Dict<'_>) -> T) -> Vec<T> {
+    let root = pdf.xref().get::<Dict>(pdf.xref().root_id()).unwrap();
+    dictionaries(&dict(&root, b"AcroForm"), b"Fields")
+        .iter()
+        .map(|field| read(&String::from_utf8(string(field, b"T")).unwrap(), field))
+        .collect()
+}
+
+const REQUIRED: i32 = 1 << 1;
+const READ_ONLY: i32 = 1;
+const NO_TOGGLE_TO_OFF: i32 = 1 << 14;
+const RADIO: i32 = 1 << 15;
+const PUSH_BUTTON: i32 = 1 << 16;
+const COMBO: i32 = 1 << 17;
+const EDIT: i32 = 1 << 18;
+const MULTI_SELECT: i32 = 1 << 21;
+
+#[test]
+fn every_kind_has_its_type_flags_and_value() {
+    let options = json!([{"value":"DE","label":"Germany"},"Austria"]);
+    let pdf = render(&layout(&[
+        json!({"type":"text","name":"text","label":"Text","value":"Ada","required":true,"maxLength":9}),
+        json!({"type":"text","name":"secret","label":"Secret","password":true,"readOnly":true}),
+        json!({"type":"radio","name":"pay","label":"Invoice","value":"invoice"}),
+        json!({"type":"radio","name":"pay","label":"Debit","value":"debit","checked":true}),
+        json!({"type":"select","name":"country","label":"Country","options":options,"value":"DE"}),
+        json!({"type":"select","name":"free","label":"Free","options":options,"value":"France","editable":true}),
+        json!({"type":"list","name":"list","label":"List","options":options,"values":["DE","Austria"],"multiple":true}),
+        json!({"type":"button","name":"reset","label":"Reset","action":"reset"}),
+    ]));
+    let found = with_fields(&pdf, |name, field| {
+        let kind = field.get::<Name>(b"FT").unwrap().as_str().to_owned();
+        let flags = field.get::<i32>(b"Ff").unwrap_or(0);
+        let kids = dictionaries(field, b"Kids").len();
+        (name.to_owned(), kind, flags, kids)
+    });
+    let expected = [
+        ("text", "Tx", REQUIRED, 1),
+        ("secret", "Tx", READ_ONLY | 1 << 13, 1),
+        ("pay", "Btn", RADIO | NO_TOGGLE_TO_OFF, 2),
+        ("country", "Ch", COMBO, 1),
+        ("free", "Ch", COMBO | EDIT, 1),
+        ("list", "Ch", MULTI_SELECT, 1),
+        ("reset", "Btn", PUSH_BUTTON, 1),
+    ]
+    .map(|(name, kind, flags, kids)| (name.to_owned(), kind.to_owned(), flags, kids));
+    assert_eq!(found, expected);
+
+    with_fields(&pdf, |name_of_field, field| match name_of_field {
+        "text" => assert_eq!(field.get::<i32>(b"MaxLen"), Some(9)),
+        "pay" => {
+            assert_eq!(name(field, b"V"), "debit");
+            let states: Vec<_> = dictionaries(field, b"Kids")
+                .iter()
+                .map(|widget| name(widget, b"AS"))
+                .collect();
+            assert_eq!(states, ["Off", "debit"]);
+        }
+        "country" => {
+            assert_eq!(string(field, b"V"), b"DE");
+            let options = field.get::<Array>(b"Opt").unwrap();
+            let first = options.iter::<Array>().next().unwrap();
+            let pair: Vec<_> = first
+                .iter::<PdfString>()
+                .map(|text| text.as_bytes().to_vec())
+                .collect();
+            assert_eq!(pair, [b"DE".to_vec(), b"Germany".to_vec()]);
+        }
+        "free" => assert_eq!(string(field, b"V"), b"France"),
+        "list" => {
+            let selected: Vec<_> = field
+                .get::<Array>(b"V")
+                .unwrap()
+                .iter::<PdfString>()
+                .map(|text| text.as_bytes().to_vec())
+                .collect();
+            assert_eq!(selected, [b"DE".to_vec(), b"Austria".to_vec()]);
+        }
+        _ => {}
+    });
+}
+
+#[test]
+fn buttons_reset_the_form_or_send_its_values() {
+    let pdf = render(&layout(&[
+        json!({"type":"button","name":"reset","label":"Reset","action":"reset"}),
+        json!({"type":"button","name":"send","label":"Send","action":"submit","url":"https://example.com/form"}),
+    ]));
+    let page = pdf.page(0).expect("a page");
+    let actions: Vec<_> = dictionaries(page.raw(), b"Annots")
+        .iter()
+        .map(|widget| {
+            let action = dict(widget, b"A");
+            let url = action
+                .get::<Dict>(b"F")
+                .map(|file| String::from_utf8(string(&file, b"F")).unwrap());
+            (name(&action, b"S"), url, action.get::<i32>(b"Flags"))
+        })
+        .collect();
+    assert_eq!(
+        actions,
+        [
+            ("ResetForm".to_owned(), None, None),
+            (
+                "SubmitForm".to_owned(),
+                Some("https://example.com/form".to_owned()),
+                // The values as an HTML form sends them.
+                Some(4)
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_field_without_room_for_its_padding_can_be_used() {
+    let field = json!({"type":"text","name":"small","label":"Small"});
+    let mut input = layout(&[]);
+    input["pages"][0]["children"] = json!([{"t":"view","field":field,"className":"h-1 w-8"}]);
+    let pdf = render(&input);
+    let page = pdf.page(0).expect("a page");
+    let rect: Vec<_> = dictionaries(page.raw(), b"Annots")[0]
+        .get::<Array>(b"Rect")
+        .unwrap()
+        .iter::<f32>()
+        .collect();
+    assert_eq!(rect, [0.75, 393.25, 23.25, 399.25]);
+}
+
+#[test]
+fn a_field_in_a_header_is_one_field_with_a_widget_on_every_page() {
+    let mut input = layout(&[]);
+    input["pages"][0]["children"] = json!([
+        {"t":"view","className":"h-10 break-after-page"},
+        {"t":"view","className":"h-10"}
+    ]);
+    input["pages"][0]["header"] = json!({
+        "t":"view","field":{"type":"text","name":"reference","label":"Reference","value":"42"}
+    });
+    let pdf = render(&input);
+    assert_eq!(pdf.page_count(), 2);
+    let kids = with_fields(&pdf, |name, field| {
+        (name.to_owned(), dictionaries(field, b"Kids").len())
+    });
+    assert_eq!(kids, [("reference".to_owned(), 2)]);
+}
+
+#[test]
+fn placed_fields_follow_those_of_the_layout_on_their_page() {
+    let mut input = layout(&[json!({"type":"checkbox","name":"inside","label":"Inside"})]);
+    let rect = json!({"x":10,"y":12,"width":80,"height":18});
+    input["formFields"] =
+        json!([{"type":"text","name":"placed","label":"Placed","page":1,"rect":rect}]);
+    let pdf = render(&input);
+    let names = with_fields(&pdf, |name, _| name.to_owned());
+    assert_eq!(names, ["inside", "placed"]);
+}
+
+#[test]
+fn a_wrong_field_of_the_layout_fails_at_its_property() {
+    let text = json!({"type":"text","name":"a","label":"A"});
+    let choice = |value: &str, checked: bool| json!({"type":"radio","name":"r","label":"R","value":value,"checked":checked});
+    let cases = [
+        (vec![text.clone(), text.clone()], 1, "name"),
+        (vec![choice("x", false), choice("x", false)], 1, "value"),
+        (vec![choice("x", true), choice("y", true)], 1, "checked"),
+        (vec![choice("Off", false)], 0, "value"),
+        (
+            vec![
+                json!({"type":"radio","name":"a","label":"R","value":"x"}),
+                text,
+            ],
+            1,
+            "name",
+        ),
+        (
+            vec![json!({"type":"select","name":"s","label":"S","options":[]})],
+            0,
+            "options",
+        ),
+        (
+            vec![json!({"type":"select","name":"s","label":"S","options":["1"],"value":"2"})],
+            0,
+            "value",
+        ),
+        (
+            vec![
+                json!({"type":"list","name":"s","label":"S","options":["1","2"],"values":["1","2"]}),
+            ],
+            0,
+            "values",
+        ),
+        (
+            vec![json!({"type":"text","name":"s","label":"S","password":true,"multiline":true})],
+            0,
+            "multiline",
+        ),
+        (
+            vec![json!({"type":"text","name":"s","label":"S","value":"long","maxLength":3})],
+            0,
+            "value",
+        ),
+        (
+            vec![
+                json!({"type":"button","name":"b","label":"B","action":"submit","url":"javascript:alert(1)"}),
+            ],
+            0,
+            "url",
+        ),
+        (
+            vec![
+                json!({"type":"button","name":"b","label":"B","action":"reset","url":"https://example.com"}),
+            ],
+            0,
+            "url",
+        ),
+    ];
+    for (fields, index, property) in cases {
+        let error = common::engine()
+            .render(layout(&fields).to_string().as_str())
+            .unwrap_err();
+        common::assert_error(
+            &error,
+            ErrorCode::InvalidDocument,
+            &format!("pages[0].children[{index}].field.{property}"),
+        );
+    }
+}
+
+#[test]
+fn a_button_contains_neither_links_nor_fields() {
+    let button = json!({"type":"button","name":"b","label":"B","action":"reset"});
+    for (child, property) in [
+        (json!({"t":"view","href":"https://example.com"}), "href"),
+        (
+            json!({"t":"view","field":{"type":"checkbox","name":"c","label":"C"}}),
+            "field",
+        ),
+    ] {
+        let mut input = layout(&[]);
+        input["pages"][0]["children"] = json!([
+            {"t":"view","field":button,"children":[{"t":"view","children":[child]}]}
+        ]);
+        let error = common::engine()
+            .render(input.to_string().as_str())
+            .unwrap_err();
+        common::assert_error(
+            &error,
+            ErrorCode::InvalidDocument,
+            &format!("pages[0].children[0].children[0].children[0].{property}"),
+        );
+    }
+}
+
+#[test]
+fn standards_refuse_the_fields_of_the_layout() {
+    for standard in ["pdf-a-2b", "pdf-ua-1"] {
+        let mut input = layout(&[json!({"type":"checkbox","name":"c","label":"C"})]);
+        input["standards"] = json!([standard]);
+        let error = common::engine()
+            .render(input.to_string().as_str())
+            .unwrap_err();
+        common::assert_error(
+            &error,
+            ErrorCode::StandardViolation,
+            "pages[0].children[0].field",
+        );
+    }
+}

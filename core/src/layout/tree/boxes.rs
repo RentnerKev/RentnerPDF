@@ -5,11 +5,12 @@ use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use super::node::{BoxChildren, BoxExtras, BoxId, BoxKind, BoxNode, Breaks};
+use super::node::{BoxChildren, BoxExtras, BoxId, BoxKind, BoxNode, Breaks, FieldLeaf};
 use super::sharing::ShapeReuse;
 use super::{Builder, InlineParent, PendingPath, PendingText, PreparedBox, PreparedKey, StyleKey};
 use crate::error::{Error, ErrorCode};
-use crate::ir::{MarkerSet, Node, TextContent};
+use crate::forms::FieldBox;
+use crate::ir::{Field, MarkerSet, Node, TextContent};
 use crate::layout::box_style::{BoxStyle, Display, NodeRole, StyleInput, convert};
 use crate::layout::fields::{FieldText, ResolvedText, Segment};
 use crate::layout::flow::Flow;
@@ -20,9 +21,10 @@ use crate::layout::paint_style::{Decoration, fill};
 use crate::layout::structure::BoxTag;
 use crate::navigation;
 use crate::style::{
-    ColumnRole, ComputedId, Gradient, LengthOrAuto, NodeStyle, ObjectFit, ObjectPosition, Position,
-    Rgba,
+    ColumnRole, ComputedId, Direction, Gradient, LengthOrAuto, NodeStyle, ObjectFit,
+    ObjectPosition, Position, Rgba,
 };
+use crate::text::{ParagraphStyle, TextDirection};
 
 impl Builder<'_> {
     pub(super) fn children<'s>(
@@ -41,15 +43,20 @@ impl Builder<'_> {
             })?;
             let id = match child {
                 Node::View(view) => {
-                    let id = self.push(
-                        style,
-                        NodeRole::Container,
-                        Some(parent),
-                        index,
-                        BoxKind::Container,
-                    )?;
-                    self.markers(id, &view.markers, None);
                     let lang = view.lang.as_deref().or(lang);
+                    let (kind, field) = match view.field.as_deref() {
+                        Some(field) => {
+                            let (kind, field) = self.form_field(field, style, lang)?;
+                            (kind, Some(field))
+                        }
+                        None => (BoxKind::Container, None),
+                    };
+                    let role = NodeRole::Container;
+                    let id = self.push(style, role, Some(parent), index, kind)?;
+                    if field.is_some() {
+                        self.tree.node_mut(id).extras_mut().field = field;
+                    }
+                    self.markers(id, &view.markers, None);
                     self.children(id, &view.children, styles, lang)?;
                     id
                 }
@@ -219,6 +226,68 @@ impl Builder<'_> {
         }
         parent_node.children = ids.into_iter().map(|(id, _)| id).collect();
         Ok(())
+    }
+
+    /// The box of a form field: with its children for a button, otherwise as
+    /// large as the lines of text that the field shows.
+    fn form_field(
+        &mut self,
+        field: &Field,
+        style: &NodeStyle,
+        lang: Option<&str>,
+    ) -> Result<(BoxKind, Arc<FieldBox>), Error> {
+        let text = style
+            .text
+            .ok_or_else(|| Error::new(ErrorCode::Internal, "form field without text style"))?;
+        let paragraph = self.prepared_paragraph(text, lang);
+        let shown = &paragraph.style;
+        let size = shown.font_size;
+        let line_height = shown.line_height.resolve(size);
+        let rows = match field {
+            Field::Button(_) => None,
+            Field::Checkbox(_) | Field::Radio(_) => Some(0),
+            Field::Text(text) if text.multiline => Some(text.rows.unwrap_or(3)),
+            Field::Text(_) | Field::Select(_) => Some(1),
+            Field::List(list) => {
+                let options = u32::try_from(list.options.len()).unwrap_or(u32::MAX);
+                Some(list.rows.unwrap_or(options.min(4)))
+            }
+        };
+        let kind = match rows {
+            None => BoxKind::Container,
+            // Its style has the size.
+            Some(0) => BoxKind::Field(FieldLeaf {
+                min_width: 0.0,
+                width: 0.0,
+                height: 0.0,
+                baseline: None,
+            }),
+            Some(rows) => {
+                let face = paragraph
+                    .chain
+                    .primary()
+                    .and_then(|primary| self.fonts.face(primary.id));
+                let (ascent, descent) = face.map_or((0.8, 0.2), |face| (face.ascent, face.descent));
+                BoxKind::Field(FieldLeaf {
+                    min_width: size * 4.0,
+                    width: size * 12.0,
+                    height: line_height * rows as f32,
+                    baseline: Some((line_height + (ascent - descent) * size) / 2.0),
+                })
+            }
+        };
+        let field = Arc::new(FieldBox {
+            field: field.clone(),
+            text: ParagraphStyle {
+                direction: match style.direction {
+                    Direction::Ltr => TextDirection::Ltr,
+                    Direction::Rtl => TextDirection::Rtl,
+                },
+                ..shown.clone()
+            },
+            fill: fill(self.pools.color(style.color)),
+        });
+        Ok((kind, field))
     }
 
     /// The boxes of text node `index` of `parent`, whose lines flow in

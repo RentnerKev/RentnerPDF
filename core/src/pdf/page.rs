@@ -124,9 +124,9 @@ impl<'a> Page<'a> {
     /// Adds the widget annotation of a form field, which connects the two, and returns its
     /// identifier for the tag tree. Push the field to the
     /// [`FieldTree`](crate::pdf::form::FieldTree) as well.
-    pub fn add_widget_annotation<T>(
+    pub fn add_widget_annotation(
         &mut self,
-        field: &mut FormField<T>,
+        field: &mut FormField,
         mut annotation: Annotation,
     ) -> Identifier {
         let parent = match field.identifier {

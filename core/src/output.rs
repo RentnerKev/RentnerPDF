@@ -26,10 +26,7 @@ mod vector;
 #[cfg(any(feature = "viewer", feature = "live-preview"))]
 pub(crate) use vector::build as vector_path;
 #[cfg(feature = "live-preview")]
-pub(crate) use {
-    forms::{placements as field_placements, text_size as field_text_size},
-    svg_glyph::SvgGlyphs,
-};
+pub(crate) use {forms::placements as field_placements, svg_glyph::SvgGlyphs};
 
 use std::collections::HashMap;
 use std::num::{NonZeroU32, NonZeroU64};
@@ -57,6 +54,7 @@ use crate::display::{
     LinkArea, LinkTarget, OutlineEntry, PageLabel, PdfPageItem, Position, StrokedPath,
 };
 use crate::error::{Error, ErrorCode};
+use crate::forms::Placed;
 use crate::ir::{Attachment, Document, FacturX, FormField, Meta, PageNumberFormat, Standard};
 use crate::layout::Prepared;
 use crate::parallel::Parallel;
@@ -150,7 +148,7 @@ pub(crate) fn write(
             return Err(error);
         }
     };
-    let mut field_tree = crate::pdf::form::FieldTree::new();
+    let mut form = forms::Fields::default();
     let mut form_tags = Vec::new();
     let mut form_typesetter = None;
     let svg_glyphs = svg_glyph::Scope::new(fonts, assets, limits, cancel);
@@ -365,11 +363,17 @@ pub(crate) fn write(
             surface.pop();
         }
         let mut widgets = Vec::new();
-        while let Some((_, field)) = fields.next_if(|(index, _)| *index == page_index) {
+        let placed = std::iter::from_fn(|| fields.next_if(|(index, _)| *index == page_index));
+        let placed = placed.map(|(_, field)| Placed::framed(field));
+        for field in page.fields.iter().map(Placed::styled).chain(placed) {
             cancel.check()?;
             let typesetter = form_typesetter.get_or_insert_with(|| Typesetter::new(text));
-            let widget = forms::widget(field, &mut surface, typesetter, &mut pdf_fonts)?;
-            widgets.push((widget, field.placement().1));
+            widgets.push(forms::widget(
+                &field,
+                &mut surface,
+                typesetter,
+                &mut pdf_fonts,
+            )?);
         }
         surface.finish();
         for link in &page.links {
@@ -382,10 +386,13 @@ pub(crate) fn write(
                 }
             }
         }
-        for (widget, label) in widgets {
-            let id = widget.attach(&mut pdf_page, &mut field_tree);
-            if tagged {
-                form_tags.push((id, label));
+        for widget in widgets {
+            let (key, label) = (widget.key, widget.label().to_owned());
+            let id = form.attach(&mut pdf_page, widget);
+            match key {
+                _ if !tagged => {}
+                Some(key) => leaves.annotation(key, id),
+                None => form_tags.push((id, label)),
             }
         }
         pdf_page.finish();
@@ -420,14 +427,14 @@ pub(crate) fn write(
         let mut tree = tags::tag_tree(structure, leaves, source.meta.lang.as_deref());
         for (id, label) in form_tags {
             tree.push(crate::pdf::tagging::TagGroup::with_children(
-                crate::pdf::tagging::Tag::Form.with_alt_text(Some(label.to_owned())),
+                crate::pdf::tagging::Tag::Form.with_alt_text(Some(label)),
                 vec![crate::pdf::tagging::Node::Leaf(id)],
             ));
         }
         document.set_tag_tree(tree);
     }
-    if !source.form_fields.is_empty() {
-        document.set_field_tree(field_tree);
+    if let Some(fields) = form.into_tree() {
+        document.set_field_tree(fields);
     }
     progress.finishing(page_count);
     // Never `finish_relaxed`: it writes the PDF without the conformance

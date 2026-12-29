@@ -1,30 +1,85 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use crate::pdf::syntax::object::{Array, Dict};
+use crate::pdf::syntax::object::{Array, Dict, Object};
 use crate::viewer::UPPER_HEX;
 
 use super::fonts::{Fonts, Glyph, Resource};
-use super::shaped::{Need, Request};
+use super::shaped::{Align, Need, Request};
 use super::{Error, FieldType, Update, Widget};
 
 /// A hard cap for rows of zero-width characters.
 const MAX_ROW_CHARACTERS: usize = 512;
 
+/// The text of a field as its default appearance describes it.
+#[derive(Clone, Copy, Default)]
+pub(super) struct TextStyle {
+    /// `None` if the text takes the size that fits.
+    size: Option<f64>,
+    color: Option<Color>,
+    align: Align,
+}
+
+impl TextStyle {
+    /// Reads the operators `Tf`, `g`, `rg` and `k` of the `DA` string. The
+    /// font stays out: it is often not in the file.
+    pub(super) fn new(appearance: Option<Object>, quadding: Option<Object>) -> Self {
+        let mut style = Self {
+            align: match quadding {
+                Some(Object::Number(value)) => Align::new(value as u32),
+                _ => Align::Start,
+            },
+            ..Self::default()
+        };
+        let Some(Object::String(operators)) = appearance else {
+            return style;
+        };
+        let mut numbers = Vec::new();
+        // A name such as `/Helv` can follow an operator without a space.
+        for token in operators.split(|byte| byte.is_ascii_whitespace() || *byte == b'/') {
+            let token = std::str::from_utf8(token).unwrap_or_default();
+            if token.is_empty() {
+                continue;
+            }
+            if let Ok(number) = token.parse::<f64>() {
+                numbers.push(if number.is_finite() { number } else { 0.0 });
+                continue;
+            }
+            let channel = |index: usize| -> f64 { numbers[index].clamp(0.0, 1.0) };
+            match (token, numbers.len()) {
+                ("Tf", 1) => style.size = Some(numbers[0]).filter(|size| *size > 0.0),
+                ("g", 1) => style.color = Some(Color::Gray(channel(0))),
+                ("rg", 3) => style.color = Some(Color::Rgb([0, 1, 2].map(channel))),
+                ("k", 4) => style.color = Some(Color::Cmyk([0, 1, 2, 3].map(channel))),
+                _ => {}
+            }
+            numbers.clear();
+        }
+        style
+    }
+}
+
+/// The appearance of `value`; for a choice field, `choices` are the selected
+/// options in their order.
 pub(super) fn text(
     widget: &Widget,
     value: &str,
-    choice: Option<usize>,
+    choices: &[usize],
     fonts: &mut Fonts<'_>,
     update: &mut Update,
 ) -> Result<Vec<u8>, Error> {
     let style = Style::new(widget);
     let mut content = style.background();
     let mut resources = BTreeSet::new();
-    let size = (style.height * 0.63).clamp(1.0, 12.0);
+    let fitting = (style.height * 0.63).clamp(1.0, 12.0);
+    let size = widget
+        .text
+        .size
+        .map_or(fitting, |size| size.clamp(1.0, 1000.0));
     let baseline = ((style.height - size) / 2.0 + size * 0.23).max(0.0);
     content.push_str("/Tx BMC\n");
     let mut draw_text = |content: &mut String, value: &str, baseline, multiline| {
+        write_color(content, widget.text.color.unwrap_or(Color::Gray(0.0)), true);
         write_text(
             content,
             value,
@@ -40,7 +95,9 @@ pub(super) fn text(
         let rows = ((style.height - 2.0 * style.inset) / line_height)
             .floor()
             .clamp(1.0, 50.0) as usize;
-        let start = choice.map_or(0, |selected| selected.saturating_sub(rows - 1));
+        let start = choices
+            .first()
+            .map_or(0, |selected| selected.saturating_sub(rows - 1));
         for (row, option) in widget
             .region
             .options
@@ -50,7 +107,7 @@ pub(super) fn text(
             .take(rows)
         {
             let baseline = style.height - style.inset - size - (row - start) as f64 * line_height;
-            if Some(row) == choice {
+            if choices.contains(&row) {
                 let _ = writeln!(
                     content,
                     "0.78 0.87 1 rg {:.4} {:.4} {:.4} {:.4} re f",
@@ -66,13 +123,15 @@ pub(super) fn text(
         let first = style.height - style.inset - size;
         draw_text(&mut content, value, first, true)?;
     } else {
-        let display = match choice {
-            Some(index) => widget
-                .region
-                .options
-                .get(index)
-                .map_or(value, |option| option.label.as_str()),
-            None => value,
+        let choice = choices
+            .first()
+            .and_then(|&index| widget.region.options.get(index));
+        let mask;
+        let display = if widget.region.password {
+            mask = "\u{2022}".repeat(value.chars().take(MAX_ROW_CHARACTERS).count());
+            &mask
+        } else {
+            choice.map_or(value, |option| &option.label)
         };
         draw_text(&mut content, display, baseline, false)?;
     }
@@ -178,14 +237,18 @@ struct Style {
     height: f64,
     rotation: i32,
     inset: f64,
-    background: Color,
-    border: Color,
+    background: Option<Color>,
+    border: Option<Color>,
     border_width: f64,
+    align: Align,
 }
 
 impl Style {
     fn new(widget: &Widget) -> Self {
-        let properties = widget.annotation.get::<Dict>(b"MK").unwrap_or_default();
+        let characteristics = widget.annotation.get::<Dict>(b"MK");
+        // Without this dictionary, a field gets colors that show where it is.
+        let is_unknown = characteristics.is_none();
+        let properties = characteristics.unwrap_or_default();
         let rotation = properties.get::<i32>(b"R").unwrap_or(0).rem_euclid(360);
         let (width, height) = if matches!(rotation, 90 | 270) {
             (widget.height, widget.width)
@@ -199,7 +262,8 @@ impl Style {
             .filter(|value| value.is_finite())
             .unwrap_or(0.6)
             .clamp(0.0, width.min(height) * 0.25);
-        let color = |key: &[u8], default: Color| -> Color {
+        let color = |key: &[u8], default: Color| -> Option<Color> {
+            let default = is_unknown.then_some(default);
             let Some(array) = properties.get::<Array>(key) else {
                 return default;
             };
@@ -213,9 +277,9 @@ impl Style {
                 len += 1;
             }
             match len {
-                1 => Color::Gray(vals[0]),
-                3 => Color::Rgb([vals[0], vals[1], vals[2]]),
-                4 => Color::Cmyk([vals[0], vals[1], vals[2], vals[3]]),
+                1 => Some(Color::Gray(vals[0])),
+                3 => Some(Color::Rgb([vals[0], vals[1], vals[2]])),
+                4 => Some(Color::Cmyk([vals[0], vals[1], vals[2], vals[3]])),
                 _ => default,
             }
         };
@@ -227,6 +291,7 @@ impl Style {
             background: color(b"BG", Color::Gray(1.0)),
             border: color(b"BC", Color::Gray(0.35)),
             border_width,
+            align: widget.text.align,
         }
     }
 
@@ -246,10 +311,12 @@ impl Style {
             }
             _ => {}
         }
-        write_color(&mut content, self.background, true);
-        let _ = writeln!(content, "0 0 {w:.4} {h:.4} re f");
-        if self.border_width > 0.0 {
-            write_color(&mut content, self.border, false);
+        if let Some(background) = self.background {
+            write_color(&mut content, background, true);
+            let _ = writeln!(content, "0 0 {w:.4} {h:.4} re f");
+        }
+        if let Some(border) = self.border.filter(|_| self.border_width > 0.0) {
+            write_color(&mut content, border, false);
             let inset = self.border_width * 0.5;
             let _ = writeln!(
                 content,
@@ -312,6 +379,7 @@ fn write_text(
         line_height,
         rows,
         multiline,
+        align: style.align,
     };
     let is_missing = |result: &Result<(), Error>| matches!(result, Err(Error::MissingFormGlyph));
     let start = content.len();
@@ -338,6 +406,7 @@ fn write_text(
         size: size as f32,
         line_height: line_height as f32,
         multiline,
+        align: style.align,
     };
     let origin = (place.x, baseline);
     let result = fonts.write_shaped(content, &request, origin, rows, update, resources);
@@ -360,6 +429,7 @@ struct Placement {
     line_height: f64,
     rows: usize,
     multiline: bool,
+    align: Align,
 }
 
 /// Writes one glyph per character.
@@ -374,6 +444,7 @@ fn write_characters(
         line_height,
         rows,
         multiline,
+        align,
     }: Placement,
     fonts: &mut Fonts<'_>,
     update: &mut Update,
@@ -383,6 +454,7 @@ fn write_characters(
         .chars()
         .take(rows * MAX_ROW_CHARACTERS)
         .all(|character| win_ansi(character).is_some());
+    let start = |used: f64| x + (width - used).max(0.0) * align.before();
     let mut line = Vec::new();
     let mut used = 0.0;
     let mut row = 0;
@@ -409,7 +481,7 @@ fn write_characters(
             || (multiline && !line.is_empty() && used + advance > width)
         {
             let y = baseline - row as f64 * line_height;
-            write_line(content, &line, x, y, size, resources);
+            write_line(content, &line, start(used), y, size, resources);
             line.clear();
             row += 1;
             if row == rows {
@@ -424,7 +496,7 @@ fn write_characters(
     }
     if !line.is_empty() {
         let y = baseline - row as f64 * line_height;
-        write_line(content, &line, x, y, size, resources);
+        write_line(content, &line, start(used), y, size, resources);
     }
     Ok(())
 }
@@ -437,7 +509,7 @@ fn write_line(
     size: f64,
     resources: &mut BTreeSet<Resource>,
 ) {
-    let _ = writeln!(content, "0 g BT {x:.4} {y:.4} Td");
+    let _ = writeln!(content, "BT {x:.4} {y:.4} Td");
     let mut current = None;
     let mut open = false;
     for glyph in line {

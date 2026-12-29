@@ -25,6 +25,12 @@ interface ComponentProps {
     Image: Props.ImageProps
     Svg: Props.SvgProps
     QrCode: Props.QrCodeProps
+    TextField: Props.TextFieldProps
+    CheckboxField: Props.CheckboxFieldProps
+    RadioField: Props.RadioFieldProps
+    SelectField: Props.SelectFieldProps
+    ListField: Props.ListFieldProps
+    ButtonField: Props.ButtonFieldProps<unknown>
     Link: Props.LinkProps<ReactNode>
     Anchor: Props.AnchorProps
     PageBreak: Props.PageBreakProps
@@ -68,6 +74,12 @@ export const complete: {
     Image: true,
     Svg: true,
     QrCode: true,
+    TextField: true,
+    CheckboxField: true,
+    RadioField: true,
+    SelectField: true,
+    ListField: true,
+    ButtonField: true,
     Link: true,
     Anchor: true,
     PageBreak: true,

@@ -350,6 +350,34 @@ fn form_fields_have_their_appearance_and_values() {
 }
 
 #[test]
+fn fields_of_the_layout_are_drawn_and_only_the_named_kinds_are_listed() {
+    let engine = engine(&[NOTO]);
+    let fields = [
+        r#"{"t":"view","field":{"type":"radio","name":"pay","label":"Invoice","value":"invoice","checked":true}}"#,
+        r#"{"t":"view","field":{"type":"radio","name":"pay","label":"Debit","value":"debit"}}"#,
+        r#"{"t":"view","field":{"type":"text","name":"pin","label":"PIN","value":"1234","password":true}}"#,
+        r#"{"t":"view","field":{"type":"select","name":"country","label":"Country","options":[{"value":"DE","label":"Germany"}],"value":"DE"}}"#,
+        r#"{"t":"view","className":"p-0","field":{"type":"button","name":"reset","label":"Reset","action":"reset"},"children":[{"t":"text","text":"Clear"}]}"#,
+    ];
+    let json = document(&[&fields.join(",")]);
+    let page = &list(&engine, &json, &PreviewRequest::default()).pages[0];
+    let content = page.content.as_ref().expect("content");
+    assert_eq!(
+        content.fields,
+        [
+            ("pay".to_owned(), "1".to_owned()),
+            ("pay".to_owned(), "0".to_owned())
+        ]
+    );
+    let text = page.text();
+    assert!(
+        text.contains("Clear") && text.contains("••••Germany"),
+        "{text}"
+    );
+    assert!(!text.contains("1234"));
+}
+
+#[test]
 fn color_glyphs_are_shared_graphics_for_every_font_format() {
     let fonts: [(&str, &[u8]); 4] = [
         (

@@ -2,6 +2,13 @@
 
 ## v1.5.0
 
+### Form fields
+
+- Fields to fill in are components now: `<TextField>`, `<CheckboxField>`, `<RadioField>`, `<SelectField>`, `<ListField>` and `<ButtonField>`. They take part in the layout, in grids and tables and over page breaks, and `className` styles their border, background and text. Both JSX paths have them, and `formField()` creates them without JSX. The live preview shows them, and the PDF viewer fills them in ([guide](docs/usage.md#form-fields)). [#568](https://github.com/RentnerKev/RentnerPDF/pull/568)
+- `Document.formFields` also takes choices, lists and buttons, and text fields can have several lines, a maximum length or hide a password. Existing documents look the same. [#568](https://github.com/RentnerKev/RentnerPDF/pull/568)
+- The PDF viewer fills in passwords and lists with several values, which it only showed before. A list with several values has one per line in `onFormChange`, and `multiple` in `PdfFormField` marks it. [#568](https://github.com/RentnerKev/RentnerPDF/pull/568)
+- A saved form keeps the size, color and alignment that the PDF sets for the text of a field, and the background of a field that the PDF describes. Before, new text was always black, at the left and at most 12 pt tall. [#568](https://github.com/RentnerKev/RentnerPDF/pull/568)
+
 ### QR codes
 
 - `<QrCode value="https://example.com" alt="Our website" />` draws a link, a contact or any other text as a QR code, on both JSX paths and as `qrCode()`. The package creates the code itself, without a library. It is sharp at every size, takes the text color, and has four levels of error correction ([guide](docs/usage.md#qr-codes)). [#567](https://github.com/RentnerKev/RentnerPDF/pull/567)

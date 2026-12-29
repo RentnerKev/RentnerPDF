@@ -36,6 +36,7 @@ flowchart LR
 | Document authoring    | `web/src/jsx`, `web/src/components`, `web/src/react`    | Turns JSX, functions or React components into the IR or into markup                                      |
 | QR codes              | `web/src/qr`                                            | Encodes a text and writes the code as an SVG with one path                                               |
 | Engine wrapper        | `web/src/engine`                                        | Creates engines, checks options, encodes documents and maps errors                                       |
+| Form fields           | `core/src/forms.rs`, `core/src/output/forms.rs`         | Draws the fields for the PDF and the live preview, and writes them as an interactive form                |
 | Bindings (TypeScript) | `web/src/native`, `web/src/wasm`                        | Load the native addon or the WebAssembly module                                                          |
 | Bindings (Rust)       | `core/src/bindings`                                     | Node-API and WebAssembly interfaces of the engine                                                        |
 | Engine                | `core/src/engine.rs` and the modules below `core/src`   | Validates, styles, lays out and writes documents                                                         |

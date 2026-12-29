@@ -18,7 +18,7 @@ use rentnerpdf::ir::{
     TextTransform, TextWrapStyle, TotalPagesField, VerticalAlign, ViewNode, WhiteSpace, WordBreak,
     XmpProperty, XmpSchema, XmpValue,
 };
-use rentnerpdf::ir::{FormField, FormRect};
+use rentnerpdf::ir::{ButtonAction, Field, FieldOption, FormField, FormRect, LabeledOption};
 use rentnerpdf::typescript::Declaration;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -33,6 +33,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Attachment::declaration()?,
         FormField::declaration()?,
         FormRect::declaration()?,
+        Field::declaration()?,
+        FieldOption::declaration()?,
+        LabeledOption::declaration()?,
+        ButtonAction::declaration()?,
         Relationship::declaration()?,
         FacturX::declaration()?,
         FacturXLevel::declaration()?,

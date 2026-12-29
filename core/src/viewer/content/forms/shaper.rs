@@ -7,12 +7,12 @@ use crate::fonts::webfont::{UnpackError, WebFont};
 use crate::ir::OverflowWrap;
 use crate::limits::Limits;
 use crate::text::{
-    FontOrigin, FontRegistry, LineHeight, ParagraphStyle, RunCache, TextContext, TextWrapMode,
-    Typesetter, WhiteSpaceCollapse,
+    FontOrigin, FontRegistry, LineHeight, ParagraphStyle, RunCache, TextAlign, TextContext,
+    TextWrapMode, Typesetter, WhiteSpaceCollapse,
 };
 
 use super::Error;
-use super::shaped::{Face, FontFiles, Glyph, Line, Request, Run, Shape};
+use super::shaped::{Align, Face, FontFiles, Glyph, Line, Request, Run, Shape};
 
 const FILL: Fill = Fill {
     r: 0.0,
@@ -78,6 +78,11 @@ impl Shape for EngineShaper {
             font_size: request.size,
             line_height: LineHeight::Points(request.line_height),
             max_width: request.width,
+            text_align: match request.align {
+                Align::Start => TextAlign::Start,
+                Align::Center => TextAlign::Center,
+                Align::Right => TextAlign::Right,
+            },
             overflow_wrap: OverflowWrap::Anywhere,
             white_space_collapse: WhiteSpaceCollapse::Preserve,
             text_wrap_mode: if request.multiline {

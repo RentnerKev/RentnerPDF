@@ -6,17 +6,24 @@
 import { createElement, Fragment as ReactFragment, type ReactNode } from 'react'
 import { hostName } from '../../components/host.ts'
 import type { HostName } from '../../components/Types/host.types.ts'
-import {
-    QrCode,
-    type QrCodeProps,
-    TocEntry,
-    type TocEntryProps,
-} from '../../index.ts'
+import * as own from '../../index.ts'
 import { pageVariantNames } from '../../ir/page-variants.ts'
 import { Fragment, isElement } from '../../jsx/element.ts'
 import * as components from '../../react/components.ts'
 
 const reactHosts: Record<HostName, (props: never) => ReactNode> = components
+
+/** The components of the package that are functions in both runtimes. */
+const functions = new Map<unknown, (props: never) => ReactNode>([
+    [own.TocEntry, components.TocEntry],
+    [own.QrCode, components.QrCode],
+    [own.TextField, components.TextField],
+    [own.CheckboxField, components.CheckboxField],
+    [own.RadioField, components.RadioField],
+    [own.SelectField, components.SelectField],
+    [own.ListField, components.ListField],
+    [own.ButtonField, components.ButtonField],
+])
 
 const regionNames = ['header', 'footer'] as const
 
@@ -93,11 +100,12 @@ export function toReact(node: unknown): ReactNode {
     if (node.type === Fragment) {
         return createElement(ReactFragment, null, children)
     }
-    if (node.type === TocEntry) {
-        return createElement(components.TocEntry, node.props as TocEntryProps)
-    }
-    if (node.type === QrCode) {
-        return createElement(components.QrCode, node.props as QrCodeProps)
+    const component = functions.get(node.type)
+    if (component !== undefined) {
+        return createElement(
+            component as (props: object) => ReactNode,
+            'children' in props ? { ...props, children } : props,
+        )
     }
     const name = hostName(node.type)
     if (name !== undefined) {
