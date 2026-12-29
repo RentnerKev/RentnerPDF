@@ -184,6 +184,19 @@ struct Family {
     /// Whether this is only another name for faces of a larger family, such as
     /// `Poppins SemiBold` for one of `Poppins`.
     is_alias: bool,
+    /// Whether no file has this name alone, but only with a weight or width.
+    is_derived: bool,
+}
+
+/// How the name of a family is in the file of a face.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FamilyName {
+    /// The only name.
+    Own,
+    /// With a weight or width, such as `Poppins` in `Poppins SemiBold`.
+    Shared,
+    /// Another name for a face of a family with a shared name.
+    Alias,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -288,17 +301,21 @@ impl FontRegistry {
         let charmap = UnicodeMap::new(pdf_data.clone(), 0).map_err(|_| invalid())?;
         let pdf = crate::pdf::text::Font::new(pdf_data, 0).ok_or_else(invalid)?;
         let face = Face::new(pdf, charmap, &sfnt, Arc::clone(&data), color);
-        self.join_family(&face.info.family, origin, id, false);
         if let Some(own) = &face.own_family {
-            self.join_family(own, origin, id, true);
+            self.join_family(&face.info.family, origin, id, FamilyName::Shared);
+            self.join_family(own, origin, id, FamilyName::Alias);
+        } else {
+            self.join_family(&face.info.family, origin, id, FamilyName::Own);
         }
         Arc::make_mut(&mut self.faces).push(Arc::new(face));
         self.snapshot = None;
         Ok(id)
     }
 
-    fn join_family(&mut self, name: &str, origin: FontOrigin, id: FontId, is_alias: bool) {
+    fn join_family(&mut self, name: &str, origin: FontOrigin, id: FontId, kind: FamilyName) {
         let key = name.to_ascii_lowercase();
+        let is_alias = kind == FamilyName::Alias;
+        let is_derived = kind == FamilyName::Shared;
         let families = Arc::make_mut(&mut self.families);
         match families
             .iter_mut()
@@ -307,12 +324,14 @@ impl FontRegistry {
             Some(family) => {
                 family.faces.push(id);
                 family.is_alias &= is_alias;
+                family.is_derived &= is_derived;
             }
             None => families.push(Family {
                 key,
                 origin,
                 faces: vec![id],
                 is_alias,
+                is_derived,
             }),
         }
     }

@@ -43,9 +43,16 @@ impl FontRegistry {
 
     /// The warning for a family from [`Self::unregistered_family`].
     pub(crate) fn unregistered_warning(&self, family: &str) -> Warning {
+        // Faces with a weight in their name have two families.
         let name = |family: &Family| {
-            let face = self.face(*family.faces.first()?)?;
-            Some(face.info.family())
+            let names = family.faces.iter().filter_map(|&id| {
+                let face = self.face(id)?;
+                [Some(face.info.family()), face.own_family.as_deref()]
+                    .into_iter()
+                    .flatten()
+                    .find(|name| name.eq_ignore_ascii_case(&family.key))
+            });
+            names.into_iter().next()
         };
         let mut registered = String::new();
         for family in self.visible_families() {
@@ -76,8 +83,8 @@ impl FontRegistry {
     /// The weights of a family in ascending order: `400, 700`, and `300–800`
     /// for a variable font.
     fn weights(&self, family: &Family) -> String {
-        let mut weights: Vec<(u16, u16)> = family
-            .faces
+        let mut weights: Vec<(u16, u16)> = self
+            .family_faces(family)
             .iter()
             .filter_map(|&id| {
                 let (min, max) = self.face(id)?.capabilities.weight;

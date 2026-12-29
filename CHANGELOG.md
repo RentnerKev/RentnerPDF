@@ -5,7 +5,8 @@
 ### Fonts
 
 - `font-['Poppins'] font-semibold` finds the file with that weight, also if the web font names it `Poppins SemiBold` and does not say that the weights belong together. The same goes for italics and widths. Names such as `font-['Poppins_SemiBold']` keep working ([guide](docs/usage.md#fonts-and-fallback)). [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
-- If the first registered font is such a file, text without a family now uses all registered weights of its family. Before, it used that one file for every weight. [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
+- If the first registered font is such a file, text without a family now uses all registered weights of its family. Before, it used that one file for every weight. A first font with another width, such as `Example Condensed`, is still used on its own. [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
+- A file such as `Noto Sans SemiBold` adds its weight to the bundled Noto Sans. A file that is just called `Noto Sans` still replaces it. [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
 - `font-thin` and `font-extralight` tell files apart that both state a weight of 250, as many Google Fonts do. [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
 - The `UNREGISTERED_FONT` warning lists the weights of the registered families. [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
 

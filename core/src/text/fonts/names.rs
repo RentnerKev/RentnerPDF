@@ -9,11 +9,12 @@
 use crate::fonts::sfnt::{FontRef, Name, POSTSCRIPT_NAME};
 
 const FAMILY: u16 = 1;
+const STYLE: u16 = 2;
 const TYPOGRAPHIC_FAMILY: u16 = 16;
 const TYPOGRAPHIC_STYLE: u16 = 17;
 
 /// The names of weights in font files, those that contain another one first.
-const WEIGHTS: [(&str, u16); 18] = [
+const WEIGHTS: [(&str, u16); 19] = [
     ("extralight", 200),
     ("ultralight", 200),
     ("semilight", 350),
@@ -21,6 +22,7 @@ const WEIGHTS: [(&str, u16); 18] = [
     ("hairline", 100),
     ("thin", 100),
     ("light", 300),
+    ("regular", 400),
     ("medium", 500),
     ("semibold", 600),
     ("demibold", 600),
@@ -46,7 +48,10 @@ const WIDTHS: [(&str, f32); 8] = [
     ("expanded", 125.0),
 ];
 
-const SLANTS: [&str; 3] = ["italic", "oblique", ""];
+const SLANTS: [&str; 6] = ["italic", "oblique", "ital", "obl", "it", ""];
+
+/// Real names are far shorter. Longer ones are not split.
+const MAX_NAME: usize = 256;
 
 /// What a font file says about its family.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,8 +86,10 @@ impl FontNames {
             names.family = shared;
             text(TYPOGRAPHIC_STYLE).and_then(|style| StyleName::parse(&style))
         } else if let Some(own) = own {
-            let split = text(POSTSCRIPT_NAME)
-                .and_then(|postscript| split_family(&own, &postscript, weight, stretch));
+            let split = text(POSTSCRIPT_NAME).and_then(|postscript| {
+                let is_bold = text(STYLE).is_some_and(|style| is_bold(&style));
+                split_family(&own, &postscript, is_bold, (weight, stretch))
+            });
             match split {
                 Some((family, style)) => {
                     names.family = family.to_owned();
@@ -141,11 +148,14 @@ impl StyleName {
         (style != Self::default()).then_some(style)
     }
 
-    /// Whether the `OS/2` table says the same.
+    /// Whether the `OS/2` table says the same. The values at both ends vary
+    /// there.
     fn fits(self, weight: u16, stretch: f32) -> bool {
         self.stretch.is_none_or(|named| named == stretch)
             && self.weight.is_none_or(|named| {
-                named.abs_diff(weight) < 50 || corrected_weight(named, weight) != weight
+                named.abs_diff(weight) < 50
+                    || (named <= 200 && weight <= 275)
+                    || (named >= 900 && weight >= 800)
             })
     }
 }
@@ -153,7 +163,7 @@ impl StyleName {
 /// The weight of a file whose name says `named`. Thin files state 250 or 275
 /// in `OS/2`, because old versions of Windows made text bold below that.
 fn corrected_weight(named: u16, weight: u16) -> u16 {
-    if named <= 200 && (named..=275).contains(&weight) {
+    if named <= 200 && (250..=275).contains(&weight) {
         named
     } else {
         weight
@@ -166,27 +176,42 @@ fn corrected_weight(named: u16, weight: u16) -> u16 {
 /// `Archivo Black`. So the PostScript name must have the same style after its
 /// hyphen (`Poppins-SemiBold`, but `ArchivoBlack-Regular`), and the weight and
 /// the width must fit.
+///
+/// Such a family can have a bold style of its own, such as `Example-LightBold`
+/// for the bold style of `Example Light`. Its weight is the one in `OS/2`.
 fn split_family<'a>(
     family: &'a str,
     postscript: &str,
-    weight: u16,
-    stretch: f32,
+    is_bold: bool,
+    (weight, stretch): (u16, f32),
 ) -> Option<(&'a str, StyleName)> {
+    if family.len() > MAX_NAME {
+        return None;
+    }
     let style = compact(postscript.rsplit_once('-')?.1);
     family
         .match_indices(char::is_whitespace)
         .find_map(|(index, _)| {
             let (shared, own) = (family[..index].trim(), compact(&family[index..]));
-            let is_same = !own.is_empty()
-                && style
-                    .strip_prefix(own.as_str())
-                    .is_some_and(|slant| SLANTS.contains(&slant));
-            if shared.is_empty() || !is_same {
+            if shared.is_empty() || own.is_empty() {
                 return None;
             }
-            let style = StyleName::parse_upright(&own)?;
-            style.fits(weight, stretch).then_some((shared, style))
+            let rest = style.strip_prefix(own.as_str())?;
+            let mut named = StyleName::parse(&own)?;
+            if is_bold && weight >= 600 && self::is_bold(rest) {
+                named.weight = None;
+            } else if !SLANTS.contains(&rest) {
+                return None;
+            }
+            named.fits(weight, stretch).then_some((shared, named))
         })
+}
+
+/// Whether a style within a family of four is `Bold` or `Bold Italic`.
+fn is_bold(style: &str) -> bool {
+    compact(style)
+        .strip_prefix("bold")
+        .is_some_and(|slant| SLANTS.contains(&slant))
 }
 
 /// The letters of a name without spaces and hyphens, in lower case.

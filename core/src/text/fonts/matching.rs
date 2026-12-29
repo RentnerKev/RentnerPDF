@@ -3,6 +3,7 @@
 //! every value its axes cover and becomes an instance at those values.
 //! Synthetic bold and oblique for a missing face are applied when painting.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::sync::Arc;
@@ -202,7 +203,10 @@ impl FontRegistry {
                 }
             }
         };
-        let default = self.default_family().map(|family| family.faces.as_slice());
+        let default = self
+            .default_family()
+            .map(|family| self.family_faces(family));
+        let default = default.as_deref();
         for name in &style.font_family {
             let name = name.trim();
             if GENERIC_FAMILIES
@@ -211,14 +215,16 @@ impl FontRegistry {
             {
                 push(&mut faces, default);
             } else {
-                push(&mut faces, self.family(name).map(|family| &*family.faces));
+                let named = self.family(name).map(|family| self.family_faces(family));
+                push(&mut faces, named.as_deref());
             }
         }
         let explicit = faces.len();
         push(&mut faces, default);
         for family in self.visible_families() {
-            push(&mut faces, Some(&family.faces));
-            for part in self.own_families(family) {
+            let all = self.family_faces(family);
+            push(&mut faces, Some(&all));
+            for part in self.own_families(&all) {
                 push(&mut faces, Some(&part));
             }
         }
@@ -228,9 +234,9 @@ impl FontRegistry {
     /// The faces of a family by the family names in their files, if there are
     /// several. A file with another weight can have characters that the best
     /// match lacks.
-    fn own_families(&self, family: &Family) -> Vec<Vec<FontId>> {
+    fn own_families(&self, faces: &[FontId]) -> Vec<Vec<FontId>> {
         let mut parts: Vec<(Option<&str>, Vec<FontId>)> = Vec::new();
-        for &id in &family.faces {
+        for &id in faces {
             let own = self.face(id).and_then(|face| face.own_family.as_deref());
             match parts.iter_mut().find(|(name, _)| *name == own) {
                 Some((_, faces)) => faces.push(id),
@@ -258,9 +264,10 @@ impl FontRegistry {
             .flat_map(|rule| &rule.families)
             .filter_map(|name| self.family(name))
             .flat_map(|family| {
+                let faces = self.family_faces(family);
                 chain.faces[chain.explicit..]
                     .iter()
-                    .filter(|face| family.faces.contains(&face.id))
+                    .filter(move |face| faces.contains(&face.id))
             })
             .peekable();
         preferred.peek()?;
@@ -290,12 +297,47 @@ impl FontRegistry {
             .or(Some(first))
     }
 
+    /// The faces of a family. A user family that is only a part of the names
+    /// in its files, such as `Noto Sans` for a file `Noto Sans SemiBold`,
+    /// completes a default family of that name instead of replacing it.
+    pub(super) fn family_faces<'a>(&self, family: &'a Family) -> Cow<'a, [FontId]> {
+        let mut faces = Cow::Borrowed(family.faces.as_slice());
+        if family.origin == FontOrigin::User && family.is_derived {
+            let default = self
+                .families
+                .iter()
+                .find(|other| other.origin == FontOrigin::Default && other.key == family.key);
+            if let Some(default) = default {
+                faces.to_mut().extend_from_slice(&default.faces);
+            }
+        }
+        faces
+    }
+
     /// The family of the first registered font, by name: a user family of
     /// that name replaces a default one. Engines register user fonts before
     /// the bundled defaults, so this is the first user font's family, else
-    /// the bundled family; fonts registered later never change it.
+    /// the bundled family.
+    ///
+    /// For a file `Poppins SemiBold`, it is `Poppins` with all its weights.
+    /// It stays the family of the file if that has another width, or a style
+    /// that the larger family lacks.
     pub(super) fn default_family(&self) -> Option<&Family> {
-        self.family(&self.families.first()?.key)
+        let family = self.family(&self.families.first()?.key)?;
+        let Some((face, name)) = self
+            .faces
+            .first()
+            .and_then(|face| Some((face, face.own_family.as_deref()?)))
+        else {
+            return Some(family);
+        };
+        let own = self.family(name);
+        let is_complete = own.is_none_or(|own| own.is_alias);
+        if is_complete && face.info.stretch == 100.0 {
+            Some(family)
+        } else {
+            own
+        }
     }
 
     /// Families in registration order, without other names of their faces and

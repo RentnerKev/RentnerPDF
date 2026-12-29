@@ -1,5 +1,6 @@
 use crate::fonts::sfnt::write::FontTables;
 use crate::fonts::sfnt::{FontRef, Os2};
+use crate::text::fonts::FaceInfo;
 use crate::text::{FontId, FontOrigin, FontRegistry, FontStyle, ParagraphStyle};
 
 const NOTO_SANS: &[u8] = include_bytes!("../../../../../web/src/fonts/NotoSans-Regular.ttf");
@@ -242,6 +243,11 @@ fn thin_and_extra_light_files_have_the_weight_of_their_name() {
     ]);
     assert_eq!(chosen(&fonts, &style("Noto Sans", 100)), 0);
     assert_eq!(chosen(&fonts, &style("Noto Sans", 200)), 1);
+    // Families with a hairline weight call 200 thin.
+    let hairline = file("H Hairline", "Regular", "H-Hairline", 100);
+    let fonts = registry([hairline, file("H Thin", "Regular", "H-Thin", 200)]);
+    assert_eq!(chosen(&fonts, &style("H", 100)), 0);
+    assert_eq!(chosen(&fonts, &style("H", 200)), 1);
     // Another weight in the file is the weight.
     let light = file("A Light", "Regular", "A-Light", 290);
     let odd = with_shared(file("A Thin", "Regular", "A-Thin", 300), "A", "Thin");
@@ -250,6 +256,27 @@ fn thin_and_extra_light_files_have_the_weight_of_their_name() {
         .map(|info| info.weight())
         .collect();
     assert_eq!(weights, [290, 300]);
+}
+
+#[test]
+fn names_say_regular_and_italic_in_several_ways() {
+    let files = [
+        file("A Regular", "Regular", "A-Regular", 400),
+        file("A Light", "Italic", "A-LightIt", 300),
+        file("A Medium", "Italic", "A-MediumItal", 500),
+        file("A Bold", "Italic", "A-BoldObl", 700),
+        file("A Black Italic", "Italic", "A-BlackItalic", 900),
+        // Some heavy files state 800.
+        file("A Heavy", "Regular", "A-Heavy", 800),
+    ];
+    for (info, file) in registry(files).infos().zip(files) {
+        assert_eq!(
+            (info.family(), info.weight()),
+            ("A", file.weight),
+            "{}",
+            file.postscript
+        );
+    }
 }
 
 #[test]
@@ -340,15 +367,59 @@ fn other_weights_supply_characters_that_the_best_match_lacks() {
 }
 
 #[test]
-fn a_file_with_another_weight_keeps_a_common_name_in_use() {
-    // Only the first file fits its name, but both are `Example Light`.
-    let fonts = registry([
+fn a_family_with_a_weight_or_width_can_have_a_bold_style() {
+    let light = [
         file("Example Light", "Regular", "Example-Light", 300),
         file("Example Light", "Bold", "Example-LightBold", 600),
-    ]);
-    assert_eq!(chosen(&fonts, &style("Example", 700)), 0);
-    assert_eq!(chosen(&fonts, &style("Example Light", 400)), 0);
-    assert_eq!(chosen(&fonts, &style("Example Light", 700)), 1);
+    ];
+    let condensed = [
+        file("Example Condensed", "Regular", "Example-Condensed", 400),
+        file("Example Condensed", "Bold", "Example-CondensedBold", 700),
+        file(
+            "Example Condensed",
+            "Bold Italic",
+            "Example-CondensedBoldItalic",
+            700,
+        ),
+    ]
+    .map(|file| with_width(file, 3));
+    for (files, stretch) in [(&light[..], 100.0), (&condensed[..2], 75.0)] {
+        for is_reversed in [false, true] {
+            let mut files = files.to_vec();
+            if is_reversed {
+                files.reverse();
+            }
+            let fonts = registry(files);
+            let [regular, bold] = [usize::from(is_reversed), usize::from(!is_reversed)];
+            for family in ["Example", fonts.families[1].key.as_str(), ""] {
+                let style = |weight| ParagraphStyle {
+                    font_stretch: stretch,
+                    ..style(family, weight)
+                };
+                assert_eq!(chosen(&fonts, &style(400)), regular, "{family}");
+                assert_eq!(chosen(&fonts, &style(700)), bold, "{family}");
+            }
+        }
+    }
+    let infos: Vec<_> = registry(condensed)
+        .infos()
+        .map(|info| (info.family().to_owned(), info.weight()))
+        .collect();
+    let expected = [400, 700, 700].map(|weight| ("Example".to_owned(), weight));
+    assert_eq!(infos, expected);
+    // A file that is not bold has another reason for its name.
+    let odd = file("Example Light", "Bold", "Example-LightBold", 400);
+    assert_eq!(
+        registry([odd]).infos().next().map(FaceInfo::family),
+        Some("Example Light")
+    );
+}
+
+fn default(weight: u16) -> ParagraphStyle {
+    ParagraphStyle {
+        font_family: Vec::new(),
+        ..style("", weight)
+    }
 }
 
 #[test]
@@ -357,12 +428,84 @@ fn the_first_file_sets_the_default_family() {
         file("Poppins SemiBold", "Regular", "Poppins-SemiBold", 600),
         file("Poppins", "Regular", "Poppins-Regular", 400),
     ]);
-    let default = |weight| ParagraphStyle {
-        font_family: Vec::new(),
-        ..style("", weight)
-    };
     assert_eq!(chosen(&fonts, &default(400)), 1);
     assert_eq!(chosen(&fonts, &default(600)), 0);
+}
+
+#[test]
+fn the_default_family_keeps_a_width_and_a_style_of_its_own() {
+    let condensed = |style, postscript, weight| {
+        with_width(file("Example Condensed", style, postscript, weight), 3)
+    };
+    let fonts = registry([
+        condensed("Regular", "Example-Condensed", 400),
+        condensed("Bold", "Example-CondensedBold", 700),
+        file("Example", "Regular", "Example-Regular", 400),
+        file("Example", "Bold", "Example-Bold", 700),
+    ]);
+    assert_eq!(chosen(&fonts, &default(400)), 0);
+    assert_eq!(chosen(&fonts, &default(700)), 1);
+    // The second file does not name its weight, so `Example` lacks it.
+    let fonts = registry([
+        file("Example Light", "Regular", "Example-Light", 300),
+        file("Example Light", "Bold", "Other-Name", 700),
+        file("Example", "Regular", "Example-Regular", 400),
+    ]);
+    assert_eq!(chosen(&fonts, &default(400)), 0);
+    assert_eq!(chosen(&fonts, &default(700)), 1);
+}
+
+#[test]
+fn a_weight_of_the_bundled_family_completes_it() {
+    let bundled = |fonts: &mut FontRegistry| {
+        for weight in [400, 700] {
+            let name = file("Noto Sans", "Regular", "NotoSans-Bundled", weight);
+            assert!(fonts.register(font(name), FontOrigin::Default).is_ok());
+        }
+    };
+    let semibold = file("Noto Sans SemiBold", "Regular", "NotoSans-SemiBold", 600);
+    let mut fonts = registry([semibold]);
+    bundled(&mut fonts);
+    for family in ["Noto Sans", "sans-serif", ""] {
+        let faces = [400, 500, 600, 700].map(|weight| chosen(&fonts, &style(family, weight)));
+        assert_eq!(faces, [1, 1, 0, 2], "{family}");
+    }
+    assert_eq!(chosen(&fonts, &style("Noto Sans SemiBold", 400)), 0);
+    let warning = fonts.unregistered_warning("Other");
+    assert!(
+        warning
+            .message()
+            .ends_with("families: `Noto Sans` (400, 600, 700)")
+    );
+
+    // A file with the plain name replaces the bundled family, as before.
+    let regular = file("Noto Sans", "Regular", "NotoSans-Regular", 400);
+    let mut fonts = registry([semibold, regular]);
+    bundled(&mut fonts);
+    let faces = [400, 600, 700].map(|weight| chosen(&fonts, &style("Noto Sans", weight)));
+    assert_eq!(faces, [1, 0, 0]);
+}
+
+#[test]
+fn a_warning_names_the_family_of_a_file_that_stays_apart() {
+    let fonts = registry([
+        file("Example Light", "Regular", "Example-Light", 300),
+        file("Example Light", "Bold", "Other-Name", 700),
+    ]);
+    let warning = fonts.unregistered_warning("Other");
+    assert_eq!(
+        warning.message(),
+        "no font of the family `Other` is registered, so the text uses `Example Light`; \
+         registered families: `Example` (300), `Example Light` (300, 700)"
+    );
+}
+
+#[test]
+fn an_absurdly_long_name_is_not_split() {
+    let name: &'static str = Box::leak("a ".repeat(200).into_boxed_str());
+    let family: &'static str = Box::leak(format!("{name}Light").into_boxed_str());
+    let fonts = registry([file(family, "Regular", "A-Light", 300)]);
+    assert_eq!(fonts.infos().next().map(FaceInfo::family), Some(family));
 }
 
 #[test]
