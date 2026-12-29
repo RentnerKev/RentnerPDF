@@ -9,7 +9,7 @@ use super::node::{BoxChildren, BoxExtras, BoxId, BoxKind, BoxNode, Breaks, Field
 use super::sharing::ShapeReuse;
 use super::{Builder, InlineParent, PendingPath, PendingText, PreparedBox, PreparedKey, StyleKey};
 use crate::error::{Error, ErrorCode};
-use crate::forms::FieldBox;
+use crate::forms::{FieldBox, is_block};
 use crate::ir::{Field, MarkerSet, Node, TextContent};
 use crate::layout::box_style::{BoxStyle, Display, NodeRole, StyleInput, convert};
 use crate::layout::fields::{FieldText, ResolvedText, Segment};
@@ -261,6 +261,7 @@ impl Builder<'_> {
                 width: 0.0,
                 height: 0.0,
                 baseline: None,
+                is_centered: false,
             }),
             Some(rows) => {
                 let face = paragraph
@@ -273,6 +274,7 @@ impl Builder<'_> {
                     width: size * 12.0,
                     height: line_height * rows as f32,
                     baseline: Some((line_height + (ascent - descent) * size) / 2.0),
+                    is_centered: !is_block(field),
                 })
             }
         };

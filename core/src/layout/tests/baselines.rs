@@ -50,6 +50,26 @@ fn assert_baseline(item: &str, expected: f32) {
     }
 }
 
+#[test]
+fn a_line_in_the_middle_of_a_field_has_its_baseline_there() {
+    let field = |class: &str, multiline: bool| {
+        format!(
+            r#"{{"t":"view","className":"{class}","field":{{"type":"text","name":"a","label":"A","multiline":{multiline}}}}}"#
+        )
+    };
+    let line = text_baseline(10.0, 12.0);
+    for (class, top, middle) in [
+        ("border-0 p-0", 0.0, 0.0),
+        ("border-0 p-0 h-[30pt]", 0.0, 9.0),
+        ("border-0 p-0 h-[90pt]", 0.0, 39.0),
+        ("border-0 p-0 pt-[10pt] h-[30pt]", 10.0, 14.0),
+        ("border-0 p-0 h-[6pt]", 0.0, -3.0),
+    ] {
+        assert_baseline(&field(class, false), middle + line);
+        assert_baseline(&field(class, true), top + line);
+    }
+}
+
 /// The baselines of the texts of every page.
 fn text_baselines(content: &str, fonts: &FontSet) -> Vec<Vec<f32>> {
     let pages = prepared_with(&page(content), fonts).pages;

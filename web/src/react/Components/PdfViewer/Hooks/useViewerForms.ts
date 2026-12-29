@@ -27,7 +27,9 @@ export function useViewerForms(
         (field: PdfFormField, value: string) => {
             if (!pdf || !session || pdf.isEncrypted || field.readOnly) return
             const next = { ...valuesRef.current, [field.name]: value }
-            if (value === field.value) delete next[field.name]
+            // Nobody knows the password in the file, so an empty one is new too.
+            if (value === field.value && !field.password)
+                delete next[field.name]
             Object.freeze(next)
             valuesRef.current = next
             setEdits({ session, values: next })

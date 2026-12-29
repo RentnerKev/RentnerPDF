@@ -21,6 +21,16 @@ const components = {
     button: 'ButtonField',
 } as const
 
+/** Whether `children` show nothing, so a button shows its label. */
+export function isEmpty(children: unknown): boolean {
+    return Array.isArray(children)
+        ? children.every(isEmpty)
+        : children === undefined ||
+              children === null ||
+              children === '' ||
+              typeof children === 'boolean'
+}
+
 /**
  * The props of the `View` that is a field, for both runtimes and the factory.
  * The engine checks the values.

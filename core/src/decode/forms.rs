@@ -181,10 +181,15 @@ pub(super) fn check_in_button(view: &ViewNode, path: &dyn Display) -> Result<(),
     } else {
         return Ok(());
     };
-    Err(invalid(
+    Err(content_of_button(property, path))
+}
+
+/// The error for something else to click inside of a button.
+pub(super) fn content_of_button(property: &str, path: &dyn Display) -> Error {
+    invalid(
         "a button cannot contain a link or another form field",
         format!("{path}.{property}"),
-    ))
+    )
 }
 
 fn check_field(field: &Field, path: &dyn Display, limits: &Limits) -> Result<(), Error> {
@@ -202,7 +207,7 @@ fn check_field(field: &Field, path: &dyn Display, limits: &Limits) -> Result<(),
             check_line(&choice.value, &format_args!("{path}.value"), limits)
         }
         Field::Select(select) => {
-            check_options(&select.options, path, limits)?;
+            let options = check_options(&select.options, path, limits)?;
             let Some(value) = &select.value else {
                 return Ok(());
             };
@@ -210,15 +215,16 @@ fn check_field(field: &Field, path: &dyn Display, limits: &Limits) -> Result<(),
             if select.editable {
                 return Ok(());
             }
-            check_selected(&select.options, value, &format_args!("{path}.value"))
+            check_selected(&options, value, &format_args!("{path}.value"))
         }
         Field::List(list) => {
-            check_options(&list.options, path, limits)?;
+            let options = check_options(&list.options, path, limits)?;
             check_rows(list.rows, path)?;
+            let mut selected = HashSet::new();
             for (index, value) in list.values.iter().enumerate() {
                 let path = &format_args!("{path}.values[{index}]");
-                check_selected(&list.options, value, path)?;
-                if list.values[..index].contains(value) {
+                check_selected(&options, value, path)?;
+                if !selected.insert(value) {
                     return Err(invalid("a value is selected twice", path.to_string()));
                 }
             }
@@ -290,11 +296,7 @@ fn check_button(button: &ButtonField, path: &dyn Display, limits: &Limits) -> Re
         )),
         (ButtonAction::Submit, Some(url)) => {
             check_line(url, url_path, limits)?;
-            let is_web = url.split_once("://").is_some_and(|(scheme, rest)| {
-                !rest.is_empty()
-                    && (scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http"))
-            });
-            if is_web {
+            if is_web_address(url) {
                 Ok(())
             } else {
                 Err(invalid(
@@ -304,6 +306,19 @@ fn check_button(button: &ButtonField, path: &dyn Display, limits: &Limits) -> Re
             }
         }
     }
+}
+
+/// Whether `url` has the scheme http or https and a host.
+fn is_web_address(url: &str) -> bool {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    (scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http"))
+        && !host.is_empty()
+        && !host.starts_with(':')
+        && !host.contains(char::is_whitespace)
 }
 
 fn check_rows(rows: Option<u32>, path: &dyn Display) -> Result<(), Error> {
@@ -316,11 +331,12 @@ fn check_rows(rows: Option<u32>, path: &dyn Display) -> Result<(), Error> {
     }
 }
 
-fn check_options(
-    options: &[FieldOption],
+/// Checks the options of a list and returns their values.
+fn check_options<'a>(
+    options: &'a [FieldOption],
     path: &dyn Display,
     limits: &Limits,
-) -> Result<(), Error> {
+) -> Result<HashSet<&'a str>, Error> {
     if options.is_empty() {
         return Err(invalid(
             "a list needs at least one option",
@@ -345,11 +361,11 @@ fn check_options(
             ));
         }
     }
-    Ok(())
+    Ok(values)
 }
 
-fn check_selected(options: &[FieldOption], value: &str, path: &dyn Display) -> Result<(), Error> {
-    if options.iter().any(|option| option.value() == value) {
+fn check_selected(options: &HashSet<&str>, value: &str, path: &dyn Display) -> Result<(), Error> {
+    if options.contains(value) {
         return Ok(());
     }
     Err(invalid(

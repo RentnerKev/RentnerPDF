@@ -1,7 +1,7 @@
 import { jsx } from '../jsx-runtime.ts'
 import type { PdfElement, PdfNode } from '../jsx/Types/element.types.ts'
 import { Text, View } from './components.ts'
-import { fieldParts } from './field-parts.ts'
+import { fieldParts, isEmpty } from './field-parts.ts'
 import type {
     ButtonFieldProps,
     CheckboxFieldProps,
@@ -48,6 +48,8 @@ export function ListField(props: ListFieldProps): PdfElement {
  * its children, or its `label` without any.
  */
 export function ButtonField(props: ButtonFieldProps<PdfNode>): PdfElement {
-    const children = props.children ?? jsx(Text, { children: props.label })
+    const children = isEmpty(props.children)
+        ? jsx(Text, { children: props.label })
+        : props.children
     return jsx(View, { ...fieldParts('button', props), children })
 }

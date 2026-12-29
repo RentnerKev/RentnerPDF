@@ -1,6 +1,9 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
+use crate::interpreter::syntax::content::TypedIter;
+use crate::interpreter::syntax::content::ops::{TextFont, TypedInstruction};
+use crate::interpreter::syntax::object::Number;
 use crate::pdf::syntax::object::{Array, Dict, Object};
 use crate::viewer::UPPER_HEX;
 
@@ -34,26 +37,26 @@ impl TextStyle {
         let Some(Object::String(operators)) = appearance else {
             return style;
         };
-        let mut numbers = Vec::new();
-        // A name such as `/Helv` can follow an operator without a space.
-        for token in operators.split(|byte| byte.is_ascii_whitespace() || *byte == b'/') {
-            let token = std::str::from_utf8(token).unwrap_or_default();
-            if token.is_empty() {
-                continue;
-            }
-            if let Ok(number) = token.parse::<f64>() {
-                numbers.push(if number.is_finite() { number } else { 0.0 });
-                continue;
-            }
-            let channel = |index: usize| -> f64 { numbers[index].clamp(0.0, 1.0) };
-            match (token, numbers.len()) {
-                ("Tf", 1) => style.size = Some(numbers[0]).filter(|size| *size > 0.0),
-                ("g", 1) => style.color = Some(Color::Gray(channel(0))),
-                ("rg", 3) => style.color = Some(Color::Rgb([0, 1, 2].map(channel))),
-                ("k", 4) => style.color = Some(Color::Cmyk([0, 1, 2, 3].map(channel))),
+        let channel = |number: Number| number.as_f64().clamp(0.0, 1.0);
+        let mut operators = TypedIter::new(&operators);
+        while let Some(operator) = operators.next() {
+            match operator {
+                TypedInstruction::TextFont(TextFont(_, size)) => {
+                    style.size = Some(size.as_f64()).filter(|size| *size > 0.0);
+                }
+                TypedInstruction::NonStrokeColorDeviceGray(color) => {
+                    style.color = Some(Color::Gray(channel(color.0)));
+                }
+                TypedInstruction::NonStrokeColorDeviceRgb(color) => {
+                    let channels = [color.0, color.1, color.2];
+                    style.color = Some(Color::Rgb(channels.map(channel)));
+                }
+                TypedInstruction::NonStrokeColorCmyk(color) => {
+                    let channels = [color.0, color.1, color.2, color.3];
+                    style.color = Some(Color::Cmyk(channels.map(channel)));
+                }
                 _ => {}
             }
-            numbers.clear();
         }
         style
     }
@@ -68,6 +71,13 @@ pub(super) fn text(
     fonts: &mut Fonts<'_>,
     update: &mut Update,
 ) -> Result<Vec<u8>, Error> {
+    let mask;
+    let value = if widget.region.password {
+        mask = "\u{2022}".repeat(value.chars().take(MAX_ROW_CHARACTERS).count());
+        &mask
+    } else {
+        value
+    };
     let style = Style::new(widget);
     let mut content = style.background();
     let mut resources = BTreeSet::new();
@@ -126,13 +136,7 @@ pub(super) fn text(
         let choice = choices
             .first()
             .and_then(|&index| widget.region.options.get(index));
-        let mask;
-        let display = if widget.region.password {
-            mask = "\u{2022}".repeat(value.chars().take(MAX_ROW_CHARACTERS).count());
-            &mask
-        } else {
-            choice.map_or(value, |option| &option.label)
-        };
+        let display = choice.map_or(value, |option| &option.label);
         draw_text(&mut content, display, baseline, false)?;
     }
     content.push_str("EMC\nQ\n");

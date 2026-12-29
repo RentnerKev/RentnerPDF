@@ -405,6 +405,7 @@ fn check_node(
                 limits,
                 nodes,
                 bytes: 0,
+                in_button: bounds.in_button,
             }
             .check(&text.text, path, depth)?;
         }
@@ -484,6 +485,7 @@ struct TextBounds<'a> {
     limits: &'a Limits,
     nodes: &'a mut usize,
     bytes: usize,
+    in_button: bool,
 }
 
 impl TextBounds<'_> {
@@ -505,6 +507,9 @@ impl TextBounds<'_> {
                     check_depth(part_path, depth + 1, self.limits)?;
                     check_class_name(span.class_name.as_deref(), part_path, self.limits)?;
                     check_style(span.style.as_deref(), part_path, self.limits)?;
+                    if self.in_button && span.href.is_some() {
+                        return Err(forms::content_of_button("href", part_path));
+                    }
                     self.check(&span.text, part_path, depth + 1)?;
                 }
             }

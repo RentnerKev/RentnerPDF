@@ -164,6 +164,56 @@ fn invalid_form_inputs_fail_at_the_field() {
 }
 
 #[test]
+fn unreadable_form_inputs_fail_at_the_member() {
+    let fields = |field: &str| {
+        let page = r#"{"size":{"width":200,"height":200}}"#;
+        format!(r#"{{"v":1,"pages":[{page}],"formFields":[{field}]}}"#)
+    };
+    let rect = r#""rect":{"x":8,"y":8,"width":10,"height":24}"#;
+    for (field, path) in [
+        (
+            format!(r#"{{"type":"bogus","name":"a","label":"A","page":1,{rect}}}"#),
+            "formFields[0].type",
+        ),
+        (
+            format!(r#"{{"name":"a","label":"A","page":1,"type":"radio","value":7,{rect}}}"#),
+            "formFields[0].value",
+        ),
+        (
+            r#"{"type":"text","name":"a","label":"A","page":1,"rect":{"x":8,"y":8,"width":10,"width":20,"height":24}}"#
+                .to_owned(),
+            "formFields[0].rect.width",
+        ),
+        (
+            format!(r#"{{"type":"text","name":"a","label":"A","page":1,"page":2,{rect}}}"#),
+            "formFields[0].page",
+        ),
+        (
+            format!(r#"{{"type":"text","name":"a","name":"b","label":"A","page":1,{rect}}}"#),
+            "formFields[0].name",
+        ),
+        (
+            r#"["text","a","A",1,[8,8,10]]"#.to_owned(),
+            "formFields[0][4]",
+        ),
+    ] {
+        let error = common::engine().render(fields(&field).as_str()).unwrap_err();
+        common::assert_error(&error, ErrorCode::InvalidDocument, path);
+    }
+    for (field, message) in [
+        (r#"["text","a","A",1,[8,8,10,10],"",1]"#, "too many values"),
+        (
+            r#"["radio","a","A",1,[8,8,10,10],"x"]"#,
+            "expected an object",
+        ),
+        (r#"{"name":"a"}"#, "missing field `type`"),
+    ] {
+        let error = common::engine().render(fields(field).as_str()).unwrap_err();
+        assert!(error.message().contains(message), "{error}");
+    }
+}
+
+#[test]
 fn no_fields_preserves_bytes_and_explicitly_untagged_fields_have_no_struct_parent() {
     let engine = common::engine();
     let mut input = document();
@@ -326,6 +376,24 @@ fn a_field_without_room_for_its_padding_can_be_used() {
 }
 
 #[test]
+fn a_list_without_room_for_its_arrow_stays_in_its_box() {
+    let field = json!({"type":"select","name":"small","label":"Small","options":["1"]});
+    for dir in ["ltr", "rtl"] {
+        let mut input = layout(&[]);
+        input["pages"][0]["children"] =
+            json!([{"t":"view","field":field,"dir":dir,"className":"h-2 w-8"}]);
+        let pdf = render(&input);
+        let page = pdf.page(0).expect("a page");
+        let rect: Vec<_> = dictionaries(page.raw(), b"Annots")[0]
+            .get::<Array>(b"Rect")
+            .unwrap()
+            .iter::<f32>()
+            .collect();
+        assert_eq!([rect[0], rect[2]], [0.75, 23.25], "{dir}");
+    }
+}
+
+#[test]
 fn a_field_in_a_header_is_one_field_with_a_widget_on_every_page() {
     let mut input = layout(&[]);
     input["pages"][0]["children"] = json!([
@@ -358,6 +426,13 @@ fn placed_fields_follow_those_of_the_layout_on_their_page() {
 fn a_wrong_field_of_the_layout_fails_at_its_property() {
     let text = json!({"type":"text","name":"a","label":"A"});
     let choice = |value: &str, checked: bool| json!({"type":"radio","name":"r","label":"R","value":value,"checked":checked});
+    let send =
+        |url: &str| json!({"type":"button","name":"b","label":"B","action":"submit","url":url});
+    // Every value is compared with the options and the values before it.
+    let options: Vec<_> = (0..40_000).map(|option| option.to_string()).collect();
+    let mut values = options.clone();
+    values.push("0".to_owned());
+    let long_list = json!({"type":"list","name":"s","label":"S","multiple":true,"options":options,"values":values});
     let cases = [
         (vec![text.clone(), text.clone()], 1, "name"),
         (vec![choice("x", false), choice("x", false)], 1, "value"),
@@ -405,6 +480,12 @@ fn a_wrong_field_of_the_layout_fails_at_its_property() {
             0,
             "url",
         ),
+        (vec![send("https:///")], 0, "url"),
+        (vec![send("https://?a=1")], 0, "url"),
+        (vec![send("https://user@/form")], 0, "url"),
+        (vec![send("https://:443/form")], 0, "url"),
+        (vec![send("https:// /form")], 0, "url"),
+        (vec![long_list], 0, "values[40000]"),
         (
             vec![
                 json!({"type":"button","name":"b","label":"B","action":"reset","url":"https://example.com"}),
@@ -433,6 +514,14 @@ fn a_button_contains_neither_links_nor_fields() {
         (
             json!({"t":"view","field":{"type":"checkbox","name":"c","label":"C"}}),
             "field",
+        ),
+        (
+            json!({"t":"text","text":["A ",{"t":"span","href":"https://example.com","text":"link"}]}),
+            "text[1].href",
+        ),
+        (
+            json!({"t":"text","text":[{"t":"span","text":[{"t":"span","href":"#a","text":"link"}]}]}),
+            "text[0].text[0].href",
         ),
     ] {
         let mut input = layout(&[]);

@@ -1,7 +1,7 @@
 // Factories: the canonical IR builders. JSX elements are evaluated into
 // these calls, and code without JSX can use them directly.
 import { datasetOf } from '../components/dataset.ts'
-import { fieldParts } from '../components/field-parts.ts'
+import { fieldParts, isEmpty } from '../components/field-parts.ts'
 import { FIELD } from '../components/field-symbol.ts'
 import { linkDestination } from '../components/inline-text.ts'
 import { qrCodeParts } from '../components/qr-code.ts'
@@ -514,7 +514,7 @@ export function formField(
     children: readonly NodeInput[] = [],
 ): { t: 'view' } & ViewNodeInput {
     const shown =
-        type === 'button' && children.length === 0
+        type === 'button' && isEmpty(children)
             ? [text(attributes.label)]
             : children
     return view(fieldParts(type, attributes), shown)

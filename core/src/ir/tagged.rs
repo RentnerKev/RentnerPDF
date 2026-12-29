@@ -85,6 +85,6 @@ pub(super) fn read_buffered<T, K: Keyword>(
         })?
     };
     reader
-        .without(position, |reader| payload(kind, reader))
+        .without([position, 0, 0], |reader| payload(kind, reader))
         .map_err(|error| error.at_aggregate(false))
 }

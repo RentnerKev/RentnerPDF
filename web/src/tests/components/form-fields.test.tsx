@@ -245,6 +245,44 @@ describe('form fields', () => {
         })
     })
 
+    test('a button without anything to show has its label', async () => {
+        const props = { name: 'a', label: 'Clear', action: 'reset' } as const
+        const [shown] = renderToIrSync(onPage([<ButtonField {...props} />]))
+            .pages[0]!.children!
+        expect(shown).toEqual(formField({ type: 'button', ...props }))
+        const expected = await engines.native!.render(
+            <Document lang="en" title="Form">
+                <Page>
+                    <ButtonField {...props} />
+                </Page>
+            </Document>,
+        )
+        const empty = [null, [], '', false, [null, [false]]]
+        for (const children of empty) {
+            const [own] = renderToIrSync(
+                onPage([<ButtonField {...props}>{children}</ButtonField>]),
+            ).pages[0]!.children!
+            expect(own).toEqual(shown!)
+        }
+        const inReactToo = await Promise.all(
+            empty.map((children) =>
+                React.renderToPdf(
+                    react(
+                        React.Document,
+                        { title: 'Form', lang: 'en' },
+                        react(
+                            React.Page,
+                            null,
+                            react(React.ButtonField, { ...props, children }),
+                        ),
+                    ),
+                    { engine: engines.native! },
+                ),
+            ),
+        )
+        for (const pdf of inReactToo) expect(same(pdf, expected)).toBe(true)
+    })
+
     test('both engines, React and the nodes make the same bytes', async () => {
         const attributes = { title: 'Form', lang: 'en' }
         const expected = await engines.native!.render(onPage(everyField))

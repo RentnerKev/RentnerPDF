@@ -178,10 +178,10 @@ impl Painter<'_, '_> {
                 if matches!(kind, Field::Select(_)) {
                     let is_rtl = field.text.direction == TextDirection::Rtl;
                     let (x, space) = if is_rtl {
-                        left = padding.left;
+                        left = padding_edges[3];
                         (padding_box.x, left)
                     } else {
-                        right = padding.right;
+                        right = padding_edges[1];
                         (content.x + content.width, right)
                     };
                     self.arrow(field, x + space / 2.0, space, padding_box);

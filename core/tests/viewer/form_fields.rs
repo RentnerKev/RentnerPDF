@@ -45,6 +45,10 @@ fn bounds(frame: &Frame, is_part: impl Fn([u8; 4]) -> bool) -> Option<[u32; 4]> 
     bounds.map(|bounds| bounds.map(|value| value / 2))
 }
 
+fn is_black([r, g, b, _]: [u8; 4]) -> bool {
+    r < 60 && g < 60 && b < 60
+}
+
 fn is_red([r, g, b, _]: [u8; 4]) -> bool {
     r > 200 && g < 60 && b < 60
 }
@@ -100,19 +104,44 @@ fn only_the_colors_of_the_dictionary_are_drawn() {
 #[test]
 fn a_damaged_style_falls_back_to_black_text() {
     for appearance in [
-        "(0 0 0 0 0 rg 1 g g /Helv Tf)",
+        "(0 0 0 0 0 rg g /Helv Tf)",
         "(nan nan nan rg inf 1 Tf /Helv -3 Tf)",
         "(\\377 1 0 0 \\376 rg)",
+        "(1 0 rg /1 0 0 rg)",
         "7",
         "()",
     ] {
         let field = format!("/FT /Tx /MK << >> /DA {appearance} /Q /Left");
         let frame = render(fill(&form(&field, ""), "HHHH"));
-        let text = bounds(&frame, |[r, ..]| !(100..=160).contains(&r));
+        let text = bounds(&frame, is_black);
         let [left, _, top, bottom] = text.expect("text");
         assert!((21..=24).contains(&left), "{appearance}: {left}");
         assert!((7..=9).contains(&(bottom - top)), "{appearance}");
     }
+}
+
+#[test]
+fn a_style_is_read_as_operators() {
+    let shown = |appearance: &str| {
+        let field = format!("/FT /Tx /MK << >> /DA ({appearance})");
+        let frame = render(fill(&form(&field, ""), "HH"));
+        (bounds(&frame, is_red), bounds(&frame, is_black))
+    };
+    let red = shown("/Helv 20 Tf 1 0 0 rg");
+    assert!(red.0.is_some());
+    // A number can be the name of a font, and a comment is not a style.
+    assert_eq!(shown("/1 20 Tf 1 0 0 rg"), red);
+    assert_eq!(shown("1 0 0 rg % 0 g\n/Helv 20 Tf"), red);
+    let black = shown("/Helv 20 Tf 0 g % 1 0 0 rg");
+    assert_eq!((black.0, black.1), (None, red.0));
+}
+
+#[test]
+fn a_password_with_several_lines_stays_hidden() {
+    let field = "/FT /Tx /Ff 12288 /MK << >>";
+    let filled = fill(&form(field, ""), "a b");
+    let content = Document::open(filled).unwrap().page_content(0).unwrap();
+    assert_eq!(content.text[0].text, "•••");
 }
 
 #[test]
@@ -177,6 +206,15 @@ fn a_list_takes_several_values() {
     // Such an option cannot be one of several lines.
     let ambiguous = form(&MULTIPLE.replace("(Three)", "(Th\\nree)"), "");
     assert!(ambiguous.page_content(0).unwrap().fields[0].read_only);
+}
+
+#[test]
+fn a_list_with_an_empty_value_cannot_be_changed_if_it_takes_several() {
+    for (flags, is_read_only) in [(1 << 21, true), (0, false)] {
+        let field = format!("/FT /Ch /Ff {flags} /Opt [[() (None)] (One)] /MK << >>");
+        let content = form(&field, "").page_content(0).unwrap();
+        assert_eq!(content.fields[0].read_only, is_read_only);
+    }
 }
 
 #[test]

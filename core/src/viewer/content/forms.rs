@@ -405,8 +405,12 @@ impl<'a> Reader<'a> {
             Vec::new()
         };
         let read_only = flags & READ_ONLY != 0
-            // A value with a line break cannot be one of several lines.
-            || (multiple && options.iter().any(|option| option.value.contains('\n')))
+            // The value of such a list has one line per option, so one with a line
+            // break or without any text could be another selection.
+            || (multiple
+                && options
+                    .iter()
+                    .any(|option| option.value.is_empty() || option.value.contains('\n')))
             || (field_type == FieldType::Text && flags & (FILE_SELECT | RICH_TEXT) != 0)
             || field_ref.is_none()
             || annotation_ref.is_none();

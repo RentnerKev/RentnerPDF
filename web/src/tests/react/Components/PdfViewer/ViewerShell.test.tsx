@@ -1031,6 +1031,9 @@ clientTest('collects the changed values of a form', async () => {
             )
             await enter(get('secret'), 'pass phrase')
             expect(changes.at(-1)).toMatchObject({ secret: 'pass phrase' })
+            // The password in the file is unknown, so an empty one replaces it.
+            await enter(get('secret'), '')
+            expect(changes.at(-1)).toMatchObject({ secret: '' })
 
             // The value of the file is no change.
             await enter(get('Full name'), '')

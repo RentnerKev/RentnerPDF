@@ -2161,14 +2161,14 @@ export function Registration({ name }: { name: string }) {
 }
 ```
 
-| Component       | Shows                                     | Props besides `name`, `label`, `required` and `readOnly`         |
-| --------------- | ----------------------------------------- | ---------------------------------------------------------------- |
-| `TextField`     | A text                                    | `value`, `multiline` with `rows`, `password`, `maxLength`        |
-| `CheckboxField` | A box to tick                             | `checked`                                                        |
-| `RadioField`    | One choice of a group                     | `value`, `checked`                                               |
-| `SelectField`   | One of several options, in a list to open | `options`, `value`, `editable` for other values                  |
-| `ListField`     | Several options at once                   | `options`, `values`, `multiple`, `rows`                          |
-| `ButtonField`   | Its children, or its `label` without any  | `action="reset"`, or `action="submit"` with `url`; no `required` |
+| Component       | Shows                                     | Props besides `name`, `label`, `required` and `readOnly`                       |
+| --------------- | ----------------------------------------- | ------------------------------------------------------------------------------ |
+| `TextField`     | A text                                    | `value`, `multiline` with `rows`, `password`, `maxLength`                      |
+| `CheckboxField` | A box to tick                             | `checked`                                                                      |
+| `RadioField`    | One choice of a group                     | `value`, `checked`                                                             |
+| `SelectField`   | One of several options, in a list to open | `options`, `value`, `editable` for other values                                |
+| `ListField`     | Several options at once                   | `options`, `values`, `multiple`, `rows`                                        |
+| `ButtonField`   | Its children, or its `label` without any  | `action="reset"`, or `action="submit"` with `url`; no `required` or `readOnly` |
 
 - **`name`** identifies the value and is unique in the document. Only the choices of a radio group share one. A field in a `<Header>` or `<Footer>` is one field with the same value on every page.
 - **`label`** is what screen readers say and readers show as a hint. It is not drawn, so write a `Text` next to the field. The tab key follows the order of your elements.

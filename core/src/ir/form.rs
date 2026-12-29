@@ -1,13 +1,7 @@
 //! Fields of an interactive form: as a property of a view, whose place and
 //! look come from the layout, or with a rectangle on a finished page.
 
-use std::borrow::Cow;
-use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
-
-use crate::decode::wire::{
-    BufferedValue, ReadError, ReadJson, Reader, read_name, wire_keyword, wire_struct,
-};
+use crate::decode::wire::{ReadError, ReadJson, Reader, read_name, wire_keyword, wire_struct};
 
 /// A field of a form.
 #[derive(Debug, Clone, PartialEq)]
@@ -306,13 +300,6 @@ wire_keyword!(FieldType {
     "button" => Button,
 });
 
-/// The member that tells the fields of `formFields` apart.
-struct FieldTag {
-    kind: FieldType,
-}
-
-wire_struct!(FieldTag { kind: "type" => required });
-
 impl Field {
     fn read_as(kind: &FieldType, payload: &mut Reader<'_>) -> Result<Self, ReadError> {
         Ok(match kind {
@@ -338,21 +325,10 @@ impl ReadJson for Field {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FormField {
     pub field: Field,
+    /// The number of the page, counted from 1.
     pub page: u32,
     pub rect: FormRect,
 }
-
-/// Where a field is on the finished document.
-struct FieldPlace {
-    /// The number of the page, counted from 1.
-    page: u32,
-    rect: FormRect,
-}
-
-wire_struct!(FieldPlace {
-    page: "page" => required,
-    rect: "rect" => required,
-});
 
 /// Rectangle in PDF points measured from the top left of the physical page.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -381,116 +357,69 @@ impl crate::typescript::TypeScript for FormField {
 #[cfg(feature = "typescript")]
 impl crate::typescript::Declaration for FormField {
     fn declaration() -> Result<String, String> {
-        use crate::typescript::{Object, TypeScript};
+        use crate::typescript::TypeScript;
+        let mut members = String::new();
+        let object = "FormField";
+        let page: fn(&Self) -> &u32 = |field| &field.page;
+        crate::typescript::member(&mut members, (object, "page"), "page", false, page)?;
+        let rect: fn(&Self) -> &FormRect = |field| &field.rect;
+        crate::typescript::member(&mut members, (object, "rect"), "rect", false, rect)?;
         Ok(format!(
             "type FormField = {} & {{ {}}};",
             Field::reference(),
-            FieldPlace::members()?
+            members
         ))
     }
 }
 
-/// The names of the members that `formFields` had as a list, in its order.
-fn positional_name(kind: &FieldType, index: usize) -> Option<&'static str> {
-    let own = match kind {
-        FieldType::Text => "value",
-        FieldType::Checkbox => "checked",
-        _ => return None,
-    };
-    ["type", "name", "label", "page", "rect", own]
-        .get(index)
-        .copied()
-}
+/// The members that `formFields` has as a list, in its order.
+const POSITIONAL: &[&str] = &["type", "name", "label", "page", "rect", "value"];
 
 impl ReadJson for FormField {
     fn read(reader: &mut Reader<'_>) -> Result<Self, ReadError> {
-        // Its members belong to two structs, so they are sorted first.
-        // Errors in them point at the list with the field.
-        let mut members = if reader.peek() == Some(b'[') {
-            positional_members(reader)?
-        } else {
-            named_members(reader)?
-        };
-        let Some(kind) = members.remove("type") else {
-            return Err(reader.error("missing field `type`").at_aggregate(true));
-        };
-        let kind = Members::from([(Cow::Borrowed("type"), kind)]);
-        let FieldTag { kind } = read_members(&kind, |payload| payload.read())?;
-        let mut place = Members::new();
-        for name in ["page", "rect"] {
-            if let Some(value) = members.remove(name) {
-                place.insert(Cow::Borrowed(name), value);
-            }
-        }
-        let place: FieldPlace = read_members(&place, |payload| payload.read())?;
-        let field = read_members(&members, |payload| Field::read_as(&kind, payload))?;
-        Ok(Self {
-            field,
-            page: place.page,
-            rect: place.rect,
-        })
-    }
-}
-
-type Members<'a> = BTreeMap<Cow<'a, str>, BufferedValue<'a>>;
-
-/// Reads `payload` from `members` as from an object.
-fn read_members<T>(
-    members: &Members<'_>,
-    payload: impl FnOnce(&mut Reader<'_>) -> Result<T, ReadError>,
-) -> Result<T, ReadError> {
-    let mut text = String::new();
-    BufferedValue::write_object(members, &mut text);
-    payload(&mut Reader::new(text.as_bytes())).map_err(|error| error.at_aggregate(true))
-}
-
-fn named_members<'a>(reader: &mut Reader<'a>) -> Result<Members<'a>, ReadError> {
-    reader.object(|reader| {
-        let mut members = Members::new();
-        while let Some(name) = reader.next_field()? {
-            let value = reader
-                .buffered_value()
-                .map_err(|error| error.at_aggregate(true))?;
-            match members.entry(name) {
-                Entry::Vacant(entry) => {
-                    entry.insert(value);
-                }
-                Entry::Occupied(entry) => {
-                    return Err(reader.duplicate_field(entry.key()).at_aggregate(true));
-                }
-            }
-        }
-        Ok(members)
-    })
-}
-
-/// The members of a field that is written as a list: its type, name, label,
-/// page, rectangle and value.
-fn positional_members<'a>(reader: &mut Reader<'a>) -> Result<Members<'a>, ReadError> {
-    let kind = {
+        // Its members belong to two structs: this pass reads the place, and
+        // the second one the field without it.
+        let is_list = reader.peek() == Some(b'[');
+        let (mut kind, mut page, mut rect) = (None, None, None);
+        let mut own = [0; 3];
         let mut probe = *reader;
-        probe.array(|probe| {
-            if !probe.next_item()? {
-                return Err(probe.error("missing field `type`").at_aggregate(true));
-            }
-            let kind = read_name::<FieldType>(probe).map_err(|error| error.at_aggregate(true))?;
-            while probe.next_item()? {
-                probe.skip_buffered()?;
-            }
-            Ok(kind)
-        })?
-    };
-    reader.array(|reader| {
-        let mut members = Members::new();
-        while reader.next_item()? {
-            let value = reader
-                .buffered_value()
-                .map_err(|error| error.at_aggregate(true))?;
-            let Some(name) = positional_name(&kind, members.len()) else {
-                return Err(reader.error("too many values").at_aggregate(true));
+        probe.structure(POSITIONAL, &mut |reader, member| {
+            let position = reader.position();
+            let is_duplicate = match member.name() {
+                "type" => {
+                    own[0] = position;
+                    let value = read_name(reader).map_err(|error| member.locate(error))?;
+                    kind.replace(value).is_some()
+                }
+                "page" => {
+                    own[1] = position;
+                    let value = reader.read().map_err(|error| member.locate(error))?;
+                    page.replace(value).is_some()
+                }
+                "rect" => {
+                    own[2] = position;
+                    let value = reader.read().map_err(|error| member.locate(error))?;
+                    rect.replace(value).is_some()
+                }
+                _ => {
+                    reader
+                        .skip_buffered()
+                        .map_err(|error| member.locate(error))?;
+                    false
+                }
             };
-            members.insert(Cow::Borrowed(name), value);
+            if is_duplicate {
+                return Err(reader.duplicate_field(member.name()));
+            }
+            Ok(())
+        })?;
+        let kind = kind.ok_or_else(|| probe.missing_field("type"))?;
+        if is_list && !matches!(kind, FieldType::Text | FieldType::Checkbox) {
+            return Err(reader.expected("an object"));
         }
-        Ok(members)
-    })
+        let page = page.ok_or_else(|| probe.missing_field("page"))?;
+        let rect = rect.ok_or_else(|| probe.missing_field("rect"))?;
+        let field = reader.without(own, |reader| Field::read_as(&kind, reader))?;
+        Ok(Self { field, page, rect })
+    }
 }

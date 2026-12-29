@@ -162,6 +162,8 @@ pub(in crate::layout) struct FieldLeaf {
     pub(in crate::layout) height: f32,
     /// The place of the first line of text.
     pub(in crate::layout) baseline: Option<f32>,
+    /// Whether the text is in the middle of a field that is higher.
+    pub(in crate::layout) is_centered: bool,
 }
 
 /// Inline storage for small child lists (up to 5 on 64-bit, up to 2 on 32-bit

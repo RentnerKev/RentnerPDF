@@ -6,7 +6,7 @@
 import * as React from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { datasetOf } from '../components/dataset.ts'
-import { fieldParts } from '../components/field-parts.ts'
+import { fieldParts, isEmpty } from '../components/field-parts.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { hasNoChildren, regionVariant } from '../components/page-regions.ts'
 import { qrCodeParts } from '../components/qr-code.ts'
@@ -722,8 +722,9 @@ export const ListField = /*#__PURE__*/ component<ListFieldProps>(
 export const ButtonField = /*#__PURE__*/ component<ButtonFieldProps<ReactNode>>(
     'ButtonField',
     (props, registry) => {
-        const { children = React.createElement(Text, null, props.label) } =
-            props
+        const children = isEmpty(props.children)
+            ? React.createElement(Text, null, props.label)
+            : props.children
         return fieldElement('button', props, registry, children)
     },
 )
