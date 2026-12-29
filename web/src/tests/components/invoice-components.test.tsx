@@ -11,6 +11,7 @@ import {
     InvoiceNotes,
     InvoiceParty,
     InvoicePaymentTerms,
+    InvoiceReferences,
     InvoiceTotals,
     invoiceToXml,
     Page,
@@ -21,6 +22,7 @@ import {
     lineTable,
     partyLines,
     paymentLines,
+    referenceLines,
     totalsTable,
 } from '../../invoice/presentation.ts'
 import type { Document as WireDocument } from '../../ir/ir.generated.ts'
@@ -796,6 +798,158 @@ function cityLine(
         line.includes(address.city),
     )
 }
+
+describe('the order details of an invoice', () => {
+    const [line] = input.lines
+    if (line === undefined) throw new Error('Expected a line')
+    const order = createInvoice({
+        ...input,
+        purchaseOrderReference: 'PO-118',
+        salesOrderReference: 'SO-55',
+        contractReference: 'C-3',
+        projectReference: 'P-7',
+        despatchAdviceReference: 'DN-204',
+        invoicingPeriod: { start: '2026-11-01', end: '2026-11-30' },
+        delivery: {
+            partyName: 'Example Warehouse',
+            address: {
+                line1: 'Example Dock 3',
+                city: 'Vienna',
+                postalCode: '1010',
+                countryCode: 'AT',
+            },
+        },
+        lines: [
+            {
+                ...line,
+                description: 'Two days\nwith exercises',
+                sellerItemId: 'ART-1001',
+                buyerItemId: 'B-77',
+                standardId: { id: '04012345123456', scheme: '0160' },
+                period: { start: '2026-11-16' },
+                charges: [{ amount: 3, reason: 'Travel' }],
+            },
+            { ...line, period: { end: '2026-11-20' } },
+        ],
+    })
+
+    test('show the references and the period with the labels of the XML view', () => {
+        expect(referenceLines({ invoice: order, locale: 'en' })).toEqual([
+            'Purchase order: PO-118',
+            'Sales order: SO-55',
+            'Contract: C-3',
+            'Project: P-7',
+            'Despatch advice: DN-204',
+            'Invoicing period: Nov 1, 2026 – Nov 30, 2026',
+        ])
+        expect(referenceLines({ invoice: order, locale: 'de-DE' })).toEqual([
+            'Bestellung: PO-118',
+            'Auftrag: SO-55',
+            'Vertrag: C-3',
+            'Projekt: P-7',
+            'Versandanzeige: DN-204',
+            'Abrechnungszeitraum: 01.11.2026 – 30.11.2026',
+        ])
+    })
+
+    test('show the delivery address as a party', () => {
+        const party = 'delivery'
+        const presentation = { invoice: order, locale: 'de-DE' }
+        const address = ['Example Dock 3', '1010 Vienna', 'Österreich']
+        expect(partyLines(presentation, { party })).toEqual([
+            'Lieferung an',
+            'Example Warehouse',
+            ...address,
+        ])
+        // The other parties need their country then as well.
+        expect(partyLines(presentation, { party: 'seller' })).toContain(
+            'Deutschland',
+        )
+        const { address: place } = order.delivery ?? input.buyer
+        const invoice = createInvoice({
+            ...input,
+            delivery: { address: place },
+        })
+        expect(
+            partyLines({ invoice, locale: 'de-DE' }, { party, heading: false }),
+        ).toEqual(['Example Buyer', ...address])
+    })
+
+    test('show the item below the name of its line', () => {
+        const { data, cellClassName } = lineTable(
+            { invoice: order, locale: 'en' },
+            {},
+        )
+        expect(cellClassName).toBe('align-top px-1')
+        expect(data.map(({ name }) => name.split('\n'))).toEqual([
+            [
+                'Training',
+                'Two days',
+                'with exercises',
+                "Seller's item ID: ART-1001",
+                "Buyer's item ID: B-77",
+                'Standard ID: 04012345123456',
+                'Invoicing period: from Nov 16, 2026',
+                'Travel: €3.00',
+            ],
+            ['Training', 'Invoicing period: until Nov 20, 2026'],
+        ])
+        const german = lineTable({ invoice: order, locale: 'de' }, {})
+        expect(german.data.at(-1)?.name).toBe(
+            'Training\nAbrechnungszeitraum: bis 20.11.2026',
+        )
+    })
+
+    test('render in both runtimes, and nothing without them', async () => {
+        const eInvoice = { invoice: order, profile: 'EN 16931' } as const
+        const own = JSON.stringify(
+            renderToIrSync(
+                <Document lang="en" eInvoice={eInvoice}>
+                    <Page>
+                        <InvoiceReferences className="mb-4" />
+                        <InvoiceParty party="delivery" />
+                    </Page>
+                </Document>,
+            ).pages,
+        )
+        const { markup } = await renderToMarkup(
+            react(
+                React.Document,
+                { lang: 'en', eInvoice },
+                react(
+                    React.Page,
+                    {},
+                    react(React.InvoiceReferences, { className: 'mb-4' }),
+                    react(React.InvoiceParty, { party: 'delivery' }),
+                ),
+            ),
+        )
+        const html = utf8.decode(markup)
+        for (const text of [
+            'Purchase order: PO-118',
+            'Deliver to',
+            'Austria',
+        ]) {
+            expect(own).toContain(JSON.stringify(text))
+            expect(html).toContain(`>${text}</rpdf-text>`)
+        }
+        expect(own).toContain('mb-4')
+        expect(html).toContain('class="mb-4"')
+
+        const plain = { invoice: createInvoice(input), locale: 'en' }
+        expect(referenceLines(plain)).toEqual([])
+        expect(partyLines(plain, { party: 'delivery' })).toEqual([])
+        const { pages } = renderToIrSync(
+            <Document eInvoice={{ ...eInvoice, invoice: plain.invoice }}>
+                <Page>
+                    <InvoiceReferences />
+                    <InvoiceParty party="delivery" />
+                </Page>
+            </Document>,
+        )
+        expect(pages[0]?.children ?? []).toEqual([])
+    })
+})
 
 describe('invoice party address', () => {
     test('names the countries only when they differ', () => {

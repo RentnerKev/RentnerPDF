@@ -37,6 +37,7 @@ interface ComponentProps {
     Marker: Props.MarkerProps
     TocEntry: Props.TocEntryProps
     InvoiceParty: InvoiceProps.InvoicePartyProps
+    InvoiceReferences: InvoiceProps.InvoiceComponentProps
     InvoiceLines: InvoiceProps.InvoiceTableProps
     InvoiceTotals: InvoiceProps.InvoiceTotalsProps
     InvoicePaymentTerms: InvoiceProps.InvoiceComponentProps
@@ -76,6 +77,7 @@ export const complete: {
     Marker: true,
     TocEntry: true,
     InvoiceParty: true,
+    InvoiceReferences: true,
     InvoiceLines: true,
     InvoiceTotals: true,
     InvoicePaymentTerms: true,

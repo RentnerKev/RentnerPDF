@@ -39,8 +39,9 @@ export interface InvoiceTotalsProps extends InvoiceTableProps {
 
 /** Selects the party whose name and address to show. @experimental */
 export interface InvoicePartyProps extends InvoiceComponentProps {
-    readonly party: 'seller' | 'buyer'
-    /** `false` leaves out the first line, "Seller" or "Buyer". */
+    /** `delivery` renders nothing on an invoice without a `delivery`. */
+    readonly party: 'seller' | 'buyer' | 'delivery'
+    /** `false` leaves out the first line, such as "Seller". */
     readonly heading?: boolean
 }
 

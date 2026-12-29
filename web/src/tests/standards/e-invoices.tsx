@@ -7,6 +7,7 @@ import {
     InvoiceNotes,
     InvoiceParty,
     InvoicePaymentTerms,
+    InvoiceReferences,
     type InvoiceTax,
     InvoiceTotals,
     Page,
@@ -59,6 +60,25 @@ const service = {
     unitPrice: '82.50',
     tax: standardVat,
 }
+
+const order = {
+    purchaseOrderReference: 'PO-2026-118',
+    salesOrderReference: 'SO-2026-55',
+    contractReference: 'CONTRACT-2026-3',
+    projectReference: 'PROJ-2026-7',
+    despatchAdviceReference: 'DN-2026-204',
+    invoicingPeriod: { start: '2026-11-01', end: '2026-11-30' },
+    delivery: {
+        partyName: 'Example Warehouse',
+        address: {
+            line1: 'Example Dock 3',
+            line2: 'Gate B',
+            city: 'Bremen',
+            postalCode: '28195',
+            countryCode: 'DE',
+        },
+    },
+} satisfies Partial<InvoiceInput>
 
 const cases: Readonly<Record<string, InvoiceInput>> = {
     'multiple-vat-rates': {
@@ -187,6 +207,41 @@ const cases: Readonly<Record<string, InvoiceInput>> = {
         lines: [service],
         prepaidAmount: 150,
     },
+    'order-details': {
+        ...header,
+        ...order,
+        number: 'INV-2026-09',
+        lines: [
+            {
+                ...service,
+                description: 'Review of the network & its documentation',
+                period: { start: '2026-11-16', end: '2026-11-20' },
+                allowances: [{ percentage: 10, reason: 'Loyalty discount' }],
+            },
+            {
+                name: 'Printed guide',
+                sellerItemId: 'ART-1001',
+                buyerItemId: 'B-77',
+                standardId: { id: '04012345123456', scheme: '0160' },
+                period: { start: '2026-11-23' },
+                unitCode: 'C62',
+                quantity: 2,
+                unitPrice: 9.95,
+                tax: reducedVat,
+            },
+        ],
+    },
+    'order-details-credit-note': {
+        ...header,
+        ...order,
+        number: 'CN-2026-10',
+        type: 'credit-note',
+        // UBL has no place for the number of the sales order alone.
+        purchaseOrderReference: undefined,
+        invoicingPeriod: { end: '2026-11-30' },
+        delivery: { address: order.delivery.address },
+        lines: [{ ...service, sellerItemId: 'SRV-1' }],
+    },
 }
 
 /** The sample invoices with a document in `lang`, which the workflow validates in English. */
@@ -208,6 +263,8 @@ export function eInvoiceSamples(lang = 'en') {
                     <InvoiceDate />
                     <InvoiceParty party="seller" />
                     <InvoiceParty party="buyer" />
+                    <InvoiceParty party="delivery" />
+                    <InvoiceReferences />
                     <InvoiceLines className="mt-4" />
                     <InvoiceTotals className="mt-4 ml-auto w-[80mm]" />
                     <InvoicePaymentTerms className="mt-4" />

@@ -1,6 +1,8 @@
 import type {
     Invoice,
+    InvoiceAddress,
     InvoiceLineAllowance,
+    InvoicePeriod,
     InvoiceTax,
 } from './Types/invoice.types.ts'
 import {
@@ -24,6 +26,93 @@ function ublTaxRegistration(id: string | undefined, scheme: string): string {
           ])
 }
 
+function ublAddress(name: string, address: InvoiceAddress): string {
+    return xmlGroup(name, [
+        xmlText('cbc:StreetName', address.line1),
+        xmlText('cbc:AdditionalStreetName', address.line2),
+        xmlText('cbc:CityName', address.city),
+        xmlText('cbc:PostalZone', address.postalCode),
+        xmlGroup('cac:Country', [
+            xmlText('cbc:IdentificationCode', address.countryCode),
+        ]),
+    ])
+}
+
+function ublPeriod(period: InvoicePeriod | undefined): string {
+    return period === undefined
+        ? ''
+        : xmlGroup('cac:InvoicePeriod', [
+              xmlText('cbc:StartDate', period.start),
+              xmlText('cbc:EndDate', period.end),
+          ])
+}
+
+/** A group with the identifier of a document, a project or an item. */
+function ublReference(
+    name: string,
+    id: string | undefined,
+    typeCode?: string,
+): string {
+    return id === undefined
+        ? ''
+        : xmlGroup(name, [
+              xmlText('cbc:ID', id),
+              xmlText('cbc:DocumentTypeCode', typeCode),
+          ])
+}
+
+/** The references in the order that the schema requires. */
+function ublReferences(invoice: Invoice, creditNote: boolean): string[] {
+    const { projectReference, purchaseOrderReference, salesOrderReference } =
+        invoice
+    return [
+        purchaseOrderReference === undefined &&
+        salesOrderReference === undefined
+            ? ''
+            : xmlGroup('cac:OrderReference', [
+                  // UBL requires the number of the purchase order. Without
+                  // one, Peppol BIS Billing writes this value.
+                  xmlText('cbc:ID', purchaseOrderReference ?? 'NA'),
+                  xmlText('cbc:SalesOrderID', salesOrderReference),
+              ]),
+        ublReference(
+            'cac:DespatchDocumentReference',
+            invoice.despatchAdviceReference,
+        ),
+        ublReference(
+            'cac:ContractDocumentReference',
+            invoice.contractReference,
+        ),
+        // A credit note has no element for the project.
+        creditNote
+            ? ublReference(
+                  'cac:AdditionalDocumentReference',
+                  projectReference,
+                  '50',
+              )
+            : ublReference('cac:ProjectReference', projectReference),
+    ]
+}
+
+function ublDelivery({ delivery, deliveryDate }: Invoice): string {
+    if (delivery === undefined && deliveryDate === undefined) return ''
+    return xmlGroup('cac:Delivery', [
+        xmlText('cbc:ActualDeliveryDate', deliveryDate),
+        delivery === undefined
+            ? ''
+            : xmlGroup('cac:DeliveryLocation', [
+                  ublAddress('cac:Address', delivery.address),
+              ]),
+        delivery?.partyName === undefined
+            ? ''
+            : xmlGroup('cac:DeliveryParty', [
+                  xmlGroup('cac:PartyName', [
+                      xmlText('cbc:Name', delivery.partyName),
+                  ]),
+              ]),
+    ])
+}
+
 function ublParty(name: string, party: Invoice['seller']): string {
     const { address, contact, electronicAddress } = party
     return xmlGroup(name, [
@@ -38,15 +127,7 @@ function ublParty(name: string, party: Invoice['seller']): string {
                 : xmlGroup('cac:PartyIdentification', [
                       xmlText('cbc:ID', party.id),
                   ]),
-            xmlGroup('cac:PostalAddress', [
-                xmlText('cbc:StreetName', address.line1),
-                xmlText('cbc:AdditionalStreetName', address.line2),
-                xmlText('cbc:CityName', address.city),
-                xmlText('cbc:PostalZone', address.postalCode),
-                xmlGroup('cac:Country', [
-                    xmlText('cbc:IdentificationCode', address.countryCode),
-                ]),
-            ]),
+            ublAddress('cac:PostalAddress', address),
             ublTaxRegistration(party.vatId, 'VAT'),
             ublTaxRegistration(party.taxRegistrationId, 'FC'),
             xmlGroup('cac:PartyLegalEntity', [
@@ -101,6 +182,28 @@ function ublAllowances(
     ]
 }
 
+function ublItem(line: Invoice['lines'][number]): string {
+    const { standardId } = line
+    return xmlGroup('cac:Item', [
+        xmlText('cbc:Description', line.description),
+        xmlText('cbc:Name', line.name),
+        ublReference('cac:BuyersItemIdentification', line.buyerItemId),
+        ublReference('cac:SellersItemIdentification', line.sellerItemId),
+        standardId === undefined
+            ? ''
+            : xmlGroup('cac:StandardItemIdentification', [
+                  xmlText('cbc:ID', standardId.id, {
+                      schemeID: standardId.scheme,
+                  }),
+              ]),
+        xmlGroup('cac:ClassifiedTaxCategory', [
+            xmlText('cbc:ID', line.tax.category),
+            xmlText('cbc:Percent', line.tax.rate),
+            ublTaxScheme('VAT'),
+        ]),
+    ])
+}
+
 function ublLine(
     line: Invoice['lines'][number],
     creditNote: boolean,
@@ -114,15 +217,9 @@ function ublLine(
             { unitCode: line.unitCode },
         ),
         xmlText('cbc:LineExtensionAmount', line.netAmount, { currencyID }),
+        ublPeriod(line.period),
         ...ublAllowances(line, currencyID),
-        xmlGroup('cac:Item', [
-            xmlText('cbc:Name', line.name),
-            xmlGroup('cac:ClassifiedTaxCategory', [
-                xmlText('cbc:ID', line.tax.category),
-                xmlText('cbc:Percent', line.tax.rate),
-                ublTaxScheme('VAT'),
-            ]),
-        ]),
+        ublItem(line),
         xmlGroup('cac:Price', [
             xmlText('cbc:PriceAmount', line.unitPrice, { currencyID }),
         ]),
@@ -170,7 +267,6 @@ function ublPayment(
 export function invoiceToUbl(invoice: Invoice): string {
     const {
         currency: currencyID,
-        deliveryDate,
         dueDate,
         payment,
         paymentTerms,
@@ -194,13 +290,11 @@ export function invoiceToUbl(invoice: Invoice): string {
             ...invoice.notes.map((note) => xmlText('cbc:Note', note)),
             xmlText('cbc:DocumentCurrencyCode', currencyID),
             xmlText('cbc:BuyerReference', invoice.buyerReference),
+            ublPeriod(invoice.invoicingPeriod),
+            ...ublReferences(invoice, creditNote),
             ublParty('cac:AccountingSupplierParty', invoice.seller),
             ublParty('cac:AccountingCustomerParty', invoice.buyer),
-            deliveryDate === undefined
-                ? ''
-                : xmlGroup('cac:Delivery', [
-                      xmlText('cbc:ActualDeliveryDate', deliveryDate),
-                  ]),
+            ublDelivery(invoice),
             payment === undefined
                 ? ''
                 : ublPayment(payment, creditNote ? dueDate : undefined),

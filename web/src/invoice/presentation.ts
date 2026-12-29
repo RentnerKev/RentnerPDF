@@ -6,10 +6,12 @@ import {
     invoiceNumberFormats,
     invoiceRateFormat,
 } from './format.ts'
-import { invoiceLabels } from './labels.ts'
+import { invoiceLabels, type InvoiceLabels } from './labels.ts'
 import type {
     InvoiceAddress,
+    InvoiceLine,
     InvoiceLineAllowance,
+    InvoicePeriod,
 } from './Types/invoice.types.ts'
 import type {
     InvoiceAmountProps,
@@ -101,33 +103,68 @@ export function partyLines(
     presentation: InvoicePresentation,
     { party, heading = true }: InvoicePartyProps,
 ): string[] {
-    const lines =
-        'rows' in presentation
-            ? presentation.rows[party]
-            : invoicePartyLines(presentation, party)
+    const lines = shownPartyLines(presentation, party)
     // The first line names the party.
     return lines.slice(heading ? 0 : 1)
 }
 
-function invoicePartyLines(
-    { invoice, locale }: InvoiceModelPresentation,
+function shownPartyLines(
+    presentation: InvoicePresentation,
     party: InvoicePartyProps['party'],
-): string[] {
-    const labels = invoiceLabels(locale)
-    const { seller, buyer } = invoice
-    const detail = invoice[party]
-    const { address, contact } = detail
-    const isAbroad = seller.address.countryCode !== buyer.address.countryCode
+): readonly string[] {
+    if ('invoice' in presentation) {
+        return party === 'delivery'
+            ? deliveryLines(presentation)
+            : invoicePartyLines(presentation, party)
+    }
+    // The view of invoice XML has a section of its own for the delivery.
+    return party === 'delivery' ? [] : presentation.rows[party]
+}
+
+/** The lines of an address, with the country if the invoice has several. */
+function invoiceAddressLines(
+    { invoice, locale }: InvoiceModelPresentation,
+    address: InvoiceAddress,
+): (string | undefined)[] {
+    const { seller, buyer, delivery } = invoice
+    const countries = [seller, buyer, delivery ?? buyer].map(
+        (party) => party.address.countryCode,
+    )
+    const { countryCode } = address
     return [
-        labels[party],
-        detail.name,
         address.line1,
         address.line2,
         cityLine(address, locale),
-        isAbroad
-            ? (displayName(locale, 'region', address.countryCode) ??
-              address.countryCode)
-            : undefined,
+        countries.every((country) => country === countryCode)
+            ? undefined
+            : (displayName(locale, 'region', countryCode) ?? countryCode),
+    ]
+}
+
+function deliveryLines(presentation: InvoiceModelPresentation): string[] {
+    const { invoice, locale } = presentation
+    const { delivery } = invoice
+    if (delivery === undefined) return []
+    return [
+        invoiceLabels(locale).deliverTo,
+        delivery.partyName ?? invoice.buyer.name,
+        ...invoiceAddressLines(presentation, delivery.address),
+    ].filter(isString)
+}
+
+function invoicePartyLines(
+    presentation: InvoiceModelPresentation,
+    party: 'seller' | 'buyer',
+): string[] {
+    const { invoice, locale } = presentation
+    const labels = invoiceLabels(locale)
+    const { seller } = invoice
+    const detail = invoice[party]
+    const { contact } = detail
+    return [
+        labels[party],
+        detail.name,
+        ...invoiceAddressLines(presentation, detail.address),
         label(labels.vatId, detail.vatId),
         label(
             labels.taxRegistrationId,
@@ -140,6 +177,60 @@ function invoicePartyLines(
         party === 'buyer'
             ? label(labels.buyerReference, invoice.buyerReference)
             : undefined,
+    ].filter(isString)
+}
+
+/** The formatted dates of a period, for example `from 01.12.2026`. */
+export function periodText(
+    labels: InvoiceLabels,
+    start: string | undefined,
+    end: string | undefined,
+): string | undefined {
+    if (start !== undefined && end !== undefined) return `${start} – ${end}`
+    if (start !== undefined) return `${labels.from} ${start}`
+    return end === undefined ? undefined : `${labels.until} ${end}`
+}
+
+/** For example "Invoicing period: 01.11.2026 – 30.11.2026". */
+function periodLine(
+    labels: InvoiceLabels,
+    locale: string,
+    period: InvoicePeriod | undefined,
+): string | undefined {
+    const [start, end] = [period?.start, period?.end].map(
+        (date) => date && formatInvoiceDate(locale, date),
+    )
+    return label(labels.invoicingPeriod, periodText(labels, start, end))
+}
+
+/** The numbers of the documents that belong to the invoice, and its period. */
+export function referenceLines(presentation: InvoicePresentation): string[] {
+    // The view of invoice XML has a section of its own for these.
+    if ('rows' in presentation) return []
+    const { invoice, locale } = presentation
+    const labels = invoiceLabels(locale)
+    return [
+        label(labels.purchaseOrder, invoice.purchaseOrderReference),
+        label(labels.salesOrder, invoice.salesOrderReference),
+        label(labels.contract, invoice.contractReference),
+        label(labels.project, invoice.projectReference),
+        label(labels.despatchAdvice, invoice.despatchAdviceReference),
+        periodLine(labels, locale, invoice.invoicingPeriod),
+    ].filter(isString)
+}
+
+/** What a line says about its item below the name. */
+function itemLines(
+    line: InvoiceLine,
+    labels: InvoiceLabels,
+    locale: string,
+): string[] {
+    return [
+        line.description,
+        label(labels.sellerItemId, line.sellerItemId),
+        label(labels.buyerItemId, line.buyerItemId),
+        label(labels.standardId, line.standardId?.id),
+        periodLine(labels, locale, line.period),
     ].filter(isString)
 }
 
@@ -163,6 +254,7 @@ function invoiceLineRows({
         id: line.id,
         name: [
             line.name,
+            ...itemLines(line, labels, locale),
             ...line.charges.map((charge) =>
                 allowanceLine(charge, labels.charge, ''),
             ),
@@ -200,8 +292,10 @@ export function lineTable(
     const hasEntries =
         'invoice' in presentation &&
         presentation.invoice.lines.some(
-            ({ allowances, charges }) =>
-                allowances.length > 0 || charges.length > 0,
+            (line) =>
+                line.allowances.length > 0 ||
+                line.charges.length > 0 ||
+                itemLines(line, labels, presentation.locale).length > 0,
         )
     return {
         className,

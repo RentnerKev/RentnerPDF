@@ -83,6 +83,28 @@ export interface InvoiceElectronicAddress {
     readonly scheme: string
 }
 
+/** @experimental A period with a start, an end or both. */
+export interface InvoicePeriod {
+    /** First day in YYYY-MM-DD format. */
+    readonly start?: string
+    /** Last day in YYYY-MM-DD format. */
+    readonly end?: string
+}
+
+/** @experimental Where the goods or services go, if not to the buyer's address. */
+export interface InvoiceDelivery {
+    /** Defaults to the buyer. */
+    readonly partyName?: string
+    readonly address: InvoiceAddress
+}
+
+/** @experimental A registered number of an item, such as its GTIN. */
+export interface InvoiceStandardId {
+    readonly id: string
+    /** Code of the list ISO 6523 ICD: '0160' for a GTIN. */
+    readonly scheme: string
+}
+
 /** @experimental */
 export interface InvoiceContact {
     readonly name: string
@@ -108,6 +130,15 @@ export interface InvoiceLineInput {
     /** Defaults to the one-based line number. */
     readonly id?: string
     readonly name: string
+    readonly description?: string
+    /** The article number of the seller. */
+    readonly sellerItemId?: string
+    /** The article number of the buyer. */
+    readonly buyerItemId?: string
+    /** For example `{ id: '04012345123456', scheme: '0160' }` for a GTIN. */
+    readonly standardId?: InvoiceStandardId
+    /** The time that this line covers, if not that of the invoice. */
+    readonly period?: InvoicePeriod
     readonly quantity: InvoiceDecimalInput
     /**
      * UN/ECE unit of measure, for example 'C62' for one, 'HUR' for an hour,
@@ -196,12 +227,24 @@ export interface InvoiceInput {
     readonly dueDate?: string
     /** Actual delivery or service date in YYYY-MM-DD format. */
     readonly deliveryDate?: string
+    /** The address of the delivery, if it is not that of the buyer. */
+    readonly delivery?: InvoiceDelivery
+    /** The time that the invoice covers, for example a month. */
+    readonly invoicingPeriod?: InvoicePeriod
     /** ISO 4217 currency code. */
     readonly currency: string
     readonly type?: InvoiceType
     readonly seller: InvoicePartyInput
     readonly buyer: Omit<InvoicePartyInput, 'taxRegistrationId'>
     readonly buyerReference?: string
+    /** The number of the order from the buyer. */
+    readonly purchaseOrderReference?: string
+    /** The number of the order at the seller. */
+    readonly salesOrderReference?: string
+    readonly contractReference?: string
+    readonly projectReference?: string
+    /** The number of the despatch advice, such as a delivery note. */
+    readonly despatchAdviceReference?: string
     /** VAT of every line, allowance and charge without its own. */
     readonly tax?: InvoiceTaxInput
     readonly lines: readonly InvoiceLineInput[]

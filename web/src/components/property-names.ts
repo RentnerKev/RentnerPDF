@@ -31,6 +31,7 @@ export const propertyNames = {
     Marker: 'name select',
     TocEntry: `${VIEW} label target format`,
     InvoiceParty: 'className party heading',
+    InvoiceReferences: 'className',
     InvoiceLines: INVOICE_TABLE,
     InvoiceTotals: `${INVOICE_TABLE} allRows`,
     InvoicePaymentTerms: 'className',

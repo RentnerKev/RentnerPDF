@@ -12,6 +12,9 @@ interface InputTypes {
     address: Input.InvoiceAddress
     electronicAddress: Input.InvoiceElectronicAddress
     contact: Input.InvoiceContact
+    period: Input.InvoicePeriod
+    delivery: Input.InvoiceDelivery
+    standardId: Input.InvoiceStandardId
     tax: Input.InvoiceTaxInput
     line: Input.InvoiceLineInput
     allowance: Input.InvoiceAllowanceInput
@@ -35,6 +38,9 @@ export const complete: {
     address: true,
     electronicAddress: true,
     contact: true,
+    period: true,
+    delivery: true,
+    standardId: true,
     tax: true,
     line: true,
     allowance: true,

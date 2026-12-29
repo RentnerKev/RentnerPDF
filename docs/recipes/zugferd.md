@@ -176,6 +176,36 @@ With the `tax` of 19 percent from above, `<InvoiceLines>` shows "Treuerabatt 10 
 - `prepaidAmount` includes VAT. It changes the amount due, but not the VAT of the invoice. Above the total, the amount due is negative, as EN 16931 allows.
 - `createInvoice()` does not split the down payment into net amount and VAT. If you have already sent an invoice with VAT for it, the final invoice may have to deduct both, in Germany by § 14 (5) UStG. Have a tax adviser check how your invoices show this.
 
+## Order, delivery and item details
+
+Many buyers, public authorities among them, only accept an invoice that names their order. These fields are optional. The brackets contain their business terms in EN 16931:
+
+| Field of the invoice      | What it is                                                                                                     | Shown by                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `buyerReference`          | The reference that the buyer asks for, in Germany the Leitweg-ID of an authority (BT-10)                       | `<InvoiceParty party="buyer">`    |
+| `purchaseOrderReference`  | The number of the order from the buyer (BT-13)                                                                 | `<InvoiceReferences>`             |
+| `salesOrderReference`     | The number of the order at the seller (BT-14)                                                                  | `<InvoiceReferences>`             |
+| `contractReference`       | The number of the contract (BT-12)                                                                             | `<InvoiceReferences>`             |
+| `projectReference`        | The number of the project (BT-11)                                                                              | `<InvoiceReferences>`             |
+| `despatchAdviceReference` | The number of the despatch advice, such as a delivery note (BT-16)                                             | `<InvoiceReferences>`             |
+| `invoicingPeriod`         | The time that the invoice covers, such as `{ start: '2026-11-01', end: '2026-11-30' }` (BG-14)                 | `<InvoiceReferences>`             |
+| `deliveryDate`            | The day of the delivery or service (BT-72)                                                                     | `<InvoiceDate>`                   |
+| `delivery`                | The `address` of the delivery if it is not that of the buyer, and a `partyName` if it has another name (BG-15) | `<InvoiceParty party="delivery">` |
+
+| Field of a line | What it is                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| `description`   | More about the item than its name (BT-154)                                                  |
+| `sellerItemId`  | The article number of the seller (BT-155)                                                   |
+| `buyerItemId`   | The article number of the buyer (BT-156)                                                    |
+| `standardId`    | A registered number, such as `{ id: '04012345123456', scheme: '0160' }` for a GTIN (BT-157) |
+| `period`        | The time that the line covers, if it is not that of the invoice (BG-26)                     |
+
+- `<InvoiceLines>` shows the details of a line below its name.
+- `<InvoiceReferences>` and `<InvoiceParty party="delivery">` render nothing on an invoice without these fields, so they can always be part of a template.
+- A period has a start, an end or both. It cannot end before it starts.
+- UBL requires the number of the purchase order as soon as an invoice has a `salesOrderReference`. Without one, the XML contains `NA` in its place, as [Peppol](https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-OrderReference/) asks for. CII has no such rule.
+- `readXmlInvoice()` uses the same names for what it reads, except in the `item` of a line: `sellerId` and `buyerId` there are `sellerItemId` and `buyerItemId` here.
+
 ## What the components show
 
 The components write their labels in German for a German `lang` of the document and in English for any other. Numbers, dates and the names of countries follow the language itself.
@@ -184,7 +214,7 @@ The components write their labels in German for a German `lang` of the document 
 - `<InvoiceLines>` lists the charges and allowances of a line below its name, and an allowance has a minus sign.
 - `<InvoiceTotals>` names what a charge is for. Several charges share one row with their sum. The prepaid amount has a row of its own.
 - `<InvoiceTotals>` leaves out a total that only repeats the row before it: the total excluding VAT without charges and allowances, the total VAT with one VAT rate, and the total including VAT while it is the amount due. The invoice above has three rows: "Positionssumme", "USt. 19 %" and "Zahlbetrag". `<InvoiceTotals allRows />` shows every total.
-- `<InvoiceParty>` ends the address with the name of the country, such as "Österreich", only if the seller and the buyer are in different countries. `heading={false}` leaves out its first line, "Verkäufer" or "Käufer", for example in an address field.
+- `<InvoiceParty>` ends the address with the name of the country, such as "Österreich", only if the seller, the buyer and the delivery are not all in one country. `heading={false}` leaves out its first line, "Verkäufer", "Käufer" or "Lieferung an", for example in an address field.
 - `<InvoicePaymentTerms>` shows the IBAN in groups of four characters.
 - The cells of both tables have the class `px-1`, which keeps the columns apart. `cellClassName` replaces it, for example with `cellClassName="border-b border-gray-200 px-2 py-1"`.
 

@@ -9,6 +9,7 @@ import {
     invoiceRateFormat,
 } from './format.ts'
 import type { InvoiceLabels } from './labels.ts'
+import { periodText } from './presentation.ts'
 import type {
     XmlInvoiceAllowanceCharge,
     XmlInvoiceAmount,
@@ -119,11 +120,7 @@ export function xmlInvoiceText(
     }
 
     function period(value: XmlInvoicePeriod | undefined) {
-        const start = date(value?.start)
-        const end = date(value?.end)
-        if (start !== undefined && end !== undefined) return `${start} – ${end}`
-        if (start !== undefined) return `${labels.from} ${start}`
-        return end === undefined ? undefined : `${labels.until} ${end}`
+        return periodText(labels, date(value?.start), date(value?.end))
     }
 
     function code(

@@ -107,7 +107,7 @@ export function optionalDate(
     return value === undefined ? undefined : inputDate(value, path, report)
 }
 
-function invoiceAddress(
+export function invoiceAddress(
     value: InvoiceAddress,
     path: string,
     report: ReportMistake,
