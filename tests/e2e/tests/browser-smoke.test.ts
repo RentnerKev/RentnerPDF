@@ -90,9 +90,19 @@ function build(
     }
 }
 
+/** The chunk that starts the worker of the package, with the files it names. */
+const starter = [
+    'rentnerpdf_worker-test.js',
+    'wasm/pkg/rentnerpdf_worker.js',
+    'rentnerpdf_wasm_bg-test.wasm',
+    'NotoSans-Bold-test.ttf',
+    'fonts/NotoSans-BoldItalic.ttf',
+].join()
+
 test('requires a separate viewer worker pointing to its bundled WASM', () => {
     const output = build({
         'index-a1.js': 'usePdf()',
+        'client-d4.js': starter,
         // `@rentnerkev/pdf/wasm-binary?url` for `wasmModule`.
         'checks-c3.js': 'const url = "/assets/rentnerpdf_wasm_bg-DEQ_z1b.wasm"',
         'pdf.worker-b2.js': 'import("rentnerpdf_wasm-test.js")',
@@ -155,10 +165,34 @@ test('rejects engine code in a page, a worker without the engine and missing or 
         [
             {
                 'index-a1.js': 'class NativeEngine {}',
+                'client-d4.js': starter,
                 'pdf.worker-b2.js': worker,
             },
             engineAssets,
             'assets/index-a1.js: NativeEngine',
+        ],
+        [
+            // Also in the chunk that starts the worker.
+            {
+                'client-d4.js': `${starter}; import("rentnerpdf_wasm-test.js")`,
+                'pdf.worker-b2.js': worker,
+            },
+            engineAssets,
+            'assets/client-d4.js: rentnerpdf_wasm',
+        ],
+        [
+            {
+                'index-a1.js': 'const font = "NotoSans-Bold-test.ttf"',
+                'client-d4.js': starter,
+                'pdf.worker-b2.js': worker,
+            },
+            engineAssets,
+            'assets/index-a1.js: NotoSans',
+        ],
+        [
+            { 'index-a1.js': 'usePdf()', 'pdf.worker-b2.js': worker },
+            engineAssets,
+            'Expected one chunk that starts the worker of the package, found none',
         ],
         [
             { 'index-a1.js': 'usePdf()' },
@@ -166,7 +200,7 @@ test('rejects engine code in a page, a worker without the engine and missing or 
             'one render worker chunk',
         ],
         [
-            { 'index-a1.js': 'usePdf()', 'pdf.worker-b2.js': 'serve()' },
+            { 'client-d4.js': starter, 'pdf.worker-b2.js': 'serve()' },
             engineAssets,
             'does not load the WebAssembly engine',
         ],

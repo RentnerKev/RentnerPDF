@@ -79,7 +79,7 @@ describe('schedulePdfRender', () => {
         const holder = stateHolder()
         schedulePdfRender({
             document: doc('a'),
-            engine: renderer,
+            engine: () => renderer,
             debounceMs: 0,
             update: holder.update,
         })
@@ -104,7 +104,7 @@ describe('schedulePdfRender', () => {
         // one drops its own.
         const cancel = schedulePdfRender({
             document: doc('b'),
-            engine: renderer,
+            engine: () => renderer,
             debounceMs: 0,
             update: holder.update,
         })
@@ -126,7 +126,7 @@ describe('schedulePdfRender', () => {
         const holder = stateHolder()
         schedulePdfRender({
             document: doc('a'),
-            engine: renderer,
+            engine: () => renderer,
             debounceMs: 20,
             update: holder.update,
         })
@@ -148,7 +148,7 @@ describe('schedulePdfRender', () => {
         const holder = stateHolder()
         const cancel = schedulePdfRender({
             document: doc('a'),
-            engine: renderer,
+            engine: () => renderer,
             debounceMs: 10,
             update: holder.update,
         })
@@ -162,7 +162,7 @@ describe('schedulePdfRender', () => {
         const holder = stateHolder()
         const cancel = schedulePdfRender({
             document: doc('a'),
-            engine: renderer,
+            engine: () => renderer,
             debounceMs: 0,
             update: holder.update,
         })
@@ -183,7 +183,7 @@ describe('schedulePdfRender', () => {
         const { promise, resolve } = Promise.withResolvers<PdfRenderer>()
         const cancel = schedulePdfRender({
             document: doc('a'),
-            engine: promise,
+            engine: () => promise,
             debounceMs: 0,
             update: holder.update,
         })
@@ -199,7 +199,7 @@ describe('schedulePdfRender', () => {
         const holder = stateHolder()
         schedulePdfRender({
             document: doc('a'),
-            engine: renderer,
+            engine: () => renderer,
             debounceMs: 0,
             update: holder.update,
         })
@@ -209,7 +209,7 @@ describe('schedulePdfRender', () => {
         const done = holder.current()
         schedulePdfRender({
             document: doc('b'),
-            engine: renderer,
+            engine: () => renderer,
             debounceMs: 0,
             update: holder.update,
         })
@@ -228,7 +228,7 @@ describe('schedulePdfRender', () => {
         })
         schedulePdfRender({
             document: doc('c'),
-            engine: renderer,
+            engine: () => renderer,
             debounceMs: 0,
             update: holder.update,
         })
@@ -250,7 +250,7 @@ describe('schedulePdfRender', () => {
             const holder = stateHolder()
             schedulePdfRender({
                 document: doc('a'),
-                engine,
+                engine: () => engine,
                 debounceMs: 0,
                 update: holder.update,
             })
@@ -269,7 +269,7 @@ describe('schedulePdfRender', () => {
         const reason = new Error('no worker here')
         schedulePdfRender({
             document: doc('a'),
-            engine: () => Promise.reject(reason),
+            engine: () => () => Promise.reject(reason),
             debounceMs: 0,
             update: holder.update,
         })

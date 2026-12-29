@@ -31,7 +31,8 @@ import { outputFiles } from './traced-package.ts'
 //   `@rentnerkev/pdf/node`),
 // - the production build with `usePdf()`, `<PdfPreview>` and
 //   `createWorkerEngine()` passes, its pages hold no engine code and its
-//   render worker does, with the engine files that the Vite plugin adds,
+//   render workers do, that of the package and one of the app, with the
+//   engine files that the Vite plugin adds,
 // - and the Playwright tests of the fixture pass in Chromium and Firefox
 //   against `vite preview`: the worker engine, the React preview, the
 //   viewer, and the live preview compared with the exported PDF. The engine
@@ -185,6 +186,7 @@ const viewerWasmBudgets = {
  */
 export const engineFiles = [
     ['rentnerpdf_wasm', 'js'],
+    ['rentnerpdf_worker', 'js'],
     ['rentnerpdf_wasm_bg', 'wasm'],
     ['rentnerpdf_invoice', 'wasm'],
     ['NotoSans-Regular', 'ttf'],
@@ -194,7 +196,14 @@ export const engineFiles = [
 ] as const
 
 /**
- * Checks the production build: engine code only in the render worker, and
+ * The names of the files that `createWorkerEngine()` on the page passes to the
+ * worker of the package, as they are in the package and in a build.
+ */
+const workerFileNames =
+    /(?:rentnerpdf_w(?:orker|asm_bg)|NotoSans-\w+)(?:-[\w-]+)?\.(?:js|wasm|ttf)/g
+
+/**
+ * Checks the production build: engine code only in the render workers, and
  * every engine file once.
  */
 export function checkBuild(dist: string): void {
@@ -233,17 +242,30 @@ export function checkBuild(dist: string): void {
             )
     }
     const glue = scripts.find((name) => name.startsWith('rentnerpdf_wasm-'))!
-    const engineScripts = new Set([...workers, ...viewers, glue])
+    const packageWorker = scripts.find((name) =>
+        name.startsWith('rentnerpdf_worker-'),
+    )!
+    const engineScripts = new Set([...workers, ...viewers, glue, packageWorker])
+    const pages = scripts
+        .filter((name) => !engineScripts.has(name))
+        .map((name) => ({
+            path: `assets/${name}`,
+            text: readFileSync(join(assets, name), 'utf8'),
+        }))
+    const starters = pages.filter(({ text }) => text.includes(packageWorker))
+    if (starters.length !== 1)
+        throw new Error(
+            `Expected one chunk that starts the worker of the package, found ${starters.map(({ path }) => path).join(', ') || 'none'}`,
+        )
     const leaks = clientLeaks(
-        scripts
-            .filter((name) => !engineScripts.has(name))
-            .map((name) => ({
-                path: `assets/${name}`,
-                text: readFileSync(join(assets, name), 'utf8').replaceAll(
-                    wasmAssetUrl,
-                    '',
-                ),
-            })),
+        pages.map(({ path, text }) => ({
+            path,
+            // The chunk with the worker's URL names its files as well.
+            text: text.replaceAll(
+                path === starters[0]?.path ? workerFileNames : wasmAssetUrl,
+                '',
+            ),
+        })),
     )
     if (leaks.length > 0)
         throw new Error(

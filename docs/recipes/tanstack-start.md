@@ -346,40 +346,24 @@ import type { PreviewRenderOptions } from '@rentnerkev/pdf/react'
 import { invoiceDocument } from './invoice-document.ts'
 import type { InvoiceDraft } from './invoice-draft.ts'
 
-// One engine per browser tab, started by the first render. Vite bundles the
-// worker; `rentnerPdf()` in vite.config.ts serves the WebAssembly engine and
-// the default fonts.
+// One engine per browser tab, started by the first render. `rentnerPdf()` in
+// vite.config.ts serves the worker, the WebAssembly engine and the default
+// fonts.
 let engine: Promise<WorkerEngine> | undefined
-function pdfEngine(): Promise<WorkerEngine> {
-    return (engine ??= createWorkerEngine({
-        worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
-            type: 'module',
-        }),
-    }))
-}
 
 /** A Web Worker lays out the pages. The draft never leaves the browser. */
 export async function renderInBrowser(
     draft: InvoiceDraft,
     options: PreviewRenderOptions,
 ) {
-    return (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
+    engine ??= createWorkerEngine()
+    return (await engine).renderPreview(invoiceDocument(draft), options)
 }
 ```
 
-The worker, `pdf.worker.ts`:
+`rentnerPdf()` in `vite.config.ts` serves the files that this needs at run time, the worker, the WebAssembly engine and the default fonts, from the installed package: in `vite dev`, and as files of the client build. There is nothing to copy and no `assetBaseUrl` to set.
 
-<!-- snippet: examples/tanstack-start/src/pdf/pdf.worker.ts -->
-
-```ts
-import { serveRenderWorker } from '@rentnerkev/pdf'
-
-serveRenderWorker()
-```
-
-`rentnerPdf()` in `vite.config.ts` serves the files that the engine loads at run time, the WebAssembly engine and the default fonts, from the installed package: in `vite dev`, and as files of the client build. There is nothing to copy and no `assetBaseUrl` to set.
-
-**The pitfall it fixes:** Vite bundles the worker, but not these files. Without the plugin, `vite build` succeeds, and the first preview fails in the browser because the engine cannot load. The plugin's client check allows `createWorkerEngine()` on the page and the engine in the worker's own bundle, so the editor needs no `rentnerPdf({ client: 'allow' })`.
+**The pitfall it fixes:** Vite does not add these files on its own. Without the plugin, `vite build` succeeds, and the first preview fails in the browser with an error that names the plugin. The plugin's client check allows `createWorkerEngine()` on the page, so the editor needs no `rentnerPdf({ client: 'allow' })`.
 
 ### An existing PDF
 

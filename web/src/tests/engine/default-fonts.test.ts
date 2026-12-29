@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createEngine, type DocumentInput } from '../../index.ts'
-import { defaultFontFiles } from '../../engine/default-fonts.ts'
+import { defaultFontFiles } from '../../engine/default-font-urls.ts'
 import { pdfText } from '../fixtures.ts'
 
 type PinnedFile = {

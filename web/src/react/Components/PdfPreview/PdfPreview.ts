@@ -27,14 +27,14 @@ const LivePreview = /* @__PURE__ */ onDemand<PdfLivePreviewProps<unknown>>(
  * />
  * ```
  *
- * With `document` and `engine`, the PDF is shown in the browser's own viewer:
+ * With `document`, the PDF is shown in the browser's own viewer:
  * `usePdf` and an `<iframe>` of its object URL. The previous PDF stays visible
  * while a newer document renders; each PDF gets a fresh frame, so the frame's
  * history stays empty. A missing document shows the fallback. Other props go
  * to the `<iframe>`.
  *
  * ```tsx
- * <PdfPreview document={<Invoice invoice={invoice} />} engine={engine} className="h-full w-full" />
+ * <PdfPreview document={<Invoice invoice={invoice} />} className="h-full w-full" />
  * ```
  *
  * @experimental Exempt from SemVer in 1.x until promoted, like `usePdf`.

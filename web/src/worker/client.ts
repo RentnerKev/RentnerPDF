@@ -36,7 +36,9 @@ import type {
 import type { WarningReporter } from '../engine/Types/warning-reporter.types.ts'
 import type { Evaluated } from '../jsx/Types/evaluate.types.ts'
 import { connectWorker } from './connection.ts'
+import { startPackageWorker } from './package-worker.ts'
 import type {
+    StartedWorker,
     WorkerConnection,
     WorkerRequestFactory,
 } from './Types/connection.types.ts'
@@ -53,9 +55,9 @@ function unexpected(reply: WorkerReply): TypeError {
     )
 }
 
-function stop(worker: RenderWorkerPort): void {
-    if (worker.terminate !== undefined) worker.terminate()
-    else worker.close?.()
+function stop(worker: RenderWorkerPort | undefined): void {
+    if (worker?.terminate !== undefined) worker.terminate()
+    else worker?.close?.()
 }
 
 function readPdf(reply: WorkerReply): PdfBytes {
@@ -124,27 +126,34 @@ async function renderInWorker<T>(
 }
 
 /**
- * Creates an engine that renders in a Web Worker running
- * `serveRenderWorker()`; reuse it for every render. The worker loads the
- * WebAssembly engine and the fonts once.
+ * Creates an engine that renders in a Web Worker, so the page stays
+ * responsive; reuse it for every render. The worker loads the WebAssembly
+ * engine and the fonts once. `usePdf()` and `<PdfPreview>` start one
+ * themselves, so they need this only for your own fonts, theme or limits.
  *
  * ```ts
- * const engine = await createWorkerEngine({
- *     worker: new Worker(new URL('./pdf.worker.ts', import.meta.url), {
- *         type: 'module',
- *     }),
- * })
+ * const engine = await createWorkerEngine({ fonts: [inter] })
  * const pdf = await engine.render(<Invoice invoice={invoice} />, { signal })
  * ```
+ *
+ * The worker comes with the package. `worker` takes your own, which calls
+ * `serveRenderWorker()`.
  *
  * @experimental Exempt from SemVer in 1.x until promoted: the render
  * worker API and its protocol may change in a minor release.
  */
-export async function createWorkerEngine({
-    worker,
-    wasmModule,
-    ...options
-}: WorkerEngineOptions): Promise<WorkerEngine> {
+export function createWorkerEngine(
+    options: WorkerEngineOptions = {},
+): Promise<WorkerEngine> {
+    return openWorkerEngine(options)
+}
+
+/** Creates the engine; `onBroken` hears of a worker that is of no more use. */
+export async function openWorkerEngine(
+    { worker, wasmModule, ...options }: WorkerEngineOptions,
+    onBroken?: () => void,
+): Promise<WorkerEngine> {
+    let port = worker
     let connection: WorkerConnection | undefined
     let version: string
     let exportsPages: boolean
@@ -155,7 +164,13 @@ export async function createWorkerEngine({
         report = warningReporter(options.onWarning)
         const prepared = prepareEngineOptions(options)
         rememberAssetBase(prepared.assetBaseUrl)
-        connection = connectWorker(worker)
+        const started: StartedWorker =
+            worker === undefined
+                ? startPackageWorker(prepared.assetBaseUrl)
+                : { port: worker }
+        const { files, missing } = started
+        port = started.port
+        connection = connectWorker(port, { missing, onBroken })
         const reply = await connection.request(() => [
             {
                 type: 'init',
@@ -177,6 +192,7 @@ export async function createWorkerEngine({
                                         ? resolveLocationUrl(wasmModule)
                                         : wasmModule,
                           }),
+                    ...(files === undefined ? {} : { files }),
                 },
             },
             [],
@@ -191,7 +207,7 @@ export async function createWorkerEngine({
         )
     } catch (error) {
         connection?.close(error)
-        stop(worker)
+        stop(port)
         throw toRentnerPdfError(error)
     }
     const connected = connection
@@ -204,7 +220,7 @@ export async function createWorkerEngine({
             connected.close(
                 new RentnerPdfError('ENGINE_CLOSED', 'the engine was closed'),
             )
-            stop(worker)
+            stop(port)
         })
     }
 

@@ -183,7 +183,9 @@ const selections = [
             // Warnings for unknown properties with a suggestion (#494):
             // +3,791 B, 47,931 bytes. `onWarning` and the warnings in the
             // console during development (#488): +844 B, 48,774 bytes.
-            budget: 48 * 1024,
+            // The worker of the package: what starts it and the URLs of the
+            // files that it loads (#530): +1,572 B, 50,346 bytes.
+            budget: 49 * 1024 + 256,
             excluded: [...engineModules, 'worker/serve', 'invoice/'],
         },
         {
@@ -311,9 +313,12 @@ for (const { entry, symbol, budget, excluded } of selections) {
                             { filter: /^selection\.ts$/ },
                             ({ path }) => ({ path, namespace: 'fixture' }),
                         )
-                        // Comes with the first use of its tab.
+                        // The invoice tab comes with its first use, and the
+                        // engine of the page with the first render.
                         builder.onResolve(
-                            { filter: /\/ViewerInvoice\.js$/ },
+                            {
+                                filter: /\/(?:ViewerInvoice|shared-engine)\.js$/,
+                            },
                             ({ path, kind }) =>
                                 kind === 'dynamic-import'
                                     ? { path, external: true }
@@ -376,7 +381,15 @@ for (const { entry, symbol, budget, excluded } of selections) {
         } else {
             expect(code).not.toContain('rentnerpdf_viewer')
         }
-        if (symbol === 'serveRenderWorker' || symbol === 'createEngine') {
+        // Only the page starts the worker of the package.
+        expect(code.includes('rentnerpdf_worker.js')).toBe(
+            symbol === 'createWorkerEngine',
+        )
+        if (
+            symbol === 'serveRenderWorker' ||
+            symbol === 'createEngine' ||
+            symbol === 'createWorkerEngine'
+        ) {
             expect(code).toContain('rentnerpdf_wasm_bg.wasm')
             expect(code).toMatch(defaultFontAsset)
         } else {
@@ -542,8 +555,9 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
     const entry = loadedWith(chunkOf('Components/PdfPreview/PdfPreview'))
     expect(total(entry)).toBeGreaterThan(1024)
     // 1.3.1: `usePdf()` keeps the render progress.
-    // 1.4.0: function declarations: +111 B, 5,962 bytes.
-    expect(total(entry)).toBeLessThanOrEqual(5 * 1024 + 896)
+    // 1.4.0: function declarations: +111 B, 5,962 bytes. The engine of the
+    // page is loaded on demand (#530): +158 B, 6,120 bytes.
+    expect(total(entry)).toBeLessThanOrEqual(6 * 1024)
     const preview = loadedWith(
         chunkOf('Components/PdfPreview/Components/LivePreview'),
     )
@@ -553,6 +567,20 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
         expect(
             preview.has(chunkOf(`Components/PdfViewer/Components/${tool}`)),
         ).toBe(false)
+})
+
+test('loads the engine of the page with the first render of usePdf()', async () => {
+    const { chunkOf, loadedWith, modulesOf } = await splitBuild('Hooks/usePdf')
+    const hook = loadedWith(chunkOf('Hooks/usePdf'))
+    const engine = chunkOf('shared-engine', 'worker')
+    expect(hook.has(engine)).toBe(false)
+    expect(modulesOf(hook).join('\n')).not.toMatch(/dist\/(?:worker|wasm)\//)
+    // The engine itself comes with the worker, never with the page.
+    const loaded = modulesOf(loadedWith(engine)).join('\n')
+    expect(loaded).toContain('dist/worker/package-worker.js')
+    expect(loaded).not.toMatch(
+        /dist\/(?:wasm\/loader|engine\/(?:backends|default-fonts)|worker\/serve)/,
+    )
 })
 
 test('loads the invoice tab of PdfViewer on demand', async () => {

@@ -26,6 +26,7 @@ import type {
     PageNumbering as ReactPageNumbering,
     Style as ReactStyle,
 } from '../../react.ts'
+import { createWorkerEngine } from '../../worker.ts'
 import type { WorkerEngine } from '../../worker.ts'
 
 type Equal<A, B> =
@@ -154,6 +155,21 @@ export const unknownSource: MergeSource = { pages: selection }
 export const crooked: PageSelection = { pageIndex: 0, rotate: 45 }
 // @ts-expect-error: a range has both ends
 export const openRange: PageSelection = { from: 3 }
+
+// The worker comes with the package, or from the application.
+export function workerEngines(worker: Worker, port: MessagePort) {
+    // @ts-expect-error: the worker renders on WebAssembly with one thread
+    void createWorkerEngine({ threads: 2 })
+    // @ts-expect-error: a worker, not the URL of its script
+    void createWorkerEngine({ worker: '/pdf.worker.js' })
+    return [
+        createWorkerEngine(),
+        createWorkerEngine({ fonts: [new ArrayBuffer(4)], strict: true }),
+        createWorkerEngine({ worker }),
+        createWorkerEngine({ worker: port }),
+        createWorkerEngine({ worker: undefined }),
+    ] satisfies Promise<WorkerEngine>[]
+}
 
 // The worker engine shares the lifecycle; `terminate()` became `close()`.
 export async function workerLifecycle(worker: WorkerEngine): Promise<void> {

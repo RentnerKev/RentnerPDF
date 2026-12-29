@@ -62,8 +62,8 @@ export interface RenderWorkerPort {
 /**
  * Options of `createWorkerEngine`: the engine options of `createEngine`
  * that can cross to a worker (fonts, theme, limits, `strict`,
- * caches, `wasmModule`, `assetBaseUrl`) and the worker to render in. The
- * worker always renders on WebAssembly with one thread; a relative
+ * caches, `wasmModule`, `assetBaseUrl`) and, if it is your own, the worker to
+ * render in. The worker always renders on WebAssembly with one thread; a relative
  * `assetBaseUrl` or `wasmModule` URL resolves against the page, not the
  * worker.
  */
@@ -72,12 +72,13 @@ export interface WorkerEngineOptions extends Omit<
     'backend' | 'threads'
 > {
     /**
-     * The worker that runs `serveRenderWorker()`, for example
+     * Your own worker that runs `serveRenderWorker()`, for example
      * `new Worker(new URL('./pdf.worker.ts', import.meta.url), { type: 'module' })`,
-     * or a `MessagePort` whose other end is served. The engine owns it:
-     * `close()` stops it, and so does a failed `createWorkerEngine`.
+     * or a `MessagePort` whose other end is served. Defaults to the worker of
+     * the package. The engine owns it: `close()` stops it, and so does a
+     * failed `createWorkerEngine`.
      */
-    readonly worker: RenderWorkerPort
+    readonly worker?: RenderWorkerPort | undefined
 }
 
 /**

@@ -1,16 +1,5 @@
-import { assetUrl, readFileUrl } from './asset-base.ts'
-
-/**
- * The Noto Sans family bundled with the package (D-21), registered as default
- * fonts. The files ship next to the compiled code in `dist/fonts`, with their
- * license (`OFL.txt`) and sources (`sources.json`).
- */
-export const defaultFontFiles = [
-    'NotoSans-Regular.ttf',
-    'NotoSans-Bold.ttf',
-    'NotoSans-Italic.ttf',
-    'NotoSans-BoldItalic.ttf',
-] as const
+import { readFileUrl } from './asset-base.ts'
+import { defaultFontUrls } from './default-font-urls.ts'
 
 /** The reads in progress or done, by asset base URL (`undefined`: the package). */
 const loading = new Map<string | undefined, Promise<Uint8Array[]>>()
@@ -19,42 +8,6 @@ async function fetchFont(url: URL): Promise<Uint8Array> {
     const response = await fetch(url)
     if (!response.ok) throw new Error(`HTTP ${response.status} for ${url.href}`)
     return new Uint8Array(await response.arrayBuffer())
-}
-
-/**
- * The fonts next to this module. Literal URLs keep them visible to server
- * file tracers; `@vite-ignore` keeps bundlers from copying them into
- * client output (browsers use `assetBaseUrl` or a copy step instead).
- */
-function bundledFontUrls(): URL[] {
-    const urls = {
-        'NotoSans-Regular.ttf': new URL(
-            /* @vite-ignore */ '../fonts/NotoSans-Regular.ttf',
-            import.meta.url,
-        ),
-        'NotoSans-Bold.ttf': new URL(
-            /* @vite-ignore */ '../fonts/NotoSans-Bold.ttf',
-            import.meta.url,
-        ),
-        'NotoSans-Italic.ttf': new URL(
-            /* @vite-ignore */ '../fonts/NotoSans-Italic.ttf',
-            import.meta.url,
-        ),
-        'NotoSans-BoldItalic.ttf': new URL(
-            /* @vite-ignore */ '../fonts/NotoSans-BoldItalic.ttf',
-            import.meta.url,
-        ),
-    }
-    return defaultFontFiles.map((name) => urls[name])
-}
-
-/** The fonts in the `fonts/` directory under `assetBaseUrl`, or the package's. */
-function fontUrls(assetBaseUrl: string | undefined): URL[] {
-    return assetBaseUrl === undefined
-        ? bundledFontUrls()
-        : defaultFontFiles.map((name) =>
-              assetUrl(`fonts/${name}`, assetBaseUrl),
-          )
 }
 
 export async function readFontFiles(
@@ -81,7 +34,7 @@ function fontSource(assetBaseUrl: string | undefined): string {
 export function loadDefaultFonts(assetBaseUrl?: string): Promise<Uint8Array[]> {
     const cached = loading.get(assetBaseUrl)
     if (cached !== undefined) return cached
-    const reading = readFontFiles(fontUrls(assetBaseUrl)).catch(
+    const reading = readFontFiles(defaultFontUrls(assetBaseUrl)).catch(
         (error: unknown) => {
             loading.delete(assetBaseUrl)
             throw new Error(

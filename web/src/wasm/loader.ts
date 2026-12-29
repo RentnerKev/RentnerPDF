@@ -3,6 +3,7 @@
 // `EngineOptions.assetBaseUrl` or the adjacent pkg directory from the local
 // build or the published package.
 import { assetUrl, readFileUrl } from '../engine/asset-base.ts'
+import { engineModuleUrl } from './file-urls.ts'
 import type { WasmBinding, WasmModuleSource } from './Types/binding.types.ts'
 
 const moduleFile = 'rentnerpdf_wasm_bg.wasm'
@@ -41,21 +42,13 @@ function glueUrl(assetBaseUrl?: string): string {
         : assetUrl('wasm/pkg/rentnerpdf_wasm.js', assetBaseUrl).href
 }
 
-/** The module `pkg/` holds next to this one, with a literal URL like its glue. */
-function bundledModuleUrl(): URL {
-    return new URL(
-        /* @vite-ignore */ './pkg/rentnerpdf_wasm_bg.wasm',
-        import.meta.url,
-    )
-}
-
 /**
  * Where the module of loaded glue is when the glue cannot find it itself:
  * Turbopack and webpack give the bundled files new names, and the glue drops
  * the query of `assetBaseUrl`.
  */
 function moduleUrl(glue: string): string | undefined {
-    if (glue === glueUrl()) return bundledModuleUrl().href
+    if (glue === glueUrl()) return engineModuleUrl().href
     return new URL(glue).search === ''
         ? undefined
         : assetUrl(moduleFile, glue).href
@@ -86,7 +79,7 @@ async function candidates(assetBaseUrl: string | undefined): Promise<string[]> {
 /** Node.js and Bun read the module next to a `file:` glue from disk. */
 function readModule(url: string): Promise<Uint8Array> {
     return readFileUrl(
-        url === glueUrl() ? bundledModuleUrl() : new URL(moduleFile, url),
+        url === glueUrl() ? engineModuleUrl() : new URL(moduleFile, url),
         'WebAssembly',
     )
 }

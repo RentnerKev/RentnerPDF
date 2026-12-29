@@ -16,6 +16,7 @@ const engineFiles = [
     'wasm/pkg/rentnerpdf_invoice.wasm',
     'wasm/pkg/rentnerpdf_wasm.js',
     'wasm/pkg/rentnerpdf_wasm_bg.wasm',
+    'wasm/pkg/rentnerpdf_worker.js',
 ].map((path) => ({
     name: path.replace(/^.*\//, ''),
     path,
@@ -63,7 +64,7 @@ describe('engine files in a build', () => {
             .filter((path) => /^(?!tests|playground).*\.ts$/.test(path))
             .map((path) => readFileSync(new URL(path, source), 'utf8'))
             .filter((code) => /@vite-ignore \*\/ '\.\.?\/\w+\//.test(code))
-        expect(modules).toHaveLength(3)
+        expect(modules).toHaveLength(4)
 
         const { code, emitted } = renderInWorker(modules.join('\n'))
         const sorted = emitted.toSorted((left, right) =>

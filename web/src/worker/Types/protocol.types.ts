@@ -10,6 +10,12 @@ import type { WasmModuleSource } from '../../wasm/Types/binding.types.ts'
 /** Marks the messages of this protocol and its version. */
 export type WorkerProtocol = 'rentnerpdf-worker/1'
 
+/** The files of the package that its own render worker loads, as URLs. */
+export interface WorkerEngineFiles {
+    readonly module: string
+    readonly fonts: readonly string[]
+}
+
 /** What the worker needs to create its engine; plain data `postMessage` clones. */
 export interface WorkerEngineInit {
     readonly settings: BackendSettings
@@ -22,6 +28,8 @@ export interface WorkerEngineInit {
     readonly wasmModule?: Exclude<WasmModuleSource, URL>
     /** `EngineOptions.assetBaseUrl`, resolved against the page. */
     readonly assetBaseUrl?: string
+    /** Only for the worker of the package. */
+    readonly files?: WorkerEngineFiles
 }
 
 /** What the page asks the worker to do. */

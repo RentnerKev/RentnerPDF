@@ -14,6 +14,7 @@ import type {
     UsePdfState,
 } from '../../../react/Types/preview.types.ts'
 import { usePdf } from '../../../react/Hooks/usePdf.ts'
+import { replaceWorker } from '../../worker/fake-worker.ts'
 import { withReactRoot } from '../client-root.ts'
 
 const { Activity, StrictMode, act, createElement, useEffect, useLayoutEffect } =
@@ -403,6 +404,72 @@ clientTest(
 function unusedEngine(): never {
     throw new Error('A missing document must never need an engine')
 }
+
+test('a server renders the fallback and starts no worker without an engine', () => {
+    const fake = replaceWorker()
+    try {
+        const markup = renderToStaticMarkup(
+            createElement(PdfPreview, {
+                document: document({ title: 'Invoice' }),
+                fallback: createElement('p', null, 'Rendering'),
+            }),
+        )
+        expect(markup).toBe('<p>Rendering</p>')
+        expect(fake.started).toEqual([])
+    } finally {
+        fake.restore()
+    }
+})
+
+clientTest(
+    'usePdf and PdfPreview share one worker of the package without an engine',
+    async () => {
+        const fake = replaceWorker()
+        try {
+            let actual: UsePdfState | undefined
+            function Probe() {
+                const { state } = usePdf(document({ title: 'One' }))
+                useEffect(() => {
+                    actual = state
+                }, [state])
+                return createElement(PdfPreview, {
+                    document: document({ title: 'Two' }),
+                    debounceMs: 0,
+                })
+            }
+            await withReactRoot(async (root) => {
+                await act(() => root.render(createElement(Probe)))
+                expect(fake.started).toEqual([])
+                await act(() => Bun.sleep(260))
+                const [worker] = fake.started
+                await act(async () => {
+                    worker?.ready()
+                    await Bun.sleep(5)
+                    // One render at a time runs in the worker.
+                    for (const _ of ['PdfPreview', 'usePdf']) {
+                        worker?.rendered(new TextEncoder().encode('%PDF-'))
+                        // eslint-disable-next-line no-await-in-loop -- See above.
+                        await Bun.sleep(5)
+                    }
+                })
+                expect(worker?.posted.map(({ type }) => type)).toEqual([
+                    'init',
+                    'render',
+                    'render',
+                ])
+                expect(actual).toMatchObject({ status: 'done', pageCount: 1 })
+                expect(fake.started).toHaveLength(1)
+                await act(() => root.render(null))
+                // The module keeps the engine of the page until it breaks.
+                worker?.fail('the test is over')
+                await Bun.sleep(0)
+                expect(worker?.terminated).toBe(true)
+            })
+        } finally {
+            fake.restore()
+        }
+    },
+)
 
 test('PdfPreview shows the fallback for both missing document inputs', () => {
     for (const input of [null, undefined]) {

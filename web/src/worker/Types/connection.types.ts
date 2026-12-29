@@ -1,5 +1,10 @@
 import type { BackendProgress } from '../../engine/Types/backend.types.ts'
-import type { WorkerReply, WorkerRequestBody } from './protocol.types.ts'
+import type {
+    WorkerEngineFiles,
+    WorkerReply,
+    WorkerRequestBody,
+} from './protocol.types.ts'
+import type { RenderWorkerPort } from './worker-engine.types.ts'
 
 export type WorkerRequestFactory = () => readonly [
     body: WorkerRequestBody,
@@ -22,6 +27,21 @@ export interface WorkerConnection {
     ): Promise<WorkerReply>
     /** Rejects every pending and later request with `reason`. */
     close(reason: unknown): void
+}
+
+/** A worker of the application, or the package's with what it needs. */
+export interface StartedWorker {
+    readonly port: RenderWorkerPort
+    /** The files that the worker of the package loads. */
+    readonly files?: WorkerEngineFiles
+    /** The error for a script that did not load: browsers give no reason. */
+    readonly missing?: string
+}
+
+export interface WorkerConnectionOptions {
+    readonly missing?: string | undefined
+    /** Called when the worker fails outside a request and is of no more use. */
+    readonly onBroken?: (() => void) | undefined
 }
 
 /** A request on its way to the worker or waiting for its answer. */
