@@ -14,6 +14,7 @@ import type {
     InvoiceLine,
     InvoiceLineAllowance,
     InvoicePeriod,
+    InvoiceTaxCategory,
 } from './Types/invoice.types.ts'
 import type {
     InvoiceAmountProps,
@@ -472,14 +473,18 @@ export function noteLines(presentation: InvoicePresentation): string[] {
     if ('rows' in presentation) return [...presentation.rows.notes]
     const { invoice, locale } = presentation
     const labels = invoiceLabels(locale)
+    const reasons: Partial<Record<InvoiceTaxCategory, string>> =
+        labels.taxReasons
     const notes = new Set(invoice.notes)
     for (const { tax } of invoice.taxBreakdown) {
-        if (tax.category === 'AE') notes.add(labels.reverseCharge)
-        if (tax.category === 'E') {
-            const reason = tax.exemptionReason ?? tax.exemptionReasonCode
+        const { exemptionReason } = tax
+        const known = reasons[tax.category]
+        if (known !== undefined) {
+            notes.add(known)
+            if (exemptionReason !== undefined) notes.add(exemptionReason)
+        } else if (tax.category === 'E') {
+            const reason = exemptionReason ?? tax.exemptionReasonCode
             notes.add(label(labels.exempt, reason) ?? labels.exempt)
-        } else if (tax.category === 'AE' && tax.exemptionReason !== undefined) {
-            notes.add(tax.exemptionReason)
         }
     }
     return [...notes]

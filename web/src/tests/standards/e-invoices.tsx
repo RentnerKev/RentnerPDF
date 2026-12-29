@@ -62,6 +62,23 @@ const service = {
     tax: standardVat,
 }
 
+const solarModule = {
+    name: 'Solar module',
+    unitCode: 'C62',
+    quantity: 2,
+    unitPrice: 117,
+}
+const austrianBuyer = {
+    ...header.buyer,
+    address: {
+        ...header.buyer.address,
+        city: 'Vienna',
+        postalCode: '1010',
+        countryCode: 'AT',
+    },
+    vatId: 'ATU12345678',
+}
+
 const order = {
     purchaseOrderReference: 'PO-2026-118',
     salesOrderReference: 'SO-2026-55',
@@ -106,16 +123,7 @@ const cases: Readonly<Record<string, InvoiceInput>> = {
     'reverse-charge': {
         ...header,
         number: 'INV-2026-02',
-        buyer: {
-            ...header.buyer,
-            address: {
-                ...header.buyer.address,
-                city: 'Vienna',
-                postalCode: '1010',
-                countryCode: 'AT',
-            },
-            vatId: 'ATU12345678',
-        },
+        buyer: austrianBuyer,
         lines: [
             {
                 ...service,
@@ -257,6 +265,58 @@ const cases: Readonly<Record<string, InvoiceInput>> = {
         // The date is only necessary if the number is not unique.
         precedingInvoices: [{ number: 'INV-2026-01' }],
         lines: [service],
+    },
+    'intra-community-supply': {
+        ...header,
+        number: 'INV-2026-14',
+        buyer: austrianBuyer,
+        delivery: { address: austrianBuyer.address },
+        lines: [solarModule],
+        charges: [{ amount: 25, reason: 'Shipping' }],
+        tax: { category: 'K', rate: 0 },
+    },
+    export: {
+        ...header,
+        number: 'INV-2026-15',
+        buyer: {
+            ...header.buyer,
+            address: {
+                ...header.buyer.address,
+                city: 'Zurich',
+                postalCode: '8001',
+                countryCode: 'CH',
+            },
+            vatId: undefined,
+        },
+        lines: [solarModule],
+        allowances: [{ amount: 7 }],
+        tax: {
+            category: 'G',
+            rate: 0,
+            exemptionReason: 'Export of goods to Switzerland',
+        },
+    },
+    'outside-the-scope-of-vat': {
+        ...header,
+        number: 'INV-2026-16',
+        seller: {
+            ...header.seller,
+            vatId: undefined,
+            taxRegistrationId: '11234567890',
+            legalRegistrationId: 'HRB 1234',
+        },
+        buyer: { ...header.buyer, vatId: undefined },
+        lines: [
+            {
+                name: 'Compensation for a damaged device',
+                unitCode: 'C62',
+                quantity: 1,
+                unitPrice: 240,
+            },
+        ],
+        charges: [{ amount: 10, reason: 'Handling' }],
+        allowances: [{ amount: 5 }],
+        tax: { category: 'O', rate: 0 },
     },
     'direct-debit': {
         ...header,

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import {
-    type Invoice,
     type InvoiceLineAllowance,
     type InvoicePartyInput,
+    type InvoiceTax,
     invoiceToXml,
     type InvoiceXmlFormat,
     readXmlInvoice,
@@ -11,6 +11,7 @@ import {
 } from '../../index.ts'
 import { invoiceTypeCodes } from '../../invoice/codes.ts'
 import { readXmlInvoiceFrom } from '../../invoice/read-xml-invoice.ts'
+import { itemRate } from '../../invoice/vat-categories.ts'
 import { fixture } from '../fixtures.ts'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'
 
@@ -167,12 +168,9 @@ function party(input: Partial<InvoicePartyInput>) {
     }
 }
 
-function tax({ category, rate, exemptionReason }: Invoice['lines'][0]['tax']) {
-    return {
-        category,
-        rate,
-        exemptionReason,
-    }
+/** The VAT of a line, allowance or charge; only the breakdown has a reason. */
+function itemTax(tax: InvoiceTax) {
+    return { category: tax.category, rate: itemRate(tax) }
 }
 
 /** An allowance or charge as the XML has it. */
@@ -350,7 +348,10 @@ describe('the invoice data of the XML', () => {
                         delivery:
                             invoice.deliveryDate === undefined
                                 ? undefined
-                                : { date: invoice.deliveryDate },
+                                : {
+                                      date: invoice.deliveryDate,
+                                      address: invoice.delivery?.address,
+                                  },
                         payment: {
                             means: [
                                 {
@@ -367,14 +368,14 @@ describe('the invoice data of the XML', () => {
                         },
                         allowances: invoice.allowances.map((allowance) => ({
                             ...entry(allowance, 'false'),
-                            tax: tax(allowance.tax),
+                            tax: itemTax(allowance.tax),
                         })),
                         charges: invoice.charges.map((charge) => ({
                             ...entry(charge, 'true'),
-                            tax: tax(charge.tax),
+                            tax: itemTax(charge.tax),
                         })),
                         taxBreakdown: invoice.taxBreakdown.map((subtotal) => ({
-                            tax: tax(subtotal.tax),
+                            tax: { ...subtotal.tax },
                             taxableAmount: subtotal.taxableAmount,
                             taxAmount: subtotal.taxAmount,
                         })),
@@ -402,11 +403,7 @@ describe('the invoice data of the XML', () => {
                             charges: line.charges.map((charge) =>
                                 entry(charge, 'true'),
                             ),
-                            // Exemption reasons are only in the VAT breakdown.
-                            tax: {
-                                category: line.tax.category,
-                                rate: line.tax.rate,
-                            },
+                            tax: itemTax(line.tax),
                             item: { name: line.name },
                         })),
                     },

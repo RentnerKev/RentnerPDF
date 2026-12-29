@@ -41,7 +41,13 @@ const en = {
         'The amount due will be collected by SEPA direct debit on {date}.',
     accountName: 'Account holder',
     paymentReference: 'Payment reference',
-    reverseCharge: 'Reverse charge',
+    /** Why no VAT is charged, for the categories with only one reason. */
+    taxReasons: {
+        AE: 'Reverse charge',
+        K: 'VAT-exempt intra-community supply',
+        G: 'VAT-exempt export outside the EU',
+        O: 'Not subject to VAT',
+    },
     exempt: 'VAT exemption',
     // The PDF view of invoice XML (renderXmlInvoice).
     invoice: 'Invoice',
@@ -174,7 +180,12 @@ const de: typeof en = {
     ...germanInvoiceTerms,
     language: 'de',
     name: 'Bezeichnung',
-    reverseCharge: 'Steuerschuldnerschaft des Leistungsempfängers',
+    taxReasons: {
+        AE: 'Steuerschuldnerschaft des Leistungsempfängers',
+        K: 'Steuerfreie innergemeinschaftliche Lieferung',
+        G: 'Steuerfreie Ausfuhrlieferung',
+        O: 'Nicht steuerbar',
+    },
     invoice: 'Rechnung',
     creditNote: 'Gutschrift',
     collection: 'Der Zahlbetrag wird per SEPA-Lastschrift eingezogen.',

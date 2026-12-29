@@ -19,7 +19,7 @@ import type {
 } from './Types/xml-invoice.types.ts'
 import type { XmlInvoiceText } from './Types/xml-invoice-view.types.ts'
 import { addressLines } from './xml-invoice-details.ts'
-import { joined, present } from './xml-invoice-text.ts'
+import { codeName, joined, present } from './xml-invoice-text.ts'
 
 /** `label: value`, or undefined without a value. */
 function labelled(label: string, value: string | undefined) {
@@ -140,8 +140,12 @@ function noteRows(
             tax?.exemptionReason,
             tax?.exemptionReasonCode,
         )
-        if (text.plain(tax?.category) === 'AE') {
-            notes.add(labels.reverseCharge)
+        const known = codeName(
+            labels.taxReasons,
+            text.plain(tax?.category) ?? '',
+        )
+        if (known !== undefined) {
+            notes.add(known)
             if (reason !== undefined) notes.add(reason)
         } else if (reason !== undefined) {
             notes.add(`${labels.exempt}: ${reason}`)
