@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from 'bun:test'
 import * as React from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { flushSync } from 'react-dom'
+import { renderToStaticMarkup, renderToString } from 'react-dom/server'
 import type { RenderInput } from '../../../../engine/Types/engine.types.ts'
 import type { RenderOptions } from '../../../../engine/Types/render-options.types.ts'
 import type { RenderResult } from '../../../../engine/Types/render-result.types.ts'
@@ -13,7 +14,15 @@ import { replaceWorker } from '../../../worker/fake-worker.ts'
 import { fire, withReactRoot, type HostElement } from '../../client-root.ts'
 import { withPageDocument } from '../../page-document.ts'
 
-const { Activity, StrictMode, act, createElement, isValidElement } = React
+const {
+    Activity,
+    Fragment,
+    StrictMode,
+    act,
+    createElement,
+    isValidElement,
+    useId,
+} = React
 
 const bytes = new TextEncoder().encode('%PDF-download')
 const pdf: RenderResult = {
@@ -71,6 +80,18 @@ function stateOf(button: HostElement) {
 }
 
 const ready = { text: 'Download', busy: undefined, blocked: undefined }
+
+/** Content of a button with an ID that depends on its position. */
+function Label() {
+    return createElement('span', { id: useId() }, 'Download')
+}
+
+/** The markup of a button with that content. */
+function labelMarkup() {
+    return renderToString(
+        createElement(PdfDownload, { document: invoice }, createElement(Label)),
+    )
+}
 
 /** Mounts the button on a page that takes downloads. */
 async function withDownload(
@@ -139,8 +160,25 @@ test('a server calls no hooks, which another React could not run', () => {
     while (isValidElement<object>(node) && typeof node.type === 'function')
         node = (node.type as (props: object) => unknown)(node.props)
     expect(node).toMatchObject({
-        type: 'button',
-        props: { type: 'button', children: 'Download' },
+        type: Fragment,
+        props: {
+            children: [
+                {
+                    type: 'button',
+                    props: { type: 'button', children: 'Download' },
+                },
+                false,
+            ],
+        },
+    })
+})
+
+test('the content gets the same IDs on a server and in the browser', async () => {
+    const server = labelMarkup()
+    expect(server).toContain('<span id="_R_')
+    // With a window, it renders what the browser hydrates the markup with.
+    await withReactRoot(async () => {
+        expect(labelMarkup()).toBe(server)
     })
 })
 
@@ -340,6 +378,28 @@ clientTest('leaving the page before the engine is there', async () => {
             expect(renders).toEqual([])
         },
     )
+})
+
+clientTest('nothing starts when onClick removes the button', async () => {
+    const { engine, renders } = heldEngine()
+    await withReactRoot(async (root, container) => {
+        await act(() =>
+            root.render(
+                createElement(
+                    PdfDownload,
+                    {
+                        document: invoice,
+                        engine,
+                        onClick: () => flushSync(() => root.render(null)),
+                    },
+                    'Download',
+                ),
+            ),
+        )
+        await fire(buttonIn(container), 'click')
+        expect(container.childNodes).toEqual([])
+        expect(renders).toEqual([])
+    })
 })
 
 activityTest('a hidden button works again when it is back', async () => {

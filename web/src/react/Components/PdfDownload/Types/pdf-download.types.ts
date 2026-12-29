@@ -28,11 +28,11 @@ export interface PdfDownloadProps extends Omit<
     readonly error?: ReactNode | ((error: unknown) => ReactNode)
 }
 
-/** The button of the component, which a server renders as well. */
-export interface PdfDownloadButtonProps extends PdfDownloadProps {
-    readonly isRendering?: boolean
-}
-
 export type PdfDownloadState =
     | { readonly status: 'idle' | 'rendering' }
     | { readonly status: 'failed'; readonly error: unknown }
+
+/** What the component shows; a server has no state. */
+export interface PdfDownloadViewProps extends PdfDownloadProps {
+    readonly state?: PdfDownloadState
+}

@@ -19,17 +19,19 @@ export function usePdfDownloadLogic({
 }: PdfDownloadProps) {
     const [download, setDownload] = useState(idle)
     const request = useRef<AbortController>(undefined)
+    const isShown = useRef(false)
 
-    useLayoutEffect(
-        () => () => {
+    useLayoutEffect(() => {
+        isShown.current = true
+        return () => {
+            isShown.current = false
             if (request.current === undefined) return
             request.current.abort()
             request.current = undefined
             // A hidden Activity keeps its state: the button works again later.
             setDownload(idle)
-        },
-        [],
-    )
+        }
+    }, [])
 
     async function save(input: RenderInput): Promise<void> {
         const controller = new AbortController()
@@ -58,12 +60,13 @@ export function usePdfDownloadLogic({
     function handleClick(event: MouseEvent<HTMLButtonElement>): void {
         if (request.current !== undefined) return
         onClick?.(event)
-        if (event.defaultPrevented) return
+        // `onClick` can also remove the button from the page.
+        if (event.defaultPrevented || !isShown.current) return
         if (document !== null && document !== undefined) void save(document)
     }
 
     return {
-        state: { download, isRendering: download.status === 'rendering' },
+        state: { download },
         handler: { handleClick },
     }
 }

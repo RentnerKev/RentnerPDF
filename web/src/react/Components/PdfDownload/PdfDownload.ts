@@ -1,8 +1,8 @@
 import { createElement, Fragment, type ReactNode } from 'react'
 import { usePdfDownloadLogic } from './Hooks/usePdfDownloadLogic.ts'
 import type {
-    PdfDownloadButtonProps,
     PdfDownloadProps,
+    PdfDownloadViewProps,
 } from './Types/pdf-download.types.ts'
 
 /**
@@ -27,48 +27,55 @@ import type {
 export function PdfDownload(props: PdfDownloadProps): ReactNode {
     // A server calls no hooks, as in `PdfPreview`.
     return createElement(
-        'window' in globalThis ? PdfDownloadControl : PdfDownloadButton,
+        'window' in globalThis ? PdfDownloadControl : PdfDownloadView,
         props,
     )
 }
 
 function PdfDownloadControl(props: PdfDownloadProps): ReactNode {
     const { state, handler } = usePdfDownloadLogic(props)
-    const { download, isRendering } = state
-    const { error } = props
-    return createElement(
-        Fragment,
-        null,
-        createElement(PdfDownloadButton, {
-            ...props,
-            isRendering,
-            onClick: handler.handleClick,
-        }),
-        download.status === 'failed' &&
-            (typeof error === 'function' ? error(download.error) : error),
-    )
+    return createElement(PdfDownloadView, {
+        ...props,
+        state: state.download,
+        onClick: handler.handleClick,
+    })
 }
 
-function PdfDownloadButton({
+/**
+ * The button and its error. A server renders the same positions as the
+ * browser, so `useId()` in the content of the button gives the same ID.
+ */
+function PdfDownloadView({
     document,
     fileName: _fileName,
     engine: _engine,
     fallback,
-    error: _error,
+    error,
     children,
     disabled,
-    isRendering = false,
+    state,
     ...button
-}: PdfDownloadButtonProps): ReactNode {
+}: PdfDownloadViewProps): ReactNode {
+    const isRendering = state?.status === 'rendering'
     return createElement(
-        'button',
-        {
-            ...button,
-            type: 'button',
-            disabled: disabled || document === null || document === undefined,
-            // Not `disabled`, which would take the focus from the button.
-            ...(isRendering && { 'aria-busy': true, 'aria-disabled': true }),
-        },
-        isRendering ? (fallback ?? children) : children,
+        Fragment,
+        null,
+        createElement(
+            'button',
+            {
+                ...button,
+                type: 'button',
+                disabled:
+                    disabled || document === null || document === undefined,
+                // Not `disabled`, which would take the focus from the button.
+                ...(isRendering && {
+                    'aria-busy': true,
+                    'aria-disabled': true,
+                }),
+            },
+            isRendering ? (fallback ?? children) : children,
+        ),
+        state?.status === 'failed' &&
+            (typeof error === 'function' ? error(state.error) : error),
     )
 }
