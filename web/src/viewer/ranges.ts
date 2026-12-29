@@ -1,19 +1,32 @@
 import { raceAbort, throwIfAborted } from '../engine/abort.ts'
+import { concatBytes, utf8Encoder } from '../engine/bytes.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
-import { blockSize, headSize, lookAheadBytes, wholePdfBytes } from './limits.ts'
+import {
+    blockSize,
+    headSize,
+    lookAheadBytes,
+    minTailSize,
+    streamBlockSize,
+    wholePdfBytes,
+} from './limits.ts'
 import { lookAhead } from './look-ahead.ts'
 import type { LookAhead } from './Types/look-ahead.types.ts'
+import type { ViewerPdf } from './Types/protocol.types.ts'
 
-const utf8Decoder = /* @__PURE__ */ new TextDecoder()
 // One character per byte, so offsets in the text are offsets in the file.
 const byteDecoder = /* @__PURE__ */ new TextDecoder('latin1')
 /** The most entries of a cross-reference table, and the bytes they take. */
 const maxEntries = 16384
 const maxTableBytes = (maxEntries + 100) * 20
+/** Parts that are closer than this come with one request. */
+const nearbyBytes = 16 * 1024
 
+type Bytes = Uint8Array<ArrayBuffer>
 interface Span {
     start: number
     end: number
+    /** Nothing around it is needed. */
+    readonly isStream?: boolean
 }
 interface Entry extends Span {
     id: number
@@ -22,6 +35,11 @@ interface Entry extends Span {
 interface Chunk extends Span {
     parts: Blob[]
     blob: Blob
+    /**
+     * The bytes of `blob` while the file opens. Reading them from the Blob
+     * takes a trip to another process of the browser each time.
+     */
+    bytes?: Bytes
 }
 
 export function contentRange(
@@ -53,14 +71,14 @@ export function version(response: Response): string | undefined {
         return response.url + '\n' + tag
 }
 
-async function decodeBlob(blob: Blob): Promise<string> {
-    return utf8Decoder.decode(await blob.arrayBuffer())
+async function bytesOf(chunk: Chunk): Promise<Bytes> {
+    return (chunk.bytes ??= new Uint8Array(await chunk.blob.arrayBuffer()))
 }
 
 /** Where the last cross-reference table starts, by the end of the file. */
-async function tableOffset({ blob }: Chunk): Promise<number | undefined> {
+function tableOffset(tail: Bytes): number | undefined {
     const end = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(
-        await decodeBlob(blob.slice(Math.max(0, blob.size - 1024))),
+        byteDecoder.decode(tail.subarray(-1024)),
     )
     return end ? Number(end[1]) : undefined
 }
@@ -68,9 +86,9 @@ async function tableOffset({ blob }: Chunk): Promise<number | undefined> {
 // A conservative fast path for a single classic xref table at the end of
 // the file. The native reader still resolves all page trees and resources.
 // Complex revisions, encryption and compressed tables use the original file.
-async function directory(tail: Chunk, offset: number) {
-    if (offset < tail.start || offset >= tail.end) return
-    const table = await decodeBlob(tail.blob.slice(offset - tail.start))
+function directory({ start: from, end }: Span, bytes: Bytes, offset: number) {
+    if (offset < from || offset >= end) return
+    const table = byteDecoder.decode(bytes.subarray(offset - from))
     const header = /^xref\s+0\s+(\d+)\s+/.exec(table)
     const count = Number(header?.[1])
     if (!header || count < 2 || count > maxEntries) return
@@ -110,13 +128,13 @@ async function directory(tail: Chunk, offset: number) {
     }
 }
 
-type Directory = NonNullable<Awaited<ReturnType<typeof directory>>>
+type Directory = NonNullable<ReturnType<typeof directory>>
 type Download = (
     response: Response,
     signal: AbortSignal | undefined,
     expected: number,
     onProgress?: (event: { readonly loaded: number }) => void,
-) => Promise<Blob>
+) => Promise<Bytes[]>
 type Progress = (loaded: number, total: number) => void
 
 function length(spans: readonly Span[]): number {
@@ -136,6 +154,7 @@ export class PdfRanges {
     #index?: Directory
     #tail?: Promise<void>
     #rest?: Promise<void>
+    #isOpening = true
     #loads = 0
     #loaded = 0
     #inflight = 0
@@ -168,8 +187,13 @@ export class PdfRanges {
     /** Requests the end of a large file while its start still arrives. */
     prepare(): void {
         if (this.#total <= 2 * headSize) return
+        // About 3% of a file is its cross-reference table.
+        const size = Math.max(
+            minTailSize,
+            Math.min(Math.ceil(this.#total / 32), headSize),
+        )
         this.#tail ??= this.#receive(
-            this.#total - headSize,
+            this.#total - size,
             this.#total,
             this.#controller.signal,
         )
@@ -178,12 +202,27 @@ export class PdfRanges {
     }
 
     /** What the engine needs to open the file and to draw its first page. */
-    async start(head: Blob, signal: AbortSignal | undefined): Promise<Blob> {
+    async start(
+        head: Bytes[],
+        signal: AbortSignal | undefined,
+    ): Promise<ViewerPdf> {
+        try {
+            return await this.#open(head, signal)
+        } finally {
+            this.#isOpening = false
+            for (const chunk of this.#chunks) chunk.bytes = undefined
+        }
+    }
+
+    async #open(
+        head: Bytes[],
+        signal: AbortSignal | undefined,
+    ): Promise<ViewerPdf> {
         this.#add(0, head)
-        if (this.#total <= 2 * headSize) return this.load(0, signal)
+        if (this.#total <= 2 * headSize) return this.#load(0, signal)
         this.prepare()
         await raceAbort(this.#tail!, signal)
-        const offset = await tableOffset(this.#chunks.at(-1)!)
+        const offset = tableOffset(await bytesOf(this.#chunks.at(-1)!))
         const { start } = this.#chunks.at(-1)!
         // The table of a file with many objects starts before its last part.
         if (
@@ -192,11 +231,12 @@ export class PdfRanges {
             offset >= this.#total - maxTableBytes
         )
             await this.#fetch(this.#gaps(offset, start), signal)
+        const tail = this.#chunks.at(-1)!
         this.#index =
             offset === undefined
                 ? undefined
-                : await directory(this.#chunks.at(-1)!, offset)
-        if (!this.#index) return this.load(0, signal)
+                : directory(tail, await bytesOf(tail), offset)
+        if (!this.#index) return this.#load(0, signal)
         await this.#lookAhead(this.#index, signal)
         throwIfAborted(signal)
         return this.#file()
@@ -235,11 +275,11 @@ export class PdfRanges {
         let pending: LookAhead[] = [{ id: root, kind: 'catalog' }]
         while (pending.length > 0) {
             // eslint-disable-next-line no-await-in-loop -- The objects that arrived name the next ones.
-            const texts = await Promise.all(
-                this.#chunks.map(async ({ start, end, blob }) => ({
-                    start,
-                    end,
-                    text: byteDecoder.decode(await blob.arrayBuffer()),
+            const chunks = await Promise.all(
+                this.#chunks.map(async (chunk) => ({
+                    start: chunk.start,
+                    end: chunk.end,
+                    bytes: await bytesOf(chunk),
                 })),
             )
             throwIfAborted(signal)
@@ -247,15 +287,20 @@ export class PdfRanges {
             for (const item of pending) {
                 const span = byId.get(item.id)
                 if (!span) continue
-                const chunk = texts.find(
+                const chunk = chunks.find(
                     ({ start, end }) => start <= span.start && end >= span.end,
                 )
                 if (!chunk) {
                     missing.push({ ...item, start: span.start, end: span.end })
                     continue
                 }
-                const [text = ''] = chunk.text
-                    .slice(span.start - chunk.start, span.end - chunk.start)
+                const [text = ''] = byteDecoder
+                    .decode(
+                        chunk.bytes.subarray(
+                            span.start - chunk.start,
+                            span.end - chunk.start,
+                        ),
+                    )
                     .split('stream', 1)
                 // The list grows while it is read: what is already here names
                 // more objects without another request.
@@ -265,7 +310,9 @@ export class PdfRanges {
                         pending.push(next)
                     }
             }
-            const nodes = missing.filter(({ kind }) => kind !== 'content')
+            const nodes = missing.filter(
+                ({ kind }) => kind !== 'content' && kind !== 'below',
+            )
             const tree = this.#missing(nodes, headSize)
             // Pages all over the file: the engine needs most of it to open.
             if (
@@ -277,26 +324,38 @@ export class PdfRanges {
                 return
             }
             const wanted = missing.filter((item) => {
-                if (item.kind !== 'content') return true
+                if (nodes.includes(item)) return true
                 const bytes = length(this.#missing([item], headSize))
-                if (bytes > budget) return false
+                // The first page waits only a little for the second one.
+                if (bytes > (item.kind === 'below' ? headSize : budget))
+                    return false
                 budget -= bytes
                 return true
             })
+            // Never a round trip for the second page alone.
+            if (wanted.every(({ kind }) => kind === 'below')) return
             // eslint-disable-next-line no-await-in-loop -- One round of requests after the other.
             await this.#fetch(this.#missing(wanted, headSize), signal)
             pending = wanted
         }
     }
 
-    /** What is missing of the blocks of `size` bytes that hold `spans`. */
+    /**
+     * What is missing of the blocks of `size` bytes that hold `spans`. The
+     * objects around one mostly belong to it, but nothing belongs to a stream.
+     */
     #missing(spans: readonly Span[], size: number): Span[] {
         const blocks: Span[] = []
         for (const span of spans.toSorted((a, b) => a.start - b.start)) {
-            const start = Math.floor(span.start / size) * size
-            const end = Math.min(Math.ceil(span.end / size) * size, this.#total)
+            const block = span.isStream ? streamBlockSize : size
+            const start = Math.floor(span.start / block) * block
+            const end = Math.min(
+                Math.ceil(span.end / block) * block,
+                this.#total,
+            )
             const last = blocks.at(-1)
-            if (last && start <= last.end) last.end = Math.max(last.end, end)
+            if (last && start <= last.end + nearbyBytes)
+                last.end = Math.max(last.end, end)
             else blocks.push({ start, end })
         }
         return blocks.flatMap(({ start, end }) => this.#gaps(start, end))
@@ -318,6 +377,13 @@ export class PdfRanges {
     // Receiving an unresolved object also fetches its neighboring objects.
     // Bound the number of round trips on fragmented or damaged documents.
     async load(id: number, signal: AbortSignal | undefined): Promise<Blob> {
+        return (await this.#load(id, signal)).pdf
+    }
+
+    async #load(
+        id: number,
+        signal: AbortSignal | undefined,
+    ): Promise<ViewerPdf> {
         // Two requests for the same bytes would overlap.
         if (this.#rest) await raceAbort(this.#rest, signal)
         const target = this.#index?.byId.get(id)
@@ -336,8 +402,9 @@ export class PdfRanges {
     }
 
     /** The file, or a smaller one with the objects that have arrived. */
-    #file(): Blob {
-        if (this.complete) return this.#chunks[0]!.blob
+    #file(): ViewerPdf {
+        const [{ blob, bytes }] = this.#chunks as [Chunk]
+        if (this.complete) return { pdf: blob, bytes }
         if (this.#index) return this.#snapshot(this.#index)
         throw new Error('Missing PDF range index')
     }
@@ -379,9 +446,9 @@ export class PdfRanges {
             )
         }
         let seen = 0
-        let blob: Blob
+        let parts: Bytes[]
         try {
-            blob = await this.#read(response, signal, end - start, (e) => {
+            parts = await this.#read(response, signal, end - start, (e) => {
                 const delta = e.loaded - seen
                 if (delta > 0) {
                     seen = e.loaded
@@ -393,12 +460,22 @@ export class PdfRanges {
             this.#inflight -= seen
         }
         throwIfAborted(signal)
-        this.#add(start, blob)
+        this.#add(start, parts)
     }
 
-    #add(start: number, blob: Blob): void {
+    #add(start: number, received: Bytes[]): void {
         const chunks = this.#chunks
-        chunks.push({ start, end: start + blob.size, parts: [blob], blob })
+        const blob = new Blob(received)
+        chunks.push({
+            start,
+            end: start + blob.size,
+            parts: [blob],
+            blob,
+            bytes:
+                this.#isOpening && blob.size <= lookAheadBytes
+                    ? concatBytes(received)
+                    : undefined,
+        })
         chunks.sort((a, b) => a.start - b.start)
         for (let i = chunks.length - 1; i > 0; i--) {
             const left = chunks[i - 1]!
@@ -410,6 +487,10 @@ export class PdfRanges {
                     end: right.end,
                     parts,
                     blob: new Blob(parts),
+                    bytes:
+                        left.bytes && right.bytes
+                            ? concatBytes([left.bytes, right.bytes])
+                            : undefined,
                 })
             }
         }
@@ -417,10 +498,18 @@ export class PdfRanges {
         this.#report()
     }
 
-    #snapshot({ entries, count, trailer }: Directory): Blob {
+    #snapshot({ entries, count, trailer }: Directory): ViewerPdf {
         const chunks = this.#chunks
         const header = entries[0]!.start
-        const parts: (Blob | string)[] = [chunks[0]!.blob.slice(0, header)]
+        const parts: (Blob | Bytes)[] = []
+        function add({ blob, bytes, start }: Chunk, from: number, to: number) {
+            parts.push(
+                bytes
+                    ? bytes.subarray(from - start, to - start)
+                    : blob.slice(from - start, to - start),
+            )
+        }
+        add(chunks[0]!, 0, header)
         let offset = header
         const rows = Array<string>(count).fill('0000000000 00000 f \n')
         rows[0] = '0000000000 65535 f \n'
@@ -430,7 +519,7 @@ export class PdfRanges {
         let to = 0
         function flush() {
             if (run) {
-                parts.push(run.blob.slice(from - run.start, to - run.start))
+                add(run, from, to)
                 run = undefined
             }
         }
@@ -455,15 +544,20 @@ export class PdfRanges {
         }
         flush()
         parts.push(
-            'xref\n0 ' +
-                count +
-                '\n' +
-                rows.join('') +
-                trailer +
-                'startxref\n' +
-                offset +
-                '\n%%EOF\n',
+            utf8Encoder().encode(
+                'xref\n0 ' +
+                    count +
+                    '\n' +
+                    rows.join('') +
+                    trailer +
+                    'startxref\n' +
+                    offset +
+                    '\n%%EOF\n',
+            ),
         )
-        return new Blob(parts)
+        if (parts.some((part) => part instanceof Blob))
+            return { pdf: new Blob(parts) }
+        const bytes = concatBytes(parts as Bytes[])
+        return { pdf: new Blob([bytes]), bytes }
     }
 }

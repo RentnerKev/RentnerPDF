@@ -45,9 +45,14 @@ export class Assets {
         this.#transfer = transfer
     }
 
-    /** The index of a file, such as the PDF of a letterhead. */
-    index(source: PdfSource): number {
-        return this.#once(source, () => this.#pushSource(source))
+    /** The index of a file, such as the PDF of a letterhead, or of SVG markup. */
+    index(source: AttachmentSource): number {
+        let index = this.#indices.get(source)
+        if (index === undefined) {
+            index = this.#pushSource(source)
+            this.#indices.set(source, index)
+        }
+        return index
     }
 
     /**
@@ -60,29 +65,25 @@ export class Assets {
         invalid: (message: string) => Error,
     ): number {
         if (isFileBytes(source)) return this.index(source)
+        // Most strings are SVG markup, so that comes first.
         if (typeof source === 'string') {
-            if (isDataUrl(source))
-                return this.#once(source, () => {
-                    const bytes = dataUrlBytes(source)
-                    if (bytes !== undefined) return this.pushOwned(bytes)
+            if (node === 'svg' && /^\s*</.test(source))
+                return this.index(source)
+            if (isDataUrl(source)) {
+                const added = this.#indices.get(source)
+                if (added !== undefined) return added
+                const bytes = dataUrlBytes(source)
+                if (bytes === undefined)
                     throw invalid(
                         brokenDataUrl(`${node} src`, dataUrlExamples[node]),
                     )
-                })
-            // Anything else is a path or a URL, which nothing loads.
-            if (node === 'svg' && /^\s*</.test(source))
-                return this.#once(source, () => this.#pushSource(source))
+                const index = this.pushOwned(bytes)
+                this.#indices.set(source, index)
+                return index
+            }
         }
+        // Anything else is a path or a URL, which nothing loads.
         throw invalid(sourceMessages[node])
-    }
-
-    #once(source: unknown, add: () => number): number {
-        let index = this.#indices.get(source)
-        if (index === undefined) {
-            index = add()
-            this.#indices.set(source, index)
-        }
-        return index
     }
 
     /** Adds a fresh encoder buffer that can be transferred to a worker. */

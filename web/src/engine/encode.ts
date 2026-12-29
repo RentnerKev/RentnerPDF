@@ -167,23 +167,20 @@ class DocumentEncoder {
         return nodes && this.#list(nodes, (node) => this.#node(node))
     }
 
+    // A method of its own: its callback would cost every call of `#node` a scope.
+    #picture(node: Extract<NodeInput, { t: 'image' | 'svg' }>): Node {
+        const { src, ...rest } = node
+        const asset = this.#assetRegistry.picture(node.t, src, (message) =>
+            engineError('INVALID_DOCUMENT', message, `${this.#pathText()}.src`),
+        )
+        return { ...rest, asset }
+    }
+
     #node(node: NodeInput): Node {
         switch (node.t) {
             case 'image':
-            case 'svg': {
-                const { src, ...rest } = node
-                const asset = this.#assetRegistry.picture(
-                    node.t,
-                    src,
-                    (message) =>
-                        engineError(
-                            'INVALID_DOCUMENT',
-                            message,
-                            `${this.#pathText()}.src`,
-                        ),
-                )
-                return { ...rest, asset }
-            }
+            case 'svg':
+                return this.#picture(node)
             case 'view': {
                 const children = this.#nodes(node.children)
                 return children === node.children
@@ -308,7 +305,8 @@ const jsonNull = /[:,[]null/
  * variants.
  */
 function assertFiniteNumbers(encoded: object, json: string): void {
-    if (json.indexOf('null') === -1 || !jsonNull.test(json)) return
+    // `ull` first: few of its letters are in keys, many of `null` are.
+    if (!json.includes('ull') || !jsonNull.test(json)) return
     const paths = new WeakMap<object, string>()
     JSON.stringify(encoded, function (this: object, key, value: unknown) {
         const parent = paths.get(this)

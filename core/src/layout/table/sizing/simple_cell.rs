@@ -1,6 +1,9 @@
 //! Direct block layout for the common case of one in-flow text leaf in a
 //! cell. Other cells use the generic block algorithm.
 
+use std::rc::Rc;
+
+use crate::hash::FxHashMap;
 use crate::layout::box_style::{BoxStyle, Dimension, Display};
 use crate::layout::geometry::{AvailableSpace, Layout, Point, Rect, Size};
 use crate::style::{Direction, Overflow, Position};
@@ -16,6 +19,7 @@ pub(super) struct SimpleCell {
 impl BoxTree {
     /// Visits the cells and leaves laid out directly by the table algorithm.
     pub(in crate::layout) fn visit_simple_cell_boxes(&self, mut visit: impl FnMut(BoxId)) {
+        let mut styles = SimpleStyles::default();
         for node in &self.nodes {
             let Some(table) = node.table() else {
                 continue;
@@ -27,7 +31,7 @@ impl BoxTree {
                     .flat_map(|row| row.cells.iter().map(|cell| cell.id))
             });
             for id in regular.chain(generated) {
-                if let Some(text) = SimpleCell::eligible(self, id) {
+                if let Some(text) = SimpleCell::eligible(self, id, &mut styles) {
                     visit(id);
                     visit(text);
                 }
@@ -36,36 +40,24 @@ impl BoxTree {
     }
 }
 
+/// Whether the styles of a cell and of its text, by address, allow the direct
+/// layout. The cells of a table share a few of them.
+type SimpleStyles = FxHashMap<(*const BoxStyle, *const BoxStyle), bool>;
+
 impl SimpleCell {
-    fn eligible(tree: &BoxTree, id: BoxId) -> Option<BoxId> {
+    fn eligible(tree: &BoxTree, id: BoxId, styles: &mut SimpleStyles) -> Option<BoxId> {
         let cell = tree.node(id);
         let &[text] = cell.children.as_slice() else {
             return None;
         };
         let leaf = tree.node(text);
-        if !matches!(cell.kind, BoxKind::Container)
-            || !leaf.is_text()
-            || !leaf.children.is_empty()
-            || !simple_block_style(&cell.style)
-            || !simple_block_style(&leaf.style)
-            || leaf.style.padding != Rect::all(Dimension::ZERO)
+        if !matches!(cell.kind, BoxKind::Container) || !leaf.is_text() || !leaf.children.is_empty()
         {
             return None;
         }
-        let Rect {
-            left,
-            right,
-            top,
-            bottom,
-        } = cell.style.padding;
-        [left, right, top, bottom]
-            .into_iter()
-            .all(|padding| {
-                matches!(
-                    padding,
-                    Dimension::Length { points: value, fraction: 0.0 } if value.is_finite() && value >= 0.0
-                )
-            })
+        styles
+            .entry((Rc::as_ptr(&cell.style), Rc::as_ptr(&leaf.style)))
+            .or_insert_with(|| are_simple(&cell.style, &leaf.style))
             .then_some(text)
     }
 
@@ -132,6 +124,24 @@ impl SimpleCell {
         };
         true
     }
+}
+
+fn are_simple(cell: &BoxStyle, text: &BoxStyle) -> bool {
+    let Rect {
+        left,
+        right,
+        top,
+        bottom,
+    } = cell.padding;
+    simple_block_style(cell)
+        && simple_block_style(text)
+        && text.padding == Rect::all(Dimension::ZERO)
+        && [left, right, top, bottom].into_iter().all(|padding| {
+            matches!(
+                padding,
+                Dimension::Length { points: value, fraction: 0.0 } if value.is_finite() && value >= 0.0
+            )
+        })
 }
 
 fn simple_block_style(style: &BoxStyle) -> bool {

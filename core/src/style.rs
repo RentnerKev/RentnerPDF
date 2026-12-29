@@ -45,7 +45,7 @@ pub(crate) use decl::{
     VerticalAlign,
 };
 pub(crate) use document::{
-    ColumnRole, ColumnWidth, ComputedId, DocumentStyles, LineHeight, NodeStyle, PageStyle,
+    ColorId, ColumnRole, ColumnWidth, ComputedId, DocumentStyles, LineHeight, NodeStyle, PageStyle,
     StylePools, StyledInline, TableStyle, TextStyle, TextStyleId, style_document,
 };
 pub(crate) use gradient::{Gradient, GradientShape, LinearDirection, RadialExtent, RadialSize};

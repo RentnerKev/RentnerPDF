@@ -23,7 +23,7 @@ use inherited::{
     DEFAULT_ORPHANS, DEFAULT_WIDOWS, Inherited, InheritedLineHeight, NodeDirection,
     ROOT_LINE_HEIGHT, auto_direction, table_auto_direction,
 };
-pub(crate) use pools::{ComputedId, NodeStyle, StylePools, TextStyleId};
+pub(crate) use pools::{ColorId, ComputedId, NodeStyle, StylePools, TextStyleId};
 use pools::{StyleBuilder, UNSTYLED};
 pub(crate) use table::{ColumnWidth, TableStyle};
 
@@ -546,13 +546,7 @@ impl Styler<'_> {
         parent: &Inherited,
         path: &dyn Display,
     ) -> Result<ComputedId, Error> {
-        let id = self.table_node(class_name, style, context, parent, path)?;
-        if self.styles.pools.computed(id).border_collapse.is_some() {
-            let message = "`border-collapse` and `border-separate` apply to a whole table; use them on the `Table`";
-            let warning = Warning::new(WarningCode::UnsupportedClass, message);
-            self.report(warning, "border-collapse", path)?;
-        }
-        Ok(id)
+        self.styled(class_name, style, context, parent, path, false)
     }
 
     /// [`Self::node`] for a table, which has more classes.
@@ -564,10 +558,32 @@ impl Styler<'_> {
         parent: &Inherited,
         path: &dyn Display,
     ) -> Result<ComputedId, Error> {
+        self.styled(class_name, style, context, parent, path, true)
+    }
+
+    #[inline]
+    fn styled(
+        &mut self,
+        class_name: Option<&str>,
+        style: Option<&Style>,
+        context: &NodeContext,
+        parent: &Inherited,
+        path: &dyn Display,
+        is_table: bool,
+    ) -> Result<ComputedId, Error> {
         let id = self.computed_style(class_name, style, context, path)?;
+        // Nothing to report about a node without a style.
+        if id == UNSTYLED {
+            return Ok(id);
+        }
         self.check_text_size(parent, id, path)?;
         if parent.columns != ColumnRole::Outside {
             self.check_columns(id, path)?;
+        }
+        if !is_table && self.styles.pools.computed(id).border_collapse.is_some() {
+            let message = "`border-collapse` and `border-separate` apply to a whole table; use them on the `Table`";
+            let warning = Warning::new(WarningCode::UnsupportedClass, message);
+            self.report(warning, "border-collapse", path)?;
         }
         Ok(id)
     }

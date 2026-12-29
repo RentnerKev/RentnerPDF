@@ -69,7 +69,7 @@ export async function open({
         void prepareModule('security').catch(() => undefined)
     let [compiled, pdf] = (await Promise.all([
         viewerModule('pdf', cachedModule),
-        readBlob(source.pdf),
+        source.bytes ?? readBlob(source.pdf),
     ])) as [object, Uint8Array | undefined]
     const viewer = acquireInstance(compiled)
     if (!('rpdf_viewer_open' in viewer))

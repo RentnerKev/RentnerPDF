@@ -1998,7 +1998,7 @@ The rules of the VAT categories L (IGIC) and M (IPSI) keep the identifiers of th
 {
     "format": "rentnerpdf-invoice-validation",
     "formatVersion": 1,
-    "generator": { "name": "RentnerPDF", "version": "1.3.3" },
+    "generator": { "name": "RentnerPDF", "version": "1.4.0" },
     "file": {
         "name": "factur-x.xml",
         "size": 7229,
@@ -2808,7 +2808,7 @@ The viewer shows the invoice in place of the pages, as the [Invoice tab](#invoic
 
 Once the viewer shows the invoice, **Download PDF** beside it saves the PDF that [`renderXmlInvoice()`](recipes/zugferd.md#invoices-as-xml) renders for the file, in German if the [language of the viewer](#language-of-the-viewer) is German and otherwise in English, under the name of the XML file with `.pdf`, such as `RE-2026-0042.pdf` or `document.pdf`. The PDF is a view of the XML: it names the XML file and its SHA-256 hash as the original invoice and embeds no XML, so `getInvoiceFile()` finds nothing in it. While the PDF is written, the button is disabled; another source or unmounting the viewer stops it, and errors go to `onError`.
 
-For such a source, the browser loads only the WebAssembly module of the reader, `rentnerpdf_invoice.wasm`: not the PDF engine, its WebAssembly modules or the viewer's worker. For a URL whose path ends in `.pdf`, `PdfViewer` starts the PDF engine while the request is pending, as `openPdf()` does, and stops it again if the file is XML. For any other URL that does not end in `.xml`, the page loads the engine during the first render, so a PDF does not wait for its server, and cancels the download if the file is XML. Under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer starts its worker only to read the XML, and another to validate it: each loads the reader without the PDF engine and ends after its work.
+For such a source, the browser loads only the WebAssembly module of the reader, `rentnerpdf_invoice.wasm`: not the PDF engine, its WebAssembly modules or the viewer's worker. For a URL whose path ends in `.pdf`, `PdfViewer` starts the PDF engine while the request is pending, as `openPdf()` does, and stops it again if the file is XML. For any other URL that does not end in `.xml`, the page loads the engine and the script of the worker during the first render, so a PDF does not wait for its server, and stops both if the file is XML. Under a Content Security Policy without `'wasm-unsafe-eval'` in `script-src`, the viewer starts its worker only to read the XML, and another to validate it: each loads the reader without the PDF engine and ends after its work.
 
 **Download PDF** loads the rest on its first click: a script that lays out the invoice on the page, and the viewer's worker, which writes the PDF with the PDF engine and Noto Sans and ends with it. The page itself never loads the PDF engine, so the button works under such a policy too, and the [Vite plugin](recipes/tanstack-start.md#configuration) needs no `client: 'allow'` for it.
 

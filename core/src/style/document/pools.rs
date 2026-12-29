@@ -27,7 +27,7 @@ pub(crate) struct InlineStyleId(NonZeroU32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct TableStyleId(NonZeroU32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ColorId(u32);
 
 impl ComputedId {
@@ -94,7 +94,7 @@ impl StylePools {
 
 /// A style's cheap scalar key. Families and variations are checked by value
 /// within the matching bucket, without cloning their allocations on hits.
-#[derive(PartialEq, Eq, Hash)]
+#[derive(PartialEq, Eq)]
 struct TextKey {
     font_sources: u64,
     font_size: u32,
@@ -120,16 +120,92 @@ struct TextKey {
     truncation: Truncation,
 }
 
+/// Every text node hashes its key: the values go to the hasher in one piece
+/// instead of one by one, and what few texts have only where they have it.
+impl Hash for TextKey {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        let Self {
+            font_sources,
+            font_size,
+            font_stretch,
+            letter_spacing,
+            text_indent,
+            line_height,
+            font_weight,
+            font_style,
+            font_synthesis,
+            direction,
+            text_align,
+            transform,
+            white_space_collapse,
+            text_wrap_mode,
+            word_break,
+            overflow_wrap,
+            hyphens,
+            wrap,
+            numeric,
+            color,
+            decorations,
+            truncation,
+        } = self;
+        let pair = |low: u32, high: u32| u64::from(low) | u64::from(high) << 32;
+        let [weight_low, weight_high] = font_weight.to_le_bytes();
+        let words = [
+            *font_sources,
+            pair(*font_size, *font_stretch),
+            pair(*letter_spacing, line_height.unwrap_or(u32::MAX)),
+            pair(text_indent[0], text_indent[1]),
+            pair(color[0], color[1]),
+            pair(color[2], color[3]),
+            u64::from_le_bytes([
+                weight_low,
+                weight_high,
+                *font_style,
+                *font_synthesis,
+                direction.map_or(u8::MAX, |direction| direction as u8),
+                text_align.unwrap_or(u8::MAX),
+                *transform,
+                *hyphens,
+            ]),
+            u64::from_le_bytes([
+                *wrap,
+                *white_space_collapse as u8,
+                *text_wrap_mode as u8,
+                *word_break as u8,
+                *overflow_wrap as u8,
+                0,
+                0,
+                0,
+            ]),
+        ];
+        u64::hash_slice(&words, state);
+        if *numeric != NumericVariants::default() {
+            numeric.hash(state);
+        }
+        if !decorations.as_slice().is_empty() {
+            decorations.hash(state);
+        }
+        if *truncation != Truncation::default() {
+            truncation.hash(state);
+        }
+    }
+}
+
 impl TextKey {
     fn new(style: &Inherited, hashes: &RandomState) -> Self {
-        let mut sources = hashes.build_hasher();
-        style.font_family.as_deref().hash(&mut sources);
-        for axis in style.font_variations.as_deref().unwrap_or(&[]) {
-            axis.tag.hash(&mut sources);
-            axis.value.to_bits().hash(&mut sources);
-        }
+        let font_sources = if style.font_family.is_none() && style.font_variations.is_none() {
+            0
+        } else {
+            let mut sources = hashes.build_hasher();
+            style.font_family.as_deref().hash(&mut sources);
+            for axis in style.font_variations.as_deref().unwrap_or(&[]) {
+                axis.tag.hash(&mut sources);
+                axis.value.to_bits().hash(&mut sources);
+            }
+            sources.finish()
+        };
         Self {
-            font_sources: sources.finish(),
+            font_sources,
             font_size: style.font_size.to_bits(),
             font_stretch: style.font_stretch.to_bits(),
             letter_spacing: style.letter_spacing().to_bits(),
@@ -185,6 +261,8 @@ pub(super) struct StyleBuilder {
     pub(super) pools: StylePools,
     texts: HashMap<TextKey, Vec<TextEntry>>,
     colors: HashMap<[u32; 4], ColorId>,
+    /// The color of the node before: most nodes have the same one.
+    last_color: Option<([u32; 4], ColorId)>,
 }
 
 impl StyleBuilder {
@@ -199,6 +277,7 @@ impl StyleBuilder {
             },
             texts: HashMap::new(),
             colors: HashMap::new(),
+            last_color: None,
         }
     }
 
@@ -232,19 +311,10 @@ impl StyleBuilder {
         computed: ComputedId,
         text: bool,
     ) -> Result<NodeStyle, Error> {
-        let color = match self.colors.entry(color_key(inherited.color)) {
-            Entry::Occupied(entry) => *entry.get(),
-            Entry::Vacant(entry) => {
-                let id = ColorId(index(self.pools.colors.len())?);
-                self.pools.colors.push(inherited.color);
-                entry.insert(id);
-                id
-            }
-        };
         Ok(NodeStyle {
             computed,
             font_size: inherited.font_size,
-            color,
+            color: self.color(inherited.color)?,
             widows: inherited.widows,
             orphans: inherited.orphans,
             direction: inherited.layout_direction(),
@@ -254,6 +324,25 @@ impl StyleBuilder {
             inline: None,
             table: None,
         })
+    }
+
+    fn color(&mut self, color: Rgba) -> Result<ColorId, Error> {
+        let key = color_key(color);
+        if let Some((last, id)) = self.last_color
+            && last == key
+        {
+            return Ok(id);
+        }
+        let id = match self.colors.entry(key) {
+            Entry::Occupied(entry) => *entry.get(),
+            Entry::Vacant(entry) => {
+                let id = ColorId(index(self.pools.colors.len())?);
+                self.pools.colors.push(color);
+                *entry.insert(id)
+            }
+        };
+        self.last_color = Some((key, id));
+        Ok(id)
     }
 
     pub(super) fn text(&mut self, inherited: &Inherited) -> Result<TextStyleId, Error> {

@@ -461,6 +461,7 @@ export function publishedReport(
                   candidate.commit,
                   comparison.runUrl,
                   options.repository,
+                  comparison.baseline.commit,
               )
             : undefined
     const runId = comparison.runUrl?.split('/').at(-1) ?? '<run-id>'

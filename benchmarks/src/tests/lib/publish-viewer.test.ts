@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test'
-import { viewerSections } from '../../lib/publish-viewer.ts'
+import {
+    viewerSections,
+    type PublishedViewers,
+} from '../../lib/publish-viewer.ts'
 
 const repository = 'https://github.com/RentnerKev/RentnerPDF'
 const commit = 'a'.repeat(40)
@@ -154,4 +157,130 @@ test('rejects missing, duplicate and invalid observations instead of using a par
             ),
         ).toThrow('viewer')
     }
+})
+
+/** A runner that needs twice the time of the published one. */
+const slower = {
+    ...result,
+    samples: samples.flatMap((sample) =>
+        sample.viewer === 'rentner'
+            ? [sample, { ...sample, viewer: 'baseline', ms: sample.ms * 1.25 }]
+            : [sample],
+    ),
+}
+const published: PublishedViewers = {
+    version: '1.0.0',
+    baselineCommit: 'c'.repeat(40),
+    run: '100',
+    browser: result.browser,
+    versions: result.versions,
+    // The baseline has medians of 81.25, 456.25, 331.25 and 206.25 ms here.
+    firstPages: samples
+        .filter(({ round }) => round === 0)
+        .map(({ link, id, viewer }) => ({
+            link,
+            id,
+            viewer,
+            median: viewer === 'rentner' ? 40.625 : 33,
+            p90: viewer === 'rentner' ? 50 : 44,
+        })),
+    drawing: drawing.samples
+        .filter(({ round, viewer }) => round === 0 && viewer !== 'baseline')
+        .map(({ id, scale, viewer }) => ({
+            id,
+            scale,
+            viewer,
+            median: viewer === 'rentner' ? 1.5 : 3.3,
+            p90: viewer === 'rentner' ? 2 : 4.4,
+        })),
+}
+
+test('projects RentnerPDF onto the published run and keeps the other viewers', () => {
+    const sections = viewerSections(
+        slower,
+        commit,
+        runUrl,
+        repository,
+        published,
+    )
+    // 65 / 110 ms at half the published time of the baseline.
+    expect(sections?.readme).toMatch(
+        /1-page invoice +\| 33 \/ 55 ms +\| 33 \/ 44 ms +\| 33 \/ 44 ms +\| 33 \/ 44 ms/,
+    )
+    expect(sections?.readme).toContain('onto the published v1.0.0 run')
+    expect(sections?.report).toMatch(
+        /500-page statement, 100% +\| 1\.5 \/ 2\.0 ms +\| 3\.3 \/ 4\.4 ms/,
+    )
+    // The report also names what the runner of this run measured.
+    expect(sections?.report).toMatch(
+        /1-page invoice +\| 41 ms +\| 81 ms +\| ×0\.500 +\| 65 ms +\| 33 ms/,
+    )
+    expect(sections?.report).toContain('actions/runs/100')
+})
+
+test('applies the factor of the row to a viewer with another version', () => {
+    const updated = viewerSections(
+        {
+            ...slower,
+            versions: { 'react-pdf': '12.0.0', 'pdfjs-dist': '6.5.438' },
+        },
+        commit,
+        runUrl,
+        repository,
+        published,
+    )?.readme
+    expect(updated).toContain('React-PDF 12.0.0')
+    expect(updated).toMatch(
+        /1-page invoice +\| 33 \/ 55 ms +\| 33 \/ 44 ms +\| 33 \/ 55 ms +\| 33 \/ 44 ms/,
+    )
+    // Every viewer runs in the browser, so a new one changes them all.
+    expect(
+        viewerSections(
+            { ...slower, browser: '160.0.0.0' },
+            commit,
+            runUrl,
+            repository,
+            published,
+        )?.readme,
+    ).toMatch(
+        /1-page invoice +\| 33 \/ 55 ms +\| 33 \/ 55 ms +\| 33 \/ 55 ms +\| 33 \/ 55 ms/,
+    )
+})
+
+/** The samples with a change to the first round of PDF.js. */
+function withChange<T extends { viewer: string; round: number }>(
+    all: readonly T[],
+    change: { ms: number } | { round: number },
+): T[] {
+    return all.map((sample) =>
+        sample.viewer === 'pdfjs' && sample.round === 0
+            ? Object.assign({}, sample, change)
+            : sample,
+    )
+}
+
+test('checks the samples of viewers that keep their published figures', () => {
+    for (const change of [{ ms: 0 }, { round: 1 }])
+        for (const changed of [
+            { ...slower, samples: withChange(slower.samples, change) },
+            {
+                ...slower,
+                drawing: { samples: withChange(drawing.samples, change) },
+            },
+        ])
+            expect(() =>
+                viewerSections(changed, commit, runUrl, repository, published),
+            ).toThrow('viewer')
+})
+
+test('rejects a projection without samples or figures of the previous release', () => {
+    expect(() =>
+        viewerSections(result, commit, runUrl, repository, published),
+    ).toThrow('baseline')
+    expect(() =>
+        viewerSections(slower, commit, runUrl, repository, {
+            ...published,
+            firstPages: published.firstPages.slice(1),
+        }),
+    ).toThrow('published viewer figures')
 })

@@ -190,6 +190,11 @@ struct Segment<'a> {
 impl Segment<'_> {
     fn break_lines(&self) -> Vec<Range<usize>> {
         let (start, end) = (self.range.start, self.range.end);
+        // One line is always the best where the text fits on it. On a very
+        // wide line, `MAX_ACTIVE` would drop the start before the end comes.
+        if self.measure.line_width(start, end) <= self.max_width + TOLERANCE {
+            return std::iter::once(start..end).collect();
+        }
         let clusters = self.measure.clusters;
         let mut nodes = vec![Node {
             position: start,

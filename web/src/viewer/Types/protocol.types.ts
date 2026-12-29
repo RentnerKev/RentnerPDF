@@ -37,7 +37,16 @@ export interface PdfPageBitmap {
     readonly bitmap: { close(): void }
 }
 
-export type ViewerInput = { pdf: Blob } | { layout: ViewerLayoutInput }
+export interface ViewerPdf {
+    readonly pdf: Blob
+    /**
+     * The same file for the worker that opens it first. Reading a Blob takes
+     * a trip to another process of the browser.
+     */
+    readonly bytes?: Uint8Array<ArrayBuffer>
+}
+
+export type ViewerInput = ViewerPdf | { layout: ViewerLayoutInput }
 
 /** A PDF to write next to the open document. */
 export interface ViewerMergeFile {

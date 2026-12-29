@@ -1,16 +1,9 @@
-import { subscribeAbort, throwIfAborted } from '../engine/abort.ts'
+import { raceAbort, subscribeAbort, throwIfAborted } from '../engine/abort.ts'
 import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
-import { encodeDocument } from '../engine/encode.ts'
-import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
-import { fontList } from '../engine/fonts.ts'
-import { prepareInput } from '../engine/prepare.ts'
-import type { DocumentInput } from '../ir/Types/input.types.ts'
+import { concatBytes } from '../engine/bytes.ts'
+import { RentnerPdfError } from '../engine/errors.ts'
 import type { ViewerInput } from './Types/protocol.types.ts'
-import type {
-    OpenPdfOptions,
-    PdfInvoiceFile,
-    PdfSource,
-} from './Types/viewer.types.ts'
+import type { OpenPdfOptions, PdfSource } from './Types/viewer.types.ts'
 import { headSize, maxPdfBytes } from './limits.ts'
 import { firstRange, takeResponse } from './preload.ts'
 import { contentRange, PdfRanges, version } from './ranges.ts'
@@ -23,14 +16,18 @@ interface SourceOptions {
 }
 
 /** Tells XML from a PDF by the first bytes of a file. */
-type XmlTest = (head: Blob) => Promise<boolean>
+type XmlTest = (head: Uint8Array) => boolean
 
 /** The file as XML or as a PDF, by its first bytes. */
 async function typed(
     file: Blob,
     isXml: XmlTest | undefined,
 ): Promise<ViewerInput | ViewerXmlInput> {
-    return (await isXml?.(file)) ? { xml: file } : { pdf: file }
+    return isXml?.(
+        new Uint8Array(await file.slice(0, xmlHeadLength).arrayBuffer()),
+    )
+        ? { xml: file }
+        : { pdf: file }
 }
 
 function invalid(message: string, cause?: unknown) {
@@ -91,8 +88,8 @@ async function readPdf(
     signal: AbortSignal | undefined,
     expected?: number,
     progress?: OpenPdfOptions['onProgress'],
-    onHead?: (head: Blob) => Promise<void>,
-): Promise<Blob> {
+    onHead?: (head: Uint8Array) => void,
+): Promise<Uint8Array<ArrayBuffer>[]> {
     const body = response.body
     let finished = false
     try {
@@ -124,8 +121,7 @@ async function readPdf(
                     throw invalid('PDF range exceeds its declared length')
                 chunks.push(arrayBufferBytes(result.value))
                 if (onHead && size >= xmlHeadLength) {
-                    // eslint-disable-next-line no-await-in-loop -- Once, before the rest of the file arrives.
-                    await onHead(new Blob(chunks))
+                    onHead(concatBytes(chunks))
                     onHead = undefined
                 }
                 progress?.(
@@ -136,11 +132,11 @@ async function readPdf(
             }
             finished = true
             checkSize(size)
-            await onHead?.(new Blob(chunks))
+            onHead?.(concatBytes(chunks))
             if (expected !== undefined && size !== expected)
                 throw invalid('Incomplete PDF range')
             if (total !== size) progress?.({ loaded: size, total: size })
-            return new Blob(chunks)
+            return chunks
         } finally {
             unsubscribe?.()
             reader.releaseLock()
@@ -183,8 +179,8 @@ async function downloadPdf(
         let xml = false
         const recognize =
             isXml &&
-            (async (head: Blob) => {
-                xml = await isXml(head)
+            ((head: Uint8Array) => {
+                xml = isXml(head)
                 if (!xml && !early) prepare?.('pdf')
             })
         if (useRanges && (response.status === 206 || response.status === 416)) {
@@ -216,19 +212,21 @@ async function downloadPdf(
                         signal,
                         range.end,
                         undefined,
-                        async (start) => {
-                            await recognize?.(start)
+                        (start) => {
+                            recognize?.(start)
                             if (!xml) ranges?.prepare()
                         },
                     )
                     if (!ranges) {
-                        onProgress?.({ loaded: head.size, total: head.size })
-                        return await typed(head, isXml)
+                        onProgress?.({ loaded: range.end, total: range.end })
+                        const bytes = arrayBufferBytes(concatBytes(head))
+                        const file = new Blob([bytes])
+                        return xml ? { xml: file } : { pdf: file, bytes }
                     }
                     if (!xml) {
                         const pdf = await ranges.start(head, signal)
                         if (!ranges.complete) onRanges(ranges)
-                        return { pdf }
+                        return pdf
                     }
                 } catch (error) {
                     ranges?.close()
@@ -243,10 +241,10 @@ async function downloadPdf(
             if (response.body) cancelDownload(response.body)
             throw invalid('Unexpected partial PDF response')
         }
-        return typed(
+        const file = new Blob(
             await readPdf(response, signal, undefined, onProgress, recognize),
-            isXml,
         )
+        return xml ? { xml: file } : { pdf: file }
     }
     try {
         const preloaded = await takeResponse(url.href, useRanges, signal)
@@ -265,24 +263,6 @@ async function downloadPdf(
         if (error instanceof RentnerPdfError) throw error
         throw invalid('Could not download the PDF', error)
     }
-}
-
-/** The invoice that the PDF of a layout would contain. */
-function invoiceOf({
-    facturX,
-    attachments,
-}: DocumentInput): PdfInvoiceFile | undefined {
-    const name = facturX?.documentFileName ?? 'factur-x.xml'
-    const src = facturX && attachments?.find((file) => file.name === name)?.src
-    return src === undefined
-        ? undefined
-        : {
-              name,
-              xml: new Blob(
-                  [src instanceof Uint8Array ? arrayBufferBytes(src) : src],
-                  { type: 'text/xml' },
-              ),
-          }
 }
 
 /**
@@ -324,26 +304,10 @@ export async function snapshot(
         return typed(pdf, isXml)
     }
     prepare?.('layout')
-    const fonts = fontList(source.fonts)
-    const { document, locate } = await prepareInput(source.document, signal)
-    throwIfAborted(signal)
-    try {
-        // Snapshot immutable Blobs once so open, worker restart, and PDF export
-        // pass zero-copy Blob handles without cloning asset bytes per message.
-        const encoded = encodeDocument(document)
-        return {
-            layout: {
-                ir: new Blob([arrayBufferBytes(encoded.ir)]),
-                assets: encoded.assets.map(
-                    (asset) => new Blob([arrayBufferBytes(asset)]),
-                ),
-                fonts: fonts.map((font) => new Blob([arrayBufferBytes(font)])),
-                hasDefaultFonts: source.defaultFont !== false,
-                fontFallback: structuredClone(source.fontFallback ?? []),
-                invoice: invoiceOf(document),
-            },
-        }
-    } catch (error) {
-        throw toRentnerPdfError(error, locate)
-    }
+    // Most viewers show PDFs, which need none of the code for elements.
+    const { layoutInput } = await raceAbort(
+        import('./layout-source.ts'),
+        signal,
+    )
+    return { layout: await layoutInput(source, signal) }
 }

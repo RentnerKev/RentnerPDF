@@ -44,6 +44,7 @@ export function performanceSection(
                   comparison.candidate.commit,
                   comparison.runUrl,
                   options.repository,
+                  comparison.baseline.commit,
               )
             : undefined
     const rows = focusAreas.map(([id, name]) => {

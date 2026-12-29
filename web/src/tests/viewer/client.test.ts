@@ -392,6 +392,9 @@ async function onPage(
     const engines: { base: string; signal: AbortSignal }[] = []
     page.document = { baseURI: 'https://app.test/' }
     globalThis.fetch = ((url: URL | string, init: RequestInit) => {
+        // What waits for a viewer is up to the tests of `preload.ts`.
+        if (String(url).startsWith('https://app.test/'))
+            return Promise.resolve(new Response(undefined, { status: 404 }))
         if (!String(url).endsWith('rentnerpdf_viewer.wasm'))
             return fetch(url, init)
         engines.push({
@@ -407,7 +410,12 @@ async function onPage(
     WebAssembly.compileStreaming = (async (source: Promise<never>) =>
         source) as unknown as typeof compileStreaming
     try {
-        await task(engines)
+        await withWorkers(
+            () => opened(),
+            async () => {
+                await task(engines)
+            },
+        )
     } finally {
         delete page.document
         globalThis.fetch = fetch
@@ -457,23 +465,16 @@ describe('the engine for a source of PdfViewer', () => {
         const base = newBase()
         const xml = URL.createObjectURL(new Blob(['<Invoice xmlns="urn:x"/>']))
         await onPage(async (engines) => {
-            await withWorkers(
-                () => opened(),
-                async () => {
-                    expectPdf(xml, base)
-                    const controller = new AbortController()
-                    const pdf = openPdf(URL.createObjectURL(file), {
-                        assetBaseUrl: base,
-                        signal: controller.signal,
-                    })
-                    await openViewerSource(xml, { assetBaseUrl: base })
-                    expect(engines.map(({ signal }) => signal.aborted)).toEqual(
-                        [false],
-                    )
-                    controller.abort()
-                    await expect(pdf).rejects.toThrow()
-                },
-            )
+            expectPdf(xml, base)
+            const controller = new AbortController()
+            const pdf = openPdf(URL.createObjectURL(file), {
+                assetBaseUrl: base,
+                signal: controller.signal,
+            })
+            await openViewerSource(xml, { assetBaseUrl: base })
+            expect(engines.map(({ signal }) => signal.aborted)).toEqual([false])
+            controller.abort()
+            await expect(pdf).rejects.toThrow()
         })
     })
 })

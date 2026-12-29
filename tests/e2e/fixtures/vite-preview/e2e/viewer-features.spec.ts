@@ -368,6 +368,8 @@ test('paints from the first and last ranges before loading a distant content str
     page,
 }) => {
     const pdf = sample(1500000)
+    // The first 64 KiB, and about 3% at the end for the table of the objects.
+    const firstParts = 64 * 1024 + Math.ceil(pdf.length / 32)
     let transferred = 0
     let release!: () => void
     const gate = new Promise<void>((resolve) => {
@@ -403,7 +405,7 @@ test('paints from the first and last ranges before loading a distant content str
         release()
     }
     await expect(canvas(page, 1)).toBeInViewport()
-    expect(transferred).toBe(128 * 1024)
+    expect(transferred).toBe(firstParts)
     expect(await page.evaluate(() => window.viewerProgress)).toEqual({
         loaded: transferred,
         total: pdf.length,
@@ -429,7 +431,7 @@ test('paints from the first and last ranges before loading a distant content str
     await expect(canvas(page, 1)).toBeInViewport()
     transferred = 0
     await page.evaluate(() => window.openViewerSource('/partial.pdf'))
-    await expect.poll(() => transferred).toBe(128 * 1024)
+    await expect.poll(() => transferred).toBe(firstParts)
     await expect(canvas(page, 1)).toBeInViewport()
     expect((await download(page)).equals(pdf)).toBe(true)
     expect(transferred).toBe(pdf.length)
@@ -442,10 +444,10 @@ test('paints from the first and last ranges before loading a distant content str
     await expect(canvas(page, 1)).toBeInViewport()
     transferred = 0
     await page.evaluate(() => window.openViewerSource('/partial.pdf'))
-    await expect.poll(() => transferred).toBe(128 * 1024)
+    await expect.poll(() => transferred).toBe(firstParts)
     const contact = page.getByLabel('Contact')
     await contact.fill('Müller')
-    expect(transferred).toBe(128 * 1024)
+    expect(transferred).toBe(firstParts)
     const edited = await download(page)
     expect(transferred).toBe(pdf.length)
     expect(edited.subarray(0, pdf.length).equals(pdf)).toBe(true)

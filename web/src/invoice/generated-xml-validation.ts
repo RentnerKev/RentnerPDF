@@ -29,11 +29,13 @@ import {
 } from './xml-invoice-reader.ts'
 
 /** The reader's limits for XML that RentnerPDF wrote: its size bounds them. */
-const generatedLimits: XmlInvoiceReadLimits = {
-    maxInputBytes: Number.POSITIVE_INFINITY,
-    maxDepth: 64,
-    maxElements: Number.POSITIVE_INFINITY,
-    maxAttributes: Number.POSITIVE_INFINITY,
+function generatedLimits(): XmlInvoiceReadLimits {
+    return {
+        maxInputBytes: Number.POSITIVE_INFINITY,
+        maxDepth: 64,
+        maxElements: Number.POSITIVE_INFINITY,
+        maxAttributes: Number.POSITIVE_INFINITY,
+    }
 }
 
 /**
@@ -89,7 +91,7 @@ function findingsWith(
 ): readonly XmlInvoiceFinding[] {
     return keptFindings(
         // A trapped engine is not given again (see `readyXmlInvoiceEngine`).
-        readWithin(engine.validate, generated.xml, generatedLimits),
+        readWithin(engine.validate, generated.xml, generatedLimits()),
         generated,
     )
 }
@@ -143,7 +145,7 @@ async function laterFindings(
 ): PendingFindings {
     if (validate !== undefined)
         return keptFindings(
-            await validate(generated.xml, generatedLimits, signal),
+            await validate(generated.xml, generatedLimits(), signal),
             generated,
         )
     const engine = await outputEngine()

@@ -13,7 +13,7 @@ use std::ops::Range;
 
 use proptest::prelude::*;
 
-use super::{Fitness, Node, Options, Segment, Stretch, break_lines};
+use super::{Fitness, MAX_ACTIVE, Node, Options, Segment, Stretch, break_lines};
 use crate::test_support::proptest_config;
 use crate::text::FontId;
 use crate::text::breaking::{self, LineBreak, Measure, TOLERANCE};
@@ -263,6 +263,44 @@ fn a_hyphen_that_does_not_fit_does_not_end_the_line() {
     }
     // Without room for the last word, the line ends before it.
     assert_eq!(ranges(breaking::break_lines(&measure, 185.0)), [0..4, 4..6]);
+    // The same line with another one after it.
+    let longer = self::paragraph(
+        &[
+            &words[..],
+            &[Word {
+                width: 150.0,
+                split: None,
+            }],
+        ]
+        .concat(),
+        7.3,
+    );
+    let lines = break_lines(
+        &longer,
+        &Measure::new(&longer),
+        width,
+        &Options { justify: false },
+    );
+    assert_eq!(ranges(lines), [0..7, 7..8]);
+}
+
+#[test]
+fn text_that_fits_stays_on_one_line_with_any_number_of_breakpoints() {
+    let words = vec![
+        Word {
+            width: 20.0,
+            split: Some(0.5),
+        };
+        MAX_ACTIVE
+    ];
+    let paragraph = paragraph(&words, 3.0);
+    let measure = Measure::new(&paragraph);
+    let count = paragraph.clusters.len();
+    let width = measure.line_width(0, count);
+    for justify in [false, true] {
+        let lines = break_lines(&paragraph, &measure, width, &Options { justify });
+        assert_eq!(ranges(lines), std::iter::once(0..count).collect::<Vec<_>>());
+    }
 }
 
 #[test]

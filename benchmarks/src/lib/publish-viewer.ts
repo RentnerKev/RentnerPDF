@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import publishedV133 from '../../references/v1.3.3-viewer.json' with { type: 'json' }
 import { table } from './format.ts'
 import { isRecord } from './record.ts'
 
@@ -47,13 +48,41 @@ const drawings = (['s3', 's12', 's3-pdfmake'] as const).flatMap((id) =>
 )
 const rounds = 12
 
+interface Timing {
+    readonly median: number
+    readonly p90: number
+}
+
+/** What a cell shows, for the row and the viewer it belongs to. */
+type Cell = Readonly<Record<string, unknown>> & { readonly viewer: Viewer }
+
+interface PublishedTiming extends Timing {
+    readonly link?: string
+    readonly scale?: number
+    readonly id: string
+    readonly viewer: string
+}
+
+/** The viewer figures a release published, by the commit of its tag. */
+export interface PublishedViewers {
+    readonly version: string
+    readonly baselineCommit: string
+    readonly run: string
+    readonly browser: string
+    readonly versions: Readonly<Record<string, string>>
+    readonly firstPages: readonly PublishedTiming[]
+    readonly drawing: readonly PublishedTiming[]
+}
+
+/** Add the figures of a release before publishing those of its successor. */
+const publishedViewers: readonly PublishedViewers[] = [publishedV133]
+
 // Each column uses the same documents, clock and sample count. The p90 is
 // the nearest-rank percentile. Do not trim outliers or drop failed samples.
 function timings(
     samples: unknown[],
     cell: Readonly<Record<string, unknown>>,
-    format: (ms: number) => string,
-): string {
+): Timing {
     const values: number[] = []
     for (let round = 0; round < rounds; round++) {
         const row = samples.find(
@@ -78,7 +107,59 @@ function timings(
     values.sort((a, b) => a - b)
     const median = (values[rounds / 2 - 1]! + values[rounds / 2]!) / 2
     const p90 = values[Math.ceil(rounds * 0.9) - 1]!
+    return { median, p90 }
+}
+
+function text({ median, p90 }: Timing, format: (ms: number) => string) {
     return `${format(median)} / ${format(p90)} ms`
+}
+
+function publishedTiming(
+    rows: readonly PublishedTiming[],
+    cell: Readonly<Record<string, unknown>>,
+): PublishedTiming {
+    const row = rows.find((timing) =>
+        Object.entries(cell).every(
+            ([name, value]) => timing[name as keyof PublishedTiming] === value,
+        ),
+    )
+    if (!row)
+        throw new Error(
+            `Missing published viewer figures for ${JSON.stringify(cell)}`,
+        )
+    return row
+}
+
+/** How the published run compares with this one, for the row of `cell`. */
+function rowFactor(
+    samples: unknown[],
+    rows: readonly PublishedTiming[],
+    cell: Cell,
+): number {
+    return (
+        publishedTiming(rows, { ...cell, viewer: 'rentner' }).median /
+        timings(samples, { ...cell, viewer: 'baseline' }).median
+    )
+}
+
+/**
+ * The figures of a cell on the run that the previous release published.
+ * RentnerPDF gets its change against that release, measured in turns on one
+ * runner. A viewer keeps its published figures while its version is the same.
+ */
+function projectedTimings(
+    samples: unknown[],
+    rows: readonly PublishedTiming[] | undefined,
+    cell: Cell,
+    isSameVersion: boolean,
+): Timing {
+    // Also checks the samples of a viewer that keeps its published figures.
+    const { median, p90 } = timings(samples, cell)
+    if (!rows) return { median, p90 }
+    if (cell.viewer !== 'rentner' && isSameVersion)
+        return publishedTiming(rows, cell)
+    const factor = rowFactor(samples, rows, cell)
+    return { median: median * factor, p90: p90 * factor }
 }
 
 /** The samples of `raw` without those of the previous release. */
@@ -97,18 +178,104 @@ function tenths(ms: number) {
     return ms.toFixed(1)
 }
 
-function drawingTable(raw: unknown, pdfjs: string): string {
-    const samples = comparedSamples(isRecord(raw) ? raw.samples : undefined)
-    if (samples.length !== drawings.length * drawingViewers.length * rounds)
+function drawingTable(
+    raw: unknown,
+    pdfjs: string,
+    published: PublishedViewers | undefined,
+    isSameVersion: (viewer: Viewer) => boolean,
+): string {
+    const all =
+        isRecord(raw) && Array.isArray(raw.samples)
+            ? (raw.samples as unknown[])
+            : []
+    if (
+        comparedSamples(all).length !==
+        drawings.length * drawingViewers.length * rounds
+    )
         throw new Error('Invalid viewer measurements of the drawing')
     return table(
         ['Drawing a page · median / p90', 'RentnerPDF', pdfjs],
         drawings.map(({ id, scale }) => {
             const row = [`${documents[id]}, ${scale * 100}%`]
             for (const viewer of drawingViewers)
-                row.push(timings(samples, { id, scale, viewer }, tenths))
+                row.push(
+                    text(
+                        projectedTimings(
+                            all,
+                            published?.drawing,
+                            { id, scale, viewer },
+                            isSameVersion(viewer),
+                        ),
+                        tenths,
+                    ),
+                )
             return row
         }),
+    )
+}
+
+/** The medians of a row on both runs, and the factor between them. */
+function projectionRow(
+    name: string,
+    samples: unknown[],
+    rows: readonly PublishedTiming[],
+    cell: Readonly<Record<string, unknown>>,
+    format: (ms: number) => string,
+) {
+    const own: Cell = { ...cell, viewer: 'rentner' }
+    const factor = rowFactor(samples, rows, own)
+    const { median } = timings(samples, own)
+    return [
+        name,
+        `${format(publishedTiming(rows, own).median)} ms`,
+        `${format(timings(samples, { ...cell, viewer: 'baseline' }).median)} ms`,
+        `×${factor.toFixed(3)}`,
+        `${format(median)} ms`,
+        `${format(median * factor)} ms`,
+    ]
+}
+
+/** What the runner of this run measured, next to the projected figures. */
+function projectionTable(
+    first: unknown[],
+    drawing: unknown,
+    published: PublishedViewers,
+): string {
+    const drawn =
+        isRecord(drawing) && Array.isArray(drawing.samples)
+            ? (drawing.samples as unknown[])
+            : []
+    return table(
+        [
+            'Median',
+            `Published v${published.version}`,
+            `Re-measured v${published.version}`,
+            'Factor',
+            'Measured candidate',
+            'Projected candidate',
+        ],
+        [
+            ...visits.flatMap(({ link, suffix, ids }) =>
+                ids.map((id) =>
+                    projectionRow(
+                        documents[id] + suffix,
+                        first,
+                        published.firstPages,
+                        { link, id },
+                        whole,
+                    ),
+                ),
+            ),
+            ...drawings.map(({ id, scale }) =>
+                projectionRow(
+                    `Drawing: ${documents[id]}, ${scale * 100}%`,
+                    drawn,
+                    published.drawing,
+                    { id, scale },
+                    tenths,
+                ),
+            ),
+        ],
     )
 }
 
@@ -122,11 +289,13 @@ export function viewerSections(
     commit: string,
     runUrl: string,
     repository: string,
+    published?: PublishedViewers,
 ): ViewerSections | undefined {
     if (!isRecord(raw) || raw.commit !== commit) return undefined
     const { run, browser, versions } = raw
-    // The table compares viewers. The samples of the previous release stay in the file.
-    const samples = comparedSamples(raw.samples)
+    const all = Array.isArray(raw.samples) ? (raw.samples as unknown[]) : []
+    // The samples of the previous release only project this one onto its run.
+    const samples = comparedSamples(all)
     const hasVisits = samples.some((sample) => isRecord(sample) && sample.link)
     const measured = hasVisits ? visits : localVisits
     const cells = measured.flatMap(({ ids, without }) =>
@@ -150,6 +319,17 @@ export function viewerSections(
         return value
     }
     const pdfjs = `PDF.js ${version('pdfjs-dist')}`
+    /** Whether the previous release published this version of a viewer. */
+    function isSameVersion(viewer: Viewer) {
+        const packages = { 'react-pdf': 'react-pdf', pdfjs: 'pdfjs-dist' }
+        return (
+            published?.browser === browser &&
+            (viewer !== 'react-pdf' && viewer !== 'pdfjs'
+                ? true
+                : published?.versions[packages[viewer]] ===
+                  installed[packages[viewer]])
+        )
+    }
     function firstPages(rows: readonly Visit[]) {
         return table(
             [
@@ -166,7 +346,15 @@ export function viewerSections(
                         row.push(
                             viewer === without
                                 ? '–'
-                                : timings(samples, { link, id, viewer }, whole),
+                                : text(
+                                      projectedTimings(
+                                          all,
+                                          published?.firstPages,
+                                          { link, id, viewer },
+                                          isSameVersion(viewer),
+                                      ),
+                                      whole,
+                                  ),
                         )
                     return row
                 }),
@@ -179,7 +367,7 @@ export function viewerSections(
         '',
         firstPages([{ ...measured[0]!, ids: readmeDocuments }]),
         '',
-        `${method} over localhost.`,
+        `${method} over localhost.${published ? ` RentnerPDF is [projected](docs/benchmarks.md#viewer-projection) onto the published v${published.version} run, and the other viewers keep their figures from it while their versions are the same.` : ''}`,
     ].join('\n')
     const report = [
         '## PDF viewers',
@@ -190,9 +378,19 @@ export function viewerSections(
         ...(hasVisits
             ? [
                   '',
-                  drawingTable(raw.drawing, pdfjs),
+                  drawingTable(raw.drawing, pdfjs, published, isSameVersion),
                   '',
                   'Mean of 40 pages in a row through the API of each package, without a cache of drawn pages. 200% is the size for a sharp display. React-PDF draws with PDF.js.',
+              ]
+            : []),
+        ...(published
+            ? [
+                  '',
+                  '### Viewer projection',
+                  '',
+                  `The tables above keep the published v${published.version} run, so that the speed of a runner does not look like a change. Both releases of RentnerPDF opened and drew every PDF in turns on one runner. Each figure of RentnerPDF is multiplied by the ratio between the published and the re-measured v${published.version} median of its row. Chromium, React-PDF and PDF.js keep their [published v${published.version} figures](${repository}/actions/runs/${published.run}) while their versions are the same; otherwise the factor of the row applies to them as well. The viewer samples hold what this run measured for all of them.`,
+                  '',
+                  projectionTable(all, raw.drawing, published),
               ]
             : []),
         '',
@@ -205,6 +403,7 @@ export function publishedViewer(
     commit: string,
     runUrl: string,
     repository: string,
+    baselineCommit: string,
 ) {
     const source = new URL('../../references/viewer.json', import.meta.url)
     if (!existsSync(source)) return undefined
@@ -213,5 +412,8 @@ export function publishedViewer(
         commit,
         runUrl,
         repository,
+        publishedViewers.find(
+            (published) => published.baselineCommit === baselineCommit,
+        ),
     )
 }

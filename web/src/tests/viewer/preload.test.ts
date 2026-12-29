@@ -9,6 +9,7 @@ import {
     spyOn,
     test,
 } from 'bun:test'
+import { expectPdf, openViewerSource } from '../../viewer/client.ts'
 import { openPdf, preloadPdfViewer } from '../../viewer/core.ts'
 import type { ViewerRequest } from '../../viewer/Types/protocol.types.ts'
 import { fixture } from '../fixtures.ts'
@@ -314,9 +315,73 @@ test('a viewer that closes stops the preloaded request', async () => {
     expect(signal).toBeDefined()
 })
 
+test('PdfViewer starts its worker and its file while it renders', async () => {
+    expectPdf(url, undefined)
+    // React can render a component twice before its effects run.
+    expectPdf(url, undefined)
+    expect(workers).toHaveLength(1)
+    const opened = await openViewerSource(url, {})
+    expect('pageCount' in opened).toBe(true)
+    expect(files()).toEqual([head])
+    expect(workers).toHaveLength(1)
+    if ('close' in opened) opened.close()
+
+    expectPdf(url, undefined, false)
+    const whole = await openViewerSource(url, { rangeRequests: false })
+    expect(files()).toEqual([head, 'invoice.pdf'])
+    if ('close' in whole) whole.close()
+})
+
+test('a viewer that never opens its file leaves nothing behind', () => {
+    expectPdf(url, undefined)
+    jest.advanceTimersByTime(tooLong)
+    expect(workers.map(({ isTerminated }) => isTerminated)).toEqual([true])
+})
+
+test('PdfViewer leaves what waits for another viewer', async () => {
+    preloadPdfViewer('first.pdf')
+    expectPdf(url, undefined)
+    expect(workers).toHaveLength(1)
+    const first = await openPdf(`${folder}first.pdf`)
+    const second = await openViewerSource(url, {})
+    expect(files()).toEqual(['first.pdf bytes=0-65535', head])
+    expect(workers).toHaveLength(2)
+    first.close()
+    if ('close' in second) second.close()
+})
+
+test('XML drops the worker that PdfViewer started, but no other', async () => {
+    answer = () => new Response('<?xml version="1.0"?><Invoice/>')
+    const invoice = `${folder}api/invoices/7`
+    expectPdf(invoice, undefined)
+    expect('xml' in (await openViewerSource(invoice, {}))).toBe(true)
+    expect(workers.map(({ isTerminated }) => isTerminated)).toEqual([true])
+    expect(requests.filter((request) => request.startsWith('api/'))).toEqual([
+        'api/invoices/7 bytes=0-65535',
+    ])
+
+    // Another viewer still waits for the worker.
+    expectPdf(url, undefined)
+    await openViewerSource(invoice, {})
+    await openViewerSource(new Blob(['<?xml version="1.0"?><Invoice/>']), {})
+    expect(workers.map(({ isTerminated }) => isTerminated)).toEqual([
+        true,
+        false,
+    ])
+    jest.advanceTimersByTime(tooLong)
+    workers = []
+
+    // The worker of a preload waits for the next PDF.
+    expectPdf(invoice, undefined)
+    preloadPdfViewer()
+    await openViewerSource(invoice, {})
+    expect(workers.map(({ isTerminated }) => isTerminated)).toEqual([false])
+})
+
 test('does nothing on a server', () => {
     delete page.document
     preloadPdfViewer(url)
+    expectPdf(url, undefined)
     expect(workers).toEqual([])
     expect(requests).toEqual([])
 })

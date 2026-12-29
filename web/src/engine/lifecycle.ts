@@ -34,6 +34,18 @@ interface EngineCall {
     end(): void
 }
 
+/**
+ * Ends `call` once `work` has settled. It waits here, because `run()` would
+ * keep its callback, and with it the input, in memory until then.
+ */
+async function endAfter<T>(work: Promise<T>, call: EngineCall): Promise<T> {
+    try {
+        return await work
+    } finally {
+        call.end()
+    }
+}
+
 export class EngineLifecycle {
     #closing: Promise<void> | undefined
     readonly #closeController = new AbortController()
@@ -91,11 +103,7 @@ export class EngineLifecycle {
             return call(this.closeSignal)
         }
         const current = this.begin(signal)
-        try {
-            return await call(current.signal)
-        } finally {
-            current.end()
-        }
+        return endAfter(call(current.signal), current)
     }
 
     /**

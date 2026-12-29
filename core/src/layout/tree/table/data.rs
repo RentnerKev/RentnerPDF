@@ -1,6 +1,7 @@
 //! Tables whose cells come from the data channel.
 
 use std::borrow::Cow;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use super::{Built, ElementRow, column_widths, out_of_step};
@@ -26,7 +27,7 @@ use crate::table::{
 
 /// Pre-resolved row, cell and text styles for one `TableStyle` body variant.
 struct PreparedDataRow {
-    pub(super) row: PreparedBox,
+    pub(super) row: Rc<PreparedBox>,
     row_hidden: bool,
     row_vertical_align: Option<crate::style::VerticalAlign>,
     pub(super) cells: Vec<PreparedDataCell>,
@@ -34,9 +35,9 @@ struct PreparedDataRow {
 }
 
 struct PreparedDataCell {
-    cell: PreparedBox,
+    cell: Rc<PreparedBox>,
     align: f32,
-    text_node: PreparedBox,
+    text_node: Rc<PreparedBox>,
     paragraph: Arc<PreparedParagraph>,
     fill: Fill,
     decorations: Option<Box<[DecorationLine]>>,

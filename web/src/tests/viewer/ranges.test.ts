@@ -6,6 +6,13 @@ import { snapshot } from '../../viewer/source.ts'
 afterEach(() => mock.restore())
 
 const block = 64 * 1024
+/** Where the last part of a large file starts: 1/32 of it, 16 to 64 KiB. */
+function tailStart({ length }: Uint8Array): number {
+    return (
+        length -
+        Math.min(Math.max(Math.ceil(length / 32), 16 * 1024), 64 * 1024)
+    )
+}
 function filler(bytes: number) {
     return `%${'x'.repeat(bytes)}\n`
 }
@@ -92,30 +99,63 @@ test('requests everything for the first page in one round trip', async () => {
         [10, filler(3 * block)],
         [7, 'first page'],
         [11, filler(3 * block)],
-        [6, 'comment'],
         [8, 'second page'],
         [12, filler(3 * block)],
+        [6, 'comment'],
+        [13, filler(3 * block)],
     ])
     const rounds = serve(file)
     const { ranges, text } = await open()
-    function at(needle: string) {
-        return Math.floor(
-            new TextDecoder().decode(file).indexOf(needle) / block,
-        )
+    // The content of a page comes alone, and other objects with those around.
+    function part(needle: string, size: number) {
+        const start =
+            Math.floor(new TextDecoder().decode(file).indexOf(needle) / size) *
+            size
+        return `${start}-${start + size}`
     }
     expect(rounds).toEqual([
         [`0-${block}`],
-        [`${file.length - block}-end`],
-        ['/Type /Font ', 'first page']
-            .map(at)
-            .map((n) => `${n * block}-${(n + 1) * block}`),
+        [`${tailStart(file)}-end`],
+        [
+            part('/Type /Font ', block),
+            part('first page', 4096),
+            part('second page', 4096),
+        ],
     ])
     expect(text).toContain('first page')
     expect(text).toContain('/Type0')
-    // Comments and other pages wait for the engine.
+    // The second page often shows below the first. Comments wait.
+    expect(text).toContain('second page')
     expect(text).not.toContain('comment')
-    expect(text).not.toContain('second page')
     expect(ranges?.complete).toBe(false)
+})
+
+test('takes parts that are close to each other with one request', async () => {
+    const file = pdfOf([
+        catalog,
+        [2, '<< /Type /Pages /Kids [3 0 R] >>'],
+        [3, '<< /Type /Page /Contents [4 0 R 5 0 R 6 0 R] >>'],
+        [7, filler(4 * block)],
+        [4, 'first part'],
+        [8, filler(8 * 1024)],
+        [5, 'second part'],
+        [9, filler(4 * block)],
+        [6, 'third part'],
+        [10, filler(4 * block)],
+    ])
+    const rounds = serve(file)
+    const { text } = await open()
+    expect(rounds).toHaveLength(3)
+    expect(rounds[2]).toHaveLength(2)
+    for (const name of ['first', 'second', 'third'])
+        expect(text).toContain(`${name} part`)
+})
+
+test('never asks for the second page alone', async () => {
+    const rounds = serve(small)
+    const { text } = await open()
+    expect(rounds).toHaveLength(2)
+    expect(text).not.toContain('second page')
 })
 
 test('follows a font to its program, and leaves out what is too large', async () => {
@@ -157,7 +197,7 @@ test('loads a file at once if its pages lie all over it', async () => {
     const rounds = serve(file)
     const { ranges, text } = await open()
     expect(rounds).toHaveLength(3)
-    expect(rounds[2]).toEqual([`${block}-${file.length - block}`])
+    expect(rounds[2]).toEqual([`${block}-${tailStart(file)}`])
     expect(ranges).toBeUndefined()
     expect(text).toBe(new TextDecoder().decode(file))
 })
@@ -176,8 +216,8 @@ test('reads a cross-reference table that is longer than the last part', async ()
     const table = new TextDecoder().decode(file).lastIndexOf('xref\n0 ')
     expect(rounds).toEqual([
         [`0-${block}`],
-        [`${file.length - block}-end`],
-        [`${table}-${file.length - block}`],
+        [`${tailStart(file)}-end`],
+        [`${table}-${tailStart(file)}`],
     ])
     expect(ranges?.complete).toBe(false)
     expect(text).toContain('first page')
@@ -218,7 +258,7 @@ test('loads the rest of a small file after the first page', async () => {
     // The engine asks for the second page while the rest arrives.
     const file = await ranges!.load(4, undefined)
     expect(rounds).toHaveLength(3)
-    expect(rounds[2]).toEqual([`${block}-${small.length - block}`])
+    expect(rounds[2]).toEqual([`${block}-${tailStart(small)}`])
     expect(await file.text()).toBe(new TextDecoder().decode(small))
     expect(progress.at(-1)).toBe(small.length)
     expect(progress).toEqual(progress.toSorted((a, b) => a - b))

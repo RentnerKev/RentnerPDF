@@ -31,10 +31,3 @@ export function isXmlHead(head: Uint8Array): boolean {
         (declaration.test(text) || text.includes('xmlns'))
     )
 }
-
-/** Whether a file of a viewer source is XML, by `isXmlHead()`. */
-export async function isXmlSource(file: Blob): Promise<boolean> {
-    return isXmlHead(
-        new Uint8Array(await file.slice(0, xmlHeadLength).arrayBuffer()),
-    )
-}

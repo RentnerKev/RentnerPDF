@@ -168,6 +168,28 @@ test('aborts a fetch still waiting for HTTP headers', async () => {
     }
 })
 
+test('does not wait for the code of a layout after an abort', async () => {
+    const controller = new AbortController()
+    let isRead = false
+    const pending = snapshot(
+        {
+            document: { pages: [] },
+            get fonts() {
+                isRead = true
+                return []
+            },
+        },
+        controller.signal,
+    )
+    controller.abort('source replaced')
+    await expect(pending).rejects.toMatchObject({
+        code: 'ABORTED',
+        cause: 'source replaced',
+    })
+    await import('../../viewer/layout-source.ts')
+    expect(isRead).toBe(false)
+})
+
 test('reports progress with an accurate final size for unknown-length downloads', async () => {
     const stream = new ReadableStream({
         start(controller) {
@@ -398,13 +420,14 @@ test('opens large ranged PDFs from head and tail only, then fetches distant obje
     })
     const input = await snapshot(endpoint, undefined, undefined, { onRanges })
     expect('pdf' in input).toBe(true)
-    expect(transferred).toBe(128 * 1024)
+    const opened = 64 * 1024 + Math.ceil(full.length / 32)
+    expect(transferred).toBe(opened)
     expect(onRanges).toHaveBeenCalledTimes(1)
     expect(activeRanges!.complete).toBe(false)
 
     // Loading a distant object fetches only its block, not the whole file.
     await activeRanges!.load(3, undefined)
-    expect(transferred).toBe(384 * 1024)
+    expect(transferred).toBe(opened + 256 * 1024)
     expect(activeRanges!.complete).toBe(false)
 
     // Re-requesting an already-loaded object escalates to complete the file.
@@ -414,8 +437,8 @@ test('opens large ranged PDFs from head and tail only, then fetches distant obje
     expect(completed.size).toBe(full.length)
 })
 
-async function startsWithMarkup(head: Blob) {
-    return (await head.text()).startsWith('<')
+function startsWithMarkup(head: Uint8Array) {
+    return head[0] === '<'.charCodeAt(0)
 }
 
 /** A fetch that streams `text` in two chunks once it is read. */
@@ -492,7 +515,7 @@ describe('a source that may hold XML', () => {
         expect('xml' in source && (await source.xml.text())).toBe(xml)
         expect(steps).toEqual(['fetch', 'read'])
         // The test saw the whole file, which is shorter than its head.
-        expect(isXml.mock.calls[0]?.[0].size).toBe(xml.length)
+        expect(isXml.mock.calls[0]?.[0].length).toBe(xml.length)
 
         steps.length = 0
         const pdf = await snapshot(

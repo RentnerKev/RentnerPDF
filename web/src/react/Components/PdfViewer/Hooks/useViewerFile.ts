@@ -37,7 +37,7 @@ export function useViewerFile(
     const input =
         typeof source === 'object' && 'href' in source ? source.href : source
     // The first page waits for the engine, so it does not wait for the effect.
-    useState(() => expectPdf(input, assetBaseUrl))
+    useState(() => expectPdf(input, assetBaseUrl, rangeRequests))
     // Key the result to this attempt so switching away and back to the same
     // source never revives a document that a previous effect has closed.
     const request = useMemo(

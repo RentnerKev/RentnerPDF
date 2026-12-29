@@ -26,11 +26,14 @@ export function unknownProperties(
     component: ComponentName,
     props: object,
 ): UnknownProperties | undefined {
-    const names = (known[component] ??= new Set(
-        `children key ref ${propertyNames[component]}`.split(' '),
-    ))
+    let names: ReadonlySet<string> | undefined
     let unknown: string[] | undefined
     for (const name in props) {
+        // Most elements have nothing else.
+        if (name === 'children') continue
+        names ??= known[component] ??= new Set(
+            `key ref ${propertyNames[component]}`.split(' '),
+        )
         if (names.has(name) || name.startsWith('data-')) continue
         const value: unknown = Reflect.get(props, name)
         if (value === undefined) continue

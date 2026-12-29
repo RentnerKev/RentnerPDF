@@ -81,6 +81,9 @@ pub(super) struct Decoration {
     pub(super) line: BorderLine,
     /// Top left, top right, bottom right, bottom left, as specified.
     pub(super) radii: [Length; 4],
+    /// Whether a corner may be round; radii also shape the clip of
+    /// `overflow: hidden` and the content of images.
+    pub(super) has_radius: bool,
     /// Boxed, since few boxes have one.
     pub(super) outline: Option<Box<Outline>>,
 }
@@ -130,6 +133,9 @@ impl Decoration {
                 side(colors.left, border.left),
             ],
             line: border_line(computed.border_style),
+            has_radius: radii
+                .iter()
+                .any(|radius| radius.pt > 0.0 || radius.percent > 0.0 || radius.em > 0.0),
             radii,
             outline: Outline::new(computed, color, font_size).map(Box::new),
         }
@@ -144,16 +150,8 @@ impl Decoration {
             || self.outline.is_some()
     }
 
-    /// Whether a corner may be round; radii also shape the clip of
-    /// `overflow: hidden` and the content of images.
-    pub(super) fn has_radius(&self) -> bool {
-        self.radii
-            .iter()
-            .any(|radius| radius.pt > 0.0 || radius.percent > 0.0 || radius.em > 0.0)
-    }
-
     /// Whether layout keeps the decoration of a box.
     pub(super) fn is_needed(&self) -> bool {
-        self.is_visible() || self.has_radius()
+        self.is_visible() || self.has_radius
     }
 }

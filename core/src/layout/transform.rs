@@ -23,7 +23,16 @@ pub(super) enum Placement {
 impl BoxTree {
     /// The placement of a part of box `id` with the border box
     /// `[x, y, width, height]`.
+    #[inline]
     pub(super) fn placement(&self, id: BoxId, border_box: [f32; 4]) -> Placement {
+        if self.has_transforms {
+            self.transformed_placement(id, border_box)
+        } else {
+            Placement::Plain
+        }
+    }
+
+    fn transformed_placement(&self, id: BoxId, border_box: [f32; 4]) -> Placement {
         let Some(transform) = self.node(id).style.transform.as_deref() else {
             return Placement::Plain;
         };

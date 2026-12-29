@@ -20,7 +20,7 @@ import {
 } from './prepare.ts'
 import { localPreview } from './preview.ts'
 import { progressReporter, withProgressEnd } from './progress.ts'
-import { toDocumentResult } from './property-warnings.ts'
+import { documentResult } from './property-warnings.ts'
 import { renderBatch } from './render-many.ts'
 import { pdfStream } from './render-stream.ts'
 import type {
@@ -47,10 +47,29 @@ import type {
     RenderProgress,
 } from './Types/render-options.types.ts'
 import type { PdfBytes, RenderResult } from './Types/render-result.types.ts'
+import type { WarningReporter } from './Types/warning-reporter.types.ts'
 import { warningReporter } from './warning-reporter.ts'
 
 function rethrow(error: unknown, locate?: SourceLocator): never {
     throw toRentnerPdfError(error, locate)
+}
+
+/** Passes the warnings of a render to `listener` before its result. */
+async function reported(
+    rendering: Promise<RenderResult>,
+    listener: ReturnType<WarningReporter>,
+): Promise<RenderResult> {
+    const result = await rendering
+    listener?.(result.warnings)
+    return result
+}
+
+/** Like {@link reported}, for the methods that return only the PDF. */
+async function reportedPdf(
+    rendering: Promise<RenderResult>,
+    listener: ReturnType<WarningReporter>,
+): Promise<PdfBytes> {
+    return (await reported(rendering, listener)).pdf
 }
 
 /**
@@ -106,13 +125,49 @@ export async function createEngine(
         return rethrow(error, locate)
     }
 
+    /**
+     * Reads the result of `work`. The callbacks that wait for the engine are
+     * created here, because they keep everything in their scope in memory
+     * during the render: they must not see the input or its document. The
+     * usual call creates none. `signal` is the signal of a call that has one
+     * of its own.
+     */
+    function settle<T, R>(
+        work: Promise<T>,
+        read: (result: T) => R,
+        locate: SourceLocator | undefined,
+        signal: AbortSignal | undefined,
+    ): Promise<R> {
+        if (signal !== undefined) {
+            return raceAbort(work, signal)
+                .then(read)
+                .catch((error: unknown) => rethrow(error, locate))
+        }
+        // Chain directly instead of attaching to long-lived closeSignal:
+        // native cancels via closeToken and WASM settles synchronously.
+        return work.then(
+            read,
+            locate === undefined
+                ? onError
+                : (error: unknown) => onError(error, locate),
+        )
+    }
+
+    /** `read` for a call that `close()` can end before it is read. */
+    function whileOpen<T, R>(read: (result: T) => R): (result: T) => R {
+        return (result) => {
+            throwIfAborted(closeSignal)
+            return read(result)
+        }
+    }
+
     function renderInput<T, R>(
         renderEncoded: (
             document: EncodedDocument,
             signal: AbortSignal,
             progress: BackendProgress | undefined,
         ) => Promise<T>,
-        resultOf: (result: T, evaluated: Evaluated) => R,
+        readerOf: (evaluated: Evaluated) => (result: T) => R,
     ): (
         input: RenderInput,
         signal: AbortSignal | undefined,
@@ -134,10 +189,11 @@ export async function createEngine(
                 )
                 const { document, locate } = evaluated
                 throwIfAborted(call)
+                let work: Promise<T>
                 try {
                     // The engine's last update comes before its result; a
                     // callback that threw fails the render now.
-                    const work = withProgressEnd(
+                    work = withProgressEnd(
                         lifecycle.track(
                             withEncodedDocument(
                                 document,
@@ -152,40 +208,38 @@ export async function createEngine(
                         ),
                         reporter,
                     )
-                    if (signal !== undefined) {
-                        return resultOf(await raceAbort(work, call), evaluated)
-                    }
-                    // Chain directly instead of attaching to long-lived closeSignal:
-                    // native cancels via closeToken and WASM settles synchronously.
-                    return work.then(
-                        (result) => {
-                            throwIfAborted(closeSignal)
-                            return resultOf(result, evaluated)
-                        },
-                        (error: unknown) => onError(error, locate),
-                    )
                 } catch (error) {
                     return rethrow(error, locate)
                 }
+                return settle(work, readerOf(evaluated), locate, signal && call)
             })
     }
 
-    const render = renderInput(backend.render, arrayBufferBytes)
-    const renderDetailed = renderInput(backend.renderDetailed, toDocumentResult)
+    const readPdf = whileOpen(arrayBufferBytes)
+    const render = renderInput(backend.render, () => readPdf)
+    function detailedReader(evaluated: Evaluated) {
+        return whileOpen(documentResult(evaluated))
+    }
+    const renderDetailed = renderInput(backend.renderDetailed, detailedReader)
 
-    async function renderPdf(
+    // The next three return a promise instead of waiting for it: a function
+    // that waits keeps its parameters, and with them the input, in memory.
+    async function renderReported(
         input: RenderInput,
         { signal, onProgress, onWarning }: RenderOptions = {},
     ): Promise<PdfBytes> {
         const listener = report(onWarning)
-        if (listener === undefined) return render(input, signal, onProgress)
-        const { pdf, warnings } = await renderDetailed(
-            input,
-            signal,
-            onProgress,
-        )
-        listener(warnings)
-        return pdf
+        return reportedPdf(renderDetailed(input, signal, onProgress), listener)
+    }
+    const isReported = report(undefined) !== undefined
+
+    function renderPdf(
+        input: RenderInput,
+        renderOptions?: RenderOptions,
+    ): Promise<PdfBytes> {
+        return isReported || renderOptions?.onWarning !== undefined
+            ? renderReported(input, renderOptions)
+            : render(input, renderOptions?.signal, renderOptions?.onProgress)
     }
 
     async function renderResult(
@@ -193,9 +247,10 @@ export async function createEngine(
         { signal, onProgress, onWarning }: RenderOptions = {},
     ): Promise<RenderResult> {
         const listener = report(onWarning, true)
-        const result = await renderDetailed(input, signal, onProgress)
-        listener?.(result.warnings)
-        return result
+        const rendering = renderDetailed(input, signal, onProgress)
+        return listener === undefined
+            ? rendering
+            : reported(rendering, listener)
     }
 
     function renderSync(
@@ -220,9 +275,8 @@ export async function createEngine(
         if (listener === undefined) {
             return arrayBufferBytes(encoded(backend.renderSync))
         }
-        const { pdf, warnings } = toDocumentResult(
+        const { pdf, warnings } = documentResult(evaluated)(
             encoded(backend.renderDetailedSync),
-            evaluated,
         )
         listener(warnings)
         return pdf
@@ -233,13 +287,14 @@ export async function createEngine(
         { signal, onProgress, onWarning, request = '' }: PreviewOptions = {},
     ): Promise<PdfBytes> {
         const listener = report(onWarning)
-        const { pdf, warnings } = await renderInput(
+        const renderFor = renderInput(
             (document, call, progress) =>
                 backend.renderPreview(document, request, call, progress),
-            toDocumentResult,
-        )(input, signal, onProgress)
-        listener?.(warnings)
-        return localPreview(pdf)
+            detailedReader,
+        )
+        return reportedPdf(renderFor(input, signal, onProgress), listener).then(
+            localPreview,
+        )
     }
 
     const batchThreads = backend.name === 'wasm' ? 0 : backend.threads
