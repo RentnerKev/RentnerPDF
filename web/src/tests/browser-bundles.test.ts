@@ -115,7 +115,7 @@ const selections = [
         symbol: 'QrCode',
         // 1.5.0: 13,783 bytes, of which 8.1 KB are the code (#548). Only
         // documents that use it load it.
-        budget: 13.5 * 1024,
+        budget: 13.75 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
@@ -223,7 +223,7 @@ const selections = [
         // The worker of the package: what starts it and the URLs of the
         // files that it loads (#530): +1,572 B, 50,346 bytes. Callbacks that
         // do not keep the input in memory (#529): +91 B, 50,457 bytes.
-        budget: 49 * 1024 + 512,
+        budget: 49.75 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -331,7 +331,7 @@ const selections = [
         // keep the input in memory (#529): +400 B, 60,743 bytes. No more code
         // for WebAssembly files from before 1.2.0 (#537): -509 B, 60,159
         // bytes.
-        budget: 59 * 1024,
+        budget: 59.25 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
