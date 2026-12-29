@@ -16,20 +16,20 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 
 | Focus area                                          | RentnerPDF v1.3.3        | RentnerPDF v1.4.0        | Change | pdfmake                 | React-PDF               |
 | --------------------------------------------------- | ------------------------ | ------------------------ | ------ | ----------------------- | ----------------------- |
-| 10,000 invoices, 4 concurrent renders               | 1846.5 docs/s, 126.4 MiB | 1856.2 docs/s, 126.4 MiB | +0.5%  | 68.5 docs/s, 1.23 GiB   | 53.7 docs/s, 6.78 GiB   |
-| HTTP invoice server, timer drift p99                | 0.93 ms at 3839.4 PDFs/s | 0.90 ms at 4013.2 PDFs/s | -3.9%  | 113.4 ms at 51.3 PDFs/s | 157.6 ms at 41.3 PDFs/s |
-| 500-page statement, 24,000 rows with running totals | 250.0 ms, 315.5 MiB      | 250.9 ms, 291.8 MiB      | +0.4%  | Not supported           | Not supported           |
-| 100-page text report                                | 30.7 ms, 185.3 MiB       | 31.3 ms, 186.2 MiB       | +1.9%  | 773.5 ms, 586.6 MiB     | 3233.4 ms, 1.24 GiB     |
+| 10,000 invoices, 4 concurrent renders               | 1846.5 docs/s, 126.4 MiB | 1860.2 docs/s, 129.7 MiB | +0.7%  | 73.3 docs/s, 1.16 GiB   | 56.5 docs/s, 6.91 GiB   |
+| HTTP invoice server, timer drift p99                | 0.93 ms at 3839.4 PDFs/s | 0.87 ms at 3980.1 PDFs/s | -6.6%  | 116.5 ms at 50.1 PDFs/s | 156.2 ms at 41.0 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 250.0 ms, 315.5 MiB      | 246.6 ms, 316.1 MiB      | -1.4%  | Not supported           | Not supported           |
+| 100-page text report                                | 30.7 ms, 185.3 MiB       | 31.3 ms, 186.3 MiB       | +1.7%  | 722.1 ms, 586.3 MiB     | 3105.0 ms, 1.31 GiB     |
 
 ### PDF viewers
 
 | First visible page · median / p90 | RentnerPDF   | Chromium iframe | React-PDF 11.1.0 | PDF.js 6.5.438 |
 | --------------------------------- | ------------ | --------------- | ---------------- | -------------- |
-| 1-page invoice                    | 205 / 227 ms | 339 / 356 ms    | 305 / 324 ms     | 252 / 265 ms   |
-| 100-page text report              | 233 / 247 ms | 443 / 456 ms    | 298 / 309 ms     | 243 / 270 ms   |
-| 500-page statement                | 270 / 287 ms | 471 / 476 ms    | 310 / 327 ms     | 258 / 272 ms   |
+| 1-page invoice                    | 143 / 167 ms | 254 / 267 ms    | 225 / 230 ms     | 183 / 190 ms   |
+| 100-page text report              | 169 / 201 ms | 348 / 371 ms    | 217 / 236 ms     | 183 / 195 ms   |
+| 500-page statement                | 188 / 201 ms | 370 / 383 ms    | 241 / 254 ms     | 204 / 211 ms   |
 
-Chromium 159 · 12 fresh browser contexts per cell · Includes viewer startup and PDF transfer over localhost.
+Chromium 159 · 12 fresh browser contexts per cell · Includes viewer startup and PDF transfer over localhost. RentnerPDF is [projected](docs/benchmarks.md#viewer-projection) onto the published v1.3.3 run, and the other viewers keep their figures from it while their versions are the same.
 
 [Generation results](docs/benchmarks.md) · [Viewer results](docs/benchmarks.md#pdf-viewers)
 
