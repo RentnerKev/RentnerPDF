@@ -1,5 +1,5 @@
 // What the WebAssembly backend does besides plain renders: markup, previews,
-// fonts after its creation, a stopped module and glue of older builds.
+// fonts after its creation, a stopped module and files of older versions.
 import { describe, expect, mock, test } from 'bun:test'
 import { createWasmBackend } from '../../engine/backends/wasm.ts'
 import { encodeDocument } from '../../engine/encode.ts'
@@ -12,7 +12,10 @@ import { knownContent, pagesRequest } from '../../preview/request.ts'
 import { PreviewCache } from '../../preview/cache.ts'
 import { decodeDrawList } from '../../preview/decode.ts'
 import { loadWasmBinding } from '../../wasm/loader.ts'
-import type { WasmBinding } from '../../wasm/Types/binding.types.ts'
+import type {
+    RegisteredFont,
+    WasmBinding,
+} from '../../wasm/Types/binding.types.ts'
 import { fixture, notoSans, pageCount } from '../fixtures.ts'
 import { installFakeCanvas } from '../preview/fake-canvas.ts'
 
@@ -181,13 +184,8 @@ function trap(): never {
     throw new WebAssembly.RuntimeError('unreachable')
 }
 
-/** The glue of an older build: its engine takes and returns plain values. */
-async function olderGlue() {
-    const {
-        createWasmValues: _,
-        resetWasm: _reset,
-        ...current
-    } = await loadWasmBinding()
+/** The glue with an engine that takes and returns plain values. */
+async function fakeGlue() {
     const state = {
         fonts: [] as string[],
         freed: 0,
@@ -196,19 +194,13 @@ async function olderGlue() {
         onCreate: (): void => undefined,
     }
     class Engine {
-        readonly maxInputBytes = 100
-        readonly maxAssetBytes = 10
-        readonly maxFontBytes = 1_000_000
-        constructor() {
+        constructor(fonts: readonly RegisteredFont[]) {
             state.onCreate()
-            state.fonts = []
+            state.fonts = fonts.map(([font]) => `font ${font.byteLength}`)
         }
         registerFont(font: Uint8Array): void {
             state.onCall()
             state.fonts.push(`font ${font.byteLength}`)
-        }
-        registerDefaultFont(font: Uint8Array): void {
-            state.fonts.push(`default ${font.byteLength}`)
         }
         render(input: Uint8Array): Uint8Array {
             state.onCall()
@@ -217,14 +209,8 @@ async function olderGlue() {
         renderDetailed(input: Uint8Array) {
             return { pdf: input, pageCount: 1, warnings: [], diagnostics: [] }
         }
-        renderMarkup(input: Uint8Array): Uint8Array {
-            return input
-        }
         renderMarkupDetailed(input: Uint8Array) {
             return this.renderDetailed(input)
-        }
-        stats() {
-            return { shapedRuns: 1 }
         }
         themeWarnings() {
             return []
@@ -234,13 +220,22 @@ async function olderGlue() {
         }
     }
     const reset = mock(() => {})
-    const glue = {
-        ...current,
-        Engine,
-        __wbg_reset_state: reset,
-        markupDebugPaths: () => [{ path: 'pages[0]', debug: 'page' }],
+    /** The glue whose engines are of `Type`. */
+    function glueOf(Type: typeof Engine) {
+        return {
+            ...current,
+            createWasmValues: () => ({
+                instantiateEngine: (
+                    _options: unknown,
+                    fonts: readonly RegisteredFont[],
+                ) => new Type(fonts),
+                decodeWasmError: (error: unknown) => error,
+            }),
+            resetWasm: reset,
+        } as unknown as WasmBinding
     }
-    return { glue: glue as unknown as WasmBinding, state, reset }
+    const current = await loadWasmBinding()
+    return { Engine, glue: glueOf(Engine), glueOf, state, reset }
 }
 
 function filled(length: number) {
@@ -252,57 +247,30 @@ function failure(code: string, message: string) {
     }
 }
 
-describe('glue of an older build', () => {
-    test('gets the fonts in order and checked sizes', async () => {
-        const { glue, state } = await olderGlue()
-        const backend = createWasmBackend(glue, {
-            ...options,
-            fonts: [filled(10), filled(20)],
-            defaultFonts: [filled(30)],
-        })
-        expect(state.fonts).toEqual(['font 10', 'font 20', 'default 30'])
-        backend.registerFont(filled(40))
-        expect(state.fonts).toContain('font 40')
-        expect(() => backend.registerFont(filled(1_000_001))).toThrow(
-            'font has 1000001 bytes, the limit is 1000000',
+describe('files copied from an older version', () => {
+    test('from before 1.2.0 are refused with what to do', async () => {
+        const { createWasmValues: _, ...glue } = await loadWasmBinding()
+        const old = { ...glue, engineVersion: () => '1.1.0' }
+        expect(() => createWasmBackend(old, options)).toThrow(
+            /^the WebAssembly files are from version 1\.1\.0 .*; copy dist\/wasm\/pkg .* again/,
         )
-
-        const input = filled(100)
-        expect(backend.renderSync({ ir: input, assets: [] })).toBe(input)
-        const preview = await backend.renderPreview(
-            { ir: input, assets: [] },
-            request,
-        )
-        // It has no draw list, so the preview shows the PDF.
-        expect(preview.pdf).toBe(input)
-        const component = { markup: input, assets: [] }
-        expect(
-            await backend.renderMarkupPreview(component, request),
-        ).toMatchObject({ pdf: input })
-        expect(await backend.renderMarkupDetailed(component)).toMatchObject({
-            pdf: input,
-        })
-        await expect(
-            backend.render({ ir: filled(101), assets: [] }),
-        ).rejects.toMatchObject(
-            failure('LIMIT_EXCEEDED', 'input has 101 bytes, the limit is 100'),
-        )
-        await expect(
-            backend.render({ ir: input, assets: [filled(5), filled(6)] }),
-        ).rejects.toMatchObject(
-            failure('LIMIT_EXCEEDED', 'assets have 11 bytes, the limit is 10'),
-        )
-        expect(backend.markupDebugPaths(input)).toHaveLength(1)
-        expect(backend.markupDebugPaths(filled(101))).toEqual([])
-        backend.close()
-        expect(state.freed).toBe(1)
     })
 
-    test('returns previews without a report', async () => {
-        const { glue } = await olderGlue()
-        class Engine
-            extends (glue as unknown as { Engine: new () => object }).Engine
-        {
+    test('show the PDF without a draw list', async () => {
+        const { glue } = await fakeGlue()
+        const backend = createWasmBackend(glue, options)
+        const input = filled(10)
+        const previews = await Promise.all([
+            backend.renderPreview({ ir: input, assets: [] }, request),
+            backend.renderMarkupPreview({ markup: input, assets: [] }, request),
+        ])
+        for (const preview of previews)
+            expect(preview).toMatchObject({ pdf: input, pageCount: 1 })
+    })
+
+    test('return previews without a report', async () => {
+        const { Engine, glueOf } = await fakeGlue()
+        class PreviewEngine extends Engine {
             renderPreview(input: Uint8Array): Uint8Array {
                 return input
             }
@@ -310,10 +278,7 @@ describe('glue of an older build', () => {
                 return input
             }
         }
-        const backend = createWasmBackend(
-            { ...glue, Engine } as unknown as WasmBinding,
-            options,
-        )
+        const backend = createWasmBackend(glueOf(PreviewEngine), options)
         const input = filled(10)
         const expected = {
             pdf: input,
@@ -331,18 +296,11 @@ describe('glue of an older build', () => {
             ),
         ).toEqual(expected)
     })
-
-    test('releases the engine when a font is refused', async () => {
-        const { glue, state } = await olderGlue()
-        const large = { ...options, fonts: [filled(1_000_001)] }
-        expect(() => createWasmBackend(glue, large)).toThrow('font has')
-        expect(state.freed).toBe(1)
-    })
 })
 
 describe('a module that stopped', () => {
     test('starts again with every font registered so far', async () => {
-        const { glue, state, reset } = await olderGlue()
+        const { glue, state, reset } = await fakeGlue()
         const own = filled(10)
         const backend = createWasmBackend(glue, { ...options, fonts: [own] })
         backend.registerFont(filled(40))
@@ -364,7 +322,7 @@ describe('a module that stopped', () => {
     })
 
     test('refuses every call when it cannot start again', async () => {
-        const { glue, state, reset } = await olderGlue()
+        const { glue, state, reset } = await fakeGlue()
         const backend = createWasmBackend(glue, options)
         const input = { ir: filled(1), assets: [] }
         state.onCall = trap
@@ -388,7 +346,7 @@ describe('a module that stopped', () => {
     })
 
     test('reports a trap while the first engine is created', async () => {
-        const { glue, state, reset } = await olderGlue()
+        const { glue, state, reset } = await fakeGlue()
         state.onCreate = trap
         expect(() => createWasmBackend(glue, options)).toThrow(
             'the WebAssembly engine stopped: unreachable',
@@ -397,11 +355,9 @@ describe('a module that stopped', () => {
     })
 
     test('stays stopped without a way to reset it', async () => {
-        const { glue, state } = await olderGlue()
-        const backend = createWasmBackend(
-            { ...glue, __wbg_reset_state: undefined },
-            options,
-        )
+        const { glue, state, reset } = await fakeGlue()
+        reset.mockImplementation(trap)
+        const backend = createWasmBackend(glue, options)
         state.onCall = trap
         const input = { ir: filled(1), assets: [] }
         await expect(backend.render(input)).rejects.toThrow('unreachable')
@@ -456,7 +412,7 @@ describe('the engine options of the glue', () => {
         const old = create()
         const other = createWasmBackend(binding, options)
         const expected = await other.render(encoded('Text'))
-        binding.resetWasm!()
+        binding.resetWasm()
         expect(await binding.default()).not.toBe(raw)
         expect(() => old.stats()).toThrow('no longer available')
         // Its memory is gone with the instance: nothing is released twice.

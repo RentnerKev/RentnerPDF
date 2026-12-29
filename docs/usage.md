@@ -2217,7 +2217,7 @@ const report = (
 
 `<PdfPreview>` from `@rentnerkev/pdf/react` shows a document while someone edits it: as a [live preview](#live-preview) with pages from your server or from the browser, or as [PDF files](#pdf-files-in-the-page) in the browser's own viewer. `<PdfDownload>` is a [button that saves a document](#pdf-files-in-the-page) without a server. [`PdfViewer`](#pdf-viewer) shows finished PDFs. The [Next.js example](../examples/nextjs/README.md) and the [TanStack Start example](../examples/tanstack-start/README.md) are apps with both that you can run.
 
-**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()` are exempt from SemVer in 1.x until promoted. The worker functions are also exported from `@rentnerkev/pdf/worker`, which stays in 1.x as an alias of the root. `usePdf()`, `<PdfPreview>` and `<PdfDownload>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
+**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()` are exempt from SemVer in 1.x until promoted. The worker functions come from `@rentnerkev/pdf`. `usePdf()`, `<PdfPreview>` and `<PdfDownload>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
 
 They are promoted to stable APIs in a minor release once the browser check in CI (Chromium and Firefox) has passed on `main` for a whole minor release in which the worker protocol (`rentnerpdf-worker/1`), the options and state of `usePdf()` and the props of `<PdfPreview>` and `<PdfDownload>` did not change, and no open issue asks for an incompatible change to them.
 
@@ -3013,7 +3013,7 @@ Not in this release:
 
 Where the bundler does not serve the files:
 
-1. Copy `dist/wasm/pkg/` and `dist/fonts/` of the installed `@rentnerkev/pdf` into the app's static files and keep both folder names, for example to `public/rentnerpdf/wasm/pkg/` and `public/rentnerpdf/fonts/`. Copy them in a build step, so they always match the installed version.
+1. Copy `dist/wasm/pkg/` and `dist/fonts/` of the installed `@rentnerkev/pdf` into the app's static files and keep both folder names, for example to `public/rentnerpdf/wasm/pkg/` and `public/rentnerpdf/fonts/`. Copy them in a build step, so they always match the installed version. Files from a version before 1.2.0 are refused with an error that names their version.
 2. Pass the directory to the engine: `createWorkerEngine({ assetBaseUrl: '/rentnerpdf/' })`, which `usePdf()` and `<PdfPreview>` then take as `engine`, or `createEngine({ backend: 'wasm', assetBaseUrl: '/rentnerpdf/' })`. A relative URL resolves against the page. The worker comes from there too, and browsers start workers only from the origin of the page: for a directory on another origin, such as a CDN, pass [your own worker](#your-own-worker). A query on the URL, such as the token of a signed CDN URL, is added to every file the engine loads from there.
 
 A Vite app that copied the files before the plugin served them can remove its copies and `assetBaseUrl`; otherwise its build holds the files twice. Keep both for workers imported with `?worker&inline`.
@@ -3331,6 +3331,6 @@ console.log(getPackageExamples())
 ```
 
 - `getPackageDocumentation()` defaults to `usage`; only `usage` and `readme` are accepted.
-- `getPackageApi()` reads the declarations of every public typed entry (`.`, `./react`, `./worker` and the others) and their local dependencies, excluding `/ai`. Optional `subpath` and `symbol` validate a public export; they do not trim the declarations to one symbol. Callers cannot pass file paths.
+- `getPackageApi()` reads the declarations of every public typed entry (`.`, `./react`, `./viewer` and the others) and their local dependencies, excluding `/ai`. Optional `subpath` and `symbol` validate a public export; they do not trim the declarations to one symbol. Callers cannot pass file paths.
 - `searchPackageDocumentation()` is literal and case-insensitive and returns paths, one-based line numbers and the matching lines. `getPackageExamples()` returns the fenced code blocks of this guide as language/code pairs.
 - Results describe the installed version. The [RentnerPackages website](https://packages.rentner.dev/docs/pdf) serves its documentation snapshot through a read-only MCP server (`https://packages.rentner.dev/mcp`) and [llms.txt](https://packages.rentner.dev/llms.txt); compare its version with yours before you use its examples.

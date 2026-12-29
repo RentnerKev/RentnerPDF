@@ -57,18 +57,10 @@
             "types": "./dist/node.d.ts",
             "import": "./dist/node.js"
         },
-        "./tailwind-merge": {
-            "types": "./dist/tailwind-merge.d.ts",
-            "import": "./dist/tailwind-merge.js"
-        },
         "./tailwind.css": "./dist/tailwind.css",
         "./vite": {
             "types": "./dist/vite.d.ts",
             "import": "./dist/vite.js"
-        },
-        "./worker": {
-            "types": "./dist/worker.d.ts",
-            "import": "./dist/worker.js"
         },
         "./ai": {
             "types": "./dist/ai.d.ts",

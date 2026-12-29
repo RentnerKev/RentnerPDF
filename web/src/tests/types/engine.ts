@@ -18,16 +18,20 @@ import type {
     RentnerPdfError,
     RentnerPdfWarningCode,
     Style,
+    WorkerEngine,
 } from '../../index.ts'
-import { exportPages, getInvoiceFile, mergePdfs } from '../../index.ts'
+import {
+    createWorkerEngine,
+    exportPages,
+    getInvoiceFile,
+    mergePdfs,
+} from '../../index.ts'
 // @ts-expect-error: replaced by `Engine.version`
 import type { engineVersion } from '../../index.ts'
 import type {
     PageNumbering as ReactPageNumbering,
     Style as ReactStyle,
 } from '../../react.ts'
-import { createWorkerEngine } from '../../worker.ts'
-import type { WorkerEngine } from '../../worker.ts'
 
 type Equal<A, B> =
     (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2

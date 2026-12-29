@@ -8,7 +8,7 @@ import packageJson from '../../package.json' with { type: 'json' }
 import {
     type RentnerPdfClassGroupId,
     rentnerPdfMergeConfig,
-} from '../../web/src/tailwind-merge.ts'
+} from '../../web/src/index.ts'
 import { mergeCases } from './merge-cases.ts'
 import type { MergeFixture } from './Types/merge-fixture.types.ts'
 

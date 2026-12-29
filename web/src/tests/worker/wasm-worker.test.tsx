@@ -2,12 +2,20 @@
 // MessageChannel in this thread, and in a real Bun Worker, where a large
 // render must leave this thread's event loop free.
 import { afterAll, describe, expect, test } from 'bun:test'
-import { createEngine, RentnerPdfError } from '../../index.ts'
-import type { LimitsInput, PdfBytes, RenderProgress } from '../../index.ts'
+import {
+    createEngine,
+    createWorkerEngine,
+    RentnerPdfError,
+    serveRenderWorker,
+} from '../../index.ts'
+import type {
+    LimitsInput,
+    PdfBytes,
+    RenderProgress,
+    WorkerEngine,
+} from '../../index.ts'
 import { Document, Image, Page, Text } from '../../components/components.ts'
 import { PROGRESS_INTERVAL_MS } from '../../engine/progress.ts'
-import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
-import type { WorkerEngine } from '../../worker.ts'
 import { assetBudgetCases } from '../engine/asset-budgets.ts'
 import { brokenDocument, longDocument } from '../engine/batch-documents.ts'
 import { fixture, notoSans, pdfText } from '../fixtures.ts'

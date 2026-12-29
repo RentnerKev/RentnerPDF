@@ -7,6 +7,7 @@ import {
     Cell,
     createEngine,
     createInvoice,
+    createWorkerEngine,
     Document,
     document,
     Footer,
@@ -32,6 +33,7 @@ import {
     PageReference,
     Row,
     row,
+    serveRenderWorker,
     Svg,
     Table,
     table,
@@ -42,11 +44,9 @@ import {
     View,
     view,
 } from '../../index.ts'
-import type { Engine, RenderWarning } from '../../index.ts'
+import type { Engine, RenderWarning, WorkerEngine } from '../../index.ts'
 import type { PdfNode } from '../../jsx/Types/element.types.ts'
 import * as React from '../../react.ts'
-import { createWorkerEngine, serveRenderWorker } from '../../worker.ts'
-import type { WorkerEngine } from '../../worker.ts'
 import { createElement as react } from 'react'
 import { fixture } from '../fixtures.ts'
 import { toReact } from '../react/own-to-react.ts'

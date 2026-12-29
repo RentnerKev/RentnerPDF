@@ -183,39 +183,39 @@ const selections = [
             'react/static',
         ],
     },
-    ...['index', 'worker'].flatMap((entry) => [
-        {
-            entry,
-            symbol: 'createWorkerEngine',
-            // 1.4.0: `Header` and `Footer` (#497): +1,488 B, 42,413 bytes.
-            // Labels of `totals` and `runningTotals` (#496): +197 B, 42,610
-            // bytes. `data:` URLs (#499): +950 B, 43,559 bytes. Messages for
-            // values that are no document (#487): +581 B, 44,140 bytes.
-            // Warnings for unknown properties with a suggestion (#494):
-            // +3,791 B, 47,931 bytes. `onWarning` and the warnings in the
-            // console during development (#488): +844 B, 48,774 bytes.
-            // The worker of the package: what starts it and the URLs of the
-            // files that it loads (#530): +1,572 B, 50,346 bytes.
-            budget: 49 * 1024 + 256,
-            excluded: [...engineModules, 'worker/serve', 'invoice/'],
-        },
-        {
-            entry,
-            symbol: 'serveRenderWorker',
-            // 1.2.1: the loader reads file: URLs and keeps the asset query,
-            // and the WebAssembly engine keeps copies of the fonts.
-            // 1.3.1: draw lists for the canvas preview, page export and merging.
-            // 1.3.2: the embedded invoice XML of a PDF.
-            // 1.4.0: function declarations: +266 B, 10,520 bytes.
-            budget: 10 * 1024 + 512,
-            excluded: [
-                'jsx/evaluate',
-                'engine/encode',
-                'worker/client',
-                'invoice/',
-            ],
-        },
-    ]),
+    {
+        entry: 'index',
+        symbol: 'createWorkerEngine',
+        // 1.4.0: `Header` and `Footer` (#497): +1,488 B, 42,413 bytes.
+        // Labels of `totals` and `runningTotals` (#496): +197 B, 42,610
+        // bytes. `data:` URLs (#499): +950 B, 43,559 bytes. Messages for
+        // values that are no document (#487): +581 B, 44,140 bytes.
+        // Warnings for unknown properties with a suggestion (#494):
+        // +3,791 B, 47,931 bytes. `onWarning` and the warnings in the
+        // console during development (#488): +844 B, 48,774 bytes.
+        // The worker of the package: what starts it and the URLs of the
+        // files that it loads (#530): +1,572 B, 50,346 bytes.
+        budget: 49 * 1024 + 256,
+        excluded: [...engineModules, 'worker/serve', 'invoice/'],
+    },
+    {
+        entry: 'index',
+        symbol: 'serveRenderWorker',
+        // 1.2.1: the loader reads file: URLs and keeps the asset query,
+        // and the WebAssembly engine keeps copies of the fonts.
+        // 1.3.1: draw lists for the canvas preview, page export and merging.
+        // 1.3.2: the embedded invoice XML of a PDF.
+        // 1.4.0: function declarations: +266 B, 10,520 bytes. No more code
+        // for WebAssembly files from before 1.2.0 (#537): -512 B, 10,162
+        // bytes.
+        budget: 10 * 1024 + 128,
+        excluded: [
+            'jsx/evaluate',
+            'engine/encode',
+            'worker/client',
+            'invoice/',
+        ],
+    },
     {
         entry: 'index',
         symbol: 'readXmlInvoice',
@@ -270,12 +270,12 @@ const selections = [
             'invoice/xml-invoice-engine',
         ],
     },
-    ...['index', 'tailwind-merge'].map((entry) => ({
-        entry,
+    {
+        entry: 'index',
         symbol: 'rentnerPdfMergeConfig',
         budget: 1024,
         excluded: ['engine/', 'native/', 'wasm/', 'jsx/', 'components/'],
-    })),
+    },
     {
         entry: 'index',
         symbol: 'createEngine',
@@ -298,8 +298,9 @@ const selections = [
         // that are no document (#487): +575 B, 55,116 bytes. Warnings for
         // unknown properties with a suggestion (#494): +3,739 B, 58,855
         // bytes. `onWarning` and the warnings in the console during
-        // development (#488): +1,488 B, 60,343 bytes.
-        budget: 59 * 1024,
+        // development (#488): +1,488 B, 60,343 bytes. No more code for
+        // WebAssembly files from before 1.2.0 (#537): -509 B, 59,773 bytes.
+        budget: 58 * 1024 + 512,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

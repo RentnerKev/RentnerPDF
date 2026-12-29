@@ -30,11 +30,11 @@ import type {
     PdfBytes,
     RenderProgress,
     RenderResult,
+    WorkerEngine,
     XmlInvoiceReport,
 } from '../../index.ts'
 import { getInvoiceFile, render, validateXmlInvoice } from '../../index.ts'
 import { renderToPdfDetailed } from '../../react.ts'
-import type { WorkerEngine } from '../../worker.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
 import type {
     Context,

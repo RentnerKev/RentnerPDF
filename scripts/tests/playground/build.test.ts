@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { buildPlayground } from '../../playground/build.ts'
 import { servePlayground } from '../../playground/serve.ts'
-import { createWorkerEngine } from '../../../web/src/worker.ts'
+import { createWorkerEngine } from '../../../web/src/index.ts'
 import { pdfText } from '../../../web/src/tests/fixtures.ts'
 
 let base: string

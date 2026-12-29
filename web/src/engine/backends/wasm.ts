@@ -1,5 +1,4 @@
 import { assertIrVersion } from '../../ir/version.ts'
-import type { EngineOptions } from '../../wasm/abi.ts'
 import type {
     RegisteredFont,
     WasmBinding,
@@ -10,26 +9,10 @@ import { engineError, errorMessage, withEngineErrorData } from '../errors.ts'
 import { throttleProgress } from '../progress.ts'
 import type {
     Backend,
-    BackendDebugPath,
     BackendOptions,
     BackendProgress,
     BackendRenderResult,
-    EncodedDocument,
 } from '../Types/backend.types.ts'
-
-/** A same-IR override from before the typed value boundary. */
-interface LegacyBinding {
-    readonly Engine: {
-        new (options: EngineOptions): WasmEngine & {
-            registerDefaultFont(font: Uint8Array): void
-        }
-        withFonts?(
-            options: EngineOptions,
-            fonts: readonly RegisteredFont[],
-        ): WasmEngine
-    }
-    markupDebugPaths(markup: Uint8Array): BackendDebugPath[]
-}
 
 /**
  * How often each loaded module was instantiated again, keyed by its
@@ -38,32 +21,39 @@ interface LegacyBinding {
  */
 const restarts = new WeakMap<() => void, number>()
 
-/** The reset function of the glue; builds without it cannot recover. */
-function resetOf(binding: WasmBinding): (() => void) | undefined {
-    // eslint-disable-next-line no-underscore-dangle -- same-IR legacy glue
-    return binding.resetWasm ?? binding.__wbg_reset_state
-}
-
 function restartsOf(binding: WasmBinding): number {
-    const reset = resetOf(binding)
-    return reset === undefined ? 0 : (restarts.get(reset) ?? 0)
+    return restarts.get(binding.resetWasm) ?? 0
 }
 
 /**
- * Instantiates the module again after `trap` and returns why that failed,
+ * Instantiates the module again after a trap and returns why that failed,
  * or `undefined`. Engines of the old instance must never be called or
  * freed afterwards: their pointers refer to its memory.
  */
-function resetModule(binding: WasmBinding, trap: Error): unknown {
-    const reset = resetOf(binding)
-    if (reset === undefined) return trap
+function resetModule(binding: WasmBinding): unknown {
     try {
-        reset()
+        binding.resetWasm()
     } catch (error) {
         return error
     }
-    restarts.set(reset, restartsOf(binding) + 1)
+    restarts.set(binding.resetWasm, restartsOf(binding) + 1)
     return undefined
+}
+
+/**
+ * The value conversions of the glue. Files copied from a version before
+ * 1.2.0 have none, although they read the same IR version.
+ */
+function valuesOf(binding: WasmBinding): WasmValues {
+    if (binding.createWasmValues === undefined) {
+        throw new Error(
+            `the WebAssembly files are from version ${binding.engineVersion()} of @rentnerkev/pdf, which is too old for the installed version; copy dist/wasm/pkg of the installed package again to where assetBaseUrl or RENTNERPDF_WASM_PATH points`,
+        )
+    }
+    return binding.createWasmValues(binding, {
+        engineError,
+        withEngineErrorData,
+    })
 }
 
 /** A preview with its report, which the glue of builds before 1.4 lacks. */
@@ -99,15 +89,6 @@ function stoppedError(trap: Error): Error {
     )
 }
 
-function checkSize(bytes: number, limit: number, subject: string): void {
-    if (bytes > limit) {
-        throw engineError(
-            'LIMIT_EXCEEDED',
-            `${subject} ${bytes} bytes, the limit is ${limit}`,
-        )
-    }
-}
-
 /** Creates an engine with its options and registers `fonts` in order. */
 function createInstance(
     binding: WasmBinding,
@@ -120,7 +101,7 @@ function createInstance(
         fontFallback,
     }: BackendOptions,
     fonts: readonly RegisteredFont[],
-    values: WasmValues | undefined,
+    values: WasmValues,
 ): WasmEngine {
     const options = new binding.EngineOptions()
     options.strict = strict
@@ -141,30 +122,7 @@ function createInstance(
     for (const { script, language, families } of fontFallback ?? []) {
         options.addFontFallback(script, families, language)
     }
-    if (values !== undefined) return values.instantiateEngine(options, fonts)
-
-    const { Engine } = binding as unknown as LegacyBinding
-    if (typeof Engine.withFonts === 'function') {
-        return Engine.withFonts(options, fonts)
-    }
-    const engine = new Engine(options)
-    try {
-        for (const [font, isDefault] of fonts) {
-            checkSize(font.byteLength, engine.maxFontBytes, 'font has')
-            if (isDefault) engine.registerDefaultFont(font)
-            else engine.registerFont(font)
-        }
-    } catch (error) {
-        if (!isWasmTrap(error)) {
-            try {
-                engine.free()
-            } catch {
-                // Preserve the registration error.
-            }
-        }
-        throw error
-    }
-    return engine
+    return values.instantiateEngine(options, fonts)
 }
 
 /**
@@ -187,10 +145,7 @@ export function createWasmBackend(
     options: BackendOptions,
 ): Backend {
     assertIrVersion('WebAssembly', binding.irVersion())
-    const values = binding.createWasmValues?.(binding, {
-        engineError,
-        withEngineErrorData,
-    })
+    const values = valuesOf(binding)
     // Every font in registration order, registered again after a reset.
     const fonts: RegisteredFont[] = [
         ...options.fonts.map((font) => [font, false] as const),
@@ -200,7 +155,7 @@ export function createWasmBackend(
         try {
             return createInstance(binding, options, fonts, values)
         } catch (error) {
-            throw values?.decodeWasmError(error) ?? error
+            throw values.decodeWasmError(error)
         }
     }
     let engine: WasmEngine
@@ -208,7 +163,7 @@ export function createWasmBackend(
         engine = newEngine()
     } catch (error) {
         if (!isWasmTrap(error)) throw error
-        resetModule(binding, error)
+        resetModule(binding)
         throw stoppedError(error)
     }
     // A reset registers copies of the caller's fonts as the engine read
@@ -219,7 +174,7 @@ export function createWasmBackend(
     }
     let generation = restartsOf(binding)
     // Engines created again get the same options, so the same limits.
-    const { maxInputBytes, maxAssetBytes, maxFontBytes } = engine
+    const { maxInputBytes } = engine
     // Why the module could not be instantiated again; the engine refuses
     // every further call then.
     let stopped: unknown
@@ -240,7 +195,7 @@ export function createWasmBackend(
                 engine = newEngine()
             } catch (error) {
                 stopped = error
-                if (isWasmTrap(error)) resetModule(binding, error)
+                if (isWasmTrap(error)) resetModule(binding)
                 throw engineError(
                     'INTERNAL',
                     `the WebAssembly engine could not be created again: ${errorMessage(error)}`,
@@ -259,23 +214,9 @@ export function createWasmBackend(
             return run(target)
         } catch (error) {
             if (!isWasmTrap(error)) throw error
-            stopped = resetModule(binding, error)
+            stopped = resetModule(binding)
             throw stoppedError(error)
         }
-    }
-
-    function checkSizes(input: Uint8Array, assets: Uint8Array[]) {
-        if (values !== undefined) return
-        const assetBytes = assets.reduce(
-            (total, asset) => total + asset.byteLength,
-            0,
-        )
-        checkSize(assetBytes, maxAssetBytes, 'assets have')
-        checkSize(input.byteLength, maxInputBytes, 'input has')
-    }
-    function renderSync({ ir, assets }: EncodedDocument): Uint8Array {
-        checkSizes(ir, assets)
-        return guard((target) => target.render(ir, assets))
     }
 
     return {
@@ -283,55 +224,39 @@ export function createWasmBackend(
         version: binding.engineVersion(),
         themeWarnings: guard((target) => target.themeWarnings()),
         threads: 1,
-        render: async ({ ir, assets }, _signal, progress) => {
-            checkSizes(ir, assets)
-            return guard((target) =>
-                target.render(ir, assets, throttled(progress)),
-            )
-        },
-        renderDetailed: async ({ ir, assets }, _signal, progress) => {
-            checkSizes(ir, assets)
-            return guard((target) =>
+        render: async ({ ir, assets }, _signal, progress) =>
+            guard((target) => target.render(ir, assets, throttled(progress))),
+        renderDetailed: async ({ ir, assets }, _signal, progress) =>
+            guard((target) =>
                 target.renderDetailed(ir, assets, throttled(progress)),
-            )
-        },
-        renderSync,
-        renderDetailedSync: ({ ir, assets }) => {
-            checkSizes(ir, assets)
-            return guard((target) => target.renderDetailed(ir, assets))
-        },
-        renderMarkup: async (
-            { markup, assets, channel },
-            _signal,
-            progress,
-        ) => {
-            checkSizes(markup, assets)
-            return guard((target) =>
+            ),
+        renderSync: ({ ir, assets }) =>
+            guard((target) => target.render(ir, assets)),
+        renderDetailedSync: ({ ir, assets }) =>
+            guard((target) => target.renderDetailed(ir, assets)),
+        renderMarkup: async ({ markup, assets, channel }, _signal, progress) =>
+            guard((target) =>
                 target.renderMarkup(
                     markup,
                     assets,
                     channel,
                     throttled(progress),
                 ),
-            )
-        },
+            ),
         renderMarkupDetailed: async (
             { markup, assets, channel },
             _signal,
             progress,
-        ) => {
-            checkSizes(markup, assets)
-            return guard((target) =>
+        ) =>
+            guard((target) =>
                 target.renderMarkupDetailed(
                     markup,
                     assets,
                     channel,
                     throttled(progress),
                 ),
-            )
-        },
+            ),
         renderPreview: async ({ ir, assets }, request, _signal, progress) => {
-            checkSizes(ir, assets)
             const report = throttled(progress)
             return guard((target) =>
                 previewResult(
@@ -346,7 +271,6 @@ export function createWasmBackend(
             _signal,
             progress,
         ) => {
-            checkSizes(markup, assets)
             const report = throttled(progress)
             return guard((target) =>
                 previewResult(
@@ -373,20 +297,13 @@ export function createWasmBackend(
         getInvoiceFile: async (source) =>
             guard((target) => target.getInvoiceFile(source)),
         markupDebugPaths: (markup) => {
-            const view =
-                values === undefined
-                    ? markup.byteLength <= maxInputBytes
-                        ? markup
-                        : undefined
-                    : values.prepareDebugMarkup(markup, maxInputBytes)
-            if (view === undefined) return []
-            const debug = values ?? (binding as unknown as LegacyBinding)
-            return guard(() => debug.markupDebugPaths(view))
+            const view = values.prepareDebugMarkup(markup, maxInputBytes)
+            return view === undefined
+                ? []
+                : guard(() => values.markupDebugPaths(view))
         },
         stats: () => guard((target) => target.stats()),
         registerFont: (font) => {
-            if (values === undefined)
-                checkSize(font.byteLength, maxFontBytes, 'font has')
             guard((target) => target.registerFont(font))
             fonts.push([new Uint8Array(font), false])
         },
