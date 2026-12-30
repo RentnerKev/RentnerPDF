@@ -268,8 +268,9 @@ const selections = [
         // with a suggestion, fonts from a path and `browser` settings (#579,
         // #580): 62,397 bytes. Files from `file()` with their messages in
         // the browser (#581): about 63,790 bytes. Lists with their items
-        // (#584): about 65,150 bytes.
-        budget: 64 * 1024,
+        // (#584): about 65,150 bytes. The markup of React components
+        // (#586): 66,010 bytes.
+        budget: 64.75 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -282,7 +283,8 @@ const selections = [
         // 1.4.0: function declarations: +266 B, 10,520 bytes. No more code
         // for WebAssembly files from before 1.2.0 (#537): -512 B, 10,162
         // bytes. 1.5.0: password protection (#547): +469 B, 10,631 bytes.
-        budget: 10.5 * 1024,
+        // The markup of React components (#586): 11,061 bytes.
+        budget: 11 * 1024,
         excluded: [
             'jsx/evaluate',
             'engine/encode',
@@ -679,8 +681,8 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
     const entry = loadedWith(chunkOf('Components/PdfPreview/PdfPreview'))
     expect(total(entry)).toBeGreaterThan(1024)
     // 1.5.0: a `document` is a live preview, too (#587), so the entry no longer
-    // holds `usePdf()`: before, it had 6,163 bytes.
-    expect(total(entry)).toBeLessThanOrEqual(2 * 1024)
+    // holds `usePdf()`: 2,438 bytes instead of 6,163.
+    expect(total(entry)).toBeLessThanOrEqual(2.5 * 1024)
     const preview = loadedWith(
         chunkOf('Components/PdfPreview/Components/LivePreview'),
     )

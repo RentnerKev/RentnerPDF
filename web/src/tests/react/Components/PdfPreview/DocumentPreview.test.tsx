@@ -213,10 +213,14 @@ clientTest('errors that nobody sees go to the console', async () => {
     const logged = spyOn(console, 'error').mockImplementation(() => undefined)
     const failing = <Letter lines={['Fail']} />
     const failure = new Error('no such customer')
+    /** What the console got; the renderer of React throws a copy of the error. */
+    function messages() {
+        return logged.mock.calls.flat().map(String)
+    }
     try {
         await withPreview({ document: failing }, async ({ until, update }) => {
             await until(() => logged.mock.calls.length > 0)
-            expect(logged.mock.calls).toEqual([[failure]])
+            expect(messages()).toEqual([String(failure)])
             logged.mockClear()
             for (const seen of [{ error: 'Sorry' }, { onError: () => {} }]) {
                 // eslint-disable-next-line no-await-in-loop -- One after another.
