@@ -646,6 +646,39 @@ describe('how a file asks to be opened', () => {
         expect(rounds).toHaveLength(count)
         expect(rounds.flat()).toHaveLength(count)
     })
+
+    test('opens in the same worker if the connection fails', async () => {
+        const views: (boolean | undefined)[] = []
+        const workers: number[] = []
+        // The object of the view is in none of the first two parts.
+        serve(report, (start) => start > 0 && start < 8 * block)
+        try {
+            await withWorkers(
+                (request, worker) => {
+                    if (request.type !== 'open') return content([])
+                    views.push(request.skipsView)
+                    workers.push(worker)
+                    return request.skipsView
+                        ? opened()
+                        : { type: 'missing', id: 6, isOptional: true }
+                },
+                async (terminated) => {
+                    const pdf = await openPdf(
+                        'https://files.example.test/report.pdf',
+                        { assetBaseUrl: newBase() },
+                    )
+                    expect(pdf.initialView).toBeUndefined()
+                    expect(terminated).toEqual([])
+                    await pdf.getPageContent(0)
+                    pdf.close()
+                },
+            )
+        } finally {
+            mock.restore()
+        }
+        expect(views).toEqual([false, true])
+        expect(new Set(workers).size).toBe(1)
+    })
 })
 
 describe('invoice data', () => {

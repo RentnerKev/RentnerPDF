@@ -331,6 +331,9 @@ impl Serializer {
         }
         if let Some(view) = &self.opening_view {
             view.write(&mut catalog, &self.page_infos, map);
+            if view.print {
+                self.register_validation_error(ValidationError::OpensPrintDialog);
+            }
         }
 
         let write_embedded_files =

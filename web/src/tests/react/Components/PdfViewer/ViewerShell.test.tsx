@@ -1193,6 +1193,95 @@ clientTest('a narrow viewer opens no tab for a document', async () => {
     )
 })
 
+clientTest('a hidden viewer decides about the tab when it shows', async () => {
+    const wish = { initialView: { sidebar: 'outline' } } as const
+    const { ResizeObserver } = globalThis as { ResizeObserver?: unknown }
+    const observers = new Set<() => void>()
+    class ScriptedObserver {
+        readonly report: () => void
+        constructor(report: () => void) {
+            this.report = report
+        }
+        observe() {
+            observers.add(this.report)
+        }
+        disconnect() {
+            observers.delete(this.report)
+        }
+    }
+    Object.assign(globalThis, { ResizeObserver: ScriptedObserver })
+    try {
+        await withViewer(
+            ready(fakeDocument()),
+            async ({ all, viewport, update }) => {
+                async function show(width: number) {
+                    let element: HostElement | null = viewport
+                    while (element !== null) {
+                        element.clientWidth = width
+                        element = element.parentNode
+                    }
+                    await React.act(async () => {
+                        for (const report of observers) report()
+                    })
+                }
+                for (const [width, tabs] of [
+                    [400, 0],
+                    [900, 1],
+                ] as const) {
+                    /* eslint-disable no-await-in-loop -- One document after the other. */
+                    await show(0)
+                    await update({ document: ready(fakeDocument(wish)) })
+                    await show(0)
+                    expect(all('PDF outline')).toHaveLength(1)
+                    await show(width)
+                    expect(all('PDF outline')).toHaveLength(tabs)
+                    /* eslint-enable no-await-in-loop */
+                }
+                // Later, only the reader closes it.
+                await show(400)
+                expect(all('PDF outline')).toHaveLength(1)
+            },
+        )
+    } finally {
+        Object.assign(globalThis, { ResizeObserver })
+    }
+})
+
+clientTest('sidebar={true} starts closed for every document', async () => {
+    await withViewer(
+        ready(fakeDocument({ initialView: { sidebar: 'outline' } })),
+        async ({ all }) => {
+            expect(all('PDF outline')).toEqual([])
+        },
+        { sidebar: true },
+    )
+})
+
+clientTest('fits the page that the app opens', async () => {
+    const document = fakeDocument({
+        initialView: { page: 1, zoom: 'page' },
+        getPageSize: (index) =>
+            index === 1 ? { width: 1_200, height: 1_600 } : size,
+    })
+    for (const page of [2, 99]) {
+        // eslint-disable-next-line no-await-in-loop -- One viewer at a time.
+        await withViewer(
+            ready(document, {}),
+            async ({ get, viewport }) => {
+                await resize(viewport, 2_000)
+                const shown = Math.min(page, 3)
+                const { height } = get(`Page ${shown}`).parentNode!.parentNode!
+                    .style
+                expect(Number.parseFloat(String(height))).toBeCloseTo(
+                    viewport.clientHeight - 40,
+                    0,
+                )
+            },
+            { page },
+        )
+    }
+})
+
 clientTest('fits the whole page if the document asks for it', async () => {
     const document = fakeDocument({ initialView: { zoom: 'page' } })
     await withViewer(ready(document), async ({ get, press, viewport }) => {

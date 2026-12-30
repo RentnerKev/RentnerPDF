@@ -396,6 +396,10 @@ pub(crate) fn violation_error<'a>(
             "a figure has no alt text".to_owned(),
             *location,
         ),
+        ValidationError::OpensPrintDialog => (
+            "the standard does not allow a file to open the print dialog".to_owned(),
+            None,
+        ),
         ValidationError::MissingHeadingTitle => (
             "a heading has no text".to_owned(),
             None,

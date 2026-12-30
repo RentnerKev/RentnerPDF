@@ -31,7 +31,7 @@ import { downloadName } from '../viewer-files.ts'
 import {
     fitViewerScale,
     layoutViewerPages,
-    narrowViewer,
+    normalizeViewerPage,
     rotateViewerPage,
     viewerDestination,
     viewerFitLimit,
@@ -41,6 +41,7 @@ import {
 import { scrollInto, scrollToPlace } from '../viewer-scroll.ts'
 import { viewerParts } from '../viewer-styles.ts'
 import { usePdfViewerAppearance } from './usePdfViewerAppearance.ts'
+import { useRoomForPages } from './useRoomForPages.ts'
 import { useViewerAnnotations } from './useViewerAnnotations.ts'
 import { useViewerArrangement } from './useViewerArrangement.ts'
 import { useViewerFiles } from './useViewerFiles.ts'
@@ -151,6 +152,8 @@ export function usePdfViewerLogic(
 
     const [prevSession, setPrevSession] = useState<object>()
     const [view, setView] = useState<PdfInitialView>()
+    /** The page that the document opened at, counted from 1. */
+    const [firstPage, setFirstPage] = useState(1)
     if (prevSession !== session) {
         setPrevSession(session)
         setPageEntry(undefined)
@@ -161,6 +164,7 @@ export function usePdfViewerLogic(
         // the reader chose does.
         if (session !== undefined) {
             setView(nextView)
+            setFirstPage(props.page ?? nextView?.page ?? 1)
             if (nextView?.zoom ?? view?.zoom)
                 zoomChoice.handler.followZoom(nextView?.zoom)
             if (nextView?.layout ?? view?.layout)
@@ -174,7 +178,10 @@ export function usePdfViewerLogic(
         }
     }
     // Without a wish for the zoom, the first page fits, as always.
-    const fittedPage = fit === undefined ? 0 : (view?.page ?? 1) - 1
+    const fittedPage =
+        fit === undefined
+            ? 0
+            : normalizeViewerPage(firstPage, sizes?.length ?? 1) - 1
 
     const {
         layout,
@@ -299,14 +306,9 @@ export function usePdfViewerLogic(
         pageCount,
         activePage,
         goToPage,
-        view?.page,
+        firstPage,
     )
-    useLayoutEffect(() => {
-        const element = viewer.current as ScrollViewport | null
-        const width = element?.clientWidth ?? 0
-        // The tab would leave little room for the pages.
-        if (view?.sidebar && width > 0 && width < narrowViewer) closeAsked()
-    }, [view, closeAsked])
+    useRoomForPages(viewer, view?.sidebar && view, closeAsked)
 
     function changeView(
         nextSelectedScale: number | undefined,

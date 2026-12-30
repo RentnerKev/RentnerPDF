@@ -58,7 +58,7 @@ export function useViewerSidebarTab(
     /** The tab a document asks for, where the app has no other wish. */
     function followTab(asked: PdfInitialView['sidebar']) {
         const isKnown = asked === 'outline' || asked === 'thumbnails'
-        const isAsked = typeof sidebar !== 'string' && isKnown && canToggle
+        const isAsked = sidebar === undefined && isKnown && canToggle
         setSelected({ ...startTab(isAsked ? asked : sidebar), isAsked })
     }
     /** Closes the tab that a document asked for. */

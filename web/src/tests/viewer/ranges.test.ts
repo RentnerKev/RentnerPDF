@@ -98,6 +98,39 @@ test('requests the view that a document asks for with the first page', async () 
     expect(text.includes('first page')).toBe(true)
 })
 
+test('opens without the view or the second page if only they fail', async () => {
+    const file = pdfOf([
+        [1, '<< /Type /Catalog /Pages 2 0 R /OpenAction 5 0 R >>'],
+        pages,
+        [3, '<< /Type /Page /Parent 2 0 R /Contents 7 0 R >>'],
+        [4, '<< /Type /Page /Parent 2 0 R /Contents 10 0 R >>'],
+        [6, filler(5 * block)],
+        [7, 'first page'],
+        [8, filler(3 * block)],
+        [5, '<< /S /GoTo /D [4 0 R /Fit] >>'],
+        [9, filler(3 * block)],
+        [10, 'second page'],
+        [11, filler(3 * block)],
+    ])
+    const content = new TextDecoder().decode(file)
+    const failing = [content.indexOf('/GoTo'), content.indexOf('second page')]
+    function isNear(start: number) {
+        return failing.some((at) => start <= at && at < start + block)
+    }
+    const rounds = serve(file, isNear)
+    const { ranges, text } = await open()
+    // What has arrived is not requested again.
+    expect(rounds.map((round) => round.length)).toEqual([1, 1, 3])
+    expect(text.includes('first page')).toBe(true)
+    expect(text.includes('/GoTo')).toBe(false)
+    expect(ranges?.has(5)).toBe(true)
+
+    // Without the first page, there is nothing to show.
+    mock.restore()
+    serve(file, (start) => start > block && start < tailStart(file))
+    await expect(open()).rejects.toThrow('Could not download the PDF')
+})
+
 test('a page to open at does not hide what the first page needs', async () => {
     for (const destination of ['[3 0 R /Fit]', '[4 0 R /FitH null]']) {
         const file = pdfOf([

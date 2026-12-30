@@ -1,5 +1,5 @@
 import { abortedError, throwIfAborted } from '../engine/abort.ts'
-import { toRentnerPdfError } from '../engine/errors.ts'
+import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.types.ts'
 import { fromWorkerError } from '../worker/protocol.ts'
 import { takeWorker } from './preload.ts'
@@ -131,7 +131,7 @@ export class ViewerClient {
         prepareEngine(this.#start(), kind, this.#base)
     }
 
-    async #load(id: number): Promise<ViewerInput> {
+    async #load(id: number, isOptional = false): Promise<ViewerInput> {
         const controller = new AbortController()
         const ranges = this.ranges
         if (!ranges) throw abortedError(undefined)
@@ -145,7 +145,7 @@ export class ViewerClient {
         } catch (error) {
             // A missing reference may have left an empty page in the native
             // cache. Retry against a fresh instance after a network failure.
-            if (this.#loading === controller) this.interrupt()
+            if (this.#loading === controller && !isOptional) this.interrupt()
             throw error
         } finally {
             if (this.#loading === controller) this.#loading = undefined
@@ -209,8 +209,22 @@ export class ViewerClient {
                     skipsView = true
                     continue
                 }
-                // eslint-disable-next-line no-await-in-loop -- Fetch only bytes needed by this open attempt.
-                source = await this.#load(attempt < 6 ? reply.id : 0)
+                try {
+                    // eslint-disable-next-line no-await-in-loop -- Fetch only bytes needed by this open attempt.
+                    source = await this.#load(
+                        attempt < 6 ? reply.id : 0,
+                        reply.isOptional,
+                    )
+                } catch (error) {
+                    // The connection failed, but the pages are already there.
+                    if (
+                        !reply.isOptional ||
+                        error instanceof RentnerPdfError ||
+                        worker !== this.#worker
+                    )
+                        throw error
+                    skipsView = true
+                }
                 this.#checkWorker(worker)
             }
             if (

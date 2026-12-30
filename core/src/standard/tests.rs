@@ -85,6 +85,7 @@ fn violations_name_the_cause_and_the_node() {
             "a link has no description",
             node,
         ),
+        (E::OpensPrintDialog, "the print dialog", None),
         (E::MissingTagging, "MissingTagging", None),
     ] {
         let failure = violation_error(Some(&error), |location| {

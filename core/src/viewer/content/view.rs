@@ -2,7 +2,7 @@
 //! `OpenAction` of the catalog.
 
 use crate::ir::{InitialLayout, InitialSidebar, InitialView, InitialZoom, ZoomFit};
-use crate::pdf::syntax::object::{Array, Dict, MaybeRef, Object};
+use crate::pdf::syntax::object::{Array, Dict, Object};
 
 use super::links::Destinations;
 use super::{Document, LinkDestination};
@@ -78,20 +78,20 @@ fn opening(document: &Document, catalog: &Dict) -> Option<(Option<u32>, Option<I
     let Some(LinkDestination::Page { index, .. }) = destinations.explicit(&array) else {
         return None;
     };
-    Some((u32::try_from(index + 1).ok(), zoom(&array)))
+    Some((u32::try_from(index + 1).ok(), zoom(&destinations, &array)))
 }
 
-fn zoom(array: &Array) -> Option<InitialZoom> {
+fn zoom(destinations: &Destinations, array: &Array) -> Option<InitialZoom> {
     let mut entries = array.raw_iter().skip(1);
-    let MaybeRef::NotRef(Object::Name(kind)) = entries.next()? else {
+    let Object::Name(kind) = destinations.resolve(entries.next()?)? else {
         return None;
     };
     match kind.as_slice() {
         b"Fit" | b"FitB" => Some(InitialZoom::Fit(ZoomFit::Page)),
         b"FitH" | b"FitBH" => Some(InitialZoom::Fit(ZoomFit::PageWidth)),
-        b"XYZ" => match entries.nth(2)? {
+        b"XYZ" => match destinations.resolve(entries.nth(2)?)? {
             // Zero keeps the zoom of the reader.
-            MaybeRef::NotRef(Object::Number(factor)) => {
+            Object::Number(factor) => {
                 let factor = factor as f32;
                 (factor.is_finite() && factor >= 0.0001).then_some(InitialZoom::Factor(factor))
             }

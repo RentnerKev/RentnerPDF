@@ -26,7 +26,11 @@ export function pdfOf(
 }
 
 /** Serves `file` in parts and lists them by round trip, in blocks. */
-export function serve(file: Uint8Array<ArrayBuffer>, refuse?: () => boolean) {
+export function serve(
+    file: Uint8Array<ArrayBuffer>,
+    /** Whether the connection fails for the part that starts there. */
+    refuse?: (start: number) => boolean,
+) {
     const rounds: string[][] = []
     let round: string[] | undefined
     spyOn(globalThis, 'fetch').mockImplementation(
@@ -44,7 +48,7 @@ export function serve(file: Uint8Array<ArrayBuffer>, refuse?: () => boolean) {
                 // What is requested until then belongs to the same round.
                 await Bun.sleep(5)
                 round = undefined
-                if (refuse?.()) throw new TypeError('Failed to fetch')
+                if (refuse?.(start)) throw new TypeError('Failed to fetch')
                 return new Response(file.slice(start, end), {
                     status: 206,
                     headers: {

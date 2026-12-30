@@ -135,14 +135,14 @@ creator?: string,
  */
 creationDate?: string, 
 /**
+ * Custom XMP metadata: properties of the caller's own namespaces.
+ */
+xmp?: ReadonlyArray<XmpSchema>, 
+/**
  * Date of the last change, in the form of `creationDate`, which it
  * defaults to.
  */
-modificationDate?: string, 
-/**
- * Custom XMP metadata: properties of the caller's own namespaces.
- */
-xmp?: ReadonlyArray<XmpSchema>, };
+modificationDate?: string, };
 
 export type XmpSchema = { 
 /**
@@ -418,12 +418,6 @@ className?: string,
  */
 style?: Style, 
 /**
- * Index of an image or SVG in the asset buffers, drawn behind the
- * content of every page, above its background color. The `bg-*` classes
- * for size, position and repetition place it.
- */
-background?: number, 
-/**
  * A page of an existing PDF drawn behind the content of every page of
  * this template, for example company stationery.
  */
@@ -464,7 +458,13 @@ numbering?: PageNumbering,
  * inner (binding) margin is on the right; headers, footers and content
  * keep their width and move with it. Default `false`.
  */
-mirrorMargins?: boolean, children?: ReadonlyArray<Node>, };
+mirrorMargins?: boolean, children?: ReadonlyArray<Node>, 
+/**
+ * Index of an image or SVG in the asset buffers, drawn behind the
+ * content of every page, above its background color. The `bg-*` classes
+ * for size, position and repetition place it.
+ */
+background?: number, };
 
 export type PageVariant = { 
 /**
@@ -527,12 +527,6 @@ className?: string,
  */
 style?: Style, 
 /**
- * Index of an image or SVG in the asset buffers, drawn behind the
- * content of the box, above its background color. The `bg-*` classes
- * for size, position and repetition place it.
- */
-background?: number, 
-/**
  * Structure role for tagged PDF: `section`, `article`, `part`, `div`,
  * `blockquote`, `caption`, `figure` (with `alt`), `list`, `listitem`,
  * `label`, `p`, `h1`–`h6`, `presentation` (no element of its own, the
@@ -580,7 +574,13 @@ field?: Field,
 /**
  * The number of the first item of a `role="list"`, by default 1.
  */
-start?: number, };
+start?: number, 
+/**
+ * Index of an image or SVG in the asset buffers, drawn behind the
+ * content of the box, above its background color. The `bg-*` classes
+ * for size, position and repetition place it.
+ */
+background?: number, };
 
 export type TextNode = { 
 /**

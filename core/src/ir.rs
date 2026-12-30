@@ -192,8 +192,9 @@ wire_struct!(Meta {
     dir: "dir" => optional,
     creator: "creator" => optional,
     creation_date: "creationDate" => optional,
-    modification_date: "modificationDate" => optional,
     xmp: "xmp" => default,
+    // New fields come last: a list names the values by their position.
+    modification_date: "modificationDate" => optional,
 });
 
 /// An entry of the document outline (bookmarks). Text nodes with a heading
@@ -296,7 +297,6 @@ wire_struct!(Page {
     orientation: "orientation" => default,
     class_name: "className" => optional,
     style: "style" => optional,
-    background: "background" => optional,
     letterhead: "letterhead" => optional,
     header: "header" => optional,
     footer: "footer" => optional,
@@ -307,6 +307,8 @@ wire_struct!(Page {
     numbering: "numbering" => optional,
     mirror_margins: "mirrorMargins" => optional,
     children: "children" => default,
+    // New fields come last: a list names the values by their position.
+    background: "background" => optional,
 });
 
 /// A page of a PDF used as page background (stationery). It is drawn at its
@@ -613,7 +615,6 @@ wire_struct!(ViewNode {
     children: "children" => default,
     class_name: "className" => optional,
     style: "style" => optional,
-    background: "background" => optional,
     role: "role" => optional,
     alt: "alt" => optional,
     lang: "lang" => optional,
@@ -625,6 +626,7 @@ wire_struct!(ViewNode {
     dataset: "dataset" => optional,
     field: "field" => optional,
     start: "start" => optional,
+    background: "background" => optional,
 });
 
 /// A paragraph of text; `\n` starts a new line.

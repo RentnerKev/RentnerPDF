@@ -94,6 +94,27 @@ fn files_of_others_open_at_their_page() {
         ),
         page_two(fit)
     );
+    // The parts of a destination can be objects of their own.
+    for (action, object, zoom) in [
+        (
+            "[5 0 R /XYZ null null 6 0 R]",
+            "1.25",
+            Some(InitialZoom::Factor(1.25)),
+        ),
+        (
+            "[5 0 R /XYZ 6 0 R null 1.25]",
+            "10",
+            Some(InitialZoom::Factor(1.25)),
+        ),
+        ("[5 0 R 6 0 R]", "/Fit", fit),
+        ("[5 0 R /XYZ null null 6 0 R]", "/Fit", None),
+    ] {
+        assert_eq!(
+            objects(&format!("/OpenAction {action}"), &[object]),
+            page_two(zoom),
+            "{action} {object}"
+        );
+    }
 }
 
 #[test]

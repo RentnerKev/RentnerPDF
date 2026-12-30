@@ -196,7 +196,7 @@ impl<'a> Destinations<'a> {
         })
     }
 
-    fn resolve(&self, value: MaybeRef<Object>) -> Option<Object> {
+    pub(super) fn resolve(&self, value: MaybeRef<Object>) -> Option<Object> {
         match value {
             MaybeRef::Ref(reference) => self.document.indexed.xref().get(reference),
             MaybeRef::NotRef(value) => Some(value),
