@@ -15,7 +15,8 @@
 //! elements, restricted to a fixed vocabulary:
 //!
 //! - Elements `rpdf-document`, `rpdf-page`, `rpdf-slot` (a page's `header`,
-//!   `footer`, `first.header` … `last.footer`), `rpdf-view`, `rpdf-text`, `rpdf-span`,
+//!   `footer`, `first.header` … `last.footer`), `rpdf-view`, `rpdf-list-item`,
+//!   `rpdf-text`, `rpdf-span`,
 //!   `rpdf-image`, `rpdf-svg`, `rpdf-table`, `rpdf-row`, `rpdf-cell` and the
 //!   placeholders `rpdf-page-number`, `rpdf-page-reference`, `rpdf-total-pages`
 //!   and `rpdf-marker`. Any other element is an error. Attributes are the IR
@@ -33,7 +34,9 @@
 //! - The tree rules of the own JSX runtime: blank text between boxes is
 //!   ignored and other text belongs into `rpdf-text`; a cell with only text
 //!   and placeholders gets one text node; a header or footer with several
-//!   nodes gets a view around them.
+//!   nodes gets a view around them. In a list item, text between other nodes
+//!   gets a text node; with `inline="true"`, its `rpdf-text` children and
+//!   links are runs of that text.
 //!
 //! Decoding is iterative and bounded by the [`Limits`]: the input size, the
 //! nesting depth and the number of nodes are checked while reading.

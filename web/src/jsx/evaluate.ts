@@ -5,6 +5,7 @@
 // stops the traversal before the next component runs, and the evaluation
 // rejects with `ABORTED` at once instead of waiting for pending components.
 import { hostName } from '../components/host.ts'
+import { hasOwnText } from '../components/list.ts'
 import { InvoiceCheckContext } from '../components/invoice-check-context.ts'
 import { REACT_COMPONENT } from '../components/react-component.ts'
 import type { HostName } from '../components/Types/host.types.ts'
@@ -277,7 +278,14 @@ function buildHost(
     }
     const children = isEmpty(raw)
         ? noItems
-        : evaluateNode(raw, scope, evaluation, name === 'Text' || inline)
+        : evaluateNode(
+              raw,
+              scope,
+              evaluation,
+              inline ||
+                  name === 'Text' ||
+                  (name === 'ListItem' && hasOwnText(raw, Fragment)),
+          )
     if (inline) {
         return children instanceof Promise
             ? children.then((items) =>

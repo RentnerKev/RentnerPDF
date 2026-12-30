@@ -21,6 +21,8 @@ interface ComponentProps {
     Header: Props.HeaderProps<ReactNode>
     Footer: Props.FooterProps<ReactNode>
     View: Props.ViewProps<ReactNode>
+    List: Props.ListProps<ReactNode>
+    ListItem: Props.ListItemProps<ReactNode>
     Text: Props.TextProps<ReactNode>
     Image: Props.ImageProps
     Svg: Props.SvgProps
@@ -71,6 +73,8 @@ export const complete: {
     Header: true,
     Footer: true,
     View: true,
+    List: true,
+    ListItem: true,
     Text: true,
     Image: true,
     Svg: true,

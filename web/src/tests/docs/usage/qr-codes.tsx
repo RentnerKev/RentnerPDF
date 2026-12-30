@@ -10,7 +10,6 @@ const codes = (
     <View className="flex items-start gap-4">
         <QrCode
             value="https://example.com/orders/2026-0042"
-            alt="Order 2026-0042 on our website"
             className="w-[25mm]"
         />
         <View>

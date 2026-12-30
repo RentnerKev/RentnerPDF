@@ -206,6 +206,95 @@ fn notes_are_apart_from_the_children_of_boxes_and_inside_of_texts() {
 }
 
 #[test]
+fn text_in_a_list_item_becomes_paragraphs() {
+    let markup = concat!(
+        r##"<rpdf-document><rpdf-page><rpdf-view role="list">"##,
+        r##"<rpdf-list-item role="listitem" class="a" inline="true" debug="1"> <rpdf-note debug="2">N</rpdf-note>"##,
+        r##"One <rpdf-text class="b" debug="3">two<rpdf-span debug="4">!</rpdf-span></rpdf-text> "##,
+        r##"<rpdf-view href="#x" debug="5">three <rpdf-text debug="6">four</rpdf-text></rpdf-view><rpdf-note debug="7">M</rpdf-note>"##,
+        r##"<rpdf-view debug="8"><rpdf-text debug="9">five</rpdf-text></rpdf-view> "##,
+        r##"<rpdf-page-number debug="10"></rpdf-page-number></rpdf-list-item>"##,
+        r##"<rpdf-list-item role="listitem"><rpdf-text id="x" debug="11">six</rpdf-text> seven</rpdf-list-item>"##,
+        r##"<rpdf-list-item role="listitem"> </rpdf-list-item>"##,
+        "</rpdf-view></rpdf-page></rpdf-document>",
+    );
+    let expected = json(concat!(
+        r##"{"v":1,"pages":[{"children":[{"t":"view","role":"list","children":["##,
+        r##"{"t":"view","role":"listitem","className":"a","notes":[{"text":"N"}],"children":["##,
+        r##"{"t":"text","text":[" One ",{"t":"span","className":"b","text":["two",{"t":"span","text":"!"}]}," ","##,
+        r##"{"t":"span","href":"#x","text":["three ",{"t":"span","text":"four"}]},{"t":"note","text":"M"}]},"##,
+        r##"{"t":"view","children":[{"t":"text","text":"five"}]},"##,
+        r##"{"t":"text","text":[" ",{"t":"pageNumber"}]}]},"##,
+        r##"{"t":"view","role":"listitem","children":[{"t":"text","id":"x","text":"six"},{"t":"text","text":" seven"}]},"##,
+        r##"{"t":"view","role":"listitem"}"##,
+        "]}]}]}",
+    ));
+    assert_eq!(decode(markup).expect("valid markup"), expected);
+    let paths = rentnerpdf::markup::debug_paths(markup.as_bytes(), &Limits::default());
+    let found: Vec<&str> = paths.iter().map(|entry| entry.path.as_str()).collect();
+    let item = "pages[0].children[0].children[0]";
+    assert_eq!(
+        found,
+        [
+            item.to_owned(),
+            format!("{item}.notes[0]"),
+            format!("{item}.children[0].text[1]"),
+            format!("{item}.children[0].text[1].text[1]"),
+            format!("{item}.children[0].text[3]"),
+            format!("{item}.children[0].text[3].text[1]"),
+            format!("{item}.children[0].text[4]"),
+            format!("{item}.children[1]"),
+            format!("{item}.children[1].children[0]"),
+            format!("{item}.children[2].text[1]"),
+            "pages[0].children[0].children[1].children[0]".to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn a_list_item_names_what_it_cannot_have() {
+    for (markup, message, path) in [
+        (
+            r#"<rpdf-list-item inline="true">a <rpdf-text id="x">b</rpdf-text></rpdf-list-item>"#,
+            "<Text> does not accept `id` inside <Text>",
+            "pages[0].children[0].children[0].text[1]",
+        ),
+        (
+            r##"<rpdf-list-item inline="true">a <rpdf-view href="#x" dir="rtl">b</rpdf-view></rpdf-list-item>"##,
+            "<Link> does not accept `dir` inside <Text>",
+            "pages[0].children[0].children[0].text[1]",
+        ),
+        (
+            "<rpdf-list-item><rpdf-row></rpdf-row></rpdf-list-item>",
+            "<Row> must be a direct child of <Table>",
+            "pages[0].children[0]",
+        ),
+        (
+            r#"<rpdf-view role="list">a</rpdf-view>"#,
+            "The text of a list must be inside <ListItem>: found \"a\"",
+            "pages[0].children[0]",
+        ),
+        (
+            r#"<rpdf-view inline="true"></rpdf-view>"#,
+            "`inline`",
+            "pages[0].children[0]",
+        ),
+        (
+            r#"<rpdf-list-item inline="true">a<rpdf-text>b</rpdf-span></rpdf-list-item>"#,
+            "</rpdf-span> closes <rpdf-text>",
+            "",
+        ),
+    ] {
+        let page = format!("<rpdf-document><rpdf-page>{markup}</rpdf-page></rpdf-document>");
+        let error = decode(&page).expect_err("a misplaced element");
+        assert!(error.message().contains(message), "{error}");
+        if !path.is_empty() {
+            assert_eq!(error.path(), Some(path), "{error}");
+        }
+    }
+}
+
+#[test]
 fn a_note_has_only_text_and_is_not_everywhere() {
     for (markup, message) in [
         (

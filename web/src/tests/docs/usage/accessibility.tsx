@@ -14,13 +14,14 @@ import {
     Document,
     Footer,
     Image,
+    List,
+    ListItem,
     Page,
     PageNumber,
     Row,
     Svg,
     Table,
     Text,
-    View,
 } from '@rentnerkev/pdf'
 
 const report = (
@@ -30,10 +31,10 @@ const report = (
             <Text>Revenue grew in every region.</Text>
             <Svg src={chart} alt="Bar chart: revenue rose each quarter" />
             <Image src={logo} alt="" className="w-16" />
-            <View role="list" className="list-decimal pl-6">
-                <Text role="listitem">The north opened two sites.</Text>
-                <Text role="listitem">The south has a new partner.</Text>
-            </View>
+            <List>
+                <ListItem>The north opened two sites.</ListItem>
+                <ListItem>The south has a new partner.</ListItem>
+            </List>
             <Table>
                 <Row header>
                     <Cell>Region</Cell>

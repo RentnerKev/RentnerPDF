@@ -21,6 +21,7 @@ pub(super) enum Kind {
     Page,
     Slot,
     View,
+    ListItem,
     Text,
     Span,
     Image,
@@ -42,6 +43,7 @@ impl Kind {
             "rpdf-page" => Self::Page,
             "rpdf-slot" => Self::Slot,
             "rpdf-view" => Self::View,
+            "rpdf-list-item" => Self::ListItem,
             "rpdf-text" => Self::Text,
             "rpdf-span" => Self::Span,
             "rpdf-image" => Self::Image,
@@ -64,6 +66,7 @@ impl Kind {
             Self::Page => "rpdf-page",
             Self::Slot => "rpdf-slot",
             Self::View => "rpdf-view",
+            Self::ListItem => "rpdf-list-item",
             Self::Text => "rpdf-text",
             Self::Span => "rpdf-span",
             Self::Image => "rpdf-image",
@@ -87,6 +90,7 @@ impl Kind {
             Self::Page => "<Page>",
             Self::Slot => "a <Page> header or footer",
             Self::View => "<View>",
+            Self::ListItem => "<ListItem>",
             Self::Text => "<Text>",
             Self::Span => "an inline <Text> or <Link>",
             Self::Image => "<Image>",
@@ -106,7 +110,7 @@ impl Kind {
     pub(super) fn is_content(self) -> bool {
         matches!(
             self,
-            Self::View | Self::Text | Self::Image | Self::Svg | Self::Table
+            Self::View | Self::ListItem | Self::Text | Self::Image | Self::Svg | Self::Table
         )
     }
 
@@ -365,9 +369,15 @@ pub(super) fn slot(attributes: Attributes<'_, '_>) -> Result<RegionSlot, Error> 
     require(Kind::Slot, slot, "name")
 }
 
-pub(super) fn view<'a>(attributes: Attributes<'a, '_>) -> Result<(ViewNode, Debug<'a>), Error> {
+/// A view, or a list item, for which `inline` says whether its `<Text>`s
+/// and `<Link>`s belong to the text around them.
+pub(super) fn view<'a>(
+    kind: Kind,
+    attributes: Attributes<'a, '_>,
+    inline: &mut Option<bool>,
+) -> Result<(ViewNode, Debug<'a>), Error> {
     let mut view = ViewNode::default();
-    let debug = read(Kind::View, attributes, &mut |name, value| {
+    let debug = read(kind, attributes, &mut |name, value| {
         Some(match name {
             "class" => set(&mut view.class_name, values::string(value)),
             "style-json" => set(&mut view.style, values::json(value)),
@@ -383,6 +393,7 @@ pub(super) fn view<'a>(attributes: Attributes<'a, '_>) -> Result<(ViewNode, Debu
             "dataset" => set(&mut view.dataset, values::json(value)),
             "field" => set(&mut view.field, values::json(value)),
             "start" => set(&mut view.start, values::json(value)),
+            "inline" if kind == Kind::ListItem => set(inline, values::boolean(value)),
             _ => return None,
         })
     })?;
@@ -409,8 +420,29 @@ pub(super) fn text<'a>(attributes: Attributes<'a, '_>) -> Result<(TextNode, Debu
     Ok((text, debug))
 }
 
+/// The attributes of a box or a paragraph that an inline run cannot have,
+/// with the names of their props.
+const BLOCK_ATTRIBUTES: [(&str, &str); 6] = [
+    ("id", "id"),
+    ("bookmark", "bookmark"),
+    ("markers", "marker"),
+    ("dir", "dir"),
+    ("alt", "alt"),
+    ("background", "background"),
+];
+
 pub(super) fn span<'a>(attributes: Attributes<'a, '_>) -> Result<(InlineRun, Debug<'a>), Error> {
     let mut span = InlineRun::default();
+    let is_link = attributes.iter().any(|(name, _)| *name == "href");
+    let block = BLOCK_ATTRIBUTES
+        .iter()
+        .find(|(block, _)| attributes.iter().any(|(name, _)| name == block));
+    if let Some((_, prop)) = block {
+        let component = if is_link { "Link" } else { "Text" };
+        return Err(invalid(format!(
+            "<{component}> does not accept `{prop}` inside <Text>"
+        )));
+    }
     let debug = read(Kind::Span, attributes, &mut |name, value| {
         Some(match name {
             "class" => set(&mut span.class_name, values::string(value)),

@@ -38,6 +38,19 @@ function markup(
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><path d="${outline(code, MODULE, margin)}"/></svg>`
 }
 
+/** The longest value that describes its code, in characters. */
+const LONGEST_DESCRIPTION = 200
+
+/**
+ * What a screen reader says about a code without `alt`: its value, unless
+ * nobody would want to hear it, such as a contact, a payment or a password.
+ */
+function descriptionOf(value: string): string {
+    const isReadable =
+        value.length <= LONGEST_DESCRIPTION && !/[\r\n]|^WIFI:/i.test(value)
+    return isReadable ? value : 'QR code'
+}
+
 /** The props of the `Svg` that shows a QR code, for both runtimes and the factory. */
 export function qrCodeParts(
     props: QrCodeProps,
@@ -57,8 +70,10 @@ export function qrCodeParts(
     if (!/^[LMQH]$/u.test(errorCorrection)) {
         throw invalid('errorCorrection must be "L", "M", "Q" or "H"')
     }
+    const isDescribed = props.alt !== undefined || props.role === 'artifact'
     return {
         ...attributes,
+        ...(!isDescribed && { alt: descriptionOf(value) }),
         ...forwardUnknown('QrCode', props),
         // Next to a long text, a smaller code would be hard to read.
         className: ['shrink-0', className].filter(Boolean).join(' '),

@@ -83,7 +83,7 @@ const letter = (
 | `text(s, { continued: true })`, `link` or `underline` on part of a paragraph | Use nested `Text` and `Link` inside one paragraph ([inline text](usage.md#inline-text))                                                            |
 | `text(s, { columns, columnGap })`                                            | `columns-2 gap-[18pt]`; the columns go on on the next page and are balanced at the end ([columns](usage.md#columns))                               |
 | `text(s, { height, ellipsis })`                                              | `truncate` for one line, `line-clamp-3` for more ([truncated text](usage.md#truncated-text))                                                       |
-| `list(items, { listType, bulletRadius })`                                    | `<View role="list" className="list-disc pl-6">` with `<Text role="listitem">`, `list-decimal`, `list-[lower-alpha]` ([lists](usage.md#lists))      |
+| `list(items, { listType, bulletRadius })`                                    | `<List>` with `<ListItem>`, `<List ordered>`, `className="list-[lower-alpha]"` ([lists](usage.md#lists))                                           |
 
 ## Graphics
 

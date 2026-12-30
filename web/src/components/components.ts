@@ -1,6 +1,8 @@
 import { jsx } from '../jsx-runtime.ts'
+import { Fragment } from '../jsx/element.ts'
 import type { PdfElement, PdfNode } from '../jsx/Types/element.types.ts'
 import { host } from './host.ts'
+import { listParts } from './list.ts'
 import { qrCodeParts } from './qr-code.ts'
 import { tocEntryParts } from './toc-entry.ts'
 import type {
@@ -13,6 +15,8 @@ import type {
     ImageProps,
     KeepProps,
     LinkProps,
+    ListItemProps,
+    ListProps,
     MarkerProps,
     NoteProps,
     PageBreakProps,
@@ -56,6 +60,24 @@ export const Footer = /*#__PURE__*/ host<FooterProps<PdfNode>>('Footer')
 
 /** A generic box: block, flex or grid container. */
 export const View = /*#__PURE__*/ host<ViewProps<PdfNode>>('View')
+
+/**
+ * A list of `ListItem`s with bullets, or with numbers if it is `ordered`.
+ * The markers get their room in front of the items; `className` can change
+ * both, for example `list-[lower-alpha] ps-8 marker:text-sky-700`.
+ */
+export function List(props: ListProps<PdfNode>): PdfElement {
+    return jsx(View, {
+        ...listParts(props, Fragment),
+        children: props.children,
+    })
+}
+
+/**
+ * An item of a `List`: text, other elements, or both. Text between other
+ * elements becomes a paragraph.
+ */
+export const ListItem = /*#__PURE__*/ host<ListItemProps<PdfNode>>('ListItem')
 
 /** A paragraph of text, or an inline run inside a paragraph. */
 export const Text = /*#__PURE__*/ host<TextProps<PdfNode>>('Text')

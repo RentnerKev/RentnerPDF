@@ -1,0 +1,650 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "List items",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-8 text-[10px]",
+            "children": [
+                {
+                    "t": "text",
+                    "text": "Cleaning the device",
+                    "className": "mb-3 text-base font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "grid grid-cols-2 gap-x-6 gap-y-4",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Bullets",
+                                    "className": "mb-1 text-[8px] text-slate-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-disc ps-[2em]",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Clean the filter."
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Clean the valve."
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Clean the seal."
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Numbers, and a list in an item",
+                                    "className": "mb-1 text-[8px] text-slate-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-decimal ps-[2em]",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Remove the cover."
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Clean these parts:"
+                                                },
+                                                {
+                                                    "t": "view",
+                                                    "className": "list-disc ps-[2em]",
+                                                    "role": "list",
+                                                    "children": [
+                                                        {
+                                                            "t": "view",
+                                                            "role": "listitem",
+                                                            "children": [
+                                                                {
+                                                                    "t": "text",
+                                                                    "text": "the filter"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "t": "view",
+                                                            "role": "listitem",
+                                                            "children": [
+                                                                {
+                                                                    "t": "text",
+                                                                    "text": "the valve"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "t": "view",
+                                                            "role": "listitem",
+                                                            "children": [
+                                                                {
+                                                                    "t": "text",
+                                                                    "text": "the seal"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Let them dry."
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Close the cover."
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Inline runs",
+                                    "className": "mb-1 text-[8px] text-slate-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-disc ps-[2em] marker:text-sky-700",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": [
+                                                        "Use ",
+                                                        {
+                                                            "t": "span",
+                                                            "text": "warm",
+                                                            "className": "font-bold"
+                                                        },
+                                                        " water, at most 40 °C, as the ",
+                                                        {
+                                                            "t": "span",
+                                                            "text": "guide",
+                                                            "className": "text-sky-700 underline",
+                                                            "href": "https://example.com/guide"
+                                                        },
+                                                        " says."
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": [
+                                                        "This is page ",
+                                                        {
+                                                            "t": "pageNumber"
+                                                        },
+                                                        "."
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Paragraphs and boxes",
+                                    "className": "mb-1 text-[8px] text-slate-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-decimal ps-[2em] flex flex-col gap-2",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Fill the tank",
+                                                    "className": "font-bold"
+                                                },
+                                                {
+                                                    "t": "text",
+                                                    "text": "Up to the mark on the left."
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Note the values:"
+                                                },
+                                                {
+                                                    "t": "table",
+                                                    "columns": [
+                                                        {
+                                                            "width": "1fr"
+                                                        },
+                                                        {
+                                                            "width": "1fr"
+                                                        }
+                                                    ],
+                                                    "children": [
+                                                        {
+                                                            "t": "row",
+                                                            "children": [
+                                                                {
+                                                                    "t": "cell",
+                                                                    "className": "border p-0.5",
+                                                                    "children": [
+                                                                        {
+                                                                            "t": "text",
+                                                                            "text": "40 °C"
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                {
+                                                                    "t": "cell",
+                                                                    "className": "border p-0.5",
+                                                                    "children": [
+                                                                        {
+                                                                            "t": "text",
+                                                                            "text": "2 bar"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "A list that goes on, with long numbers",
+                                    "className": "mb-1 text-[8px] text-slate-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-decimal ps-[2.65em]",
+                                    "role": "list",
+                                    "start": 99,
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Ninety-nine"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "One hundred"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "font-bold",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "One hundred and one"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Own markers and padding",
+                                    "className": "mb-1 text-[8px] text-slate-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-decimal ps-[2em] list-[lower-alpha] ps-8",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "First"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Second"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-disc ps-[2em] list-none ps-0",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "Without markers"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "From right to left",
+                                    "className": "mb-1 text-[8px] text-slate-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "dir": "rtl",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "className": "list-decimal ps-[2em]",
+                                            "role": "list",
+                                            "children": [
+                                                {
+                                                    "t": "view",
+                                                    "role": "listitem",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "Open"
+                                                        },
+                                                        {
+                                                            "t": "view",
+                                                            "className": "list-disc ps-[2em]",
+                                                            "role": "list",
+                                                            "children": [
+                                                                {
+                                                                    "t": "view",
+                                                                    "role": "listitem",
+                                                                    "children": [
+                                                                        {
+                                                                            "t": "text",
+                                                                            "text": "Filter"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "t": "view",
+                                                    "role": "listitem",
+                                                    "children": [
+                                                        {
+                                                            "t": "text",
+                                                            "text": "Close"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "In two columns",
+                                    "className": "mb-1 text-[8px] text-slate-500"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "list-disc ps-[2em] columns-2 gap-4",
+                                    "role": "list",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "the filter"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "the valve"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "t": "view",
+                                            "role": "listitem",
+                                            "children": [
+                                                {
+                                                    "t": "text",
+                                                    "text": "the seal"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Over a page break, with a gap",
+                    "className": "mt-4 mb-1 text-[8px] text-slate-500"
+                },
+                {
+                    "t": "view",
+                    "className": "list-decimal ps-[2em] flex flex-col gap-3 text-sm",
+                    "role": "list",
+                    "children": [
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 1 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 2 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 3 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 4 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 5 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 6 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 7 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 8 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 9 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 10 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 11 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "role": "listitem",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Step 12 of the yearly check, with a text that is longer than one line of the page."
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -3,6 +3,8 @@ import {
     Document,
     Keep,
     Link,
+    List,
+    ListItem,
     Page,
     PageBreak,
     render,
@@ -125,17 +127,17 @@ const terms = (
 
 // #region lists
 const instructions = (
-    <View role="list" className="list-decimal space-y-1 pl-6">
-        <Text role="listitem">Remove the cover.</Text>
-        <View role="listitem">
-            <Text>Clean these parts:</Text>
-            <View role="list" className="list-disc pl-5 marker:text-sky-700">
-                <Text role="listitem">the filter</Text>
-                <Text role="listitem">the valve</Text>
-            </View>
-        </View>
-        <Text role="listitem">Close the cover.</Text>
-    </View>
+    <List ordered className="gap-1">
+        <ListItem>Remove the cover.</ListItem>
+        <ListItem>
+            Clean <Text className="font-bold">all</Text> of these parts:
+            <List className="marker:text-sky-700">
+                <ListItem>the filter</ListItem>
+                <ListItem>the valve</ListItem>
+            </List>
+        </ListItem>
+        <ListItem>Close the cover.</ListItem>
+    </List>
 )
 // #endregion lists
 

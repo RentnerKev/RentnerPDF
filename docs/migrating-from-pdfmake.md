@@ -157,7 +157,16 @@ const brochure: TDocumentDefinitions = {
 <!-- snippet: web/src/tests/docs/migration/pdfmake.ts#content -->
 
 ```ts
-import { file, image, keep, link, pageBreak, svg } from '@rentnerkev/pdf'
+import {
+    file,
+    image,
+    keep,
+    link,
+    list,
+    listItem,
+    pageBreak,
+    svg,
+} from '@rentnerkev/pdf'
 
 const logo = file('logo.png') // or the data URL of images: { logo: 'data:…' }
 const seal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
@@ -167,12 +176,10 @@ const seal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
 const content = [
     // stack → a view: a block box whose children stack
     view({}, [text('Muster GmbH'), text('Musterstraße 1')]),
-    // ul → a list with list-disc; ol → list-decimal, start → start
-    view(
-        { role: 'list', className: 'my-[6pt] list-disc pl-[12pt]' },
-        ['Consulting', 'Hosting'].map((item) =>
-            text({ role: 'listitem' }, item),
-        ),
+    // ul → list(); ol → list({ ordered: true }), start → start
+    list(
+        { className: 'my-[6pt] ps-[12pt]' },
+        ['Consulting', 'Hosting'].map((item) => listItem({}, item)),
     ),
     // image with fit: [120, 60] → both sizes and object-contain
     image({
@@ -206,11 +213,11 @@ const brochure = document({ title: 'Brochure', lang: 'en' }, [
 | Inline runs: `{ text: ['plain ', { text: 'bold', bold: true }] }`                                                           | Nest `<Text className="font-bold">bold</Text>` in a `Text` paragraph ([inline text](usage.md#inline-text))                                                                      |
 | `stack`                                                                                                                     | `view()`: a block box whose children stack                                                                                                                                      |
 | `columns` (`width: '*'`, `'auto'`, `120`), `columnGap`                                                                      | `view({ className: 'flex gap-[10pt]' })` with `flex-1`, no width class, `w-[120pt]`; or `grid grid-cols-[1fr_120pt]`                                                            |
-| `ul`, `ol` with `start`, `type`, `markerColor`                                                                              | `view({ role: 'list', className: 'list-disc pl-6' }, [text({ role: 'listitem' }, '…')])`, `list-decimal` ([lists](usage.md#lists))                                              |
+| `ul`, `ol` with `start`, `type`, `markerColor`                                                                              | `list({}, [listItem({}, '…')])`, `list({ ordered: true, start: 3 }, […])`, `list-[lower-alpha]`, `marker:text-red-700` ([lists](usage.md#lists))                                |
 | `image` (`width`, `height`, `fit`, `cover`)                                                                                 | `image({ src })` with the `data:` URL, `file('logo.png')` or bytes, `w-*`, `h-*`, `object-contain`, `object-cover`; the same source is embedded once                            |
 | `svg`                                                                                                                       | `svg({ src: markup })`                                                                                                                                                          |
 | `canvas` (rectangles, lines, ellipses)                                                                                      | Boxes with `border-*` and `bg-*`, or the shapes as `svg()` markup                                                                                                               |
-| `qr`                                                                                                                        | `qrCode({ value, alt })` with `w-*`, `text-*` for the color and `errorCorrection` ([QR codes](usage.md#qr-codes))                                                               |
+| `qr`                                                                                                                        | `qrCode({ value })` with `w-*`, `text-*` for the color and `errorCorrection` ([QR codes](usage.md#qr-codes))                                                                    |
 | `link`, `linkToDestination` with `id`                                                                                       | `link({ href: 'https://…' }, [...])`, `link({ href: '#terms' }, [...])` around boxes; `id` or `anchor()` as the target                                                          |
 | `toc`, `tocItem`                                                                                                            | `tocEntry({ target, label })` for each entry ([tables of contents](usage.md#tables-of-contents-and-page-references)); headings (`role: 'h1'` … `'h6'`) also become bookmarks    |
 | `pageReference`                                                                                                             | `pageReference({ target: 'terms' })` among the parts of a text. It is only the number; inside of `{ t: 'span', href: '#terms', text: [...] }`, it is also a link, as in pdfmake |
