@@ -456,8 +456,9 @@ fn cielab_to_rgb(components: &mut [ComponentData], lab: &CieLab) -> Result<()> {
     let oa = lab.oa.unwrap_or(1 << (prec1 - 1));
     let ob = lab.ob.unwrap_or((1 << (prec2 - 2)) + (1 << (prec2 - 3)));
 
-    // Copied from OpenJPEG. The divisors are computed in 64 bits, where upstream's 32-bit
-    // shift overflows for a precision of 31 (with the same float in release builds).
+    // Copied from OpenJPEG (see THIRD_PARTY_NOTICES.md). The divisors are computed in
+    // 64 bits, where upstream's 32-bit shift overflows for a precision of 31 (with the
+    // same float in release builds).
     let divisor_l = max_sample(prec0);
     let divisor_a = max_sample(prec1);
     let divisor_b = max_sample(prec2);

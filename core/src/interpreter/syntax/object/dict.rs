@@ -348,7 +348,8 @@ impl<'a> Readable<'a> for InlineImageDict<'a> {
     }
 }
 
-/// A collection of possible keys in a PDF dictionary. Copied and adapted from `PDFBox`.
+/// A collection of possible keys in a PDF dictionary. Adapted from Apache
+/// PDFBox (see THIRD_PARTY_NOTICES.md).
 #[allow(missing_docs)]
 pub(crate) mod keys {
     macro_rules! key {

@@ -175,6 +175,7 @@ impl Matrix {
     }
 }
 
+// As in tiny-skia (see THIRD_PARTY_NOTICES.md).
 fn concat(a: Matrix, b: Matrix) -> Matrix {
     if a.is_identity() {
         b

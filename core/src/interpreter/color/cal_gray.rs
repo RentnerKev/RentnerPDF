@@ -10,7 +10,8 @@ pub(crate) struct CalGray {
     lookup: U8Lookup<u8>,
 }
 
-// See <https://github.com/mozilla/pdf.js/blob/06f44916c8936b92f464d337fe3a0a6b2b78d5b4/src/core/colorspace.js#L752>
+// Adapted from pdf.js (Copyright 2012 Mozilla Foundation, Apache-2.0, see THIRD_PARTY_NOTICES.md), ported to Rust:
+// <https://github.com/mozilla/pdf.js/blob/06f44916c8936b92f464d337fe3a0a6b2b78d5b4/src/core/colorspace.js#L752>
 impl CalGray {
     pub(super) fn new(dict: &Dict<'_>) -> Option<Self> {
         let white_point = dict.get::<[f32; 3]>(WHITE_POINT).unwrap_or([1.0, 1.0, 1.0]);
