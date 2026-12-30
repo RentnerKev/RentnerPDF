@@ -1,11 +1,12 @@
 // The ZUGFeRD recipe and Standards workflow render this sample on stationery.
 
 // #region invoice
-import { readFile, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import {
     createEngine,
     createInvoice,
     Document,
+    file,
     InvoiceDate,
     InvoiceLines,
     InvoiceNotes,
@@ -16,8 +17,6 @@ import {
     Text,
     View,
 } from '@rentnerkev/pdf'
-
-const stationery = await readFile('letterhead.pdf')
 
 const invoice = createInvoice({
     number: 'RE-2026-0042',
@@ -72,7 +71,7 @@ const document = (
     >
         <Page
             size="A4"
-            letterhead={{ src: stationery }}
+            letterhead={file('letterhead.pdf')}
             className="px-[20mm] pt-[35mm] pb-[25mm] text-[10pt]"
         >
             <InvoiceParty party="seller" className="mb-2" />

@@ -14,6 +14,21 @@ export function fileSystem() {
     return globalThis.process?.getBuiltinModule?.('fs')
 }
 
+let hasProject = true
+
+/**
+ * For Cloudflare Workers: with `nodejs_compat` they have `node:fs`, but none
+ * of the files of the project.
+ */
+export function useNoProjectFiles(): void {
+    hasProject = false
+}
+
+/** {@link fileSystem} where it has the files of the project: fonts, pictures. */
+export function projectFiles() {
+    return hasProject ? fileSystem() : undefined
+}
+
 /** Whether this is a browser: a page or one of its workers. */
 export function isPage(): boolean {
     return currentLocation() !== undefined && fileSystem() === undefined

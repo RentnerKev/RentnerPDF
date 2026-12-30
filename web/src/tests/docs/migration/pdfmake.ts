@@ -51,10 +51,9 @@ const confirmation = document(
 // #endregion definition
 
 // #region content
-import { readFile } from 'node:fs/promises'
-import { image, keep, link, pageBreak, svg } from '@rentnerkev/pdf'
+import { file, image, keep, link, pageBreak, svg } from '@rentnerkev/pdf'
 
-const logo = await readFile('logo.png') // or the data URL of images: { logo: 'data:…' }
+const logo = file('logo.png') // or the data URL of images: { logo: 'data:…' }
 const seal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
     <circle cx="20" cy="20" r="18" fill="#0f766e" />
 </svg>`

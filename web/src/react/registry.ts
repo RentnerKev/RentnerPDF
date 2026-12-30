@@ -16,7 +16,9 @@ import type {
 import type { UnknownProperties } from '../components/Types/unknown-properties.types.ts'
 import type { InvoiceXmlCheck } from '../invoice/Types/generated-xml.types.ts'
 import type { TableColumn } from '../ir/ir.generated.ts'
-import type { AttachmentSource, PdfSource } from '../ir/Types/input.types.ts'
+import type { PdfSource } from '../ir/Types/input.types.ts'
+
+type AttachmentContent = Parameters<Assets['attachment']>[0]
 
 /** What crosses into the engine next to the markup. */
 interface RegisteredAssets {
@@ -35,7 +37,7 @@ export class RenderRegistry {
     /** Cell ranges by rows array, then by column kind and key. */
     readonly #ranges = new WeakMap<object, Map<string, ChannelRange>>()
     /** Attachment buffers by content, one per occurrence in the document. */
-    readonly #attachments = new Map<AttachmentSource, number[]>()
+    readonly #attachments = new Map<AttachmentContent, number[]>()
     /** Owner stacks of elements by their `debug` id (development builds). */
     readonly #stacks: (string | undefined)[] = []
     /** Unknown properties by the `debug` id of their element. */
@@ -72,6 +74,12 @@ export class RenderRegistry {
             ),
     }
 
+    /** The bytes of a `file()`; see `Assets`. */
+    read<T>(...source: Parameters<typeof Assets.prototype.read<T>>) {
+        this.#open()
+        return this.#assets.read<T>(...source)
+    }
+
     /** The asset index of a PDF file. */
     asset(source: PdfSource): number {
         this.#open()
@@ -90,7 +98,7 @@ export class RenderRegistry {
      * earlier attachments with the same content, so a document that React
      * renders again reuses its buffers.
      */
-    attachment(source: AttachmentSource, occurrence: number): number {
+    attachment(source: AttachmentContent, occurrence: number): number {
         this.#open()
         let indices = this.#attachments.get(source)
         if (indices === undefined) {

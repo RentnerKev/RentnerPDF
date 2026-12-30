@@ -15,7 +15,7 @@ A pdfmake document is one definition object; RentnerPDF describes it with compon
 | Line height    | The font's line height × `lineHeight`                             | 1.5 (Tailwind's preflight); `leading-[normal]` restores the font's metrics                                                    |
 | Default font   | Roboto, configured by you on the server (`vfs_fonts` in browsers) | Noto Sans, bundled, embedded and subset                                                                                       |
 | Header, footer | Functions in the page margins: `(currentPage, pageCount) => …`    | `header`/`footer` content with `pageNumber()`/`totalPages()` placeholders, inside the page padding; no function runs per page |
-| Assets         | Data URLs, file paths or URLs (access policies)                   | Bytes: read or fetch files before rendering. Pictures and fonts also take data URLs                                           |
+| Assets         | Data URLs, file paths or URLs (access policies)                   | `file('logo.png')`, bytes or data URLs; fetch URLs before rendering                                                           |
 | Money          | Formatted strings                                                 | Formatted strings work; tables can also take integer cents and a `format`                                                     |
 | Rendering      | JavaScript on the calling thread                                  | Rust engine: native off the event loop on its own threads, or WebAssembly ([compatibility](usage.md#compatibility))           |
 
@@ -111,7 +111,7 @@ const confirmation = document(
 | `defaultStyle`                                               | Classes on the page template (`text-[9pt]`); inherited properties pass down like in CSS. The default family is the first font's                                                                                                                                                                                 |
 | `styles` and `style: 'name'`                                 | Class strings (`styles.title`), combined with `clsx` or `cn()`; or a function that returns the node                                                                                                                                                                                                             |
 | `header`, `footer`                                           | `page({ header, footer })`; `first`, `odd`, `even` and `last` change them on those pages, `null` removes them                                                                                                                                                                                                   |
-| `background`                                                 | `page({ background: bytes })` for an image or SVG behind every page, `letterhead: { src: pdfBytes }` for a page of a PDF                                                                                                                                                                                        |
+| `background`                                                 | `page({ background: file('paper.png') })` for an image or SVG behind every page, `letterhead: file('letterhead.pdf')` for a page of a PDF                                                                                                                                                                       |
 | `watermark`                                                  | `-rotate-45` text in an `absolute` box of the `header`, which repeats on every page ([watermarks](usage.md#watermarks))                                                                                                                                                                                         |
 | `patterns`                                                   | SVG markup as the [`background`](usage.md#images-behind-boxes) of a box, a row or a cell                                                                                                                                                                                                                        |
 | `pageBreakBefore` callback                                   | No callback: `keep()`, `keep({ withNext: true })`, `widows-*`/`orphans-*`; `renderDetailed()` explains every break it made                                                                                                                                                                                      |
@@ -157,10 +157,9 @@ const brochure: TDocumentDefinitions = {
 <!-- snippet: web/src/tests/docs/migration/pdfmake.ts#content -->
 
 ```ts
-import { readFile } from 'node:fs/promises'
-import { image, keep, link, pageBreak, svg } from '@rentnerkev/pdf'
+import { file, image, keep, link, pageBreak, svg } from '@rentnerkev/pdf'
 
-const logo = await readFile('logo.png') // or the data URL of images: { logo: 'data:…' }
+const logo = file('logo.png') // or the data URL of images: { logo: 'data:…' }
 const seal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
     <circle cx="20" cy="20" r="18" fill="#0f766e" />
 </svg>`
@@ -208,7 +207,7 @@ const brochure = document({ title: 'Brochure', lang: 'en' }, [
 | `stack`                                                                                                                     | `view()`: a block box whose children stack                                                                                                                                      |
 | `columns` (`width: '*'`, `'auto'`, `120`), `columnGap`                                                                      | `view({ className: 'flex gap-[10pt]' })` with `flex-1`, no width class, `w-[120pt]`; or `grid grid-cols-[1fr_120pt]`                                                            |
 | `ul`, `ol` with `start`, `type`, `markerColor`                                                                              | `view({ role: 'list', className: 'list-disc pl-6' }, [text({ role: 'listitem' }, '…')])`, `list-decimal` ([lists](usage.md#lists))                                              |
-| `image` (`width`, `height`, `fit`, `cover`)                                                                                 | `image({ src })` with the `data:` URL or bytes, `w-*`, `h-*`, `object-contain`, `object-cover`; the same source is embedded once                                                |
+| `image` (`width`, `height`, `fit`, `cover`)                                                                                 | `image({ src })` with the `data:` URL, `file('logo.png')` or bytes, `w-*`, `h-*`, `object-contain`, `object-cover`; the same source is embedded once                            |
 | `svg`                                                                                                                       | `svg({ src: markup })`                                                                                                                                                          |
 | `canvas` (rectangles, lines, ellipses)                                                                                      | Boxes with `border-*` and `bg-*`, or the shapes as `svg()` markup                                                                                                               |
 | `qr`                                                                                                                        | `qrCode({ value, alt })` with `w-*`, `text-*` for the color and `errorCorrection` ([QR codes](usage.md#qr-codes))                                                               |
@@ -709,7 +708,7 @@ What changed:
 - `columns` became `flex` rows; the item table is a data table whose rows stay data: cents stay integers and the column `format` writes them, zebra rows are `rowClassName: 'even:bg-gray-100'`, and the header row repeats on further pages.
 - The totals are a two-column table whose `value` cells use the same format.
 - The footer function became a `footer` node with `pageNumber()` and `totalPages()`; it takes its height from the content box, so the bottom padding is the distance from the footer to the page edge.
-- The logo is bytes instead of a data URL; fonts and the logo are read once and the engine is reused.
+- The logo is a file instead of a data URL, which would work as well. The engine reads the fonts once and is reused.
 
 ## Performance notes
 

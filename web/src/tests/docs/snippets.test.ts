@@ -94,6 +94,7 @@ const modules = [
     'usage/tables.tsx',
     'usage/templates.tsx',
     'usage/assets.tsx',
+    'usage/files.tsx',
     'usage/accessibility.tsx',
     'usage/page-export.ts',
     'usage/merge-pdfs.ts',
@@ -149,6 +150,7 @@ const recipeOrder: Omit<InvoiceInput, 'lines'> = {
 
 type Module = Record<string, unknown>
 const loaded = new Map<string, Module>()
+const cwd = process.cwd()
 let workspace = ''
 
 function exported<T>(module: string, name: string): T {
@@ -198,26 +200,21 @@ beforeAll(async () => {
         await render({ pages: Array.from({ length: 5 }, () => ({})) }),
     )
     writeFileSync(join(workspace, 'letter.pdf'), await render({ pages: [{}] }))
-    const cwd = process.cwd()
+    // The tests stay there: `file()` reads when a document is rendered.
     process.chdir(workspace)
-    try {
-        const imported = await Promise.all(
-            modules.map(
-                async (module) =>
-                    (await import(
-                        new URL(module, import.meta.url).href
-                    )) as Module,
-            ),
-        )
-        for (const [index, module] of modules.entries()) {
-            loaded.set(module, imported[index] ?? {})
-        }
-    } finally {
-        process.chdir(cwd)
+    const imported = await Promise.all(
+        modules.map(
+            async (module) =>
+                (await import(new URL(module, import.meta.url).href)) as Module,
+        ),
+    )
+    for (const [index, module] of modules.entries()) {
+        loaded.set(module, imported[index] ?? {})
     }
 })
 
 afterAll(() => {
+    process.chdir(cwd)
     if (workspace !== '') rmSync(workspace, { recursive: true, force: true })
 })
 
@@ -348,6 +345,7 @@ describe('usage snippets', () => {
         expect(cleanResult('usage/tables.tsx').pageCount).toBeGreaterThan(10)
         expect(cleanResult('usage/templates.tsx').pageCount).toBeGreaterThan(3)
         cleanResult('usage/assets.tsx')
+        cleanResult('usage/files.tsx')
     })
 
     test('the accessible report renders as PDF/UA-1 without warnings', () => {

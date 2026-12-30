@@ -1,8 +1,7 @@
 // Snippets of docs/usage.md: tagged PDF and PDF/UA-1.
-import { readFile } from 'node:fs/promises'
-import { createEngine } from '@rentnerkev/pdf'
+import { createEngine, file } from '@rentnerkev/pdf'
 
-const logo = await readFile('logo.png')
+const logo = file('logo.png')
 const chart = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60">
     <rect x="10" y="30" width="20" height="30" fill="#0f766e" />
     <rect x="50" y="15" width="20" height="45" fill="#0f766e" />

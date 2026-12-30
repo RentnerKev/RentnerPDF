@@ -374,9 +374,11 @@ export type {
     BackgroundSource,
     CellNodeInput,
     DocumentInput,
+    FileSource,
     ImageNodeInput,
     ImageSource,
     LetterheadInput,
+    LetterheadSource,
     NodeInput,
     PageInput,
     PageVariantInput,
@@ -388,6 +390,7 @@ export type {
     TableNodeInput,
     ViewNodeInput,
 } from './ir/Types/input.types.ts'
+export { file } from './ir/file-source.ts'
 export { IR_VERSION } from './ir/version.ts'
 export { createContext, useContext } from './jsx/context.ts'
 export {

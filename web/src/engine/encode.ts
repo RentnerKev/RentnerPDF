@@ -47,6 +47,11 @@ const regionSlots = ['header', 'footer'] as const
  */
 type Unchecked<T> = T | null | undefined
 
+/** Makes the errors for a wrong value at `path`. */
+function invalidAt(path: string): (message: string) => Error {
+    return (message) => engineError('INVALID_DOCUMENT', message, path)
+}
+
 class DocumentEncoder {
     #assets: Assets | undefined
     #channel: ColumnarChannel | undefined
@@ -133,27 +138,22 @@ class DocumentEncoder {
 
     attachments(attachments: readonly AttachmentInput[]): Attachment[] {
         return attachments.map(({ src, ...fields }, index) => {
-            if (!isAttachmentSource(src)) {
-                throw engineError(
-                    'INVALID_DOCUMENT',
-                    sourceMessages.attachment,
-                    `attachments[${index}].src`,
-                )
-            }
-            return { asset: this.#assetRegistry.attachment(src), ...fields }
+            const invalid = invalidAt(`attachments[${index}].src`)
+            const assets = this.#assetRegistry
+            const content = assets.read(src, 'attachment src', invalid)
+            if (!isAttachmentSource(content))
+                throw invalid(sourceMessages.attachment)
+            return { asset: assets.attachment(content), ...fields }
         })
     }
 
     #letterhead(letterhead: LetterheadInput, path: string): Letterhead {
         const { src, ...position } = letterhead
-        if (!isFileBytes(src)) {
-            throw engineError(
-                'INVALID_DOCUMENT',
-                sourceMessages.letterhead,
-                `${path}.src`,
-            )
-        }
-        return { ...position, asset: this.#assetRegistry.index(src) }
+        const invalid = invalidAt(`${path}.src`)
+        const assets = this.#assetRegistry
+        const pdf = assets.read(src, 'letterhead src', invalid)
+        if (!isFileBytes(pdf)) throw invalid(sourceMessages.letterhead)
+        return { ...position, asset: assets.index(pdf) }
     }
 
     #at<T>(root: string, encode: () => T): T {

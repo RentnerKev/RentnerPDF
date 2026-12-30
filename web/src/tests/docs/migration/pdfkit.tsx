@@ -55,9 +55,10 @@ const bookings: Booking[] = Array.from({ length: 120 }, (_, index) => ({
 // #endregion data
 
 // #region statement
-import { readFile, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import {
     createEngine,
+    file,
     Image,
     numberFormat,
     PageNumber,
@@ -69,7 +70,6 @@ import {
 const engine = await createEngine({
     fonts: ['fonts/Brand-Regular.ttf', 'fonts/Brand-Bold.ttf'],
 })
-const logo = await readFile('logo.png')
 
 // Amounts stay integer cents; the engine writes them with the format.
 const columns = [
@@ -88,7 +88,7 @@ const columns = [
 const statement = (
     <Document title="Statement 2026-11" lang="en">
         <Page size="A4" className="p-[57pt] text-[9pt] leading-[normal]">
-            <Image src={logo} alt="Logo" className="w-[120pt]" />
+            <Image src={file('logo.png')} alt="Logo" className="w-[120pt]" />
             <Text role="h1" className="mt-[12pt] text-[16pt] font-bold">
                 Statement 2026-11
             </Text>

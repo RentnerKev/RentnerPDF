@@ -19,33 +19,44 @@ import type {
     TextNode,
     ViewNode,
 } from '../ir.generated.ts'
+import type { FILE } from '../file-source.ts'
+
+/** A file of your project that a render reads, made with `file('logo.png')`. */
+export interface FileSource {
+    readonly [FILE]: string | URL
+}
 
 /**
  * Image bytes: PNG, JPEG, GIF (first frame) or WebP. The string is a
- * `data:` URL with them in base64; no other URL and no path is loaded.
+ * `data:` URL with them in base64. No other URL is loaded, and a path only
+ * inside of `file()`.
  */
-export type ImageSource = string | Uint8Array | ArrayBuffer
+export type ImageSource = string | Uint8Array | ArrayBuffer | FileSource
 
 /**
  * SVG markup as a string, or the bytes of an `.svg` file (UTF-8). The string
- * can also be a `data:` URL with them, in base64 or percent-encoded.
+ * can also be a `data:` URL with them, in base64 or percent-encoded, and
+ * `file('logo.svg')` reads the file.
  */
-export type SvgSource = string | Uint8Array | ArrayBuffer
+export type SvgSource = string | Uint8Array | ArrayBuffer | FileSource
 
 /**
  * The image behind a box: the bytes of an image or an `.svg` file, a `data:`
- * URL with them, or SVG markup.
+ * URL with them, SVG markup, or `file('paper.png')`.
  */
 export type BackgroundSource = ImageSource | SvgSource
 
 /** The bytes of a PDF file. */
 export type PdfSource = Uint8Array | ArrayBuffer
 
+/** The PDF of a letterhead: its bytes or `file('letterhead.pdf')`. */
+export type LetterheadSource = PdfSource | FileSource
+
 /**
- * The content of an attachment: bytes, or a string such as invoice XML,
- * embedded as UTF-8.
+ * The content of an attachment: bytes, `file('terms.pdf')`, or a string such
+ * as invoice XML, embedded as UTF-8.
  */
-export type AttachmentSource = string | Uint8Array | ArrayBuffer
+export type AttachmentSource = string | Uint8Array | ArrayBuffer | FileSource
 
 /**
  * A file embedded in the PDF with its content; the encoder replaces `src`
@@ -61,7 +72,7 @@ export type AttachmentInput = Omit<Attachment, 'asset'> & {
  * replaces `src` with `asset`.
  */
 export type LetterheadInput = Omit<Letterhead, 'asset'> & {
-    readonly src: PdfSource
+    readonly src: LetterheadSource
 }
 
 /** An image node with its bytes; the encoder replaces `src` with `asset`. */

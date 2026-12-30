@@ -44,8 +44,12 @@ const sampleInvoice: Invoice = {
 // #endregion data
 
 // #region invoice
-import { readFile } from 'node:fs/promises'
-import { createEngine, numberFormat, type TableColumn } from '@rentnerkev/pdf'
+import {
+    createEngine,
+    file,
+    numberFormat,
+    type TableColumn,
+} from '@rentnerkev/pdf'
 import {
     Cell,
     Document,
@@ -64,7 +68,6 @@ import {
 const engine = await createEngine({
     fonts: ['fonts/Brand-Regular.ttf', 'fonts/Brand-Bold.ttf'],
 })
-const logo = await readFile('logo.png')
 
 // Amounts stay integer cents; the engine writes them with the format.
 const euro = numberFormat('de-DE', 'EUR')
@@ -104,7 +107,11 @@ function InvoiceDocument({ invoice }: { invoice: Invoice }) {
                 className="px-[57pt] pt-[42pt] pb-[28pt] text-[9pt] leading-[normal]"
             >
                 <View className="mb-[28pt] flex justify-between">
-                    <Image src={logo} alt="Logo" className="w-[120pt]" />
+                    <Image
+                        src={file('logo.png')}
+                        alt="Logo"
+                        className="w-[120pt]"
+                    />
                     <View className="text-right">
                         {invoice.supplier.map((line, index) => (
                             <Text

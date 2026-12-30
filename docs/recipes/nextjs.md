@@ -82,7 +82,7 @@ configurePdf({
 })
 ```
 
-The server reads `public/fonts/Brand.woff2` from the disk, and a page loads the same file from `/fonts/Brand.woff2`. A deployment with `output: 'standalone'` or on a host such as Vercel only has the files that Next.js finds in your code, and it does not find a path in a string. Name the folder in `next.config.ts`:
+The server reads `public/fonts/Brand.woff2` from the disk, and a page loads the same file from `/fonts/Brand.woff2`. A deployment with `output: 'standalone'` or on a host such as Vercel only has the files that Next.js finds in your code, and it does not find a path in a string. The same goes for the pictures and letterheads of [`file()`](../usage.md#files-of-your-project). Name the folders in `next.config.ts`:
 
 <!-- not-checked: the option of Next.js that copies files for the routes -->
 
