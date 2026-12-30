@@ -5,6 +5,7 @@ export type HostName =
     | 'Header'
     | 'Footer'
     | 'View'
+    | 'ListItem'
     | 'Text'
     | 'Image'
     | 'Svg'

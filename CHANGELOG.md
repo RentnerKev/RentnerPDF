@@ -52,6 +52,8 @@
 
 ### Lists
 
+- **`<List>` and `<ListItem>`** write a list without classes: bullets, or numbers with `<List ordered>`, and the room for them in front of the items. An item takes text, other components such as a nested `<List>`, or both: `<ListItem>Clean these parts: <List>…</List></ListItem>`. `className` changes the markers and the spacing, and `gap-2` works without `flex`. As functions, they are `list()` and `listItem()` ([guide](docs/usage.md#lists)). [#602](https://github.com/RentnerKev/RentnerPDF/pull/602)
+- Text directly in a list says that it belongs inside `<ListItem>`. [#602](https://github.com/RentnerKev/RentnerPDF/pull/602)
 - Lists have markers now: `list-disc`, `list-decimal`, `list-[lower-alpha]` and the other types of CSS on a `<View role="list">`, in front of the items or inside of them, with `marker:*` for their color and font. Lists can be nested, start at any number and go on on the next page. Tagged PDFs say how a list is numbered ([guide](docs/usage.md#lists)). [#569](https://github.com/RentnerKev/RentnerPDF/pull/569)
 - `<Text role="listitem">` is an item of a list, without a `View` around it. [#569](https://github.com/RentnerKev/RentnerPDF/pull/569)
 
@@ -70,7 +72,8 @@
 
 ### QR codes
 
-- `<QrCode value="https://example.com" alt="Our website" />` draws a link, a contact or any other text as a QR code, on both JSX paths and as `qrCode()`. The package creates the code itself, without a library. It is sharp at every size, takes the text color, and has four levels of error correction ([guide](docs/usage.md#qr-codes)). [#567](https://github.com/RentnerKev/RentnerPDF/pull/567)
+- `<QrCode value="https://example.com" />` draws a link, a contact or any other text as a QR code, on both JSX paths and as `qrCode()`. The package creates the code itself, without a library. It is sharp at every size, takes the text color, and has four levels of error correction ([guide](docs/usage.md#qr-codes)). [#567](https://github.com/RentnerKev/RentnerPDF/pull/567)
+- A code without `alt` is described by its `value` in tagged PDFs, or as "QR code" if nobody wants to hear the value, such as a contact or a payment. [#602](https://github.com/RentnerKev/RentnerPDF/pull/602)
 - `<InvoicePaymentCode>` shows the QR code that fills in the transfer of an invoice in a banking app, with the account, the amount and the reference ([guide](docs/recipes/zugferd.md#qr-code-for-the-transfer)). [#567](https://github.com/RentnerKev/RentnerPDF/pull/567)
 
 ### E-invoices

@@ -51,7 +51,16 @@ const confirmation = document(
 // #endregion definition
 
 // #region content
-import { file, image, keep, link, pageBreak, svg } from '@rentnerkev/pdf'
+import {
+    file,
+    image,
+    keep,
+    link,
+    list,
+    listItem,
+    pageBreak,
+    svg,
+} from '@rentnerkev/pdf'
 
 const logo = file('logo.png') // or the data URL of images: { logo: 'data:…' }
 const seal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
@@ -61,12 +70,10 @@ const seal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
 const content = [
     // stack → a view: a block box whose children stack
     view({}, [text('Muster GmbH'), text('Musterstraße 1')]),
-    // ul → a list with list-disc; ol → list-decimal, start → start
-    view(
-        { role: 'list', className: 'my-[6pt] list-disc pl-[12pt]' },
-        ['Consulting', 'Hosting'].map((item) =>
-            text({ role: 'listitem' }, item),
-        ),
+    // ul → list(); ol → list({ ordered: true }), start → start
+    list(
+        { className: 'my-[6pt] ps-[12pt]' },
+        ['Consulting', 'Hosting'].map((item) => listItem({}, item)),
     ),
     // image with fit: [120, 60] → both sizes and object-contain
     image({

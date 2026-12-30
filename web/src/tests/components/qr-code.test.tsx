@@ -157,6 +157,45 @@ describe('QrCode', () => {
         expect(plain).not.toHaveProperty('tinted')
     })
 
+    test('is described by its value without an own text', async () => {
+        const plain = { alt: undefined } as unknown as Partial<QrCodeProps>
+        expect(nodeOf(plain).alt).toBe(value)
+        expect(nodeOf({ ...plain, value: 'x'.repeat(200) }).alt).toHaveLength(
+            200,
+        )
+        for (const unreadable of [
+            'x'.repeat(201),
+            'BCD\n002\n1\nSCT',
+            'WIFI:T:WPA;S:Guests;P:example-password;;',
+        ]) {
+            expect(nodeOf({ ...plain, value: unreadable }).alt).toBe('QR code')
+        }
+        // A decoration has none.
+        expect(nodeOf({ alt: '' }).alt).toBe('')
+        expect(nodeOf({ ...plain, role: 'artifact' })).not.toHaveProperty('alt')
+
+        // In strict mode, a tagged PDF fails without a description.
+        function tagged(props: Partial<QrCodeProps>) {
+            return (
+                <Document title="Order" lang="en" tagged>
+                    <Page>
+                        <QrCode value={value} {...props} />
+                    </Page>
+                </Document>
+            )
+        }
+        const engine = engines.native!
+        const described = await engine.render(tagged({ alt: value }))
+        expect(same(await engine.render(tagged({})), described)).toBe(true)
+        await engine.render(tagged({ role: 'artifact' }))
+        expect(
+            same(
+                await engine.render(onPage(plain)),
+                await engine.render(onPage({ role: 'artifact', ...plain })),
+            ),
+        ).toBe(true)
+    })
+
     test('explains a value that has no code', async () => {
         expect(await message({ value: '' })).toBe(
             'RentnerPdfError: <QrCode>: value must be a text, such as "https://example.com"; an empty code leads nowhere',

@@ -112,6 +112,40 @@ impl CellContent {
     }
 }
 
+/// The paragraph that direct text of a list item forms, until a box or the
+/// end of the item ends it.
+#[derive(Default)]
+struct Paragraph {
+    text: TextParts,
+    /// Whether it has more than blank text, which alone is no paragraph.
+    has_content: bool,
+    /// Whether `<Text>` and `<Link>` belong to it, because the item has text
+    /// of its own.
+    is_inline: bool,
+}
+
+impl Paragraph {
+    fn push_text(&mut self, raw: &str) -> Result<(), String> {
+        let start = self.text.push_text(raw)?;
+        let added = self.text.run.get(start..).unwrap_or_default();
+        self.has_content |= !values::is_blank(added);
+        Ok(())
+    }
+
+    fn push_part(&mut self, part: TextPart) {
+        self.text.push_part(part);
+        self.has_content = true;
+    }
+
+    /// Ends the paragraph and puts it into the item.
+    fn end(&mut self, item: &mut ViewNode) {
+        let text = mem::take(&mut self.text);
+        if mem::take(&mut self.has_content) {
+            item.children.push(Node::Text(TextNode::new(text.finish())));
+        }
+    }
+}
+
 /// What an open element has collected so far.
 enum State {
     /// The document's fields and options; pages are added as they end.
@@ -128,6 +162,7 @@ enum State {
         debug_from: usize,
     },
     View(ViewNode),
+    ListItem(ViewNode, Paragraph),
     Text(TextNode, TextParts),
     Span(InlineRun, TextParts),
     Image(crate::ir::ImageNode),
@@ -150,6 +185,11 @@ enum Segment {
     TextPart(usize),
     /// A placeholder in a text-only cell: `.children[0].text[k]`.
     CellTextPart(usize),
+    /// A part of a paragraph of a list item: `.children[i].text[k]`.
+    ParagraphPart {
+        child: usize,
+        part: usize,
+    },
     /// A note of a box: `.notes[i]`.
     Note(usize),
     /// A custom cell of a data table: `.columns[c].cells[r]`.
@@ -167,6 +207,8 @@ enum Placement<'a> {
 
 struct Frame {
     kind: Kind,
+    /// The kind whose tag ends the element.
+    tag: Kind,
     segment: Segment,
     state: State,
 }
@@ -241,6 +283,9 @@ impl<'a> Builder<'a> {
                 Segment::Slot(slot) => write!(path, ".{}", element::slot_name(slot)),
                 Segment::TextPart(index) => write!(path, ".text[{index}]"),
                 Segment::CellTextPart(index) => write!(path, ".children[0].text[{index}]"),
+                Segment::ParagraphPart { child, part } => {
+                    write!(path, ".children[{child}].text[{part}]")
+                }
                 Segment::Note(index) => write!(path, ".notes[{index}]"),
                 Segment::ColumnCell { column, row } => {
                     write!(path, ".columns[{column}].cells[{row}]")
@@ -279,6 +324,8 @@ impl<'a> Builder<'a> {
                 "<{tag}> is not an element of RentnerPDF's markup; only the rpdf-* elements of @rentnerkev/pdf/react are allowed"
             )));
         };
+        let tag = kind;
+        let kind = self.kind_in_item(tag);
         let attributes = self.lexer.attributes();
         let (segment, custom_cell) = match self.place(kind)? {
             Placement::Segment(segment) => (segment, None),
@@ -381,8 +428,17 @@ impl<'a> Builder<'a> {
                 (state, None)
             }
             Kind::View => {
-                let (view, debug) = element::view(attributes).map_err(at)?;
+                let (view, debug) = element::view(kind, attributes, &mut None).map_err(at)?;
                 (State::View(view), debug)
+            }
+            Kind::ListItem => {
+                let mut inline = None;
+                let (item, debug) = element::view(kind, attributes, &mut inline).map_err(at)?;
+                let paragraph = Paragraph {
+                    is_inline: inline.unwrap_or(false),
+                    ..Paragraph::default()
+                };
+                (State::ListItem(item, paragraph), debug)
             }
             Kind::Text => {
                 let (text, debug) = element::text(attributes).map_err(at)?;
@@ -444,10 +500,36 @@ impl<'a> Builder<'a> {
         }
         self.frames.push(Frame {
             kind,
+            tag,
             segment,
             state,
         });
         Ok(())
+    }
+
+    /// What an element is inside the open one. In a list item with text of
+    /// its own, `<Text>` and `<Link>` belong to that text, also inside each
+    /// other; other boxes end the paragraph.
+    fn kind_in_item(&mut self, kind: Kind) -> Kind {
+        let is_run = kind == Kind::Text
+            || (kind == Kind::View
+                && self
+                    .lexer
+                    .attributes()
+                    .iter()
+                    .any(|(name, _)| *name == "href"));
+        let Some(frame) = self.frames.last_mut() else {
+            return kind;
+        };
+        match &mut frame.state {
+            State::ListItem(_, paragraph) if paragraph.is_inline && is_run => Kind::Span,
+            State::Span(..) if frame.tag != Kind::Span && is_run => Kind::Span,
+            State::ListItem(item, paragraph) if kind.is_content() => {
+                paragraph.end(item);
+                kind
+            }
+            _ => kind,
+        }
     }
 
     /// Checks that `kind` may appear in the open element and returns its
@@ -532,6 +614,16 @@ impl<'a> Builder<'a> {
                 "<Text> accepts strings, numbers, placeholders, notes and inline <Text> or <Link> elements. Found {}.",
                 kind.component()
             )),
+            (State::ListItem(item, paragraph), _)
+                if kind.is_placeholder()
+                    || kind == Kind::Span
+                    || (kind == Kind::Note && paragraph.has_content) =>
+            {
+                placed(Segment::ParagraphPart {
+                    child: item.children.len(),
+                    part: paragraph.text.next_index(),
+                })
+            }
             (_, Kind::Span) => misplaced(format!(
                 "<rpdf-span> must be inside <Text>; found it in {}",
                 parent.kind.component()
@@ -546,7 +638,9 @@ impl<'a> Builder<'a> {
             )),
             (State::Page { page, .. }, Kind::Note) => placed(Segment::Note(page.notes.len())),
             (State::Slot { notes, .. }, Kind::Note) => placed(Segment::Note(notes.len())),
-            (State::View(view), Kind::Note) => placed(Segment::Note(view.notes.len())),
+            (State::View(view) | State::ListItem(view, _), Kind::Note) => {
+                placed(Segment::Note(view.notes.len()))
+            }
             // Notes in front of a text get the path of the cell's own notes
             // until the cell ends.
             (State::Cell(_, content), Kind::Note) => placed(if content.has_text() {
@@ -556,7 +650,9 @@ impl<'a> Builder<'a> {
             }),
             (State::Page { page, .. }, _) => placed(Segment::Child(page.children.len())),
             (State::Slot { nodes, .. }, _) => placed(Segment::Child(nodes.len())),
-            (State::View(view), _) => placed(Segment::Child(view.children.len())),
+            (State::View(view) | State::ListItem(view, _), _) => {
+                placed(Segment::Child(view.children.len()))
+            }
             (State::Cell(cell, _), _) => placed(Segment::Child(cell.children.len())),
             (State::Note(_), _) => misplaced(format!(
                 "<Note> contains only text; found {}",
@@ -600,10 +696,16 @@ impl<'a> Builder<'a> {
         let pushed = match &mut frame.state {
             State::Text(_, parts) | State::Span(_, parts) => parts.push_text(raw).map(|_| ()),
             State::Cell(_, content) => content.push_text(raw),
+            State::ListItem(_, paragraph) => paragraph.push_text(raw),
             State::Note(note) => values::decode_into(raw, &mut note.text),
             _ if kind.is_empty() => {
                 return self.blank_or(raw, |text| {
                     format!("{} has no children; found text {text}", kind.component())
+                });
+            }
+            State::View(view) if view.role.as_deref() == Some("list") => {
+                return self.blank_or(raw, |text| {
+                    format!("The text of a list must be inside <ListItem>: found {text}")
                 });
             }
             _ => {
@@ -633,10 +735,10 @@ impl<'a> Builder<'a> {
         let Some(frame) = self.frames.pop() else {
             return Err(self.invalid(format!("</{tag}> closes no open element")));
         };
-        if frame.kind.tag() != tag {
+        if frame.tag.tag() != tag {
             let error = Error::new(
                 ErrorCode::InvalidDocument,
-                format!("</{tag}> closes <{}>", frame.kind.tag()),
+                format!("</{tag}> closes <{}>", frame.tag.tag()),
             );
             let path = Self::path_of(&self.frames, Some(frame.segment));
             return Err(Self::at(error, path));
@@ -665,6 +767,10 @@ impl<'a> Builder<'a> {
                 }
             }
             State::View(view) => self.attach_node(Node::View(view))?,
+            State::ListItem(mut item, mut paragraph) => {
+                paragraph.end(&mut item);
+                self.attach_node(Node::View(item))?;
+            }
             State::Text(mut text, parts) => {
                 text.text = parts.finish();
                 self.attach_node(Node::Text(text))?;
@@ -675,6 +781,7 @@ impl<'a> Builder<'a> {
                     State::Text(_, parts) | State::Span(_, parts) => {
                         parts.push_part(TextPart::Span(span))
                     }
+                    State::ListItem(_, paragraph) => paragraph.push_part(TextPart::Span(span)),
                     _ => return Err(misfit()),
                 }
             }
@@ -706,6 +813,7 @@ impl<'a> Builder<'a> {
                 State::Text(_, parts) | State::Span(_, parts) => {
                     parts.push_part(TextPart::Field(field));
                 }
+                State::ListItem(_, paragraph) => paragraph.push_part(TextPart::Field(field)),
                 State::Cell(_, content) => {
                     content.first_field.get_or_insert(frame.kind);
                     content.text.push_part(TextPart::Field(field));
@@ -722,7 +830,10 @@ impl<'a> Builder<'a> {
                 }
                 State::Page { page, .. } => page.notes.push(note),
                 State::Slot { notes, .. } => notes.push(note),
-                State::View(view) => view.notes.push(note),
+                State::ListItem(_, paragraph) if paragraph.has_content => {
+                    paragraph.push_part(TextPart::Note(note));
+                }
+                State::View(view) | State::ListItem(view, _) => view.notes.push(note),
                 _ => return Err(misfit()),
             },
         }
@@ -820,7 +931,7 @@ impl<'a> Builder<'a> {
         match self.parent()? {
             State::Page { page, .. } => page.children.push(node),
             State::Slot { nodes, .. } => nodes.push(node),
-            State::View(view) => view.children.push(node),
+            State::View(view) | State::ListItem(view, _) => view.children.push(node),
             State::Cell(cell, _) => cell.children.push(node),
             _ => return Err(misfit()),
         }

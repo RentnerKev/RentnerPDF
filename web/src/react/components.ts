@@ -8,6 +8,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { datasetOf } from '../components/dataset.ts'
 import { fieldNode, isEmpty } from '../components/field-node.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
+import { hasOwnText, listItemParts, listParts } from '../components/list.ts'
 import { hasNoChildren, regionVariant } from '../components/page-regions.ts'
 import { qrCodeParts } from '../components/qr-code.ts'
 import { markReactComponent } from '../components/react-component.ts'
@@ -29,6 +30,8 @@ import type {
     KeepProps,
     LinkProps,
     ListFieldProps,
+    ListItemProps,
+    ListProps,
     MarkerProps,
     NoteProps,
     PageBreakProps,
@@ -629,6 +632,40 @@ export const Footer: (props: FooterProps<ReactNode>) => ReactElement =
 export const View = /*#__PURE__*/ component<ViewProps<ReactNode>>(
     'View',
     viewElement,
+)
+
+/**
+ * A list of `ListItem`s with bullets, or with numbers if it is `ordered`.
+ * The markers get their room in front of the items; `className` can change
+ * both, for example `list-[lower-alpha] ps-8 marker:text-sky-700`.
+ */
+export const List = /*#__PURE__*/ markReactComponent(function List(
+    props: ListProps<ReactNode>,
+): ReactElement {
+    return React.createElement(
+        View,
+        listParts(props, React.Fragment),
+        props.children,
+    )
+}, 'List')
+
+/**
+ * An item of a `List`: text, other elements, or both. Text between other
+ * elements becomes a paragraph, which the engine makes, because only it
+ * knows what the components in the item render.
+ */
+export const ListItem = /*#__PURE__*/ component<ListItemProps<ReactNode>>(
+    'ListItem',
+    ({ children, ...attributes }, registry) => {
+        const fields = withBackground(registry, view(listItemParts(attributes)))
+        const isInline = hasOwnText(children, React.Fragment)
+        return element1(
+            registry,
+            'rpdf-list-item',
+            isInline ? { ...fields, inline: true } : fields,
+            children,
+        )
+    },
 )
 
 function textElement(

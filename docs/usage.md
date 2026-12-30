@@ -702,7 +702,7 @@ let closedCode = ''
 
 ## Components
 
-The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `Header`, `Footer`, `View`, `Text`, `Image`, `Svg`, `QrCode`, the form fields, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
+The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pdf/react`. `Page`, `Header`, `Footer`, `View`, `Text`, `List`, `ListItem`, `Image`, `Svg`, `QrCode`, the form fields, `Table`, `Row`, `Cell`, `Link` and `Keep` take `className` and `style`.
 
 | Component                                                                             | Props (besides `className`, `style`)                                                                                                                                                 | Children                                                 |
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
@@ -711,6 +711,8 @@ The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pd
 | `Header`, `Footer`                                                                    | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                                                   | content                                                  |
 | `View`                                                                                | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                                                             | content                                                  |
 | `Text`                                                                                | `id`, `bookmark`, `marker`, `role` (`'h1'` … `'h6'` become bookmarks), `lang`, `dir`, `alt`                                                                                          | strings, numbers, inline `Text` and `Link`, placeholders |
+| `List`                                                                                | `ordered`, `start` and the `View` props ([lists](#lists))                                                                                                                            | `ListItem`s                                              |
+| `ListItem`                                                                            | the `View` props                                                                                                                                                                     | strings, numbers, inline `Text` and `Link`, content      |
 | `Image`                                                                               | `src` (bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                              | –                                                        |
 | `Svg`                                                                                 | `src` (markup, bytes or `data:` URL), `alt`, `role`, `id`, `bookmark`, `marker`                                                                                                      | –                                                        |
 | `QrCode`                                                                              | `value`, `alt`, `errorCorrection` (`'L'`, `'M'`, `'Q'`, `'H'`), `quietZone`, `role`, `id`, `bookmark`, `marker` ([QR codes](#qr-codes))                                              | –                                                        |
@@ -723,7 +725,7 @@ The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pd
 | `Note`                                                                                | `title`, `color`, `date` ([notes](#notes))                                                                                                                                           | strings, numbers                                         |
 | `PageNumber`, `TotalPages`, `Marker`                                                  | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                                                      | –                                                        |
 
-"Content" is `View`, `Text`, `Image`, `Svg`, `QrCode`, the [form fields](#form-fields), `Table`, `Link`, `Anchor`, `PageBreak`, `Keep` and `Note`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored.
+"Content" is `View`, `Text`, `List`, `Image`, `Svg`, `QrCode`, the [form fields](#form-fields), `Table`, `Link`, `Anchor`, `PageBreak`, `Keep` and `Note`. Text belongs inside `Text` (or a `Cell` or `ListItem`); white space between boxes is ignored.
 
 `@rentnerkev/pdf` and `@rentnerkev/pdf/react` export the types used by the props, including `Style`, `StyleLength`, `PageSize`, `Orientation`, `PageNumbering`, `PageNumberFormat`, `NumberFormat`, `RunningTotals`, `TableTotals`, `Standard`, `FacturX`, `Relationship`, `Dir` and `TextAlign`. The main entry exports the factories' input types (`DocumentInput`, `PageInput`, `NodeInput`, …) and the generated document and node types under `ir`. Input lists are readonly, so a `readonly NodeInput[]` can be passed as `children`. The package writes the columnar wire fields internally (`Document.channel`, `TableNode.rows`, `TableColumn.text` and `TableColumn.values`).
 
@@ -989,25 +991,29 @@ const terms = (
 
 ### Lists
 
-A `View` with `role="list"` numbers the items in it, each a `Text` or `View` with `role="listitem"`. The classes of Tailwind CSS v4 set the markers: `list-disc`, `list-decimal`, `list-none`, or another CSS type in brackets.
+`List` puts a bullet in front of each `ListItem`, or a number if it is `ordered`:
 
 <!-- snippet: web/src/tests/docs/usage/components.tsx#lists -->
 
 ```tsx
 const instructions = (
-    <View role="list" className="list-decimal space-y-1 pl-6">
-        <Text role="listitem">Remove the cover.</Text>
-        <View role="listitem">
-            <Text>Clean these parts:</Text>
-            <View role="list" className="list-disc pl-5 marker:text-sky-700">
-                <Text role="listitem">the filter</Text>
-                <Text role="listitem">the valve</Text>
-            </View>
-        </View>
-        <Text role="listitem">Close the cover.</Text>
-    </View>
+    <List ordered className="gap-1">
+        <ListItem>Remove the cover.</ListItem>
+        <ListItem>
+            Clean <Text className="font-bold">all</Text> of these parts:
+            <List className="marker:text-sky-700">
+                <ListItem>the filter</ListItem>
+                <ListItem>the valve</ListItem>
+            </List>
+        </ListItem>
+        <ListItem>Close the cover.</ListItem>
+    </List>
 )
 ```
+
+An item takes text, other components, or both. Next to text of its own, `Text` and `Link` are part of that text, as in a paragraph. Without it, each `Text` is a paragraph.
+
+`className` changes the markers with the classes of Tailwind CSS v4, for example `<List ordered className="list-[lower-alpha]">`:
 
 | Class                                         | Marker                                                                                                                                                  |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1017,11 +1023,14 @@ const instructions = (
 | `list-outside`, `list-inside`                 | In front of the item (the default), or at the start of its first line                                                                                   |
 | `marker:*`                                    | Color, font, size, weight and line height of the markers, for example `marker:text-sky-700 marker:font-bold`; without it they look like the item's text |
 
-- Markers in front of the items need room: give the list a padding such as `pl-6`. As in browsers, an item with `overflow-hidden` or `truncate` cuts its own marker off. Put such a text into a `<View role="listitem">` instead.
-- `start` is the number of the first item, for example to go on after another list. An item without a marker (`list-none`) still counts.
-- A list in an item has markers only if it has a class for them, as with Tailwind's preflight. If the item starts with that list, both markers are on the same line.
+- The list has a padding of `2em` at its start for the markers, and more for numbers with three digits and up. `ps-8` or another padding replaces it.
+- `gap-2` or `space-y-1` leave space between the items.
+- `start` is the number of the first item, for example to go on after another list: `<List ordered start={4}>`. An item without a marker (`list-none`) still counts.
+- A list in an item has its own bullets or numbers, whatever the list around it has. If the item starts with that list, both markers are on the same line.
 - An item can hold several boxes: the marker is on the first line of text, and an item without text has a line for it. An item that goes on on the next page shows its marker once.
 - As in CSS, an item with `flex` or `grid` has no marker and is not counted. Put the flex box into the item instead, or write a marker of your own with `<Text role="label">`.
+- As functions, they are `list({ ordered: true }, [listItem({}, 'Remove the cover.')])`.
+- `<View role="list">` with `<Text role="listitem">` or `<View role="listitem">` in it is the same list without the defaults: it has markers only with a class such as `list-disc`, and needs a padding for them, such as `pl-6`. As in browsers, a `Text` with `truncate` or `overflow-hidden` cuts its own marker off there. In a `ListItem`, put the class on a `Text`.
 - [Tagged PDFs](#accessibility) get a list with labels and the way it is numbered, without anything else to set.
 - One difference from browsers: with `list-inside`, the marker of an item with boxes starts the first line of its text. Browsers give it a line of its own, which items without text have here too.
 
@@ -1889,7 +1898,6 @@ const codes = (
     <View className="flex items-start gap-4">
         <QrCode
             value="https://example.com/orders/2026-0042"
-            alt="Order 2026-0042 on our website"
             className="w-[25mm]"
         />
         <View>
@@ -1906,12 +1914,13 @@ const codes = (
 ```
 
 - `value` is any text: a link, a number, a contact as a vCard, or the access to a Wi-Fi network. The code is always the smallest one that holds it, up to 2,331 bytes with the default level and 2,953 bytes with `errorCorrection="L"`. A longer text fails with `INVALID_DOCUMENT`. Umlauts and emoji take two to four bytes each.
-- `alt` is required and says where the code leads, because nobody can hear that from a pattern. Print the link or number as text as well, for those who cannot scan it.
+- `alt` says in [tagged PDFs](#accessibility) where the code leads, because nobody can hear that from a pattern. Without it, that is the `value`, or just "QR code" for a value that nobody wants to hear: over 200 characters, several lines such as a contact or a payment, or the access to a Wi-Fi network. Set `alt` for these, and wherever you can say more than the link does.
+- Print the link or number as text as well, for those who cannot scan it.
 - `errorCorrection` is how much of the code may be dirty or covered: about 7% with `L`, 15% with `M` (the default), 25% with `Q` and 30% with `H`. A higher level makes the code larger.
 - Without a width, each square of the code measures 0.53 mm. Give it a width with `w-*` or `size-*`, but keep each square at 0.4 mm or more on paper: a link of 60 characters has 33 squares and 8 for the margin, so 17 mm at least. In a `flex flex-col`, the code grows to the width of the column like any picture, unless it has a width or `self-start`.
 - The squares have the text color, such as `text-blue-900`, and what is behind the code shows through between them. Keep the code much darker than its background. Many scanners cannot read a light code on a dark background.
 - A margin of four squares belongs to the code. `quietZone={false}` leaves it out where the page is empty around it anyway.
-- As a function, it is `qrCode({ value, alt })`. The [invoice components](recipes/zugferd.md#qr-code-for-the-transfer) have a code that fills in a transfer.
+- As a function, it is `qrCode({ value })`. The [invoice components](recipes/zugferd.md#qr-code-for-the-transfer) have a code that fills in a transfer.
 
 ### Notes
 
@@ -2837,13 +2846,14 @@ import {
     Document,
     Footer,
     Image,
+    List,
+    ListItem,
     Page,
     PageNumber,
     Row,
     Svg,
     Table,
     Text,
-    View,
 } from '@rentnerkev/pdf'
 
 const report = (
@@ -2853,10 +2863,10 @@ const report = (
             <Text>Revenue grew in every region.</Text>
             <Svg src={chart} alt="Bar chart: revenue rose each quarter" />
             <Image src={logo} alt="" className="w-16" />
-            <View role="list" className="list-decimal pl-6">
-                <Text role="listitem">The north opened two sites.</Text>
-                <Text role="listitem">The south has a new partner.</Text>
-            </View>
+            <List>
+                <ListItem>The north opened two sites.</ListItem>
+                <ListItem>The south has a new partner.</ListItem>
+            </List>
             <Table>
                 <Row header>
                     <Cell>Region</Cell>

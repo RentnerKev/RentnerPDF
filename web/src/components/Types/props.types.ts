@@ -394,6 +394,18 @@ export interface ViewAttributes
     readonly marker?: MarkerAssignment | readonly MarkerAssignment[]
 }
 
+/** The attributes of a list. */
+export interface ListAttributes extends Omit<ViewAttributes, 'role' | 'alt'> {
+    /**
+     * Numbers the items, as HTML's `<ol>`. Without it they have bullets.
+     * `className` can set other markers: `list-[lower-alpha]`, `list-none`.
+     */
+    readonly ordered?: boolean
+}
+
+/** The attributes of a list item. */
+export type ListItemAttributes = Omit<ViewAttributes, 'role' | 'alt' | 'start'>
+
 type LinkDestination =
     | {
           /**
@@ -558,8 +570,13 @@ export interface SvgAttributes extends BoxAttributes, NavigationAttributes {
 export interface QrCodeProps extends Omit<SvgAttributes, 'src' | 'alt'> {
     /** The text that a scanner gets, for example `https://example.com`. */
     readonly value: string
-    /** Says for people who cannot see the code what it is for or where it leads. */
-    readonly alt: string
+    /**
+     * Says for people who cannot see the code what it is for or where it
+     * leads. The default is the `value`, or `QR code` for a value that is
+     * not for reading aloud: over 200 characters, several lines, or the
+     * access to a Wi-Fi network. `""` marks a decoration.
+     */
+    readonly alt?: string
     /**
      * How much of the code can be covered or damaged: about 7 % (`L`), 15 %
      * (`M`, the default), 25 % (`Q`) or 30 % (`H`). More makes a code with
@@ -941,6 +958,20 @@ export interface PageProps<TNode>
 
 export interface ViewProps<TNode> extends ViewAttributes {
     /** Content elements such as `View`, `Text`, `Table`, `Link`, `Anchor` and `TocEntry`. */
+    readonly children?: TNode
+}
+
+export interface ListProps<TNode> extends ListAttributes {
+    /** `ListItem` elements. */
+    readonly children?: TNode
+}
+
+export type ListItemProps<TNode> = ListItemAttributes & {
+    /**
+     * Text or content elements, also mixed: `Clean these parts: <List>…</List>`.
+     * Next to strings or numbers, `Text` and `Link` belong to that text;
+     * otherwise each `Text` is a paragraph.
+     */
     readonly children?: TNode
 }
 

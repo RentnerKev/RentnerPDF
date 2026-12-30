@@ -2,7 +2,8 @@ const BOX = 'className style dataset'
 const TARGET = `${BOX} id bookmark marker role`
 const TEXT = `${TARGET} alt lang dir`
 const VIEW = `${TEXT} start background`
-const FIELD = `${BOX} id bookmark marker lang dir name label`
+const PLAIN = `${BOX} id bookmark marker lang dir`
+const FIELD = `${PLAIN} name label`
 const INPUT = `${FIELD} hideLabel classNames required readOnly`
 const INVOICE_TABLE = 'className cellClassName'
 
@@ -18,6 +19,8 @@ export const propertyNames = {
     Header: `${VIEW} on`,
     Footer: `${VIEW} on`,
     View: VIEW,
+    List: `${PLAIN} background start ordered`,
+    ListItem: `${PLAIN} background`,
     Text: TEXT,
     Image: `${TARGET} alt src`,
     Svg: `${TARGET} alt src`,

@@ -4,9 +4,11 @@ import { datasetOf } from '../components/dataset.ts'
 import { fieldNode, isEmpty } from '../components/field-node.ts'
 import { FIELD } from '../components/field-symbol.ts'
 import { linkDestination } from '../components/inline-text.ts'
+import { itemContent, listItemParts, listParts } from '../components/list.ts'
 import { qrCodeParts } from '../components/qr-code.ts'
 import { TINTED } from '../components/tinted.ts'
 import { tocEntryParts } from '../components/toc-entry.ts'
+import type { ItemEntryKind } from '../components/Types/list.types.ts'
 import { markUnknown } from '../components/unknown-properties.ts'
 import { RentnerPdfError } from '../engine/errors.ts'
 import type {
@@ -22,6 +24,8 @@ import type {
     KeepAttributes,
     LabeledRunningTotals,
     LinkAttributes,
+    ListAttributes,
+    ListItemAttributes,
     MarkerAssignment,
     MarkerProps,
     NavigationAttributes,
@@ -133,10 +137,10 @@ function markersOf(
         | undefined,
 ): MarkerSet[] | undefined {
     if (input === undefined) return undefined
-    const list = (Array.isArray(input) ? input : [input]) as readonly (
+    const entries = (Array.isArray(input) ? input : [input]) as readonly (
         string | TextMarkerAssignment
     )[]
-    return list.map((entry) =>
+    return entries.map((entry) =>
         typeof entry === 'string'
             ? { name: entry }
             : entry.value === undefined
@@ -253,12 +257,12 @@ function describePart(part: unknown): string {
 /** Joins adjacent strings; plain text stays a string. */
 export function textContent(input: TextInput): TextContent {
     if (typeof input === 'string') return input
-    const list: readonly TextInputPart[] = Array.isArray(input)
+    const given: readonly TextInputPart[] = Array.isArray(input)
         ? input
         : [input as TextInputPart]
     let text = ''
     let parts: TextPart[] | undefined
-    for (const part of list as readonly unknown[]) {
+    for (const part of given as readonly unknown[]) {
         // Like JSX children, `null`, `undefined` and booleans render nothing.
         if (part === null || part === undefined || typeof part === 'boolean') {
             continue
@@ -473,6 +477,50 @@ export function view(
 }
 
 /**
+ * Builds a list with bullets, or numbers with `ordered`:
+ * `list({ ordered: true }, [listItem({}, 'Remove the cover.')])`.
+ */
+export function list(
+    attributes: ListAttributes = {},
+    items: readonly BoxChild[] = [],
+): { t: 'view' } & ViewNodeInput {
+    return view(listParts({ ...attributes, children: items }), items)
+}
+
+function itemEntryKind(entry: BoxChild | TextInputPart): ItemEntryKind {
+    if (isNote(entry)) return 'note'
+    // Like JSX children, `null`, `undefined` and booleans render nothing.
+    if (isEmpty(entry)) return 'blank'
+    if (typeof entry === 'object') return isTextObject(entry) ? 'text' : 'node'
+    return /\S/.test(String(entry)) ? 'text' : 'blank'
+}
+
+/**
+ * Builds an item of a `list()`: a text, nodes, or both, for example
+ * `listItem({}, ['Clean these parts:', list({}, …)])`. Text between nodes
+ * becomes a paragraph.
+ */
+export function listItem(
+    attributes: ListItemAttributes,
+    content: TextInput | readonly (BoxChild | TextInputPart)[] = [],
+): { t: 'view' } & ViewNodeInput {
+    const entries = (Array.isArray(content) ? content : [content]) as readonly (
+        BoxChild | TextInputPart
+    )[]
+    const children = itemContent<BoxChild | TextInputPart, BoxChild>(
+        entries,
+        itemEntryKind,
+        (entry) => entry as BoxChild,
+        (run) => text(run as TextInput),
+    )
+    return markUnknown(
+        'ListItem',
+        attributes,
+        box(listItemParts(attributes), children),
+    )
+}
+
+/**
  * Builds a text node: `text('Hello')`, `text({ className: 'text-sm' },
  * 'Hello')` or with placeholders and inline runs, for example
  * `text(['Page ', { t: 'span', role: 'strong', text: [pageNumber()] }])`.
@@ -608,7 +656,7 @@ export function svg(attributes: SvgAttributes): {
     return media('svg', attributes) as { t: 'svg' } & SvgNodeInput
 }
 
-/** Builds the SVG node of a QR code: `qrCode({ value: url, alt: 'Our shop' })`. */
+/** Builds the SVG node of a QR code: `qrCode({ value: 'https://example.com' })`. */
 export function qrCode(attributes: QrCodeProps): {
     t: 'svg'
 } & SvgNodeInput {

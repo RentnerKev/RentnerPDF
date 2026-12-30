@@ -15,6 +15,7 @@ const reactHosts: Record<HostName, (props: never) => ReactNode> = components
 
 /** The components of the package that are functions in both runtimes. */
 const functions = new Map<unknown, (props: never) => ReactNode>([
+    [own.List, components.List],
     [own.TocEntry, components.TocEntry],
     [own.QrCode, components.QrCode],
     [own.TextField, components.TextField],

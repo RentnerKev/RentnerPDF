@@ -1,5 +1,7 @@
 // Builds the IR node of a built-in component from its evaluated children.
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
+import { itemContent, listItemParts } from '../components/list.ts'
+import type { ItemEntryKind } from '../components/Types/list.types.ts'
 import { hasNoChildren, regionVariant } from '../components/page-regions.ts'
 import { markUnknown } from '../components/unknown-properties.ts'
 import type { HostName } from '../components/Types/host.types.ts'
@@ -302,6 +304,21 @@ export function build(
         case 'View':
             value = view(props, collectChildren('node', items, element))
             break
+        case 'ListItem':
+            value = markUnknown(
+                name,
+                props,
+                box(
+                    listItemParts(props),
+                    itemContent(
+                        items,
+                        itemEntryKind,
+                        (item) => nodeIn(item, element),
+                        (run) => text(textOf(run, element, evaluation)),
+                    ),
+                ),
+            )
+            break
         case 'Text':
             value = text(
                 props as TextAttributes,
@@ -382,6 +399,13 @@ export function build(
 function misplaced(item: Item, parent: PdfElement): RentnerPdfError {
     const parentName = componentName(parent.type)
     if (item.kind === 'text') {
+        const { role } = parent.props as { role?: unknown }
+        if (parentName === 'View' && role === 'list') {
+            return invalid(
+                `The text of a list must be inside <ListItem>: found ${quote(item.value)}`,
+                sourceOf(parent),
+            )
+        }
         return invalid(
             `Text must be inside <Text>: found ${quote(item.value)} in <${parentName}>`,
             sourceOf(parent),
@@ -457,6 +481,18 @@ function collectChildren<Kind extends ChildKind>(
         }
     }
     return children
+}
+
+function itemEntryKind(item: Item): ItemEntryKind {
+    if (item.kind === 'text') return isBlank(item.value) ? 'blank' : 'text'
+    if (item.kind === 'text-part') return 'text'
+    return item.kind === 'note' ? 'note' : 'node'
+}
+
+/** The node or note of an item, or an error for what cannot be in a box. */
+function nodeIn(item: Item, parent: PdfElement): NodeInput | NoteNode {
+    if (item.kind === 'node' || item.kind === 'note') return item.value
+    throw misplaced(item, parent)
 }
 
 /**

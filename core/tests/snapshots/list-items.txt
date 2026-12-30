@@ -1,0 +1,125 @@
+list-items: 2 pages
+
+page 1: 419.53 x 595.28
+  text 24.00 37.66 w=117.12 noto sans 700 normal 12.00pt #000000 "Cleaning the device"
+  text 24.00 57.83 w=19.13 noto sans 400 normal 6.00pt #62748e "Bullets"
+  path 28.41 67.53 2.67x2.67 10seg nonzero #000000
+  text 39.00 71.54 w=52.52 noto sans 400 normal 7.50pt #000000 "Clean the filter."
+  path 28.41 78.78 2.67x2.67 10seg nonzero #000000
+  text 39.00 82.79 w=55.22 noto sans 400 normal 7.50pt #000000 "Clean the valve."
+  path 28.41 90.03 2.67x2.67 10seg nonzero #000000
+  text 39.00 94.04 w=51.20 noto sans 400 normal 7.50pt #000000 "Clean the seal."
+  text 218.76 57.83 w=84.58 noto sans 400 normal 6.00pt #62748e "Numbers, and a list in an item"
+  text 225.51 71.54 w=8.25 noto sans 400 normal 7.50pt #000000 "1. "
+  text 233.76 71.54 w=63.74 noto sans 400 normal 7.50pt #000000 "Remove the cover."
+  text 225.51 82.79 w=8.25 noto sans 400 normal 7.50pt #000000 "2. "
+  text 233.76 82.79 w=63.27 noto sans 400 normal 7.50pt #000000 "Clean these parts:"
+  path 238.17 90.03 2.67x2.67 10seg nonzero #000000
+  text 248.76 94.04 w=30.01 noto sans 400 normal 7.50pt #000000 "the filter"
+  path 238.17 101.28 2.67x2.67 10seg nonzero #000000
+  text 248.76 105.29 w=31.52 noto sans 400 normal 7.50pt #000000 "the valve"
+  path 238.17 112.53 2.67x2.67 10seg nonzero #000000
+  text 248.76 116.54 w=27.49 noto sans 400 normal 7.50pt #000000 "the seal"
+  text 233.76 127.79 w=46.60 noto sans 400 normal 7.50pt #000000 "Let them dry."
+  text 225.51 139.04 w=8.25 noto sans 400 normal 7.50pt #000000 "3. "
+  text 233.76 139.04 w=54.44 noto sans 400 normal 7.50pt #000000 "Close the cover."
+  text 24.00 160.58 w=30.26 noto sans 400 normal 6.00pt #62748e "Inline runs"
+  path 28.41 170.28 2.67x2.67 10seg nonzero #0069a8
+  text 39.00 174.29 w=15.26 noto sans 400 normal 7.50pt #000000 "Use "
+  text 54.26 174.29 w=21.58 noto sans 700 normal 7.50pt #000000 "warm"
+  text 75.83 174.29 w=99.23 noto sans 400 normal 7.50pt #000000 " water, at most 40 °C, as the "
+  text 175.06 174.29 w=20.03 noto sans 400 normal 7.50pt #0069a8 "guide"
+  rect 175.06 175.04 20.03x0.38 #0069a8
+  text 39.00 185.54 w=17.23 noto sans 400 normal 7.50pt #000000 "says."
+  path 28.41 192.78 2.67x2.67 10seg nonzero #0069a8
+  text 39.00 196.79 w=49.67 noto sans 400 normal 7.50pt #000000 "This is page 1."
+  text 218.76 160.58 w=62.80 noto sans 400 normal 6.00pt #62748e "Paragraphs and boxes"
+  text 225.51 174.29 w=8.25 noto sans 400 normal 7.50pt #000000 "1. "
+  text 233.76 174.29 w=44.61 noto sans 700 normal 7.50pt #000000 "Fill the tank"
+  text 233.76 185.54 w=93.14 noto sans 400 normal 7.50pt #000000 "Up to the mark on the left."
+  text 225.51 202.79 w=8.25 noto sans 400 normal 7.50pt #000000 "2. "
+  text 233.76 202.79 w=57.07 noto sans 400 normal 7.50pt #000000 "Note the values:"
+  rect 233.76 205.50 80.88x0.75 #000000
+  rect 233.76 220.50 80.88x0.75 #000000
+  rect 233.76 205.50 0.75x15.75 #000000
+  rect 313.90 205.50 0.75x15.75 #000000
+  text 236.01 216.29 w=18.48 noto sans 400 normal 7.50pt #000000 "40 °C"
+  rect 314.65 205.50 80.88x0.75 #000000
+  rect 314.65 220.50 80.88x0.75 #000000
+  rect 314.65 205.50 0.75x15.75 #000000
+  rect 394.78 205.50 0.75x15.75 #000000
+  text 316.90 216.29 w=18.16 noto sans 400 normal 7.50pt #000000 "2 bar"
+  text 24.00 240.08 w=106.99 noto sans 400 normal 6.00pt #62748e "A list that goes on, with long numbers"
+  text 31.33 253.79 w=12.54 noto sans 400 normal 7.50pt #000000 "99. "
+  text 43.88 253.79 w=40.88 noto sans 400 normal 7.50pt #000000 "Ninety-nine"
+  text 27.05 265.04 w=16.83 noto sans 400 normal 7.50pt #000000 "100. "
+  text 43.88 265.04 w=46.98 noto sans 400 normal 7.50pt #000000 "One hundred"
+  text 26.95 276.29 w=16.93 noto sans 700 normal 7.50pt #000000 "101. "
+  text 43.88 276.29 w=81.07 noto sans 700 normal 7.50pt #000000 "One hundred and one"
+  text 218.76 240.08 w=75.33 noto sans 400 normal 6.00pt #62748e "Own markers and padding"
+  text 234.60 253.79 w=8.17 noto sans 400 normal 7.50pt #000000 "a. "
+  text 242.76 253.79 w=15.23 noto sans 400 normal 7.50pt #000000 "First"
+  text 234.19 265.04 w=8.57 noto sans 400 normal 7.50pt #000000 "b. "
+  text 242.76 265.04 w=25.73 noto sans 400 normal 7.50pt #000000 "Second"
+  text 218.76 276.29 w=59.33 noto sans 400 normal 7.50pt #000000 "Without markers"
+  text 24.00 297.83 w=47.94 noto sans 400 normal 6.00pt #62748e "From right to left"
+  text 189.73 311.54 w=4.29 noto sans 400 normal 7.50pt #000000 "1"
+  text 187.72 311.54 w=2.01 noto sans 400 normal 7.50pt #000000 "."
+  text 185.77 311.54 w=1.95 noto sans 400 normal 7.50pt #000000 " "
+  text 166.43 311.54 w=19.34 noto sans 400 normal 7.50pt #000000 "Open"
+  path 178.69 318.78 2.67x2.67 10seg nonzero #000000
+  text 152.97 322.79 w=17.80 noto sans 400 normal 7.50pt #000000 "Filter"
+  text 189.73 334.04 w=4.29 noto sans 400 normal 7.50pt #000000 "2"
+  text 187.72 334.04 w=2.01 noto sans 400 normal 7.50pt #000000 "."
+  text 185.77 334.04 w=1.95 noto sans 400 normal 7.50pt #000000 " "
+  text 166.73 334.04 w=19.03 noto sans 400 normal 7.50pt #000000 "Close"
+  text 218.76 297.83 w=43.33 noto sans 400 normal 6.00pt #62748e "In two columns"
+  path 223.17 307.53 2.67x2.67 10seg nonzero #000000
+  text 233.76 311.54 w=30.01 noto sans 400 normal 7.50pt #000000 "the filter"
+  path 223.17 318.78 2.67x2.67 10seg nonzero #000000
+  text 233.76 322.79 w=31.52 noto sans 400 normal 7.50pt #000000 "the valve"
+  path 310.05 307.53 2.67x2.67 10seg nonzero #000000
+  text 320.65 311.54 w=27.49 noto sans 400 normal 7.50pt #000000 "the seal"
+  text 24.00 355.58 w=84.31 noto sans 400 normal 6.00pt #62748e "Over a page break, with a gap"
+  text 33.45 372.32 w=11.55 noto sans 400 normal 10.50pt #000000 "1. "
+  text 45.00 372.32 w=349.63 noto sans 400 normal 10.50pt #000000 "Step 1 of the yearly check, with a text that is longer than one line of the"
+  text 45.00 387.32 w=27.54 noto sans 400 normal 10.50pt #000000 "page."
+  text 33.45 411.32 w=11.55 noto sans 400 normal 10.50pt #000000 "2. "
+  text 45.00 411.32 w=349.63 noto sans 400 normal 10.50pt #000000 "Step 2 of the yearly check, with a text that is longer than one line of the"
+  text 45.00 426.32 w=27.54 noto sans 400 normal 10.50pt #000000 "page."
+  text 33.45 450.32 w=11.55 noto sans 400 normal 10.50pt #000000 "3. "
+  text 45.00 450.32 w=349.63 noto sans 400 normal 10.50pt #000000 "Step 3 of the yearly check, with a text that is longer than one line of the"
+  text 45.00 465.32 w=27.54 noto sans 400 normal 10.50pt #000000 "page."
+  text 33.45 489.32 w=11.55 noto sans 400 normal 10.50pt #000000 "4. "
+  text 45.00 489.32 w=349.63 noto sans 400 normal 10.50pt #000000 "Step 4 of the yearly check, with a text that is longer than one line of the"
+  text 45.00 504.32 w=27.54 noto sans 400 normal 10.50pt #000000 "page."
+  text 33.45 528.32 w=11.55 noto sans 400 normal 10.50pt #000000 "5. "
+  text 45.00 528.32 w=349.63 noto sans 400 normal 10.50pt #000000 "Step 5 of the yearly check, with a text that is longer than one line of the"
+  text 45.00 543.32 w=27.54 noto sans 400 normal 10.50pt #000000 "page."
+  link 175.06 165.75 20.03x11.25 -> https://example.com/guide
+
+page 2: 419.53 x 595.28
+  text 33.45 35.57 w=11.55 noto sans 400 normal 10.50pt #000000 "6. "
+  text 45.00 35.57 w=349.63 noto sans 400 normal 10.50pt #000000 "Step 6 of the yearly check, with a text that is longer than one line of the"
+  text 45.00 50.57 w=27.54 noto sans 400 normal 10.50pt #000000 "page."
+  text 33.45 74.57 w=11.55 noto sans 400 normal 10.50pt #000000 "7. "
+  text 45.00 74.57 w=349.63 noto sans 400 normal 10.50pt #000000 "Step 7 of the yearly check, with a text that is longer than one line of the"
+  text 45.00 89.57 w=27.54 noto sans 400 normal 10.50pt #000000 "page."
+  text 33.45 113.57 w=11.55 noto sans 400 normal 10.50pt #000000 "8. "
+  text 45.00 113.57 w=349.63 noto sans 400 normal 10.50pt #000000 "Step 8 of the yearly check, with a text that is longer than one line of the"
+  text 45.00 128.57 w=27.54 noto sans 400 normal 10.50pt #000000 "page."
+  text 33.45 152.57 w=11.55 noto sans 400 normal 10.50pt #000000 "9. "
+  text 45.00 152.57 w=349.63 noto sans 400 normal 10.50pt #000000 "Step 9 of the yearly check, with a text that is longer than one line of the"
+  text 45.00 167.57 w=27.54 noto sans 400 normal 10.50pt #000000 "page."
+  text 27.44 191.57 w=17.56 noto sans 400 normal 10.50pt #000000 "10. "
+  text 45.00 191.57 w=336.70 noto sans 400 normal 10.50pt #000000 "Step 10 of the yearly check, with a text that is longer than one line of"
+  text 45.00 206.57 w=46.47 noto sans 400 normal 10.50pt #000000 "the page."
+  text 27.44 230.57 w=17.56 noto sans 400 normal 10.50pt #000000 "11. "
+  text 45.00 230.57 w=336.70 noto sans 400 normal 10.50pt #000000 "Step 11 of the yearly check, with a text that is longer than one line of"
+  text 45.00 245.57 w=46.47 noto sans 400 normal 10.50pt #000000 "the page."
+  text 27.44 269.57 w=17.56 noto sans 400 normal 10.50pt #000000 "12. "
+  text 45.00 269.57 w=336.70 noto sans 400 normal 10.50pt #000000 "Step 12 of the yearly check, with a text that is longer than one line of"
+  text 45.00 284.57 w=46.47 noto sans 400 normal 10.50pt #000000 "the page."
+
+outline
+  "Cleaning the device" page 1 24.00 24.00

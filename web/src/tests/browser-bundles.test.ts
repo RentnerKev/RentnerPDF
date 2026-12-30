@@ -124,8 +124,8 @@ const selections = [
         // 1.5.0: 13,783 bytes, of which 8.1 KB are the code (#548). Only
         // documents that use it load it. The names of the properties of form
         // fields (#549): 14,457 bytes. Those of lists and backgrounds (#550,
-        // #551): 14,656 bytes.
-        budget: 14.5 * 1024,
+        // #551): 14,656 bytes. Lists with their items (#584): 15,150 bytes.
+        budget: 15 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
@@ -139,7 +139,8 @@ const selections = [
         // 1.5.0 (#549): 6,735 bytes. Notes (#552): 6,935 bytes. The labels,
         // groups of choices and messages for names from HTML (#578): about 9,600
         // bytes, which include the error class that an engine has anyway.
-        budget: 9.5 * 1024,
+        // Lists with their items (#584): 9,799 bytes.
+        budget: 9.75 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
@@ -255,8 +256,9 @@ const selections = [
         // its options (#547): about +3,800 B, 57,500 bytes. Unknown options
         // with a suggestion, fonts from a path and `browser` settings (#579,
         // #580): 62,397 bytes. Files from `file()` with their messages in
-        // the browser (#581): about 63,790 bytes.
-        budget: 62.5 * 1024,
+        // the browser (#581): about 63,790 bytes. Lists with their items
+        // (#584): about 65,150 bytes.
+        budget: 64 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -394,8 +396,9 @@ const selections = [
         // 68,403 bytes. Unknown options with a suggestion, fonts from a path
         // and `browser` settings (#579, #580): 72,660 bytes. Files
         // from `file()` (#581): 74,218 bytes. The names of the options of
-        // `openInvoice()` (#583): 74,251 bytes.
-        budget: 72.75 * 1024,
+        // `openInvoice()` (#583): 74,251 bytes. Lists with their items
+        // (#584): 75,502 bytes.
+        budget: 74 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

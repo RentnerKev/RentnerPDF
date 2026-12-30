@@ -1,0 +1,175 @@
+list-items: 2 pages, PDF 1.7
+info
+  /Title "List items"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Dest [page 1 /XYZ 24 571.28 0]
+        /Title "Cleaning the device"
+page 1
+  /Type /Page
+  /Annots
+    -
+      /Type /Annot
+      /Subtype /Link
+      /A
+        /Type /Action
+        /S /URI
+        /URI "https://example.com/guide"
+      /Border [0 0 0]
+      /F 4
+      /Rect [175.058 418.28 195.083 429.53]
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f1f653e29a57c
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 761]
+              /FontFile2 stream
+                data 3424 bytes, FNV-1a 6057d8adc1f6dcec
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [72 items, FNV-1a f8187427d2264ec9]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 7654284f2e7bf863
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 917 765]
+              /FontFile2 stream
+                data 6052 bytes, FNV-1a f118fb5db74c2a1e
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [153 items, FNV-1a dedd5ea84e61ce6b]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Cleaning the device"
+    "Bullets"
+    "Clean the filter."
+    "Clean the valve."
+    "Clean the seal."
+    "Numbers, and a list in an item"
+    "1. Remove the cover."
+    "2. Clean these parts:"
+    "the filter"
+    "the valve"
+    "the seal"
+    "Let them dry."
+    "3. Close the cover."
+    "Inline runs"
+    "Use warm water, at most 40 °C, as the guide"
+    "says."
+    "This is page 1."
+    "Paragraphs and boxes"
+    "1. Fill the tank"
+    "Up to the mark on the left."
+    "2. Note the values:"
+    "40 °C2 bar"
+    "A list that goes on, with long numbers"
+    "99. Ninety-nine"
+    "100. One hundred"
+    "101. One hundred and one"
+    "Own markers and padding"
+    "a. First"
+    "b. Second"
+    "Without markers"
+    "From right to left"
+    "1. Open"
+    "Filter"
+    "2. Close"
+    "In two columns"
+    "the filter"
+    "the valve"
+    "the seal"
+    "Over a page break, with a gap"
+    "1. Step 1 of the yearly check, with a text that is longer than one line of the"
+    "page."
+    "2. Step 2 of the yearly check, with a text that is longer than one line of the"
+    "page."
+    "3. Step 3 of the yearly check, with a text that is longer than one line of the"
+    "page."
+    "4. Step 4 of the yearly check, with a text that is longer than one line of the"
+    "page."
+    "5. Step 5 of the yearly check, with a text that is longer than one line of the"
+    "page."
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @1
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "6. Step 6 of the yearly check, with a text that is longer than one line of the"
+    "page."
+    "7. Step 7 of the yearly check, with a text that is longer than one line of the"
+    "page."
+    "8. Step 8 of the yearly check, with a text that is longer than one line of the"
+    "page."
+    "9. Step 9 of the yearly check, with a text that is longer than one line of the"
+    "page."
+    "10. Step 10 of the yearly check, with a text that is longer than one line of"
+    "the page."
+    "11. Step 11 of the yearly check, with a text that is longer than one line of"
+    "the page."
+    "12. Step 12 of the yearly check, with a text that is longer than one line of"
+    "the page."
