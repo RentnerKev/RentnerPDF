@@ -252,8 +252,9 @@ const selections = [
         // (#552): +939 B, 53,710 bytes. Password protection with the checks of
         // its options (#547): about +3,800 B, 57,500 bytes. Unknown options
         // with a suggestion, fonts from a path and `browser` settings (#579,
-        // #580): 62,397 bytes.
-        budget: 61.25 * 1024,
+        // #580): 62,397 bytes. Files from `file()` with their messages in
+        // the browser (#581): about 63,790 bytes.
+        budget: 62.5 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -367,8 +368,9 @@ const selections = [
         // protection with the checks of its options (#547): about +4,350 B,
         // 67,800 bytes. More names of the properties of form fields (#578):
         // 68,403 bytes. Unknown options with a suggestion, fonts from a path
-        // and `browser` settings (#579, #580): 72,660 bytes.
-        budget: 71.25 * 1024,
+        // and `browser` settings (#579, #580): 72,660 bytes. Files
+        // from `file()` (#581): about 74,050 bytes.
+        budget: 72.5 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
