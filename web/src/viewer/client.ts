@@ -5,6 +5,7 @@ import {
     throwIfAborted,
 } from '../engine/abort.ts'
 import { assetUrl, resolveAssetBaseUrl } from '../engine/asset-base.ts'
+import { errorMessage, RentnerPdfError } from '../engine/errors.ts'
 import { PdfPasswordError, ViewerClient } from './client-worker.ts'
 import { createDocument } from './document.ts'
 import { dropExpectedWorker, expectViewer } from './preload.ts'
@@ -12,6 +13,7 @@ import { resolvePdfUrl, snapshot } from './source.ts'
 import { startEngine, stopEngine } from './startup.ts'
 import type { ViewerXmlFile, ViewerXmlInput } from './Types/document.types.ts'
 import type {
+    OpenPdfErrorOptions,
     OpenPdfOptions,
     PdfSource,
     PdfViewerDocument,
@@ -45,12 +47,64 @@ function invoiceWasmUrl(base: string | undefined): URL {
  *     pdf.close()
  * }
  * ```
+ *
+ * With `onError`, it needs no `try`: a wrong password or a broken file calls
+ * the function, and the result is `undefined`.
  */
 export function openPdf(
     source: PdfSource,
-    options: OpenPdfOptions = {},
-): Promise<PdfViewerDocument> {
-    return openSource(source, options)
+    options: OpenPdfErrorOptions,
+): Promise<PdfViewerDocument | undefined>
+export function openPdf(
+    source: PdfSource,
+    options?: OpenPdfOptions,
+): Promise<PdfViewerDocument>
+export function openPdf(
+    source: PdfSource,
+    options: OpenPdfOptions & Partial<OpenPdfErrorOptions> = {},
+): Promise<PdfViewerDocument | undefined> {
+    const { onError, ...rest } = options
+    return onError === undefined
+        ? openSource(source, rest)
+        : openOrReport(source, rest, onError)
+}
+
+/** `openPdf()` with `onError`: only what the caller's functions throw rejects. */
+async function openOrReport(
+    source: PdfSource,
+    { onPassword, ...options }: OpenPdfOptions,
+    onError: OpenPdfErrorOptions['onError'],
+): Promise<PdfViewerDocument | undefined> {
+    let ended: 'canceled' | 'thrown' | undefined
+    async function ask(incorrect: boolean): Promise<string | null> {
+        ended = 'thrown'
+        const password = await onPassword!(incorrect)
+        ended = typeof password === 'string' ? undefined : 'canceled'
+        return password
+    }
+    try {
+        return await openSource(source, {
+            ...options,
+            onPassword: onPassword && ask,
+        })
+    } catch (error) {
+        // The caller stopped it and needs no message.
+        if (options.signal?.aborted === true || ended === 'canceled')
+            return undefined
+        if (ended === 'thrown') throw error
+        onError(
+            error instanceof PdfPasswordError ||
+                error instanceof RentnerPdfError
+                ? error
+                : new RentnerPdfError(
+                      'INTERNAL',
+                      errorMessage(error),
+                      undefined,
+                      { cause: error },
+                  ),
+        )
+        return undefined
+    }
 }
 
 /**
@@ -131,6 +185,9 @@ function xmlFile(xml: Blob, base: string | undefined): ViewerXmlFile {
     }
 }
 
+/** Ends a program that always answers with the same wrong password. */
+const MAX_PASSWORDS = 100
+
 function openSource(
     source: PdfSource,
     options: OpenPdfOptions,
@@ -187,7 +244,7 @@ async function openSource(
             return input
         }
         let supplied = password
-        for (;;) {
+        for (let asked = 0; ; asked++) {
             throwIfAborted(signal)
             try {
                 // eslint-disable-next-line no-await-in-loop -- Retry only with a password provided by the caller.
@@ -204,14 +261,19 @@ async function openSource(
                 )
             } catch (error) {
                 throwIfAborted(signal)
-                if (!(error instanceof PdfPasswordError) || !onPassword)
+                if (
+                    !(error instanceof PdfPasswordError) ||
+                    !onPassword ||
+                    asked === MAX_PASSWORDS
+                )
                     throw error
                 // eslint-disable-next-line no-await-in-loop -- Keep the immutable file while awaiting the user's next input.
-                supplied = await raceAbort(
+                const next = await raceAbort(
                     Promise.resolve(onPassword(error.incorrect)),
                     signal,
                 )
-                if (typeof supplied !== 'string') throw error
+                if (typeof next !== 'string') throw error
+                supplied = next
             }
         }
     } catch (error) {

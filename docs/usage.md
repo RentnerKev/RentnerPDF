@@ -2777,7 +2777,7 @@ export function readOnly(pdf: Uint8Array, ownerPassword: string) {
 - Every file gets random keys of its own, so the same document has other bytes each time. Without `encryption`, the output stays the same as before.
 - Files with AES-256 open in Acrobat since version X from 2010 and in the PDF viewers of Chrome, Edge and Firefox, but not in very old programs. Weaker kinds of encryption are not offered.
 - `exportPages()`, `mergePdfs()`, `getInvoiceFile()` and `signGeneratedPdf()` refuse encrypted PDFs, also your own. Protect a PDF in the last step. An encrypted PDF cannot be signed with this package.
-- The [PDF viewer](#pdf-viewer) asks for the password, or takes it as `password`. It does not enforce the permissions.
+- The [PDF viewer](#pdf-viewer) asks for the password, or takes it as `password`, and so does [`openPdf()`](#pdfs-with-a-password). It does not enforce the permissions.
 
 ## Accessibility
 
@@ -3041,6 +3041,59 @@ A page that shows a PDF as soon as it opens can name the engine in its `<head>`.
 The path is that of an app with `assetBaseUrl="/rentnerpdf/"`. In a Vite app without one, `import engineUrl from '@rentnerkev/pdf/viewer/wasm-binary?url'` is the URL of the file that the viewer loads, for example for the `head` of a route in TanStack Start. Add the hint only to pages that show a PDF at once: the browser loads the file in any case.
 
 The viewer loads three parts of the engine only when a PDF needs them: the decoders for JPEG 2000 and JBIG2 images, which some scanners write, about 0.1 MB, the decryption of PDFs with a password, also about 0.1 MB, and the writer for form values, highlights and comments, about 0.3 MB. The decryption loads as soon as the viewer finds that a PDF is encrypted. A PDF that only has an owner password opens without a prompt, and the viewer does not apply its restrictions on printing and copying. The writer loads once a page with form fields is on screen or the first highlight or comment is added, so it is there when the user saves. Apps with an `assetBaseUrl` serve them with the other files in `dist/wasm/pkg/` ([browser assets](#browser-assets)). Keep the files available, and the token of a signed `assetBaseUrl` valid, for as long as a viewer can be open: it also loads fonts on demand. A page whose images need a missing decoder fails with `INCOMPLETE_RENDER`; a new `assetBaseUrl` opens the PDF again.
+
+#### PDFs with a password
+
+`PdfViewer` asks for the password itself, or takes it as `password`. In your own code, `openPdf()` takes `password` and tells `onError` if the PDF does not open. It then returns `undefined`, so a wrong password needs no `try`:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-password.ts#password -->
+
+```ts
+import { openPdf } from '@rentnerkev/pdf/viewer/core'
+
+const messages: Record<string, string> = {
+    PASSWORD_REQUIRED: 'This PDF needs a password.',
+    INCORRECT_PASSWORD: 'The password is wrong.',
+}
+
+export async function pageCountOf(file: File, password?: string) {
+    const pdf = await openPdf(file, {
+        password,
+        onError: ({ code }) =>
+            showMessage(messages[code] ?? 'The file cannot be opened.'),
+    })
+    if (!pdf) return
+    const { pageCount } = pdf
+    pdf.close()
+    return pageCount
+}
+```
+
+`onPassword` asks for the password only when the PDF needs one, and again after a wrong one:
+
+<!-- snippet: web/src/tests/docs/usage/preview/viewer-password.ts#ask -->
+
+```ts
+export function openAndAsk(file: File): Promise<PdfViewerDocument | undefined> {
+    return openPdf(file, {
+        onPassword: (incorrect) =>
+            askForPassword(incorrect ? 'Wrong. Try again:' : 'Password:'),
+        onError: (error) => showMessage(error.message),
+    })
+}
+```
+
+| `error.code`                                    | When                                                      |
+| ----------------------------------------------- | --------------------------------------------------------- |
+| `PASSWORD_REQUIRED`                             | The PDF needs a password, and there was none              |
+| `INCORRECT_PASSWORD`                            | The password is wrong                                     |
+| `INVALID_DOCUMENT`                              | The file is no PDF, or the URL has none                   |
+| The other codes of [`RentnerPdfError`](#errors) | For example `LIMIT_EXCEEDED` for a file that is too large |
+
+- If `onPassword` returns `null`, for example because somebody closed your dialog, opening ends. After 100 wrong passwords, it ends with `INCORRECT_PASSWORD`.
+- `onError` is only for problems. After a `null` or your own `signal`, `openPdf()` returns `undefined` without calling it.
+- Without `onError`, `openPdf()` throws the same errors. Those for the password are a `PdfPasswordError`.
+- A PDF that has only an owner password opens without one.
 
 #### Text in form fields
 

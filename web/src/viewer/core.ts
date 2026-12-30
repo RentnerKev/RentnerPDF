@@ -3,6 +3,7 @@ export { openPdf } from './client.ts'
 export { PdfPasswordError } from './client-worker.ts'
 export { preloadPdfViewer } from './preload.ts'
 export type {
+    OpenPdfErrorOptions,
     OpenPdfOptions,
     PdfAnnotation,
     PdfComment,
@@ -13,6 +14,7 @@ export type {
     PdfInitialView,
     PdfInvoiceFile,
     PdfMergeSource,
+    PdfOpenError,
     PdfOutlineItem,
     PdfViewerProgress,
     PdfPageBox,
