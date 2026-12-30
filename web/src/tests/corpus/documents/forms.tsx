@@ -235,11 +235,7 @@ export function Forms(): PdfElement {
                         <Text>Order now</Text>
                     </ButtonField>
                     <View className="ml-10 rotate-6">
-                        <CheckboxField
-                            name="rotated"
-                            label="Rotated"
-                            checked
-                        />
+                        <CheckboxField name="rotated" label="Rotated" checked />
                     </View>
                     <TextField
                         name="rtl"

@@ -69,7 +69,12 @@ const styled = (
         />
         <View className="flex items-baseline gap-2">
             <Text>I order</Text>
-            <TextField name="pieces" label="Pieces" hideLabel className="w-12" />
+            <TextField
+                name="pieces"
+                label="Pieces"
+                hideLabel
+                className="w-12"
+            />
             <Text>pieces.</Text>
         </View>
     </View>
