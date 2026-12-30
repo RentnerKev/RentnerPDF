@@ -394,6 +394,45 @@ describe('form fields', () => {
         })
     })
 
+    test('a choice takes only its value and label from an option', () => {
+        const group = {
+            type: 'radio',
+            name: 'size',
+            label: 'Size',
+            value: 's',
+        } as const
+        const data = [
+            { value: 's', label: 'Small', name: 'other', required: true },
+            { value: 'm', label: 'Medium', checked: true, id: 7 },
+        ]
+        expect(formField({ ...group, options: data })).toEqual(
+            formField({
+                ...group,
+                options: data.map(({ value, label }) => ({ value, label })),
+            }),
+        )
+    })
+
+    test('a group of choices has no other content', () => {
+        const group = {
+            type: 'radio',
+            name: 'size',
+            label: 'Size',
+            options: ['S', 'M'],
+        } as const
+        expect(() => formField(group, [text('More')])).toThrow(
+            'a group shows its `options` and has no other content',
+        )
+        const children: Record<string, unknown> = { children: 'More' }
+        expect(() =>
+            renderToIrSync(onPage(<RadioField {...group} {...children} />)),
+        ).toThrow('a group shows its `options`')
+        const without: Record<string, unknown> = { children: false }
+        expect(
+            renderToIrSync(onPage(<RadioField {...group} {...without} />)),
+        ).toEqual(renderToIrSync(onPage(<RadioField {...group} />)))
+    })
+
     test('a label stays on the page of its field', async () => {
         // 300 pt: the label and the field need 81 pt.
         const [fits, moves] = await Promise.all(
@@ -460,6 +499,15 @@ describe('form fields', () => {
             [
                 { type: 'radio', options: [] },
                 '<RadioField>: `options` needs at least one choice',
+            ],
+            [
+                {
+                    type: 'radio',
+                    options: ['A'],
+                    label: undefined,
+                    hideLabel: true,
+                },
+                '<RadioField>: `label` is missing',
             ],
             [
                 { type: 'radio' },

@@ -53,6 +53,13 @@ function choices<TNode, TBox extends TNode>(
     build: FieldBuilder<TNode, TBox>,
 ): TBox {
     const { options, value, label, checked, ...shared } = field
+    // The engine only sees the choices, which have labels of their own.
+    if (label === undefined) {
+        throw invalidField(
+            'radio',
+            '`label` is missing; it says what to choose',
+        )
+    }
     if (!Array.isArray(options) || options.length === 0) {
         throw invalidField('radio', '`options` needs at least one choice')
     }
@@ -75,7 +82,13 @@ function choices<TNode, TBox extends TNode>(
     return build.view(
         { ...attributes, className },
         all.map((choice) => {
-            const own = { ...shared, ...choice, groupLabel: label }
+            // Nothing else, because an option can come from data with more.
+            const own = {
+                ...shared,
+                value: choice.value,
+                label: choice.label,
+                groupLabel: label,
+            }
             const isSelected = choice.value === value
             return build.view({ className: BESIDE }, [
                 build.view(
@@ -105,6 +118,12 @@ export function fieldNode<TNode, TBox extends TNode>(
         throw invalidField(
             type,
             'a choice needs its `value`; for a whole group, set `options`',
+        )
+    }
+    if (isGroup && !isEmpty(content)) {
+        throw invalidField(
+            type,
+            'a group shows its `options` and has no other content',
         )
     }
     const hasLabel = type !== 'button' && hideLabel !== true

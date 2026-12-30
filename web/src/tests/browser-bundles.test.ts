@@ -135,9 +135,9 @@ const selections = [
         entry: 'index',
         symbol: 'TextField',
         // 1.5.0 (#549): 6,735 bytes. Notes (#552): 6,935 bytes. The labels,
-        // groups of choices and messages for names from HTML (#578): 9,358
+        // groups of choices and messages for names from HTML (#578): about 9,600
         // bytes, which include the error class that an engine has anyway.
-        budget: 9.25 * 1024,
+        budget: 9.5 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
