@@ -63,6 +63,7 @@ import {
     document,
     image,
     keep,
+    letterheadOf,
     link,
     marker,
     noteFields,
@@ -80,6 +81,7 @@ import type { Attachment, Field } from '../ir/ir.generated.ts'
 import type {
     BackgroundSource,
     LetterheadInput,
+    LetterheadSource,
     SvgNodeInput,
 } from '../ir/Types/input.types.ts'
 import { attributeValue, markupProps } from './attributes.ts'
@@ -407,10 +409,12 @@ const InlineTextContext = /*#__PURE__*/ React.createContext(false)
 
 function letterheadFields(
     registry: RenderRegistry,
-    { src, page: index }: LetterheadInput,
+    letterhead: LetterheadInput | LetterheadSource,
 ): { asset: number; page?: number } {
-    if (!isFileBytes(src)) throw invalid(sourceMessages.letterhead)
-    const asset = registry.asset(src)
+    const { src, page: index } = letterheadOf(letterhead)
+    const pdf = registry.read(src, 'letterhead src', invalid)
+    if (!isFileBytes(pdf)) throw invalid(sourceMessages.letterhead)
+    const asset = registry.asset(pdf)
     return index === undefined ? { asset } : { asset, page: index }
 }
 
@@ -449,15 +453,16 @@ function documentFields(
         const seen = new Map<unknown, number>()
         const encoded: Attachment[] = []
         for (const [index, { src, ...rest }] of attachments.entries()) {
-            if (!isAttachmentSource(src)) {
-                throw invalid(
-                    `${sourceMessages.attachment} (at attachments[${index}].src)`,
-                )
+            function wrong(message: string): RentnerPdfError {
+                return invalid(`${message} (at attachments[${index}].src)`)
             }
-            const occurrence = seen.get(src) ?? 0
-            seen.set(src, occurrence + 1)
+            const content = registry.read(src, 'attachment src', wrong)
+            if (!isAttachmentSource(content))
+                throw wrong(sourceMessages.attachment)
+            const occurrence = seen.get(content) ?? 0
+            seen.set(content, occurrence + 1)
             encoded.push({
-                asset: registry.attachment(src, occurrence),
+                asset: registry.attachment(content, occurrence),
                 ...rest,
             })
         }

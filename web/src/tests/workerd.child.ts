@@ -26,7 +26,9 @@ const {
     createEngine,
     document,
     exportPages,
+    file,
     getInvoiceFile,
+    image,
     mergePdfs,
     page,
     pdfResponse,
@@ -104,6 +106,8 @@ const withPath = [String(await settle(createEngine(path)))]
 configurePdf(path)
 withPath.push(String(await settle(render(label))))
 configurePdf({ ...options, browser: { fonts: ['/fonts/Brand.woff2'] } })
+const picture = document({}, [page({}, [image({ src: file('logo.png') })])])
+const withFile = String(await settle(render(picture)))
 const configured = [
     await render(label),
     await pdfResponse(request, label).then((answer) => answer.bytes()),
@@ -133,6 +137,7 @@ console.log(
         exportedWithoutFonts,
         withoutFonts,
         withPath,
+        withFile,
         configured,
     }),
 )

@@ -2,9 +2,18 @@
 // PDFs and attachments travel next to the document, which references them
 // by index. Both the IR encoder and the React path's per-render registry
 // collect them here.
-import type { AttachmentSource, PdfSource } from '../ir/Types/input.types.ts'
+import { FILE, isFileSource } from '../ir/file-source.ts'
+import type {
+    AttachmentSource,
+    FileSource,
+    PdfSource,
+} from '../ir/Types/input.types.ts'
 import { utf8Encoder } from './bytes.ts'
 import { brokenDataUrl, dataUrlBytes, isDataUrl } from './data-url.ts'
+import { readFileSource } from './files.ts'
+
+/** The content of a file as it goes into a buffer. */
+type FileContent = Exclude<AttachmentSource, FileSource>
 
 /** Whether `value` is file bytes: a `Uint8Array` (or `Buffer`) or an `ArrayBuffer`. */
 export function isFileBytes(value: unknown): value is PdfSource {
@@ -12,20 +21,20 @@ export function isFileBytes(value: unknown): value is PdfSource {
 }
 
 /** Whether `value` is an attachment's content: bytes or a string. */
-export function isAttachmentSource(value: unknown): value is AttachmentSource {
+export function isAttachmentSource(value: unknown): value is FileContent {
     return typeof value === 'string' || isFileBytes(value)
 }
 
 /** The messages for an invalid `src`, shared by the IR encoder and the React path. */
 export const sourceMessages = {
-    image: 'image src must be the image bytes (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering',
-    svg: 'svg src must be SVG markup, the bytes of an SVG file (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering',
+    image: "image src must be the image bytes (Uint8Array or ArrayBuffer), a data URL with them or file('logo.png') for a file of your project; fetch other URLs before rendering",
+    svg: "svg src must be SVG markup, the bytes of an SVG file (Uint8Array or ArrayBuffer), a data URL with them or file('logo.svg') for a file of your project; fetch other URLs before rendering",
     background:
-        'background must be SVG markup, the bytes of an image or SVG file (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering, and use a class such as bg-slate-100 for a color',
+        "background must be SVG markup, the bytes of an image or SVG file (Uint8Array or ArrayBuffer), a data URL with them or file('paper.png') for a file of your project; fetch other URLs before rendering, and use a class such as bg-slate-100 for a color",
     letterhead:
-        'letterhead src must be the bytes of a PDF file (Uint8Array or ArrayBuffer)',
+        "letterhead src must be the bytes of a PDF file (Uint8Array or ArrayBuffer) or file('letterhead.pdf')",
     attachment:
-        "attachment src must be the file's bytes (Uint8Array or ArrayBuffer) or a string",
+        "attachment src must be the file's bytes (Uint8Array or ArrayBuffer), file('terms.pdf') or a string",
 } as const
 
 /** How the content of a `data:` URL looks for each node. */
@@ -42,14 +51,39 @@ const dataUrlExamples = {
 export class Assets {
     readonly buffers: Uint8Array[] = []
     readonly #indices = new Map<unknown, number>()
+    /** The bytes of every `file()` by its path. */
+    #files?: Map<string, Uint8Array>
     readonly #transfer?: ArrayBuffer[]
 
     constructor(transfer?: ArrayBuffer[]) {
         this.#transfer = transfer
     }
 
+    /**
+     * The bytes of a `file()`, which is read once however often the document
+     * has it; anything else stays as it is. `name` starts the message of the
+     * error that `invalid` makes.
+     */
+    read<T>(
+        source: T | FileSource,
+        name: string,
+        invalid: (message: string) => Error,
+    ): T | Uint8Array {
+        if (!isFileSource(source)) return source
+        const files = (this.#files ??= new Map())
+        const path = String(source[FILE])
+        let bytes = files.get(path)
+        if (bytes === undefined) {
+            bytes = readFileSource(source, (message) =>
+                invalid(`${name}: ${message}`),
+            )
+            files.set(path, bytes)
+        }
+        return bytes
+    }
+
     /** The index of a file, such as the PDF of a letterhead, or of SVG markup. */
-    index(source: AttachmentSource): number {
+    index(source: FileContent): number {
         let index = this.#indices.get(source)
         if (index === undefined) {
             index = this.#pushSource(source)
@@ -60,14 +94,16 @@ export class Assets {
 
     /**
      * The index of the `src` of an image or SVG node, or of the `background`
-     * of any other: file bytes, a `data:` URL or SVG markup. `invalid` makes
-     * the error for anything else.
+     * of any other: file bytes, a `file()`, a `data:` URL or SVG markup.
+     * `invalid` makes the error for anything else.
      */
     picture(
         node: 'image' | 'svg' | 'background',
-        source: unknown,
+        given: unknown,
         invalid: (message: string) => Error,
     ): number {
+        const name = node === 'background' ? node : `${node} src`
+        const source = this.read(given, name, invalid)
         if (isFileBytes(source)) return this.index(source)
         // Most strings are SVG markup, so that comes first.
         if (typeof source === 'string') {
@@ -78,12 +114,7 @@ export class Assets {
                 if (added !== undefined) return added
                 const bytes = dataUrlBytes(source)
                 if (bytes === undefined)
-                    throw invalid(
-                        brokenDataUrl(
-                            node === 'background' ? node : `${node} src`,
-                            dataUrlExamples[node],
-                        ),
-                    )
+                    throw invalid(brokenDataUrl(name, dataUrlExamples[node]))
                 const index = this.pushOwned(bytes)
                 this.#indices.set(source, index)
                 return index
@@ -100,7 +131,7 @@ export class Assets {
         return this.buffers.length - 1
     }
 
-    #pushSource(source: AttachmentSource): number {
+    #pushSource(source: FileContent): number {
         if (typeof source === 'string') {
             return this.pushOwned(utf8Encoder().encode(source))
         }
@@ -124,7 +155,7 @@ export class Assets {
      * Adds an attachment's content as a buffer of its own: the engine
      * embeds it as it is, even when a node shows the same bytes.
      */
-    attachment(source: AttachmentSource): number {
+    attachment(source: FileContent): number {
         return this.#pushSource(source)
     }
 }

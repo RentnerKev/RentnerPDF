@@ -57,6 +57,7 @@ import type {
     TextPart,
     TotalPagesField,
 } from './ir.generated.ts'
+import { isFileSource } from './file-source.ts'
 import { pageVariantNames } from './page-variants.ts'
 import type {
     AttachmentInput,
@@ -64,6 +65,7 @@ import type {
     DocumentInput,
     ImageNodeInput,
     LetterheadInput,
+    LetterheadSource,
     NodeInput,
     PageInput,
     PageVariantInput,
@@ -290,7 +292,17 @@ export function textContent(input: TextInput): TextContent {
     return parts
 }
 
-function letterheadOf({ src, page: index }: LetterheadInput): LetterheadInput {
+/** A letterhead with its page; without one, the file can stand on its own. */
+export function letterheadOf(
+    letterhead: LetterheadInput | LetterheadSource,
+): LetterheadInput {
+    if (
+        letterhead instanceof Uint8Array ||
+        letterhead instanceof ArrayBuffer ||
+        isFileSource(letterhead)
+    )
+        return { src: letterhead }
+    const { src, page: index } = letterhead
     return index === undefined ? { src } : { src, page: index }
 }
 

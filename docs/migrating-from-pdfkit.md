@@ -14,7 +14,7 @@ PDFKit draws: you move a cursor, place text and shapes at coordinates and decide
 | Units        | Points                                                         | Points in typed `style`; classes use CSS units: `px` = 0.75 pt, `p-4` = 1 rem = 12 pt; `p-[12pt]` for exact points  |
 | Line height  | The font's line height plus `lineGap`                          | 1.5 (Tailwind's preflight); `leading-[normal]` restores the font's metrics                                          |
 | Default font | Helvetica (a standard font, not embedded)                      | Noto Sans, bundled, embedded and subset; the standard 14 fonts are not used                                         |
-| Assets       | Paths, buffers or data URLs                                    | Bytes: read or fetch files before rendering. Pictures and fonts also take data URLs                                 |
+| Assets       | Paths, buffers or data URLs                                    | `file('logo.png')`, bytes or data URLs; fetch URLs before rendering                                                 |
 | Output       | A readable stream you pipe and `end()`                         | `await engine.render(document)` returns the bytes; `renderToStream()` a `ReadableStream`                            |
 | Rendering    | JavaScript on the calling thread                               | Rust engine: native off the event loop on its own threads, or WebAssembly ([compatibility](usage.md#compatibility)) |
 
@@ -118,15 +118,15 @@ const graphics = (
 )
 ```
 
-| PDFKit                                                           | RentnerPDF                                                                                                                        |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `rect().fill()`, lines with `stroke()`                           | Boxes with `bg-*` and `border-*` (`border-b-[0.5pt]`), `rounded-*`, `border-dashed` and `border-dotted`                           |
-| `circle()`, `ellipse()`, `polygon()`, `path(svgPath)`            | `<Svg>` markup                                                                                                                    |
-| `linearGradient()`, `radialGradient()`                           | `bg-linear-*`, `bg-radial-*` and `bg-conic-*` behind boxes; gradients inside `<Svg>` markup                                       |
-| Tiling patterns                                                  | SVG markup as the [`background`](usage.md#images-behind-boxes) of a box                                                           |
-| `rotate()`, `scale()`, `translate()`, `save()`/`restore()`       | `rotate-*`, `scale-*`, `translate-*` and `skew-*` on boxes, with `origin-*`; transforms inside `<Svg>` markup                     |
-| `opacity()`, `fillOpacity()`                                     | `opacity-*` for a whole box, color alpha (`bg-black/10`, `text-gray-900/80`) for one color                                        |
-| `image(src, x, y, { width, height, fit, cover, align, valign })` | `<Image src={bytes}>` with `w-*`, `h-*`, `object-contain`, `object-cover`, `object-*` positions; the same buffer is embedded once |
+| PDFKit                                                           | RentnerPDF                                                                                                                                                |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rect().fill()`, lines with `stroke()`                           | Boxes with `bg-*` and `border-*` (`border-b-[0.5pt]`), `rounded-*`, `border-dashed` and `border-dotted`                                                   |
+| `circle()`, `ellipse()`, `polygon()`, `path(svgPath)`            | `<Svg>` markup                                                                                                                                            |
+| `linearGradient()`, `radialGradient()`                           | `bg-linear-*`, `bg-radial-*` and `bg-conic-*` behind boxes; gradients inside `<Svg>` markup                                                               |
+| Tiling patterns                                                  | SVG markup as the [`background`](usage.md#images-behind-boxes) of a box                                                                                   |
+| `rotate()`, `scale()`, `translate()`, `save()`/`restore()`       | `rotate-*`, `scale-*`, `translate-*` and `skew-*` on boxes, with `origin-*`; transforms inside `<Svg>` markup                                             |
+| `opacity()`, `fillOpacity()`                                     | `opacity-*` for a whole box, color alpha (`bg-black/10`, `text-gray-900/80`) for one color                                                                |
+| `image(src, x, y, { width, height, fit, cover, align, valign })` | `<Image src={file('logo.png')}>` or its bytes with `w-*`, `h-*`, `object-contain`, `object-cover`, `object-*` positions; the same buffer is embedded once |
 
 ## Links, outline, attachments and standards
 
@@ -250,9 +250,10 @@ RentnerPDF:
 <!-- snippet: web/src/tests/docs/migration/pdfkit.tsx#statement -->
 
 ```tsx
-import { readFile, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import {
     createEngine,
+    file,
     Image,
     numberFormat,
     PageNumber,
@@ -264,7 +265,6 @@ import {
 const engine = await createEngine({
     fonts: ['fonts/Brand-Regular.ttf', 'fonts/Brand-Bold.ttf'],
 })
-const logo = await readFile('logo.png')
 
 // Amounts stay integer cents; the engine writes them with the format.
 const columns = [
@@ -283,7 +283,7 @@ const columns = [
 const statement = (
     <Document title="Statement 2026-11" lang="en">
         <Page size="A4" className="p-[57pt] text-[9pt] leading-[normal]">
-            <Image src={logo} alt="Logo" className="w-[120pt]" />
+            <Image src={file('logo.png')} alt="Logo" className="w-[120pt]" />
             <Text role="h1" className="mt-[12pt] text-[16pt] font-bold">
                 Statement 2026-11
             </Text>
@@ -316,7 +316,7 @@ What changed:
 - Zebra rows are `rowClassName="even:bg-gray-100"` instead of rectangles drawn before the text.
 - "Page x of y" needs no buffered pages and no second pass: the footer's placeholders are filled after pagination.
 - Amounts stay integer cents; the column `format` writes them.
-- Fonts and the logo are bytes read once; the engine is created once and reused for every document.
+- The engine reads the fonts once and is reused for every document; `file()` reads the logo for each one.
 
 ## Performance notes
 

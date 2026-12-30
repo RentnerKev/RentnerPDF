@@ -36,6 +36,7 @@ import type {
     BackgroundSource,
     ImageSource,
     LetterheadInput,
+    LetterheadSource,
     SvgSource,
 } from '../../ir/Types/input.types.ts'
 import type { QrErrorCorrection } from '../../qr/Types/qr.types.ts'
@@ -223,7 +224,12 @@ export interface AttachmentAttributes {
 export type HeadingRole = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
 
 type TextStructureRole =
-    'span' | 'em' | 'strong' | 'note' | 'reference' | 'formula'
+    | 'span'
+    | 'em'
+    | 'strong'
+    | 'note'
+    | 'reference'
+    | 'formula'
 
 /**
  * Structure roles of a `Text` in tagged PDF include paragraphs, headings,
@@ -297,13 +303,14 @@ export interface PageAttributes extends BoxAttributes, BackgroundAttributes {
     readonly size?: PageSize
     readonly orientation?: Orientation
     /**
-     * Stationery: `{ src: pdfBytes, page: 0 }` draws that page of an existing
-     * PDF behind the content of every page this template creates, at its own
+     * Stationery: `file('letterhead.pdf')` or the bytes of a PDF draw its
+     * first page behind the content of every page this template creates, and
+     * `{ src: file('letterhead.pdf'), page: 1 }` its second one, at its own
      * size from the top left corner (above `bg-*`, below the content). In a
      * document with a `standard`, only the native engine draws it; the
      * WebAssembly engine fails with `UNSUPPORTED_LETTERHEAD`.
      */
-    readonly letterhead?: LetterheadInput
+    readonly letterhead?: LetterheadInput | LetterheadSource
     /**
      * Restarts the page numbers at `start` from this template on, or writes
      * them in another `format` (`'lower-roman'` for a preface). The PDF's
@@ -327,7 +334,7 @@ export interface PageAttributes extends BoxAttributes, BackgroundAttributes {
 export interface PageVariantProps<TNode> {
     readonly header?: TNode | null
     readonly footer?: TNode | null
-    readonly letterhead?: LetterheadInput | null
+    readonly letterhead?: LetterheadInput | LetterheadSource | null
 }
 
 /**
@@ -507,8 +514,8 @@ export interface ImageAttributes extends BoxAttributes, NavigationAttributes {
     /**
      * The image file as bytes or as a base64 `data:` URL, such as the one
      * that Vite makes of `./photo.jpg?inline`: PNG, JPEG, GIF (first frame)
-     * or WebP. Read files or fetch URLs yourself; RentnerPDF never touches
-     * paths or the network.
+     * or WebP. `file('photo.jpg')` reads a file of your project. A string is
+     * never read as a path, and nothing is fetched.
      */
     readonly src: ImageSource
     /**
@@ -530,7 +537,8 @@ export interface ImageAttributes extends BoxAttributes, NavigationAttributes {
 export interface SvgAttributes extends BoxAttributes, NavigationAttributes {
     /**
      * SVG markup as a string, the bytes of an `.svg` file, or a `data:` URL
-     * with either. RentnerPDF never loads files or URLs it references:
+     * with either. `file('logo.svg')` reads a file of your project.
+     * RentnerPDF never loads files or URLs that an SVG references:
      * raster images inside must be `data:` URLs, and text uses the engine's
      * fonts.
      */

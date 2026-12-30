@@ -7,6 +7,7 @@ import { encodeDocument } from '../engine/encode.ts'
 import { toRentnerPdfError } from '../engine/errors.ts'
 import { fontFiles, readFonts } from '../engine/font-files.ts'
 import { prepareInput } from '../engine/prepare.ts'
+import { isFileSource } from '../ir/file-source.ts'
 import type { DocumentInput } from '../ir/Types/input.types.ts'
 import type { ViewerLayoutInput } from './Types/protocol.types.ts'
 import type { PdfDocumentSource, PdfInvoiceFile } from './Types/viewer.types.ts'
@@ -18,7 +19,8 @@ function invoiceOf({
 }: DocumentInput): PdfInvoiceFile | undefined {
     const name = facturX?.documentFileName ?? 'factur-x.xml'
     const src = facturX && attachments?.find((file) => file.name === name)?.src
-    return src === undefined
+    // A browser has no files, so `encodeDocument()` has refused one before.
+    return src === undefined || isFileSource(src)
         ? undefined
         : {
               name,

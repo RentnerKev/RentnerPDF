@@ -108,9 +108,8 @@ const banner = (
 // #endregion gradients
 
 // #region backgrounds
-import { readFile } from 'node:fs/promises'
+import { file } from '@rentnerkev/pdf'
 
-const photo = await readFile('cover.jpg')
 const dots = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12">
     <circle cx="6" cy="6" r="1" fill="#cbd5e1" />
 </svg>`
@@ -118,7 +117,7 @@ const dots = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12">
 const cover = (
     <View background={dots} className="p-6">
         <View
-            background={photo}
+            background={file('cover.jpg')}
             className="flex h-48 justify-end rounded-lg bg-cover bg-center p-4"
         >
             <Text className="text-xl font-bold text-white">Our year</Text>

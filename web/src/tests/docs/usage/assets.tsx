@@ -2,10 +2,9 @@
 import { createEngine, Document, Page } from '@rentnerkev/pdf'
 
 // #region images
-import { readFile } from 'node:fs/promises'
-import { Image, Svg, View } from '@rentnerkev/pdf'
+import { file, Image, Svg, View } from '@rentnerkev/pdf'
 
-const logo = await readFile('logo.png') // PNG, JPEG, GIF or WebP bytes
+const logo = file('logo.png') // PNG, JPEG, GIF or WebP
 const seal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
     <circle cx="20" cy="20" r="18" fill="#0f766e" />
 </svg>`

@@ -1240,14 +1240,13 @@ const banner = (
 
 ### Images behind boxes
 
-`background` puts an image behind a box. It takes the same sources as `Image` and `Svg`: the bytes of a PNG, JPEG, GIF, WebP or `.svg` file, SVG markup, or a `data:` URL. It works on `Page`, `Header`, `Footer`, `View`, `Link` outside of a text, `Keep`, `Row` and `Cell`, and classes of Tailwind CSS place the image.
+`background` puts an image behind a box. It takes the same sources as `Image` and `Svg`: `file('cover.jpg')`, the bytes of a PNG, JPEG, GIF, WebP or `.svg` file, SVG markup, or a `data:` URL. It works on `Page`, `Header`, `Footer`, `View`, `Link` outside of a text, `Keep`, `Row` and `Cell`, and classes of Tailwind CSS place the image.
 
 <!-- snippet: web/src/tests/docs/usage/styling.tsx#backgrounds -->
 
 ```tsx
-import { readFile } from 'node:fs/promises'
+import { file } from '@rentnerkev/pdf'
 
-const photo = await readFile('cover.jpg')
 const dots = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12">
     <circle cx="6" cy="6" r="1" fill="#cbd5e1" />
 </svg>`
@@ -1255,7 +1254,7 @@ const dots = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12">
 const cover = (
     <View background={dots} className="p-6">
         <View
-            background={photo}
+            background={file('cover.jpg')}
             className="flex h-48 justify-end rounded-lg bg-cover bg-center p-4"
         >
             <Text className="text-xl font-bold text-white">Our year</Text>
@@ -1613,6 +1612,7 @@ const grid = (
 
 ```tsx
 import {
+    file,
     Footer,
     Header,
     Marker,
@@ -1622,13 +1622,11 @@ import {
     TotalPages,
 } from '@rentnerkev/pdf'
 
-const stationery = await readFile('letterhead.pdf')
-
 const report = (
     <Page
         size="A4"
         className="px-[20mm] pt-[45mm] pb-[15mm]"
-        letterhead={{ src: stationery }}
+        letterhead={file('letterhead.pdf')}
         last={{ letterhead: null }}
     >
         <Header on="first" />
@@ -1660,7 +1658,7 @@ const report = (
 - The `Page` props `first`, `odd`, `even` and `last` change the `letterhead` on those pages in the same order; `null` removes it.
 - `<PageNumber />`, `<TotalPages />` and `<Marker name />` go inside `Text` (or a `Cell`) and become real text after pagination. `marker="chapter"` on a `Text` sets the running marker (like CSS `string-set`), and so does `marker={{ name, value }}` on a `View`, `Image`, `Svg` or `Table` where the box starts; `<Marker select="first" | "last" | "start" | "first-except" />` shows it.
 - `mirrorMargins` mirrors the margins for double-sided printing: on even pages the left and right page padding swap places, so the wider inner (binding) margin is on the right. Headers, footers and content keep their width and move with it.
-- `letterhead={{ src: pdfBytes, page: 0 }}` draws a page of an existing PDF behind the content: company stationery without re-creating it. With a `standard`, the native engine draws the page again instead of embedding it, and the WebAssembly engine refuses it ([PDF/A](#pdfa-and-attachments)).
+- `letterhead={file('letterhead.pdf')}` draws the first page of an existing PDF behind the content: company stationery without re-creating it. The bytes of a PDF work as well, and `{ src: file('letterhead.pdf'), page: 1 }` takes its second page. With a `standard`, the native engine draws the page again instead of embedding it, and the WebAssembly engine refuses it ([PDF/A](#pdfa-and-attachments)).
 
 The same as props of `<Page>`: `header`, `footer` and, for some pages, `first={{ header, footer }}` and so on, where `null` removes one. Write each header and footer once, as a component or as a prop. The [factories](#factories) use these options.
 
@@ -1786,10 +1784,9 @@ const terms = (
 <!-- snippet: web/src/tests/docs/usage/assets.tsx#images -->
 
 ```tsx
-import { readFile } from 'node:fs/promises'
-import { Image, Svg, View } from '@rentnerkev/pdf'
+import { file, Image, Svg, View } from '@rentnerkev/pdf'
 
-const logo = await readFile('logo.png') // PNG, JPEG, GIF or WebP bytes
+const logo = file('logo.png') // PNG, JPEG, GIF or WebP
 const seal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
     <circle cx="20" cy="20" r="18" fill="#0f766e" />
 </svg>`
@@ -1803,10 +1800,33 @@ const header = (
 )
 ```
 
-- `Image` takes the file's bytes (`Uint8Array`, `Buffer` or `ArrayBuffer`) or a base64 `data:` URL: PNG (with alpha), JPEG (embedded unchanged), GIF (first frame) and WebP. RentnerPDF never reads paths or other URLs: read or fetch them yourself.
+- `Image` takes `file('logo.png')`, the file's bytes (`Uint8Array`, `Buffer` or `ArrayBuffer`) or a base64 `data:` URL: PNG (with alpha), JPEG (embedded unchanged), GIF (first frame) and WebP. A string is never read as a path, and RentnerPDF fetches no other URL.
 - Sizing works like an HTML `<img>` with Tailwind's preflight: natural size (one image pixel per CSS pixel), at most the container width, aspect ratio kept. `aspect-*` classes replace the ratio of the image. With both sizes set, or with an `aspect-*` class, `object-contain`, `object-cover` and `object-*` positions fit it. A picture does not widen the flex and grid columns around it, not even with a fixed height. It does with `min-w-fit`, and with `max-w-none` or another maximum that is not a percentage, unless its width is one (`w-full`).
-- `Svg` takes markup, UTF-8 `.svg` bytes or a `data:` URL, in base64 or percent-encoded. Basic shapes, paths, gradients and clipping draw as vectors. `transform` works as an attribute and as CSS (`style="transform: rotate(45deg)"`, `<style>` rules), which replaces the attribute as in browsers; `transform-origin` defaults to `0 0` of the view box. Text uses the engine's fonts and stays selectable. Embedded PNG, JPEG, GIF and WebP images use `data:` URLs. Links (`<a>`) draw their content without a PDF link. A `<switch>` draws its first child that draws and whose `requiredExtensions` and `systemLanguage` pass; no extension is supported, so Illustrator's editing data is skipped without a warning. Filters, masks, patterns, animation, `foreignObject`, external references and the CSS `font` shorthand produce `UNSUPPORTED_SVG_FEATURE` warnings. Strict mode turns these into `UNSUPPORTED_IMAGE` errors.
-- The same buffer or `data:` URL used twice is embedded once, and the engine cache decodes the same logo once across renders.
+- `Svg` takes markup, `file('logo.svg')`, UTF-8 `.svg` bytes or a `data:` URL, in base64 or percent-encoded. Basic shapes, paths, gradients and clipping draw as vectors. `transform` works as an attribute and as CSS (`style="transform: rotate(45deg)"`, `<style>` rules), which replaces the attribute as in browsers; `transform-origin` defaults to `0 0` of the view box. Text uses the engine's fonts and stays selectable. Embedded PNG, JPEG, GIF and WebP images use `data:` URLs. Links (`<a>`) draw their content without a PDF link. A `<switch>` draws its first child that draws and whose `requiredExtensions` and `systemLanguage` pass; no extension is supported, so Illustrator's editing data is skipped without a warning. Filters, masks, patterns, animation, `foreignObject`, external references and the CSS `font` shorthand produce `UNSUPPORTED_SVG_FEATURE` warnings. Strict mode turns these into `UNSUPPORTED_IMAGE` errors.
+- The same file, buffer or `data:` URL used twice is embedded once, and the engine cache decodes the same logo once across renders.
+
+### Files of your project
+
+`file()` marks the path of a file, and the render reads it. It works for `src` of `Image` and `Svg`, for `background`, for `letterhead` and for `src` of an attachment:
+
+<!-- snippet: web/src/tests/docs/usage/files.tsx#files -->
+
+```tsx
+import { file, Image, Page } from '@rentnerkev/pdf'
+
+const letter = (
+    <Page className="p-page" letterhead={file('letterhead.pdf')}>
+        <Image src={file('logo.png')} alt="Muster GmbH" className="w-32" />
+    </Page>
+)
+```
+
+- The path starts at the working directory, like the paths of `fonts`. `file(new URL('./logo.png', import.meta.url))` starts at the module instead.
+- Every render reads a file once, however often the document has it. A changed file shows in the next render.
+- A missing file fails with `INVALID_DOCUMENT`, its full path and the place in the document.
+- **Never pass a value from a user to `file()`**: it could show any file of your server. Everything else is safe: a string or JSON from a user is never read as a path.
+- The file is read while other work of the process waits. That is no matter for a logo; read large files and files on a network drive yourself, with `readFile()`, and pass the bytes.
+- Browsers and Cloudflare Workers have no files of the project. `file()` fails there and says what to pass instead: import the file, as below, or fetch it.
 
 A bundler can put pictures and fonts into the code. The app then needs no files next to the build. With Vite, `?inline` gives any file as a `data:` URL, and `?raw` gives an SVG as markup:
 
@@ -3871,7 +3891,7 @@ configurePdf({ debugLayout: process.env.PDF_LAYOUT === '1' })
 
 ### Resource limits
 
-Document content, images, fonts, SVGs and letterheads may come from untrusted users. The engine configuration comes from you. Each render in `renderMany()` receives its own budget. A document that exceeds a budget fails with `LIMIT_EXCEEDED` and the path in the document.
+Document content, images, fonts, SVGs and letterheads may come from untrusted users. The engine configuration comes from you, and so do the paths in [`file()`](#files-of-your-project). Each render in `renderMany()` receives its own budget. A document that exceeds a budget fails with `LIMIT_EXCEEDED` and the path in the document.
 
 | Limit                                                                         | Option                    | Default       | Guards against                                          |
 | ----------------------------------------------------------------------------- | ------------------------- | ------------- | ------------------------------------------------------- |

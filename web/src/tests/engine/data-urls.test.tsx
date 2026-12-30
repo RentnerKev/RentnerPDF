@@ -197,10 +197,10 @@ describe('what is no source', () => {
     ]) {
         test(`"${source}" fails before rendering`, async () => {
             expect(await failure(<Image src={source} />)).toBe(
-                'image src must be the image bytes (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering',
+                "image src must be the image bytes (Uint8Array or ArrayBuffer), a data URL with them or file('logo.png') for a file of your project; fetch other URLs before rendering",
             )
             expect(await failure(<Svg src={source} />)).toBe(
-                'svg src must be SVG markup, the bytes of an SVG file (Uint8Array or ArrayBuffer) or a data URL with them; read files or fetch URLs before rendering',
+                "svg src must be SVG markup, the bytes of an SVG file (Uint8Array or ArrayBuffer), a data URL with them or file('logo.svg') for a file of your project; fetch other URLs before rendering",
             )
         })
     }

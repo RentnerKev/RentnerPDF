@@ -44,6 +44,8 @@ test('the workerd entry renders on the bundled module', () => {
         withoutFonts:
             'TypeError: In Cloudflare Workers, pass fonts and defaultFont: false (or an assetBaseUrl that serves fonts/): a Worker cannot read the bundled fonts',
         withPath: [noFontFiles, noFontFiles],
+        withFile:
+            'RentnerPdfError: image src: file() needs the disk of a server, which a browser and a Cloudflare Worker do not have: import or fetch logo.png and pass its bytes or a data URL (at pages[0].children[0].src)',
         configured: [true, true, true],
     })
 })

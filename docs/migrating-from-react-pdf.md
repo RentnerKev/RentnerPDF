@@ -13,7 +13,7 @@ React projects keep React: import the components from `@rentnerkev/pdf/react` an
 | Line height       | The font's own line height                    | 1.5 (Tailwind's preflight); `leading-[normal]` restores the font's metrics                                                                    |
 | Default font      | Helvetica (standard font, not embedded)       | Noto Sans, embedded and subset                                                                                                                |
 | Hyphenation       | English hyphenation by default                | Off unless `hyphens-auto` is set; it uses the patterns of the text's `lang` (German, English, Spanish, French, Italian)                       |
-| Assets            | `src` paths and URLs, fetched while rendering | Bytes: read or fetch files before rendering. Pictures and fonts also take data URLs                                                           |
+| Assets            | `src` paths and URLs, fetched while rendering | `file('logo.png')`, bytes or data URLs; fetch URLs before rendering                                                                           |
 | Money             | Formatted strings                             | Formatted strings work; tables can also take integer cents and a `format`                                                                     |
 
 ## Components
@@ -25,9 +25,9 @@ React projects keep React: import the components from `@rentnerkev/pdf/react` an
 | `Page` (`size`, `orientation`, `style`, `wrap`)                                                      | `Page` (`size`, `orientation`, `className`/`style`); pages always wrap                                                                                                                                                                                                                                             |
 | `View`, `Text`                                                                                       | `View`, `Text`                                                                                                                                                                                                                                                                                                     |
 | Nested `<Text>` for inline styles or links                                                           | Nest styled `Text` or `Link` in a `Text` paragraph ([inline text](usage.md#inline-text))                                                                                                                                                                                                                           |
-| `Image` (`src`: URL, path, `{ data, format }`, function)                                             | `Image` with `src` bytes (PNG, JPEG, GIF, WebP)                                                                                                                                                                                                                                                                    |
+| `Image` (`src`: URL, path, `{ data, format }`, function)                                             | `Image` with `src={file('logo.png')}` or bytes (PNG, JPEG, GIF, WebP)                                                                                                                                                                                                                                              |
 | `ImageBackground`                                                                                    | [`background`](usage.md#images-behind-boxes) of a `View` with `bg-cover`, `bg-center` and so on                                                                                                                                                                                                                    |
-| `Svg` with `Path`, `Rect`, `Circle`, `G`, …                                                          | `Svg` with `src` markup (a string or `.svg` bytes)                                                                                                                                                                                                                                                                 |
+| `Svg` with `Path`, `Rect`, `Circle`, `G`, …                                                          | `Svg` with `src` markup (a string, `file('logo.svg')` or `.svg` bytes)                                                                                                                                                                                                                                             |
 | `Link` (`src`/`href`, `#id`)                                                                         | `Link` accepts `src` or `href` and wraps boxes or flows inline. Use `id` or `Anchor` as targets.                                                                                                                                                                                                                   |
 | `Note`                                                                                               | `Note`, in a `Text` next to its words or in a box in its corner. It takes no space, and also has a `title`, `color` and `date` ([notes](usage.md#notes))                                                                                                                                                           |
 | `bookmark` prop                                                                                      | `Text role="h1"` … `"h6"` are bookmarks automatically; `bookmark` adds, renames or removes                                                                                                                                                                                                                         |
@@ -529,8 +529,12 @@ RentnerPDF (React path):
 <!-- snippet: web/src/tests/docs/migration/invoice.tsx#invoice -->
 
 ```tsx
-import { readFile } from 'node:fs/promises'
-import { createEngine, numberFormat, type TableColumn } from '@rentnerkev/pdf'
+import {
+    createEngine,
+    file,
+    numberFormat,
+    type TableColumn,
+} from '@rentnerkev/pdf'
 import {
     Cell,
     Document,
@@ -549,7 +553,6 @@ import {
 const engine = await createEngine({
     fonts: ['fonts/Brand-Regular.ttf', 'fonts/Brand-Bold.ttf'],
 })
-const logo = await readFile('logo.png')
 
 // Amounts stay integer cents; the engine writes them with the format.
 const euro = numberFormat('de-DE', 'EUR')
@@ -589,7 +592,11 @@ function InvoiceDocument({ invoice }: { invoice: Invoice }) {
                 className="px-[57pt] pt-[42pt] pb-[28pt] text-[9pt] leading-[normal]"
             >
                 <View className="mb-[28pt] flex justify-between">
-                    <Image src={logo} alt="Logo" className="w-[120pt]" />
+                    <Image
+                        src={file('logo.png')}
+                        alt="Logo"
+                        className="w-[120pt]"
+                    />
                     <View className="text-right">
                         {invoice.supplier.map((line, index) => (
                             <Text
@@ -668,6 +675,6 @@ What changed:
 - The item table is a data table: rows stay data, cents stay integers and the column `format` writes them; zebra rows are `rowClassName="even:bg-gray-100"`, the header row repeats on further pages.
 - The totals are a two-column element table whose `value` cells use the same format.
 - The footer is a `Footer` with `PageNumber`/`TotalPages` instead of an absolutely positioned `fixed` view with a `render` function.
-- Fonts and the logo are bytes, read once; the engine is created once and reused.
+- The engine reads the fonts once and is reused; `file()` reads the logo for each document.
 
 S14 in [`benchmarks/`](../benchmarks/README.md) measures this invoice through RentnerPDF's authoring paths (the React path adds the cost of React's server rendering to the engine's); S1–S5 compare RentnerPDF with React-PDF and pdfmake. The [benchmark report](benchmarks.md) has the numbers.

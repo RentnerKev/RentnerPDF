@@ -1,5 +1,4 @@
 // Snippets of docs/usage.md: page templates and placeholders.
-import { readFile } from 'node:fs/promises'
 import { createEngine, Document } from '@rentnerkev/pdf'
 
 const chapters = ['Summary', 'Results', 'Outlook'].map((title) => (
@@ -13,6 +12,7 @@ const chapters = ['Summary', 'Results', 'Outlook'].map((title) => (
 
 // #region templates
 import {
+    file,
     Footer,
     Header,
     Marker,
@@ -22,13 +22,11 @@ import {
     TotalPages,
 } from '@rentnerkev/pdf'
 
-const stationery = await readFile('letterhead.pdf')
-
 const report = (
     <Page
         size="A4"
         className="px-[20mm] pt-[45mm] pb-[15mm]"
-        letterhead={{ src: stationery }}
+        letterhead={file('letterhead.pdf')}
         last={{ letterhead: null }}
     >
         <Header on="first" />
