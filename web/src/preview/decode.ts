@@ -173,6 +173,7 @@ function readPage(
             ...reader.turnedBox(),
             text: reader.text(),
         })),
+        comments: reader.list(() => ({ ...reader.box(), text: reader.text() })),
     }
 }
 

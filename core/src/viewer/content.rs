@@ -30,6 +30,7 @@ const MAX_LAYOUT_OPERATIONS: usize = 1_000_000;
 const MAX_REGION_BYTES: usize = 64 * 1024;
 const MAX_TEXT_BYTES: usize = 1024 * 1024;
 const MAX_LINK_BYTES: usize = 1024 * 1024;
+const MAX_COMMENT_BYTES: usize = crate::notes::MAX_TEXT_BYTES;
 const MAX_TEXT_RUNS: usize = 20_000;
 const MAX_LINKS: usize = 4096;
 #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rentnerpdf_wasm)))]
@@ -154,8 +155,11 @@ impl Collector {
         let Some(rect) = clipped_rect(rect, page_size) else {
             return Ok(());
         };
-        self.comment_bytes = self.comment_bytes.saturating_add(text.len());
-        if self.comment_bytes > MAX_LINK_BYTES || self.content.comments.len() >= MAX_LINKS {
+        if text.len() > MAX_COMMENT_BYTES {
+            return Ok(());
+        }
+        self.comment_bytes += text.len();
+        if self.comment_bytes > MAX_COMMENT_BYTES || self.content.comments.len() >= MAX_LINKS {
             return Err(Error::Limit);
         }
         self.content.comments.push(CommentRegion { text, rect });

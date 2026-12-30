@@ -257,6 +257,22 @@ impl<'a> Typesetter<'a> {
         self.shape_processed(text, style, Some(chain), ShapingMode::Wrap, &runs)
     }
 
+    /// Shapes `text` like [`Self::shape_inline`]. `notes` are the places of
+    /// its notes: ascending byte offsets.
+    pub(crate) fn shape_with_notes(
+        &mut self,
+        text: &str,
+        style: &ParagraphStyle,
+        chain: &FontChain,
+        runs: &[StyledTextRun<'_>],
+        notes: Box<[usize]>,
+    ) -> Result<ShapedText, Error> {
+        let mut shaped = self.shape_inline(text, style, chain, runs)?;
+        let root = style.white_space_collapse;
+        shaped.notes = Some(white_space::collapsed_places(text, root, runs, notes));
+        Ok(shaped)
+    }
+
     /// Shapes `text` as it is, without white space processing, and lays it
     /// out as one line with its spaces (SVG text, whose white space the SVG
     /// rules already processed). Line breaks in `text` become spaces.

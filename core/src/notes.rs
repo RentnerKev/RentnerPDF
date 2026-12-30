@@ -15,6 +15,8 @@ use crate::style::{Color, parse_color};
 
 /// Width and height of the icon in points.
 pub(crate) const ICON_SIZE: f32 = 12.0;
+/// The most text of one note, which is also the most that the viewer shows.
+pub(crate) const MAX_TEXT_BYTES: usize = 1024 * 1024;
 /// The coordinates of the icon below are for this size.
 const GRID: f32 = 20.0;
 /// The comments of the viewer have this color too.
@@ -52,6 +54,8 @@ pub(crate) struct NoteText {
 pub(crate) struct NoteArea {
     pub(crate) x: f32,
     pub(crate) y: f32,
+    /// The first note at the same place.
+    pub(crate) group: u32,
     pub(crate) note: Arc<NoteText>,
     /// The note, whose structure element takes the annotation.
     pub(crate) key: ContentKey,
@@ -61,12 +65,17 @@ impl NoteText {
     /// `note`, which was validated.
     pub(crate) fn new(note: &NoteNode) -> Self {
         Self {
-            text: note.text.clone(),
-            title: note.title.clone(),
+            text: line_feeds(&note.text),
+            title: note.title.as_deref().map(line_feeds),
             color: note.color.as_deref().and_then(color).unwrap_or(COLOR),
             date: note.date.as_deref().and_then(metadata::date),
         }
     }
+}
+
+/// `text` with a line feed between its lines.
+pub(crate) fn line_feeds(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 /// An opaque color.
@@ -81,12 +90,24 @@ fn color(text: &str) -> Option<[f32; 3]> {
 pub(crate) fn validate(note: &NoteNode, path: &dyn Display, limits: &Limits) -> Result<(), Error> {
     let title = note.title.as_deref().unwrap_or_default();
     for (text, name) in [(note.text.as_str(), "text"), (title, "title")] {
-        crate::text::check_text_bytes(text.len(), limits.max_text_bytes)
+        crate::text::check_text_bytes(text.len(), limits.max_text_bytes.min(MAX_TEXT_BYTES))
             .map_err(|error| error.at(format!("{path}.{name}")))?;
     }
     if note.text.trim().is_empty() {
         let error = Error::new(ErrorCode::InvalidDocument, "a note needs a text");
         return Err(error.at(format!("{path}.text")));
+    }
+    let max_color = limits.max_class_name_bytes;
+    if note
+        .color
+        .as_ref()
+        .is_some_and(|color| color.len() > max_color)
+    {
+        return Err(Error::new(
+            ErrorCode::LimitExceeded,
+            format!("the color of a note exceeds {max_color} bytes"),
+        )
+        .at(format!("{path}.color")));
     }
     if let Some(text) = &note.color
         && color(text).is_none()

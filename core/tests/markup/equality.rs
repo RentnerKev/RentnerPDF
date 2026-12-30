@@ -166,6 +166,8 @@ fn notes_are_apart_from_the_children_of_boxes_and_inside_of_texts() {
         r#"<rpdf-cell>Text<rpdf-note debug="5">D</rpdf-note></rpdf-cell>"#,
         r#"<rpdf-cell> <rpdf-note debug="6">E</rpdf-note> </rpdf-cell>"#,
         "<rpdf-cell><rpdf-text>z</rpdf-text><rpdf-note>F</rpdf-note></rpdf-cell>",
+        r#"<rpdf-cell><rpdf-note debug="7">G</rpdf-note> <rpdf-note debug="8">H</rpdf-note>Text<rpdf-note debug="9">I</rpdf-note></rpdf-cell>"#,
+        r#"<rpdf-cell><rpdf-note debug="10">J</rpdf-note><rpdf-page-number debug="11"></rpdf-page-number></rpdf-cell>"#,
         "</rpdf-row></rpdf-table></rpdf-page></rpdf-document>",
     );
     let expected = json(concat!(
@@ -177,7 +179,9 @@ fn notes_are_apart_from_the_children_of_boxes_and_inside_of_texts() {
         r#"{"t":"table","children":[{"t":"row","children":["#,
         r#"{"t":"cell","children":[{"t":"text","text":["Text",{"t":"note","text":"D"}]}]},"#,
         r#"{"t":"cell","notes":[{"text":"E"}]},"#,
-        r#"{"t":"cell","children":[{"t":"text","text":"z"}],"notes":[{"text":"F"}]}"#,
+        r#"{"t":"cell","children":[{"t":"text","text":"z"}],"notes":[{"text":"F"}]},"#,
+        r#"{"t":"cell","children":[{"t":"text","text":[{"t":"note","text":"G"}," ",{"t":"note","text":"H"},"Text",{"t":"note","text":"I"}]}]},"#,
+        r#"{"t":"cell","children":[{"t":"text","text":[{"t":"note","text":"J"},{"t":"pageNumber"}]}]}"#,
         "]}]}]}]}",
     ));
     assert_eq!(decode(markup).expect("valid markup"), expected);
@@ -192,6 +196,11 @@ fn notes_are_apart_from_the_children_of_boxes_and_inside_of_texts() {
             "pages[0].children[0].notes[1]",
             "pages[0].children[1].children[0].children[0].children[0].text[1]",
             "pages[0].children[1].children[0].children[1].notes[0]",
+            "pages[0].children[1].children[0].children[3].children[0].text[0]",
+            "pages[0].children[1].children[0].children[3].children[0].text[2]",
+            "pages[0].children[1].children[0].children[3].children[0].text[4]",
+            "pages[0].children[1].children[0].children[4].children[0].text[0]",
+            "pages[0].children[1].children[0].children[4].children[0].text[1]",
         ]
     );
 }

@@ -189,6 +189,20 @@ impl ShapedParagraph {
         self.painted_width(clusters, line.spacing, visible_end)
     }
 
+    /// The width of the hyphen that `line` ends with, if there is one.
+    pub(crate) fn hyphen_width(&self, line: &Line) -> f32 {
+        let last = line.clusters.end.checked_sub(1);
+        let Some(last) = last.filter(|_| line.hyphenated) else {
+            return 0.0;
+        };
+        let size = self.clusters.get(last).and_then(|last| {
+            let run = self.runs.get(last.run())?;
+            Some(run.size)
+        });
+        self.hyphen_after(last)
+            .map_or(0.0, |hyphen| hyphen.advance * size.unwrap_or(0.0))
+    }
+
     /// The width of `clusters` in a line whose text ends at `visible_end`.
     fn painted_width(&self, clusters: Range<usize>, spacing: Spacing, visible_end: usize) -> f32 {
         clusters

@@ -10,7 +10,7 @@ use crate::pdf::syntax::object::{Array, Dict, ObjRef, Object};
 
 use super::input::Input;
 use super::revision::{DictPatch, Revision, text};
-use super::{Document, Error, MAX_REGION_BYTES};
+use super::{Document, Error, MAX_COMMENT_BYTES, MAX_REGION_BYTES};
 
 const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_ANNOTATIONS: usize = 4096;
@@ -281,12 +281,11 @@ pub(super) fn comment(annotation: &Dict) -> Option<(String, Rect)> {
     let Object::String(contents) = annotation.get(b"Contents")? else {
         return None;
     };
-    if contents.len() > MAX_REGION_BYTES {
+    // In UTF-16, a text has at most twice as many bytes as in UTF-8.
+    if contents.len() / 2 > MAX_COMMENT_BYTES {
         return None;
     }
-    let text = decode_text(&contents)
-        .replace("\r\n", "\n")
-        .replace('\r', "\n");
+    let text = crate::notes::line_feeds(&decode_text(&contents));
     let rect = annotation.get::<crate::pdf::syntax::Rect>(b"Rect")?;
     let rect = Rect::new(rect.x0, rect.y0, rect.x1, rect.y1);
     (!text.trim().is_empty()).then_some((text, rect))

@@ -98,8 +98,9 @@ const viewerBudget = 115 * 1024
 // of the page on demand (#530) and what shows a failed render (#532): +938 B,
 // 94,020 bytes.
 // 1.5.0: repeated images behind boxes (#551) and the shell that both share,
-// which starts at the view of the document (#553): 96,690 bytes.
-const livePreviewBudget = 95 * 1024
+// which starts at the view of the document (#553): 96,690 bytes. The texts of
+// notes (#552): about 97,200 bytes.
+const livePreviewBudget = 95.5 * 1024
 
 const selections = [
     {

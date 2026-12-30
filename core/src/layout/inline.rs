@@ -396,9 +396,12 @@ impl InlineContent {
             word_start: true,
         };
         let mut start = 0;
-        let mut notes = NotePlaces::new(&self.notes);
+        let mut notes = self.notes.iter().peekable();
+        let mut places = Vec::new();
         for (index, (&end, part)) in ends.iter().zip(&self.parts).enumerate() {
-            notes.before_part(index, &text);
+            while notes.next_if(|note| note.part <= index).is_some() {
+                places.push(text.len());
+            }
             let literal = source.get(start..end).ok_or_else(|| {
                 Error::new(ErrorCode::Internal, "inline text offsets are out of step")
             })?;
@@ -443,61 +446,11 @@ impl InlineContent {
         if runs.is_empty() {
             return Ok(ShapedText::default());
         }
-        let mut shaped = typesetter.shape_inline(&text, &root.style, &root.chain, &runs)?;
-        if !self.notes.is_empty() {
-            notes.before_part(usize::MAX, &text);
-            shaped.notes = Some(notes.in_text(&shaped.paragraph.text));
+        if self.notes.is_empty() {
+            return typesetter.shape_inline(&text, &root.style, &root.chain, &runs);
         }
-        Ok(shaped)
-    }
-}
-
-/// Finds the places of notes in a shaped text. White space collapses before a
-/// text is shaped, so the places are counted in the other characters.
-struct NotePlaces<'a> {
-    notes: std::iter::Peekable<std::slice::Iter<'a, InlineNote>>,
-    /// How many characters are before each note.
-    places: Vec<usize>,
-    /// The characters before this byte are counted.
-    end: usize,
-    count: usize,
-}
-
-impl<'a> NotePlaces<'a> {
-    fn new(notes: &'a [InlineNote]) -> Self {
-        Self {
-            notes: notes.iter().peekable(),
-            places: Vec::new(),
-            end: 0,
-            count: 0,
-        }
-    }
-
-    /// Places the notes before part `index`, which comes after `text`.
-    #[inline]
-    fn before_part(&mut self, index: usize, text: &str) {
-        while self.notes.next_if(|note| note.part <= index).is_some() {
-            let new = text.get(self.end..).unwrap_or_default();
-            self.count += new.chars().filter(|c| !c.is_whitespace()).count();
-            self.end = text.len();
-            self.places.push(self.count);
-        }
-    }
-
-    /// The byte offsets in `text` after the characters before each note.
-    fn in_text(self, text: &str) -> Box<[usize]> {
-        let mut characters = text.char_indices().filter(|(_, c)| !c.is_whitespace());
-        let (mut count, mut end) = (0, 0);
-        let offset = |place: usize| {
-            if let Some(last) = place.checked_sub(count + 1) {
-                end = characters
-                    .nth(last)
-                    .map_or(text.len(), |(start, c)| start + c.len_utf8());
-                count = place;
-            }
-            end
-        };
-        self.places.into_iter().map(offset).collect()
+        places.resize(self.notes.len(), text.len());
+        typesetter.shape_with_notes(&text, &root.style, &root.chain, &runs, places.into())
     }
 }
 

@@ -85,6 +85,39 @@ fn standards_accept_notes() {
     }
 }
 
+#[test]
+fn lines_of_a_note_end_the_same_way() {
+    let note = |text: &str| {
+        let pdf = render(&format!(
+            r#"{{"v":1,"pages":[{{"notes":[{{"text":"{text}"}}]}}]}}"#
+        ));
+        annotations(&pdf)
+    };
+    let expected = note(r"One\nTwo\n\nThree");
+    assert_eq!(expected.len(), 1);
+    assert_eq!(note(r"One\r\nTwo\r\n\r\nThree"), expected);
+    assert_eq!(note(r"One\rTwo\r\rThree"), expected);
+}
+
+#[test]
+fn a_note_has_limits() {
+    let refused = |engine: &Engine, note: String| {
+        let error = engine
+            .render(format!(r#"{{"v":1,"pages":[{{"notes":[{note}]}}]}}"#).as_str())
+            .expect_err("a large note");
+        assert_eq!(error.code(), ErrorCode::LimitExceeded, "{error}");
+        error.path().expect("a path").to_owned()
+    };
+    let engine = engine();
+    let long = "a".repeat(1024 * 1024 + 1);
+    let note = format!(r#"{{"text":"{long}"}}"#);
+    assert_eq!(refused(&engine, note), "pages[0].notes[0].text");
+    // The color is not even parsed.
+    let color = format!("rgb({})", "0 ".repeat(100_000));
+    let note = format!(r#"{{"text":"a","color":"{color}"}}"#);
+    assert_eq!(refused(&engine, note), "pages[0].notes[0].color");
+}
+
 #[track_caller]
 fn assert_refused(engine: &Engine, page: &str, path: &str, message: &str) {
     let json = format!(r#"{{"v":1,"pages":[{page}]}}"#);

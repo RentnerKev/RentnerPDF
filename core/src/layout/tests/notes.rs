@@ -190,6 +190,75 @@ fn a_note_goes_with_the_line_of_its_text() {
 }
 
 #[test]
+fn spaces_that_stay_are_in_front_of_a_note() {
+    for (class, before) in [
+        ("whitespace-pre", "A   "),
+        ("whitespace-pre", "A\\tB\\t"),
+        ("whitespace-pre-wrap", "A  B  "),
+        ("", "A\u{a0}\u{a0}"),
+        ("", "A\u{3000}"),
+    ] {
+        let parts = format!(r#""{before}",{},"C""#, note("n"));
+        let list = paint(&text(class, &parts));
+        assert_notes(&list.pages[0], &[("n", width_of("", before), 0.0)]);
+    }
+    // White space that collapses is behind the note.
+    for class in ["", "whitespace-nowrap", "whitespace-pre-line"] {
+        let parts = format!(r#""A   ",{},"  C""#, note("n"));
+        let list = paint(&text(class, &parts));
+        assert_notes(&list.pages[0], &[("n", width_of("", "A"), 0.0)]);
+    }
+    // Each span has its own rule.
+    let parts = format!(
+        r#""A  ",{{"t":"span","className":"whitespace-pre","text":["  ",{}]}},{},"C""#,
+        note("a"),
+        note("b"),
+    );
+    let list = paint(&text("", &parts));
+    let x = width_of("", "A   ");
+    assert_notes(&list.pages[0], &[("a", x, 0.0), ("b", x + ICON, 0.0)]);
+}
+
+#[test]
+fn a_note_is_after_the_hyphen_of_its_line() {
+    let parts = format!(r#""Silben\u00ad",{},"trennung""#, note("n"));
+    let list = paint(&text("w-[60pt]", &parts));
+    assert_notes(&list.pages[0], &[("n", width_of("", "Silben-"), 0.0)]);
+    // The same place without a break in the word.
+    let list = paint(&text("", &parts));
+    assert_notes(&list.pages[0], &[("n", width_of("", "Silben"), 0.0)]);
+}
+
+#[test]
+fn notes_at_the_edge_of_the_page_stay_next_to_each_other() {
+    let parts = format!(r#""End",{},{},{}"#, note("a"), note("b"), note("c"));
+    let list = paint(&text("text-right", &parts));
+    assert_notes(
+        &list.pages[0],
+        &[("a", 164.0, 0.0), ("b", 176.0, 0.0), ("c", 188.0, 0.0)],
+    );
+    let parts = format!(r#""\u05d0\u05d1",{},{}"#, note("a"), note("b"));
+    let list = paint(&text("text-left", &parts));
+    let notes = notes_of(&list.pages[0]);
+    assert_eq!((notes[0].1, notes[1].1), (12.0, 0.0), "{notes:?}");
+    // Notes of other places have their own way back.
+    let box_notes = r#""notes":[{"text":"1"},{"text":"2"}]"#;
+    let list = paint(&format!(
+        r#"{{"t":"view","className":"absolute left-[190pt] top-[95pt] w-[40pt] h-[20pt]",{box_notes}}},
+        {{"t":"view","className":"absolute left-[150pt] top-[10pt] w-[100pt] h-[20pt]",{box_notes}}}"#
+    ));
+    assert_notes(
+        &list.pages[0],
+        &[
+            ("1", 188.0, 88.0),
+            ("2", 174.0, 88.0),
+            ("1", 188.0, 12.0),
+            ("2", 174.0, 12.0),
+        ],
+    );
+}
+
+#[test]
 fn a_note_in_text_that_is_cut_off_is_at_the_end_of_the_line() {
     let list = paint(&text(
         "truncate w-[60pt]",

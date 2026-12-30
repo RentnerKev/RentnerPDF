@@ -92,6 +92,8 @@ struct CellContent {
     first_field: Option<Kind>,
     /// Notes are parts of the text until the cell turns out to have none.
     notes: usize,
+    /// Index of the cell's first debug path, fixed up when it ends.
+    debug_from: usize,
 }
 
 impl CellContent {
@@ -419,7 +421,11 @@ impl<'a> Builder<'a> {
                     }
                     (cell, debug)
                 };
-                (State::Cell(cell, CellContent::default()), debug)
+                let content = CellContent {
+                    debug_from: self.debug.as_ref().map_or(0, Vec::len),
+                    ..CellContent::default()
+                };
+                (State::Cell(cell, content), debug)
             }
             Kind::PageNumber | Kind::PageReference | Kind::TotalPages | Kind::Marker => {
                 let (field, debug) = element::placeholder(kind, attributes).map_err(at)?;
@@ -541,7 +547,8 @@ impl<'a> Builder<'a> {
             (State::Page { page, .. }, Kind::Note) => placed(Segment::Note(page.notes.len())),
             (State::Slot { notes, .. }, Kind::Note) => placed(Segment::Note(notes.len())),
             (State::View(view), Kind::Note) => placed(Segment::Note(view.notes.len())),
-            // Notes in front of a text get the path of the cell's own notes.
+            // Notes in front of a text get the path of the cell's own notes
+            // until the cell ends.
             (State::Cell(_, content), Kind::Note) => placed(if content.has_text() {
                 Segment::CellTextPart(content.text.next_index())
             } else {
@@ -736,10 +743,34 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Notes in front of the text of a cell are parts of that text; their
+    /// debug paths say so.
+    fn move_debug_paths(&mut self, cell: Segment, content: &CellContent) {
+        let from = content.debug_from;
+        let Some(paths) = self.debug.as_mut().filter(|paths| paths.len() > from) else {
+            return;
+        };
+        let cell = Self::path_of(&self.frames, Some(cell));
+        let mut notes = 0;
+        for (index, part) in content.text.parts.iter().enumerate() {
+            match part {
+                TextPart::Note(_) => {}
+                TextPart::Text(text) if values::is_blank(text) => continue,
+                _ => break,
+            }
+            let path = format!("{cell}.notes[{notes}]");
+            notes += 1;
+            let entry = paths.iter_mut().skip(from).find(|entry| entry.path == path);
+            if let Some(entry) = entry {
+                entry.path = format!("{cell}.children[0].text[{index}]");
+            }
+        }
+    }
+
     /// A cell holds content nodes, or text and placeholders that become one
     /// text node; mixing them is an error, as in the own runtime.
     fn finish_cell(
-        &self,
+        &mut self,
         mut cell: CellNode,
         content: CellContent,
         segment: Segment,
@@ -754,6 +785,7 @@ impl<'a> Builder<'a> {
             return Ok(cell);
         }
         if cell.children.is_empty() {
+            self.move_debug_paths(segment, &content);
             cell.children = vec![Node::Text(TextNode::new(content.text.finish()))];
             return Ok(cell);
         }

@@ -51,6 +51,7 @@ impl<'a> Fields<'a> {
             self.field(&Placed::framed(field), out)?;
         }
         for area in &page.notes {
+            out.comment(area);
             for item in notes::icon_items(area) {
                 out.shape(&item)?;
             }

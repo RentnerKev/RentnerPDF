@@ -51,6 +51,7 @@ impl Painter<'_, '_> {
             return;
         }
         let step = ICON_SIZE + GAP;
+        let group = notes.start;
         let right = area.x + area.width - ICON_SIZE;
         let (mut x, mut y) = (right, area.y);
         for index in notes {
@@ -64,7 +65,7 @@ impl Painter<'_, '_> {
                 width: ICON_SIZE,
                 height: ICON_SIZE,
             };
-            self.note(index, icon, icon);
+            self.note(index, group, icon, icon);
             x -= step;
         }
     }
@@ -105,11 +106,11 @@ impl Painter<'_, '_> {
                 (line.x, line.top - first_top + line.baseline)
             });
             // Notes at the same place are next to each other.
-            let shift = match previous {
-                Some((last, shift)) if last == place => shift + ICON_SIZE,
-                _ => 0.0,
+            let (shift, group) = match previous {
+                Some((last, shift, group)) if last == place => (shift + ICON_SIZE, group),
+                _ => (0.0, note.index),
             };
-            previous = Some((place, shift));
+            previous = Some((place, shift, group));
             let left = if place.is_rtl {
                 place.x - ICON_SIZE - shift
             } else {
@@ -129,12 +130,13 @@ impl Painter<'_, '_> {
                 width: 2.0 * TEXT_END,
                 ..icon
             };
-            self.note(note.index, icon, icon.union(text_end));
+            self.note(note.index, group, icon, icon.union(text_end));
         }
     }
 
-    /// Note `index` with its `icon`, if some of `area` is visible.
-    fn note(&mut self, index: u32, icon: Bounds, area: Bounds) {
+    /// Note `index` with its `icon`, if some of `area` is visible. `group` is
+    /// the first note at the same place.
+    fn note(&mut self, index: u32, group: u32, icon: Bounds, area: Bounds) {
         // Rows that are painted again say nothing new.
         if self.repeated.is_some() || self.artifact == Some(ArtifactKind::Pagination) {
             return;
@@ -152,17 +154,35 @@ impl Painter<'_, '_> {
         self.notes.push(NoteArea {
             x: shown.x + (shown.width - ICON_SIZE) / 2.0,
             y: shown.y + (shown.height - ICON_SIZE) / 2.0,
+            group,
             note: Arc::clone(note),
             key: ContentKey::Note(index),
         });
     }
 }
 
-/// Moves the icons of `notes` onto a page of this size.
+/// Moves the icons of `notes` onto a page of this size. Those of one place
+/// move together, so that none of them covers another.
 pub(super) fn keep_on_page(notes: &mut [NoteArea], width: f32, height: f32) {
-    for note in notes {
-        note.x = note.x.min(width - ICON_SIZE).max(0.0);
-        note.y = note.y.min(height - ICON_SIZE).max(0.0);
+    let (right, bottom) = (width - ICON_SIZE, height - ICON_SIZE);
+    for group in notes.chunk_by_mut(|note, next| note.group == next.group) {
+        let x = way_back(group.iter().map(|note| note.x), right);
+        let y = way_back(group.iter().map(|note| note.y), bottom);
+        for note in group {
+            note.x = (note.x + x).min(right).max(0.0);
+            note.y = (note.y + y).min(bottom).max(0.0);
+        }
+    }
+}
+
+/// How far `edges` have to move to be between zero and `last`.
+fn way_back(edges: impl Iterator<Item = f32>, last: f32) -> f32 {
+    let ends = (f32::INFINITY, f32::NEG_INFINITY);
+    let (start, end) = edges.fold(ends, |(start, end), edge| (start.min(edge), end.max(edge)));
+    if start < 0.0 {
+        -start
+    } else {
+        (last - end).min(0.0).max(-start)
     }
 }
 
@@ -245,8 +265,11 @@ impl<'a> Places<'a> {
         };
         let more = start..(cluster + 1).max(start);
         let end = more.end;
-        let width = width + self.paragraph.width_in(shown, more, self.visible_end);
+        let mut width = width + self.paragraph.width_in(shown, more, self.visible_end);
         self.measured = (end, width);
+        if end == shown.clusters.end {
+            width += self.paragraph.hyphen_width(shown);
+        }
         let is_rtl = self
             .paragraph
             .runs

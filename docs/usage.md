@@ -1806,7 +1806,7 @@ const offer = (
 - A note takes no space, so the document has the same lines and pages without it. The icon can cover what is under it. The space in front of a note belongs to the text, so write `word<Note>…</Note>`.
 - The text is plain, with `{'\n'}` for a new line. `title` is above it, often with the name of the author, `color` is that of the icon and of the window, and `date` is shown by many readers. A note without a `date` has none.
 - The icon is 12 pt wide at every zoom in readers that support it, and also printed. For copies without notes, render the document without them, for example with `{isDraft && <Note>…</Note>}`.
-- [`<PdfViewer>`](#pdf-viewer) shows the text of a note when the pointer is over it or it has the focus. In tagged PDFs, notes come after the text or box that they belong to, and all PDF/A versions and PDF/UA-1 allow them.
+- [`<PdfViewer>`](#pdf-viewer) and [`<PdfPreview>`](#live-preview) show the text of a note when the pointer is over it or it has the focus. In tagged PDFs, notes come after the text or box that they belong to, and all PDF/A versions and PDF/UA-1 allow them.
 - A form field cannot have a note; put it next to the field.
 - As a function, it is `note('Check the price')` or `note({ title: 'Sales' }, 'Check the price')`, among the parts of a `text()` or the children of a `page()`, `view()` or `cell()`.
 

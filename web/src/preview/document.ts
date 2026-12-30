@@ -53,6 +53,7 @@ export function pageContent(page: PreviewPage): PdfPageContent {
         links: page.links,
         // The page shows the values; a preview has no fields to fill in.
         fields: [],
+        comments: page.comments,
     }
     contents.set(page, content)
     return content
