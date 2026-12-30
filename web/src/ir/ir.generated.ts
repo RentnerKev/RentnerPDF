@@ -40,7 +40,13 @@ facturX?: FacturX,
  * and false otherwise. The standards `pdf-ua-1`,
  * `pdf-a-1a`, `pdf-a-2a` and `pdf-a-3a` imply it.
  */
-tagged?: boolean, };
+tagged?: boolean, 
+/**
+ * Draws the boxes of the layout over the pages, with their padding and
+ * margin, to find mistakes. The layout stays the same. The result has
+ * a `DEBUG_LAYOUT` warning, and a `standards` entry makes it an error.
+ */
+debugLayout?: boolean, };
 
 export type Hyphenation = { 
 /**

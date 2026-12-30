@@ -32,6 +32,8 @@ export interface RenderToPdfOptions {
     readonly onProgress?: RenderOptions['onProgress']
     /** Receives the warnings of the render, like `RenderOptions.onWarning`. */
     readonly onWarning?: RenderOptions['onWarning']
+    /** Draws the boxes of the layout, like `RenderOptions.debugLayout`. */
+    readonly debugLayout?: boolean | undefined
 }
 
 /** Options of `renderToPreview`. */

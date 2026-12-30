@@ -240,8 +240,9 @@ const selections = [
         // files that it loads (#530): +1,572 B, 50,346 bytes. Callbacks that
         // do not keep the input in memory (#529): +91 B, 50,457 bytes. 1.5.0:
         // form fields in the layout (#549): +901 B, 51,358 bytes. Lists and
-        // images behind boxes (#550, #551): +1,024 B, 52,382 bytes.
-        budget: 51 * 1024 + 512,
+        // images behind boxes (#550, #551): +1,024 B, 52,382 bytes. The boxes
+        // of the layout and the start view (#554, #553): 52,771 bytes.
+        budget: 52 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -350,8 +351,9 @@ const selections = [
         // for WebAssembly files from before 1.2.0 (#537): -509 B, 60,159
         // bytes. 1.5.0: form fields in the layout (#549): +1,029 B, 61,188
         // bytes. Lists and images behind boxes (#550, #551): +896 B, 62,084
-        // bytes.
-        budget: 61 * 1024,
+        // bytes. The boxes of the layout and the start view (#554, #553):
+        // 62,509 bytes.
+        budget: 61 * 1024 + 512,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

@@ -82,8 +82,8 @@ pub(crate) struct PageLook {
 /// The vertical extent of a page's content area.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Area {
-    pub(super) top: f32,
-    pub(super) bottom: f32,
+    pub(in crate::layout) top: f32,
+    pub(in crate::layout) bottom: f32,
 }
 
 impl Area {

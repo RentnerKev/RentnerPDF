@@ -389,6 +389,9 @@ describe('usage snippets', () => {
                 path: 'pages[0].children[1]',
             },
         ])
+        // The tint of the padding.
+        const framed = pdfText(exported<Uint8Array>(module, 'framed'))
+        expect(framed.includes('/ca 0.2')).toBe(true)
     })
 
     test('right-to-left, emoji and variable font snippets render cleanly', () => {

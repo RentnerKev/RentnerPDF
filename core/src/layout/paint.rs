@@ -28,6 +28,9 @@
 //! them ends, before the next positioned box and at the end of the page, so
 //! that no background of a later box covers them.
 //!
+//! With `debugLayout`, the frames of all boxes come last on every page
+//! (`frames`).
+//!
 //! In tagged documents every item belongs to a [`MarkSpan`]: the content of
 //! a box (a leaf of the structure tree) or an artifact. Backgrounds,
 //! borders, the page background and letterhead, headers and footers,
@@ -35,6 +38,7 @@
 //! box painted again) are artifacts.
 
 mod background;
+mod frames;
 mod gradient;
 mod inline;
 mod lists;
@@ -50,6 +54,7 @@ mod text_lines;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
+use frames::Frame;
 use gradient::Slices;
 use lists::PendingMark;
 pub(super) use repeats::count_images;
@@ -65,6 +70,7 @@ use super::paginate::{Fragment, FragmentKind, Pagination};
 use super::placements::{hoisted_children, painted_children};
 use super::regions::{PreparedRegion, RegionCache};
 use super::structure::Tagging;
+use super::template::Area;
 use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{
@@ -100,6 +106,8 @@ pub(super) struct PagePaint {
     pub(super) links: Vec<LinkArea>,
     pub(super) forms: Vec<FieldArea>,
     elements: Vec<ElementArea>,
+    /// Drawn at the end of the page, see [`Painter::draw_frames`].
+    frames: Vec<Frame>,
 }
 
 /// The place and structure marks of a subtree painted as an artifact.
@@ -141,6 +149,9 @@ pub(super) fn paint_subtree(
         pending_marks: Vec::new(),
         slices: None,
         column_parts: None,
+        frames: Vec::new(),
+        area: None,
+        column_areas: HashMap::new(),
     };
     painter.subtree(id, x, y);
     painter.draw_outlines(0);
@@ -154,6 +165,7 @@ pub(super) fn paint_subtree(
         links: painter.links,
         forms: painter.forms,
         elements: painter.elements,
+        frames: painter.frames,
     })
 }
 
@@ -243,6 +255,9 @@ pub(super) fn paint(
             pending_marks: Vec::new(),
             slices: Some(&mut slices),
             column_parts: None,
+            frames: Vec::new(),
+            area: None,
+            column_areas: HashMap::new(),
         };
         let faded = template.opacity < 1.0;
         if faded {
@@ -347,6 +362,7 @@ pub(super) fn paint(
                 }
             }
         }
+        painter.area = Some(page.area);
         for fragment in &page.fragments {
             painter.fragment(fragment);
         }
@@ -354,6 +370,10 @@ pub(super) fn paint(
         painter.draw_outlines(0);
         if faded {
             painter.end_group(DisplayItem::PopOpacity);
+        }
+        if tree.shows_frames {
+            painter.page_frame(page, template);
+            painter.draw_frames();
         }
         if let Some(error) = painter.error {
             return Err(error);
@@ -449,6 +469,12 @@ struct Painter<'t, 'f> {
     slices: Option<&'t mut Slices<'f>>,
     /// The split boxes of the box with columns that is painted whole.
     column_parts: Option<gradient::Parts>,
+    /// The boxes on the page whose frames are drawn at its end.
+    frames: Vec<Frame>,
+    /// Where the content of the page is, for boxes in it.
+    area: Option<Area>,
+    /// Where the columns of the boxes in `frames` are on the page.
+    column_areas: HashMap<BoxId, Area>,
 }
 
 impl Painter<'_, '_> {
@@ -545,6 +571,9 @@ impl Painter<'_, '_> {
         let node = self.tree.node(id);
         if self.tree.has_transforms {
             self.push_transform(id, bounds);
+        }
+        if self.tree.shows_frames {
+            self.frame(id, bounds, (first, last));
         }
         if node.nav().is_some() {
             self.navigate(id, bounds.x, bounds.y, bounds.height);

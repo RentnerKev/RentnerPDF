@@ -220,6 +220,25 @@ fn check_invoice_attachment(invoice: &Attachment, index: usize) -> Result<(), Er
     Ok(())
 }
 
+/// Checks that a file with a standard has no frames of `debugLayout`. The
+/// preview of its document may have them.
+///
+/// # Errors
+///
+/// [`ErrorCode::StandardViolation`] if it would.
+pub(crate) fn check_frames(document: &Document) -> Result<(), Error> {
+    match document.standards.first() {
+        Some(standard) if document.shows_layout() => Err(violation(
+            format!(
+                "`debugLayout` draws over the pages, which a file with {} must not have: leave one of them out",
+                standard.as_str()
+            ),
+            "debugLayout",
+        )),
+        _ => Ok(()),
+    }
+}
+
 fn violation(message: impl Into<String>, path: impl Into<String>) -> Error {
     Error::new(ErrorCode::StandardViolation, message).at(path)
 }

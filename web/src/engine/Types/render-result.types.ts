@@ -17,7 +17,8 @@ import type { SourceLocation } from '../../jsx/Types/element.types.ts'
  * default family and stays a warning. `UNSUPPORTED_SVG_FEATURE` reports a
  * skipped SVG feature and becomes an `UNSUPPORTED_IMAGE` error in strict mode.
  * `UNKNOWN_PROPERTY` is a property that a component does not know, such as
- * `language` instead of `lang`; it always stays a warning.
+ * `language` instead of `lang`; it always stays a warning, and so does
+ * `DEBUG_LAYOUT`: the pages show the boxes of the layout (`debugLayout`).
  * Strict-mode errors name the warning's code in `RentnerPdfError.warning`.
  */
 export type RentnerPdfWarningCode =
@@ -33,6 +34,7 @@ export type RentnerPdfWarningCode =
     | 'UNREGISTERED_FONT'
     | 'UNSUPPORTED_SVG_FEATURE'
     | 'UNKNOWN_PROPERTY'
+    | 'DEBUG_LAYOUT'
 
 /** A problem the engine worked around, for example an unknown class. */
 export interface RenderWarning {

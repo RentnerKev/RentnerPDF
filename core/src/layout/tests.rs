@@ -20,6 +20,7 @@ mod content_limits;
 mod data_tables;
 mod decorations;
 mod direction;
+mod frames;
 mod gradients;
 mod indent;
 mod invariants;

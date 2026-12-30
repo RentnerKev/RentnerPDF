@@ -111,6 +111,22 @@ impl Painter<'_, '_> {
         self.push_scope(id, kind, start);
     }
 
+    /// The open transforms as one, if there are any; `None` where they leave
+    /// nothing to see.
+    pub(super) fn frame_transform(&self) -> Option<Option<Affine>> {
+        let mut transform: Option<Affine> = None;
+        for scope in &self.scopes {
+            match scope.kind {
+                ScopeKind::Hidden => return None,
+                ScopeKind::Transform(matrix) => {
+                    transform = Some(transform.map_or(matrix, |outer| outer * matrix));
+                }
+                ScopeKind::Opacity | ScopeKind::Clip(_) => {}
+            }
+        }
+        Some(transform)
+    }
+
     /// Starts the group of box `id` if it has an `opacity` below 1.
     pub(super) fn push_opacity(&mut self, id: BoxId, opacity: f32) {
         if opacity < 1.0 {
@@ -317,6 +333,9 @@ impl Painter<'_, '_> {
             height: layout.size.height,
         };
         self.push_transform(row, bounds);
+        if self.tree.shows_frames {
+            self.frame(row, bounds, (true, true));
+        }
         self.navigate(row, bounds.x, bounds.y, bounds.height);
         self.push_opacity(row, node.style.opacity);
         self.decoration(row, bounds.x, bounds.y, bounds.height, true, true);

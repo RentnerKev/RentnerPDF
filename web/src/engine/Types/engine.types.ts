@@ -82,7 +82,7 @@ export interface EngineOptions {
      * `INVALID_DOCUMENT` errors, and `MISSING_GLYPH` into a `FONT_NOT_FOUND`
      * error. `IGNORED_VARIANT`, `NO_EFFECT`, `UNREGISTERED_FONT` and
      * `UNKNOWN_PROPERTY` stay warnings, so components shared with a web UI
-     * also render in strict mode.
+     * also render in strict mode, and so does `DEBUG_LAYOUT`.
      */
     strict?: boolean
     /**
@@ -92,6 +92,14 @@ export interface EngineOptions {
      * `NODE_ENV` is `development`. `() => {}` turns that off.
      */
     onWarning?: (warning: RenderWarning) => void
+    /**
+     * Draws the boxes of the layout over the pages of every render, see
+     * `RenderOptions.debugLayout`. It replaces that of the document, so
+     * `false` turns off the boxes that a document asks for, but not those
+     * of the option of a render. Set it with `configurePdf()` to see them
+     * in the live preview, too.
+     */
+    debugLayout?: boolean | undefined
     /**
      * The app's design tokens on top of Tailwind's default theme (D-22):
      * `themeFromCss()` / `themeFromCssFile()` results, JS overrides such as

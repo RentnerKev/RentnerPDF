@@ -483,6 +483,7 @@ impl Engine {
             channel,
             cancel,
             fonts,
+            is_preview,
             ..
         } = input;
         let fonts = match fonts {
@@ -500,7 +501,7 @@ impl Engine {
         let cancel = cancel.unwrap_or_default();
         cancel.check()?;
         progress.stage(RenderStage::Read);
-        let document = match format {
+        let mut document = match format {
             InputFormat::Json if channel.is_some() => {
                 return Err(Error::new(
                     ErrorCode::InvalidDocument,
@@ -519,6 +520,12 @@ impl Engine {
             }
         };
         drop(ir);
+        if is_preview && document.shows_layout() {
+            document.drop_standards();
+        }
+        if purpose == Purpose::Pdf {
+            crate::standard::check_frames(&document)?;
+        }
         if purpose == Purpose::Viewer && crate::forms::first_field(&document).is_some() {
             return Err(Error::new(
                 ErrorCode::UnsupportedLetterhead,

@@ -117,6 +117,7 @@ impl Painter<'_, '_> {
         self.links.extend_from_slice(&paint.links);
         self.forms.extend_from_slice(&paint.forms);
         self.elements.extend_from_slice(&paint.elements);
+        self.frames.extend_from_slice(&paint.frames);
         Ok(())
     }
 

@@ -83,6 +83,20 @@ export interface RenderOptions {
      * ```
      */
     readonly onWarning?: (warning: RenderWarning) => void
+    /**
+     * Draws the boxes of the layout over the pages, with their padding and
+     * margin, to see why something is where it is. The layout stays the same.
+     * It replaces the `debugLayout` of the engine and of the document. The
+     * result has a `DEBUG_LAYOUT` warning, and a document with a `standard`
+     * fails with `STANDARD_VIOLATION`.
+     *
+     * ```ts
+     * const pdf = await render(<Invoice invoice={invoice} />, {
+     *     debugLayout: true,
+     * })
+     * ```
+     */
+    readonly debugLayout?: boolean | undefined
 }
 
 /** Options of `renderPreview` and `Engine.renderPreview`. */

@@ -9,6 +9,7 @@ import { throwIfAborted } from '../engine/abort.ts'
 import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { resolveLocationUrl } from '../engine/asset-base.ts'
 import { prepareDocumentEncoding } from '../engine/encode.ts'
+import { withDebugLayout } from '../engine/debug-layout.ts'
 import { rememberAssetBase } from '../engine/engine-asset-base.ts'
 import { fontBytes } from '../engine/fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from '../engine/lifecycle.ts'
@@ -86,12 +87,13 @@ async function renderInWorker<T>(
     signal: AbortSignal | undefined,
     options: { readonly detailed: boolean; readonly preview?: string },
     read: (reply: WorkerReply, evaluated: Evaluated) => T,
-    onProgress: RenderOptions['onProgress'],
+    { onProgress, debugLayout }: RenderOptions,
 ): Promise<T> {
     throwIfAborted(signal)
     const reporter = progressReporter(onProgress, signal)
     const evaluated = await prepareInput(input, signal)
-    const { document, locate } = evaluated
+    const { locate } = evaluated
+    const document = withDebugLayout(evaluated.document, debugLayout)
     throwIfAborted(signal)
     try {
         const transfer: ArrayBuffer[] = []
@@ -211,6 +213,7 @@ export async function openWorkerEngine(
         throw toRentnerPdfError(error)
     }
     const connected = connection
+    const { debugLayout } = options
 
     // Requests are not tracked: closing cancels them (their signals) and
     // stops the worker at once instead of waiting for its answer.
@@ -260,12 +263,17 @@ export async function openWorkerEngine(
         )
     }
 
+    /** The options of a render with those of the engine that it leaves out. */
+    function withDefaults(own: RenderOptions): RenderOptions {
+        return { ...own, debugLayout: own.debugLayout ?? debugLayout }
+    }
+
     function renderResult(
         input: RenderInput,
-        { signal, onProgress }: RenderOptions,
+        renderOptions: RenderOptions,
         preview?: string,
     ): Promise<RenderResult> {
-        return lifecycle.run(signal, (call) =>
+        return lifecycle.run(renderOptions.signal, (call) =>
             renderInWorker(
                 connected,
                 input,
@@ -275,7 +283,7 @@ export async function openWorkerEngine(
                     ...(preview === undefined ? {} : { preview }),
                 },
                 readResult,
-                onProgress,
+                withDefaults(renderOptions),
             ),
         )
     }
@@ -298,7 +306,7 @@ export async function openWorkerEngine(
                         ...(preview === undefined ? {} : { preview }),
                     },
                     readPdf,
-                    renderOptions.onProgress,
+                    withDefaults(renderOptions),
                 ),
             )
         }

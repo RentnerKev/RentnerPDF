@@ -34,6 +34,8 @@ pub struct RenderInput<'a> {
     pub(super) cancel: Option<CancelToken>,
     pub(super) progress: Option<ProgressSink>,
     pub(super) fonts: Option<FontSet>,
+    /// The PDF is a page view of the live preview, not a finished file.
+    pub(super) is_preview: bool,
 }
 
 /// How the document of a [`RenderInput`] is written.
@@ -59,6 +61,7 @@ impl<'a> RenderInput<'a> {
             cancel: None,
             progress: None,
             fonts: None,
+            is_preview: false,
         }
     }
 
@@ -149,6 +152,15 @@ impl<'a> RenderInput<'a> {
         std::mem::take(&mut self.assets)
     }
 
+    /// For the PDF that the live preview shows instead of its draw list.
+    #[cfg(feature = "live-preview")]
+    pub(crate) fn for_preview(self) -> Self {
+        Self {
+            is_preview: true,
+            ..self
+        }
+    }
+
     /// A copy that borrows the document and has no assets.
     #[cfg(feature = "live-preview")]
     pub(crate) fn without_assets(&self) -> RenderInput<'_> {
@@ -160,6 +172,7 @@ impl<'a> RenderInput<'a> {
             cancel: self.cancel.clone(),
             progress: self.progress.clone(),
             fonts: self.fonts.clone(),
+            is_preview: self.is_preview,
         }
     }
 

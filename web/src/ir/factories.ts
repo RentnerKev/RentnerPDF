@@ -276,8 +276,15 @@ export function document(
         ...(documentMeta && { meta: documentMeta }),
         pages: [...pages],
     }
-    const { standard, attachments, formFields, facturX, tagged, hyphenation } =
-        attributes
+    const {
+        standard,
+        attachments,
+        formFields,
+        facturX,
+        tagged,
+        debugLayout,
+        hyphenation,
+    } = attributes
     if (hyphenation !== undefined) {
         result.hyphenation = { ...hyphenation }
         const { exceptions } = hyphenation
@@ -300,6 +307,7 @@ export function document(
         }))
     }
     if (tagged !== undefined) result.tagged = tagged
+    if (debugLayout !== undefined) result.debugLayout = debugLayout
     return markUnknown('Document', attributes, result)
 }
 
