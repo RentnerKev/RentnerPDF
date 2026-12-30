@@ -1,0 +1,84 @@
+notes: 2 pages
+
+page 1: 419.53 x 595.28
+  rect 56.69 77.69 306.14x0.75 #000000
+  text 56.69 68.27 w=79.84 noto sans 400 normal 10.50pt #000000 "Offer 2026-0042"
+  text 334.24 536.08 w=28.59 noto sans 400 normal 9.00pt #000000 "Page 1"
+  text 56.69 106.76 w=39.10 noto sans 700 normal 15.00pt #000000 "Offer"
+  text 56.69 135.02 w=306.14 noto sans 400 normal 10.50pt #000000 "The delivery is on the agreed day between 8 and 12 o’clock."
+  text 56.69 150.02 w=306.14 noto sans 400 normal 10.50pt #000000 "Somebody has to be there to accept it, because the drivers do"
+  text 56.69 165.02 w=306.14 noto sans 400 normal 10.50pt #000000 "not leave parcels at the door. The delivery is on the agreed"
+  text 56.69 180.02 w=306.14 noto sans 400 normal 10.50pt #000000 "day between 8 and 12 o’clock. Somebody has to be there to"
+  text 56.69 195.02 w=306.14 noto sans 400 normal 10.50pt #000000 "accept it, because the drivers do not leave parcels at the door."
+  text 56.69 210.02 w=60.15 noto sans 700 normal 10.50pt #c10007 "Please read"
+  text 116.85 210.02 w=42.79 noto sans 400 normal 10.50pt #000000 " this too."
+  path 56.69 222.44 198.14x60.00 10seg nonzero #f3f4f6
+  path 56.69 222.44 198.14x60.00 20seg evenodd #000000
+  text 66.44 243.77 w=146.86 noto sans 400 normal 10.50pt #000000 "A box with a note in its corner"
+  rect 263.84 222.44 30.00x60.00 #dbeafe
+  transform 0.7071 0.7071 -0.7071 0.7071 275.99 -161.41
+  rect 311.84 231.44 42.00x42.00 #fee685
+  end transform
+  rect 56.69 291.44 221.10x0.75 #000000
+  rect 56.69 313.19 221.10x0.75 #000000
+  rect 56.69 291.44 0.75x22.50 #000000
+  rect 277.05 291.44 0.75x22.50 #000000
+  text 60.44 306.77 w=23.09 noto sans 400 normal 10.50pt #000000 "Item"
+  rect 277.80 291.44 85.04x0.75 #000000
+  rect 277.80 313.19 85.04x0.75 #000000
+  rect 277.80 291.44 0.75x22.50 #000000
+  rect 362.09 291.44 0.75x22.50 #000000
+  text 281.55 306.77 w=39.65 noto sans 400 normal 10.50pt #000000 "Amount"
+  rect 56.69 313.94 221.10x0.75 #000000
+  rect 56.69 335.69 221.10x0.75 #000000
+  rect 56.69 313.94 0.75x22.50 #000000
+  rect 277.05 313.94 0.75x22.50 #000000
+  text 60.44 329.27 w=24.22 noto sans 400 normal 10.50pt #000000 "Desk"
+  rect 277.80 313.94 85.04x0.75 #000000
+  rect 277.80 335.69 85.04x0.75 #000000
+  rect 277.80 313.94 0.75x22.50 #000000
+  rect 362.09 313.94 0.75x22.50 #000000
+  text 317.42 329.27 w=41.66 noto sans 400 normal 10.50pt #000000 "1,200.00"
+  rect 56.69 336.44 221.10x0.75 #000000
+  rect 56.69 358.19 221.10x0.75 #000000
+  rect 56.69 336.44 0.75x22.50 #000000
+  rect 277.05 336.44 0.75x22.50 #000000
+  text 60.44 351.77 w=26.06 noto sans 400 normal 10.50pt #000000 "Chair"
+  rect 277.80 336.44 85.04x0.75 #000000
+  rect 277.80 358.19 85.04x0.75 #000000
+  rect 277.80 336.44 0.75x22.50 #000000
+  rect 362.09 336.44 0.75x22.50 #000000
+  clip 56.69 367.94 120.00x15.00 6seg
+  text 56.69 379.52 w=105.41 noto sans 400 normal 10.50pt #000000 "A text that is too long"
+  text 162.10 379.52 w=8.31 noto sans 400 normal 10.50pt #000000 "…"
+  end clip
+  text 291.65 403.52 w=71.19 noto sans 400 normal 10.50pt #000000 "From the right"
+  rect 56.69 415.94 120.00x0.75 #000000
+  rect 56.69 443.69 120.00x0.75 #000000
+  rect 56.69 415.94 0.75x28.50 #000000
+  rect 175.94 415.94 0.75x28.50 #000000
+  text 63.44 434.27 w=50.65 noto sans 400 normal 10.50pt #000000 "Our terms"
+  text 56.69 465.02 w=290.91 noto sans 400 normal 10.50pt #000000 "The delivery is on the agreed day between 8 and 12 o’clock."
+  text 56.69 480.02 w=304.17 noto sans 400 normal 10.50pt #000000 "Somebody has to be there to accept it, because the drivers do"
+  text 56.69 495.02 w=286.68 noto sans 400 normal 10.50pt #000000 "not leave parcels at the door. The delivery is on the agreed"
+  text 56.69 510.02 w=291.17 noto sans 400 normal 10.50pt #000000 "day between 8 and 12 o’clock. Somebody has to be there to"
+  link 56.69 415.94 120.00x28.50 -> https://example.com/terms
+
+page 2: 419.53 x 595.28
+  rect 56.69 77.69 306.14x0.75 #000000
+  text 56.69 68.27 w=79.84 noto sans 400 normal 10.50pt #000000 "Offer 2026-0042"
+  text 334.24 536.08 w=28.59 noto sans 400 normal 9.00pt #000000 "Page 2"
+  text 56.69 90.02 w=303.47 noto sans 400 normal 10.50pt #000000 "accept it, because the drivers do not leave parcels at the door."
+  text 56.69 105.02 w=290.91 noto sans 400 normal 10.50pt #000000 "The delivery is on the agreed day between 8 and 12 o’clock."
+  text 56.69 120.02 w=304.17 noto sans 400 normal 10.50pt #000000 "Somebody has to be there to accept it, because the drivers do"
+  text 56.69 135.02 w=286.68 noto sans 400 normal 10.50pt #000000 "not leave parcels at the door. The delivery is on the agreed"
+  text 56.69 150.02 w=291.17 noto sans 400 normal 10.50pt #000000 "day between 8 and 12 o’clock. Somebody has to be there to"
+  text 56.69 165.02 w=303.47 noto sans 400 normal 10.50pt #000000 "accept it, because the drivers do not leave parcels at the door."
+  text 56.69 180.02 w=290.91 noto sans 400 normal 10.50pt #000000 "The delivery is on the agreed day between 8 and 12 o’clock."
+  text 56.69 195.02 w=304.17 noto sans 400 normal 10.50pt #000000 "Somebody has to be there to accept it, because the drivers do"
+  text 56.69 210.02 w=286.68 noto sans 400 normal 10.50pt #000000 "not leave parcels at the door. The delivery is on the agreed"
+  text 56.69 225.02 w=291.17 noto sans 400 normal 10.50pt #000000 "day between 8 and 12 o’clock. Somebody has to be there to"
+  text 56.69 240.02 w=303.47 noto sans 400 normal 10.50pt #000000 "accept it, because the drivers do not leave parcels at the door."
+
+outline
+  "Offer" page 1 56.69 90.44

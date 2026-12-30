@@ -19,6 +19,7 @@ mod forms;
 mod geom;
 #[cfg(feature = "letterhead-redraw")]
 mod letterhead;
+mod notes;
 mod svg_glyph;
 mod tags;
 mod vector;
@@ -409,6 +410,14 @@ pub(crate) fn write(
                 &mut pdf_fonts,
             )?);
         }
+        let mut notes = Vec::with_capacity(page.notes.len());
+        for area in &page.notes {
+            cancel.check()?;
+            notes.push((
+                area.key,
+                notes::annotation(area, &mut surface, &mut pdf_fonts)?,
+            ));
+        }
         surface.finish();
         for link in &page.links {
             if let Some(annotation) = links.annotation(link) {
@@ -418,6 +427,14 @@ pub(crate) fn write(
                 } else {
                     pdf_page.add_annotation(annotation);
                 }
+            }
+        }
+        for (key, note) in notes {
+            if tagged {
+                let id = pdf_page.add_tagged_annotation(note);
+                leaves.annotation(key, id);
+            } else {
+                pdf_page.add_annotation(note);
             }
         }
         for widget in widgets {

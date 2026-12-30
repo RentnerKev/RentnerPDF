@@ -5,6 +5,7 @@ import {
     document,
     Fragment,
     Link,
+    Note,
     Page,
     page,
     PageNumber,
@@ -223,6 +224,25 @@ describe('renderToIr', () => {
         ).toMatchObject({
             fileName: import.meta.path,
             lineNumber: lineOf('className="source-marker"'),
+        })
+    })
+
+    test('a note in a text keeps its source', () => {
+        const { locate } = evaluateSync(
+            <Document>
+                <Page>
+                    <Text>
+                        {'Total '}
+                        <Note color="#112233" title="note-marker">
+                            Check
+                        </Note>
+                    </Text>
+                </Page>
+            </Document>,
+        )
+        expect(locate?.('pages[0].children[0].text[1].color')).toMatchObject({
+            fileName: import.meta.path,
+            lineNumber: lineOf('title="note-marker"'),
         })
     })
 
@@ -517,7 +537,7 @@ describe('invalid trees', () => {
                 </Document>,
             ),
         ).toThrow(
-            '<Text> accepts strings, numbers, placeholders and inline <Text> or <Link> elements. Found <View>.',
+            '<Text> accepts strings, numbers, placeholders, notes and inline <Text> or <Link> elements. Found <View>.',
         )
     })
 

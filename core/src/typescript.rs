@@ -192,11 +192,12 @@ macro_rules! union_type {
 pub(crate) use union_type;
 
 /// The IR sources, for the doc comments of their fields.
-const SOURCES: [&str; 11] = [
+const SOURCES: [&str; 12] = [
     include_str!("ir.rs"),
     include_str!("ir/fields.rs"),
     include_str!("ir/form.rs"),
     include_str!("ir/hyphenation.rs"),
+    include_str!("ir/note.rs"),
     include_str!("ir/standard.rs"),
     include_str!("ir/style.rs"),
     include_str!("ir/table.rs"),

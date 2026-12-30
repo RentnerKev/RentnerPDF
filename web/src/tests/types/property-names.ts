@@ -42,6 +42,7 @@ interface ComponentProps {
     PageReference: Props.PageReferenceProps
     TotalPages: Props.TotalPagesProps
     Marker: Props.MarkerProps
+    Note: Props.NoteProps<ReactNode>
     TocEntry: Props.TocEntryProps
     InvoiceTitle: InvoiceProps.InvoiceComponentProps
     InvoiceParty: InvoiceProps.InvoicePartyProps
@@ -91,6 +92,7 @@ export const complete: {
     PageReference: true,
     TotalPages: true,
     Marker: true,
+    Note: true,
     TocEntry: true,
     InvoiceTitle: true,
     InvoiceParty: true,

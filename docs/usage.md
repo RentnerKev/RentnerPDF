@@ -22,7 +22,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Styling](#styling): `className`, `style`, space and lines between children, underlines, alignment, invisible boxes, opacity, gradients, shadows, transforms, themes, editor support
 - [Tables](#tables): element tables, data tables and one line between cells
 - [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
-- [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks): pictures, drawings, [QR codes](#qr-codes), destinations
+- [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks): pictures, drawings, [QR codes](#qr-codes), destinations, [notes](#notes)
 - [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, truncated text, hyphenation, justification
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, attachments, XMP metadata
 - [E-invoices](#e-invoices): what is supported, writing, reading, validation and reports
@@ -708,9 +708,10 @@ The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pd
 | `Anchor`                                                                              | `id`, `bookmark`                                                                                                                                                                     | –                                                        |
 | `PageBreak`                                                                           | –                                                                                                                                                                                    | –                                                        |
 | `Keep`                                                                                | `withNext` and the `View` props                                                                                                                                                      | content                                                  |
+| `Note`                                                                                | `title`, `color`, `date` ([notes](#notes))                                                                                                                                           | strings, numbers                                         |
 | `PageNumber`, `TotalPages`, `Marker`                                                  | `format`; `scope` (`'document'`, `'section'`); `name`, `select`                                                                                                                      | –                                                        |
 
-"Content" is `View`, `Text`, `Image`, `Svg`, `QrCode`, the [form fields](#form-fields), `Table`, `Link`, `Anchor`, `PageBreak` and `Keep`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored.
+"Content" is `View`, `Text`, `Image`, `Svg`, `QrCode`, the [form fields](#form-fields), `Table`, `Link`, `Anchor`, `PageBreak`, `Keep` and `Note`. Text belongs inside `Text` (or a `Cell`); white space between boxes is ignored.
 
 `@rentnerkev/pdf` and `@rentnerkev/pdf/react` export the types used by the props, including `Style`, `StyleLength`, `PageSize`, `Orientation`, `PageNumbering`, `PageNumberFormat`, `NumberFormat`, `RunningTotals`, `TableTotals`, `Standard`, `FacturX`, `Relationship`, `Dir` and `TextAlign`. The main entry exports the factories' input types (`DocumentInput`, `PageInput`, `NodeInput`, …) and the generated document and node types under `ir`. Input lists are readonly, so a `readonly NodeInput[]` can be passed as `children`. The package writes the columnar wire fields internally (`Document.channel`, `TableNode.rows`, `TableColumn.text` and `TableColumn.values`).
 
@@ -1775,6 +1776,39 @@ const codes = (
 - The squares have the text color, such as `text-blue-900`, and what is behind the code shows through between them. Keep the code much darker than its background. Many scanners cannot read a light code on a dark background.
 - A margin of four squares belongs to the code. `quietZone={false}` leaves it out where the page is empty around it anyway.
 - As a function, it is `qrCode({ value, alt })`. The [invoice components](recipes/zugferd.md#qr-code-for-the-transfer) have a code that fills in a transfer.
+
+### Notes
+
+`Note` adds a comment for the reader of the PDF: a small icon that opens a window with the text. It suits drafts, for example questions about a contract:
+
+<!-- snippet: web/src/tests/docs/usage/notes.tsx#notes -->
+
+```tsx
+import { Note, Text, View } from '@rentnerkev/pdf'
+
+const offer = (
+    <View className="rounded border p-4">
+        <Note title="Accounting" color="#fda4af">
+            The VAT ID is missing.
+        </Note>
+        <Text>
+            Delivery in week 7
+            <Note title="Sales" date="2026-12-30">
+                Does the customer know this date?
+            </Note>
+            , free of charge
+        </Text>
+    </View>
+)
+```
+
+- In a `Text`, the icon is next to the text before it, and moves with it to the next line or page. As a child of a `Page`, a box or a `Cell`, it is in the top right corner, several from right to left. Notes of a `Page` are on its first page.
+- A note takes no space, so the document has the same lines and pages without it. The icon can cover what is under it. The space in front of a note belongs to the text, so write `word<Note>…</Note>`.
+- The text is plain, with `{'\n'}` for a new line. `title` is above it, often with the name of the author, `color` is that of the icon and of the window, and `date` is shown by many readers. A note without a `date` has none.
+- The icon is 12 pt wide at every zoom in readers that support it, and also printed. For copies without notes, render the document without them, for example with `{isDraft && <Note>…</Note>}`.
+- [`<PdfViewer>`](#pdf-viewer) and [`<PdfPreview>`](#live-preview) show the text of a note when the pointer is over it or it has the focus. In tagged PDFs, notes come after the text or box that they belong to, and all PDF/A versions and PDF/UA-1 allow them.
+- A form field cannot have a note; put it next to the field.
+- As a function, it is `note('Check the price')` or `note({ title: 'Sales' }, 'Check the price')`, among the parts of a `text()` or the children of a `page()`, `view()` or `cell()`.
 
 ## Languages, scripts and typography
 
@@ -3655,7 +3689,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
 | Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
 | Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`                                                                                                                                                                                                    |
-| PDF features  | Encryption, additional annotation types, and merging other PDFs beyond letterhead pages                                                                                                                                                                                                               |
+| PDF features  | Encryption, highlights and other annotations besides links, form fields and [notes](#notes), and merging other PDFs beyond letterhead pages                                                                                                                                                           |
 | Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                          |
 | Runtimes      | Edge runtimes other than Cloudflare Workers with Wrangler (Next.js' edge runtime, Nitro's `cloudflare-*` presets); bundler plugins other than the one for Vite that serve the engine files in browser builds ([manual setup](#copy-the-engine-files)); React documents in the worker engine           |
 

@@ -1058,3 +1058,61 @@ fn list_markers_pass_the_checks_of_pdf_ua() {
          L{ListNumbering=Disc}(LI(Lbl(mc) LBody(mc)))))))"
     );
 }
+
+#[test]
+fn notes_come_after_the_text_that_they_are_in() {
+    let pdf = render(&tagged(&[r#"{"notes":[{"text":"Page"}],"children":[
+            {"t":"text","role":"h1","text":["Chap",{"t":"note","text":"One"},"ter"]},
+            {"t":"view","notes":[{"text":"Box"}],"children":[{"t":"text","text":"Text"}]}]}"#]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(Annot(annot) H1{T=Chapter}(mc Annot(annot)) P(mc) Annot(annot))"
+    );
+    let pdf = render(&tagged(&[
+        r#"{"children":[{"t":"view","href":"https://example.com","notes":[{"text":"no"}],
+            "children":[{"t":"text","text":["Vis",{"t":"note","text":"no"},"it"]}]}]}"#,
+    ]));
+    assert!(contains(&pdf, "/Contents(Visit)"));
+}
+
+#[test]
+fn a_note_has_an_element_wherever_it_is() {
+    let pdf = render(&tagged(&[
+        r#"{"children":[{"t":"text","text":[{"t":"note","text":"Alone"}]}]}"#,
+    ]));
+    assert_eq!(outline(&pdf), "Document{Lang=en}(P(Annot(annot)))");
+    // Notes of spans come after the text of their span.
+    let pdf = render(&tagged(&[r#"{"children":[{"t":"text","text":[
+            {"t":"note","text":"First"},
+            {"t":"span","text":["One",{"t":"note","text":"Second"}]},
+            {"t":"span","text":"Two"},
+            {"t":"note","text":"Third"}]}]}"#]));
+    assert_eq!(all(&pdf, "Annot").len(), 3);
+    // Only entries can be in a table of contents.
+    let pdf = render(&tagged(&[
+        r#"{"children":[{"t":"view","role":"toc","notes":[{"text":"Box"}],"children":[
+            {"t":"view","role":"tocitem","children":[{"t":"text","text":"One"}]}]}]}"#,
+    ]));
+    assert_eq!(
+        outline(&pdf),
+        "Document{Lang=en}(TOC(TOCI(mc) TOCI(Annot(annot))))"
+    );
+}
+
+#[test]
+fn notes_of_headers_have_one_element_for_all_pages() {
+    let pdf = render(&tagged(&[r#"{"size":{"width":300,"height":200},
+        "header":{"t":"text","text":["Page ",{"t":"pageNumber"},{"t":"note","text":"Header"}]},
+        "children":[{"t":"text","text":"First","className":"break-after-page"},{"t":"text","text":"Second"}]}"#]));
+    assert_eq!(all(&pdf, "Annot"), ["Annot(annot annot)"]);
+}
+
+#[test]
+fn notes_that_are_not_shown_have_no_element() {
+    let pdf = render(&tagged(&[r#"{"children":[
+            {"t":"view","className":"h-[10pt] overflow-hidden","children":[
+                {"t":"text","className":"mt-[60pt]","text":["Cut",{"t":"note","text":"no"}]}]},
+            {"t":"text","className":"invisible","text":["Hidden",{"t":"note","text":"no"}]},
+            {"t":"text","text":["Shown",{"t":"note","text":"yes"}]}]}"#]));
+    assert_eq!(all(&pdf, "Annot"), ["Annot(annot)"]);
+}

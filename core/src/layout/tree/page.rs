@@ -34,6 +34,7 @@ impl Builder<'_> {
             index,
             BoxKind::Container,
         )?;
+        self.page_notes(root, &page.notes)?;
         let mut styles = style.nodes.iter();
         self.children(root, &page.children, &mut styles, lang)?;
         let content_end = self.tree.nodes.len();

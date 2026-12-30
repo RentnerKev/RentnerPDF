@@ -1,4 +1,4 @@
-//! Annotations: links and form widgets on a page.
+//! Annotations: links, notes and form widgets on a page.
 
 use crate::geometry::Rect;
 use crate::geometry::matrix::Bounds;
@@ -7,6 +7,7 @@ use crate::pdf::configure::ValidationError;
 use crate::pdf::destination::Destination;
 use crate::pdf::error::Result;
 use crate::pdf::form::OFF;
+use crate::pdf::metadata::{DateTime, pdf_date};
 use crate::pdf::page::page_root_transform;
 use crate::pdf::serialize::{Section, Serializer};
 use crate::pdf::stream::Stream;
@@ -40,6 +41,16 @@ impl Annotation {
         }
     }
 
+    fn without_alt(annotation_type: AnnotationType) -> Self {
+        Self {
+            annotation_type,
+            alt: None,
+            struct_parent: None,
+            location: None,
+            widget_parent: None,
+        }
+    }
+
     /// Writes the annotation as the object `root`.
     pub(crate) fn serialize(self, ser: &mut Serializer, root: Ref, page_height: f32) -> Result<()> {
         if self.annotation_type.can_have_alt_text()
@@ -58,6 +69,10 @@ impl Annotation {
         };
         match self.annotation_type {
             AnnotationType::Link(link) => link.serialize(ser, root, page_height, finish),
+            AnnotationType::Note(note) => {
+                note.serialize(ser, root, page_height, finish);
+                Ok(())
+            }
             AnnotationType::Widget(widget) => {
                 widget.serialize(ser, root, page_height, self.widget_parent, finish)
             }
@@ -68,13 +83,15 @@ impl Annotation {
 /// The type of an annotation.
 pub(crate) enum AnnotationType {
     Link(LinkAnnotation),
+    Note(Box<NoteAnnotation>),
     Widget(Box<WidgetAnnotation>),
 }
 
 impl AnnotationType {
     fn can_have_alt_text(&self) -> bool {
         // Widgets get their alternate text from the field (`/TU`) or the structure element.
-        !matches!(self, Self::Widget(_))
+        // A note is text.
+        matches!(self, Self::Link(_))
     }
 }
 
@@ -86,13 +103,13 @@ impl From<LinkAnnotation> for Annotation {
 
 impl From<WidgetAnnotation> for Annotation {
     fn from(value: WidgetAnnotation) -> Self {
-        Self {
-            annotation_type: AnnotationType::Widget(Box::new(value)),
-            alt: None,
-            struct_parent: None,
-            location: None,
-            widget_parent: None,
-        }
+        Self::without_alt(AnnotationType::Widget(Box::new(value)))
+    }
+}
+
+impl From<NoteAnnotation> for Annotation {
+    fn from(value: NoteAnnotation) -> Self {
+        Self::without_alt(AnnotationType::Note(Box::new(value)))
     }
 }
 
@@ -177,6 +194,60 @@ impl LinkAnnotation {
         annotation.finish();
         ser.chunk(Section::Annotations).extend(&chunk);
         Ok(())
+    }
+}
+
+/// A comment that readers show as an icon.
+pub(crate) struct NoteAnnotation {
+    pub(crate) rect: Rect,
+    /// The icon.
+    pub(crate) appearance: Stream,
+    pub(crate) text: String,
+    pub(crate) title: Option<String>,
+    /// sRGB, for the window with the text.
+    pub(crate) color: [f32; 3],
+    pub(crate) date: Option<DateTime>,
+}
+
+impl NoteAnnotation {
+    fn serialize(
+        self,
+        ser: &mut Serializer,
+        root: Ref,
+        page_height: f32,
+        finish: impl FnOnce(&mut crate::pdf::writer::writers::Annotation<'_>),
+    ) {
+        let appearance = ser.register(XObject::new(self.appearance, false, None, None));
+        let mut chunk = ser.new_chunk();
+        let mut annotation = chunk
+            .indirect(root)
+            .start::<crate::pdf::writer::writers::Annotation>();
+        annotation.subtype(PdfAnnotationType::Text);
+        if let Some(rect) = Bounds::from_rect(self.rect).map(|bounds| {
+            bounds
+                .transform(page_root_transform(page_height))
+                .pdf_rect()
+        }) {
+            annotation.rect(rect);
+        }
+        // PDF/A wants the last two for icons.
+        annotation
+            .flags(AnnotationFlags::PRINT | AnnotationFlags::NO_ZOOM | AnnotationFlags::NO_ROTATE);
+        annotation.icon(Name(b"Comment"));
+        annotation.contents(TextStr(
+            &self.text.replace("\r\n", "\n").replace('\n', "\r"),
+        ));
+        if let Some(title) = &self.title {
+            annotation.title(TextStr(title));
+        }
+        annotation.insert(Name(b"C")).array().items(self.color);
+        if let Some(date) = self.date {
+            annotation.changed(pdf_date(date));
+        }
+        annotation.appearance().normal().stream(appearance);
+        finish(&mut annotation);
+        annotation.finish();
+        ser.chunk(Section::Annotations).extend(&chunk);
     }
 }
 

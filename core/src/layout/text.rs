@@ -297,6 +297,12 @@ impl TextLeaf {
         )
     }
 
+    /// Where each note in the text is, as a byte offset in its paragraph;
+    /// `None` for a text without characters.
+    pub(super) fn note_places(&self) -> Option<&[usize]> {
+        self.shaped().notes.as_deref()
+    }
+
     /// What [`shape_parts`] needs of the leaf, for a thread that cannot
     /// borrow it.
     pub(super) fn shared_style(&self) -> (Arc<PreparedParagraph>, Option<Arc<InlineContent>>) {

@@ -48,6 +48,8 @@ pub(super) struct Content {
     pub(super) fields: Vec<(String, String)>,
     /// Text inside of SVG images.
     pub(super) texts: Vec<String>,
+    /// The rectangle and the text of each note.
+    pub(super) comments: Vec<([f32; 4], String)>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -184,6 +186,10 @@ impl Content {
             texts: reader.list(|reader| {
                 reader.f32s(5);
                 reader.string()
+            }),
+            comments: reader.list(|reader| {
+                let rect = std::array::from_fn(|_| reader.f32());
+                (rect, reader.string())
             }),
         };
         assert!(reader.0.is_empty(), "trailing bytes in a page");

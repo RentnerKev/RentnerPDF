@@ -5,6 +5,7 @@ import {
     document,
     image,
     link,
+    note,
     page,
     text,
     view,
@@ -65,6 +66,25 @@ describe('a live preview', () => {
         expect(elementAt(elements, first.x + 1, first.y + 1)).toBe(first)
         expect(elementLabel(first, content, 'Element')).toBe('First line')
         expect(elementAt(elements, 1, 700)).toBeUndefined()
+    })
+
+    test('has the texts of notes at their icons', async () => {
+        const { show } = start(remote)
+        const live = await show(
+            document({ title: 'Draft' }, [
+                page({ size: { width: 200, height: 100 } }, [
+                    note({ title: 'Kim' }, 'Page\r\nTwo'),
+                    text(['Total', note('Check this')]),
+                ]),
+            ]),
+        )
+        const { comments } = await live.getPageContent(0)
+        const size = { width: 12, height: 12 }
+        expect(comments).toMatchObject([
+            { text: 'Page\nTwo', x: 176, y: 12, ...size },
+            { text: 'Check this', y: 0, ...size },
+        ])
+        expect(comments![1]!.x).toBeGreaterThan(20)
     })
 
     test('text and elements are where a transform puts them', async () => {

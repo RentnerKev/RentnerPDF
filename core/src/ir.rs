@@ -8,6 +8,7 @@ mod dataset;
 mod fields;
 mod form;
 mod hyphenation;
+mod note;
 mod standard;
 mod style;
 mod table;
@@ -31,6 +32,7 @@ pub use form::{
     LabeledOption, ListField, RadioField, SelectField, TextField,
 };
 pub use hyphenation::Hyphenation;
+pub use note::NoteNode;
 pub use standard::{Attachment, FacturX, FacturXLevel, Relationship, Standard};
 pub use style::{
     AlignItems, AlignSelf, BorderStyle, BreakBetween, BreakInside, Display, FlexDirection,
@@ -289,6 +291,8 @@ pub struct Page {
     /// inner (binding) margin is on the right; headers, footers and content
     /// keep their width and move with it. Default `false`.
     pub mirror_margins: Option<bool>,
+    /// Notes in the top right corner of the template's first page.
+    pub notes: Vec<NoteNode>,
     pub children: Vec<Node>,
 }
 
@@ -309,6 +313,7 @@ wire_struct!(Page {
     children: "children" => default,
     // New fields come last: a list names the values by their position.
     background: "background" => optional,
+    notes: "notes" => default,
 });
 
 /// A page of a PDF used as page background (stationery). It is drawn at its
@@ -609,6 +614,8 @@ pub struct ViewNode {
     pub field: Option<Box<Field>>,
     /// The number of the first item of a `role="list"`, by default 1.
     pub start: Option<i32>,
+    /// Notes in the top right corner of the box.
+    pub notes: Vec<NoteNode>,
 }
 
 wire_struct!(ViewNode {
@@ -627,6 +634,7 @@ wire_struct!(ViewNode {
     field: "field" => optional,
     start: "start" => optional,
     background: "background" => optional,
+    notes: "notes" => default,
 });
 
 /// A paragraph of text; `\n` starts a new line.

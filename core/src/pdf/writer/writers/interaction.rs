@@ -47,6 +47,7 @@ impl Annotation<'_> {
         contents(TextStr<'_>) => b"Contents", flags(AnnotationFlags) => b"F",
         appearance_state(Name<'_>) => b"AS", struct_parent(i32) => b"StructParent",
         parent(Ref) => b"Parent", alternate_name(TextStr<'_>) => b"TU",
+        title(TextStr<'_>) => b"T", icon(Name<'_>) => b"Name", changed(Date) => b"M",
     }
     child_fields! {
         appearance => b"AP": Appearance, action => b"A": Action,

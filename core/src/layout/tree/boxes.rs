@@ -55,6 +55,7 @@ impl Builder<'_> {
                     let role = NodeRole::Container;
                     let id = self.push(style, role, Some(parent), index, kind)?;
                     self.background(id, view.background, style)?;
+                    self.box_notes(id, &view.notes)?;
                     if field.is_some() {
                         self.tree.node_mut(id).extras_mut().field = field;
                     }

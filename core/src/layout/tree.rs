@@ -6,6 +6,7 @@ mod boxes;
 mod content;
 mod lists;
 mod node;
+mod notes;
 mod page;
 mod sharing;
 mod table;
@@ -18,6 +19,7 @@ use lists::ListMarks;
 pub(super) use lists::{ListMark, MarkPlace, MarkShape};
 pub(super) use node::{BoxChildren, BoxKind, BoxNode, Breaks, PageTemplate};
 pub(crate) use node::{BoxId, Break};
+use notes::Notes;
 use sharing::ShapeReuse;
 
 use super::box_style::{BoxStyle, NodeRole};
@@ -58,6 +60,7 @@ pub(super) struct BoxTree {
     pub(super) reference_fields: Vec<BoxId>,
     /// The markers of list items.
     pub(super) list_marks: ListMarks,
+    pub(super) notes: Notes,
     /// Whether the content sets markers or has texts with placeholders.
     pub(super) has_dynamic_content: bool,
     /// The measurement cache of every box, by box index, while the
@@ -107,6 +110,7 @@ impl BoxTree {
                 body_fields: Vec::new(),
                 reference_fields: Vec::new(),
                 list_marks: ListMarks::default(),
+                notes: Notes::default(),
                 has_dynamic_content: false,
                 caches: LayoutCaches::default(),
                 has_content_sizes: false,

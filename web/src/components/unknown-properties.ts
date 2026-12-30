@@ -80,6 +80,7 @@ const NODE_FIELDS = [
     'cells',
     'pages',
     'children',
+    'notes',
     'text',
 ]
 

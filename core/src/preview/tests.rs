@@ -552,6 +552,20 @@ fn previews_report_the_warnings_of_a_render() {
 }
 
 #[test]
+fn notes_have_their_text_at_their_icon() {
+    let json = document(&[
+        r#"{"t":"view","className":"w-[40pt] h-[40pt]","notes":[{"text":"One\r\nTwo"}]}"#,
+    ]);
+    let list = list(&engine(&[NOTO]), &json, &PreviewRequest::default());
+    let content = list.pages[0].content.as_ref().expect("content");
+    let [(rect, text)] = content.comments.as_slice() else {
+        panic!("one note: {:?}", content.comments);
+    };
+    assert_eq!((rect[2], rect[3], text.as_str()), (12.0, 12.0, "One\nTwo"));
+    assert!(!content.ops.is_empty(), "the icon");
+}
+
+#[test]
 fn another_version_and_the_pdf_flag_return_the_pdf() {
     let engine = engine(&[NOTO]);
     let json = document(&[r#"{"t":"text","text":"a"}"#]);

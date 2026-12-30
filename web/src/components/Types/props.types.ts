@@ -480,6 +480,28 @@ export interface MarkerProps {
     readonly select?: MarkerSelect
 }
 
+/** The attributes of a note. */
+export interface NoteAttributes {
+    /** The title above the text, often who wrote it. */
+    readonly title?: string
+    /**
+     * The color of the icon and of the window with the text: a CSS color
+     * without transparency, such as `#fde68a`. Default is a yellow.
+     */
+    readonly color?: string
+    /**
+     * When the note was written, as a `Date` or an ISO 8601 string. There is
+     * no default, so the same document always gives the same bytes.
+     */
+    readonly date?: Date | string
+}
+
+/** A note with its text. */
+export interface NoteProps<TNode> extends NoteAttributes {
+    /** The text: strings and numbers, with `{'\n'}` for a new line. */
+    readonly children?: TNode
+}
+
 export interface ImageAttributes extends BoxAttributes, NavigationAttributes {
     /**
      * The image file as bytes or as a base64 `data:` URL, such as the one
@@ -938,8 +960,8 @@ export interface KeepProps<TNode> extends KeepAttributes {
 
 export interface TextProps<TNode> extends TextAttributes {
     /**
-     * Strings, numbers, nested `Text` and `Link` runs, and the placeholders
-     * `PageNumber`, `PageReference`, `TotalPages` and `Marker`. Inline runs
+     * Strings, numbers, nested `Text` and `Link` runs, a `Note`, and the
+     * placeholders `PageNumber`, `PageReference`, `TotalPages` and `Marker`. Inline runs
      * use text styles, `lang`, and the roles `span`, `strong`, `em`, and
      * `code`. Paragraph properties belong on the outer `Text`.
      */

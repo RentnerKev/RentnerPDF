@@ -19,10 +19,11 @@ use std::fmt::Display;
 use crate::channel::{END_BYTES, VALUE_BYTES};
 use crate::error::{Error, ErrorCode, invalid};
 use crate::ir::{
-    DataChannel, Document, IR_VERSION, MAX_NUMBERING_START, MarkerSet, Node, PageSize, Placeholder,
-    TextContent, TextPart,
+    DataChannel, Document, IR_VERSION, MAX_NUMBERING_START, MarkerSet, Node, NoteNode, PageSize,
+    Placeholder, TextContent, TextPart,
 };
 use crate::limits::Limits;
+use crate::notes;
 use forms::FieldNames;
 use table::check_table;
 
@@ -222,6 +223,7 @@ fn validate(
         check_class_name(page.class_name.as_deref(), path, limits)?;
         check_style(page.style.as_deref(), path, limits)?;
         check_background(page.background, path, &bounds)?;
+        check_notes(&page.notes, path, &bounds, &mut nodes)?;
         for (letterhead_path, letterhead) in page.letterheads(index) {
             check_asset(letterhead.asset, &letterhead_path, &bounds)?;
         }
@@ -384,6 +386,7 @@ fn check_node(
             check_style(view.style.as_deref(), path, limits)?;
             check_background(view.background, path, bounds)?;
             check_markers(&view.markers, false, path, bounds, nodes)?;
+            check_notes(&view.notes, path, bounds, nodes)?;
             if bounds.in_button {
                 forms::check_in_button(view, path)?;
             }
@@ -514,6 +517,12 @@ impl TextBounds<'_> {
                     }
                     self.check(&span.text, part_path, depth + 1)?;
                 }
+                TextPart::Note(note) => {
+                    if self.in_button {
+                        return Err(forms::content_of_button("text", part_path));
+                    }
+                    notes::validate(note, part_path, self.limits)?;
+                }
             }
         }
         Ok(())
@@ -524,6 +533,25 @@ impl TextBounds<'_> {
         crate::text::check_text_bytes(self.bytes, self.limits.max_text_bytes)
             .map_err(|error| error.at(path.to_string()))
     }
+}
+
+fn check_notes(
+    notes: &[NoteNode],
+    path: &dyn Display,
+    bounds: &Bounds<'_>,
+    nodes: &mut usize,
+) -> Result<(), Error> {
+    if notes.is_empty() {
+        return Ok(());
+    }
+    if bounds.in_button {
+        return Err(forms::content_of_button("notes", path));
+    }
+    count_parts(notes.len(), nodes, path, bounds.limits)?;
+    for (index, note) in notes.iter().enumerate() {
+        notes::validate(note, &format_args!("{path}.notes[{index}]"), bounds.limits)?;
+    }
+    Ok(())
 }
 
 fn check_marker_field(name: &str, path: &dyn Display, limits: &Limits) -> Result<(), Error> {

@@ -101,16 +101,21 @@ impl Painter<'_, '_> {
         if !(node.visible || leaf.inline.as_ref().is_some_and(|inline| inline.is_shown())) {
             return;
         }
-        let Some(first_top) = lines.get(range.start).map(|line| line.top) else {
-            return;
-        };
-        let content = self.tagged.then(|| self.content_mark(id));
-        let figure = if self.tagged { self.figure(id) } else { None };
         let paragraph = leaf
             .lines
             .paragraph
             .as_deref()
             .unwrap_or(&leaf.shaped().paragraph);
+        if !self.tree.notes.is_empty()
+            && let Some(inline) = leaf.inline.as_deref()
+        {
+            self.text_notes(inline, leaf, paragraph, range.clone(), (content_x, top));
+        }
+        let Some(first_top) = lines.get(range.start).map(|line| line.top) else {
+            return;
+        };
+        let content = self.tagged.then(|| self.content_mark(id));
+        let figure = if self.tagged { self.figure(id) } else { None };
         for line in lines.get(range).unwrap_or(&[]) {
             let line_top = top + (line.top - first_top);
             let baseline = line_top + line.baseline;

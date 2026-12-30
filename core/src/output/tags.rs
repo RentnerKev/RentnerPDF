@@ -79,7 +79,7 @@ impl Leaves {
     fn take(&mut self, key: ContentKey, annotations: bool) -> Vec<Identifier> {
         let slot = match key {
             ContentKey::Box(index) => self.dense.get_mut(index as usize),
-            ContentKey::Inline { .. } | ContentKey::Marker(_) => None,
+            ContentKey::Inline { .. } | ContentKey::Marker(_) | ContentKey::Note(_) => None,
         }
         .or_else(|| self.sparse.get_mut(&key));
         match slot {
@@ -336,6 +336,7 @@ fn tag_kind(index: usize, kind: &ElementKind, alt: Option<&str>, ids: &mut Heade
             .into(),
         ElementKind::Link => Tag::Link.into(),
         ElementKind::Form => Tag::Form.into(),
+        ElementKind::Note => Tag::Annot.into(),
     }
 }
 

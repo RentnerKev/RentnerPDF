@@ -4,8 +4,8 @@
 use std::fmt::Display;
 
 use super::{
-    Bounds, check_background, check_class_name, check_classes, check_markers, check_style,
-    count_node, count_nodes,
+    Bounds, check_background, check_class_name, check_classes, check_markers, check_notes,
+    check_style, count_node, count_nodes,
 };
 use crate::error::{Error, ErrorCode, invalid};
 use crate::ir::{ChannelRange, RowChild, TableChild, TableNode};
@@ -123,6 +123,7 @@ pub(super) fn check_table(
             check_class_name(cell.class_name.as_deref(), cell_path, limits)?;
             check_style(cell.style.as_deref(), cell_path, limits)?;
             check_background(cell.background, cell_path, bounds)?;
+            check_notes(&cell.notes, cell_path, bounds, nodes)?;
             if let Some(span) = cell.col_span
                 && !(1..=MAX_COL_SPAN).contains(&span)
             {
@@ -334,6 +335,7 @@ fn check_custom_cells(
         check_class_name(cell.class_name.as_deref(), cell_path, limits)?;
         check_style(cell.style.as_deref(), cell_path, limits)?;
         check_background(cell.background, cell_path, bounds)?;
+        check_notes(&cell.notes, cell_path, bounds, nodes)?;
         let field = [
             ("colSpan", cell.col_span.is_some()),
             ("rowSpan", cell.row_span.is_some()),

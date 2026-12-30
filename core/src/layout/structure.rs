@@ -14,6 +14,7 @@ mod table;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
+use std::ops::Range;
 
 use crate::pdf::tagging::ListNumbering;
 
@@ -105,6 +106,7 @@ impl Tagging {
         region_kids.sort_unstable_by_key(|(key, _)| match *key {
             ContentKey::Box(index) | ContentKey::Marker(index) => (index, None),
             ContentKey::Inline { paragraph, index } => (paragraph, Some(index)),
+            ContentKey::Note(index) => (u32::MAX, Some(index)),
         });
         for (key, (kind, alt)) in region_kids {
             self.structure
@@ -165,6 +167,8 @@ pub(super) fn build(
     };
     let mut roots = Vec::new();
     for template in &tree.templates {
+        // They are on the first of its pages.
+        builder.corner_notes(tree.notes.of_page(template.root), &mut roots);
         for &child in builder.children(template.root).iter() {
             builder.walk(child, scope, &mut roots);
         }
@@ -444,6 +448,31 @@ impl<'t> Builder<'t> {
         for &child in self.children(id).iter() {
             self.walk(child, scope, out);
         }
+        let notes = self.tree.notes.of(id);
+        if scope.toc && !notes.is_empty() {
+            // Only entries can be in a table of contents.
+            let mut kids = Vec::new();
+            self.corner_notes(notes, &mut kids);
+            let entry = ElementKind::Standard(StandardRole::TocItem);
+            out.push(self.element(entry, None, None, kids));
+        } else {
+            self.corner_notes(notes, out);
+        }
+    }
+
+    /// The elements of the `notes` in the corner of a box or page.
+    fn corner_notes(&mut self, notes: Range<u32>, out: &mut Vec<Kid>) {
+        if self.tree.notes.is_empty() {
+            return;
+        }
+        for index in notes {
+            out.push(self.note(index));
+        }
+    }
+
+    fn note(&mut self, index: u32) -> Kid {
+        let annotations = vec![Kid::Annotations(ContentKey::Note(index))];
+        self.element(ElementKind::Note, None, None, annotations)
     }
 
     /// Text box `id`'s content: in an element of its own or, for a text
@@ -473,9 +502,15 @@ impl<'t> Builder<'t> {
             Role::Label if scope.list_item => Some(self.label(id)),
             _ => Some(ElementKind::Paragraph),
         };
-        let content = (!leaf.inline_tags().is_empty()).then(|| {
+        // The notes of each span in their order, those outside of spans first.
+        let mut notes: Vec<(Option<u32>, u32)> = Vec::new();
+        if let Some(inline) = leaf.inline.as_deref() {
+            notes.extend(inline.notes.iter().map(|note| (note.tag, note.index)));
+            notes.sort_by_key(|&(tag, _)| tag);
+        }
+        let content = (!leaf.inline_tags().is_empty() || !notes.is_empty()).then(|| {
             let mut next = 0;
-            self.inline_siblings(id, leaf, &mut next, None, scope.lang)
+            self.inline_siblings(id, leaf, &notes, &mut next, None, scope.lang)
         });
         match (kind, content) {
             (Some(_), content) if is_item => {
@@ -496,12 +531,14 @@ impl<'t> Builder<'t> {
         }
     }
 
-    /// Reads the inline tag nodes in source preorder. The layout assigns
+    /// Reads the inline tag nodes in source preorder, with the `notes` of
+    /// each span, which are in the order of their spans. The layout assigns
     /// the same indices to all marked fragments of a leaf or link.
     fn inline_siblings(
         &mut self,
         id: BoxId,
         leaf: &TextLeaf,
+        notes: &[(Option<u32>, u32)],
         next: &mut usize,
         parent: Option<u32>,
         inherited_lang: Option<&str>,
@@ -526,7 +563,7 @@ impl<'t> Builder<'t> {
                 InlineTagKind::Link => ElementKind::Link,
             };
             let lang = tag.lang.as_deref().or(inherited_lang);
-            let mut kids = self.inline_siblings(id, leaf, next, Some(index), lang);
+            let mut kids = self.inline_siblings(id, leaf, notes, next, Some(index), lang);
             let alt = if matches!(kind, ElementKind::Link) {
                 kids.push(Kid::Annotations(key));
                 leaf.inline_link_alt(index)
@@ -536,6 +573,10 @@ impl<'t> Builder<'t> {
             let lang = lang.filter(|lang| Some(*lang) != inherited_lang);
             out.push(self.element(kind, lang.map(str::to_owned), alt, kids));
         }
+        // After the text they are about, so they do not split it.
+        let first = notes.partition_point(|&(tag, _)| tag < parent);
+        let own = notes[first..].iter().take_while(|&&(tag, _)| tag == parent);
+        out.extend(own.map(|&(_, index)| self.note(index)));
         out
     }
 
@@ -755,7 +796,11 @@ impl<'t> Builder<'t> {
                 let annotations = vec![Kid::Annotations(key(current))];
                 out.push(self.element(ElementKind::Link, None, Some(alt), annotations));
             }
+            self.corner_notes(self.tree.notes.of(current), out);
             if let Some(leaf) = self.tree.text(current) {
+                for note in leaf.inline.iter().flat_map(|inline| &inline.notes) {
+                    out.push(self.note(note.index));
+                }
                 for (index, tag) in leaf.inline_tags().iter().enumerate() {
                     if matches!(tag.kind, InlineTagKind::Link)
                         && let Ok(index) = u32::try_from(index)

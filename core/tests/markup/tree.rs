@@ -109,11 +109,11 @@ fn elements_must_be_where_the_components_allow_them() {
         ),
         (
             page("<rpdf-text><rpdf-view></rpdf-view></rpdf-text>"),
-            "<Text> accepts strings, numbers, placeholders and inline <Text> or <Link> elements. Found <View>.",
+            "<Text> accepts strings, numbers, placeholders, notes and inline <Text> or <Link> elements. Found <View>.",
         ),
         (
             page("<rpdf-text><rpdf-text></rpdf-text></rpdf-text>"),
-            "<Text> accepts strings, numbers, placeholders and inline <Text> or <Link> elements. Found <Text>.",
+            "<Text> accepts strings, numbers, placeholders, notes and inline <Text> or <Link> elements. Found <Text>.",
         ),
         (
             page("<rpdf-span></rpdf-span>"),

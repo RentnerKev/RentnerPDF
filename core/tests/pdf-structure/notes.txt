@@ -1,0 +1,436 @@
+notes: 2 pages, PDF 1.7
+info
+  /Title "Notes"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Dest [page 1 /XYZ 56.693 504.837 0]
+        /Title "Offer"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /Annot
+            /K
+              -
+                /Type /OBJR
+                /Obj @1
+                  /Type /Annot
+                  /Subtype /Text
+                  /AP
+                    /N @2 stream
+                      /Type /XObject
+                      /Subtype /Form
+                      /BBox [0 0 12 12]
+                      /Resources
+                        /ProcSet [/PDF /Text /ImageC /ImageB]
+                      content
+                  /C [1 0.87 0.3]
+                  /Contents "A draft: please check it until Friday."
+                  /F 28
+                  /M "D:20261230093000Z"
+                  /Name /Comment
+                  /Rect [395.53 571.28 407.53 583.28]
+                  /StructParent 2
+                  /T "Sales"
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /Annot
+            /K
+              -
+                /Type /OBJR
+                /Obj @3
+                  /Type /Annot
+                  /Subtype /Text
+                  /AP
+                    /N stream
+                      /Type /XObject
+                      /Subtype /Form
+                      /BBox [0 0 12 12]
+                      /Resources
+                        /ProcSet [/PDF /Text /ImageC /ImageB]
+                      content
+                  /C [0.992 0.643 0.686]
+                  /Contents "The VAT ID is missing.\rPlease ask for it."
+                  /F 28
+                  /Name /Comment
+                  /Rect [381.53 571.28 393.53 583.28]
+                  /StructParent 3
+                  /T "Accounting"
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /H1
+            /K
+              - 0
+              -
+                /Type /StructElem
+                /S /Annot
+                /K
+                  -
+                    /Type /OBJR
+                    /Obj @4
+                      /Type /Annot
+                      /Subtype /Text
+                      /AP
+                        /N stream
+                          /Type /XObject
+                          /Subtype /Form
+                          /BBox [0 0 12 12]
+                          /Resources
+                            /ProcSet [/PDF /Text /ImageC /ImageB]
+                          content
+                      /C [0.576 0.773 0.992]
+                      /Contents "Größe und Preis prüfen: 1.200 €"
+                      /F 28
+                      /Name /Comment
+                      /Rect [95.798 496.017 107.798 508.017]
+                      /StructParent 4
+                      /T "Kim"
+                    /Pg page 1
+            /Pg page 1
+            /T "Offer"
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 1
+              -
+                /Type /StructElem
+                /S /Span
+                /K
+                  - 2
+                  -
+                    /Type /StructElem
+                    /S /Annot
+                    /K
+                      -
+                        /Type /OBJR
+                        /Obj @5
+                          /Type /Annot
+                          /Subtype /Text
+                          /AP
+                            /N @6 stream
+                              /Type /XObject
+                              /Subtype /Form
+                              /BBox [0 0 12 12]
+                              /Resources
+                                /ProcSet [/PDF /Text /ImageC /ImageB]
+                              content
+                          /C [0.525 0.937 0.675]
+                          /Contents "One"
+                          /F 28
+                          /Name /Comment
+                          /Rect [116.847 390.513 128.847 402.513]
+                          /StructParent 6
+                        /Pg page 1
+                  -
+                    /Type /StructElem
+                    /S /Annot
+                    /K
+                      -
+                        /Type /OBJR
+                        /Obj @7
+                          /Type /Annot
+                          /Subtype /Text
+                          /AP
+                            /N @6
+                          /C [0.525 0.937 0.675]
+                          /Contents "Two"
+                          /F 28
+                          /Name /Comment
+                          /Rect [128.847 390.513 140.847 402.513]
+                          /StructParent 7
+                        /Pg page 1
+                /Pg page 1
+              - 3
+              -
+                /Type /StructElem
+                /S /Annot
+                /K
+                  -
+                    /Type /OBJR
+                    /Obj @8
+                      /Type /Annot
+                      /Subtype /Text
+                      /AP
+                        /N @2
+                      /C [1 0.87 0.3]
+                      /Contents "Is that still right?"
+                      /F 28
+                      /Name /Comment
+                      /Rect [207.29 435.513 219.29 447.513]
+                      /StructParent 5
+                    /Pg page 1
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [4]
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /Annot
+            /K
+              -
+                /Type /OBJR
+                /Obj @9
+                  /Type /Annot
+                  /Subtype /Text
+                  /AP
+                    /N @2
+                  /C [1 0.87 0.3]
+                  /Contents "Another color?"
+                  /F 28
+                  /Name /Comment
+                  /Rect [240.837 358.837 252.837 370.837]
+                  /StructParent 8
+                  /T "Design"
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /Annot
+            /K
+              -
+                /Type /OBJR
+                /Obj @10
+                  /Type /Annot
+                  /Subtype /Text
+                  /AP
+                    /N @2
+                  /C [1 0.87 0.3]
+                  /Contents "1"
+                  /F 28
+                  /Name /Comment
+                  /Rect [279.837 358.837 291.837 370.837]
+                  /StructParent 9
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /Annot
+            /K
+              -
+                /Type /OBJR
+                /Obj @11
+                  /Type /Annot
+                  /Subtype /Text
+                  /AP
+                    /N @2
+                  /C [1 0.87 0.3]
+                  /Contents "2"
+                  /F 28
+                  /Name /Comment
+                  /Rect [265.837 358.837 277.837 370.837]
+                  /StructParent 10
+                /Pg page 1
+          … 6 more items, FNV-1a 6971354a49aef474
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 13
+              -
+                /Type /MCR
+                /MCID 0
+                /Pg page 2
+              -
+                /Type /StructElem
+                /S /Annot
+                /K
+                  -
+                    /Type /OBJR
+                    /Obj @22
+                      /Type /Annot
+                      /Subtype /Text
+                      /AP
+                        /N @2
+                      /C [1 0.87 0.3]
+                      /Contents "At the end, on the next page"
+                      /F 28
+                      /Name /Comment
+                      /Rect [360.164 360.513 372.164 372.513]
+                      /StructParent 22
+                    /Pg page 2
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /Annot
+            /K
+              -
+                /Type /OBJR
+                /Obj @23
+                  /Type /Annot
+                  /Subtype /Text
+                  /AP
+                    /N @2
+                  /C [1 0.87 0.3]
+                  /Contents "The number changes with every version."
+                  /F 28
+                  /Name /Comment
+                  /Rect [136.535 532.263 148.535 544.263]
+                  /StructParent 1
+                /Pg page 1
+              -
+                /Type /OBJR
+                /Obj @24
+                  /Type /Annot
+                  /Subtype /Text
+                  /AP
+                    /N @2
+                  /C [1 0.87 0.3]
+                  /Contents "The number changes with every version."
+                  /F 28
+                  /Name /Comment
+                  /Rect [136.535 532.263 148.535 544.263]
+                  /StructParent 21
+                /Pg page 2
+        /Lang "en"
+    /ParentTree 24 entries
+    /ParentTreeNextKey 24
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+page 1
+  /Type /Page
+  /Annots [@21 @23 @1 @3 @4 @8 @5 @7 @9 @10 @11 @12 @13 @14 @15 @16 @17 @18 @19 @20]
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 2 bytes, FNV-1a 0a99d607b6f65d7a
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [20 -10 818 765]
+              /FontFile2 stream
+                data 2328 bytes, FNV-1a 23f8a11702bf15f3
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [0 0 589 1 1 791 2 2 772 3 3 597 4 4 447 5 5 621 6 6 298 7 7 599 8 8 502 9 9 260 10 10 632]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @25
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 708538aad943f822
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 854 765]
+              /FontFile2 stream
+                data 5140 bytes, FNV-1a 5a1e17a93c3b4b04
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [126 items, FNV-1a fccaab0143a6ecf0]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 20
+  /Tabs /S
+  text
+    "Offer 2026-0042"
+    "Page 1"
+    "Offer"
+    "The delivery is on the agreed day between 8 and 12 o’clock."
+    "Somebody has to be there to accept it, because the drivers do"
+    "not leave parcels at the door. The delivery is on the agreed"
+    "day between 8 and 12 o’clock. Somebody has to be there to"
+    "accept it, because the drivers do not leave parcels at the door."
+    "Please read this too."
+    "A box with a note in its corner"
+    "ItemAmount"
+    "Desk1,200.00"
+    "Chair"
+    "A text that is too long…"
+    "From the right"
+    "Our terms"
+    "The delivery is on the agreed day between 8 and 12 o’clock."
+    "Somebody has to be there to accept it, because the drivers do"
+    "not leave parcels at the door. The delivery is on the agreed"
+    "day between 8 and 12 o’clock. Somebody has to be there to"
+page 2
+  /Type /Page
+  /Annots [@24 @22]
+  /Contents content
+  /MediaBox [0 0 419.53 595.28]
+  /Resources
+    /Font
+      - @25
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 23
+  /Tabs /S
+  text
+    "Offer 2026-0042"
+    "Page 2"
+    "accept it, because the drivers do not leave parcels at the door."
+    "The delivery is on the agreed day between 8 and 12 o’clock."
+    "Somebody has to be there to accept it, because the drivers do"
+    "not leave parcels at the door. The delivery is on the agreed"
+    "day between 8 and 12 o’clock. Somebody has to be there to"
+    "accept it, because the drivers do not leave parcels at the door."
+    "The delivery is on the agreed day between 8 and 12 o’clock."
+    "Somebody has to be there to accept it, because the drivers do"
+    "not leave parcels at the door. The delivery is on the agreed"
+    "day between 8 and 12 o’clock. Somebody has to be there to"
+    "accept it, because the drivers do not leave parcels at the door."

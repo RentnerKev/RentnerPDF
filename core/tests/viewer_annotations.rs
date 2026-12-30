@@ -231,6 +231,29 @@ fn annotations_of_the_page_stay_in_their_order() {
 }
 
 #[test]
+fn long_comments_are_shown_up_to_the_limit_of_a_note() {
+    const LIMIT: usize = 1024 * 1024;
+    // The last one is in UTF-16, which has two bytes for each letter.
+    for (length, prefix, letter, is_shown) in [
+        (100_000, "", "a", true),
+        (LIMIT, "", "a", true),
+        (LIMIT + 1, "", "a", false),
+        (100_000, "\\376\\377", "\\000a", true),
+    ] {
+        let text = letter.repeat(length);
+        let note = format!("<< /Subtype /Text /Rect [10 10 20 20] /Contents ({prefix}{text}) >>");
+        let source = page_with("/MediaBox [0 0 100 100] /Annots [5 0 R]", "", &[&note]);
+        let content = Document::open(source).unwrap().page_content(0).unwrap();
+        let shown: Vec<_> = content
+            .comments
+            .iter()
+            .map(|item| item.text.len())
+            .collect();
+        assert_eq!(shown, if is_shown { vec![length] } else { vec![] });
+    }
+}
+
+#[test]
 fn hidden_and_empty_comments_are_left_out() {
     let source = page_with(
         "/MediaBox [0 0 100 100] /Annots [5 0 R 6 0 R 7 0 R 8 0 R]",

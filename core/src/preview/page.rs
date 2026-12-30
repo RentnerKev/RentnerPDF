@@ -10,6 +10,7 @@ use crate::display::{
 use crate::error::{Error, ErrorCode};
 use crate::geometry::{Affine, BezPath, Rect, TurnedRect};
 use crate::hash::FxHashMap;
+use crate::notes::{ICON_SIZE, NoteArea};
 use crate::output::vector_path;
 use crate::pdf::image::upright;
 use crate::text::{FontInstance, ShapedGlyph};
@@ -36,6 +37,9 @@ pub(super) struct PageWriter<'e, 'a> {
     /// Form fields with their number.
     pub(super) fields: Sink,
     pub(super) field_count: usize,
+    /// Texts of notes with their icons.
+    comments: Sink,
+    comment_count: usize,
     links: Sink,
     link_count: usize,
     elements: Sink,
@@ -81,6 +85,8 @@ impl<'e, 'a> PageWriter<'e, 'a> {
             ops: Sink::default(),
             fields: Sink::default(),
             field_count: 0,
+            comments: Sink::default(),
+            comment_count: 0,
             links: Sink::default(),
             link_count: 0,
             elements: Sink::default(),
@@ -111,6 +117,7 @@ impl<'e, 'a> PageWriter<'e, 'a> {
             (self.element_count, self.elements),
             (self.field_count, self.fields),
             (self.text_count, self.texts),
+            (self.comment_count, self.comments),
         ] {
             out.count(count);
             out.raw(content.bytes());
@@ -120,6 +127,13 @@ impl<'e, 'a> PageWriter<'e, 'a> {
             glyphs: self.glyphs,
             resources: self.resources.entries,
         }
+    }
+
+    /// The text of a note, which shows at its icon.
+    pub(super) fn comment(&mut self, area: &NoteArea) {
+        self.comment_count += 1;
+        self.comments.f32s(&[area.x, area.y, ICON_SIZE, ICON_SIZE]);
+        self.comments.block(area.note.text.as_bytes());
     }
 
     pub(super) fn page(&mut self, page: &DisplayPage) -> Result<(), Error> {

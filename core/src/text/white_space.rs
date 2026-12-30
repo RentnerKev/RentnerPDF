@@ -130,6 +130,44 @@ pub(super) fn collapse_runs<'a, 's>(
     (Cow::Owned(output), Cow::Owned(mapped))
 }
 
+/// Where the `places` in `text`, ascending byte offsets, are in the text
+/// that [`collapse_runs`] makes of it. A place after collapsed white space
+/// goes to the character before it.
+pub(super) fn collapsed_places(
+    text: &str,
+    root: WhiteSpaceCollapse,
+    runs: &[StyledTextRun<'_>],
+    mut places: Box<[usize]>,
+) -> Box<[usize]> {
+    let mode_at = |run: &mut usize, offset: usize| {
+        while runs.get(*run).is_some_and(|run| run.end <= offset) {
+            *run += 1;
+        }
+        runs.get(*run)
+            .map_or(root, |run| run.style.white_space_collapse)
+    };
+    let (mut read, mut written) = (0, 0);
+    let (mut length, mut end) = (0, 0);
+    let mut open = places.iter_mut().peekable();
+    normalize(
+        text,
+        |offset| mode_at(&mut read, offset),
+        |offset, c| {
+            while let Some(place) = open.next_if(|place| **place <= offset) {
+                *place = end;
+            }
+            length += c.len_utf8();
+            if c != ' ' || !mode_at(&mut written, offset).collapses_spaces() {
+                end = length;
+            }
+        },
+    );
+    for place in open {
+        *place = end;
+    }
+    places
+}
+
 /// Emits the processed text with the source offset of each character.
 /// Offsets never decrease; `mode` is asked once per source character, in
 /// order.

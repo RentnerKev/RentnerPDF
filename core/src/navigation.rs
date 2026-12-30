@@ -368,7 +368,7 @@ impl<'a> Checker<'a> {
                     }
                     self.text(&span.text, part_path, inside_link || span.href.is_some())?;
                 }
-                TextPart::Text(_) | TextPart::Field(_) => {}
+                TextPart::Text(_) | TextPart::Field(_) | TextPart::Note(_) => {}
             }
         }
         Ok(())

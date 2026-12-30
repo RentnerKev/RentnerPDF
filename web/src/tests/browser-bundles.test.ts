@@ -98,8 +98,9 @@ const viewerBudget = 115 * 1024
 // of the page on demand (#530) and what shows a failed render (#532): +938 B,
 // 94,020 bytes.
 // 1.5.0: repeated images behind boxes (#551) and the shell that both share,
-// which starts at the view of the document (#553): 96,690 bytes.
-const livePreviewBudget = 95 * 1024
+// which starts at the view of the document (#553): 96,690 bytes. The texts of
+// notes (#552): about 97,200 bytes.
+const livePreviewBudget = 95.5 * 1024
 
 const selections = [
     {
@@ -133,8 +134,8 @@ const selections = [
     {
         entry: 'index',
         symbol: 'TextField',
-        // 1.5.0 (#549): 6,735 bytes.
-        budget: 6.75 * 1024,
+        // 1.5.0 (#549): 6,735 bytes. Notes (#552): 6,935 bytes.
+        budget: 7 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
@@ -245,8 +246,9 @@ const selections = [
         // do not keep the input in memory (#529): +91 B, 50,457 bytes. 1.5.0:
         // form fields in the layout (#549): +901 B, 51,358 bytes. Lists and
         // images behind boxes (#550, #551): +1,024 B, 52,382 bytes. The boxes
-        // of the layout and the start view (#554, #553): 52,771 bytes.
-        budget: 52 * 1024,
+        // of the layout and the start view (#554, #553): 52,771 bytes. Notes
+        // (#552): +939 B, 53,710 bytes.
+        budget: 53 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -356,8 +358,8 @@ const selections = [
         // bytes. 1.5.0: form fields in the layout (#549): +1,029 B, 61,188
         // bytes. Lists and images behind boxes (#550, #551): +896 B, 62,084
         // bytes. The boxes of the layout and the start view (#554, #553):
-        // 62,509 bytes.
-        budget: 61 * 1024 + 512,
+        // 62,509 bytes. Notes (#552): +940 B, 63,449 bytes.
+        budget: 62 * 1024 + 512,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

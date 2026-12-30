@@ -20,6 +20,7 @@ use crate::geometry::{Affine, BezPath, Cap, Join, Rect, Shape};
 use crate::hash::FxHashMap;
 use crate::interpreter::{BlendMode, ClipPath, FillRule};
 use crate::ir::InitialView;
+use crate::notes;
 use crate::pdf::image::ViewerPixels;
 use crate::pdf::text::{Font as PdfFont, GlyphOutlines, OutlineBuilder, has_color_glyph};
 use crate::text::{FontInstance, FontRegistry, ShapedGlyph};
@@ -166,12 +167,15 @@ impl LayoutDocument {
                                 _ => {}
                             }
                         }
+                        let icons = page.notes.iter().flat_map(notes::icon_items);
+                        page.items.extend(icons);
                         page.items.shrink_to_fit();
                         page.links.shrink_to_fit();
                         let bytes = page
                             .glyphs
                             .prepare_for_preview()
-                            .saturating_add(item_bytes(page));
+                            .saturating_add(item_bytes(page))
+                            .saturating_add(note_bytes(page));
                         remaining = remaining.checked_sub(bytes).ok_or_else(display_limit)?;
                         pages.push(std::mem::take(page));
                         Ok(())
@@ -254,6 +258,12 @@ fn engine_error(error: crate::Error) -> Error {
         ErrorCode::UnsupportedFont => Error::UnsupportedFont,
         _ => Error::InvalidLayout,
     }
+}
+
+/// The texts, which a page of the viewer has copies of.
+fn note_bytes(page: &DisplayPage) -> usize {
+    let texts = page.notes.iter().map(|area| area.note.text.len());
+    texts.fold(0, usize::saturating_add)
 }
 
 fn item_bytes(page: &DisplayPage) -> usize {

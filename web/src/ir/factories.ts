@@ -25,6 +25,7 @@ import type {
     MarkerAssignment,
     MarkerProps,
     NavigationAttributes,
+    NoteAttributes,
     PageAttributes,
     PageNumberProps,
     PageReferenceProps,
@@ -48,6 +49,7 @@ import type {
     Field,
     MarkerSet,
     Meta,
+    NoteNode,
     Placeholder,
     RunningTotals,
     TextContent,
@@ -170,10 +172,38 @@ function navigation(
     if (markers !== undefined) target.markers = markers
 }
 
-type TextObject = Exclude<TextPart, string>
-type TextInputPart = TextValue | TextObject
+/** What a box contains: nodes and notes, which are shown in its corner. */
+type BoxChild = NodeInput | NoteNode
 
-/** A text's content: literals, placeholders, and inline runs. */
+/** Whether a child is a note: the only one without a kind. */
+function isNote(child: unknown): child is NoteNode {
+    return (
+        typeof child === 'object' &&
+        child !== null &&
+        'text' in child &&
+        !('t' in child)
+    )
+}
+
+/** Puts the children into a box: nodes in their order, and apart from them the notes. */
+function fill(
+    target: { children?: readonly NodeInput[]; notes?: readonly NoteNode[] },
+    children: readonly BoxChild[],
+): void {
+    const nodes: NodeInput[] = []
+    const notes: NoteNode[] = []
+    for (const child of children) {
+        if (isNote(child)) notes.push(child)
+        else nodes.push(child)
+    }
+    if (nodes.length > 0) target.children = nodes
+    if (notes.length > 0) target.notes = notes
+}
+
+type TextObject = Exclude<TextPart, string>
+type TextInputPart = TextValue | TextObject | NoteNode
+
+/** A text's content: literals, placeholders, inline runs and notes. */
 export type TextInput = TextInputPart | readonly TextInputPart[]
 
 const textObjectKinds: ReadonlySet<unknown> = new Set([
@@ -182,6 +212,7 @@ const textObjectKinds: ReadonlySet<unknown> = new Set([
     'totalPages',
     'marker',
     'span',
+    'note',
 ])
 
 function isTextObject(value: unknown): value is TextObject {
@@ -192,17 +223,21 @@ function isTextObject(value: unknown): value is TextObject {
     )
 }
 
-/** Whether a cell's content is text (literals, placeholders and inline runs). */
+/**
+ * Whether a cell's content is text (literals, placeholders and inline runs),
+ * also with notes.
+ */
 function isTextInput(
-    content: readonly NodeInput[] | TextInput,
-): content is TextInput {
-    return !Array.isArray(content)
-        ? true
-        : content.length > 0 &&
-              content.every(
-                  (part: unknown) =>
-                      typeof part !== 'object' || isTextObject(part),
-              )
+    content: readonly BoxChild[] | TextInput,
+): content is Exclude<TextInput, NoteNode> {
+    if (!Array.isArray(content)) return !isNote(content)
+    const parts = content.filter((part: unknown) => !isNote(part))
+    return (
+        parts.length > 0 &&
+        parts.every(
+            (part: unknown) => typeof part !== 'object' || isTextObject(part),
+        )
+    )
 }
 
 /** A value that is not text, for the error message. */
@@ -226,10 +261,16 @@ export function textContent(input: TextInput): TextContent {
         if (part === null || part === undefined || typeof part === 'boolean') {
             continue
         }
-        if (isTextObject(part)) {
+        if (isTextObject(part) || isNote(part)) {
             parts ??= []
             if (text !== '') parts.push(text)
-            parts.push(part.t === 'span' ? part : { ...part })
+            if (!('t' in part)) parts.push({ t: 'note', ...part })
+            else {
+                // Spans and notes stay the objects whose source is known.
+                const kind: string = part.t
+                const isKept = kind === 'span' || kind === 'note'
+                parts.push(isKept ? part : { ...part })
+            }
             text = ''
         } else if (
             typeof part === 'string' ||
@@ -240,7 +281,7 @@ export function textContent(input: TextInput): TextContent {
         } else {
             throw new RentnerPdfError(
                 'INVALID_DOCUMENT',
-                `text accepts strings, numbers, placeholders and spans; found ${describePart(part)}`,
+                `text accepts strings, numbers, placeholders, spans and notes; found ${describePart(part)}`,
             )
         }
     }
@@ -330,7 +371,7 @@ function attachmentOf({
  */
 export function page(
     attributes: PageAttributes & PageRegionProps<NodeInput> = {},
-    children: readonly NodeInput[] = [],
+    children: readonly BoxChild[] = [],
 ): PageInput {
     const result: PageInput = {}
     if (attributes.size !== undefined) result.size = attributes.size
@@ -359,7 +400,7 @@ export function page(
         const variant = attributes[key]
         if (variant !== undefined) result[key] = variantOf(variant)
     }
-    if (children.length > 0) result.children = [...children]
+    fill(result, children)
     return markUnknown('Page', attributes, result)
 }
 
@@ -387,7 +428,7 @@ function copyAttrs(
 /** The view node of every component that renders a box. */
 export function box(
     attributes: ViewAttributes,
-    children: readonly NodeInput[],
+    children: readonly BoxChild[],
 ): { t: 'view' } & ViewNodeInput {
     const result: { t: 'view' } & ViewNodeInput = { t: 'view' }
     copyAttrs(result, attributes)
@@ -397,14 +438,14 @@ export function box(
         result.background = attributes.background
     }
     if (FIELD in attributes) result.field = attributes[FIELD] as Field
-    if (children.length > 0) result.children = [...children]
+    fill(result, children)
     return result
 }
 
 /** Builds a view node (a block, flex or grid box) with its children. */
 export function view(
     attributes: ViewAttributes = {},
-    children: readonly NodeInput[] = [],
+    children: readonly BoxChild[] = [],
 ): { t: 'view' } & ViewNodeInput {
     return markUnknown('View', attributes, box(attributes, children))
 }
@@ -426,7 +467,8 @@ export function text(
     if (
         typeof first !== 'object' ||
         Array.isArray(first) ||
-        isTextObject(first)
+        isTextObject(first) ||
+        isNote(first)
     ) {
         return { t: 'text', text: textContent(first as TextInput) }
     }
@@ -483,6 +525,35 @@ export function marker(attributes: MarkerProps): Placeholder {
     )
 }
 
+/** The fields of a note besides its text. */
+export function noteFields(attributes: NoteAttributes): Partial<NoteNode> {
+    const { title, color, date } = attributes
+    const result: Partial<NoteNode> = {}
+    if (title !== undefined) result.title = title
+    if (color !== undefined) result.color = color
+    if (date !== undefined) result.date = isoDate(date)
+    return result
+}
+
+/**
+ * Builds a note, an icon that opens a comment: `note('Check the VAT ID')` or
+ * `note({ title: 'Accounting' }, 'Check the VAT ID')`. It takes no space. In
+ * a text it is next to the text before it, and as a child of a page, a box or
+ * a cell in the top right corner.
+ */
+export function note(text: TextValue): NoteNode
+export function note(attributes: NoteAttributes, text: TextValue): NoteNode
+export function note(
+    first: NoteAttributes | TextValue,
+    content: TextValue = '',
+): NoteNode {
+    if (typeof first !== 'object') return { text: String(first) }
+    return markUnknown('Note', first, {
+        text: String(content),
+        ...noteFields(first),
+    })
+}
+
 function media<Kind extends 'image' | 'svg'>(
     t: Kind,
     attributes: ImageAttributes | SvgAttributes,
@@ -529,7 +600,7 @@ export function qrCode(attributes: QrCodeProps): {
  */
 export function formField(
     { type, ...attributes }: FormFieldAttributes,
-    children: readonly NodeInput[] = [],
+    children: readonly BoxChild[] = [],
 ): { t: 'view' } & ViewNodeInput {
     const shown =
         type === 'button' && isEmpty(children)
@@ -545,7 +616,7 @@ export function formField(
  */
 export function link(
     attributes: LinkAttributes,
-    children: readonly NodeInput[] = [],
+    children: readonly BoxChild[] = [],
 ): { t: 'view' } & ViewNodeInput {
     return markUnknown('Link', attributes, {
         ...box(attributes, children),
@@ -589,7 +660,7 @@ export function pageBreak(): { t: 'view' } & ViewNodeInput {
  */
 export function keep(
     attributes: KeepAttributes = {},
-    children: readonly NodeInput[] = [],
+    children: readonly BoxChild[] = [],
 ): { t: 'view' } & ViewNodeInput {
     const { withNext, className } = attributes
     const classes = ['break-inside-avoid']
@@ -732,7 +803,7 @@ export function row(
  */
 export function cell(
     attributes: CellAttributes = {},
-    content: readonly NodeInput[] | TextInput = [],
+    content: readonly BoxChild[] | TextInput = [],
 ): { t: 'cell' } & CellNodeInput {
     const result: { t: 'cell' } & CellNodeInput = { t: 'cell' }
     if (attributes.colSpan !== undefined) result.colSpan = attributes.colSpan
@@ -752,8 +823,8 @@ export function cell(
     copyDataset(result, attributes)
     if (isTextInput(content)) {
         result.children = [text(content)]
-    } else if (content.length > 0) {
-        result.children = [...content]
+    } else {
+        fill(result, isNote(content) ? [content] : content)
     }
     return markUnknown('Cell', attributes, result)
 }

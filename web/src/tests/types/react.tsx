@@ -66,6 +66,7 @@ export const pageNumberProps: ReactProps<'PageNumber', own.PageNumberProps> =
 export const totalPagesProps: ReactProps<'TotalPages', own.TotalPagesProps> =
     true
 export const markerProps: ReactProps<'Marker', own.MarkerProps> = true
+export const noteProps: ReactProps<'Note', own.NoteProps<ReactNode>> = true
 
 export const sharedDocument: SharedProps<'Document'> = true
 export const sharedPage: SharedProps<'Page'> = true
@@ -84,6 +85,7 @@ export const sharedCell: SharedProps<'Cell'> = true
 export const sharedPageNumber: SharedProps<'PageNumber'> = true
 export const sharedTotalPages: SharedProps<'TotalPages'> = true
 export const sharedMarker: SharedProps<'Marker'> = true
+export const sharedNote: SharedProps<'Note'> = true
 
 interface Item {
     readonly name: string
@@ -117,6 +119,7 @@ type OwnComponentName =
     | 'Keep'
     | 'Link'
     | 'Marker'
+    | 'Note'
     | 'Page'
     | 'PageBreak'
     | 'PageNumber'

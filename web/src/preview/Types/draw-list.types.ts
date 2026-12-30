@@ -1,5 +1,6 @@
 import type {
     PdfFormField,
+    PdfPageComment,
     PdfOutlineItem,
     PdfPageBox,
     PdfPageLink,
@@ -251,6 +252,8 @@ export interface PreviewPage {
     readonly fields: readonly PdfFormField[]
     /** Text inside of SVG images. */
     readonly texts: readonly PdfTextRun[]
+    /** The texts of notes at their icons. */
+    readonly comments: readonly PdfPageComment[]
     readonly resources: ReadonlyMap<string, Resource>
     /** The size of the encoded page. */
     readonly bytes: number

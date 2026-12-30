@@ -202,10 +202,23 @@ pub(super) struct InlinePart {
     pub(super) element: Option<u32>,
 }
 
+/// A note between the parts of a text.
+pub(super) struct InlineNote {
+    /// Its index in the notes of the document.
+    pub(super) index: u32,
+    /// The part after it.
+    pub(super) part: usize,
+    /// The style of the text around it.
+    pub(super) style: usize,
+    /// The span around it.
+    pub(super) tag: Option<u32>,
+}
+
 pub(super) struct InlineContent {
     pub(super) tags: Vec<InlineTagNode>,
     pub(super) styles: Vec<InlinePaint>,
     pub(super) parts: Vec<InlinePart>,
+    pub(super) notes: Vec<InlineNote>,
     /// The paragraph's ellipsis, if its lines can end with one.
     ellipsis: Option<InlinePart>,
 }
@@ -227,6 +240,7 @@ impl InlineContent {
                 visible,
             }],
             parts: Vec::new(),
+            notes: Vec::new(),
             ellipsis: None,
         }
     }
@@ -382,7 +396,12 @@ impl InlineContent {
             word_start: true,
         };
         let mut start = 0;
+        let mut notes = self.notes.iter().peekable();
+        let mut places = Vec::new();
         for (index, (&end, part)) in ends.iter().zip(&self.parts).enumerate() {
+            while notes.next_if(|note| note.part <= index).is_some() {
+                places.push(text.len());
+            }
             let literal = source.get(start..end).ok_or_else(|| {
                 Error::new(ErrorCode::Internal, "inline text offsets are out of step")
             })?;
@@ -427,7 +446,11 @@ impl InlineContent {
         if runs.is_empty() {
             return Ok(ShapedText::default());
         }
-        typesetter.shape_inline(&text, &root.style, &root.chain, &runs)
+        if self.notes.is_empty() {
+            return typesetter.shape_inline(&text, &root.style, &root.chain, &runs);
+        }
+        places.resize(self.notes.len(), text.len());
+        typesetter.shape_with_notes(&text, &root.style, &root.chain, &runs, places.into())
     }
 }
 
