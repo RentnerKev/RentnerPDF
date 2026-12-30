@@ -251,17 +251,52 @@ fn a_margin_that_a_page_break_drops_has_no_area() {
     let boxed = view("mt-[20pt] mb-[30pt] h-[100pt]", &[]);
     let children = [boxed.as_str(); 2].join(",");
     let drawn = pages(&page(r#""className":"p-[20pt]","#, &children));
-    let dashed = |page: &DisplayPage| -> Vec<[f32; 4]> {
-        let dashed = lines(page).into_iter().filter(|line| line.0 == Dashed);
-        dashed.map(|(_, edges)| edges).collect()
-    };
     // The first page keeps the space above, and the second one drops it.
-    assert_eq!(dashed(&drawn[0]), [[20.0, 20.0, 180.0, 170.0]]);
-    assert_eq!(dashed(&drawn[1]), [[20.0, 20.0, 180.0, 150.0]]);
+    assert_eq!(margins(&drawn[0]), [[20.0, 20.0, 180.0, 170.0]]);
+    assert_eq!(margins(&drawn[1]), [[20.0, 20.0, 180.0, 150.0]]);
     // So it is below, where the page ends.
     let tall = view("mb-[30pt] h-[150pt]", &[]);
     let drawn = pages(&page(r#""className":"p-[20pt]","#, &tall));
-    assert_eq!(dashed(&drawn[0]), [[20.0, 20.0, 180.0, 180.0]]);
+    assert_eq!(margins(&drawn[0]), [[20.0, 20.0, 180.0, 180.0]]);
+}
+
+fn margins(page: &DisplayPage) -> Vec<[f32; 4]> {
+    let dashed = lines(page).into_iter().filter(|line| line.0 == Dashed);
+    dashed.map(|(_, edges)| edges).collect()
+}
+
+#[test]
+fn a_margin_that_a_column_break_drops_has_no_area() {
+    let drawn = |second: &str| {
+        let children = [view("mb-[6pt] h-[20pt]", &[]), view(second, &[])];
+        let columns = view("columns-2 gap-[20pt] p-[10pt]", &children);
+        margins(&pages(&page("", &columns))[0])
+    };
+    // The second box is at the top of the second column, without its margin,
+    // and the columns end where the first box does.
+    assert!(drawn("mt-[4pt] h-[20pt]").is_empty());
+    // A break that is asked for keeps the space below it.
+    assert_eq!(
+        drawn("mt-[4pt] h-[20pt] break-before-column"),
+        [[10.0, 10.0, 90.0, 34.0], [110.0, 10.0, 190.0, 34.0]]
+    );
+}
+
+#[test]
+fn a_positioned_box_has_all_of_its_margin() {
+    let child = view(
+        "absolute top-[-10pt] left-0 m-[10pt] w-[20pt] h-[20pt]",
+        &[],
+    );
+    for parent in [
+        "relative",
+        "relative h-[50pt]",
+        "relative columns-2 h-[50pt]",
+    ] {
+        let boxed = view(parent, std::slice::from_ref(&child));
+        let drawn = pages(&page(r#""className":"p-[20pt]","#, &boxed));
+        assert_eq!(margins(&drawn[0]), [[20.0, 10.0, 60.0, 50.0]], "{parent}");
+    }
 }
 
 #[test]

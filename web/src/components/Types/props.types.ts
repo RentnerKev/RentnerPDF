@@ -155,8 +155,8 @@ export interface DocumentAttributes {
      * margin, to see why something is where it is. The layout stays the
      * same. The option `debugLayout` of a render or of `configurePdf()` does
      * the same without a change of the document, and it wins over this one.
-     * The result has a `DEBUG_LAYOUT` warning, so it does not get into
-     * production unnoticed. A `standard` makes it an error.
+     * The result has a `DEBUG_LAYOUT` warning, which `renderDetailed()`
+     * returns and `onWarning` receives. A `standard` makes it an error.
      */
     readonly debugLayout?: boolean
     /**

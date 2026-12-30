@@ -9,7 +9,7 @@
 
 ### Finding mistakes
 
-- `debugLayout` draws the boxes of the layout over the pages, with their padding and margin, to see why something is where it is. It is an option of a render, of `configurePdf()` and `createEngine()`, and a property of `<Document>`, and also works in the live preview. The layout stays the same, and a `DEBUG_LAYOUT` warning keeps it out of finished documents ([guide](docs/usage.md#see-the-boxes-of-the-layout)). [#573](https://github.com/RentnerKev/RentnerPDF/pull/573)
+- `debugLayout` draws the boxes of the layout over the pages, with their padding and margin, to see why something is where it is. It is an option of a render, of `configurePdf()` and `createEngine()`, and a property of `<Document>`, and also works in the live preview. The layout stays the same, and the result has a `DEBUG_LAYOUT` warning ([guide](docs/usage.md#see-the-boxes-of-the-layout)). [#573](https://github.com/RentnerKev/RentnerPDF/pull/573)
 
 ### Fonts
 

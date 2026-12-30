@@ -3523,10 +3523,10 @@ const framed = await render(
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Solid line                                  | The edge of a box: blue for `View` and the page, pink for `Text`, purple for tables, rows and cells, cyan for images, SVGs and form fields |
 | Green area with a dotted line on the inside | Padding, and the content in the middle. A box with columns has a dotted line around each column                                            |
-| Orange area with a dashed line around it    | Margin, without what a page break drops. Negative margins and those of `m*-auto` have none                                                 |
+| Orange area with a dashed line around it    | Margin, without what a page or column break drops. Negative margins and those of `m*-auto` have none                                       |
 | Box without a line at the top or bottom     | It goes on on another page or in another column                                                                                            |
 
-- **For all renders:** as an option of [`configurePdf()`](#one-setup-for-all-renders), `createEngine()` or `createWorkerEngine()`, it applies to every render and to the [live preview](#live-preview). `<Document debugLayout>` turns it on for one document. A render wins over its engine, and the engine over the document, so `debugLayout: false` of the engine keeps the boxes out of production.
+- **For all renders:** as an option of [`configurePdf()`](#one-setup-for-all-renders), `createEngine()` or `createWorkerEngine()`, it applies to every render and to the [live preview](#live-preview). `<Document debugLayout>` turns it on for one document. A render wins over its engine, and the engine over the document: `debugLayout: false` of the engine turns off the boxes that a document asks for, but not those of a render option.
 
 <!-- snippet: web/src/tests/docs/usage/debug-layout/pdf.config.ts#config -->
 
@@ -3537,7 +3537,7 @@ configurePdf({ debugLayout: process.env.PDF_LAYOUT === '1' })
 ```
 
 - **The layout stays the same.** The lines lie on top of everything, also where `overflow-hidden` cuts something off. They turn with `rotate-*` and are artifacts in a tagged PDF.
-- **Not in a finished document:** the result has a `DEBUG_LAYOUT` warning, also in strict mode, and a document with a [`standard`](#pdfa-and-attachments), such as an e-invoice, fails with `STANDARD_VIOLATION`. Its live preview shows the boxes.
+- **Not in a finished document:** the result has a `DEBUG_LAYOUT` warning, also in strict mode. `renderDetailed()` returns it, and [`onWarning`](#warnings) receives it. A document with a [`standard`](#pdfa-and-attachments), such as an e-invoice, fails with `STANDARD_VIOLATION`. Its live preview shows the boxes.
 
 ### Raster image diagnostics
 

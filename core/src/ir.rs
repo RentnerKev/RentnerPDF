@@ -108,6 +108,13 @@ impl Document {
         self.debug_layout == Some(true)
     }
 
+    /// Writes a PDF that claims no standard, with the same tags.
+    pub(crate) fn drop_standards(&mut self) {
+        self.tagged = Some(self.is_tagged());
+        self.standards.clear();
+        self.factur_x = None;
+    }
+
     /// Whether the PDF gets a structure tree (`tagged`, PDF/UA-1 or an
     /// accessible PDF/A level).
     #[must_use]

@@ -54,6 +54,19 @@ fn a_standard_does_not_allow_frames() {
     {
         let preview = engine().render_preview_detailed(RenderInput::new(json.as_bytes()), "");
         assert!(preview.expect("preview").pdf.starts_with(b"RPDL"));
+        // The PDF that some previews show instead claims no standard, here
+        // for a viewer of another version.
+        const OTHER_VERSION: &str = "AAA";
+        let preview =
+            engine().render_preview_detailed(RenderInput::new(json.as_bytes()), OTHER_VERSION);
+        let preview = preview.expect("a preview as a PDF");
+        assert!(preview.pdf.starts_with(b"%PDF"));
+        assert!(!contains(&preview.pdf, "pdfaid:part"));
+        assert_eq!(preview.warnings[0].code(), WarningCode::DebugLayout);
+        let plain = json.replace(r#""debugLayout":true,"#, "");
+        let preview =
+            engine().render_preview_detailed(RenderInput::new(plain.as_bytes()), OTHER_VERSION);
+        assert!(contains(&preview.expect("preview").pdf, "pdfaid:part"));
     }
 }
 

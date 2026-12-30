@@ -18,7 +18,8 @@ use crate::display::{
 use crate::geometry::Affine;
 use crate::layout::geometry::Rect;
 use crate::layout::paginate::Page;
-use crate::layout::tree::{BoxId, BoxKind, BoxTree, PageTemplate};
+use crate::layout::template::Area;
+use crate::layout::tree::{BoxId, BoxKind, BoxNode, BoxTree, PageTemplate};
 
 const LINE: f32 = 0.5;
 const DASHES: [f32; 2] = [3.0, 2.0];
@@ -47,8 +48,8 @@ const fn color(rgb: u32) -> Fill {
 pub(super) struct Frame {
     id: BoxId,
     bounds: Bounds,
-    /// The space above and below it for its margin: a page break drops what
-    /// is outside of the content of the page.
+    /// The space above and below it for its margin: a break drops what is
+    /// outside of the content of the page or of the column.
     space: [f32; 2],
     first: bool,
     last: bool,
@@ -80,9 +81,15 @@ impl Painter<'_, '_> {
         let Some(transform) = self.frame_transform() else {
             return;
         };
-        let space = self.area.map_or([f32::MAX; 2], |area| {
-            [bounds.y - area.top, area.bottom - bounds.y - bounds.height]
-        });
+        let space = self.margin_space(id, bounds);
+        if self.tree.node(id).columns().is_some() {
+            let insets = content_insets(self.tree.node(id), first, last);
+            let area = Area {
+                top: bounds.y + insets[0],
+                bottom: bounds.y + bounds.height - insets[1],
+            };
+            self.column_areas.insert(id, area);
+        }
         self.frames.push(Frame {
             id,
             bounds,
@@ -94,8 +101,31 @@ impl Painter<'_, '_> {
         });
     }
 
+    /// How far the margin above and below the part `bounds` of box `id` can
+    /// go. An absolutely positioned box has all of its margin.
+    fn margin_space(&self, id: BoxId, bounds: Bounds) -> [f32; 2] {
+        let mut space = [f32::MAX; 2];
+        let mut clamp = |area: &Area| {
+            space[0] = space[0].min(bounds.y - area.top);
+            space[1] = space[1].min(area.bottom - bounds.y - bounds.height);
+        };
+        let mut node = self.tree.node(id);
+        while !node.is_out_of_flow() {
+            let Some(parent) = node.parent else {
+                self.area.iter().for_each(clamp);
+                break;
+            };
+            if let Some(area) = self.column_areas.get(&parent) {
+                clamp(area);
+            }
+            node = self.tree.node(parent);
+        }
+        space
+    }
+
     /// Draws the frames of the page so far; the last thing on it.
     pub(super) fn draw_frames(&mut self) {
+        self.column_areas.clear();
         for frame in std::mem::take(&mut self.frames) {
             self.mark(Mark::Artifact(frame.artifact));
             if let Some(transform) = frame.transform {
@@ -130,6 +160,19 @@ impl Painter<'_, '_> {
         ring(&mut self.items, sheet, insets, PADDING, ALL_SIDES);
         line(&mut self.items, sheet, ALL_SIDES, BOX, None);
     }
+}
+
+/// The border and padding above and below the content of a part of a box.
+fn content_insets(node: &BoxNode, first: bool, last: bool) -> [f32; 2] {
+    let (border, padding) = (node.layout.border, node.layout.padding);
+    [
+        if first { border.top + padding.top } else { 0.0 },
+        if last {
+            border.bottom + padding.bottom
+        } else {
+            0.0
+        },
+    ]
 }
 
 fn draw(items: &mut Vec<DisplayItem>, tree: &BoxTree, frame: &Frame) {

@@ -82,7 +82,7 @@ impl Engine {
             return Ok(output);
         }
         let assets = sources.into_iter().map(Cow::Owned).collect();
-        self.render_input(input, assets, false, &progress)
+        self.render_input(input.for_preview(), assets, false, &progress)
     }
 
     /// Lays out a document and returns the draw list of the requested pages.

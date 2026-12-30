@@ -95,8 +95,9 @@ export interface EngineOptions {
     /**
      * Draws the boxes of the layout over the pages of every render, see
      * `RenderOptions.debugLayout`. It replaces that of the document, so
-     * `false` keeps the boxes out of production. Set it with
-     * `configurePdf()` to see them in the live preview, too.
+     * `false` turns off the boxes that a document asks for, but not those
+     * of the option of a render. Set it with `configurePdf()` to see them
+     * in the live preview, too.
      */
     debugLayout?: boolean | undefined
     /**

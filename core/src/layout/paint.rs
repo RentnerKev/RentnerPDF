@@ -151,6 +151,7 @@ pub(super) fn paint_subtree(
         column_parts: None,
         frames: Vec::new(),
         area: None,
+        column_areas: HashMap::new(),
     };
     painter.subtree(id, x, y);
     painter.draw_outlines(0);
@@ -256,6 +257,7 @@ pub(super) fn paint(
             column_parts: None,
             frames: Vec::new(),
             area: None,
+            column_areas: HashMap::new(),
         };
         let faded = template.opacity < 1.0;
         if faded {
@@ -471,6 +473,8 @@ struct Painter<'t, 'f> {
     frames: Vec<Frame>,
     /// Where the content of the page is, for boxes in it.
     area: Option<Area>,
+    /// Where the columns of the boxes in `frames` are on the page.
+    column_areas: HashMap<BoxId, Area>,
 }
 
 impl Painter<'_, '_> {
@@ -543,9 +547,7 @@ impl Painter<'_, '_> {
             }
             FragmentKind::Positioned => {
                 self.draw_outlines_below(fragment.node);
-                let area = self.area.take();
                 self.subtree(fragment.node, fragment.x, fragment.y);
-                self.area = area;
             }
             FragmentKind::TableLines(rows) => {
                 self.outside_clip(fragment.node, |painter| {
