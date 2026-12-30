@@ -38,12 +38,12 @@ import type {
 } from '../../index.ts'
 import {
     createInvoice,
-    document,
+    document as documentOf,
     getInvoiceFile,
     invoiceToXml,
     page,
     render,
-    text,
+    text as textOf,
     validateXmlInvoice,
 } from '../../index.ts'
 import {
@@ -483,7 +483,7 @@ describe('browser preview snippets', () => {
                 name,
             )()
             const result = await engine.renderDetailed(
-                document({}, [page({}, [text(draft.customer)])]),
+                documentOf({}, [page({}, [textOf(draft.customer)])]),
             )
             expect(isPdf(result.pdf)).toBe(true)
             expect(result.warnings).toEqual([])

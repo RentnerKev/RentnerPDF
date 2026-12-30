@@ -16,6 +16,7 @@ import {
     PdfPreview,
     type PdfPreviewElement,
     type PdfPreviewProps,
+    type PdfPreviewRenderer,
     renderToPdf,
     Text,
 } from '../../../../react.ts'
@@ -172,7 +173,10 @@ clientTest(
             await until(() => used.length === 2)
             expect(used).toEqual(['first', 'second'])
 
-            const other = { renderPreview: engine.renderPreview }
+            const other: PdfPreviewRenderer = {
+                renderPreview: (input, options) =>
+                    engine.renderPreview(input, options),
+            }
             const failed: unknown[] = []
             await update({
                 engine: other,

@@ -51,6 +51,14 @@ function irDocument(bytes: Uint8Array) {
     ])
 }
 
+function invoiceOf(customer: string, key?: string) {
+    return createElement(
+        Invoice,
+        { customer, key },
+        createElement('p', null, 'Hello'),
+    )
+}
+
 describe('sameDocument', () => {
     test('new elements with equal props are the same document', () => {
         expect(
@@ -80,13 +88,6 @@ describe('sameDocument', () => {
     })
 
     test('React elements compare by component, key and properties', () => {
-        function invoiceOf(customer: string, key?: string) {
-            return createElement(
-                Invoice,
-                { customer, key },
-                createElement('p', null, 'Hello'),
-            )
-        }
         expect(sameDocument(invoiceOf('ACME'), invoiceOf('ACME'))).toBe(true)
         expect(sameDocument(invoiceOf('ACME'), invoiceOf('Other'))).toBe(false)
         expect(sameDocument(invoiceOf('ACME'), invoiceOf('ACME', 'b'))).toBe(
