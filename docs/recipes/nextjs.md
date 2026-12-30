@@ -194,6 +194,8 @@ export async function renderInBrowser(
 
 Turbopack serves the worker, the WebAssembly engine and the default fonts with the app. There is nothing to copy and no `assetBaseUrl` to set. The browser loads them when the first preview renders.
 
+`createWorkerEngine()` takes its own options and none of `configurePdf()`. For the font from above: `createWorkerEngine({ fonts: ['/fonts/Brand.woff2'] })`.
+
 ### An existing PDF
 
 `app/viewer/page.tsx`:

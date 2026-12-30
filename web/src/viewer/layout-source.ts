@@ -35,7 +35,7 @@ export async function layoutInput(
     signal: AbortSignal | undefined,
 ): Promise<ViewerLayoutInput> {
     const [fonts, { document, locate }] = await Promise.all([
-        readFonts(fontFiles(source.fonts)),
+        readFonts(fontFiles(source.fonts), signal),
         prepareInput(source.document, signal),
     ])
     throwIfAborted(signal)

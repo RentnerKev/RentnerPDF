@@ -71,12 +71,12 @@ export function finishedPdfResponse(
     pdf: PdfResponseBody,
     options: PdfResponseOptions & Pick<PdfRequestOptions, 'encryption'> = {},
 ): Response {
-    reportWarnings(undefined, optionWarnings('pdfResponse()', options))
     // Without the check, a PDF would be sent without its password.
     if (options.encryption !== undefined)
         throw new TypeError(
             'pdfResponse() cannot encrypt a finished PDF: pass `encryption` to the function that renders it, or to mergePdfs()',
         )
+    reportWarnings(undefined, optionWarnings('pdfResponse(pdf)', options))
     return responseWith(pdf, options)
 }
 

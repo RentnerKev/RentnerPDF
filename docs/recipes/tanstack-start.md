@@ -103,7 +103,7 @@ configurePdf({ theme: themeFromCss(appCss, { source: 'src/styles.css' }) })
 
 `themeFromCss()` does not follow `@import`s (each one is an `INVALID_THEME` warning in the console of `vite dev`), so keep the tokens the PDFs use in that file.
 
-Fonts are paths, too: `fonts: ['public/fonts/Brand.woff2']` for the server and `browser: { fonts: ['/fonts/Brand.woff2'] }` for a [preview in the page](#pdf-viewer-and-live-preview). When only `.output` is deployed, import the font with `?inline` instead, like the photo [below](#the-document).
+Fonts are paths, too: `fonts: ['public/fonts/Brand.woff2']` for the server. The [worker of a preview](#pages-from-the-browser) takes the address of the same file: `createWorkerEngine({ fonts: ['/fonts/Brand.woff2'] })`. `usePdf()` and `<PdfDownload>` read `configurePdf({ browser: { fonts: ['/fonts/Brand.woff2'] } })`; call it in a file of its own that the page imports, because client code cannot import `@rentnerkev/pdf/node`. When only `.output` is deployed, import the font with `?inline` instead, like the photo [below](#the-document).
 
 ## The document
 

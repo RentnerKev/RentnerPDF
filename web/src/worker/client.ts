@@ -164,11 +164,16 @@ async function renderInWorker<T>(
 export async function createWorkerEngine(
     options: WorkerEngineOptions = {},
 ): Promise<WorkerEngine> {
-    const unknown = [
-        ...optionWarnings('createWorkerEngine()', options),
-        ...optionWarnings('`cache`', options.cache),
-    ]
-    warningReporter(options.onWarning)(undefined)?.(unknown)
+    try {
+        const unknown = [
+            ...optionWarnings('createWorkerEngine()', options),
+            ...optionWarnings('`cache`', options.cache),
+        ]
+        warningReporter(options.onWarning)(undefined)?.(unknown)
+    } catch (error) {
+        stop(options.worker)
+        throw error
+    }
     return openWorkerEngine(options)
 }
 

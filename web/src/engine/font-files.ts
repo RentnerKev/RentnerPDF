@@ -1,6 +1,7 @@
 // The fonts of `EngineOptions.fonts` that are a path or a URL: read from the
 // disk, or fetched, before an engine starts. `registerFont()` and images take
 // no path, because their values can come from users.
+import { raceAbort } from './abort.ts'
 import { currentLocation, fileSystem } from './asset-base.ts'
 import { isDataUrl } from './data-url.ts'
 import { errorMessage } from './errors.ts'
@@ -82,12 +83,16 @@ async function readFont(
     }
 }
 
-async function fetchFont(url: URL, name: string): Promise<Uint8Array> {
+async function fetchFont(
+    url: URL,
+    name: string,
+    signal: AbortSignal | undefined,
+): Promise<Uint8Array> {
     // The query can hold the token of a signed URL.
     const [shown] = url.href.split('?')
     let response: Response
     try {
-        response = await fetch(url)
+        response = await fetch(url, { signal: signal ?? null })
     } catch (error) {
         throw new Error(
             `${name}: cannot load ${shown}: ${errorMessage(error)}`,
@@ -106,7 +111,11 @@ async function fetchFont(url: URL, name: string): Promise<Uint8Array> {
     return new Uint8Array(await response.arrayBuffer())
 }
 
-async function loadFont(place: FontFile, index: number): Promise<Uint8Array> {
+async function loadFont(
+    place: FontFile,
+    index: number,
+    signal: AbortSignal | undefined,
+): Promise<Uint8Array> {
     if (place instanceof Uint8Array) return place
     const name = `fonts[${index}]`
     const files = fileSystem()
@@ -125,7 +134,7 @@ async function loadFont(place: FontFile, index: number): Promise<Uint8Array> {
     }
     return files !== undefined && url.protocol === 'file:'
         ? readFont(files, url, name)
-        : fetchFont(url, name)
+        : fetchFont(url, name, signal)
 }
 
 /** `EngineOptions.fonts`, checked, with the bytes that are there already. */
@@ -144,7 +153,13 @@ export function hasAllFonts(
     return fonts.every((font) => font instanceof Uint8Array)
 }
 
-/** Reads what {@link fontFiles} has no bytes of, all at once. */
-export function readFonts(fonts: readonly FontFile[]): Promise<Uint8Array[]> {
-    return Promise.all(fonts.map(loadFont))
+/** Reads what {@link fontFiles} has no bytes of, all at once, until `signal` aborts. */
+export function readFonts(
+    fonts: readonly FontFile[],
+    signal?: AbortSignal,
+): Promise<Uint8Array[]> {
+    return raceAbort(
+        Promise.all(fonts.map((font, index) => loadFont(font, index, signal))),
+        signal,
+    )
 }

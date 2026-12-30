@@ -31,6 +31,7 @@ import {
     serveRenderWorker,
     type WorkerEngine,
 } from '../../index.ts'
+import { optionWarnings } from '../../engine/option-names.ts'
 import * as React from '../../react.ts'
 import { fixture } from '../fixtures.ts'
 import { toReact } from '../react/own-to-react.ts'
@@ -307,14 +308,44 @@ describe('a render', () => {
         })
     })
 
+    test('a batch warns once, also when the first document fails', async () => {
+        const options = untyped({ stopOnErrors: true, onWarning })
+        const broken = <Page />
+        const results = await Array.fromAsync(
+            quiet.engine.renderMany([broken, letter, letter], options),
+        )
+        expect(
+            results.map((result) => result.ok && result.warnings.length),
+        ).toEqual([false, 1, 0])
+        const failed = await Array.fromAsync(
+            quiet.engine.renderMany([broken], options),
+        )
+        expect(failed).toMatchObject([{ ok: false }])
+        expect(warnings).toMatchObject([
+            { suggestion: 'stopOnError', index: 0 },
+            { suggestion: 'stopOnError', index: 0 },
+        ])
+    })
+
     test('a finished PDF is sent with a warning', async () => {
         configurePdf({ onWarning })
         await render(letter)
-        const response = pdfResponse(pdf, untyped({ fileName: 'letter' }))
-        expect(response.status).toBe(200)
+        const options = untyped({ fileName: 'letter', timeoutMs: 5 })
+        expect(pdfResponse(pdf, options).status).toBe(200)
+        // Nothing is rendered, so the options for a render have no effect.
+        expect(optionWarnings('pdfResponse(pdf)', options)).toMatchObject([
+            { suggestion: 'filename' },
+            {
+                message:
+                    '`timeoutMs` is no option of pdfResponse(pdf) and has no effect',
+            },
+        ])
+        expect(() =>
+            pdfResponse(pdf, untyped({ encryption: { userPassword: 'x' } })),
+        ).toThrow('cannot encrypt a finished PDF')
         expect(() =>
             pdfResponse(pdf, untyped({ encrypton: { userPassword: 'x' } })),
-        ).toThrow('did you mean `encryption`?')
+        ).toThrow('`encrypton` is no option of pdfResponse(pdf)')
     })
 
     test('the message says how to set a password', async () => {

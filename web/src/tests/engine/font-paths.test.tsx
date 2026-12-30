@@ -219,22 +219,42 @@ async function inPage(
 
 describe('in a page', () => {
     test('a path is loaded from the address of the page', async () => {
-        await inPage(async () => {
+        await inPage(async ({ started }) => {
             const urls: string[] = []
             answer((url) => {
                 urls.push(url)
                 return new Response(openSans)
             })
             const fonts = ['/fonts/Brand.woff2', 'Brand.ttf', openSans]
-            const failure = settle(createWorkerEngine({ fonts }))
-            await Bun.sleep(0)
+            const starting = createWorkerEngine({ fonts })
+            await Bun.sleep(5)
             expect(urls).toEqual([
                 'https://app.example.test/fonts/Brand.woff2',
                 'https://app.example.test/letters/Brand.ttf',
             ])
-            // Nothing answers the worker of this test.
-            void failure
+            const [worker] = started
+            const sent = worker?.init().settings.fonts ?? []
+            expect(sent).toHaveLength(3)
+            for (const font of sent) expect(same(font, openSans)).toBe(true)
+            worker?.ready()
+            await (await starting).close()
+            expect(worker?.terminated).toBe(true)
         })
+    })
+
+    test('opening a document does not wait for a font after an abort', async () => {
+        const { layoutInput } = await import('../../viewer/layout-source.ts')
+        const fetching = answer(() => new Promise(() => undefined))
+        const controller = new AbortController()
+        const fonts = ['https://cdn.example.test/Brand.ttf']
+        const opening = settle(
+            layoutInput({ document: letter, fonts }, controller.signal),
+        )
+        await Bun.sleep(5)
+        controller.abort()
+        expect(await opening).toMatchObject({ code: 'ABORTED' })
+        const [, init] = fetching.mock.calls[0] ?? []
+        expect(init?.signal?.aborted).toBe(true)
     })
 
     test('a missing font fails and stops the worker', async () => {

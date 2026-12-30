@@ -29,6 +29,7 @@ export const optionNames = {
     'renderToPdf()': `${RENDER} engine timeoutMs encryption`,
     'renderToPreview()': `${RENDER} engine timeoutMs request`,
     'pdfResponse()': 'filename download headers engine timeoutMs encryption',
+    'pdfResponse(pdf)': 'filename download headers',
     'previewResponse()': 'headers engine timeoutMs',
     'renderXmlInvoice()': 'fileName locale engine signal limits assetBaseUrl',
 } as const

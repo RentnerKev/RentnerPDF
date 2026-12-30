@@ -10,6 +10,7 @@ import type {
     GetInvoiceFileOptions,
     MergePdfsOptions,
     PdfRequestOptions,
+    PdfResponseOptions,
     PreviewOptions,
     PreviewResponseOptions,
     RenderOptions,
@@ -38,6 +39,7 @@ interface Options {
     'renderToPdf()': RenderToPdfOptions
     'renderToPreview()': RenderToPreviewOptions
     'pdfResponse()': PdfRequestOptions
+    'pdfResponse(pdf)': PdfResponseOptions
     'previewResponse()': PreviewResponseOptions
     'renderXmlInvoice()': XmlInvoiceRenderOptions
 }
@@ -63,6 +65,7 @@ export const complete: {
     'renderToPdf()': true,
     'renderToPreview()': true,
     'pdfResponse()': true,
+    'pdfResponse(pdf)': true,
     'previewResponse()': true,
     'renderXmlInvoice()': true,
 }

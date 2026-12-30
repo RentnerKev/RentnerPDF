@@ -42,6 +42,12 @@ export async function* renderBatch(
         if (onWarning !== undefined && typeof onWarning !== 'function') {
             throw new TypeError('onWarning must be a function')
         }
+        function reporterOf(index: number) {
+            return report(
+                onWarning && ((warning) => onWarning({ ...warning, index })),
+                true,
+            )
+        }
         const concurrency =
             options.concurrency ?? (threads === 0 ? 1 : threads * 2)
         if (!Number.isSafeInteger(concurrency) || concurrency < 1) {
@@ -50,6 +56,10 @@ export async function* renderBatch(
             )
         }
         const encryption = backendEncryption(options.encryption)
+        // The options are the same for all: the callback hears of them once,
+        // and the first result that is read has their warnings.
+        reporterOf(0)?.(unknown)
+        let unread = unknown
         throwIfAborted(signal)
         const asyncInput = Symbol.asyncIterator in documents
         const iterator = asyncInput
@@ -83,15 +93,8 @@ export async function* renderBatch(
                         }),
                     encryption,
                 )
-                // The options are the same for all; the first result has them.
-                const result =
-                    index === 0 ? withWarnings(rendered, unknown) : rendered
-                report(
-                    onWarning &&
-                        ((warning) => onWarning({ ...warning, index })),
-                    true,
-                )?.(result.warnings)
-                return { index, ok: true, ...result }
+                reporterOf(index)?.(rendered.warnings)
+                return { index, ok: true, ...rendered }
             } catch (error) {
                 return { index, ok: false, error }
             }
@@ -171,7 +174,11 @@ export async function* renderBatch(
                 window.delete(head)
                 head = (head + 1) % concurrency
                 resumePull?.()
-                yield item
+                if (item.ok) {
+                    const result = withWarnings(item, unread)
+                    unread = []
+                    yield { ...item, ...result }
+                } else yield item
             }
             if (inputError !== undefined) throw inputError.error
             finished = true
