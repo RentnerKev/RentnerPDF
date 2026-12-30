@@ -71,6 +71,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/vite.js',
             'dist/vite.d.ts',
             'dist/workerd.js',
+            'dist/browser.js',
             'dist/ai.js',
             'dist/ai.d.ts',
             'dist/fonts/NotoSans-Regular.ttf',
@@ -175,6 +176,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
         for (const missing of [
             'dist/jsx-runtime.js',
             'dist/workerd.js',
+            'dist/browser.js',
             'dist/react.d.ts',
             'dist/viewer.js',
             'dist/viewer.d.ts',
