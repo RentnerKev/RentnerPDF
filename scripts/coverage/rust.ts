@@ -1,7 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
+import manifest from '../../package.json' with { type: 'json' }
 import { cargoMessages } from '../engine-inputs.ts'
+import {
+    binaryFileName,
+    hostTargetName,
+    nativeTargetByName,
+} from '../package-targets.ts'
 import { readLcov, type Coverage } from './lcov.ts'
 import { rustTestCode } from './rust-tests.ts'
 import { repositoryPath, root, rustSources } from './sources.ts'
@@ -170,6 +176,25 @@ function buildAddon({ env, target }: Instrumented, directory: string): string {
 }
 
 /**
+ * Runs `measure` with `addon` in the place of the local build, which some
+ * tests load. A local build that is there already stays.
+ */
+function withLocalBuild<T>(addon: string, measure: () => T): T {
+    const local = resolve(
+        root,
+        'web/src/native',
+        binaryFileName(manifest, nativeTargetByName(hostTargetName())),
+    )
+    if (existsSync(local)) return measure()
+    copyFileSync(addon, local)
+    try {
+        return measure()
+    } finally {
+        rmSync(local)
+    }
+}
+
+/**
  * Runs the package tests once for both languages: with Bun's line coverage,
  * and on a Node-API library with counters. Needs the WebAssembly and package
  * builds.
@@ -179,16 +204,19 @@ export function measurePackageTests(directory: string): {
     readonly typeScript: Coverage
 } {
     const instrumented = instrument()
-    const typeScript = measureTypeScript(resolve(directory, 'typescript'), {
-        ...instrumented.env,
-        RENTNERPDF_NATIVE_LIBRARY_PATH: buildAddon(instrumented, directory),
-        // On Linux, Bun leaves without the exit handlers that write the
-        // counters. On Windows it runs them, and writing all the time makes
-        // tests many times slower.
-        ...(process.platform === 'win32'
-            ? {}
-            : { [profile]: instrumented.continuousPattern }),
-    })
+    const addon = buildAddon(instrumented, directory)
+    const typeScript = withLocalBuild(addon, () =>
+        measureTypeScript(resolve(directory, 'typescript'), {
+            ...instrumented.env,
+            RENTNERPDF_NATIVE_LIBRARY_PATH: addon,
+            // On Linux, Bun leaves without the exit handlers that write the
+            // counters. On Windows it runs them, and writing all the time
+            // makes tests many times slower.
+            ...(process.platform === 'win32'
+                ? {}
+                : { [profile]: instrumented.continuousPattern }),
+        }),
+    )
     const rust = readCounters(
         instrumented,
         directory,
