@@ -1,9 +1,16 @@
 // What `bun run coverage` counts and what it leaves out.
 import { expect, test } from 'bun:test'
-import { addLines, readLcov, type Coverage } from '../../coverage/lcov.ts'
+import {
+    addLines,
+    formatLcov,
+    mergeCoverage,
+    readLcov,
+    type Coverage,
+} from '../../coverage/lcov.ts'
 import { coverageDetails, totalCount } from '../../coverage/report.ts'
 import { rustTestCode } from '../../coverage/rust-tests.ts'
 import { typeScriptSources } from '../../coverage/sources.ts'
+import { testCount, testGroups } from '../../coverage/test-processes.ts'
 
 function testLines(source: string) {
     const lines = rustTestCode(new Map([['core/src/lib.rs', source]])).get(
@@ -107,6 +114,68 @@ end_of_record
             ]),
         ],
     ])
+})
+
+test('measurements of several jobs add up to the lines of a single one', () => {
+    const rust: Coverage = new Map([
+        [
+            'core/src/page.rs',
+            new Map([
+                [1, 2],
+                [2, 0],
+                [3, 0],
+            ]),
+        ],
+        ['core/src/text.rs', new Map([[7, 1]])],
+    ])
+    const bindings: Coverage = new Map([
+        [
+            'core/src/page.rs',
+            new Map([
+                [2, 5],
+                [3, 0],
+                [4, 0],
+            ]),
+        ],
+        ['core/src/napi.rs', new Map([[1, 1]])],
+    ])
+    const files = [rust, bindings].map(formatLcov)
+    const merged = mergeCoverage(
+        files.map((file) => readLcov(file, (path) => path)),
+    )
+    expect(merged).toEqual(
+        new Map([
+            [
+                'core/src/page.rs',
+                new Map([
+                    [1, 2],
+                    [2, 5],
+                    [3, 0],
+                    [4, 0],
+                ]),
+            ],
+            ['core/src/text.rs', new Map([[7, 1]])],
+            ['core/src/napi.rs', new Map([[1, 1]])],
+        ]),
+    )
+})
+
+test('every Rust test runs in exactly one process', () => {
+    const tests = Array.from({ length: 95 }, (_, index) => `test_${index}`)
+    const groups = testGroups('program', tests, 2)
+    expect(groups).toHaveLength(8)
+    expect(groups.flatMap((group) => group.tests).toSorted()).toEqual(
+        tests.toSorted(),
+    )
+    expect(testGroups('program', tests.slice(0, 11), 16)).toHaveLength(2)
+    expect(testGroups('program', [], 16)).toEqual([])
+})
+
+test('ignored Rust tests count, and output without a result does not', () => {
+    const result =
+        'test result: ok. 12 passed; 0 failed; 1 ignored; 0 measured; 3 filtered out'
+    expect(testCount(`running 13 tests\n${result}\n`)).toBe(13)
+    expect(testCount('')).toBeNaN()
 })
 
 /** The line counts of a file with covered lines followed by uncovered ones. */

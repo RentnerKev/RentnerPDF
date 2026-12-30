@@ -41,3 +41,23 @@ export function readLcov(
     }
     return coverage
 }
+
+/** All lines of several measurements of the same sources. */
+export function mergeCoverage(measured: readonly Coverage[]): Coverage {
+    const merged: Coverage = new Map()
+    for (const coverage of measured) {
+        for (const [file, lines] of coverage) addLines(merged, file, lines)
+    }
+    return merged
+}
+
+/** The line records of a coverage, for {@link readLcov}. */
+export function formatLcov(coverage: Coverage): string {
+    return Array.from(coverage, ([file, lines]) =>
+        [
+            `SF:${file}`,
+            ...Array.from(lines, ([line, count]) => `DA:${line},${count}`),
+            'end_of_record\n',
+        ].join('\n'),
+    ).join('')
+}

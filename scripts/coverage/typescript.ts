@@ -15,7 +15,7 @@ const aiCopy = /\/rentnerpdf-ai-[^/]+\/dist\/ai\.ts$/
 function measure(
     directory: string,
     tests: readonly string[],
-    env: Readonly<Record<string, string>> = {},
+    env: Readonly<Record<string, string>>,
 ): Coverage {
     run(
         process.execPath,
@@ -67,21 +67,29 @@ function glueFromSources(directory: string): string {
 
 /**
  * Runs the package tests with Bun's line coverage and returns the lines of
- * `web/src`. Needs the native, WebAssembly and package builds.
+ * `web/src`. Needs the WebAssembly and package builds; `env` names the native
+ * library.
  */
-export function measureTypeScript(directory: string): Coverage {
-    const coverage = measure(resolve(directory, 'tests'), [
-        './web',
-        './scripts/tests',
-    ])
+export function measureTypeScript(
+    directory: string,
+    env: Readonly<Record<string, string>>,
+): Coverage {
+    const coverage = measure(
+        resolve(directory, 'tests'),
+        ['./web', './scripts/tests'],
+        env,
+    )
     const wasm = measure(resolve(directory, 'wasm'), ['web/src/tests/wasm'], {
+        ...env,
         RENTNERPDF_WASM_PATH: glueFromSources(resolve(directory, 'glue')),
     })
     for (const [file, lines] of wasm) addLines(coverage, file, lines)
     // Bun leaves out files that no test loads: all their lines are uncovered.
-    const loaded = measure(resolve(directory, 'sources'), [
-        './scripts/coverage/load-sources.test.ts',
-    ])
+    const loaded = measure(
+        resolve(directory, 'sources'),
+        ['./scripts/coverage/load-sources.test.ts'],
+        env,
+    )
     for (const [file, lines] of loaded) {
         addLines(
             coverage,

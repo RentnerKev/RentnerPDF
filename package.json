@@ -89,8 +89,6 @@
         "typecheck:automation": "tsc --noEmit -p .github/scripts/tsconfig.json && tsc --noEmit -p .github/tests/tsconfig.json && tsc --noEmit -p tests/e2e/tsconfig.json",
         "test": "bun test --tsconfig-override tsconfig.type-tests.json ./web ./scripts/tests",
         "coverage": "bun scripts/coverage.ts",
-        "coverage:rust": "bun scripts/coverage.ts rust",
-        "coverage:ts": "bun scripts/coverage.ts typescript",
         "test:snapshots": "cd core && cargo test --locked --lib layout::tests::snapshots",
         "test:snapshots:update": "cd core && RENTNERPDF_UPDATE_SNAPSHOTS=1 cargo test --locked --lib layout::tests::snapshots",
         "test:visual": "cd core && cargo test --locked --test visual",

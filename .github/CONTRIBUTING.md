@@ -41,20 +41,20 @@ bun run test:automation
 
 ### Test coverage
 
-`bun run coverage` runs the Rust and TypeScript tests with instrumentation and prints how many statements of `core/src` and `web/src` they run. `bun run coverage:rust` and `bun run coverage:ts` measure one language. `coverage/summary.md` (git-ignored) lists the modules and the files with the largest gaps. The `coverage` job in CI writes the same report to its job summary. It sets no threshold and uploads nothing.
+`bun run coverage` runs the Rust and TypeScript tests with instrumentation and prints how many statements of `core/src` and `web/src` they run. `coverage/summary.md` (git-ignored) lists the modules and the files with the largest gaps. `bun run coverage rust-tests report` measures only the Rust tests again, `bun run coverage package-tests report` only the package tests; the report takes the other lines from the last run. In CI, two jobs measure at the same time, and the `coverage` job writes the report to its job summary. It sets no threshold.
 
-Both need builds of the engines and the package. Rust also needs [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and the LLVM tools of the pinned toolchain:
+This needs builds of the WebAssembly engine and the package, [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and the LLVM tools of the pinned toolchain:
 
 ```bash
 cargo install cargo-llvm-cov --version 0.9.4 --locked
 cd core && rustup component add llvm-tools && cd ..
-bun run build:wasm && bun run build
+bun run build:wasm && bun run build:ts
 bun run coverage
 ```
 
-The debug builds (`build:wasm:debug`, `build:native:debug` and `build:ts`) work, too, but tests with a time limit can fail with them on a busy machine.
+A debug build of the engine (`build:wasm:debug`) works, too, but tests with a time limit can fail with it on a busy machine.
 
-Neither LLVM nor Bun counts statements as such. The report counts executable lines, the closest unit both offer; `bun fmt` and rustfmt put almost every statement on its own line. Only the tests of `bun run rust:test` and `bun run test` count, not the browser checks in `tests/e2e/fixtures`. The package tests run once more on an instrumented Node-API library, so the Rust numbers include the bindings (`core/src/bindings/napi`) and the Rust code that these tests reach through them. These lines are left out:
+Neither LLVM nor Bun counts statements as such. The report counts executable lines, the closest unit both offer; `bun fmt` and rustfmt put almost every statement on its own line. Only the tests of `bun run rust:test` and `bun run test` count, not the browser checks in `tests/e2e/fixtures`. The Rust tests run in several processes with one thread each, because the threads of a process share the counters and slow each other down. The package tests run on an instrumented Node-API library, so the Rust numbers include the bindings (`core/src/bindings/napi`) and the Rust code that these tests reach through them. These lines are left out:
 
 - **Test code:** items and modules behind `#[cfg(test)]` in `core/src`, and `web/src/tests`.
 - **Build output:** the generated WebAssembly glue in `web/src/wasm/pkg`. The WASM tests run a second time on its source, `web/src/wasm/abi.ts`.
