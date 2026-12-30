@@ -74,6 +74,10 @@
 - `validateInvoice()` and the outputs name the input whose exemption reason is missing or wrong, such as `lines[0].tax.exemptionReason`. Before, they named an entry of `taxBreakdown`, which the input does not have. [#564](https://github.com/RentnerKev/RentnerPDF/pull/564)
 - `payment` with `meansCode: '59'` describes a SEPA direct debit with its mandate, the creditor identifier and the account of the buyer. `<InvoicePaymentTerms>` then says when the amount will be collected, and shortens the account of the buyer unless `fullDebitedIban` is set ([guide](docs/recipes/zugferd.md#sepa-direct-debit)). [#563](https://github.com/RentnerKev/RentnerPDF/pull/563)
 
+### Licenses
+
+- `THIRD_PARTY_NOTICES.md` in the packages also names the Adobe Glyph List, pdf.js, Apache PDFBox, OpenJPEG, tiny-skia, kurbo and pdf-writer, whose code or data is part of the engines. The license of RentnerPDF stays the same. [#595](https://github.com/RentnerKev/RentnerPDF/pull/595)
+
 ## v1.4.0
 
 [v1.3.3...v1.4.0](https://github.com/RentnerKev/RentnerPDF/compare/v1.3.3...v1.4.0)
