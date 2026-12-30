@@ -94,6 +94,50 @@ const body = (
 )
 // #endregion numbering
 
+// #region watermark
+const draft = (
+    <Page size="A4" className="p-page">
+        <Header>
+            <Text className="absolute inset-x-0 top-[100mm] -rotate-45 text-center text-[96pt] font-bold text-gray-200">
+                DRAFT
+            </Text>
+        </Header>
+        {chapters}
+    </Page>
+)
+// #endregion watermark
+
+// #region contents
+import { PageReference, TocEntry, View } from '@rentnerkev/pdf'
+
+const parts = [
+    { id: 'delivery', title: 'Delivery' },
+    { id: 'payment', title: 'Payment' },
+]
+
+const terms = (
+    <Page size="A4" className="p-page">
+        <Text role="h1">Contents</Text>
+        <View role="toc">
+            {parts.map(({ id, title }) => (
+                <TocEntry target={id} label={title} />
+            ))}
+        </View>
+        {parts.map(({ id, title }) => (
+            <View className="break-before-page">
+                <Text role="h1" id={id}>
+                    {title}
+                </Text>
+                <Text>
+                    Invoices are explained on page{' '}
+                    <PageReference target="payment" />.
+                </Text>
+            </View>
+        ))}
+    </Page>
+)
+// #endregion contents
+
 const engine = await createEngine()
 const result = await engine.renderDetailed(
     <Document title="Report">
@@ -101,6 +145,8 @@ const result = await engine.renderDetailed(
         {body}
         {report}
         {letter}
+        {draft}
+        {terms}
     </Document>,
 )
 

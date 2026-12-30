@@ -331,6 +331,7 @@ describe('usage snippets', () => {
     test('styling and themes render without warnings', () => {
         cleanResult('usage/styling.tsx')
         cleanResult('usage/styling.tsx', 'appResult')
+        cleanResult('usage/styling.tsx', 'letterResult')
         expect(
             exported<unknown[]>('usage/styling.tsx', 'themeWarnings'),
         ).toEqual([])
