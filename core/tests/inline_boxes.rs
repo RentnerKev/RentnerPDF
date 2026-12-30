@@ -1,7 +1,7 @@
 //! Boxes of inline text in the PDF file and what inline text cannot have.
 mod common;
 
-use common::{contains, engine_options, page_contents, render};
+use common::{contains, engine_options, page_contents, render, tagged_page_contents};
 use rentnerpdf::{Engine, EngineOptions, WarningCode};
 
 fn document(class: &str) -> String {
@@ -58,6 +58,15 @@ fn classes_without_an_effect_on_inline_text_are_reported() {
         ),
         ("outline-2", "`outline` has"),
         ("align-super", "`vertical-align` has"),
+        ("widows-3 orphans-3", "`widows` and `orphans` have"),
+        (
+            "list-disc repeat-header",
+            "`repeat-header` and `list-style` have",
+        ),
+        (
+            "object-cover object-top",
+            "`object-fit` and `object-position` have",
+        ),
     ] {
         let message = warning(class).unwrap_or_else(|| panic!("no warning: {class}"));
         assert!(message.starts_with(properties), "{class}: {message}");
@@ -69,6 +78,7 @@ fn classes_without_an_effect_on_inline_text_are_reported() {
         "relative underline font-bold text-sm tracking-wide opacity-50 invisible",
         "whitespace-nowrap uppercase outline-none tabular-nums",
         "mx-2 my-auto",
+        "list-none",
     ] {
         assert_eq!(warning(class), None, "{class}");
     }
@@ -82,4 +92,24 @@ fn a_label_keeps_its_text_in_one_piece() {
     let shows = |pdf: &[u8]| page_contents(pdf)[0].matches(" Tm").count();
     assert_eq!(shows(&plain), shows(&label));
     assert!(!contains(&label, "/ExtGState"));
+}
+
+#[test]
+fn boxes_do_not_change_the_structure() {
+    let content = |class: &str| {
+        let tagged = r#"{"v":1,"tagged":true,"meta":{"title":"Order","lang":"en"},"#;
+        let json = document(class).replacen(r#"{"v":1,"#, tagged, 1);
+        let pdf = render(&json, Vec::new()).expect("render");
+        tagged_page_contents(&pdf).concat()
+    };
+    let plain = content("bg-green-100");
+    let label = content("rounded-full border bg-green-100 px-1 shadow-md");
+    let tags = |content: &str| content.matches("/MCID").count();
+    assert!(tags(&plain) > 0, "{plain}");
+    assert_eq!(tags(&label), tags(&plain));
+    assert_eq!(
+        label.matches("BDC").count() + label.matches("BMC").count(),
+        label.matches("EMC").count(),
+        "{label}"
+    );
 }

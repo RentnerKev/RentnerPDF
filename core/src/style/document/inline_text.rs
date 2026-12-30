@@ -3,6 +3,7 @@
 
 use crate::style::computed::{ComputedStyle, Edges};
 use crate::style::decl::{BorderStyle, Display, LengthOrAuto, Position};
+use crate::style::list::ListStyleType;
 use crate::style::units::Length;
 
 /// The CSS properties of `style` that have no effect on inline text.
@@ -56,6 +57,12 @@ pub(super) fn without_effect(style: &ComputedStyle) -> Vec<&'static str> {
         break_before,
         break_after,
         break_inside,
+        widows,
+        orphans,
+        repeat_header,
+        list,
+        object_fit,
+        object_position,
         vertical_align,
         ..
     } = style;
@@ -65,6 +72,8 @@ pub(super) fn without_effect(style: &ComputedStyle) -> Vec<&'static str> {
     let is_auto =
         margin.left == Some(LengthOrAuto::Auto) || margin.right == Some(LengthOrAuto::Auto);
     let has_outline = outline_style.is_some_and(|style| style != BorderStyle::None);
+    let marker = list.as_ref().and_then(|list| list.kind.as_ref());
+    let has_marker = marker.is_some_and(|kind| *kind != ListStyleType::None);
     let properties = [
         (
             "display",
@@ -134,6 +143,12 @@ pub(super) fn without_effect(style: &ComputedStyle) -> Vec<&'static str> {
         ("break-before", break_before.is_some()),
         ("break-after", break_after.is_some()),
         ("break-inside", break_inside.is_some()),
+        ("widows", widows.is_some()),
+        ("orphans", orphans.is_some()),
+        ("repeat-header", repeat_header.is_some()),
+        ("list-style", has_marker),
+        ("object-fit", object_fit.is_some()),
+        ("object-position", object_position.is_some()),
     ];
     let mut names = Vec::new();
     names.extend(

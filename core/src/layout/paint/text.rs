@@ -246,11 +246,10 @@ impl Painter<'_, '_> {
                 continue;
             }
             match (link_fragment.take(), part.link) {
-                (Some((owner, mut bounds)), Some(next))
+                (Some((owner, bounds)), Some(next))
                     if owner == next && area.x <= bounds.x + bounds.width + 1e-3 =>
                 {
-                    bounds.width = bounds.width.max(area.x + area.width - bounds.x);
-                    link_fragment = Some((owner, bounds));
+                    link_fragment = Some((owner, bounds.union(area)));
                 }
                 (previous, next) => {
                     if let Some((owner, bounds)) = previous {
@@ -297,7 +296,7 @@ impl Painter<'_, '_> {
             if let Some(element) = element {
                 match areas.last_mut() {
                     Some((owner, area)) if *owner == element && last == Some(element) => {
-                        area.width = area.width.max(part.x + part.width - area.x);
+                        *area = area.union(part);
                     }
                     _ => areas.push((element, part)),
                 }

@@ -900,7 +900,8 @@ const orderState = (
 - A label that goes on on the next line is open at the break: its corners, side borders and padding are only at its start and its end. `whitespace-nowrap` keeps a short label in one piece.
 - The box is as high as the font of the label, not as the line. A run with nothing but a background color still fills the height of its line.
 - A space at the start or the end of the label is outside of its box. Use padding for the space inside.
-- The whole box of a `Link` can be clicked.
+- A label without text is not drawn, unlike in browsers, which show its padding and borders.
+- The whole box of a `Link` can be clicked, and those of the labels in it.
 - A run has no size, place or layout of its own, and its paragraph decides how lines break. `w-*`, `inline-flex`, `text-center`, `my-2`, `hyphens-auto`, `rotate-*` and other classes without an effect on it give a `NO_EFFECT` warning. Outlines, padding and margins in percent and `box-decoration-clone` are not supported.
 - A label that is read against the direction of its paragraph, such as an English one in Hebrew text, has its start and its end where it is read, also when it wraps. In browsers, they follow the paragraph.
 

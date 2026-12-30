@@ -3,7 +3,7 @@
 //! on several lines is open where the lines end. Pages are 200 pt wide.
 
 use super::lay_out;
-use crate::display::{DisplayItem, DisplayList, DisplayPage, Mark, Segment, VectorPath};
+use crate::display::{DisplayItem, DisplayList, DisplayPage, Segment, VectorPath};
 use crate::geometry::Shape;
 
 /// A label in red with its text in 10 pt.
@@ -358,6 +358,34 @@ fn a_link_is_as_large_as_its_box() {
 }
 
 #[test]
+fn a_link_is_as_large_as_the_boxes_in_it() {
+    let label = span(&format!("{LABEL} px-[6pt] py-[8pt]"), "Label");
+    let link =
+        format!(r#"{{"t":"span","href":"https://example.com","text":["All ",{label}," of it"]}}"#);
+    let page = paint(&text("mt-[20pt]", &format!(r#""One ",{link}"#)));
+    let [(found, _)] = &boxes(&page)[..] else {
+        panic!("one box")
+    };
+    let [link] = &page.links[..] else {
+        panic!("one link")
+    };
+    assert_near(link.x, width("One ", "whitespace-pre"));
+    assert!(link.x + link.width > found[2] + 10.0);
+    assert_near(link.y, found[1]);
+    assert_near(link.height, found[3] - found[1]);
+    // A box around a link is not a part of it.
+    let link = r#"{"t":"span","href":"https://example.com","text":"Label"}"#;
+    let page = paint(&text(
+        "mt-[20pt]",
+        &format!(r#"{{"t":"span","className":"{LABEL} py-[8pt]","text":[{link}]}}"#),
+    ));
+    let [(found, _)] = &boxes(&page)[..] else {
+        panic!("one box")
+    };
+    assert!(page.links[0].height + 10.0 < found[3] - found[1]);
+}
+
+#[test]
 fn a_box_cut_off_by_an_ellipsis_is_open_there() {
     let label = span(
         &format!("{LABEL} px-[5pt] rounded-[3pt]"),
@@ -425,21 +453,6 @@ fn shadows_are_below_and_borders_above_the_background() {
     assert_eq!(kinds[..3], ["shadow", "shadow", "background"], "{kinds:?}");
     assert_eq!(kinds[3], "border");
     assert!(kinds[4..].iter().all(|kind| *kind == "text"));
-}
-
-#[test]
-fn boxes_do_not_change_the_structure() {
-    let marks = |class: &str| {
-        let page = labelled(class);
-        page.marks
-            .iter()
-            .filter(|mark| matches!(mark.mark, Mark::Content(_)))
-            .count()
-    };
-    assert_eq!(
-        marks(LABEL),
-        marks(&format!("{LABEL} px-[4pt] rounded-full"))
-    );
 }
 
 #[test]

@@ -73,7 +73,7 @@ impl InlineLine<'_> {
 
     /// The area of the part of a link or an element with the style `span` in
     /// `fragment` on this line, whose top is at `top`: at least as high as the
-    /// line and as its box.
+    /// line, as its box and as those in it.
     pub(super) fn area(&self, fragment: &LineFragment, span: Option<usize>, top: f32) -> Bounds {
         let (x, width) = self.extent(fragment, span);
         let line = Bounds {
@@ -82,12 +82,19 @@ impl InlineLine<'_> {
             width,
             height: self.line.height,
         };
-        let style = span.map(|span| &self.inline.styles[span]);
-        style
-            .and_then(|style| Some((style.backgrounds.last()?, style.frame.as_deref()?)))
-            .map_or(line, |(background, frame)| {
-                line.union(self.span_bounds(background, frame, x, width))
+        let (Some(span), Some(part)) = (span, self.part(fragment)) else {
+            return line;
+        };
+        let styles = &self.inline.styles;
+        // The styles of spans come after those of the spans around them.
+        let around = styles[part.style].backgrounds.iter();
+        around
+            .filter(|background| background.owner >= span)
+            .filter_map(|background| {
+                let frame = styles[background.owner].frame.as_deref()?;
+                Some(self.span_bounds(background, frame, x, width))
             })
+            .fold(line, Bounds::union)
     }
 }
 
