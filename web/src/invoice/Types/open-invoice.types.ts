@@ -100,11 +100,7 @@ export interface OpenedInvoice {
  * A minor release can add a code.
  */
 export type InvoiceProblemCode =
-    | 'NO_INVOICE'
-    | 'UNSUPPORTED'
-    | 'ENCRYPTED'
-    | 'UNREADABLE'
-    | 'LIMIT_EXCEEDED'
+    'NO_INVOICE' | 'UNSUPPORTED' | 'ENCRYPTED' | 'UNREADABLE' | 'LIMIT_EXCEEDED'
 
 /** A file in which `openInvoice()` found no invoice that it can read. */
 export interface InvoiceProblem {
