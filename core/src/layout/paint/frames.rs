@@ -43,9 +43,13 @@ const fn color(rgb: u32) -> Fill {
 }
 
 /// The part of a box on a page.
+#[derive(Clone)]
 pub(super) struct Frame {
     id: BoxId,
     bounds: Bounds,
+    /// The space above and below it for its margin: a page break drops what
+    /// is outside of the content of the page.
+    space: [f32; 2],
     first: bool,
     last: bool,
     /// The transforms around and of the box, if there are any.
@@ -76,9 +80,13 @@ impl Painter<'_, '_> {
         let Some(transform) = self.frame_transform() else {
             return;
         };
+        let space = self.area.map_or([f32::MAX; 2], |area| {
+            [bounds.y - area.top, area.bottom - bounds.y - bounds.height]
+        });
         self.frames.push(Frame {
             id,
             bounds,
+            space,
             first,
             last,
             transform,
@@ -128,6 +136,7 @@ fn draw(items: &mut Vec<DisplayItem>, tree: &BoxTree, frame: &Frame) {
     let &Frame {
         id,
         bounds,
+        space,
         first,
         last,
         ..
@@ -145,7 +154,9 @@ fn draw(items: &mut Vec<DisplayItem>, tree: &BoxTree, frame: &Frame) {
             edges.left.max(0.0),
         ]
     };
-    let margin = insets(node.layout.margin);
+    let mut margin = insets(node.layout.margin);
+    margin[0] = margin[0].min(space[0].max(0.0));
+    margin[2] = margin[2].min(space[1].max(0.0));
     if margin.iter().any(|&side| side > 0.0) {
         let outer = bounds.outset(margin);
         tint(items, outer, bounds, MARGIN);
@@ -175,6 +186,9 @@ fn draw(items: &mut Vec<DisplayItem>, tree: &BoxTree, frame: &Frame) {
 /// The color of the border edge of box `id`.
 fn kind_color(tree: &BoxTree, id: BoxId) -> Fill {
     let node = tree.node(id);
+    if node.field().is_some() {
+        return PICTURE;
+    }
     match node.kind {
         BoxKind::Text(_) => TEXT,
         BoxKind::Image(_) | BoxKind::Field(_) => PICTURE,

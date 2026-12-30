@@ -49,6 +49,12 @@ fn a_standard_does_not_allow_frames() {
     let error = engine().render(&json).expect_err("PDF/A");
     assert_error(&error, ErrorCode::StandardViolation, "debugLayout");
     assert!(error.message().contains("pdf-a-3b"), "{error}");
+    // Only the finished file has to follow the standard.
+    #[cfg(feature = "live-preview")]
+    {
+        let preview = engine().render_preview_detailed(RenderInput::new(json.as_bytes()), "");
+        assert!(preview.expect("preview").pdf.starts_with(b"RPDL"));
+    }
 }
 
 #[test]

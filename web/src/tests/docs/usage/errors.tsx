@@ -103,10 +103,4 @@ const framed = await render(
 )
 // #endregion debug-layout
 
-// #region debug-layout-engine
-import { configurePdf } from '@rentnerkev/pdf'
-
-configurePdf({ debugLayout: process.env.PDF_LAYOUT === '1' })
-// #endregion debug-layout-engine
-
 export { diagnostics, framed, log, report, strictCode, strictWarning, warnings }

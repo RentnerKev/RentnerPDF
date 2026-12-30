@@ -82,7 +82,7 @@ export interface EngineOptions {
      * `INVALID_DOCUMENT` errors, and `MISSING_GLYPH` into a `FONT_NOT_FOUND`
      * error. `IGNORED_VARIANT`, `NO_EFFECT`, `UNREGISTERED_FONT` and
      * `UNKNOWN_PROPERTY` stay warnings, so components shared with a web UI
-     * also render in strict mode.
+     * also render in strict mode, and so does `DEBUG_LAYOUT`.
      */
     strict?: boolean
     /**

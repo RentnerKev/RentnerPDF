@@ -519,6 +519,9 @@ impl Engine {
             }
         };
         drop(ir);
+        if purpose == Purpose::Pdf {
+            crate::standard::check_frames(&document)?;
+        }
         if purpose == Purpose::Viewer && crate::forms::first_field(&document).is_some() {
             return Err(Error::new(
                 ErrorCode::UnsupportedLetterhead,

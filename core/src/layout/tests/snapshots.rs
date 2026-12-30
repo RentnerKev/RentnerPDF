@@ -586,6 +586,7 @@ fn display_lists_match_the_snapshots() {
 
 #[test]
 fn frames_only_add_to_the_pages() {
+    let mut compared = 0;
     for mut document in corpus() {
         // A standard does not allow frames.
         let ir: serde_json::Value = serde_json::from_slice(&document.json).expect("JSON");
@@ -608,7 +609,9 @@ fn frames_only_add_to_the_pages() {
             );
         }
         assert!(framed.len() > plain.len(), "{}", document.name);
+        compared += 1;
     }
+    assert!(compared > 20, "{compared}");
 }
 
 #[test]

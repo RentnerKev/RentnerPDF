@@ -405,6 +405,7 @@ export const engine = await createEngine({
 | `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                                                                                                       |
 | `onWarning`           | –        | Receives the warnings of every render ([warnings](#warnings))                                                                                                                                                     |
 | `strict`              | `false`  | Class and value warnings become `UNSUPPORTED_CLASS` errors ([strict mode](#strict-mode))                                                                                                                          |
+| `debugLayout`         | –        | Draws the [boxes of the layout](#see-the-boxes-of-the-layout) over the pages                                                                                                                                      |
 | `cache.imageBytesMax` | 64 MiB   | Cache of decoded images, SVGs and letterhead PDFs, found by content; `0` disables it                                                                                                                              |
 | `cache.shapedRunsMax` | 16,384   | Cache of shaped text runs (labels, cells, short lines) from their second occurrence; `0` disables it                                                                                                              |
 | `threads`             | `'auto'` | Native: documents rendering at once and the pool that shapes a document's paragraphs; one per core. WebAssembly has one                                                                                           |
@@ -693,7 +694,7 @@ The same components exist in `@rentnerkev/pdf` (own runtime) and `@rentnerkev/pd
 
 | Component                                                                             | Props (besides `className`, `style`)                                                                                                                | Children                                                 |
 | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `Document`                                                                            | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`                  | `Page`s                                                  |
+| `Document`                                                                            | `title`, `author`, `subject`, `keywords`, `lang`, `dir`, `creator`, `creationDate`, `standard`, `tagged`, `attachments`, `facturX`, `debugLayout`   | `Page`s                                                  |
 | `Page`                                                                                | `size` ([sizes](#document-and-page)), `orientation`, `header`, `footer`, `first`, `odd`, `even`, `last`, `numbering`, `letterhead`, `mirrorMargins` | content                                                  |
 | `Header`, `Footer`                                                                    | `on` (`'first'`, `'last'`, `'odd'`, `'even'`) and the `View` props                                                                                  | content                                                  |
 | `View`                                                                                | `id`, `bookmark`, `marker`, `role`, `alt`, `lang`, `dir`                                                                                            | content                                                  |
@@ -3522,12 +3523,12 @@ const framed = await render(
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Solid line                                  | The edge of a box: blue for `View` and the page, pink for `Text`, purple for tables, rows and cells, cyan for images, SVGs and form fields |
 | Green area with a dotted line on the inside | Padding, and the content in the middle. A box with columns has a dotted line around each column                                            |
-| Orange area with a dashed line around it    | Margin                                                                                                                                     |
+| Orange area with a dashed line around it    | Margin, without what a page break drops. Negative margins and those of `m*-auto` have none                                                 |
 | Box without a line at the top or bottom     | It goes on on another page or in another column                                                                                            |
 
 - **For all renders:** as an option of [`configurePdf()`](#one-setup-for-all-renders), `createEngine()` or `createWorkerEngine()`, it applies to every render and to the [live preview](#live-preview). `<Document debugLayout>` turns it on for one document. A render wins over its engine, and the engine over the document, so `debugLayout: false` of the engine keeps the boxes out of production.
 
-<!-- snippet: web/src/tests/docs/usage/errors.tsx#debug-layout-engine -->
+<!-- snippet: web/src/tests/docs/usage/debug-layout/pdf.config.ts#config -->
 
 ```tsx
 import { configurePdf } from '@rentnerkev/pdf'
@@ -3536,7 +3537,7 @@ configurePdf({ debugLayout: process.env.PDF_LAYOUT === '1' })
 ```
 
 - **The layout stays the same.** The lines lie on top of everything, also where `overflow-hidden` cuts something off. They turn with `rotate-*` and are artifacts in a tagged PDF.
-- **Not in a finished document:** the result has a `DEBUG_LAYOUT` warning, also in strict mode, and a document with a [`standard`](#pdfa-and-attachments) fails with `STANDARD_VIOLATION`.
+- **Not in a finished document:** the result has a `DEBUG_LAYOUT` warning, also in strict mode, and a document with a [`standard`](#pdfa-and-attachments), such as an e-invoice, fails with `STANDARD_VIOLATION`. Its live preview shows the boxes.
 
 ### Raster image diagnostics
 

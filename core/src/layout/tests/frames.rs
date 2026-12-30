@@ -225,6 +225,46 @@ fn frames_are_above_everything_and_turn_with_their_box() {
 }
 
 #[test]
+fn the_frames_of_a_header_come_last_too() {
+    let cover = view("absolute inset-0 bg-white", &[]);
+    for header in [
+        r#"{"t":"text","text":"Header"}"#,
+        r#"{"t":"text","text":[{"t":"pageNumber"}]}"#,
+    ] {
+        let fields = format!(r#""className":"opacity-50","header":{header},"#);
+        let drawn = pages(&page(&fields, &cover));
+        let items = &drawn[0].items;
+        let faded = items
+            .iter()
+            .position(|item| matches!(item, DisplayItem::PopOpacity))
+            .expect("a faded page");
+        let stroke = |item: &DisplayItem| matches!(item, DisplayItem::Stroke(_));
+        assert!(!items[..faded].iter().any(stroke), "{header}");
+        // The page, the text of the header and the box.
+        let solid = lines(&drawn[0]).into_iter().filter(|line| line.0 == Solid);
+        assert_eq!(solid.count(), 3, "{header}");
+    }
+}
+
+#[test]
+fn a_margin_that_a_page_break_drops_has_no_area() {
+    let boxed = view("mt-[20pt] mb-[30pt] h-[100pt]", &[]);
+    let children = [boxed.as_str(); 2].join(",");
+    let drawn = pages(&page(r#""className":"p-[20pt]","#, &children));
+    let dashed = |page: &DisplayPage| -> Vec<[f32; 4]> {
+        let dashed = lines(page).into_iter().filter(|line| line.0 == Dashed);
+        dashed.map(|(_, edges)| edges).collect()
+    };
+    // The first page keeps the space above, and the second one drops it.
+    assert_eq!(dashed(&drawn[0]), [[20.0, 20.0, 180.0, 170.0]]);
+    assert_eq!(dashed(&drawn[1]), [[20.0, 20.0, 180.0, 150.0]]);
+    // So it is below, where the page ends.
+    let tall = view("mb-[30pt] h-[150pt]", &[]);
+    let drawn = pages(&page(r#""className":"p-[20pt]","#, &tall));
+    assert_eq!(dashed(&drawn[0]), [[20.0, 20.0, 180.0, 180.0]]);
+}
+
+#[test]
 fn hidden_boxes_have_no_frame_and_invisible_ones_do() {
     let count = |class: &str| lines(&pages(&page("", &view(class, &[])))[0]).len();
     assert_eq!(count("h-4"), 2);

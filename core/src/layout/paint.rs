@@ -70,6 +70,7 @@ use super::paginate::{Fragment, FragmentKind, Pagination};
 use super::placements::{hoisted_children, painted_children};
 use super::regions::{PreparedRegion, RegionCache};
 use super::structure::Tagging;
+use super::template::Area;
 use super::text::TextLeaf;
 use super::tree::{BoxId, BoxKind, BoxTree};
 use crate::display::{
@@ -105,6 +106,8 @@ pub(super) struct PagePaint {
     pub(super) links: Vec<LinkArea>,
     pub(super) forms: Vec<FieldArea>,
     elements: Vec<ElementArea>,
+    /// Drawn at the end of the page, see [`Painter::draw_frames`].
+    frames: Vec<Frame>,
 }
 
 /// The place and structure marks of a subtree painted as an artifact.
@@ -147,10 +150,10 @@ pub(super) fn paint_subtree(
         slices: None,
         column_parts: None,
         frames: Vec::new(),
+        area: None,
     };
     painter.subtree(id, x, y);
     painter.draw_outlines(0);
-    painter.draw_frames();
     if let Some(error) = painter.error {
         return Err(error);
     }
@@ -161,6 +164,7 @@ pub(super) fn paint_subtree(
         links: painter.links,
         forms: painter.forms,
         elements: painter.elements,
+        frames: painter.frames,
     })
 }
 
@@ -251,6 +255,7 @@ pub(super) fn paint(
             slices: Some(&mut slices),
             column_parts: None,
             frames: Vec::new(),
+            area: None,
         };
         let faded = template.opacity < 1.0;
         if faded {
@@ -355,6 +360,7 @@ pub(super) fn paint(
                 }
             }
         }
+        painter.area = Some(page.area);
         for fragment in &page.fragments {
             painter.fragment(fragment);
         }
@@ -463,6 +469,8 @@ struct Painter<'t, 'f> {
     column_parts: Option<gradient::Parts>,
     /// The boxes on the page whose frames are drawn at its end.
     frames: Vec<Frame>,
+    /// Where the content of the page is, for boxes in it.
+    area: Option<Area>,
 }
 
 impl Painter<'_, '_> {
@@ -535,7 +543,9 @@ impl Painter<'_, '_> {
             }
             FragmentKind::Positioned => {
                 self.draw_outlines_below(fragment.node);
+                let area = self.area.take();
                 self.subtree(fragment.node, fragment.x, fragment.y);
+                self.area = area;
             }
             FragmentKind::TableLines(rows) => {
                 self.outside_clip(fragment.node, |painter| {
