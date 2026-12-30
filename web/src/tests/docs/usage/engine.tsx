@@ -1,15 +1,11 @@
 // Snippets of docs/usage.md: engines, backends and render methods.
 // #region create
-import { readFile } from 'node:fs/promises'
 import { createEngine } from '@rentnerkev/pdf'
 
 // Create the engine once (at startup) and reuse it for every render: it
 // keeps fonts, parsed classes and decoded images between renders.
 export const engine = await createEngine({
-    fonts: [
-        await readFile('fonts/Brand-Regular.ttf'),
-        await readFile('fonts/Brand-Bold.ttf'),
-    ],
+    fonts: ['fonts/Brand-Regular.ttf', 'fonts/Brand-Bold.ttf'],
     theme: { '--color-brand': '#0f766e' },
     strict: process.env.NODE_ENV === 'development',
 })
@@ -141,6 +137,8 @@ export function letterPdf(request: Request): Promise<Response> {
 // #endregion response
 
 // #region lifecycle
+import { readFile } from 'node:fs/promises'
+
 // Fonts can come later, for example a font uploaded by a tenant: renders
 // that reach the engine afterwards use it, renders already running keep
 // their fonts, and documents that do not use it keep their bytes.

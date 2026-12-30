@@ -101,6 +101,8 @@ export default {
 }
 ```
 
+`fonts` takes these bytes or an `https:` URL here. A path such as `'fonts/Brand.ttf'` fails, because there is no such file in a Worker. If the pages of your app also render, name their fonts in `browser: { fonts: ['/fonts/Brand.woff2'] }`.
+
 The package exports the four bundled fonts as `@rentnerkev/pdf/fonts/NotoSans-{Regular,Bold,Italic,BoldItalic}.ttf`; import only the styles your documents use. Your own TrueType, OpenType, WOFF2 or WOFF files work the same way; WOFF2 files are the smallest. Without `defaultFont: false`, the first render fails with a `TypeError` that says so. An `assetBaseUrl` whose `fonts/` directory serves the four files also works, because the engine then fetches them; CI does not cover that variant.
 
 ## Size and plan limits

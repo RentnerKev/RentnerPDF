@@ -69,7 +69,29 @@ export async function GET(
 }
 ```
 
-For your own fonts, theme or limits, call `configurePdf()` in a file such as `pdf.config.ts` and import it in every route that renders ([guide](../usage.md#one-setup-for-all-renders)).
+For your own fonts, theme or limits, call `configurePdf()` in a file such as `pdf.config.ts` and import it in every route that renders ([guide](../usage.md#one-setup-for-all-renders)):
+
+<!-- snippet: web/src/tests/docs/recipes/nextjs/pdf.config.ts#config -->
+
+```ts
+import { configurePdf } from '@rentnerkev/pdf'
+
+configurePdf({
+    fonts: ['public/fonts/Brand.woff2'],
+    browser: { fonts: ['/fonts/Brand.woff2'] },
+})
+```
+
+The server reads `public/fonts/Brand.woff2` from the disk, and a page loads the same file from `/fonts/Brand.woff2`. A deployment with `output: 'standalone'` or on a host such as Vercel only has the files that Next.js finds in your code, and it does not find a path in a string. Name the folder in `next.config.ts`:
+
+<!-- not-checked: the option of Next.js that copies files for the routes -->
+
+```ts
+const config: NextConfig = {
+    serverExternalPackages: ['@rentnerkev/pdf'],
+    outputFileTracingIncludes: { '/*': ['public/fonts/*'] },
+}
+```
 
 React PDF components that use no hooks or context can also render in a route handler with `pdfResponse()` from `@rentnerkev/pdf/react`.
 

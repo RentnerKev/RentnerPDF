@@ -1,3 +1,5 @@
+import { reportWarnings } from '../engine/markup.ts'
+import { optionWarnings } from '../engine/option-names.ts'
 import { defaultEngine } from '../engine/render.ts'
 import type { PdfBytes } from '../engine/Types/render-result.types.ts'
 import { readXmlInvoice } from './read-xml-invoice.ts'
@@ -28,11 +30,12 @@ export async function renderXmlInvoice(
     xml: XmlInvoiceSource,
     options: XmlInvoiceRenderOptions,
 ): Promise<PdfBytes> {
+    const unknown = optionWarnings('renderXmlInvoice()', options)
     const document = await xmlInvoiceView(xml, options, (input) =>
         readXmlInvoice(input, options),
     )
-    const { engine, signal } = options
-    return (engine ?? (await defaultEngine(signal))).render(document, {
-        signal,
-    })
+    const { signal } = options
+    const engine = options.engine ?? (await defaultEngine(signal))
+    reportWarnings(engine, unknown)
+    return engine.render(document, { signal })
 }

@@ -4,12 +4,31 @@
 // backend and the lifecycle by engine object.
 import type { Engine } from './Types/engine.types.ts'
 import type { EngineInternals } from './Types/markup.types.ts'
+import type { RenderWarning } from './Types/render-result.types.ts'
+import { warningReporter } from './warning-reporter.ts'
 
 const internals = new WeakMap<Engine, EngineInternals>()
 
 /** Records the internals of an engine created by `createEngine`. */
 export function registerBackend(engine: Engine, parts: EngineInternals): void {
     internals.set(engine, parts)
+}
+
+let ownReporter: EngineInternals['report'] | undefined
+
+/**
+ * Passes on `warnings` as a render of `engine` without an own `onWarning`
+ * does. Without an engine, only the console gets them, during development.
+ */
+export function reportWarnings(
+    engine: object | undefined,
+    warnings: readonly RenderWarning[],
+): void {
+    if (warnings.length === 0) return
+    const report =
+        internals.get(engine as Engine)?.report ??
+        (ownReporter ??= warningReporter(undefined))
+    report(undefined)?.(warnings)
 }
 
 /** The internals of an engine created by `createEngine`. */

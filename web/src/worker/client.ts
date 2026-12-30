@@ -16,6 +16,7 @@ import {
     checkEncryptable,
 } from '../engine/encryption.ts'
 import { rememberAssetBase } from '../engine/engine-asset-base.ts'
+import { hasAllFonts, readFonts } from '../engine/font-files.ts'
 import { fontBytes } from '../engine/fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from '../engine/lifecycle.ts'
 import {
@@ -23,6 +24,7 @@ import {
     prepareEngineOptions,
     prepareInput,
 } from '../engine/prepare.ts'
+import { optionWarnings } from '../engine/option-names.ts'
 import {
     mergeParts,
     pageEntries,
@@ -31,15 +33,18 @@ import {
 import { localPreview } from '../engine/preview.ts'
 import { progressReporter, withProgressEnd } from '../engine/progress.ts'
 import { documentResult } from '../engine/property-warnings.ts'
+import { withWarnings } from '../engine/render-result.ts'
 import { warningReporter } from '../engine/warning-reporter.ts'
 import type { RenderInput } from '../engine/Types/engine.types.ts'
 import type { BackendEncryption } from '../engine/Types/backend.types.ts'
 import type { InvoiceFile } from '../engine/Types/invoice-file.types.ts'
+import type { OptionTaker } from '../engine/Types/option-names.types.ts'
 import type { MergePdfsOptions } from '../engine/Types/page-export.types.ts'
 import type { RenderOptions } from '../engine/Types/render-options.types.ts'
 import type {
     PdfBytes,
     RenderResult,
+    RenderWarning,
 } from '../engine/Types/render-result.types.ts'
 import type { WarningReporter } from '../engine/Types/warning-reporter.types.ts'
 import type { Evaluated } from '../jsx/Types/evaluate.types.ts'
@@ -156,9 +161,14 @@ async function renderInWorker<T>(
  * @experimental Exempt from SemVer in 1.x until promoted: the render
  * worker API and its protocol may change in a minor release.
  */
-export function createWorkerEngine(
+export async function createWorkerEngine(
     options: WorkerEngineOptions = {},
 ): Promise<WorkerEngine> {
+    const unknown = [
+        ...optionWarnings('createWorkerEngine()', options),
+        ...optionWarnings('`cache`', options.cache),
+    ]
+    warningReporter(options.onWarning)(undefined)?.(unknown)
     return openWorkerEngine(options)
 }
 
@@ -186,11 +196,15 @@ export async function openWorkerEngine(
         const { files, missing } = started
         port = started.port
         connection = connectWorker(port, { missing, onBroken })
+        // The worker loads its script meanwhile.
+        const fonts = hasAllFonts(prepared.fonts)
+            ? prepared.fonts
+            : await readFonts(prepared.fonts)
         const reply = await connection.request(() => [
             {
                 type: 'init',
                 init: {
-                    settings: prepared.settings,
+                    settings: { ...prepared.settings, fonts },
                     defaultFont: prepared.defaultFont,
                     ...(prepared.assetBaseUrl === undefined
                         ? {}
@@ -298,10 +312,14 @@ export async function openWorkerEngine(
 
     /** Has the worker write a PDF from others and encrypt it if asked for. */
     async function writeInWorker(
-        { signal, encryption }: MergePdfsOptions,
+        taker: OptionTaker,
+        writing: MergePdfsOptions,
         task: string,
         prepare: WorkerRequestFactory,
     ): Promise<PdfBytes> {
+        const { signal, encryption } = writing
+        const unknown = optionWarnings(taker, writing)
+        report(undefined)?.(unknown)
         const settings = workerEncryption(encryption)
         return lifecycle.run(signal, async (call) => {
             const pdf = await askWorker(
@@ -319,10 +337,11 @@ export async function openWorkerEngine(
     async function renderResult(
         input: RenderInput,
         renderOptions: RenderOptions,
+        unknown: readonly RenderWarning[],
         preview?: string,
     ): Promise<RenderResult> {
         const settings = workerEncryption(renderOptions.encryption)
-        return lifecycle.run(renderOptions.signal, (call) =>
+        const result = await lifecycle.run(renderOptions.signal, (call) =>
             renderInWorker(
                 connected,
                 input,
@@ -334,12 +353,17 @@ export async function openWorkerEngine(
                 readResult,
                 withDefaults(renderOptions),
                 settings &&
-                    (async (result) => ({
-                        ...result,
-                        pdf: await encryptInWorker(call, result.pdf, settings),
+                    (async (finished) => ({
+                        ...finished,
+                        pdf: await encryptInWorker(
+                            call,
+                            finished.pdf,
+                            settings,
+                        ),
                     })),
             ),
         )
+        return withWarnings(result, unknown)
     }
 
     /** The PDF, or what a live preview shows for the request `preview`. */
@@ -348,6 +372,10 @@ export async function openWorkerEngine(
         renderOptions: RenderOptions,
         preview?: string,
     ): Promise<PdfBytes> {
+        const unknown = optionWarnings(
+            preview === undefined ? 'a render' : 'renderPreview()',
+            renderOptions,
+        )
         const listener = report(renderOptions.onWarning)
         if (listener === undefined && renderOptions.encryption === undefined) {
             return lifecycle.run(renderOptions.signal, (call) =>
@@ -367,6 +395,7 @@ export async function openWorkerEngine(
         const { pdf, warnings } = await renderResult(
             input,
             renderOptions,
+            unknown,
             preview,
         )
         listener?.(warnings)
@@ -380,7 +409,11 @@ export async function openWorkerEngine(
         render: (input, renderOptions = {}) => renderPdf(input, renderOptions),
         renderDetailed: async (input, renderOptions = {}) => {
             const listener = report(renderOptions.onWarning, true)
-            const result = await renderResult(input, renderOptions)
+            const result = await renderResult(
+                input,
+                renderOptions,
+                optionWarnings('a render', renderOptions),
+            )
             listener?.(result.warnings)
             return result
         },
@@ -393,17 +426,22 @@ export async function openWorkerEngine(
                 ),
             ),
         exportPages: (source, exportOptions) =>
-            writeInWorker(exportOptions, 'export pages', () => {
-                const entries = pageEntries(exportOptions.pages)
-                // Copied at the call and transferred, like a font.
-                const bytes = new Uint8Array(pdfSourceBytes(source))
-                return [
-                    { type: 'exportPages', source: bytes, pages: entries },
-                    [bytes.buffer],
-                ]
-            }),
+            writeInWorker(
+                'exportPages()',
+                exportOptions,
+                'export pages',
+                () => {
+                    const entries = pageEntries(exportOptions.pages)
+                    // Copied at the call and transferred, like a font.
+                    const bytes = new Uint8Array(pdfSourceBytes(source))
+                    return [
+                        { type: 'exportPages', source: bytes, pages: entries },
+                        [bytes.buffer],
+                    ]
+                },
+            ),
         mergePdfs: (sources, mergeOptions = {}) =>
-            writeInWorker(mergeOptions, 'merge PDFs', () => {
+            writeInWorker('mergePdfs()', mergeOptions, 'merge PDFs', () => {
                 const { files, parts } = mergeParts(sources)
                 const copies = files.map((file) => new Uint8Array(file))
                 return [
@@ -411,8 +449,10 @@ export async function openWorkerEngine(
                     copies.map(({ buffer }) => buffer),
                 ]
             }),
-        getInvoiceFile: (source, { signal } = {}) =>
-            lifecycle.run(signal, (call) =>
+        getInvoiceFile: async (source, reading = {}) => {
+            const unknown = optionWarnings('getInvoiceFile()', reading)
+            report(undefined)?.(unknown)
+            return lifecycle.run(reading.signal, (call) =>
                 askWorker(
                     call,
                     { known: readsInvoices, task: 'read invoice files' },
@@ -426,7 +466,8 @@ export async function openWorkerEngine(
                     },
                     readInvoice,
                 ),
-            ),
+            )
+        },
         // Queued before it returns, so it takes its turn before every
         // render called after it.
         registerFont: (font) =>

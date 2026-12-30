@@ -4,9 +4,19 @@
 // their own modules.
 
 /** The page's or the worker's location, typed without the DOM library. */
-function currentLocation(): string | undefined {
+export function currentLocation(): string | undefined {
     return (globalThis as { readonly location?: { readonly href?: string } })
         .location?.href
+}
+
+/** The files of Node.js, Bun and Deno; browsers have none. */
+export function fileSystem() {
+    return globalThis.process?.getBuiltinModule?.('fs')
+}
+
+/** Whether this is a browser: a page or one of its workers. */
+export function isPage(): boolean {
+    return currentLocation() !== undefined && fileSystem() === undefined
 }
 
 /**
@@ -60,7 +70,7 @@ export function assetUrl(path: string, base: string): URL {
  * can; `what` names the file in the error, for example `fonts`.
  */
 export async function readFileUrl(url: URL, what: string): Promise<Uint8Array> {
-    const files = globalThis.process?.getBuiltinModule?.('fs')
+    const files = fileSystem()
     if (files === undefined) {
         throw new Error(
             `Loading ${what} from file URLs requires Node.js or Bun`,

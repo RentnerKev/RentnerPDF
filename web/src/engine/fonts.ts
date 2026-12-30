@@ -1,13 +1,17 @@
-// Font files as engines take them: `EngineOptions.fonts` and
-// `registerFont()` accept the same sources as images.
+// The bytes of font files as engines take them, from the same sources as
+// images. `EngineOptions.fonts` also takes places (`font-files.ts`).
 import { brokenDataUrl, dataUrlBytes, isDataUrl } from './data-url.ts'
 import type { FontSource } from './Types/engine.types.ts'
 
 /**
  * The bytes of a font file; `name` says in errors where it came from, for
- * example `fonts[2]`.
+ * example `fonts[2]`, and `others` what is allowed besides the bytes.
  */
-export function fontBytes(font: FontSource, name: string): Uint8Array {
+export function fontBytes(
+    font: FontSource,
+    name: string,
+    others = '',
+): Uint8Array {
     if (font instanceof Uint8Array) return font
     if (font instanceof ArrayBuffer) return new Uint8Array(font)
     if (typeof font === 'string' && isDataUrl(font)) {
@@ -17,15 +21,6 @@ export function fontBytes(font: FontSource, name: string): Uint8Array {
         return bytes
     }
     throw new TypeError(
-        `${name} must be the bytes of a TrueType, OpenType, WOFF2 or WOFF font (Uint8Array or ArrayBuffer) or a data URL with them; read the file first`,
-    )
-}
-
-/** `EngineOptions.fonts` as bytes. */
-export function fontList(
-    fonts: readonly FontSource[] | undefined,
-): Uint8Array[] {
-    return (fonts ?? []).map((font, index) =>
-        fontBytes(font, `fonts[${index}]`),
+        `${name} must be ${others}the bytes of a TrueType, OpenType, WOFF2 or WOFF font (Uint8Array, ArrayBuffer or a data URL)${others === '' ? '; read the file first' : ''}`,
     )
 }

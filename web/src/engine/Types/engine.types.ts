@@ -37,8 +37,8 @@ export type RenderInput = PdfElement | DocumentInput
 
 /**
  * The bytes of a TrueType, OpenType, WOFF2 or WOFF font file (the first font
- * of a collection). The string is a `data:` URL with them in base64; no other
- * URL and no path is loaded.
+ * of a collection). The string is a `data:` URL with them in base64. Only
+ * `EngineOptions.fonts` also takes paths and other URLs.
  */
 export type FontSource = string | Uint8Array | ArrayBuffer
 
@@ -58,9 +58,13 @@ export interface EngineOptions {
      * the default family; every font also serves as fallback for characters the
      * others lack, so the files of one family can split its characters. A
      * family defined here replaces the bundled font of the same name.
-     * `Engine.registerFont` adds fonts later.
+     *
+     * A string is the path of a file, relative to the working directory, or a
+     * URL. In a browser, a path is relative to the page. The files are read
+     * when the engine starts, so a path from a user has no place here.
+     * `Engine.registerFont` adds fonts later, from their bytes.
      */
-    fonts?: readonly FontSource[]
+    fonts?: readonly (FontSource | URL)[]
     /**
      * Fallback families by script and the effective `lang`. For example,
      * `{ script: 'Hani', language: 'ja', families: ['Noto Sans CJK JP'] }`

@@ -360,16 +360,12 @@ const ir = await renderToIr(
 <!-- snippet: web/src/tests/docs/usage/configure/pdf.config.ts#config -->
 
 ```ts
-import { readFile } from 'node:fs/promises'
 import { configurePdf } from '@rentnerkev/pdf'
 
-configurePdf(async () => ({
-    fonts: [
-        await readFile('fonts/Brand-Regular.ttf'),
-        await readFile('fonts/Brand-Bold.ttf'),
-    ],
+configurePdf({
+    fonts: ['fonts/Brand-Regular.ttf', 'fonts/Brand-Bold.ttf'],
     theme: { '--color-brand': '#0f766e' },
-}))
+})
 ```
 
 Import this file where you render, and leave the options out everywhere else:
@@ -385,12 +381,13 @@ export function GET(request: Request): Promise<Response> {
 }
 ```
 
-- **Options:** `configurePdf()` takes the [options of `createEngine()`](#your-own-engine), or a function that returns them. The function runs with the first render, not when your server starts. If it fails, for example because a font file is missing, the render fails with its error, and the next render tries again.
+- **Fonts:** a path starts at the working directory of your server, and an `https:` URL is fetched. Both are read with the first render. If a file is missing, the render fails and names it, and the next render tries again. Bytes and `data:` URLs work as well.
+- **Options:** `configurePdf()` takes the [options of `createEngine()`](#your-own-engine) and [`browser`](#own-fonts-in-the-browser). It also takes a function that returns them, for example to read a theme from a file; it can be `async` and runs with the first render. A name that is no option, such as `font` instead of `fonts`, fails at once.
 - **Where to import it:** in every file that renders, or once where your server starts. The file runs only once, however many files import it.
-- **What it applies to:** every function that renders or reads a PDF without an `engine`, also from `@rentnerkev/pdf/react`, on Node.js, Bun and [Cloudflare Workers](recipes/cloudflare-workers.md). In the browser, it sets up the worker of `usePdf()`, `<PdfPreview document>` and `<PdfDownload>` ([own fonts in the browser](#browser-preview)). An `engine` that you pass wins.
+- **What it applies to:** every function that renders or reads a PDF without an `engine`, also from `@rentnerkev/pdf/react`, on Node.js, Bun and [Cloudflare Workers](recipes/cloudflare-workers.md). In the browser, it sets up the worker of `usePdf()`, `<PdfPreview document>` and `<PdfDownload>`. An `engine` that you pass wins.
 - **Mistakes in the theme** go to `onWarning`, or to the console during development.
 - **Changes:** another call replaces all options, for the renders that start afterwards.
-- **Server and browser** need a file each. Frameworks such as Next.js and TanStack Start also run the files of a page on the server, so the file of the browser sets up nothing there. Otherwise it would replace the options of your server ([example](#pdf-files-in-the-page)).
+- **Server and browser** can share the file. A page cannot read the disk of your server, so [`browser`](#own-fonts-in-the-browser) names its fonts.
 
 ### Your own engine
 
@@ -399,37 +396,33 @@ Create an engine yourself if you need several with different options, [add fonts
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#create -->
 
 ```tsx
-import { readFile } from 'node:fs/promises'
 import { createEngine } from '@rentnerkev/pdf'
 
 // Create the engine once (at startup) and reuse it for every render: it
 // keeps fonts, parsed classes and decoded images between renders.
 export const engine = await createEngine({
-    fonts: [
-        await readFile('fonts/Brand-Regular.ttf'),
-        await readFile('fonts/Brand-Bold.ttf'),
-    ],
+    fonts: ['fonts/Brand-Regular.ttf', 'fonts/Brand-Bold.ttf'],
     theme: { '--color-brand': '#0f766e' },
     strict: process.env.NODE_ENV === 'development',
 })
 ```
 
-| Option                | Default  | Meaning                                                                                                                                                                                                           |
-| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fonts`               | `[]`     | TrueType/OpenType/WOFF2/WOFF files: bytes or base64 `data:` URLs. The first font's family is the default; every font is a fallback for missing characters; [`registerFont()`](#fonts-later-and-closing) adds more |
-| `defaultFont`         | `true`   | Registers the bundled Noto Sans (Regular, Bold, Italic, Bold Italic; Latin, Greek, Cyrillic)                                                                                                                      |
-| `theme`               | –        | App design tokens: `themeFromCss()`/`themeFromCssFile()` results, `{ '--token': value }` overrides, or a list ([themes](#themes))                                                                                 |
-| `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                                                                                                       |
-| `onWarning`           | –        | Receives the warnings of every render ([warnings](#warnings))                                                                                                                                                     |
-| `strict`              | `false`  | Class and value warnings become `UNSUPPORTED_CLASS` errors ([strict mode](#strict-mode))                                                                                                                          |
-| `debugLayout`         | –        | Draws the [boxes of the layout](#see-the-boxes-of-the-layout) over the pages                                                                                                                                      |
-| `cache.imageBytesMax` | 64 MiB   | Cache of decoded images, SVGs and letterhead PDFs, found by content; `0` disables it                                                                                                                              |
-| `cache.shapedRunsMax` | 16,384   | Cache of shaped text runs (labels, cells, short lines) from their second occurrence; `0` disables it                                                                                                              |
-| `threads`             | `'auto'` | Native: documents rendering at once and the pool that shapes a document's paragraphs; one per core. WebAssembly has one                                                                                           |
-| `limits`              | –        | Overrides of the [limits](#limits) for untrusted input, or `'unlimited'` for trusted batch jobs                                                                                                                   |
-| `backend`             | `'auto'` | `'native'`, `'wasm'`, or `'auto'`: native where the addon loads, else WebAssembly with a one-time console hint                                                                                                    |
-| `wasmModule`          | –        | The `.wasm` module (bytes, URL or `WebAssembly.Module`) for runtimes that cannot read it next to the package, such as Workers; Node.js and Bun read a `file:` URL from disk                                       |
-| `assetBaseUrl`        | –        | Browsers without the Vite plugin or Next.js: the URL of a directory with copies of the package's `dist/wasm/pkg/` and `dist/fonts/`, such as `'/rentnerpdf/'` ([browser assets](#browser-assets))                 |
+| Option                | Default  | Meaning                                                                                                                                                                                                                           |
+| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fonts`               | `[]`     | TrueType/OpenType/WOFF2/WOFF files: a path, a URL, bytes or a base64 `data:` URL. The first font's family is the default; every font is a fallback for missing characters; [`registerFont()`](#fonts-later-and-closing) adds more |
+| `defaultFont`         | `true`   | Registers the bundled Noto Sans (Regular, Bold, Italic, Bold Italic; Latin, Greek, Cyrillic)                                                                                                                                      |
+| `theme`               | –        | App design tokens: `themeFromCss()`/`themeFromCssFile()` results, `{ '--token': value }` overrides, or a list ([themes](#themes))                                                                                                 |
+| `rootFontSize`        | `16`     | CSS pixels per `rem`: `p-4` = 1 rem = 12 pt                                                                                                                                                                                       |
+| `onWarning`           | –        | Receives the warnings of every render ([warnings](#warnings))                                                                                                                                                                     |
+| `strict`              | `false`  | Class and value warnings become `UNSUPPORTED_CLASS` errors ([strict mode](#strict-mode))                                                                                                                                          |
+| `debugLayout`         | –        | Draws the [boxes of the layout](#see-the-boxes-of-the-layout) over the pages                                                                                                                                                      |
+| `cache.imageBytesMax` | 64 MiB   | Cache of decoded images, SVGs and letterhead PDFs, found by content; `0` disables it                                                                                                                                              |
+| `cache.shapedRunsMax` | 16,384   | Cache of shaped text runs (labels, cells, short lines) from their second occurrence; `0` disables it                                                                                                                              |
+| `threads`             | `'auto'` | Native: documents rendering at once and the pool that shapes a document's paragraphs; one per core. WebAssembly has one                                                                                                           |
+| `limits`              | –        | Overrides of the [limits](#limits) for untrusted input, or `'unlimited'` for trusted batch jobs                                                                                                                                   |
+| `backend`             | `'auto'` | `'native'`, `'wasm'`, or `'auto'`: native where the addon loads, else WebAssembly with a one-time console hint                                                                                                                    |
+| `wasmModule`          | –        | The `.wasm` module (bytes, URL or `WebAssembly.Module`) for runtimes that cannot read it next to the package, such as Workers; Node.js and Bun read a `file:` URL from disk                                                       |
+| `assetBaseUrl`        | –        | Browsers without the Vite plugin or Next.js: the URL of a directory with copies of the package's `dist/wasm/pkg/` and `dist/fonts/`, such as `'/rentnerpdf/'` ([browser assets](#browser-assets))                                 |
 
 Caches and threads never change the output: every thread count and cache state renders the same bytes.
 
@@ -670,13 +663,15 @@ export function letterPdf(request: Request): Promise<Response> {
 
 ### Fonts later, and closing
 
-`engine.registerFont(font)` adds a font while the engine runs, as bytes or a `data:` URL. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say) or [more characters](#fonts-and-fallback), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
+`engine.registerFont(font)` adds a font while the engine runs, as bytes or a `data:` URL. It takes no path, because such a font often comes from a user, who could then read files of your server. A render uses the fonts the engine has when its document reaches the engine (after its components are evaluated): renders already there keep their fonts, later ones use the new font. It works like a font appended to `fonts`, except that the default family never changes: a new family comes last in the fallback chain, a font of a family you registered before adds a face (a bold face, say) or [more characters](#fonts-and-fallback), and a font of the bundled Noto Sans family replaces it. Invalid fonts reject with `UNSUPPORTED_FONT`, oversized ones with `LIMIT_EXCEEDED`.
 
 `engine.close()` releases the engine: its memory, caches and threads, or the WebAssembly instance. From the call on, every method rejects with `ENGINE_CLOSED`; renders still in progress are cancelled and reject with `ABORTED` (native ones stop at their next page or paragraph), and the promise resolves once they have stopped. Engines support `using` and `await using`; the worker engine of `createWorkerEngine()` has the same `registerFont()` and `close()`.
 
 <!-- snippet: web/src/tests/docs/usage/engine.tsx#lifecycle -->
 
 ```tsx
+import { readFile } from 'node:fs/promises'
+
 // Fonts can come later, for example a font uploaded by a tenant: renders
 // that reach the engine afterwards use it, renders already running keep
 // their fonts, and documents that do not use it keep their bytes.
@@ -1813,7 +1808,7 @@ const header = (
 - `Svg` takes markup, UTF-8 `.svg` bytes or a `data:` URL, in base64 or percent-encoded. Basic shapes, paths, gradients and clipping draw as vectors. `transform` works as an attribute and as CSS (`style="transform: rotate(45deg)"`, `<style>` rules), which replaces the attribute as in browsers; `transform-origin` defaults to `0 0` of the view box. Text uses the engine's fonts and stays selectable. Embedded PNG, JPEG, GIF and WebP images use `data:` URLs. Links (`<a>`) draw their content without a PDF link. A `<switch>` draws its first child that draws and whose `requiredExtensions` and `systemLanguage` pass; no extension is supported, so Illustrator's editing data is skipped without a warning. Filters, masks, patterns, animation, `foreignObject`, external references and the CSS `font` shorthand produce `UNSUPPORTED_SVG_FEATURE` warnings. Strict mode turns these into `UNSUPPORTED_IMAGE` errors.
 - The same buffer or `data:` URL used twice is embedded once, and the engine cache decodes the same logo once across renders.
 
-A bundler can put pictures and fonts into the code. The app then needs no `readFile` and no files next to the build. With Vite, `?inline` gives any file as a `data:` URL, and `?raw` gives an SVG as markup:
+A bundler can put pictures and fonts into the code. The app then needs no files next to the build. With Vite, `?inline` gives any file as a `data:` URL, and `?raw` gives an SVG as markup:
 
 <!-- snippet: web/src/tests/docs/usage/inline-assets.tsx#inline -->
 
@@ -1940,7 +1935,6 @@ The bundled Noto Sans covers Latin, Greek and Cyrillic. For other scripts and em
 <!-- snippet: web/src/tests/docs/usage/i18n.tsx#fonts -->
 
 ```tsx
-import { readFile } from 'node:fs/promises'
 import { createEngine, Document, Page, Text, View } from '@rentnerkev/pdf'
 
 // Text falls back per character: the font-family stack, the default family
@@ -1948,9 +1942,9 @@ import { createEngine, Document, Page, Text, View } from '@rentnerkev/pdf'
 // the bundled Noto Sans. Emoji prefer color fonts.
 const engine = await createEngine({
     fonts: [
-        await readFile('fonts/NotoSansHebrew-Regular.ttf'),
-        await readFile('fonts/NotoColorEmoji.ttf'), // COLR or CBDT
-        await readFile('fonts/OpenSans-Variable.ttf'), // one file, every weight
+        'fonts/NotoSansHebrew-Regular.ttf',
+        'fonts/NotoColorEmoji.ttf', // COLR or CBDT
+        'fonts/OpenSans-Variable.ttf', // one file, every weight
     ],
 })
 ```
@@ -3545,23 +3539,23 @@ export function InvoiceLink({ draft }: { draft: Draft }) {
 }
 ```
 
-For your own fonts, theme or limits, call [`configurePdf()`](#one-setup-for-all-renders) in a file that your page imports. The browser has no file system, so load the font from its URL. The condition keeps the setup of your server, where frameworks run this file too:
+#### Own fonts in the browser
+
+Import the file with [`configurePdf()`](#one-setup-for-all-renders) in your page, too. Your theme and limits apply there as they are. The page cannot read `fonts/Brand.ttf` from the disk of your server, so `browser` names the fonts that it loads, for example from the `public` folder:
 
 <!-- snippet: web/src/tests/docs/usage/preview/pdf.config.ts#config -->
 
 ```ts
 import { configurePdf } from '@rentnerkev/pdf'
 
-if (typeof document !== 'undefined')
-    configurePdf(async () => {
-        const font = await fetch('/fonts/Brand.woff2')
-        if (!font.ok) throw new Error(`No font: status ${font.status}`)
-        return {
-            fonts: [await font.arrayBuffer()],
-            theme: { '--color-brand': '#0f766e' },
-        }
-    })
+configurePdf({
+    fonts: ['fonts/Brand.ttf'],
+    theme: { '--color-brand': '#0f766e' },
+    browser: { fonts: ['/fonts/Brand.woff2'] },
+})
 ```
+
+`browser` takes the same options, except `backend` and `threads`, and they replace the others in the browser. If `fonts` has a path and `browser` names no fonts, a render in the browser fails and says so; `browser: { fonts: [] }` renders with the bundled Noto Sans. The server ignores `browser`.
 
 If you need several engines, create them yourself and pass one as `engine`: `usePdf(document, { engine: pdfEngine })`, `<PdfPreview document={…} engine={pdfEngine} />` or `<PdfDownload document={…} engine={pdfEngine}>`. The variable keeps one engine for the page, because `usePdf()` calls the function for every render:
 
@@ -3747,9 +3741,11 @@ const { warnings } = await engine.renderDetailed(typo)
 //  { code: 'IGNORED_VARIANT', className: 'hover:underline', path, source, … }]
 ```
 
-Each warning includes a `code`, a `message` and the node's `path`. Class warnings can also include `className` and a `suggestion`; warnings about fonts and properties a `suggestion`. The development JSX runtime can add the `source`. Warning codes include `UNKNOWN_CLASS` (with a `suggestion` if a close match exists), `INVALID_VALUE`, `UNSUPPORTED_CLASS`, `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH`, `UNREGISTERED_FONT` (a `font-family` without a registered font), `UNSUPPORTED_SVG_FEATURE`, `UNKNOWN_PROPERTY` and `DEBUG_LAYOUT` (the pages show [the boxes of the layout](#see-the-boxes-of-the-layout)). `engine.themeWarnings` uses `INVALID_THEME`. Tagged documents also use `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
+Each warning includes a `code`, a `message` and the node's `path`. Class warnings can also include `className` and a `suggestion`; warnings about fonts and properties a `suggestion`. The development JSX runtime can add the `source`. Warning codes include `UNKNOWN_CLASS` (with a `suggestion` if a close match exists), `INVALID_VALUE`, `UNSUPPORTED_CLASS`, `IGNORED_VARIANT`, `NO_EFFECT`, `MISSING_GLYPH`, `UNREGISTERED_FONT` (a `font-family` without a registered font), `UNSUPPORTED_SVG_FEATURE`, `UNKNOWN_PROPERTY`, `UNKNOWN_OPTION` and `DEBUG_LAYOUT` (the pages show [the boxes of the layout](#see-the-boxes-of-the-layout)). `engine.themeWarnings` uses `INVALID_THEME`. Tagged documents also use `UNKNOWN_ROLE` and `MISSING_ALT_TEXT`.
 
 `UNKNOWN_PROPERTY` is a property that a component does not know, for example `language` instead of `lang` in a spread prop or in JavaScript, where the type checker does not see it. The message names the component, and a close match is the `suggestion`. An event handler such as `onClick` gives this warning too, because a PDF has no events. `key`, `ref`, `children`, `data-*` attributes and properties with the value `undefined` do not. A property that repeats, for example in every row of a table, is reported once, at its first element. It works for the components of both runtimes and for the factories.
+
+`UNKNOWN_OPTION` is an option that a function does not know, for example `onProgres` instead of `onProgress`. It has no `path`. A name that is meant to protect the PDF, such as `encrypton` or `userPassword` outside of `encryption`, fails with a `TypeError` instead, because the PDF would be open to everyone. `configurePdf()` refuses every unknown name.
 
 #### Warnings in the console and `onWarning`
 
@@ -3783,7 +3779,7 @@ await logging.render(typo)
 
 ### Strict mode
 
-`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors. `MISSING_GLYPH` becomes `FONT_NOT_FOUND`, and `UNSUPPORTED_SVG_FEATURE` becomes `UNSUPPORTED_IMAGE`. In tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` become `INVALID_DOCUMENT`. `IGNORED_VARIANT`, `NO_EFFECT`, `UNREGISTERED_FONT`, `UNKNOWN_PROPERTY` and `DEBUG_LAYOUT` stay warnings, so components shared with a web UI also render. The `warning` field on a strict-mode error identifies the original warning code.
+`createEngine({ strict: true })` turns `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS` into `UNSUPPORTED_CLASS` errors. `MISSING_GLYPH` becomes `FONT_NOT_FOUND`, and `UNSUPPORTED_SVG_FEATURE` becomes `UNSUPPORTED_IMAGE`. In tagged documents `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` become `INVALID_DOCUMENT`. `IGNORED_VARIANT`, `NO_EFFECT`, `UNREGISTERED_FONT`, `UNKNOWN_PROPERTY`, `UNKNOWN_OPTION` and `DEBUG_LAYOUT` stay warnings, so components shared with a web UI also render. The `warning` field on a strict-mode error identifies the original warning code.
 
 <!-- snippet: web/src/tests/docs/usage/errors.tsx#strict -->
 

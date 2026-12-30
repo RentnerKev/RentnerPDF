@@ -103,6 +103,8 @@ configurePdf({ theme: themeFromCss(appCss, { source: 'src/styles.css' }) })
 
 `themeFromCss()` does not follow `@import`s (each one is an `INVALID_THEME` warning in the console of `vite dev`), so keep the tokens the PDFs use in that file.
 
+Fonts are paths, too: `fonts: ['public/fonts/Brand.woff2']` for the server and `browser: { fonts: ['/fonts/Brand.woff2'] }` for a [preview in the page](#pdf-viewer-and-live-preview). When only `.output` is deployed, import the font with `?inline` instead, like the photo [below](#the-document).
+
 ## The document
 
 `src/pdf/invoice.tsx`, a React component like any other: hooks, context and `use()` work.

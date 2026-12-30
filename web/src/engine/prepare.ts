@@ -11,7 +11,7 @@ import type { Scope } from '../jsx/Types/context.types.ts'
 import type { Evaluated } from '../jsx/Types/evaluate.types.ts'
 import { normalizeTheme } from '../theme/normalize.ts'
 import { resolveAssetBaseUrl } from './asset-base.ts'
-import { fontList } from './fonts.ts'
+import { fontFiles } from './font-files.ts'
 import { engineNumbers } from './options.ts'
 import { toWarning } from './render-result.ts'
 import type {
@@ -29,12 +29,12 @@ import type { RenderWarning } from './Types/render-result.types.ts'
 export function prepareEngineOptions(
     options: EngineOptions,
 ): PreparedEngineOptions {
-    const fonts = fontList(options.fonts)
+    const fonts = fontFiles(options.fonts)
     const numbers = engineNumbers(options)
     const theme = normalizeTheme(options.theme, options.rootFontSize)
     return {
+        fonts,
         settings: {
-            fonts,
             fontFallback: options.fontFallback?.map((rule) => ({
                 ...rule,
                 families: [...rule.families],

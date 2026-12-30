@@ -3,6 +3,8 @@
 import { throwIfAborted } from './abort.ts'
 import { backendEncryption } from './encryption.ts'
 import type { EngineLifecycle } from './lifecycle.ts'
+import { optionWarnings } from './option-names.ts'
+import { withWarnings } from './render-result.ts'
 import type { BackendEncryption } from './Types/backend.types.ts'
 import type { RenderInput } from './Types/engine.types.ts'
 import type {
@@ -33,6 +35,7 @@ export async function* renderBatch(
     const { signal } = call
     try {
         const { stopOnError = false, onProgress, onWarning } = options
+        const unknown = optionWarnings('renderMany()', options)
         if (onProgress !== undefined && typeof onProgress !== 'function') {
             throw new TypeError('onProgress must be a function')
         }
@@ -71,7 +74,7 @@ export async function* renderBatch(
             index: number,
         ): Promise<BatchResult> {
             try {
-                const result = await render(
+                const rendered = await render(
                     input,
                     controller.signal,
                     onProgress &&
@@ -80,6 +83,9 @@ export async function* renderBatch(
                         }),
                     encryption,
                 )
+                // The options are the same for all; the first result has them.
+                const result =
+                    index === 0 ? withWarnings(rendered, unknown) : rendered
                 report(
                     onWarning &&
                         ((warning) => onWarning({ ...warning, index })),

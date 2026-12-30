@@ -98,7 +98,12 @@ const limitedWithoutFonts = String(await settle(mergePdfs([pdf, pdf])))
 const exportedWithoutFonts = isPdf(await exportPages(pdf, { pages: [0] }))
 configurePdf({})
 const withoutFonts = String(await settle(render(label)))
-configurePdf(options)
+// A path fails, also where `nodejs_compat` gives the Worker files.
+const path = { ...options, fonts: [notoSans, 'fonts/Brand.ttf'] }
+const withPath = [String(await settle(createEngine(path)))]
+configurePdf(path)
+withPath.push(String(await settle(render(label))))
+configurePdf({ ...options, browser: { fonts: ['/fonts/Brand.woff2'] } })
 const configured = [
     await render(label),
     await pdfResponse(request, label).then((answer) => answer.bytes()),
@@ -127,6 +132,7 @@ console.log(
         limitedWithoutFonts,
         exportedWithoutFonts,
         withoutFonts,
+        withPath,
         configured,
     }),
 )

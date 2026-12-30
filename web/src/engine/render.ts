@@ -1,4 +1,5 @@
 import { raceAbort } from './abort.ts'
+import { isPage } from './asset-base.ts'
 import { createEngine } from './create-engine.ts'
 import { openConfigured, pdfConfig } from './pdf-config.ts'
 import { pdfStream } from './render-stream.ts'
@@ -46,7 +47,7 @@ export function getDefaultEngine(): Promise<Engine> {
     const config = pdfConfig()
     // An engine with an older configuration finishes its renders.
     if (shared !== undefined && shared.config === config) return shared.engine
-    const engine = openConfigured(config, createDefaultEngine).catch(
+    const engine = openConfigured(config, isPage(), createDefaultEngine).catch(
         (error: unknown) => {
             if (shared === opening) shared = undefined
             throw error

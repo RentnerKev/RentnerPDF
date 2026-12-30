@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url'
 const noDefaultEngine =
     'In Cloudflare Workers, a render needs your fonts, because a Worker cannot read the bundled ones. Call configurePdf({ fonts, defaultFont: false }) once, or create an engine with createEngine({ fonts, defaultFont: false }) and pass it as the option engine'
 
+const noFontFiles =
+    'TypeError: fonts[1] is a path, but there are no files here, as in a Cloudflare Worker: pass the bytes of the font (import it as a Data module) or its https: URL'
+
 test('the workerd entry renders on the bundled module', () => {
     const run = spawnSync(
         process.execPath,
@@ -40,6 +43,7 @@ test('the workerd entry renders on the bundled module', () => {
         exportedWithoutFonts: true,
         withoutFonts:
             'TypeError: In Cloudflare Workers, pass fonts and defaultFont: false (or an assetBaseUrl that serves fonts/): a Worker cannot read the bundled fonts',
+        withPath: [noFontFiles, noFontFiles],
         configured: [true, true, true],
     })
 })
