@@ -30,6 +30,8 @@ export function useViewerSidebarTab(
         tab: PdfViewerSidebarTab
         /** The tab covers the pages and made way for them, without closing. */
         isAside?: boolean
+        /** A document asked for the tab. */
+        isAsked?: boolean
     }>(() => startTab(sidebar))
     const tab =
         sidebar === false || !selected.open
@@ -56,20 +58,23 @@ export function useViewerSidebarTab(
     /** The tab a document asks for, where the app has no other wish. */
     function followTab(asked: PdfInitialView['sidebar']) {
         const isKnown = asked === 'outline' || asked === 'thumbnails'
-        setSelected(
-            startTab(
-                typeof sidebar !== 'string' && isKnown && canToggle
-                    ? asked
-                    : sidebar,
-            ),
-        )
+        const isAsked = typeof sidebar !== 'string' && isKnown && canToggle
+        setSelected({ ...startTab(isAsked ? asked : sidebar), isAsked })
     }
+    /** Closes the tab that a document asked for. */
+    const closeAsked = useCallback(
+        () =>
+            setSelected((last) =>
+                last.isAsked ? { open: false, tab: last.tab } : last,
+            ),
+        [],
+    )
     function toggle() {
         setSelected((last) => ({ open: !isShown, tab: last.tab }))
     }
 
     return {
         state: { tab, isShown },
-        handler: { showTab, makeWay, followTab, toggle },
+        handler: { showTab, makeWay, followTab, closeAsked, toggle },
     }
 }

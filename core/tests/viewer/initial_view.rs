@@ -66,6 +66,11 @@ fn files_of_others_open_at_their_page() {
         ("[5 0 R /FitV 0]", None),
         ("[5 0 R /XYZ null null null]", None),
         ("[5 0 R /XYZ 0 100 0]", None),
+        ("[5 0 R /XYZ 0 100 0.00001]", None),
+        (
+            "[5 0 R /XYZ 0 100 9999999999999999999999999999999999999999]",
+            None,
+        ),
         ("[5 0 R /XYZ 0 100 1.25]", Some(InitialZoom::Factor(1.25))),
         ("<< /S /GoTo /D [5 0 R /Fit] >>", fit),
         (

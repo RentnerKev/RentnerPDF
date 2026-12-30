@@ -169,6 +169,8 @@ export class ViewerClient {
                 this.#checkWorker(worker)
             }
             let reply: ViewerResponse
+            // A worker that opens the file again has nothing to tell about it.
+            let skipsView = this.#sizes !== undefined
             for (let attempt = 0; ; attempt++) {
                 // eslint-disable-next-line no-await-in-loop -- The index identifies the next required object.
                 reply = await this.#request(worker, {
@@ -176,6 +178,7 @@ export class ViewerClient {
                     source,
                     password,
                     partial: !!this.ranges,
+                    skipsView,
                     cachedModule: cachedModule(kind, base),
                     returnModule: mayCompile(),
                     isEncrypted: this.encrypted,
@@ -197,6 +200,14 @@ export class ViewerClient {
                     // A worker that takes over needs it to open the file again.
                     keepModule('security', base, reply.security)
                     break
+                }
+                // Its pages do not wait long for how the file asks to be opened.
+                if (
+                    reply.isOptional &&
+                    (attempt > 2 || !this.ranges?.has(reply.id))
+                ) {
+                    skipsView = true
+                    continue
                 }
                 // eslint-disable-next-line no-await-in-loop -- Fetch only bytes needed by this open attempt.
                 source = await this.#load(attempt < 6 ? reply.id : 0)
@@ -220,7 +231,7 @@ export class ViewerClient {
                 throw new Error('PDF page dimensions changed while loading')
             this.#sizes = reply.sizes
             this.encrypted = reply.encrypted
-            this.initialView = reply.initialView
+            if (!skipsView) this.initialView = reply.initialView
             this.#password = reply.encrypted ? password : undefined
             return reply.sizes
         } catch (error) {

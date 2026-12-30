@@ -1,68 +1,17 @@
 // Which parts of a PDF the viewer requests for the first page, and when.
-import { afterEach, expect, mock, spyOn, test } from 'bun:test'
+import { afterEach, expect, mock, test } from 'bun:test'
 import type { PdfRanges } from '../../viewer/ranges.ts'
 import { snapshot } from '../../viewer/source.ts'
+import { block, filler, pdfOf, serve } from './range-server.ts'
 
 afterEach(() => mock.restore())
 
-const block = 64 * 1024
 /** Where the last part of a large file starts: 1/32 of it, 16 to 64 KiB. */
 function tailStart({ length }: Uint8Array): number {
     return (
         length -
         Math.min(Math.max(Math.ceil(length / 32), 16 * 1024), 64 * 1024)
     )
-}
-function filler(bytes: number) {
-    return `%${'x'.repeat(bytes)}\n`
-}
-
-/** A PDF of these objects in this order, by their numbers. */
-function pdfOf(
-    objects: readonly (readonly [id: number, body: string])[],
-    trailer = '',
-): Uint8Array<ArrayBuffer> {
-    let pdf = '%PDF-1.7\n'
-    const rows = Array.from({ length: objects.length + 1 }, () => '')
-    rows[0] = '0000000000 65535 f \n'
-    for (const [id, body] of objects) {
-        rows[id] = `${String(pdf.length).padStart(10, '0')} 00000 n \n`
-        pdf += `${id} 0 obj\n${body}\nendobj\n`
-    }
-    const offset = pdf.length
-    pdf += `xref\n0 ${rows.length}\n${rows.join('')}trailer\n<< /Size ${rows.length} /Root 1 0 R ${trailer}>>\nstartxref\n${offset}\n%%EOF\n`
-    return new TextEncoder().encode(pdf)
-}
-
-/** Serves `file` in parts and lists them by round trip, in blocks. */
-function serve(file: Uint8Array<ArrayBuffer>, refuse?: () => boolean) {
-    const rounds: string[][] = []
-    let round: string[] | undefined
-    spyOn(globalThis, 'fetch').mockImplementation(
-        Object.assign(
-            async (_url: string | URL | Request, init?: RequestInit) => {
-                const { Range } = init?.headers as Record<string, string>
-                const [, first, last] = /^bytes=(\d+)-(\d+)$/.exec(Range!)!
-                const start = Number(first)
-                const end = Math.min(Number(last) + 1, file.length)
-                if (!round) rounds.push((round = []))
-                round.push(`${start}-${end === file.length ? 'end' : end}`)
-                // What is requested until then belongs to the same round.
-                await Bun.sleep(5)
-                round = undefined
-                if (refuse?.()) throw new TypeError('Failed to fetch')
-                return new Response(file.slice(start, end), {
-                    status: 206,
-                    headers: {
-                        ETag: '"1"',
-                        'Content-Range': `bytes ${start}-${end - 1}/${file.length}`,
-                    },
-                })
-            },
-            { preconnect: fetch.preconnect },
-        ),
-    )
-    return rounds
 }
 
 async function open(onProgress?: (loaded: number) => void) {
@@ -147,6 +96,28 @@ test('requests the view that a document asks for with the first page', async () 
     expect(rounds).toHaveLength(3)
     expect(text.includes('/GoTo')).toBe(true)
     expect(text.includes('first page')).toBe(true)
+})
+
+test('a page to open at does not hide what the first page needs', async () => {
+    for (const destination of ['[3 0 R /Fit]', '[4 0 R /FitH null]']) {
+        const file = pdfOf([
+            [1, `<< /Type /Catalog /Pages 2 0 R /OpenAction ${destination} >>`],
+            pages,
+            [3, '<< /Type /Page /Parent 2 0 R /Contents 6 0 R >>'],
+            [4, '<< /Type /Page /Parent 2 0 R /Contents 7 0 R >>'],
+            [5, filler(5 * block)],
+            [6, 'first page'],
+            [7, 'second page'],
+            [8, filler(3 * block)],
+        ])
+        mock.restore()
+        const rounds = serve(file)
+        // eslint-disable-next-line no-await-in-loop -- One server at a time.
+        const { text } = await open()
+        expect(rounds).toHaveLength(3)
+        expect(text.includes('first page')).toBe(true)
+        expect(text.includes('second page')).toBe(true)
+    }
 })
 
 test('takes parts that are close to each other with one request', async () => {

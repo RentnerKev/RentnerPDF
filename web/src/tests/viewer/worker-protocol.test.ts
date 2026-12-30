@@ -13,6 +13,7 @@ import type {
 import type { PdfPageFrame } from '../../viewer/Types/viewer.types.ts'
 import { fixture, notoSans } from '../fixtures.ts'
 import { imageFile, jbig2Dots, maskFile, shownImages } from './image-file.ts'
+import { pdfOf } from './range-server.ts'
 
 interface Scope {
     addEventListener: unknown
@@ -341,6 +342,24 @@ describe('viewer worker messages', () => {
         expect(
             await openFile(encoder.encode('%PDF-1.7'), { partial: true }),
         ).toMatchObject({ type: 'missing' })
+    })
+
+    test('says that only the wish for a view needs a missing part', async () => {
+        const part = pdfOf([
+            [1, '<< /Type /Catalog /Pages 2 0 R /OpenAction 9 0 R >>'],
+            [2, '<< /Type /Pages /Count 1 /Kids [3 0 R] >>'],
+            [3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 200] >>'],
+        ])
+        expect(await openFile(part, { partial: true })).toMatchObject({
+            type: 'missing',
+            id: 9,
+            isOptional: true,
+        })
+        const opened = await openFile(part, { partial: true, skipsView: true })
+        expect(opened).toMatchObject({ type: 'opened' })
+        expect('initialView' in opened && opened.initialView).toBeFalsy()
+        // The complete file has no such object.
+        expect(await openFile(part)).toMatchObject({ type: 'opened' })
     })
 
     test('lays out a document with the given fonts', async () => {

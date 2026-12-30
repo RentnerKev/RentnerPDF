@@ -24,6 +24,7 @@ import {
     pageInset,
     viewerAnchor,
     viewerFitLimit,
+    viewerRow,
     viewerScrollHeight,
     visibleViewerPages,
 } from '../viewer-layout.ts'
@@ -97,6 +98,7 @@ export function useViewerViewport(
     session: object | undefined,
     selectedScale: number | undefined,
     fitted: ViewerFit | undefined,
+    fittedPage: number,
     rotation: ViewerRotation,
     pageMode: PdfViewerPageMode,
     selectedPage: number | undefined,
@@ -110,38 +112,36 @@ export function useViewerViewport(
         height: 0,
         ratio: 1,
     })
-    const [settledWidth, setSettledWidth] = useState(0)
+    const [settled, setSettled] = useState({ width: 0, height: 0 })
     const [anchor, setAnchor] = useState({ top: 0, activePage: 0, sig: '' })
 
-    if (
-        width > 0 &&
-        (settledWidth === 0 || selectedScale !== undefined) &&
-        settledWidth !== width
-    )
-        setSettledWidth(width)
+    const isSettled =
+        width === 0 || (settled.width === width && settled.height === height)
+    if (!isSettled && (settled.width === 0 || selectedScale !== undefined))
+        setSettled({ width, height })
 
     useEffect(() => {
-        if (selectedScale !== undefined || !width || width === settledWidth)
-            return
-        const id = setTimeout(() => setSettledWidth(width), 100)
+        if (selectedScale !== undefined || isSettled) return
+        const id = setTimeout(() => setSettled({ width, height }), 100)
         return () => clearTimeout(id)
-    }, [width, settledWidth, selectedScale])
+    }, [width, height, isSettled, selectedScale])
 
-    function fit(w: number) {
+    const row = viewerRow(sizes, fittedPage, pageMode)
+    function fit(size: { readonly width: number; readonly height: number }) {
         return (
             selectedScale ??
             fitViewerScale(
-                sizes?.[0],
-                w,
+                row[0],
+                size.width,
                 rotation,
-                pageMode === 'spread' ? sizes?.[1] : undefined,
+                row[1],
                 ratio,
-                viewerFitLimit(fitted, height, rotation, sizes, pageMode),
+                viewerFitLimit(fitted, size.height, rotation, row, ratio),
             )
         )
     }
-    const scale = fit(width)
-    const rasterScale = fit(settledWidth || width)
+    const scale = fit({ width, height })
+    const rasterScale = settled.width === 0 ? scale : fit(settled)
     const layout = useMemo(
         () =>
             sizes === undefined

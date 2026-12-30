@@ -1116,7 +1116,7 @@ clientTest('opens a document as it asks to be opened', async () => {
         expect(get('Page layout').textContent).toContain('Two-page')
         expect(all('PDF outline')).toHaveLength(1)
 
-        // What the reader chooses stays, also with the next document.
+        // The reader can change all of it.
         await press('+')
         expect(zoom()).toBe('67%')
         await press('Home')
@@ -1146,6 +1146,52 @@ clientTest(
         )
     },
 )
+
+clientTest(
+    'a document changes only what it asks for, and nothing after it',
+    async () => {
+        await withViewer(
+            ready(fakeDocument()),
+            async ({ get, all, press, update }) => {
+                await press('-')
+                const chosen = get('Zoom level').textContent
+                await update({
+                    document: ready(
+                        fakeDocument({
+                            initialView: { layout: 'spread', page: 2 },
+                        }),
+                    ),
+                })
+                expect(get('Zoom level').textContent).toBe(chosen)
+                expect(get('Page layout').textContent).toContain('Two-page')
+                await update({
+                    document: ready(
+                        fakeDocument({ initialView: { sidebar: 'outline' } }),
+                    ),
+                })
+                expect(get('Zoom level').textContent).toBe(chosen)
+                expect(get('Page layout').textContent).toContain('Single')
+                expect(all('PDF outline')).toHaveLength(1)
+            },
+        )
+    },
+)
+
+clientTest('a narrow viewer opens no tab for a document', async () => {
+    const wish = { initialView: { sidebar: 'outline' } } as const
+    await withViewer(
+        ready(fakeDocument()),
+        async ({ all, viewport, update }) => {
+            let element: HostElement | null = viewport
+            while (element !== null) {
+                element.clientWidth = 400
+                element = element.parentNode
+            }
+            await update({ document: ready(fakeDocument(wish)) })
+            expect(all('PDF outline')).toEqual([])
+        },
+    )
+})
 
 clientTest('fits the whole page if the document asks for it', async () => {
     const document = fakeDocument({ initialView: { zoom: 'page' } })

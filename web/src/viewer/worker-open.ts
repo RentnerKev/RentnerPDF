@@ -28,6 +28,7 @@ export async function open({
     isEncrypted,
     security,
     partial,
+    skipsView = false,
 }: Extract<ViewerRequest, { type: 'open' }>): Promise<
     ViewerExports | undefined
 > {
@@ -61,7 +62,7 @@ export async function open({
         }
         write(layoutViewer, ir)
         check(layoutViewer.rpdf_viewer_open_layout())
-        return emitOpened(layoutViewer, compiled, isReturned)
+        return emitOpened(layoutViewer, compiled, isReturned, skipsView)
     }
 
     if (password !== undefined && password.length > 4096)
@@ -83,11 +84,18 @@ export async function open({
         // Few files are encrypted: free the copy, and read those again.
         pdf = undefined
         status = pdfViewer.rpdf_viewer_open()
-        const missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
+        let missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
+        const isOptional = !missing && !status && !skipsView
+        if (partial && isOptional) {
+            // In a part of the file, its objects can be missing, too.
+            initialView(pdfViewer)
+            missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
+        }
         if (partial && (missing || status)) {
             post({
                 type: 'missing',
                 id: missing,
+                isOptional,
                 cachedModule: isReturned ? compiled : undefined,
             })
             return undefined
@@ -123,6 +131,7 @@ export async function open({
         pdfViewer,
         compiled,
         isReturned,
+        skipsView,
         returnModule === true && !security ? decryption : undefined,
     )
 }
@@ -152,6 +161,7 @@ function emitOpened(
     viewer: ViewerExports,
     compiled: object,
     isReturned: boolean,
+    skipsView: boolean,
     security?: object,
 ): ViewerExports {
     const sizes = new Float64Array(viewer.rpdf_viewer_page_count() * 2)
@@ -166,7 +176,7 @@ function emitOpened(
                 'rpdf_viewer_is_encrypted' in viewer &&
                 Boolean((viewer as PdfExports).rpdf_viewer_is_encrypted()),
             sizes,
-            initialView: initialView(viewer),
+            initialView: skipsView ? undefined : initialView(viewer),
             cachedModule: isReturned ? compiled : undefined,
             security,
         },

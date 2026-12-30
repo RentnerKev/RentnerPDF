@@ -39,7 +39,6 @@ use crate::pdf::Error as PdfError;
 use crate::pdf::NormalizedF32;
 use crate::pdf::action::LinkAction;
 use crate::pdf::annotation::{Annotation, LinkAnnotation, Target};
-use crate::pdf::configure::PdfVersion;
 use crate::pdf::destination::{Destination, NamedDestination, XyzDestination};
 use crate::pdf::outline::{Outline, OutlineNode};
 use crate::pdf::text::Font;
@@ -144,7 +143,7 @@ pub(crate) fn write(
         || source.factur_x.is_some()
         || source.meta.creation_date.is_some()
         || source.meta.modification_date.is_some();
-    let has_single_spreads = settings.pdf_version() >= PdfVersion::Pdf15;
+    let version = settings.pdf_version();
     let mut fields = match forms::placements(&source.form_fields, list.page_count(), |index| {
         list.page_size(index)
     }) {
@@ -180,7 +179,7 @@ pub(crate) fn write(
         source.factur_x.as_ref(),
     ));
     if let Some(view) = &source.initial_view {
-        document.set_opening_view(crate::view::opening(view, has_single_spreads));
+        document.set_opening_view(crate::view::opening(view, version));
     }
     let tagged = source.tagged;
     let mut leaves = tags::Leaves::default();

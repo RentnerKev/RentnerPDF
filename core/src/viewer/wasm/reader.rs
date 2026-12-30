@@ -34,10 +34,7 @@ fn open(open: impl FnOnce(Vec<u8>) -> Result<Document, Error>) -> u32 {
         let Some(input) = runtime.input.take().filter(|input| !input.is_empty()) else {
             return Status::NoInput as u32;
         };
-        runtime.open(open(input).inspect(|document| {
-            // With a part of the file, this asks for the object it needs.
-            document.initial_view();
-        }))
+        runtime.open(open(input))
     })
 }
 

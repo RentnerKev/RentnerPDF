@@ -91,8 +91,9 @@ fn zoom(array: &Array) -> Option<InitialZoom> {
         b"FitH" | b"FitBH" => Some(InitialZoom::Fit(ZoomFit::PageWidth)),
         b"XYZ" => match entries.nth(2)? {
             // Zero keeps the zoom of the reader.
-            MaybeRef::NotRef(Object::Number(factor)) if factor.is_finite() && factor > 0.0 => {
-                Some(InitialZoom::Factor(factor as f32))
+            MaybeRef::NotRef(Object::Number(factor)) => {
+                let factor = factor as f32;
+                (factor.is_finite() && factor >= 0.0001).then_some(InitialZoom::Factor(factor))
             }
             _ => None,
         },

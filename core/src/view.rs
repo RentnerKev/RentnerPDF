@@ -3,6 +3,7 @@
 
 use crate::error::{Error, ErrorCode};
 use crate::ir::{InitialLayout, InitialSidebar, InitialView, InitialZoom, ZoomFit};
+use crate::pdf::configure::PdfVersion;
 use crate::pdf::view::{OpeningView, OpeningZoom};
 
 /// Checks that the page to open exists.
@@ -30,8 +31,9 @@ pub(crate) fn check_page(view: &InitialView, page_count: usize) -> Result<(), Er
 }
 
 /// The view as the PDF output writes it. Before PDF 1.5, readers know no
-/// single spreads, so they scroll.
-pub(crate) fn opening(view: &InitialView, has_single_spreads: bool) -> OpeningView {
+/// single spreads, so they scroll, and before PDF 1.6 no list of attachments.
+pub(crate) fn opening(view: &InitialView, version: PdfVersion) -> OpeningView {
+    let has_single_spreads = version >= PdfVersion::Pdf15;
     let scrolls = view.scroll.unwrap_or(true);
     let layout = match view.layout {
         None if view.scroll.is_none() => None,
@@ -60,11 +62,12 @@ pub(crate) fn opening(view: &InitialView, has_single_spreads: bool) -> OpeningVi
             InitialZoom::Factor(factor) => OpeningZoom::Factor(factor),
         }),
         page_layout: layout,
-        page_mode: view.sidebar.map(|sidebar| match sidebar {
-            InitialSidebar::Outline => "UseOutlines",
-            InitialSidebar::Thumbnails => "UseThumbs",
-            InitialSidebar::Attachments => "UseAttachments",
-            InitialSidebar::None => "UseNone",
+        page_mode: view.sidebar.and_then(|sidebar| match sidebar {
+            InitialSidebar::Outline => Some("UseOutlines"),
+            InitialSidebar::Thumbnails => Some("UseThumbs"),
+            InitialSidebar::Attachments if version < PdfVersion::Pdf16 => None,
+            InitialSidebar::Attachments => Some("UseAttachments"),
+            InitialSidebar::None => Some("UseNone"),
         }),
         print: view.print == Some(true),
     }

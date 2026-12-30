@@ -258,6 +258,11 @@ export class PdfRanges {
             })
     }
 
+    /** Whether the file has the object `id`. */
+    has(id: number): boolean {
+        return this.#index?.byId.has(id) === true
+    }
+
     /** Stops what loads ahead of the engine. */
     close(): void {
         this.#controller.abort()

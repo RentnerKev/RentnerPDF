@@ -1,6 +1,5 @@
 import {
     useCallback,
-    useEffect,
     useLayoutEffect,
     useMemo,
     useRef,
@@ -32,9 +31,11 @@ import { downloadName } from '../viewer-files.ts'
 import {
     fitViewerScale,
     layoutViewerPages,
+    narrowViewer,
     rotateViewerPage,
     viewerDestination,
     viewerFitLimit,
+    viewerRow,
     viewerZoomStops,
 } from '../viewer-layout.ts'
 import { scrollInto, scrollToPlace } from '../viewer-scroll.ts'
@@ -136,7 +137,7 @@ export function usePdfViewerLogic(
         (tools.invoice || sidebar === 'invoice')
     const {
         state: { tab: sidebarTab, isShown: isSidebarShown },
-        handler: { showTab, makeWay, followTab, toggle: toggleTab },
+        handler: { showTab, makeWay, followTab, closeAsked, toggle: toggleTab },
     } = useViewerSidebarTab(
         sidebar,
         {
@@ -156,19 +157,24 @@ export function usePdfViewerLogic(
         setSelectedPage(undefined)
         setRotation(0)
         const nextView = followsView ? pdf?.initialView : undefined
-        // What one document asked for does not stay for the next one.
-        if (session !== undefined && (nextView ?? view) !== undefined) {
+        // What one document asked for does not stay for the next one, but what
+        // the reader chose does.
+        if (session !== undefined) {
             setView(nextView)
-            zoomChoice.handler.followZoom(nextView?.zoom)
-            setPageMode(
-                initialPageMode ??
-                    (nextView?.layout?.startsWith('spread')
-                        ? 'spread'
-                        : 'single'),
-            )
-            followTab(nextView?.sidebar)
+            if (nextView?.zoom ?? view?.zoom)
+                zoomChoice.handler.followZoom(nextView?.zoom)
+            if (nextView?.layout ?? view?.layout)
+                setPageMode(
+                    initialPageMode ??
+                        (nextView?.layout?.startsWith('spread')
+                            ? 'spread'
+                            : 'single'),
+                )
+            if (nextView?.sidebar ?? view?.sidebar) followTab(nextView?.sidebar)
         }
     }
+    // Without a wish for the zoom, the first page fits, as always.
+    const fittedPage = fit === undefined ? 0 : (view?.page ?? 1) - 1
 
     const {
         layout,
@@ -186,6 +192,7 @@ export function usePdfViewerLogic(
         session,
         selectedScale,
         fit,
+        fittedPage,
         rotation,
         pageMode,
         selectedPage,
@@ -294,10 +301,12 @@ export function usePdfViewerLogic(
         goToPage,
         view?.page,
     )
-    useEffect(() => {
-        // In a narrow viewer, the tab of the document would hide its pages.
-        if (view?.sidebar) makeWay()
-    }, [view, makeWay])
+    useLayoutEffect(() => {
+        const element = viewer.current as ScrollViewport | null
+        const width = element?.clientWidth ?? 0
+        // The tab would leave little room for the pages.
+        if (view?.sidebar && width > 0 && width < narrowViewer) closeAsked()
+    }, [view, closeAsked])
 
     function changeView(
         nextSelectedScale: number | undefined,
@@ -308,20 +317,21 @@ export function usePdfViewerLogic(
         const page = layout.pages[activePage]
         if (sizes === undefined || element === null || page === undefined)
             return
+        const row = viewerRow(sizes, fittedPage, nextPageMode)
         const nextScale =
             nextSelectedScale ??
             fitViewerScale(
-                sizes[0],
+                row[0],
                 element.clientWidth,
                 nextRotation,
-                nextPageMode === 'spread' ? sizes[1] : undefined,
+                row[1],
                 ratio,
                 viewerFitLimit(
                     fit,
                     element.clientHeight,
                     nextRotation,
-                    sizes,
-                    nextPageMode,
+                    row,
+                    ratio,
                 ),
             )
         const target = layoutViewerPages(

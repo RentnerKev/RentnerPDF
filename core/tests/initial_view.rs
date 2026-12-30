@@ -131,15 +131,16 @@ fn archives_refuse_the_print_dialog_and_keep_the_rest() {
 }
 
 #[test]
-fn old_versions_of_the_format_scroll_through_spreads() {
+fn old_versions_of_the_format_leave_out_what_they_do_not_know() {
     let pdf = render(
         &document(
-            r#""standards":["pdf-a-1b"],"meta":{"title":"Letter","creationDate":"2026-12-01"},"initialView":{"layout":"spread","scroll":false}"#,
+            r#""standards":["pdf-a-1b"],"meta":{"title":"Letter","creationDate":"2026-12-01"},"initialView":{"layout":"spread","scroll":false,"sidebar":"attachments"}"#,
         ),
         vec![],
     )
     .expect("render");
     assert!(contains(&pdf, "/PageLayout/TwoColumnLeft"));
+    assert!(!contains(&pdf, "/PageMode"));
 }
 
 #[test]

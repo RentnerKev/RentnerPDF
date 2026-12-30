@@ -1,6 +1,6 @@
 // The page's side of the viewer: what it makes of the replies of a worker,
 // and files that arrive in parts.
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, mock, test } from 'bun:test'
 import { PDF } from '@libpdf/core'
 import { renderXmlInvoice } from '../../invoice/render-xml-invoice.ts'
 import { expectPdf, openViewerSource } from '../../viewer/client.ts'
@@ -25,6 +25,7 @@ import type {
 import type { PdfViewerDocument } from '../../viewer/Types/viewer.types.ts'
 import { xmlInvoiceLayout } from '../../viewer/xml-invoice-layout.ts'
 import { fixture } from '../fixtures.ts'
+import { block, filler, pdfOf, serve } from './range-server.ts'
 
 type Reply = ViewerResponse | Event | Error | undefined | object
 
@@ -593,6 +594,57 @@ describe('a locked file', () => {
             [true, undefined],
             [true, security],
         ])
+    })
+})
+
+describe('how a file asks to be opened', () => {
+    const report = pdfOf([
+        [1, '<< /Type /Catalog /Pages 2 0 R /OpenAction [3 0 R /Fit] >>'],
+        [2, '<< /Type /Pages /Kids [3 0 R] >>'],
+        [3, '<< /Type /Page /Parent 2 0 R >>'],
+        ...[4, 5, 6, 7, 8, 9].map((id) => [id, filler(3 * block)] as const),
+    ])
+
+    test.each([
+        ['an object that is not in the file', 99, 2, [false, true]],
+        [
+            'one object after the other',
+            0,
+            5,
+            [false, false, false, false, true],
+        ],
+    ])('does not wait for %s', async (_name, id, count, expected) => {
+        const rounds = serve(report)
+        const views: (boolean | undefined)[] = []
+        try {
+            await withWorkers(
+                (request) => {
+                    if (request.type !== 'open') return content([])
+                    views.push(request.skipsView)
+                    return request.skipsView
+                        ? opened()
+                        : {
+                              type: 'missing',
+                              id: id || views.length + 4,
+                              isOptional: true,
+                          }
+                },
+                async () => {
+                    const pdf = await openPdf(
+                        'https://files.example.test/report.pdf',
+                        { assetBaseUrl: newBase() },
+                    )
+                    expect(pdf.initialView).toBeUndefined()
+                    pdf.close()
+                },
+            )
+        } finally {
+            mock.restore()
+        }
+        expect(views).toEqual(expected)
+        // The first two requests are for both ends of the file.
+        expect(rounds).toHaveLength(count)
+        expect(rounds.flat()).toHaveLength(count)
     })
 })
 
