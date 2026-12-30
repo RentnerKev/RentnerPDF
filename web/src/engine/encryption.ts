@@ -20,7 +20,14 @@ const forbidden = /[\p{C}\u2028\u2029\u2ff0-\u2ffb\ufffc\ufffd]/u
 
 /** Right-to-left letters, table D.1 of RFC 3454. */
 const rightToLeft =
-    /[\u05be\u05c0\u05c3\u05d0-\u05f4\u061b-\u064a\u066d-\u066f\u0671-\u06d5\u06dd\u06e5\u06e6\u06fa-\u0710\u0712-\u072c\u0780-\u07a5\u07b1\ufb1d\ufb1f-\ufdfc\ufe70-\ufefc]/u
+    /[\u05be\u05c0\u05c3\u05d0-\u05f4\u061b-\u064a\u066d-\u066f\u0671-\u06d5\u06dd\u06e5\u06e6\u06fa-\u0710\u0712-\u072c\u0780-\u07a5\u07b1\ufb1d\ufb1f-\ufd3d\ufd50-\ufdfc\ufe70-\ufefc]/u
+
+/**
+ * Left-to-right characters, table D.2 of RFC 3454. Besides letters, these are
+ * vowel signs, digits and symbols of many scripts, but not `0` to `9`.
+ */
+const leftToRight =
+    /(?![\u02b9\u02ba\u02c6-\u02cf\u02ec\u1734\u2132\u302e\u302f])[\p{L}\p{Mc}\p{Nl}\u0482\u055a-\u0589\u0964-\u0970\u09e6-\u09ef\u09f4-\u09fa\u0a66-\u0a6f\u0ae6-\u0aef\u0b66-\u0b70\u0be7-\u0bf2\u0c66-\u0c6f\u0ce6-\u0cef\u0d66-\u0d6f\u0df4\u0e4f-\u0e5b\u0ed0-\u0f17\u0f1a-\u0f34\u0f36\u0f38\u0f85\u0fbe-\u0fc5\u0fc7-\u0fcf\u1040-\u104f\u10fb-\u166e\u16eb-\u16ed\u1735\u1736\u17b4\u17b5\u17d4-\u17da\u17e0-\u17e9\u1810-\u1886\u2336-\u237a\u2395\u3190-\u327f\u{10320}-\u{1d15d}\u{1d16a}-\u{1d16c}\u{1d183}\u{1d184}\u{1d18c}-\u{1d1a9}\u{1d1ae}-\u{1d1dd}]/u
 
 function checkOptions(
     value: unknown,
@@ -51,7 +58,7 @@ function password(value: unknown, name: string): string {
     if (
         letters.some((letter) => rightToLeft.test(letter)) &&
         (letters.some(
-            (letter) => /\p{L}/u.test(letter) && !rightToLeft.test(letter),
+            (letter) => leftToRight.test(letter) && !rightToLeft.test(letter),
         ) ||
             !rightToLeft.test(letters[0]!) ||
             !rightToLeft.test(letters.at(-1)!))

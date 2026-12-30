@@ -1,7 +1,7 @@
 // The passwords and permissions of a PDF on both backends, and every function
 // that takes them. How the file is encrypted is tested in
 // `core/src/encryption/tests.rs`.
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 import {
     createEngine,
     Document,
@@ -12,8 +12,11 @@ import {
     type PdfPermissions,
     type RenderProgress,
     renderToStream,
+    RentnerPdfError,
     Text,
 } from '../../index.ts'
+import { engineError } from '../../engine/errors.ts'
+import { nativeBinding } from '../../native/loader.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
 import { settle } from '../settle.ts'
 import { decrypted, permissionEntry } from './decrypted.ts'
@@ -213,6 +216,34 @@ describe.each(engines)('encryption on $backend', (engine) => {
     })
 })
 
+test('renderSync() reports a failed encryption as an error of the package', () => {
+    const { NativeEngine } = nativeBinding()
+    const encrypting = spyOn(
+        NativeEngine.prototype,
+        'encryptPdfSync',
+    ).mockImplementation(() => {
+        throw engineError('INTERNAL', 'the encryption failed')
+    })
+    try {
+        for (const options of [{}, { onWarning: () => {} }]) {
+            let error: unknown
+            try {
+                native.renderSync(payslip, { ...options, encryption: locked })
+            } catch (thrown) {
+                error = thrown
+            }
+            expect(error).toBeInstanceOf(RentnerPdfError)
+            expect(error).toMatchObject({
+                code: 'INTERNAL',
+                message: 'the encryption failed',
+            })
+        }
+        expect(encrypting).toHaveBeenCalledTimes(2)
+    } finally {
+        encrypting.mockRestore()
+    }
+})
+
 describe('passwords', () => {
     test('are the same however the keyboard writes them', async () => {
         // Composed and decomposed, a wide letter, a ligature, a non-breaking
@@ -225,6 +256,7 @@ describe('passwords', () => {
             ['a\u00a0b', 'a b'],
             ['I\u00adX', 'IX'],
             ['\u05d0\u05d1', '\u05d0\u05d1'],
+            ['\u05d01-\u20ac\u05d1', '\u05d01-\u20ac\u05d1'],
             ['密码🔑', '密码🔑'],
         ] as const) {
             // eslint-disable-next-line no-await-in-loop -- one after the other
@@ -247,6 +279,9 @@ describe('passwords', () => {
             ['secret\u{e000}', 'contains a character'],
             ['secret\u05d0', 'right-to-left'],
             ['\u05d01', 'right-to-left'],
+            // A vowel sign and a digit of Devanagari, which are no letters.
+            ['\u05d0\u093e\u05d0', 'right-to-left'],
+            ['\u05d0\u0967\u05d0', 'right-to-left'],
             ['secret'.repeat(22), 'at most 127 bytes'],
             ['ü'.repeat(64), 'at most 127 bytes'],
         ] as const) {

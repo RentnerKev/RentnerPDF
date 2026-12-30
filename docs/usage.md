@@ -2689,11 +2689,11 @@ export function payslipPdf(employee: { name: string; pdfPassword: string }) {
 
 - **`userPassword`** opens the PDF. Without this password, nobody can read the content.
 - **`ownerPassword`** opens it as well, with all permissions. Without one, the user password does that.
-- **`permissions`** names what readers should not allow with the user password, or without a password if there is no `userPassword`. Everything that you do not name is allowed.
+- **`permissions`** names what readers should not allow with the user password, or without a password if there is no `userPassword`. Everything that you do not name is allowed, except that `fillForms` follows `annotate` and `assemble` follows `modify`: with `annotate: false`, readers refuse to fill in forms as well, unless you set `fillForms: true`.
 
 **Permissions are only a request.** The program that opens a PDF has the whole content, and nothing but its good will keeps it from copying or printing. Only a `userPassword` keeps content secret. To show that nobody changed a PDF, [sign](#forms-and-signatures) it instead.
 
-The option is part of `render()`, `renderDetailed()`, `renderSync()`, `renderToStream()`, `renderMany()`, `pdfResponse()` and `renderToPdf()`, on the native and the WebAssembly engine and in the worker. `exportPages()` and `mergePdfs()` take it too, which also protects a PDF that you already have:
+The option is part of `render()`, `renderDetailed()`, `renderSync()`, `renderToStream()`, `renderMany()`, `pdfResponse()` and `renderToPdf()`, on the native and the WebAssembly engine. The engine of `createWorkerEngine()` takes it in `render()` and `renderDetailed()`; it has no `renderSync()`. `exportPages()` and `mergePdfs()` take it on every engine, also in the worker, which protects a PDF that you already have:
 
 <!-- snippet: web/src/tests/docs/usage/encryption.tsx#permissions -->
 

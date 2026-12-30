@@ -141,6 +141,17 @@ fn pdf_a_is_refused() {
 }
 
 #[test]
+fn a_title_about_pdf_a_claims_nothing() {
+    let json = br#"{"v":1,"meta":{"title":"<pdfaid:part>3</pdfaid:part>","author":"pdfaid:part","creationDate":"2026-12-01T09:30:00+01:00"},"pages":[{}]}"#;
+    let pdf = engine().render(json).expect("a PDF");
+    assert!(
+        contains(&pdf, b"&lt;pdfaid:part"),
+        "the metadata has the title"
+    );
+    protect(&pdf).expect("a protected PDF");
+}
+
+#[test]
 fn a_cancelled_encryption_stops() {
     let token = CancelToken::new();
     token.cancel();
@@ -268,6 +279,49 @@ mod round_trip {
             .count();
         assert_eq!(count, 1);
         assert!(!contains(&protected, b"/ExtensionLevel 3"));
+        assert_round_trip(&exported);
+    }
+
+    /// A PDF with `objects`, the first of which is the catalog.
+    fn file(objects: &[&str]) -> Vec<u8> {
+        let mut pdf = String::from("%PDF-1.7\n");
+        let mut table = String::from("0000000000 65535 f \n");
+        for (index, object) in objects.iter().enumerate() {
+            table.push_str(&format!("{:010} 00000 n \n", pdf.len()));
+            pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", index + 1));
+        }
+        let (size, xref) = (objects.len() + 1, pdf.len());
+        pdf.push_str(&format!(
+            "xref\n0 {size}\n{table}trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF"
+        ));
+        pdf.into_bytes()
+    }
+
+    #[test]
+    fn a_glyph_may_have_the_name_of_the_length() {
+        let source = file(&[
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 9 9] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>",
+            "<< /Length 23 >>\nstream\nBT /F 9 Tf (a) Tj ET   \nendstream",
+            "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1 1] /FontMatrix [1 0 0 1 0 0] /FirstChar 97 /LastChar 97 /Widths [1] /Encoding << /Type /Encoding /Differences [97 /Length] >> /CharProcs 6 0 R /Resources << >> >>",
+            "<< /Length 7 0 R >>",
+            "<< /Length 21 >>\nstream\n1 0 d0 0 0 1 1 re f  \nendstream",
+        ]);
+        let pages = vec![PageSelection::page(0)];
+        let exported = engine()
+            .export_pages(PageExport::new(source, pages))
+            .expect("an exported page");
+        let text = String::from_utf8_lossy(&exported);
+        assert!(
+            text.split("/Length ").any(|rest| {
+                let mut words = rest.split_ascii_whitespace();
+                words.next().is_some_and(|id| id.parse::<u32>().is_ok())
+                    && words.next() == Some("0")
+                    && words.next().is_some_and(|word| word.starts_with('R'))
+            }),
+            "{text}"
+        );
         assert_round_trip(&exported);
     }
 

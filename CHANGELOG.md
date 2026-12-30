@@ -4,9 +4,9 @@
 
 ### Passwords
 
-- `encryption` protects a PDF with a password: its content, attachments, bookmarks and metadata are encrypted with AES-256. `userPassword` opens the PDF, `ownerPassword` opens it with all permissions, and `permissions` names what readers should not allow, such as printing or copying. All render functions, `pdfResponse()`, `exportPages()` and `mergePdfs()` take the option, on both engines and in the worker. PDF/A and Factur-X forbid encryption, so such a document fails before it renders ([guide](docs/usage.md#password-and-permissions)). The WebAssembly engine grows by 35 kB or 0.6 %. [#566](https://github.com/RentnerKev/RentnerPDF/pull/566)
+- `encryption` protects a PDF with a password: its content, attachments, bookmarks and metadata are encrypted with AES-256. `userPassword` opens the PDF, `ownerPassword` opens it with all permissions, and `permissions` names what readers should not allow, such as printing or copying. All functions that render a PDF, `pdfResponse()`, `exportPages()` and `mergePdfs()` take the option, on both engines and in the worker, but not previews. PDF/A and Factur-X forbid encryption, so such a document fails before it renders ([guide](docs/usage.md#password-and-permissions)). The WebAssembly engine grows by 35 kB or 0.6 %. [#566](https://github.com/RentnerKev/RentnerPDF/pull/566)
 - If you host the script of the render worker yourself, update it together with the package. A worker of an older version reports that it cannot encrypt PDFs, and everything else works as before. [#566](https://github.com/RentnerKev/RentnerPDF/pull/566)
-- The PDF viewer opens files whose password has umlauts, accents or unusual spaces, however the keyboard composes them. [#566](https://github.com/RentnerKev/RentnerPDF/pull/566)
+- The PDF viewer prepares a password with umlauts, accents or unusual spaces as the PDF standard asks for (SASLprep), so it opens the file however the keyboard composes them. If the program that wrote the file skipped this step, the password also works exactly as it was typed there. [#566](https://github.com/RentnerKev/RentnerPDF/pull/566)
 
 ### Setup
 

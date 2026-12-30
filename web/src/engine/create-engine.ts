@@ -349,11 +349,12 @@ export async function createEngine(
             }
         }
         function finished(pdf: Uint8Array): PdfBytes {
-            return arrayBufferBytes(
-                settings === undefined
-                    ? pdf
-                    : backend.encryptPdfSync(pdf, settings),
-            )
+            if (settings === undefined) return arrayBufferBytes(pdf)
+            try {
+                return arrayBufferBytes(backend.encryptPdfSync(pdf, settings))
+            } catch (error) {
+                return rethrow(error, evaluated.locate)
+            }
         }
         if (listener === undefined) {
             return finished(encoded(backend.renderSync))

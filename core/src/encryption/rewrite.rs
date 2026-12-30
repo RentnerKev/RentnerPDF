@@ -21,8 +21,9 @@ type Result<T> = std::result::Result<T, Error>;
 /// Readers of PDF 1.7 learn from this entry that the file has AES-256
 /// (Adobe Supplement to ISO 32000, ExtensionLevel 8). PDF 2.0 includes it.
 const EXTENSION: &[u8] = b"/ADBE << /BaseVersion /1.7 /ExtensionLevel 8 >>";
-/// The property that names the part of PDF/A in the metadata.
-const PDF_A_CLAIM: &[u8] = b"pdfaid:part";
+/// The property that names the part of PDF/A in the metadata, as the writer
+/// starts it. In a text, such as a title, `<` is escaped.
+const PDF_A_CLAIM: &[u8] = b"<pdfaid:part>";
 
 pub(super) fn encrypt(
     source: &[u8],
@@ -169,7 +170,8 @@ fn value_end(span: Span<'_>, at: usize) -> Result<usize> {
 /// What the dictionary at the start of an object means to this module.
 #[derive(Default)]
 struct Entries {
-    /// Where the output has the length of a stream, and the length.
+    /// Where the output has the length of a stream, and the length. `None`
+    /// for a length in an object of its own, which cannot be changed here.
     length: Option<(Range<usize>, usize)>,
     is_metadata: bool,
 }
@@ -263,13 +265,12 @@ impl File<'_> {
             }
             let value = &self.source.data[source..self.at];
             match key {
+                // Only a stream needs it. A font may name a glyph like this.
                 b"Length" => {
-                    let (length, end) = number(self.source, source)?;
-                    // A length in an object of its own cannot be changed here.
-                    if end != self.at {
-                        return Err(damaged());
-                    }
-                    entries.length = Some((start..self.output.len(), length as usize));
+                    entries.length = number(self.source, source)
+                        .ok()
+                        .filter(|(_, end)| *end == self.at)
+                        .map(|(length, _)| (start..self.output.len(), length as usize));
                 }
                 b"Type" if value == b"/XRef" => return Err(damaged()),
                 b"Type" => entries.is_metadata = value == b"/Metadata",

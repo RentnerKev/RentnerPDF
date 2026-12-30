@@ -1,6 +1,7 @@
 /**
  * What a reader should allow in a PDF that was opened with its user password,
- * or without one. Everything is allowed that is not named here.
+ * or without one. Everything is allowed that is not named here, except that
+ * `fillForms` follows `annotate` and `assemble` follows `modify`.
  *
  * Readers are only asked to follow this: other programs can ignore it. Only a
  * `userPassword` keeps the content secret.
