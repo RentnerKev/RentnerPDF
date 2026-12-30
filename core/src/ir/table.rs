@@ -347,6 +347,8 @@ pub struct CellNode {
     /// `data-*` attributes, named without their prefix. The PDF never
     /// contains them; a live preview reports them for clicks.
     pub dataset: Option<super::Dataset>,
+    /// Notes in the top right corner of the cell.
+    pub notes: Vec<super::NoteNode>,
 }
 
 wire_struct!(CellNode {
@@ -362,6 +364,7 @@ wire_struct!(CellNode {
     lang: "lang" => optional,
     dir: "dir" => optional,
     dataset: "dataset" => optional,
+    notes: "notes" => default,
 });
 
 /// The cells a table header cell applies to.

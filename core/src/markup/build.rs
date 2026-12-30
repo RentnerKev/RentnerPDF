@@ -12,9 +12,9 @@ use super::lexer::{Lexer, Token};
 use super::values;
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
-    CellNode, Document, InlineRun, Node, Override, Page, Placeholder, RegionKind, RegionSlot,
-    RowChild, RowNode, TableChild, TableNode, TextContent, TextNode, TextPart, VariantKind,
-    ViewNode,
+    CellNode, Document, InlineRun, Node, NoteNode, Override, Page, Placeholder, RegionKind,
+    RegionSlot, RowChild, RowNode, TableChild, TableNode, TextContent, TextNode, TextPart,
+    VariantKind, ViewNode,
 };
 use crate::limits::Limits;
 
@@ -90,9 +90,16 @@ struct CellContent {
     first_text: Option<(usize, Range<usize>)>,
     /// The first placeholder, for the same error.
     first_field: Option<Kind>,
+    /// Notes are parts of the text until the cell turns out to have none.
+    notes: usize,
 }
 
 impl CellContent {
+    /// Whether the cell holds text; notes alone are in its corner.
+    fn has_text(&self) -> bool {
+        self.first_text.is_some() || self.first_field.is_some()
+    }
+
     fn push_text(&mut self, raw: &str) -> Result<(), String> {
         let start = self.text.push_text(raw)?;
         let added = self.text.run.get(start..).unwrap_or_default();
@@ -114,6 +121,7 @@ enum State {
     Slot {
         name: RegionSlot,
         nodes: Vec<Node>,
+        notes: Vec<NoteNode>,
         /// Index of the slot's first debug path, fixed up when it ends.
         debug_from: usize,
     },
@@ -126,6 +134,7 @@ enum State {
     Row(RowNode),
     Cell(CellNode, CellContent),
     Field(Placeholder),
+    Note(NoteNode),
 }
 
 /// How an element appears in its parent's IR path.
@@ -139,6 +148,8 @@ enum Segment {
     TextPart(usize),
     /// A placeholder in a text-only cell: `.children[0].text[k]`.
     CellTextPart(usize),
+    /// A note of a box: `.notes[i]`.
+    Note(usize),
     /// A custom cell of a data table: `.columns[c].cells[r]`.
     ColumnCell {
         column: usize,
@@ -228,6 +239,7 @@ impl<'a> Builder<'a> {
                 Segment::Slot(slot) => write!(path, ".{}", element::slot_name(slot)),
                 Segment::TextPart(index) => write!(path, ".text[{index}]"),
                 Segment::CellTextPart(index) => write!(path, ".children[0].text[{index}]"),
+                Segment::Note(index) => write!(path, ".notes[{index}]"),
                 Segment::ColumnCell { column, row } => {
                     write!(path, ".columns[{column}].cells[{row}]")
                 }
@@ -311,7 +323,7 @@ impl<'a> Builder<'a> {
             )
             .at("pages"));
         }
-        if kind.is_content() || matches!(kind, Kind::Row | Kind::Cell) {
+        if kind.is_content() || matches!(kind, Kind::Row | Kind::Cell | Kind::Note) {
             self.nodes += 1;
             if self.nodes > self.limits.max_nodes {
                 return Err(Error::new(
@@ -361,6 +373,7 @@ impl<'a> Builder<'a> {
                 let state = State::Slot {
                     name,
                     nodes: Vec::new(),
+                    notes: Vec::new(),
                     debug_from,
                 };
                 (state, None)
@@ -411,6 +424,10 @@ impl<'a> Builder<'a> {
             Kind::PageNumber | Kind::PageReference | Kind::TotalPages | Kind::Marker => {
                 let (field, debug) = element::placeholder(kind, attributes).map_err(at)?;
                 (State::Field(field), debug)
+            }
+            Kind::Note => {
+                let (note, debug) = element::note(attributes).map_err(at)?;
+                (State::Note(note), debug)
             }
         };
         if let (Some(debug), Some(paths)) = (debug, self.debug.as_mut()) {
@@ -501,12 +518,12 @@ impl<'a> Builder<'a> {
                 kind.component()
             )),
             (State::Text(_, parts) | State::Span(_, parts), _)
-                if kind.is_placeholder() || kind == Kind::Span =>
+                if kind.is_placeholder() || matches!(kind, Kind::Span | Kind::Note) =>
             {
                 placed(Segment::TextPart(parts.next_index()))
             }
             (State::Text(..) | State::Span(..), _) => misplaced(format!(
-                "<Text> accepts strings, numbers, placeholders and inline <Text> or <Link> elements. Found {}.",
+                "<Text> accepts strings, numbers, placeholders, notes and inline <Text> or <Link> elements. Found {}.",
                 kind.component()
             )),
             (_, Kind::Span) => misplaced(format!(
@@ -521,10 +538,23 @@ impl<'a> Builder<'a> {
                 kind.component(),
                 parent.kind.component()
             )),
+            (State::Page { page, .. }, Kind::Note) => placed(Segment::Note(page.notes.len())),
+            (State::Slot { notes, .. }, Kind::Note) => placed(Segment::Note(notes.len())),
+            (State::View(view), Kind::Note) => placed(Segment::Note(view.notes.len())),
+            // Notes in front of a text get the path of the cell's own notes.
+            (State::Cell(_, content), Kind::Note) => placed(if content.has_text() {
+                Segment::CellTextPart(content.text.next_index())
+            } else {
+                Segment::Note(content.notes)
+            }),
             (State::Page { page, .. }, _) => placed(Segment::Child(page.children.len())),
             (State::Slot { nodes, .. }, _) => placed(Segment::Child(nodes.len())),
             (State::View(view), _) => placed(Segment::Child(view.children.len())),
             (State::Cell(cell, _), _) => placed(Segment::Child(cell.children.len())),
+            (State::Note(_), _) => misplaced(format!(
+                "<Note> contains only text; found {}",
+                kind.component()
+            )),
             (State::Image(_) | State::Svg(_) | State::Field(_), _) => misplaced(format!(
                 "{} has no children; found {}",
                 parent.kind.component(),
@@ -563,6 +593,7 @@ impl<'a> Builder<'a> {
         let pushed = match &mut frame.state {
             State::Text(_, parts) | State::Span(_, parts) => parts.push_text(raw).map(|_| ()),
             State::Cell(_, content) => content.push_text(raw),
+            State::Note(note) => values::decode_into(raw, &mut note.text),
             _ if kind.is_empty() => {
                 return self.blank_or(raw, |text| {
                     format!("{} has no children; found text {text}", kind.component())
@@ -615,13 +646,14 @@ impl<'a> Builder<'a> {
             State::Slot {
                 name,
                 nodes,
+                notes,
                 debug_from,
             } => {
-                if nodes.len() == 1 {
+                if nodes.len() == 1 && notes.is_empty() {
                     self.unwrap_debug_paths(&frame.segment, debug_from);
                 }
                 match self.parent()? {
-                    State::Page { page, .. } => fill_slot(page, name, nodes),
+                    State::Page { page, .. } => fill_slot(page, name, nodes, notes),
                     _ => return Err(misfit()),
                 }
             }
@@ -673,6 +705,19 @@ impl<'a> Builder<'a> {
                 }
                 _ => return Err(misfit()),
             },
+            State::Note(note) => match self.parent()? {
+                State::Text(_, parts) | State::Span(_, parts) => {
+                    parts.push_part(TextPart::Note(note));
+                }
+                State::Cell(_, content) => {
+                    content.notes += 1;
+                    content.text.push_part(TextPart::Note(note));
+                }
+                State::Page { page, .. } => page.notes.push(note),
+                State::Slot { notes, .. } => notes.push(note),
+                State::View(view) => view.notes.push(note),
+                _ => return Err(misfit()),
+            },
         }
         Ok(())
     }
@@ -699,8 +744,13 @@ impl<'a> Builder<'a> {
         content: CellContent,
         segment: Segment,
     ) -> Result<CellNode, Error> {
-        let has_text = content.first_text.is_some() || content.first_field.is_some();
-        if !has_text {
+        if !content.has_text() {
+            let parts = content.text.parts.into_iter();
+            let note = |part| match part {
+                TextPart::Note(note) => Some(note),
+                _ => None,
+            };
+            cell.notes = parts.filter_map(note).collect();
             return Ok(cell);
         }
         if cell.children.is_empty() {
@@ -757,13 +807,14 @@ fn misfit() -> Error {
 
 /// Sets a page's header or footer from a slot: no nodes leave the
 /// template's field unset and remove a variant's, one node is the region,
-/// several get a view around them.
-fn fill_slot(page: &mut Page, name: RegionSlot, mut nodes: Vec<Node>) {
+/// several or notes get a view around them.
+fn fill_slot(page: &mut Page, name: RegionSlot, mut nodes: Vec<Node>, notes: Vec<NoteNode>) {
     let node = match nodes.len() {
-        0 => None,
-        1 => nodes.pop(),
+        0 if notes.is_empty() => None,
+        1 if notes.is_empty() => nodes.pop(),
         _ => Some(Node::View(ViewNode {
             children: nodes,
+            notes,
             ..ViewNode::default()
         })),
     }

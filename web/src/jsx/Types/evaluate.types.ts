@@ -1,6 +1,6 @@
 import type { PageVariantName } from '../../components/Types/props.types.ts'
 import type { SourceLocator } from '../../engine/Types/errors.types.ts'
-import type { TextPart } from '../../ir/ir.generated.ts'
+import type { NoteNode, TextPart } from '../../ir/ir.generated.ts'
 import type {
     CellNodeInput,
     DocumentInput,
@@ -38,6 +38,11 @@ export type Item =
           readonly element: PdfElement
       }
     | RegionItem
+    | {
+          readonly kind: 'note'
+          readonly value: NoteNode
+          readonly element: PdfElement
+      }
     | {
           readonly kind: 'text-part'
           readonly value: Exclude<TextPart, string>

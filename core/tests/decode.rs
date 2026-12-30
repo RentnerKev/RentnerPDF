@@ -611,7 +611,7 @@ fn invalid_values_are_described_in_words() {
         ),
         (
             r#""children":[{"t":"text","text":7}]"#,
-            "invalid value 7, expected a string or a list of strings, placeholders and inline spans",
+            "invalid value 7, expected a string or a list of strings, placeholders, inline spans and notes",
         ),
         (
             r#""children":[{"t":"view","bookmark":true}]"#,

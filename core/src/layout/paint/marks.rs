@@ -116,6 +116,7 @@ impl Painter<'_, '_> {
         }
         self.links.extend_from_slice(&paint.links);
         self.forms.extend_from_slice(&paint.forms);
+        self.notes.extend_from_slice(&paint.notes);
         self.elements.extend_from_slice(&paint.elements);
         self.frames.extend_from_slice(&paint.frames);
         Ok(())
@@ -268,7 +269,7 @@ impl Painter<'_, '_> {
     }
 
     /// The product of the open transforms.
-    fn transform(&self) -> Option<Affine> {
+    pub(super) fn transform(&self) -> Option<Affine> {
         self.scopes
             .iter()
             .filter_map(|scope| match scope.kind {

@@ -27,6 +27,7 @@ mod invariants;
 mod lists;
 mod long_tables;
 mod nesting;
+mod notes;
 mod opacity;
 mod outline;
 mod paint;

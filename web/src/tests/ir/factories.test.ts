@@ -26,7 +26,7 @@ function reject(content: unknown, found: string): void {
     expect(error).toBeInstanceOf(RentnerPdfError)
     expect(error).toMatchObject({
         code: 'INVALID_DOCUMENT',
-        message: `text accepts strings, numbers, placeholders and spans; found ${found}`,
+        message: `text accepts strings, numbers, placeholders, spans and notes; found ${found}`,
     })
 }
 

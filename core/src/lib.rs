@@ -84,6 +84,8 @@ mod math;
 mod metadata;
 #[forbid(unsafe_code)]
 mod navigation;
+
+mod notes;
 #[forbid(unsafe_code)]
 mod number;
 #[forbid(unsafe_code)]

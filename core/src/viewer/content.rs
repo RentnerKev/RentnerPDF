@@ -344,7 +344,6 @@ pub(super) fn encode(content: PageContent) -> Result<Vec<u8>, Error> {
         }
     }
     json.push(']');
-    #[cfg(not(rentnerpdf_layout_viewer))]
     if !content.comments.is_empty() {
         for (index, comment) in content.comments.into_iter().enumerate() {
             json.push_str(if index == 0 {

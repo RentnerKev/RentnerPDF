@@ -10,6 +10,7 @@ import type {
     ImageAttributes,
     LinkAttributes,
     MarkerProps,
+    NoteAttributes,
     PageAttributes,
     PageReferenceProps,
     PageVariantName,
@@ -30,6 +31,7 @@ import {
     keep,
     link,
     marker,
+    note,
     page,
     pageBreak,
     pageNumber,
@@ -43,7 +45,7 @@ import {
     totalPages,
     view,
 } from '../ir/factories.ts'
-import type { Placeholder, TextPart } from '../ir/ir.generated.ts'
+import type { NoteNode, Placeholder, TextPart } from '../ir/ir.generated.ts'
 import { pageVariantNames } from '../ir/page-variants.ts'
 import type { NodeInput } from '../ir/Types/input.types.ts'
 import {
@@ -133,14 +135,15 @@ function withCustomCells(
 
 /**
  * A header or footer node from evaluated items: one node as it is, several
- * in a view; `undefined` without nodes.
+ * or notes in a view; `undefined` without nodes.
  */
 function regionNode(
     items: readonly Item[],
     parent: PdfElement,
 ): NodeInput | undefined {
     const nodes = collectChildren('node', items, parent)
-    if (nodes.length <= 1) return nodes[0]
+    const [first] = nodes
+    if (nodes.length <= 1 && (!first || 't' in first)) return first
     return view({}, nodes)
 }
 
@@ -231,7 +234,7 @@ export function buildInline(
     const props = element.props as TextAttributes | LinkAttributes
     const value: Extract<TextPart, { t: 'span' }> = {
         t: 'span',
-        text: textContent(textOf(items, element)),
+        text: textContent(textOf(items, element, evaluation)),
         ...inlineTextFields(props, name, sourceOf(element)),
     }
     if (name === 'Link') value.href = linkDestination(props as LinkAttributes)
@@ -300,7 +303,10 @@ export function build(
             value = view(props, collectChildren('node', items, element))
             break
         case 'Text':
-            value = text(props as TextAttributes, textOf(items, element))
+            value = text(
+                props as TextAttributes,
+                textOf(items, element, evaluation),
+            )
             break
         case 'Image':
             noChildren(items, element)
@@ -348,7 +354,7 @@ export function build(
             break
         case 'Cell':
             kind = 'cell'
-            value = cell(props, cellContentOf(items, element))
+            value = cell(props, cellContentOf(items, element, evaluation))
             break
         case 'PageNumber':
         case 'PageReference':
@@ -357,6 +363,10 @@ export function build(
             noChildren(items, element)
             kind = 'text-part'
             value = pageFields[name](props)
+            break
+        case 'Note':
+            kind = 'note'
+            value = note(props as NoteAttributes, noteTextOf(items, element))
             break
         default: {
             const unreachable: never = name
@@ -390,6 +400,7 @@ function misplaced(item: Item, parent: PdfElement): RentnerPdfError {
                 source,
             )
         case 'node':
+        case 'note':
             return invalid(
                 parentName === 'Table' || parentName === 'Row'
                     ? `<${parentName}> children are ${parentName === 'Table' ? '<Row>' : '<Cell>'} elements; found ${describeItem(item)}`
@@ -425,8 +436,10 @@ function misplaced(item: Item, parent: PdfElement): RentnerPdfError {
 }
 
 type ChildKind = 'page' | 'node' | 'row' | 'cell'
+/** Notes are where nodes are. */
+type NoteIn<Kind> = Kind extends 'node' ? NoteNode : never
 type ChildValue = {
-    [Child in Item as Child['kind']]: Child['value']
+    [Child in Item as Child['kind']]: Child['value'] | NoteIn<Child['kind']>
 }
 
 /** Collects children of one kind and ignores blank JSX text between them. */
@@ -437,8 +450,9 @@ function collectChildren<Kind extends ChildKind>(
 ): ChildValue[Kind][] {
     const children: ChildValue[Kind][] = []
     for (const item of items) {
-        if (item.kind === kind) children.push(item.value as ChildValue[Kind])
-        else if (isContent(item)) {
+        if (item.kind === kind || (item.kind === 'note' && kind === 'node')) {
+            children.push(item.value as ChildValue[Kind])
+        } else if (isContent(item)) {
             throw misplaced(item, parent)
         }
     }
@@ -452,16 +466,19 @@ function collectChildren<Kind extends ChildKind>(
 function cellContentOf(
     items: readonly Item[],
     parent: PdfElement,
-): readonly NodeInput[] | TextInput {
-    let hasContent = false
+    evaluation: Evaluation,
+): readonly (NodeInput | NoteNode)[] | TextInput {
+    let hasText = false
     for (const item of items) {
-        if (!isContent(item)) continue
+        if (!isContent(item) || item.kind === 'note') continue
         if (item.kind !== 'text' && item.kind !== 'text-part') {
             return collectChildren('node', items, parent)
         }
-        hasContent = true
+        hasText = true
     }
-    return hasContent ? textOf(items, parent) : emptyNodes
+    return hasText
+        ? textOf(items, parent, evaluation)
+        : collectChildren('node', items, parent)
 }
 
 /** `Image`, `Svg`, `Anchor` and `PageBreak` render no children; blank text is ignored. */
@@ -476,16 +493,40 @@ function noChildren(items: readonly Item[], parent: PdfElement): void {
     }
 }
 
-function textOf(items: readonly Item[], parent: PdfElement): TextInput {
-    const parts: TextPart[] = []
+/** The text of a note, whose children are only strings and numbers. */
+function noteTextOf(items: readonly Item[], parent: PdfElement): string {
+    let content = ''
+    for (const item of items) {
+        if (item.kind !== 'text') {
+            throw invalid(
+                `<Note> contains only text; found ${describeItem(item)}`,
+                sourceOf(item.element) ?? sourceOf(parent),
+            )
+        }
+        content += item.value
+    }
+    return content
+}
+
+function textOf(
+    items: readonly Item[],
+    parent: PdfElement,
+    evaluation: Evaluation,
+): TextInput {
+    const parts: (TextPart | NoteNode)[] = []
     for (const item of items) {
         if (item.kind === 'text' || item.kind === 'text-part') {
             parts.push(item.value)
+        } else if (item.kind === 'note') {
+            // The part is an object of its own, with the same source.
+            const part: TextPart = { t: 'note', ...item.value }
+            recordSource(item.element, part, evaluation)
+            parts.push(part)
         } else if (item.kind === 'region') {
             throw misplaced(item, parent)
         } else {
             throw invalid(
-                `<${componentName(parent.type)}> accepts strings, numbers, placeholders and inline <Text> or <Link> elements. Found ${describeItem(item)}.`,
+                `<${componentName(parent.type)}> accepts strings, numbers, placeholders, notes and inline <Text> or <Link> elements. Found ${describeItem(item)}.`,
                 sourceOf(item.element) ?? sourceOf(parent),
             )
         }

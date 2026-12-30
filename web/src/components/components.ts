@@ -14,6 +14,7 @@ import type {
     KeepProps,
     LinkProps,
     MarkerProps,
+    NoteProps,
     PageBreakProps,
     PageNumberProps,
     PageReferenceProps,
@@ -158,6 +159,13 @@ export const TotalPages = /*#__PURE__*/ host<TotalPagesProps>('TotalPages')
  * the current chapter in a header: nodes set it with their `marker` prop.
  */
 export const Marker = /*#__PURE__*/ host<MarkerProps>('Marker')
+
+/**
+ * A comment for the reader of the PDF: an icon that opens a window with the
+ * text. It takes no space. In a `Text` it is next to the text before it, and
+ * as a child of a `Page`, a box or a `Cell` in the top right corner.
+ */
+export const Note = /*#__PURE__*/ host<NoteProps<PdfNode>>('Note')
 
 /** A table row; `header` and `footer` rows repeat on every page. */
 export const Row = /*#__PURE__*/ host<RowProps<PdfNode>>('Row')

@@ -1,0 +1,300 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Notes",
+        "lang": "en"
+    },
+    "pages": [
+        {
+            "size": "A5",
+            "className": "p-page text-sm",
+            "header": {
+                "t": "view",
+                "className": "border-b pb-2",
+                "children": [
+                    {
+                        "t": "text",
+                        "text": [
+                            "Offer 2026-0042",
+                            {
+                                "t": "note",
+                                "text": "The number changes with every version."
+                            }
+                        ]
+                    }
+                ]
+            },
+            "footer": {
+                "t": "view",
+                "children": [
+                    {
+                        "t": "text",
+                        "text": [
+                            "Page ",
+                            {
+                                "t": "pageNumber"
+                            }
+                        ],
+                        "className": "text-right text-xs"
+                    }
+                ]
+            },
+            "children": [
+                {
+                    "t": "text",
+                    "text": [
+                        "Offer",
+                        {
+                            "t": "note",
+                            "text": "Größe und Preis prüfen: 1.200 €",
+                            "title": "Kim",
+                            "color": "#93c5fd"
+                        }
+                    ],
+                    "className": "my-4 text-xl font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": [
+                        "The delivery is on the agreed day between 8 and 12 o’clock. Somebody has to be there to accept it, because the drivers do not leave parcels at the door. ",
+                        {
+                            "t": "note",
+                            "text": "Is that still right?"
+                        },
+                        "The delivery is on the agreed day between 8 and 12 o’clock. Somebody has to be there to accept it, because the drivers do not leave parcels at the door. ",
+                        {
+                            "t": "span",
+                            "text": [
+                                "Please read",
+                                {
+                                    "t": "note",
+                                    "text": "One",
+                                    "color": "#86efac"
+                                },
+                                {
+                                    "t": "note",
+                                    "text": "Two",
+                                    "color": "#86efac"
+                                }
+                            ],
+                            "className": "font-bold text-red-700"
+                        },
+                        " this too."
+                    ],
+                    "className": "mb-3 text-justify"
+                },
+                {
+                    "t": "view",
+                    "className": "mb-3 flex gap-3",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "h-20 flex-1 rounded-lg border bg-gray-100 p-3",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "A box with a note in its corner"
+                                }
+                            ],
+                            "notes": [
+                                {
+                                    "text": "Another color?",
+                                    "title": "Design"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "h-20 w-10 bg-blue-100",
+                            "notes": [
+                                {
+                                    "text": "1"
+                                },
+                                {
+                                    "text": "2"
+                                },
+                                {
+                                    "text": "3"
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "m-3 h-14 w-14 rotate-45 bg-amber-200",
+                            "notes": [
+                                {
+                                    "text": "Upright in a turned box"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "columns": [
+                        {
+                            "width": "1fr"
+                        },
+                        {
+                            "width": "30mm"
+                        }
+                    ],
+                    "cellClassName": "border p-1",
+                    "className": "mb-3",
+                    "children": [
+                        {
+                            "t": "row",
+                            "header": true,
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Item"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Amount"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": [
+                                                "Desk",
+                                                {
+                                                    "t": "note",
+                                                    "text": "Oak or beech?"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "className": "text-right",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": [
+                                                "1,200.00",
+                                                {
+                                                    "t": "note",
+                                                    "text": "Without the discount"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "row",
+                            "children": [
+                                {
+                                    "t": "cell",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Chair"
+                                        }
+                                    ],
+                                    "notes": [
+                                        {
+                                            "text": "In the corner of the cell"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "cell",
+                                    "notes": [
+                                        {
+                                            "text": "The amount is missing."
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": [
+                        "A text that is too long for its box",
+                        {
+                            "t": "note",
+                            "text": "The end is cut off."
+                        }
+                    ],
+                    "className": "mb-3 w-40 truncate"
+                },
+                {
+                    "t": "text",
+                    "text": [
+                        "From the right",
+                        {
+                            "t": "note",
+                            "text": "Next to the last word"
+                        }
+                    ],
+                    "className": "mb-3",
+                    "dir": "rtl"
+                },
+                {
+                    "t": "view",
+                    "className": "mb-3 w-40 border p-2",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Our terms"
+                        }
+                    ],
+                    "notes": [
+                        {
+                            "text": "Check the address."
+                        }
+                    ],
+                    "href": "https://example.com/terms"
+                },
+                {
+                    "t": "text",
+                    "text": [
+                        "The delivery is on the agreed day between 8 and 12 o’clock. Somebody has to be there to accept it, because the drivers do not leave parcels at the door. The delivery is on the agreed day between 8 and 12 o’clock. Somebody has to be there to accept it, because the drivers do not leave parcels at the door. The delivery is on the agreed day between 8 and 12 o’clock. Somebody has to be there to accept it, because the drivers do not leave parcels at the door. The delivery is on the agreed day between 8 and 12 o’clock. Somebody has to be there to accept it, because the drivers do not leave parcels at the door. The delivery is on the agreed day between 8 and 12 o’clock. Somebody has to be there to accept it, because the drivers do not leave parcels at the door. The delivery is on the agreed day between 8 and 12 o’clock. Somebody has to be there to accept it, because the drivers do not leave parcels at the door. ",
+                        {
+                            "t": "note",
+                            "text": "At the end, on the next page"
+                        }
+                    ]
+                }
+            ],
+            "notes": [
+                {
+                    "text": "A draft: please check it until Friday.",
+                    "title": "Sales",
+                    "date": "2026-12-30T09:30:00Z"
+                },
+                {
+                    "text": "The VAT ID is missing.\nPlease ask for it.",
+                    "title": "Accounting",
+                    "color": "#fda4af"
+                }
+            ]
+        }
+    ],
+    "tagged": true
+}

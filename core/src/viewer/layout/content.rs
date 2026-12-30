@@ -1,5 +1,6 @@
 use crate::display::{DisplayItem, LinkTarget, VectorOp};
 use crate::geometry::{Affine, Rect, TurnedRect};
+use crate::notes::ICON_SIZE;
 use crate::text::{FontInstance, FontRegistry, ShapedGlyph};
 
 use super::super::content::outline::{self, OutlineNode};
@@ -115,6 +116,13 @@ impl LayoutDocument {
                     size,
                 )?;
             }
+        }
+        for area in &page.notes {
+            collector.comment(
+                area.note.text.clone(),
+                super::rectangle(area.x, area.y, ICON_SIZE, ICON_SIZE),
+                size,
+            )?;
         }
         Ok(collector.finish())
     }

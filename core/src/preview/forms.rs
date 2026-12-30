@@ -1,4 +1,5 @@
-//! Form fields with the appearance that the PDF writer gives their widgets.
+//! Form fields with the appearance that the PDF writer gives their widgets,
+//! and the icons of notes.
 
 use std::cell::RefCell;
 
@@ -7,6 +8,7 @@ use crate::error::Error;
 use crate::forms::{FieldItem, Placed};
 use crate::ir::{Field, FormField, FormRect};
 use crate::layout::Prepared;
+use crate::notes;
 use crate::output::field_placements;
 use crate::text::{TextContext, Typesetter};
 
@@ -35,7 +37,7 @@ impl<'a> Fields<'a> {
     }
 
     /// Adds the fields of page `index`: those of its layout, then the ones
-    /// with a place of their own.
+    /// with a place of their own. The notes are above them.
     pub(super) fn draw(
         &self,
         index: usize,
@@ -47,6 +49,11 @@ impl<'a> Fields<'a> {
         }
         for (_, field) in self.placed.iter().filter(|(page, _)| *page == index) {
             self.field(&Placed::framed(field), out)?;
+        }
+        for area in &page.notes {
+            for item in notes::icon_items(area) {
+                out.shape(&item)?;
+            }
         }
         Ok(())
     }

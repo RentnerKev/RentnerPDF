@@ -34,6 +34,10 @@
 - Lists have markers now: `list-disc`, `list-decimal`, `list-[lower-alpha]` and the other types of CSS on a `<View role="list">`, in front of the items or inside of them, with `marker:*` for their color and font. Lists can be nested, start at any number and go on on the next page. Tagged PDFs say how a list is numbered ([guide](docs/usage.md#lists)). [#569](https://github.com/RentnerKev/RentnerPDF/pull/569)
 - `<Text role="listitem">` is an item of a list, without a `View` around it. [#569](https://github.com/RentnerKev/RentnerPDF/pull/569)
 
+### Notes
+
+- `<Note>` adds a comment for the reader of the PDF: an icon that opens a window with the text, with a `title`, a `color` and a `date`. In a `Text` it is next to the text before it, and in a `Page`, box or `Cell` in the corner. It takes no space, so the layout stays the same. Both JSX paths have it, `note()` creates it without JSX, and it is allowed in PDF/A and PDF/UA ([guide](docs/usage.md#notes)). [#575](https://github.com/RentnerKev/RentnerPDF/pull/575)
+
 ### Form fields
 
 - Fields to fill in are components now: `<TextField>`, `<CheckboxField>`, `<RadioField>`, `<SelectField>`, `<ListField>` and `<ButtonField>`. They take part in the layout, in grids and tables and over page breaks, and `className` styles their border, background and text. Both JSX paths have them, and `formField()` creates them without JSX. The live preview shows them, and the PDF viewer fills them in ([guide](docs/usage.md#form-fields)). [#568](https://github.com/RentnerKev/RentnerPDF/pull/568)

@@ -39,7 +39,7 @@ use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 pub(crate) use align::{Align, Alignment, Distribute};
 pub(crate) use background::{BackgroundRepeat, BackgroundSize, BackgroundStyle};
-pub(crate) use color::{Color, ColorKeyword, Rgba, lerp, parse_hex, parse_keyword};
+pub(crate) use color::{Color, ColorKeyword, Rgba, lerp, parse_color, parse_hex, parse_keyword};
 pub(crate) use computed::{ComputedStyle, Edges};
 pub(crate) use decl::{
     AspectRatio, BorderStyle, BreakBetween, BreakInside, Direction, Display, FlexDirection,

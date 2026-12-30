@@ -34,6 +34,7 @@ import { S6Bidi } from './documents/s6-bidi.tsx'
 import { S6ComplexScripts } from './documents/s6-complex-scripts.tsx'
 import { S6Fonts } from './documents/s6-fonts.tsx'
 import { Lists } from './documents/lists.tsx'
+import { Notes } from './documents/notes.tsx'
 import { LongTables } from './documents/long-tables.tsx'
 import { LineBreaking } from './documents/s6-line-breaking.tsx'
 import { Shadows } from './documents/shadows.tsx'
@@ -183,6 +184,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'forms',
         covers: 'form fields in the layout: every kind, plain and styled, on a baseline, in a grid, a table, a repeated header and a rotated box, over a page break, from right to left, and fields with a place of their own',
         element: <Forms />,
+    },
+    {
+        name: 'notes',
+        covers: 'notes in headings, justified and cut off texts, spans, a header, the corners of the page, of boxes, links and cells, several at one place, with titles, dates and colors, in a rotated box, from right to left, and after a page break',
+        element: <Notes />,
     },
     {
         name: 'page-templates',

@@ -18,6 +18,7 @@ pub(crate) use vector::{
 use crate::forms::FieldArea;
 use crate::ir::{FontSynthesis, HeaderScope, PageNumberFormat};
 use crate::navigation::ElementData;
+use crate::notes::NoteArea;
 use crate::shadow::BlurredBox;
 use crate::tagging::StandardRole;
 use crate::text::{FontInstance, ShapedGlyph};
@@ -54,6 +55,8 @@ pub(crate) struct DisplayPage {
     pub(crate) links: Vec<LinkArea>,
     /// The fields of the layout, written as widget annotations.
     pub(crate) fields: Vec<FieldArea>,
+    /// The icons of the notes, which are above everything else.
+    pub(crate) notes: Vec<NoteArea>,
     /// Live previews: where the elements with an `id` or `data-*` attributes
     /// are, in paint order.
     #[cfg_attr(
@@ -86,6 +89,8 @@ pub(crate) enum ContentKey {
     },
     /// The marker of a list item.
     Marker(u32),
+    /// The icon of a note, by its index in the document.
+    Note(u32),
 }
 
 /// What the items of a [`MarkSpan`] are in a tagged document.
@@ -199,6 +204,8 @@ pub(crate) enum ElementKind {
     Link,
     /// A field of a form, with its widget as only child.
     Form,
+    /// A note, with its annotations as only children.
+    Note,
 }
 
 /// A figure's content rectangle on a single page, in display coordinates.

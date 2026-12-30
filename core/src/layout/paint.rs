@@ -43,6 +43,7 @@ mod gradient;
 mod inline;
 mod lists;
 mod marks;
+mod notes;
 mod repeats;
 mod scopes;
 mod shadow;
@@ -54,6 +55,7 @@ mod text_lines;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
+use crate::notes::NoteArea;
 use frames::Frame;
 use gradient::Slices;
 use lists::PendingMark;
@@ -105,6 +107,7 @@ pub(super) struct PagePaint {
     pub(super) marks: Vec<MarkSpan>,
     pub(super) links: Vec<LinkArea>,
     pub(super) forms: Vec<FieldArea>,
+    notes: Vec<NoteArea>,
     elements: Vec<ElementArea>,
     /// Drawn at the end of the page, see [`Painter::draw_frames`].
     frames: Vec<Frame>,
@@ -133,6 +136,7 @@ pub(super) fn paint_subtree(
         marks: Vec::new(),
         links: Vec::new(),
         forms: Vec::new(),
+        notes: Vec::new(),
         elements: Vec::new(),
         error: None,
         texts: &[],
@@ -164,6 +168,7 @@ pub(super) fn paint_subtree(
         marks: painter.marks,
         links: painter.links,
         forms: painter.forms,
+        notes: painter.notes,
         elements: painter.elements,
         frames: painter.frames,
     })
@@ -211,7 +216,7 @@ pub(super) fn paint(
     let mut glyphs = PageGlyphs::default();
     for (index, page) in pagination.pages.iter().enumerate() {
         if !pages.contains(&index) {
-            if index < pages.start && !tree.list_marks.is_empty() {
+            if index < pages.start && !(tree.list_marks.is_empty() && tree.notes.is_empty()) {
                 let atomic =
                     |fragment: &&Fragment| matches!(fragment.kind, FragmentKind::Atomic { .. });
                 let atomic = page.fragments.iter().filter(atomic);
@@ -239,6 +244,7 @@ pub(super) fn paint(
             marks: Vec::new(),
             links: Vec::new(),
             forms: Vec::new(),
+            notes: Vec::new(),
             elements: Vec::new(),
             texts,
             error: None,
@@ -325,7 +331,8 @@ pub(super) fn paint(
             match region {
                 PreparedRegion::Static(paint) => {
                     if tags.is_some() {
-                        region_annotations(&mut region_kids, &paint.links, &paint.forms);
+                        let areas = (&*paint.links, &*paint.forms, &*paint.notes);
+                        region_annotations(&mut region_kids, areas);
                     }
                     painter.extend_ref(paint)?;
                 }
@@ -334,7 +341,9 @@ pub(super) fn paint(
                     position,
                     artifact,
                 } => {
-                    let before = (painter.links.len(), painter.forms.len());
+                    let links = painter.links.len();
+                    let forms = painter.forms.len();
+                    let notes = painter.notes.len();
                     let saved_fields = painter.fields.take();
                     let saved_tags = painter.tags.take();
                     let saved_figures = painter.figures.take();
@@ -356,11 +365,21 @@ pub(super) fn paint(
                         return Err(error);
                     }
                     if tags.is_some() {
-                        let links = &painter.links[before.0..];
-                        region_annotations(&mut region_kids, links, &painter.forms[before.1..]);
+                        let areas = (
+                            &painter.links[links..],
+                            &painter.forms[forms..],
+                            &painter.notes[notes..],
+                        );
+                        region_annotations(&mut region_kids, areas);
                     }
                 }
             }
+        }
+        let is_first = index
+            .checked_sub(1)
+            .is_none_or(|before| pagination.pages[before].template != page.template);
+        if is_first && !tree.notes.is_empty() {
+            painter.page_notes(template.root, template.width);
         }
         painter.area = Some(page.area);
         for fragment in &page.fragments {
@@ -378,6 +397,7 @@ pub(super) fn paint(
         if let Some(error) = painter.error {
             return Err(error);
         }
+        notes::keep_on_page(&mut painter.notes, template.width, template.height);
         let label = facts
             .pages
             .get(index)
@@ -394,6 +414,7 @@ pub(super) fn paint(
             marks: painter.marks,
             links: painter.links,
             fields: painter.forms,
+            notes: painter.notes,
             elements: painter.elements,
             label,
         };
@@ -408,12 +429,12 @@ pub(super) fn paint(
     Ok(tags.map(|tags| tags.into_structure(figures, region_kids)))
 }
 
-/// Keeps what links and fields in headers and footers are called. They get
-/// elements of their own, because the text around them is not in the tree.
+/// Keeps what links and fields in headers and footers are called. They and
+/// the notes get elements of their own, because the text around them is not in
+/// the tree.
 fn region_annotations(
     kids: &mut BTreeMap<ContentKey, (ElementKind, Option<String>)>,
-    links: &[LinkArea],
-    fields: &[FieldArea],
+    (links, fields, notes): (&[LinkArea], &[FieldArea], &[NoteArea]),
 ) {
     for link in links {
         kids.entry(link.key)
@@ -424,6 +445,10 @@ fn region_annotations(
             let label = area.field.field.label().to_owned();
             (ElementKind::Form, Some(label))
         });
+    }
+    for area in notes {
+        kids.entry(area.key)
+            .or_insert_with(|| (ElementKind::Note, None));
     }
 }
 
@@ -439,6 +464,7 @@ struct Painter<'t, 'f> {
     links: Vec<LinkArea>,
     /// Fields of a form.
     forms: Vec<FieldArea>,
+    notes: Vec<NoteArea>,
     elements: Vec<ElementArea>,
     texts: &'t [TextLeaf],
     /// Text boxes painted with another text while painting a running-total
@@ -534,7 +560,8 @@ impl Painter<'_, '_> {
             FragmentKind::Atomic { .. } => {
                 // A header or footer row painted again on a later page.
                 let matters = self.tags.is_some()
-                    || (self.artifact.is_none() && !self.tree.list_marks.is_empty());
+                    || (self.artifact.is_none()
+                        && !(self.tree.list_marks.is_empty() && self.tree.notes.is_empty()));
                 if matters && !self.seen.insert(fragment.node) {
                     let outer = self.repeated.replace(fragment.node);
                     self.as_artifact(ArtifactKind::Pagination, |painter| {
@@ -586,6 +613,9 @@ impl Painter<'_, '_> {
         }
         if let Some(field) = node.field() {
             self.form_field(id, field, bounds);
+        }
+        if first && !self.tree.notes.is_empty() {
+            self.box_notes(id, bounds);
         }
         if node.style.overflow != Overflow::Visible {
             self.push_overflow_clip(id, bounds, first, last);

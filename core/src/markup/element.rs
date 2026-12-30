@@ -9,8 +9,8 @@ use super::values::{self, ValueError};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{
     CellNode, CustomPageSize, Document, IR_VERSION, ImageNode, InlineRun, Letterhead, MarkerField,
-    Meta, Override, Page, PageNumberField, PageReferenceField, PageSize, PageVariant, Placeholder,
-    RowNode, SvgNode, TableNode, TextContent, TextNode, TotalPagesField, ViewNode,
+    Meta, NoteNode, Override, Page, PageNumberField, PageReferenceField, PageSize, PageVariant,
+    Placeholder, RowNode, SvgNode, TableNode, TextContent, TextNode, TotalPagesField, ViewNode,
 };
 use crate::ir::{RegionKind, RegionSlot, VariantKind};
 
@@ -32,6 +32,7 @@ pub(super) enum Kind {
     PageReference,
     TotalPages,
     Marker,
+    Note,
 }
 
 impl Kind {
@@ -52,6 +53,7 @@ impl Kind {
             "rpdf-page-reference" => Self::PageReference,
             "rpdf-total-pages" => Self::TotalPages,
             "rpdf-marker" => Self::Marker,
+            "rpdf-note" => Self::Note,
             _ => return None,
         })
     }
@@ -73,6 +75,7 @@ impl Kind {
             Self::PageReference => "rpdf-page-reference",
             Self::TotalPages => "rpdf-total-pages",
             Self::Marker => "rpdf-marker",
+            Self::Note => "rpdf-note",
         }
     }
 
@@ -95,6 +98,7 @@ impl Kind {
             Self::PageReference => "<PageReference>",
             Self::TotalPages => "<TotalPages>",
             Self::Marker => "<Marker>",
+            Self::Note => "<Note>",
         }
     }
 
@@ -318,6 +322,7 @@ pub(super) fn page<'a>(attributes: Attributes<'a, '_>) -> Result<(Page, Debug<'a
         last: None,
         numbering: None,
         mirror_margins: None,
+        notes: Vec::new(),
         children: Vec::new(),
     };
     let debug = read(Kind::Page, attributes, &mut |name, value| {
@@ -418,6 +423,19 @@ pub(super) fn span<'a>(attributes: Attributes<'a, '_>) -> Result<(InlineRun, Deb
         })
     })?;
     Ok((span, debug))
+}
+
+pub(super) fn note<'a>(attributes: Attributes<'a, '_>) -> Result<(NoteNode, Debug<'a>), Error> {
+    let mut note = NoteNode::default();
+    let debug = read(Kind::Note, attributes, &mut |name, value| {
+        Some(match name {
+            "title" => set(&mut note.title, values::string(value)),
+            "color" => set(&mut note.color, values::string(value)),
+            "date" => set(&mut note.date, values::string(value)),
+            _ => return None,
+        })
+    })?;
+    Ok((note, debug))
 }
 
 /// The fields image and SVG nodes share.

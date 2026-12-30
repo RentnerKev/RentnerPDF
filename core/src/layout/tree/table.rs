@@ -187,6 +187,7 @@ impl<'a> Builder<'a> {
                 BoxKind::Container,
             )?;
             self.background(cell_id, cell.background, cell_style)?;
+            self.box_notes(cell_id, &cell.notes)?;
             if let Some(nav) = navigation::of_part(cell.dataset.as_ref()) {
                 self.tree.node_mut(cell_id).extras_mut().nav = Some(nav);
             }

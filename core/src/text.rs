@@ -445,6 +445,7 @@ impl<'a> Typesetter<'a> {
             single_line_hint: 0,
             ellipsis: None,
             marker_below: None,
+            notes: None,
         })
     }
 }

@@ -38,7 +38,7 @@ macro_rules! int_values {
 
 name_values!(Filter { FlateDecode });
 name_values!(ActionType { Uri => b"URI", ResetForm, SubmitForm });
-name_values!(AnnotationType { Link, Widget });
+name_values!(AnnotationType { Link, Text, Widget });
 name_values!(ListNumbering {
     None,
     Disc,
@@ -269,7 +269,11 @@ macro_rules! pdf_flags {
     };
 }
 
-pdf_flags!(AnnotationFlags { PRINT = 1 << 2 });
+pdf_flags!(AnnotationFlags {
+    PRINT = 1 << 2,
+    NO_ZOOM = 1 << 3,
+    NO_ROTATE = 1 << 4,
+});
 pdf_flags!(FontFlags {
     FIXED_PITCH = 1,
     SERIF = 1 << 1,

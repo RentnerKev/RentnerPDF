@@ -6,7 +6,7 @@ use std::borrow::Cow;
 
 use crate::decode::wire::{ReadError, ReadJson, Reader, wire_keyword, wire_struct};
 
-use super::Style;
+use super::{NoteNode, Style};
 
 /// The text of a text node: a string, or strings, inline spans and placeholders
 /// that the engine fills per page (`["Page ", { t: "pageNumber" }, " of ",
@@ -33,10 +33,18 @@ impl TextContent {
         match self {
             Self::Plain(_) => false,
             Self::Parts(parts) => parts.iter().any(|part| match part {
-                TextPart::Text(_) => false,
+                TextPart::Text(_) | TextPart::Note(_) => false,
                 TextPart::Field(_) => true,
                 TextPart::Span(span) => span.text.has_fields(),
             }),
+        }
+    }
+
+    /// Whether notes are directly in the text, not in a span.
+    pub(crate) fn has_notes(&self) -> bool {
+        match self {
+            Self::Plain(_) => false,
+            Self::Parts(parts) => parts.iter().any(|part| matches!(part, TextPart::Note(_))),
         }
     }
 
@@ -88,7 +96,7 @@ impl TextContent {
                 for part in parts {
                     match part {
                         TextPart::Text(text) if visible => output.push_str(text),
-                        TextPart::Text(_) | TextPart::Field(_) => {}
+                        TextPart::Text(_) | TextPart::Field(_) | TextPart::Note(_) => {}
                         TextPart::Span(span) => {
                             let visible = spans.next().unwrap_or(visible);
                             span.text.append_visible(output, visible, spans);
@@ -112,19 +120,22 @@ impl From<String> for TextContent {
     }
 }
 
-/// A piece of a text node's text: literal text, a placeholder or an inline span.
+/// A piece of a text node's text: literal text, a placeholder, an inline span
+/// or a note, whose icon is next to the text before it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TextPart {
     Text(String),
     Field(Placeholder),
     Span(InlineRun),
+    Note(NoteNode),
 }
 
 #[cfg(feature = "typescript")]
 crate::typescript::union_type!(TextPart {
     Text,
     Field,
-    Span: "t" = "span"
+    Span: "t" = "span",
+    Note: "t" = "note"
 });
 
 /// Styled or linked text within the same paragraph as its surrounding text.
@@ -261,9 +272,8 @@ impl ReadJson for TextContent {
         match reader.peek() {
             Some(b'"') => reader.read().map(Self::Plain),
             Some(b'[') => reader.read().map(Self::Parts),
-            _ => {
-                Err(reader.expected("a string or a list of strings, placeholders and inline spans"))
-            }
+            _ => Err(reader
+                .expected("a string or a list of strings, placeholders, inline spans and notes")),
         }
     }
 }
@@ -286,6 +296,7 @@ enum TextPartKind {
     TotalPages,
     Marker,
     Span,
+    Note,
 }
 
 wire_keyword!(TextPartKind {
@@ -294,6 +305,7 @@ wire_keyword!(TextPartKind {
     "totalPages" => TotalPages,
     "marker" => Marker,
     "span" => Span,
+    "note" => Note,
 });
 
 impl TextPart {
@@ -321,6 +333,7 @@ impl TextPart {
             }
             TextPartKind::Marker => payload.read().map(Placeholder::Marker).map(Self::Field),
             TextPartKind::Span => payload.read().map(Self::Span),
+            TextPartKind::Note => payload.read().map(Self::Note),
         })
     }
 }

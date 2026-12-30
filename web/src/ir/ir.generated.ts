@@ -464,7 +464,11 @@ mirrorMargins?: boolean, children?: ReadonlyArray<Node>,
  * content of every page, above its background color. The `bg-*` classes
  * for size, position and repetition place it.
  */
-background?: number, };
+background?: number, 
+/**
+ * Notes in the top right corner of the template's first page.
+ */
+notes?: ReadonlyArray<NoteNode>, };
 
 export type PageVariant = { 
 /**
@@ -580,7 +584,11 @@ start?: number,
  * content of the box, above its background color. The `bg-*` classes
  * for size, position and repetition place it.
  */
-background?: number, };
+background?: number, 
+/**
+ * Notes in the top right corner of the box.
+ */
+notes?: ReadonlyArray<NoteNode>, };
 
 export type TextNode = { 
 /**
@@ -634,7 +642,7 @@ dataset?: Readonly<Record<string, string>>, };
 
 export type TextContent = string | ReadonlyArray<TextPart>;
 
-export type TextPart = string | Placeholder | { "t": "span" } & InlineRun;
+export type TextPart = string | Placeholder | { "t": "span" } & InlineRun | { "t": "note" } & NoteNode;
 
 export type InlineRun = { text: TextContent, 
 /**
@@ -662,6 +670,26 @@ lang?: string,
  * contains them; a live preview reports them for clicks.
  */
 dataset?: Readonly<Record<string, string>>, };
+
+export type NoteNode = { 
+/**
+ * Plain text; `\n` starts a new line.
+ */
+text: string, 
+/**
+ * The title above the text, often the name of the author.
+ */
+title?: string, 
+/**
+ * The color of the icon: a CSS color without transparency, for example
+ * `gold` or `#fde68a`. Default is a yellow.
+ */
+color?: string, 
+/**
+ * Date of the last change, in the form of `meta.creationDate`. There is
+ * no default, so the same input always gives the same bytes.
+ */
+date?: string, };
 
 export type Placeholder = { "t": "pageNumber" } & PageNumberField | { "t": "pageReference" } & PageReferenceField | { "t": "totalPages" } & TotalPagesField | { "t": "marker" } & MarkerField;
 
@@ -1077,7 +1105,11 @@ dir?: Dir,
  * `data-*` attributes, named without their prefix. The PDF never
  * contains them; a live preview reports them for clicks.
  */
-dataset?: Readonly<Record<string, string>>, };
+dataset?: Readonly<Record<string, string>>, 
+/**
+ * Notes in the top right corner of the cell.
+ */
+notes?: ReadonlyArray<NoteNode>, };
 
 export type HeaderScope = "col" | "row" | "both";
 

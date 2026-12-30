@@ -426,7 +426,9 @@ describe('form fields', () => {
                     <TextField name="b" label="B" />
                 </ButtonField>,
             ),
-        ).toContain('a button cannot contain a link or another form field')
+        ).toContain(
+            'a button cannot contain a link, a note or another form field',
+        )
         const nested: Record<string, unknown> = {
             name: 'a',
             label: 'A',

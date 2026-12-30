@@ -202,10 +202,23 @@ pub(super) struct InlinePart {
     pub(super) element: Option<u32>,
 }
 
+/// A note between the parts of a text.
+pub(super) struct InlineNote {
+    /// Its index in the notes of the document.
+    pub(super) index: u32,
+    /// The part after it.
+    pub(super) part: usize,
+    /// The style of the text around it.
+    pub(super) style: usize,
+    /// The span around it.
+    pub(super) tag: Option<u32>,
+}
+
 pub(super) struct InlineContent {
     pub(super) tags: Vec<InlineTagNode>,
     pub(super) styles: Vec<InlinePaint>,
     pub(super) parts: Vec<InlinePart>,
+    pub(super) notes: Vec<InlineNote>,
     /// The paragraph's ellipsis, if its lines can end with one.
     ellipsis: Option<InlinePart>,
 }
@@ -227,6 +240,7 @@ impl InlineContent {
                 visible,
             }],
             parts: Vec::new(),
+            notes: Vec::new(),
             ellipsis: None,
         }
     }
@@ -382,7 +396,9 @@ impl InlineContent {
             word_start: true,
         };
         let mut start = 0;
+        let mut notes = NotePlaces::new(&self.notes);
         for (index, (&end, part)) in ends.iter().zip(&self.parts).enumerate() {
+            notes.before_part(index, &text);
             let literal = source.get(start..end).ok_or_else(|| {
                 Error::new(ErrorCode::Internal, "inline text offsets are out of step")
             })?;
@@ -427,7 +443,61 @@ impl InlineContent {
         if runs.is_empty() {
             return Ok(ShapedText::default());
         }
-        typesetter.shape_inline(&text, &root.style, &root.chain, &runs)
+        let mut shaped = typesetter.shape_inline(&text, &root.style, &root.chain, &runs)?;
+        if !self.notes.is_empty() {
+            notes.before_part(usize::MAX, &text);
+            shaped.notes = Some(notes.in_text(&shaped.paragraph.text));
+        }
+        Ok(shaped)
+    }
+}
+
+/// Finds the places of notes in a shaped text. White space collapses before a
+/// text is shaped, so the places are counted in the other characters.
+struct NotePlaces<'a> {
+    notes: std::iter::Peekable<std::slice::Iter<'a, InlineNote>>,
+    /// How many characters are before each note.
+    places: Vec<usize>,
+    /// The characters before this byte are counted.
+    end: usize,
+    count: usize,
+}
+
+impl<'a> NotePlaces<'a> {
+    fn new(notes: &'a [InlineNote]) -> Self {
+        Self {
+            notes: notes.iter().peekable(),
+            places: Vec::new(),
+            end: 0,
+            count: 0,
+        }
+    }
+
+    /// Places the notes before part `index`, which comes after `text`.
+    #[inline]
+    fn before_part(&mut self, index: usize, text: &str) {
+        while self.notes.next_if(|note| note.part <= index).is_some() {
+            let new = text.get(self.end..).unwrap_or_default();
+            self.count += new.chars().filter(|c| !c.is_whitespace()).count();
+            self.end = text.len();
+            self.places.push(self.count);
+        }
+    }
+
+    /// The byte offsets in `text` after the characters before each note.
+    fn in_text(self, text: &str) -> Box<[usize]> {
+        let mut characters = text.char_indices().filter(|(_, c)| !c.is_whitespace());
+        let (mut count, mut end) = (0, 0);
+        let offset = |place: usize| {
+            if let Some(last) = place.checked_sub(count + 1) {
+                end = characters
+                    .nth(last)
+                    .map_or(text.len(), |(start, c)| start + c.len_utf8());
+                count = place;
+            }
+            end
+        };
+        self.places.into_iter().map(offset).collect()
     }
 }
 

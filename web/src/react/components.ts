@@ -30,6 +30,7 @@ import type {
     LinkProps,
     ListFieldProps,
     MarkerProps,
+    NoteProps,
     PageBreakProps,
     PageNumberProps,
     PageReferenceProps,
@@ -63,6 +64,7 @@ import {
     keep,
     link,
     marker,
+    noteFields,
     page,
     pageBreak,
     pageNumber,
@@ -978,4 +980,15 @@ export const Marker = /*#__PURE__*/ component<MarkerProps>(
         noChildren('Marker', props)
         return element0(registry, 'rpdf-marker', marker(props))
     },
+)
+
+/**
+ * A comment for the reader of the PDF: an icon that opens a window with the
+ * text. It takes no space. In a `Text` it is next to the text before it, and
+ * as a child of a `Page`, a box or a `Cell` in the top right corner.
+ */
+export const Note = /*#__PURE__*/ component<NoteProps<ReactNode>>(
+    'Note',
+    (props, registry) =>
+        element1(registry, 'rpdf-note', noteFields(props), props.children),
 )

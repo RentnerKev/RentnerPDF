@@ -39,6 +39,7 @@ export const propertyNames = {
     PageReference: 'target format',
     TotalPages: 'scope format',
     Marker: 'name select',
+    Note: 'title color date',
     TocEntry: `${VIEW} label target format`,
     InvoiceTitle: 'className',
     InvoiceParty: 'className party heading',

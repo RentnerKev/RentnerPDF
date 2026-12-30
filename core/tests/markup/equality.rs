@@ -155,6 +155,74 @@ fn a_document_with_every_node_kind_matches_its_json() {
 }
 
 #[test]
+fn notes_are_apart_from_the_children_of_boxes_and_inside_of_texts() {
+    let markup = concat!(
+        r##"<rpdf-document><rpdf-page><rpdf-note title="Kim" color="#fde68a" date="2026-12-30">Page</rpdf-note>"##,
+        r#"<rpdf-slot name="header"><rpdf-note debug="1">Header</rpdf-note></rpdf-slot>"#,
+        r#"<rpdf-slot name="footer"><rpdf-text>F</rpdf-text><rpdf-note>Footer</rpdf-note></rpdf-slot>"#,
+        r#"<rpdf-view> <rpdf-note>A</rpdf-note><rpdf-text>x<rpdf-note debug="2">1 &lt; 2<!-- -->
+3</rpdf-note><rpdf-span>y<rpdf-note debug="3">B</rpdf-note></rpdf-span></rpdf-text><rpdf-note debug="4">C</rpdf-note></rpdf-view>"#,
+        "<rpdf-table><rpdf-row>",
+        r#"<rpdf-cell>Text<rpdf-note debug="5">D</rpdf-note></rpdf-cell>"#,
+        r#"<rpdf-cell> <rpdf-note debug="6">E</rpdf-note> </rpdf-cell>"#,
+        "<rpdf-cell><rpdf-text>z</rpdf-text><rpdf-note>F</rpdf-note></rpdf-cell>",
+        "</rpdf-row></rpdf-table></rpdf-page></rpdf-document>",
+    );
+    let expected = json(concat!(
+        r##"{"v":1,"pages":[{"notes":[{"text":"Page","title":"Kim","color":"#fde68a","date":"2026-12-30"}],"##,
+        r#""header":{"t":"view","notes":[{"text":"Header"}]},"#,
+        r#""footer":{"t":"view","children":[{"t":"text","text":"F"}],"notes":[{"text":"Footer"}]},"#,
+        r#""children":[{"t":"view","notes":[{"text":"A"},{"text":"C"}],"children":["#,
+        r#"{"t":"text","text":["x",{"t":"note","text":"1 < 2\n3"},{"t":"span","text":["y",{"t":"note","text":"B"}]}]}]},"#,
+        r#"{"t":"table","children":[{"t":"row","children":["#,
+        r#"{"t":"cell","children":[{"t":"text","text":["Text",{"t":"note","text":"D"}]}]},"#,
+        r#"{"t":"cell","notes":[{"text":"E"}]},"#,
+        r#"{"t":"cell","children":[{"t":"text","text":"z"}],"notes":[{"text":"F"}]}"#,
+        "]}]}]}]}",
+    ));
+    assert_eq!(decode(markup).expect("valid markup"), expected);
+    let paths = rentnerpdf::markup::debug_paths(markup.as_bytes(), &Limits::default());
+    let found: Vec<&str> = paths.iter().map(|entry| entry.path.as_str()).collect();
+    assert_eq!(
+        found,
+        [
+            "pages[0].header.notes[0]",
+            "pages[0].children[0].children[0].text[1]",
+            "pages[0].children[0].children[0].text[2].text[1]",
+            "pages[0].children[0].notes[1]",
+            "pages[0].children[1].children[0].children[0].children[0].text[1]",
+            "pages[0].children[1].children[0].children[1].notes[0]",
+        ]
+    );
+}
+
+#[test]
+fn a_note_has_only_text_and_is_not_everywhere() {
+    for (markup, message) in [
+        (
+            "<rpdf-view><rpdf-note>a<rpdf-text>b</rpdf-text></rpdf-note></rpdf-view>",
+            "<Note> contains only text",
+        ),
+        (
+            "<rpdf-table><rpdf-note>a</rpdf-note></rpdf-table>",
+            "<Note>",
+        ),
+        (
+            "<rpdf-table><rpdf-row><rpdf-note>a</rpdf-note></rpdf-row></rpdf-table>",
+            "<Note>",
+        ),
+        (
+            "<rpdf-view><rpdf-note size=\"3\">a</rpdf-note></rpdf-view>",
+            "size",
+        ),
+    ] {
+        let page = format!("<rpdf-document><rpdf-page>{markup}</rpdf-page></rpdf-document>");
+        let error = decode(&page).expect_err("a misplaced note");
+        assert!(error.message().contains(message), "{error}");
+    }
+}
+
+#[test]
 fn debug_paths_point_at_the_decoded_nodes() {
     let markup = concat!(
         r#"<rpdf-document debug="0"><rpdf-page debug="1">"#,

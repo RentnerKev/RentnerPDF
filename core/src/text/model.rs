@@ -267,6 +267,9 @@ pub(crate) struct ShapedText {
     /// The first line is indented for a list marker, after which it can end.
     /// The marker reaches this far below the baseline.
     pub(crate) marker_below: Option<f32>,
+    /// The end of the text before each note, as a byte offset in the text of
+    /// the paragraph.
+    pub(crate) notes: Option<Box<[usize]>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

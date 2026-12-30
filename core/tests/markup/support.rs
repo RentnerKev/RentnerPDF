@@ -159,7 +159,7 @@ fn page_markup(out: &mut String, page: &Value, noise: &mut Noise) {
         panic!("a page is an object");
     };
     out.push_str("<rpdf-page");
-    let mut skip = vec!["children", "header", "footer"];
+    let mut skip = vec!["children", "notes", "header", "footer"];
     skip.extend(VARIANTS);
     attributes(out, object, &skip, noise);
     for variant in VARIANTS {
@@ -197,7 +197,7 @@ fn page_markup(out: &mut String, page: &Value, noise: &mut Noise) {
     // noisy run puts them after.
     let slots_first = !noise.chance(2);
     if !slots_first {
-        nodes(out, &children, noise);
+        content_markup(out, object, &children, noise);
     }
     for (name, node) in slots {
         noise.between(out);
@@ -208,7 +208,7 @@ fn page_markup(out: &mut String, page: &Value, noise: &mut Noise) {
         out.push_str("</rpdf-slot>");
     }
     if slots_first {
-        nodes(out, &children, noise);
+        content_markup(out, object, &children, noise);
     }
     noise.between(out);
     out.push_str("</rpdf-page>");
@@ -222,6 +222,34 @@ fn nodes(out: &mut String, nodes: &[&Value], noise: &mut Noise) {
     noise.between(out);
 }
 
+/// The children of a box and its notes, which can also be between them.
+fn content_markup(
+    out: &mut String,
+    object: &Map<String, Value>,
+    children: &[&Value],
+    noise: &mut Noise,
+) {
+    let notes = object.get("notes").and_then(Value::as_array);
+    let before = if noise.chance(2) { children.len() } else { 0 };
+    nodes(out, &children[..before], noise);
+    for note in notes.into_iter().flatten() {
+        note_markup(out, note, noise);
+        noise.between(out);
+    }
+    nodes(out, &children[before..], noise);
+}
+
+fn note_markup(out: &mut String, note: &Value, noise: &mut Noise) {
+    let Value::Object(object) = note else {
+        panic!("a note is an object");
+    };
+    out.push_str("<rpdf-note");
+    attributes(out, object, &["t", "text"], noise);
+    out.push('>');
+    string_markup(out, object["text"].as_str().expect("a text"), noise);
+    out.push_str("</rpdf-note>");
+}
+
 fn node_markup(out: &mut String, node: &Value, noise: &mut Noise) {
     let Value::Object(object) = node else {
         panic!("a node is an object");
@@ -231,7 +259,7 @@ fn node_markup(out: &mut String, node: &Value, noise: &mut Noise) {
     out.push_str(&format!("<{tag}"));
     let skip: &[&str] = match kind {
         "text" => &["t", "text"],
-        _ => &["t", "children"],
+        _ => &["t", "children", "notes"],
     };
     attributes(out, object, skip, noise);
     out.push('>');
@@ -243,7 +271,7 @@ fn node_markup(out: &mut String, node: &Value, noise: &mut Noise) {
         .collect();
     match kind {
         "text" => text_markup(out, &object["text"], noise),
-        "view" => nodes(out, &children, noise),
+        "view" => content_markup(out, object, &children, noise),
         "table" => {
             for row in children {
                 noise.between(out);
@@ -279,7 +307,7 @@ fn cell_markup(out: &mut String, cell: &Value, noise: &mut Noise) {
         panic!("a cell is an object");
     };
     out.push_str("<rpdf-cell");
-    attributes(out, object, &["t", "children"], noise);
+    attributes(out, object, &["t", "children", "notes"], noise);
     out.push('>');
     let children: Vec<&Value> = object
         .get("children")
@@ -289,7 +317,7 @@ fn cell_markup(out: &mut String, cell: &Value, noise: &mut Noise) {
         .collect();
     // A cell with one bare text node is how `<Cell>text</Cell>` decodes.
     let bare_text = match children.as_slice() {
-        [Value::Object(text)] => {
+        [Value::Object(text)] if !object.contains_key("notes") => {
             text.len() == 2
                 && text.get("t") == Some(&Value::from("text"))
                 && !is_blank_text(&text["text"])
@@ -299,7 +327,7 @@ fn cell_markup(out: &mut String, cell: &Value, noise: &mut Noise) {
     if bare_text {
         text_markup(out, &children[0]["text"], noise);
     } else {
-        nodes(out, &children, noise);
+        content_markup(out, object, &children, noise);
     }
     out.push_str("</rpdf-cell>");
 }
@@ -328,6 +356,9 @@ fn text_markup(out: &mut String, text: &Value, noise: &mut Noise) {
                         text_markup(out, &span["text"], noise);
                         out.push_str("</rpdf-span>");
                     }
+                    Value::Object(note) if note.get("t") == Some(&Value::from("note")) => {
+                        note_markup(out, part, noise);
+                    }
                     Value::Object(field) => {
                         let kind = field["t"].as_str().expect("placeholder kind");
                         let tag = match kind {
@@ -340,7 +371,7 @@ fn text_markup(out: &mut String, text: &Value, noise: &mut Noise) {
                         attributes(out, field, &["t"], noise);
                         out.push_str(&format!("></{tag}>"));
                     }
-                    _ => panic!("text parts are strings, inline spans and placeholders"),
+                    _ => panic!("text parts are strings, inline spans, notes and placeholders"),
                 }
             }
         }

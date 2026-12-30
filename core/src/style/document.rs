@@ -473,7 +473,7 @@ impl Styler<'_> {
                 self.check_list(style, marked, path)?;
                 let mut inline = Vec::new();
                 self.inline_styles(&text.text, path, &inherited, &mut inline)?;
-                if !inline.is_empty() {
+                if !inline.is_empty() || text.text.has_notes() {
                     node.inline = Some(self.styles.add_inline(inline.into_boxed_slice())?);
                 }
                 nodes.push(node);
@@ -545,7 +545,7 @@ impl Styler<'_> {
             .enumerate()
             .filter_map(|(index, part)| match part {
                 TextPart::Span(span) => Some((index, span)),
-                TextPart::Text(_) | TextPart::Field(_) => None,
+                TextPart::Text(_) | TextPart::Field(_) | TextPart::Note(_) => None,
             });
         let count = spans.clone().count();
         for (index, (part_index, span)) in spans.enumerate() {

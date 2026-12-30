@@ -266,7 +266,7 @@ fn variable_text(placed: &Placed<'_>) -> VariableText {
     }
 }
 
-fn draw_items(
+pub(super) fn draw_items(
     surface: &mut Surface<'_>,
     items: &[FieldItem],
     fonts: &mut Fonts<'_>,

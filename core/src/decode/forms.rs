@@ -163,6 +163,12 @@ pub(super) fn check_view(
             format!("{path}.href"),
         ));
     }
+    if !view.notes.is_empty() {
+        return Err(invalid(
+            "a form field cannot have a note; put it next to the field",
+            format!("{path}.notes"),
+        ));
+    }
     if !view.children.is_empty() && !matches!(field, Field::Button(_)) {
         return Err(invalid(
             "only a button can have content of its own",
@@ -187,7 +193,7 @@ pub(super) fn check_in_button(view: &ViewNode, path: &dyn Display) -> Result<(),
 /// The error for something else to click inside of a button.
 pub(super) fn content_of_button(property: &str, path: &dyn Display) -> Error {
     invalid(
-        "a button cannot contain a link or another form field",
+        "a button cannot contain a link, a note or another form field",
         format!("{path}.{property}"),
     )
 }

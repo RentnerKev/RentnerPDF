@@ -9,7 +9,7 @@ use super::{Builder, InlineParent, PendingPath, PendingText};
 use crate::error::{Error, ErrorCode};
 use crate::ir::{MarkerSet, Placeholder, TextContent, TextPart};
 use crate::layout::fields::{Segment, estimate};
-use crate::layout::inline::{InlineContent, InlinePaint, InlineTagKind, InlineTagNode};
+use crate::layout::inline::{InlineContent, InlineNote, InlinePaint, InlineTagKind, InlineTagNode};
 use crate::layout::shaping::{ShapeJob, shape_all};
 use crate::layout::text::{PreparedParagraph, Shaped, TextLeaf, prepare_paragraph};
 use crate::parallel::Parallel;
@@ -97,7 +97,8 @@ impl Builder<'_> {
             segments.push(match part {
                 TextPart::Text(literal) => Segment::Text(literal.clone()),
                 TextPart::Field(field) => self.field_segment(field),
-                TextPart::Span(_) => return None,
+                // Texts with these have inline content.
+                TextPart::Span(_) | TextPart::Note(_) => return None,
             });
         }
         Some(segments.into_boxed_slice())
@@ -136,6 +137,15 @@ impl Builder<'_> {
         for (index, part) in parts.iter().enumerate() {
             let segment = match part {
                 TextPart::Text(text) => Segment::Text(text.clone()),
+                TextPart::Note(note) => {
+                    output.notes.push(InlineNote {
+                        index: self.tree.notes.add(note)?,
+                        part: segments.len(),
+                        style: parent.paint,
+                        tag: parent.tag,
+                    });
+                    continue;
+                }
                 TextPart::Field(Placeholder::PageReference(field)) => Segment::PageReference(
                     field.target.clone(),
                     field.format,

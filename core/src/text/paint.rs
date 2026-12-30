@@ -184,6 +184,20 @@ impl ShapedParagraph {
         Ok(())
     }
 
+    /// The width of `clusters` in `line`, whose text ends at `visible_end`.
+    pub(crate) fn width_in(&self, line: &Line, clusters: Range<usize>, visible_end: usize) -> f32 {
+        self.painted_width(clusters, line.spacing, visible_end)
+    }
+
+    /// The width of `clusters` in a line whose text ends at `visible_end`.
+    fn painted_width(&self, clusters: Range<usize>, spacing: Spacing, visible_end: usize) -> f32 {
+        clusters
+            .map(|index| {
+                self.clusters[index].advance + spacing.extra_after(self, index, visible_end)
+            })
+            .sum()
+    }
+
     /// Appends the glyph runs of one `fragment` directly into `page_glyphs`
     /// and `items`.
     #[allow(clippy::too_many_arguments)]
@@ -270,14 +284,9 @@ impl Paint<'_> {
     /// The painted width of `clusters` and of a hyphen after them, in
     /// points (a soft hyphen's advance moves to the hyphen glyph).
     fn width(&self, clusters: Range<usize>, hyphen: Option<Glyph>) -> f32 {
-        let width: f32 = clusters
-            .map(|index| {
-                self.shaped.clusters[index].advance
-                    + self
-                        .spacing
-                        .extra_after(self.shaped, index, self.visible_end)
-            })
-            .sum();
+        let width = self
+            .shaped
+            .painted_width(clusters, self.spacing, self.visible_end);
         width + hyphen.map_or(0.0, |hyphen| hyphen.advance * self.run.size)
     }
 
