@@ -53,11 +53,16 @@ function invoiceWasmUrl(base: string | undefined): URL {
  */
 export function openPdf(
     source: PdfSource,
-    options: OpenPdfErrorOptions,
-): Promise<PdfViewerDocument | undefined>
+    options?: OpenPdfOptions & { readonly onError?: undefined },
+): Promise<PdfViewerDocument>
 export function openPdf(
     source: PdfSource,
-    options?: OpenPdfOptions,
+    options: OpenPdfOptions & Partial<OpenPdfErrorOptions>,
+): Promise<PdfViewerDocument | undefined>
+// Again, because `ReturnType` and `Parameters` read the last signature.
+export function openPdf(
+    source: PdfSource,
+    options?: OpenPdfOptions & { readonly onError?: undefined },
 ): Promise<PdfViewerDocument>
 export function openPdf(
     source: PdfSource,
