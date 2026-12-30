@@ -2,6 +2,7 @@
 // and files that arrive in parts.
 import { describe, expect, mock, test } from 'bun:test'
 import { PDF } from '@libpdf/core'
+import { RentnerPdfError } from '../../engine/errors.ts'
 import { renderXmlInvoice } from '../../invoice/render-xml-invoice.ts'
 import { expectPdf, openViewerSource } from '../../viewer/client.ts'
 import { openPdf, PdfPasswordError } from '../../viewer/core.ts'
@@ -22,7 +23,12 @@ import type {
     ViewerRequest,
     ViewerResponse,
 } from '../../viewer/Types/protocol.types.ts'
-import type { PdfViewerDocument } from '../../viewer/Types/viewer.types.ts'
+import type {
+    OpenPdfOptions,
+    PdfOpenError,
+    PdfSource,
+    PdfViewerDocument,
+} from '../../viewer/Types/viewer.types.ts'
 import { xmlInvoiceLayout } from '../../viewer/xml-invoice-layout.ts'
 import { fixture } from '../fixtures.ts'
 import { block, filler, pdfOf, serve } from './range-server.ts'
@@ -520,6 +526,29 @@ describe('a locked file', () => {
         pdf.close()
     })
 
+    test('ends after 100 wrong passwords', async () => {
+        const source = await locked()
+        let asked = 0
+        function onPassword() {
+            asked++
+            return 'falsch'
+        }
+        await expect(openPdf(source, { onPassword })).rejects.toMatchObject({
+            code: 'INCORRECT_PASSWORD',
+        })
+        expect(asked).toBe(100)
+    })
+
+    test('null from onPassword gives up', async () => {
+        const source = await locked()
+        for (const onPassword of [() => null, () => Promise.resolve(null)]) {
+            // eslint-disable-next-line no-await-in-loop -- one file after the other
+            await expect(openPdf(source, { onPassword })).rejects.toMatchObject(
+                { code: 'PASSWORD_REQUIRED' },
+            )
+        }
+    })
+
     test('opens without a password if only its owner has one', async () => {
         const source = await locked({ ownerPassword: 'chefin' })
         const pdf = await openPdf(source, {
@@ -594,6 +623,107 @@ describe('a locked file', () => {
             [true, undefined],
             [true, security],
         ])
+    })
+})
+
+/** What `openPdf()` returns and the errors that it reports. */
+async function openReporting(
+    source: PdfSource,
+    options: OpenPdfOptions = {},
+): Promise<[pdf: PdfViewerDocument | undefined, errors: PdfOpenError[]]> {
+    const errors: PdfOpenError[] = []
+    const pdf = await openPdf(source, {
+        ...options,
+        onError: (error) => errors.push(error),
+    })
+    return [pdf, errors]
+}
+
+function giveUp(): never {
+    throw new Error('given up')
+}
+
+describe('openPdf() with onError', () => {
+    test('reports a missing and a wrong password', async () => {
+        const source = await locked()
+        const [missing, wrong, repeated] = await Promise.all([
+            openReporting(source),
+            openReporting(source, { password: 'falsch' }),
+            openReporting(source, { onPassword: () => 'falsch' }),
+        ])
+        for (const [[pdf, errors], code] of [
+            [missing, 'PASSWORD_REQUIRED'],
+            [wrong, 'INCORRECT_PASSWORD'],
+            [repeated, 'INCORRECT_PASSWORD'],
+        ] as const) {
+            expect(pdf).toBeUndefined()
+            expect(errors).toHaveLength(1)
+            expect(errors[0]).toBeInstanceOf(PdfPasswordError)
+            expect(errors[0]?.code).toBe(code)
+        }
+    })
+
+    test('reports what is no PDF, with a code', async () => {
+        const text = new TextEncoder().encode('no PDF')
+        const [broken, empty, address, cache] = await Promise.all([
+            openReporting(text),
+            openReporting(new Uint8Array()),
+            openReporting('ftp://files.example.test/a.pdf'),
+            openReporting(text, { cacheBytes: -1 }),
+        ])
+        for (const [pdf, errors] of [broken, empty, address, cache]) {
+            expect(pdf).toBeUndefined()
+            expect(errors).toHaveLength(1)
+            expect(errors[0]).toBeInstanceOf(RentnerPdfError)
+        }
+        expect(broken[1][0]?.code).toBe('INVALID_DOCUMENT')
+        expect(cache[1][0]).toMatchObject({
+            code: 'INTERNAL',
+            message: 'cacheBytes must be a non-negative safe integer',
+            cause: expect.any(RangeError),
+        })
+    })
+
+    test('opens like without it', async () => {
+        const [pdf, errors] = await openReporting(await locked(), {
+            onPassword: (incorrect) => (incorrect ? 'geheim' : 'falsch'),
+        })
+        expect(pdf?.pageCount).toBe(1)
+        expect(errors).toEqual([])
+        pdf?.close()
+    })
+
+    test('says nothing when the caller stops it', async () => {
+        const source = await locked()
+        const controller = new AbortController()
+        const before = openReporting(source, { signal: AbortSignal.abort() })
+        const during = openReporting(source, {
+            signal: controller.signal,
+            onPassword() {
+                controller.abort()
+                return new Promise<string>(() => {})
+            },
+        })
+        const canceled = openReporting(source, { onPassword: () => null })
+        expect(await Promise.all([before, during, canceled])).toEqual([
+            [undefined, []],
+            [undefined, []],
+            [undefined, []],
+        ])
+    })
+
+    test('errors of the own functions stay errors', async () => {
+        const source = await locked()
+        await expect(
+            openReporting(source, { onPassword: giveUp }),
+        ).rejects.toThrow('given up')
+        await expect(
+            openPdf(source, {
+                onError() {
+                    throw new Error('no message')
+                },
+            }),
+        ).rejects.toThrow('no message')
     })
 })
 

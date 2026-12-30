@@ -3,8 +3,10 @@ import type {
     FontSource,
     RenderInput,
 } from '../../engine/Types/engine.types.ts'
+import type { RentnerPdfError } from '../../engine/errors.ts'
 import type { PageSelection } from '../../engine/Types/page-export.types.ts'
 import type { InitialView } from '../../ir/ir.generated.ts'
+import type { PdfPasswordError } from '../client-worker.ts'
 
 /**
  * A PDF as bytes, a Blob (including a File), or an HTTP(S) or
@@ -155,10 +157,13 @@ export interface OpenPdfOptions {
     /** Open an encrypted PDF locally with the supplied password. */
     readonly password?: string
     /**
-     * Request a password, or ask for another after an incorrect attempt. A PDF
-     * that only has an owner password opens without it.
+     * Request a password, or ask for another after an incorrect attempt, up
+     * to 100 times. `null` gives up. A PDF that only has an owner password
+     * opens without it.
      */
-    readonly onPassword?: (incorrect: boolean) => string | Promise<string>
+    readonly onPassword?: (
+        incorrect: boolean,
+    ) => string | null | Promise<string | null>
     readonly onProgress?: (progress: PdfViewerProgress) => void
     /** Allow incremental requests for large HTTP documents. Defaults to true. */
     readonly rangeRequests?: boolean
@@ -172,6 +177,21 @@ export interface OpenPdfOptions {
     readonly signal?: AbortSignal
     /** Maximum stored RGBA bytes per document. Defaults to 32 MiB. Zero disables caching. */
     readonly cacheBytes?: number
+}
+
+/** Why a PDF did not open. */
+export type PdfOpenError = PdfPasswordError | RentnerPdfError
+
+/** `openPdf()` with a function for its errors, so it needs no `try`. */
+export interface OpenPdfErrorOptions extends OpenPdfOptions {
+    /**
+     * Gets the reason if the PDF does not open: `error.code` is
+     * `'PASSWORD_REQUIRED'`, `'INCORRECT_PASSWORD'` or a code of
+     * `RentnerPdfError`. `openPdf()` then returns `undefined`. It also does
+     * so, without a call, after your own `signal` or a `null` from
+     * `onPassword`.
+     */
+    readonly onError: (error: PdfOpenError) => void
 }
 
 /** The options of the viewer that decide what it loads first. */

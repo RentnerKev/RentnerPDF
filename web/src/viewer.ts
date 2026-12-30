@@ -27,6 +27,7 @@ export type {
 } from './react/Components/PdfViewer/Types/viewer-language.types.ts'
 export { openPdf, PdfPasswordError, preloadPdfViewer } from './viewer/core.ts'
 export type {
+    OpenPdfErrorOptions,
     OpenPdfOptions,
     PdfAnnotation,
     PdfComment,
@@ -37,6 +38,7 @@ export type {
     PdfInitialView,
     PdfInvoiceFile,
     PdfMergeSource,
+    PdfOpenError,
     PdfOutlineItem,
     PdfViewerProgress,
     PdfPageBox,

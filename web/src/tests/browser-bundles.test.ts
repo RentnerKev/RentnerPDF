@@ -77,8 +77,10 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // 1.5.0: the page, zoom and sidebar that a document asks for, also when their
 // part of the file cannot be loaded (#553): 28,852 bytes for openPdf and about
 // 117,100 bytes for PdfViewer.
-const viewerCoreBudget = 28.5 * 1024
-const viewerBudget = 115 * 1024
+// `onError` and the limit for wrong passwords (#582): about +490 B for openPdf,
+// 29,380 bytes, and +510 B for PdfViewer, 117,700 bytes.
+const viewerCoreBudget = 29 * 1024
+const viewerBudget = 115.5 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,
