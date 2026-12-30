@@ -13,17 +13,27 @@ import { fixture } from '../fixtures.ts'
 import { installFakeCanvas } from './fake-canvas.ts'
 
 let engine: Engine
-/** The documents with a letterhead, and the lines in it. */
-const withLetterhead = new Set(['graphics', 'page-templates'])
+/** The documents with a letterhead, and the lines in it with their places. */
+const withLetterhead = new Set([
+    'graphics',
+    'invoice-document',
+    'page-templates',
+])
 let stationery: ReadonlySet<string>
 let removeFakeCanvas: () => void
+
+/** A line and its place, as documents can repeat the text of a letterhead. */
+function placed({ text, x, y }: PdfPageContent['text'][number]): string {
+    return `${text} at ${Math.round(x)}, ${Math.round(y)}`
+}
+
 beforeAll(async () => {
     removeFakeCanvas = installFakeCanvas()
     engine = await createEngine({ fonts: corpusFonts, theme: corpusTheme })
     const letterhead = await openPdf(fixture('pdf/letterhead.pdf'))
     const { text } = await letterhead.getPageContent(0)
     letterhead.close()
-    stationery = new Set(text.map((run) => run.text))
+    stationery = new Set(text.map(placed))
 })
 afterAll(() => {
     removeFakeCanvas()
@@ -94,7 +104,8 @@ for (const { name, element } of corpusDocuments)
                 // The preview shows a letterhead as a picture.
                 const text = expected.text.filter(
                     (run) =>
-                        !withLetterhead.has(name) || !stationery.has(run.text),
+                        !withLetterhead.has(name) ||
+                        !stationery.has(placed(run)),
                 )
                 expect(characters(actual.text)).toBe(characters(text))
                 expect(actual.links).toHaveLength(expected.links.length)

@@ -35,6 +35,7 @@ import { S6ComplexScripts } from './documents/s6-complex-scripts.tsx'
 import { S6Fonts } from './documents/s6-fonts.tsx'
 import { Labels } from './documents/labels.tsx'
 import { ListItems } from './documents/list-items.tsx'
+import { InvoiceDocuments } from './documents/invoice-document.tsx'
 import { Lists } from './documents/lists.tsx'
 import { Notes } from './documents/notes.tsx'
 import { LongTables } from './documents/long-tables.tsx'
@@ -181,6 +182,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'lists',
         covers: 'list markers: numbers, letters, symbols and texts, outside and inside, colors and fonts of their own, nested lists, items without text, a start number, right to left, and lists in a table, in columns, in a header and over a page break',
         element: <Lists />,
+    },
+    {
+        name: 'invoice-document',
+        covers: 'The pages of InvoiceDocument: the address for the window of an envelope, a logo or a letterhead, all data beside the address, a repeated header of the lines, totals that stay together, a payment code and own texts and classes, in German and English',
+        element: <InvoiceDocuments />,
     },
     {
         name: 'list-items',

@@ -27,8 +27,8 @@ export async function validateEInvoices({
 }: EInvoiceChecks): Promise<boolean> {
     mkdirSync(out, { recursive: true })
     const samples = await Promise.all(
-        eInvoiceSamples().map(async ({ name, invoice, document }) => {
-            const pdf = join(out, `${name}-factur-x.pdf`)
+        eInvoiceSamples().map(async ({ name, invoice, document, complete }) => {
+            const pdfs = [`${name}-factur-x`, `${name}-complete`]
             const cii = join(out, `${name}-xrechnung-cii.xml`)
             const ubl = join(out, `${name}-xrechnung-ubl.xml`)
 
@@ -40,7 +40,11 @@ export async function validateEInvoices({
                 ubl,
                 invoiceToXml(invoice, { format: 'xrechnung-ubl' }),
             )
-            writeFileSync(pdf, await engine.render(document))
+            const files = await Promise.all(
+                [document, complete].map((page) => engine.render(page)),
+            )
+            for (const [index, pdf] of pdfs.entries())
+                writeFileSync(join(out, `${pdf}.pdf`), files[index]!)
 
             const xml: XRechnungSample[] = [
                 { file: cii, scenario: 'CII' },
@@ -52,17 +56,19 @@ export async function validateEInvoices({
                             : 'UBL Invoice',
                 },
             ]
-            return { name, pdf, xml }
+            return { pdfs, xml }
         }),
     )
-    const pdfResults = samples.map(({ name, pdf }) =>
-        validateFacturX(
-            java,
-            mustangJar,
-            pdf,
-            join(out, `${name}-mustang.xml`),
-        ),
-    )
+    const pdfResults = samples
+        .flatMap(({ pdfs }) => pdfs)
+        .map((pdf) =>
+            validateFacturX(
+                java,
+                mustangJar,
+                join(out, `${pdf}.pdf`),
+                join(out, `${pdf}-mustang.xml`),
+            ),
+        )
     const xrechnungPassed = validateXRechnungen(
         java,
         kositJar,

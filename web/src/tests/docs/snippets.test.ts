@@ -43,6 +43,7 @@ import {
     invoiceToXml,
     page,
     render,
+    renderDetailed,
     text as textOf,
     validateXmlInvoice,
 } from '../../index.ts'
@@ -54,6 +55,8 @@ import {
     titleText,
     totalsTable,
 } from '../../invoice/presentation.ts'
+import { jsx } from '../../jsx-runtime.ts'
+import type { PdfElement } from '../../jsx/Types/element.types.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import { decrypted, permissionEntry } from '../engine/decrypted.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
@@ -125,6 +128,7 @@ const modules = [
     'migration/pdfmake.ts',
     'migration/pdfkit.tsx',
     'recipes/zugferd.tsx',
+    'recipes/zugferd-own-layout.tsx',
     'recipes/zugferd-down-payment.ts',
     'recipes/zugferd-correction.ts',
     'recipes/zugferd-direct-debit.ts',
@@ -179,6 +183,7 @@ beforeAll(async () => {
         copyFileSync(join(root, from), join(workspace, to))
     }
     copy('fixtures/images/rgb.png', 'logo.png')
+    copy('fixtures/images/seal.svg', 'logo.svg')
     copy('fixtures/images/photo.jpg', 'cover.jpg')
     copy('fixtures/pdf/letterhead.pdf', 'letterhead.pdf')
     copy('fixtures/e-invoices/all-fields-credit-note.ubl.xml', 'xrechnung.xml')
@@ -628,6 +633,31 @@ describe('recipe snippets', () => {
         expect(text).toContain(
             '<fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>',
         )
+    })
+
+    test('the ZUGFeRD recipe has a page with a logo and one of its own', async () => {
+        const module = 'recipes/zugferd-own-layout.tsx'
+        const invoice = createInvoice({
+            ...recipeOrder,
+            lines: [{ name: 'Hosting', quantity: 1, unitPrice: 9 }],
+        })
+        const withLogo = exported<(value: Invoice) => PdfElement>(
+            module,
+            'invoiceWithLogo',
+        )(invoice)
+        const own = jsx(
+            exported<(props: { invoice: Invoice }) => PdfElement>(
+                module,
+                'OwnInvoice',
+            ),
+            { invoice },
+        )
+        for (const element of [withLogo, own]) {
+            // eslint-disable-next-line no-await-in-loop -- One after another.
+            const result = await renderDetailed(element)
+            expect(result.pageCount).toBe(1)
+            expect(result.warnings).toEqual([])
+        }
     })
 
     test('the ZUGFeRD recipe shows the text of a direct debit', () => {

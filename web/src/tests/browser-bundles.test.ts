@@ -135,7 +135,8 @@ const selections = [
         // documents that use it load it. The names of the properties of form
         // fields (#549): 14,457 bytes. Those of lists and backgrounds (#550,
         // #551): 14,656 bytes. Lists with their items (#584): 15,150 bytes.
-        budget: 15 * 1024,
+        // `eInvoice={invoice}` (#590): about +210 B, 15,510 bytes.
+        budget: 15.5 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
@@ -145,12 +146,28 @@ const selections = [
     },
     {
         entry: 'index',
+        symbol: 'InvoiceDocument',
+        // 1.5.0 (#590): the page of an invoice with its labels, the QR code
+        // and the terms in two languages: about 39,000 bytes. What calculates,
+        // validates and writes the invoice stays out.
+        budget: 39.5 * 1024,
+        excluded: [
+            ...engineModules,
+            'jsx/evaluate',
+            'invoice/create-invoice',
+            'invoice/validation',
+            'invoice/cii',
+        ],
+    },
+    {
+        entry: 'index',
         symbol: 'TextField',
         // 1.5.0 (#549): 6,735 bytes. Notes (#552): 6,935 bytes. The labels,
         // groups of choices and messages for names from HTML (#578): about 9,600
         // bytes, which include the error class that an engine has anyway.
-        // Lists with their items (#584): 9,799 bytes.
-        budget: 9.75 * 1024,
+        // Lists with their items (#584): 9,799 bytes. `eInvoice={invoice}`
+        // (#590): about +210 B, 10,160 bytes.
+        budget: 10.25 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
@@ -836,6 +853,7 @@ test('loads the PDF view of an XML source with its first PDF', async () => {
     // preceding invoices and the text of a direct debit: 35,617 bytes. What
     // the code of a transfer shares with it, such as the check of a creditor
     // reference (#548): 36,028 bytes. The properties of form fields (#549):
-    // 36,702 bytes. How a PDF opens (#553): 36,878 bytes.
-    expect(total(view)).toBeLessThanOrEqual(36.5 * 1024)
+    // 36,702 bytes. How a PDF opens (#553): 36,878 bytes. The properties of
+    // lists and `InvoiceDocument` (#584, #590): about 37,450 bytes.
+    expect(total(view)).toBeLessThanOrEqual(36.75 * 1024)
 })

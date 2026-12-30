@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import type { propertyNames } from '../../components/property-names.ts'
 import type * as Props from '../../components/Types/props.types.ts'
+import type { InvoiceDocumentProps } from '../../invoice/Types/invoice-document.types.ts'
 import type * as InvoiceProps from '../../invoice/Types/presentation.types.ts'
 
 type Words<Text extends string> = Text extends `${infer Word} ${infer Rest}`
@@ -46,6 +47,7 @@ interface ComponentProps {
     Marker: Props.MarkerProps
     Note: Props.NoteProps<ReactNode>
     TocEntry: Props.TocEntryProps
+    InvoiceDocument: InvoiceDocumentProps<ReactNode>
     InvoiceTitle: InvoiceProps.InvoiceComponentProps
     InvoiceParty: InvoiceProps.InvoicePartyProps
     InvoiceReferences: InvoiceProps.InvoiceComponentProps
@@ -98,6 +100,7 @@ export const complete: {
     Marker: true,
     Note: true,
     TocEntry: true,
+    InvoiceDocument: true,
     InvoiceTitle: true,
     InvoiceParty: true,
     InvoiceReferences: true,

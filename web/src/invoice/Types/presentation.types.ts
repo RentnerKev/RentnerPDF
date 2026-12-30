@@ -2,14 +2,15 @@ import type { DocumentAttributes } from '../../components/Types/props.types.ts'
 import type { Invoice, InvoiceProfile, InvoiceTotals } from './invoice.types.ts'
 
 /**
- * Automatic attachment and metadata for a document's electronic invoice.
+ * An electronic invoice with its profile, for `eInvoice` of a `Document`.
  * The output validates the attached XML like `invoiceToXml()`: the basic
  * rules of the input, then the full rules of the XML, where the output
  * can load them. @experimental
  */
 export interface EInvoiceOptions {
     readonly invoice: Invoice
-    readonly profile: InvoiceProfile
+    /** `'EN 16931'` by default, or `'XRECHNUNG'`. */
+    readonly profile?: InvoiceProfile
 }
 
 /** Styling of a visible invoice component. @experimental */

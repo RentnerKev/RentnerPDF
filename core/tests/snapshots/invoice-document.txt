@@ -1,0 +1,547 @@
+invoice-document: 5 pages
+
+page 1: 595.28 x 841.89
+  rect 70.87 790.20 467.72x0.75 #d1d5dc
+  text 70.87 805.16 w=190.16 noto sans 400 normal 7.50pt #4a5565 "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt"
+  text 402.46 805.16 w=136.13 noto sans 400 normal 7.50pt #4a5565 "Rechnung RE-2026-0042 · Seite 1 von 5"
+  text 70.87 58.45 w=114.17 noto sans 700 normal 14.00pt #000000 "Muster IT GmbH"
+  text 70.87 72.62 w=57.30 noto sans 400 normal 8.00pt #4a5565 "Musterstraße 1"
+  text 70.87 84.62 w=70.71 noto sans 400 normal 8.00pt #4a5565 "12345 Musterstadt"
+  image 481.89 42.52 56.69x56.69 asset=0
+  text 70.87 170.95 w=177.48 noto sans 400 normal 7.00pt #4a5565 "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt"
+  text 70.87 187.99 w=52.53 noto sans 400 normal 10.00pt #000000 "Beispiel AG"
+  text 70.87 200.75 w=64.43 noto sans 400 normal 10.00pt #000000 "Beispielweg 2"
+  text 70.87 213.50 w=91.43 noto sans 400 normal 10.00pt #000000 "54321 Beispielstadt"
+  text 325.99 151.97 w=28.85 noto sans 400 normal 9.00pt #4a5565 "Datum"
+  text 433.71 151.97 w=46.01 noto sans 400 normal 9.00pt #000000 "01.12.2026"
+  text 325.99 165.47 w=51.63 noto sans 400 normal 9.00pt #4a5565 "Lieferdatum"
+  text 433.71 165.47 w=46.01 noto sans 400 normal 9.00pt #000000 "30.11.2026"
+  text 325.99 178.97 w=56.82 noto sans 400 normal 9.00pt #4a5565 "Ihre Referenz"
+  text 433.71 178.97 w=54.31 noto sans 400 normal 9.00pt #000000 "PO-2026-118"
+  text 325.99 192.47 w=70.26 noto sans 400 normal 9.00pt #4a5565 "Unsere USt-IdNr."
+  text 433.71 192.47 w=57.91 noto sans 400 normal 9.00pt #000000 "DE123456789"
+  text 325.99 205.97 w=32.93 noto sans 400 normal 9.00pt #4a5565 "Kontakt"
+  text 433.71 205.97 w=54.14 noto sans 400 normal 9.00pt #000000 "Buchhaltung"
+  text 433.71 219.47 w=71.60 noto sans 400 normal 9.00pt #000000 "+49 30 12345678"
+  text 433.71 232.97 w=92.67 noto sans 400 normal 9.00pt #000000 "rechnungen@muster-"
+  text 433.71 246.47 w=64.63 noto sans 400 normal 9.00pt #000000 "it.example.com"
+  text 70.87 293.73 w=163.70 noto sans 700 normal 14.00pt #000000 "Rechnung RE-2026-0042"
+  text 70.87 324.35 w=244.91 noto sans 400 normal 10.00pt #000000 "Vielen Dank für Ihren Auftrag. Wir berechnen Ihnen:"
+  rect 70.87 364.15 26.76x0.75 #d1d5dc
+  text 75.12 356.64 w=18.26 noto sans 700 normal 9.00pt #000000 "Pos."
+  rect 97.63 364.15 239.65x0.75 #d1d5dc
+  text 101.88 356.64 w=57.50 noto sans 700 normal 9.00pt #000000 "Bezeichnung"
+  rect 337.28 364.15 51.48x0.75 #d1d5dc
+  text 353.74 356.64 w=30.77 noto sans 700 normal 9.00pt #000000 "Menge"
+  rect 388.76 364.15 56.69x0.75 #d1d5dc
+  text 393.01 356.64 w=48.19 noto sans 700 normal 9.00pt #000000 "Einzelpreis"
+  rect 445.45 364.15 28.62x0.75 #d1d5dc
+  text 451.62 356.64 w=18.20 noto sans 700 normal 9.00pt #000000 "USt."
+  rect 474.07 364.15 64.52x0.75 #d1d5dc
+  text 478.32 356.64 w=56.02 noto sans 700 normal 9.00pt #000000 "Nettobetrag"
+  rect 70.87 386.90 26.76x0.75 #d1d5dc
+  text 75.12 379.39 w=5.15 noto sans 400 normal 9.00pt #000000 "1"
+  rect 97.63 386.90 239.65x0.75 #d1d5dc
+  text 101.88 379.39 w=151.38 noto sans 400 normal 9.00pt #000000 "IT-Wartungsvertrag Dezember 2026"
+  rect 337.28 386.90 51.48x0.75 #d1d5dc
+  text 347.92 379.39 w=36.58 noto sans 400 normal 9.00pt #000000 "1 Einheit"
+  rect 388.76 386.90 56.69x0.75 #d1d5dc
+  text 405.56 379.39 w=35.64 noto sans 400 normal 9.00pt #000000 "450,00\u{a0}€"
+  rect 445.45 386.90 28.62x0.75 #d1d5dc
+  text 449.70 379.39 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 386.90 64.52x0.75 #d1d5dc
+  text 498.70 379.39 w=35.64 noto sans 400 normal 9.00pt #000000 "450,00\u{a0}€"
+  rect 70.87 436.65 26.76x0.75 #d1d5dc
+  text 75.12 402.14 w=5.15 noto sans 400 normal 9.00pt #000000 "2"
+  rect 97.63 436.65 239.65x0.75 #d1d5dc
+  text 101.88 402.14 w=83.25 noto sans 400 normal 9.00pt #000000 "Einrichtung Firewall"
+  text 101.88 415.64 w=145.74 noto sans 400 normal 9.00pt #000000 "Mit Übergabe und Dokumentation"
+  text 101.88 429.14 w=148.44 noto sans 400 normal 9.00pt #000000 "Stammkundenrabatt 10\u{a0}%: -25,50\u{a0}€"
+  rect 337.28 436.65 51.48x0.75 #d1d5dc
+  text 341.53 402.14 w=42.98 noto sans 400 normal 9.00pt #000000 "3 Stunden"
+  rect 388.76 436.65 56.69x0.75 #d1d5dc
+  text 410.70 402.14 w=30.49 noto sans 400 normal 9.00pt #000000 "85,00\u{a0}€"
+  rect 445.45 436.65 28.62x0.75 #d1d5dc
+  text 449.70 402.14 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 436.65 64.52x0.75 #d1d5dc
+  text 498.70 402.14 w=35.64 noto sans 400 normal 9.00pt #000000 "229,50\u{a0}€"
+  text 301.89 459.56 w=77.99 noto sans 400 normal 10.00pt #000000 "Positionssumme"
+  text 494.74 459.56 w=39.60 noto sans 400 normal 10.00pt #000000 "679,50\u{a0}€"
+  text 301.89 479.09 w=44.04 noto sans 400 normal 10.00pt #000000 "USt. 19\u{a0}%"
+  text 494.74 479.09 w=39.60 noto sans 400 normal 10.00pt #000000 "129,11\u{a0}€"
+  text 301.89 498.63 w=54.47 noto sans 700 normal 10.00pt #000000 "Zahlbetrag"
+  text 494.57 498.63 w=39.77 noto sans 700 normal 10.00pt #000000 "808,61\u{a0}€"
+  image 70.87 521.52 85.04x85.04 asset=1
+  text 170.08 545.42 w=131.26 noto sans 700 normal 10.00pt #000000 "Bezahlen per Banking-App"
+  text 170.08 560.42 w=97.38 noto sans 400 normal 10.00pt #000000 "Zahlbar ohne Abzug."
+  text 170.08 575.42 w=98.65 noto sans 400 normal 10.00pt #000000 "Fällig am: 15.12.2026"
+  text 170.08 590.42 w=169.42 noto sans 400 normal 10.00pt #000000 "IBAN: DE02 1203 0000 0000 2020 51"
+  text 70.87 632.11 w=115.66 noto sans 400 normal 10.00pt #000000 "Mit freundlichen Grüßen"
+  text 70.87 647.11 w=77.76 noto sans 400 normal 10.00pt #000000 "Muster IT GmbH"
+
+page 2: 595.28 x 841.89
+  pdf-page 0.00 0.00 595.28x841.89 asset=3 page=0
+  text 402.46 754.14 w=136.13 noto sans 400 normal 7.50pt #4a5565 "Rechnung RE-2026-0043 · Seite 2 von 5"
+  text 70.87 170.95 w=177.48 noto sans 400 normal 7.00pt #4a5565 "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt"
+  text 70.87 187.99 w=52.53 noto sans 400 normal 10.00pt #000000 "Beispiel AG"
+  text 70.87 200.75 w=64.43 noto sans 400 normal 10.00pt #000000 "Beispielweg 2"
+  text 70.87 213.50 w=91.43 noto sans 400 normal 10.00pt #000000 "54321 Beispielstadt"
+  text 325.99 151.97 w=28.85 noto sans 400 normal 9.00pt #4a5565 "Datum"
+  text 433.71 151.97 w=46.01 noto sans 400 normal 9.00pt #000000 "01.12.2026"
+  text 325.99 165.47 w=51.63 noto sans 400 normal 9.00pt #4a5565 "Lieferdatum"
+  text 433.71 165.47 w=46.01 noto sans 400 normal 9.00pt #000000 "30.11.2026"
+  text 325.99 178.97 w=56.82 noto sans 400 normal 9.00pt #4a5565 "Ihre Referenz"
+  text 433.71 178.97 w=54.31 noto sans 400 normal 9.00pt #000000 "PO-2026-118"
+  text 325.99 192.47 w=70.26 noto sans 400 normal 9.00pt #4a5565 "Unsere USt-IdNr."
+  text 433.71 192.47 w=57.91 noto sans 400 normal 9.00pt #000000 "DE123456789"
+  text 325.99 205.97 w=32.93 noto sans 400 normal 9.00pt #4a5565 "Kontakt"
+  text 433.71 205.97 w=54.14 noto sans 400 normal 9.00pt #000000 "Buchhaltung"
+  text 433.71 219.47 w=71.60 noto sans 400 normal 9.00pt #000000 "+49 30 12345678"
+  text 433.71 232.97 w=92.67 noto sans 400 normal 9.00pt #000000 "rechnungen@muster-"
+  text 433.71 246.47 w=64.63 noto sans 400 normal 9.00pt #000000 "it.example.com"
+  text 70.87 293.73 w=163.70 noto sans 700 normal 14.00pt #00786f "Rechnung RE-2026-0043"
+  rect 70.87 312.97 467.72x22.75 #00786f
+  rect 70.87 334.97 26.76x0.75 #d1d5dc
+  text 75.12 327.46 w=18.26 noto sans 700 normal 9.00pt #ffffff "Pos."
+  rect 97.63 334.97 247.11x0.75 #d1d5dc
+  text 101.88 327.46 w=57.50 noto sans 700 normal 9.00pt #ffffff "Bezeichnung"
+  rect 344.74 334.97 44.02x0.75 #d1d5dc
+  text 353.74 327.46 w=30.77 noto sans 700 normal 9.00pt #ffffff "Menge"
+  rect 388.76 334.97 56.69x0.75 #d1d5dc
+  text 393.01 327.46 w=48.19 noto sans 700 normal 9.00pt #ffffff "Einzelpreis"
+  rect 445.45 334.97 28.62x0.75 #d1d5dc
+  text 451.62 327.46 w=18.20 noto sans 700 normal 9.00pt #ffffff "USt."
+  rect 474.07 334.97 64.52x0.75 #d1d5dc
+  text 478.32 327.46 w=56.02 noto sans 700 normal 9.00pt #ffffff "Nettobetrag"
+  rect 70.87 371.23 26.76x0.75 #d1d5dc
+  text 75.12 350.22 w=5.15 noto sans 400 normal 9.00pt #000000 "1"
+  rect 97.63 371.23 247.11x0.75 #d1d5dc
+  text 101.88 350.22 w=81.10 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 1 m"
+  text 101.88 363.72 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-100"
+  rect 344.74 371.23 44.02x0.75 #d1d5dc
+  text 348.99 350.22 w=35.51 noto sans 400 normal 9.00pt #000000 "24 Stück"
+  rect 388.76 371.23 56.69x0.75 #d1d5dc
+  text 415.85 350.22 w=25.34 noto sans 400 normal 9.00pt #000000 "4,95\u{a0}€"
+  rect 445.45 371.23 28.62x0.75 #d1d5dc
+  text 449.70 350.22 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 371.23 64.52x0.75 #d1d5dc
+  text 498.70 350.22 w=35.64 noto sans 400 normal 9.00pt #000000 "118,80\u{a0}€"
+  rect 70.87 407.48 26.76x0.75 #d1d5dc
+  text 75.12 386.47 w=5.15 noto sans 400 normal 9.00pt #000000 "2"
+  rect 97.63 407.48 247.11x0.75 #d1d5dc
+  text 101.88 386.47 w=81.10 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 2 m"
+  text 101.88 399.97 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-101"
+  rect 344.74 407.48 44.02x0.75 #d1d5dc
+  text 348.99 386.47 w=35.51 noto sans 400 normal 9.00pt #000000 "23 Stück"
+  rect 388.76 407.48 56.69x0.75 #d1d5dc
+  text 415.85 386.47 w=25.34 noto sans 400 normal 9.00pt #000000 "5,95\u{a0}€"
+  rect 445.45 407.48 28.62x0.75 #d1d5dc
+  text 449.70 386.47 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 407.48 64.52x0.75 #d1d5dc
+  text 498.70 386.47 w=35.64 noto sans 400 normal 9.00pt #000000 "136,85\u{a0}€"
+  rect 70.87 443.73 26.76x0.75 #d1d5dc
+  text 75.12 422.72 w=5.15 noto sans 400 normal 9.00pt #000000 "3"
+  rect 97.63 443.73 247.11x0.75 #d1d5dc
+  text 101.88 422.72 w=81.10 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 3 m"
+  text 101.88 436.22 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-102"
+  rect 344.74 443.73 44.02x0.75 #d1d5dc
+  text 348.99 422.72 w=35.51 noto sans 400 normal 9.00pt #000000 "22 Stück"
+  rect 388.76 443.73 56.69x0.75 #d1d5dc
+  text 415.85 422.72 w=25.34 noto sans 400 normal 9.00pt #000000 "6,95\u{a0}€"
+  rect 445.45 443.73 28.62x0.75 #d1d5dc
+  text 449.70 422.72 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 443.73 64.52x0.75 #d1d5dc
+  text 498.70 422.72 w=35.64 noto sans 400 normal 9.00pt #000000 "152,90\u{a0}€"
+  rect 70.87 479.99 26.76x0.75 #d1d5dc
+  text 75.12 458.98 w=5.15 noto sans 400 normal 9.00pt #000000 "4"
+  rect 97.63 479.99 247.11x0.75 #d1d5dc
+  text 101.88 458.98 w=81.10 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 4 m"
+  text 101.88 472.48 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-103"
+  rect 344.74 479.99 44.02x0.75 #d1d5dc
+  text 348.99 458.98 w=35.51 noto sans 400 normal 9.00pt #000000 "21 Stück"
+  rect 388.76 479.99 56.69x0.75 #d1d5dc
+  text 415.85 458.98 w=25.34 noto sans 400 normal 9.00pt #000000 "7,95\u{a0}€"
+  rect 445.45 479.99 28.62x0.75 #d1d5dc
+  text 449.70 458.98 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 479.99 64.52x0.75 #d1d5dc
+  text 498.70 458.98 w=35.64 noto sans 400 normal 9.00pt #000000 "166,95\u{a0}€"
+  rect 70.87 516.24 26.76x0.75 #d1d5dc
+  text 75.12 495.23 w=5.15 noto sans 400 normal 9.00pt #000000 "5"
+  rect 97.63 516.24 247.11x0.75 #d1d5dc
+  text 101.88 495.23 w=81.10 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 5 m"
+  text 101.88 508.73 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-104"
+  rect 344.74 516.24 44.02x0.75 #d1d5dc
+  text 348.99 495.23 w=35.51 noto sans 400 normal 9.00pt #000000 "20 Stück"
+  rect 388.76 516.24 56.69x0.75 #d1d5dc
+  text 415.85 495.23 w=25.34 noto sans 400 normal 9.00pt #000000 "8,95\u{a0}€"
+  rect 445.45 516.24 28.62x0.75 #d1d5dc
+  text 449.70 495.23 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 516.24 64.52x0.75 #d1d5dc
+  text 498.70 495.23 w=35.64 noto sans 400 normal 9.00pt #000000 "179,00\u{a0}€"
+  rect 70.87 552.50 26.76x0.75 #d1d5dc
+  text 75.12 531.49 w=5.15 noto sans 400 normal 9.00pt #000000 "6"
+  rect 97.63 552.50 247.11x0.75 #d1d5dc
+  text 101.88 531.49 w=81.10 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 6 m"
+  text 101.88 544.99 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-105"
+  rect 344.74 552.50 44.02x0.75 #d1d5dc
+  text 348.99 531.49 w=35.51 noto sans 400 normal 9.00pt #000000 "19 Stück"
+  rect 388.76 552.50 56.69x0.75 #d1d5dc
+  text 415.85 531.49 w=25.34 noto sans 400 normal 9.00pt #000000 "9,95\u{a0}€"
+  rect 445.45 552.50 28.62x0.75 #d1d5dc
+  text 449.70 531.49 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 552.50 64.52x0.75 #d1d5dc
+  text 498.70 531.49 w=35.64 noto sans 400 normal 9.00pt #000000 "189,05\u{a0}€"
+  rect 70.87 588.75 26.76x0.75 #d1d5dc
+  text 75.12 567.74 w=5.15 noto sans 400 normal 9.00pt #000000 "7"
+  rect 97.63 588.75 247.11x0.75 #d1d5dc
+  text 101.88 567.74 w=81.10 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 7 m"
+  text 101.88 581.24 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-106"
+  rect 344.74 588.75 44.02x0.75 #d1d5dc
+  text 348.99 567.74 w=35.51 noto sans 400 normal 9.00pt #000000 "18 Stück"
+  rect 388.76 588.75 56.69x0.75 #d1d5dc
+  text 410.70 567.74 w=30.49 noto sans 400 normal 9.00pt #000000 "10,95\u{a0}€"
+  rect 445.45 588.75 28.62x0.75 #d1d5dc
+  text 449.70 567.74 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 588.75 64.52x0.75 #d1d5dc
+  text 498.70 567.74 w=35.64 noto sans 400 normal 9.00pt #000000 "197,10\u{a0}€"
+  rect 70.87 625.00 26.76x0.75 #d1d5dc
+  text 75.12 603.99 w=5.15 noto sans 400 normal 9.00pt #000000 "8"
+  rect 97.63 625.00 247.11x0.75 #d1d5dc
+  text 101.88 603.99 w=81.10 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 8 m"
+  text 101.88 617.49 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-107"
+  rect 344.74 625.00 44.02x0.75 #d1d5dc
+  text 348.99 603.99 w=35.51 noto sans 400 normal 9.00pt #000000 "17 Stück"
+  rect 388.76 625.00 56.69x0.75 #d1d5dc
+  text 410.70 603.99 w=30.49 noto sans 400 normal 9.00pt #000000 "11,95\u{a0}€"
+  rect 445.45 625.00 28.62x0.75 #d1d5dc
+  text 449.70 603.99 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 625.00 64.52x0.75 #d1d5dc
+  text 498.70 603.99 w=35.64 noto sans 400 normal 9.00pt #000000 "203,15\u{a0}€"
+  rect 70.87 661.26 26.76x0.75 #d1d5dc
+  text 75.12 640.25 w=5.15 noto sans 400 normal 9.00pt #000000 "9"
+  rect 97.63 661.26 247.11x0.75 #d1d5dc
+  text 101.88 640.25 w=81.10 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 9 m"
+  text 101.88 653.75 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-108"
+  rect 344.74 661.26 44.02x0.75 #d1d5dc
+  text 348.99 640.25 w=35.51 noto sans 400 normal 9.00pt #000000 "16 Stück"
+  rect 388.76 661.26 56.69x0.75 #d1d5dc
+  text 410.70 640.25 w=30.49 noto sans 400 normal 9.00pt #000000 "12,95\u{a0}€"
+  rect 445.45 661.26 28.62x0.75 #d1d5dc
+  text 449.70 640.25 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 661.26 64.52x0.75 #d1d5dc
+  text 498.70 640.25 w=35.64 noto sans 400 normal 9.00pt #000000 "207,20\u{a0}€"
+  rect 70.87 697.51 26.76x0.75 #d1d5dc
+  text 75.12 676.50 w=10.30 noto sans 400 normal 9.00pt #000000 "10"
+  rect 97.63 697.51 247.11x0.75 #d1d5dc
+  text 101.88 676.50 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 10 m"
+  text 101.88 690.00 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-109"
+  rect 344.74 697.51 44.02x0.75 #d1d5dc
+  text 348.99 676.50 w=35.51 noto sans 400 normal 9.00pt #000000 "15 Stück"
+  rect 388.76 697.51 56.69x0.75 #d1d5dc
+  text 410.70 676.50 w=30.49 noto sans 400 normal 9.00pt #000000 "13,95\u{a0}€"
+  rect 445.45 697.51 28.62x0.75 #d1d5dc
+  text 449.70 676.50 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 697.51 64.52x0.75 #d1d5dc
+  text 498.70 676.50 w=35.64 noto sans 400 normal 9.00pt #000000 "209,25\u{a0}€"
+
+page 3: 595.28 x 841.89
+  pdf-page 0.00 0.00 595.28x841.89 asset=3 page=0
+  text 402.46 754.14 w=136.13 noto sans 400 normal 7.50pt #4a5565 "Rechnung RE-2026-0043 · Seite 3 von 5"
+  rect 70.87 127.56 467.72x22.75 #00786f
+  rect 70.87 149.56 26.76x0.75 #d1d5dc
+  text 75.12 142.05 w=18.26 noto sans 700 normal 9.00pt #ffffff "Pos."
+  rect 97.63 149.56 247.11x0.75 #d1d5dc
+  text 101.88 142.05 w=57.50 noto sans 700 normal 9.00pt #ffffff "Bezeichnung"
+  rect 344.74 149.56 44.02x0.75 #d1d5dc
+  text 353.74 142.05 w=30.77 noto sans 700 normal 9.00pt #ffffff "Menge"
+  rect 388.76 149.56 56.69x0.75 #d1d5dc
+  text 393.01 142.05 w=48.19 noto sans 700 normal 9.00pt #ffffff "Einzelpreis"
+  rect 445.45 149.56 28.62x0.75 #d1d5dc
+  text 451.62 142.05 w=18.20 noto sans 700 normal 9.00pt #ffffff "USt."
+  rect 474.07 149.56 64.52x0.75 #d1d5dc
+  text 478.32 142.05 w=56.02 noto sans 700 normal 9.00pt #ffffff "Nettobetrag"
+  rect 70.87 185.82 26.76x0.75 #d1d5dc
+  text 75.12 164.81 w=10.30 noto sans 400 normal 9.00pt #000000 "11"
+  rect 97.63 185.82 247.11x0.75 #d1d5dc
+  text 101.88 164.81 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 11 m"
+  text 101.88 178.31 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-110"
+  rect 344.74 185.82 44.02x0.75 #d1d5dc
+  text 348.99 164.81 w=35.51 noto sans 400 normal 9.00pt #000000 "14 Stück"
+  rect 388.76 185.82 56.69x0.75 #d1d5dc
+  text 410.70 164.81 w=30.49 noto sans 400 normal 9.00pt #000000 "14,95\u{a0}€"
+  rect 445.45 185.82 28.62x0.75 #d1d5dc
+  text 449.70 164.81 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 185.82 64.52x0.75 #d1d5dc
+  text 498.70 164.81 w=35.64 noto sans 400 normal 9.00pt #000000 "209,30\u{a0}€"
+  rect 70.87 222.07 26.76x0.75 #d1d5dc
+  text 75.12 201.06 w=10.30 noto sans 400 normal 9.00pt #000000 "12"
+  rect 97.63 222.07 247.11x0.75 #d1d5dc
+  text 101.88 201.06 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 12 m"
+  text 101.88 214.56 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-111"
+  rect 344.74 222.07 44.02x0.75 #d1d5dc
+  text 348.99 201.06 w=35.51 noto sans 400 normal 9.00pt #000000 "13 Stück"
+  rect 388.76 222.07 56.69x0.75 #d1d5dc
+  text 410.70 201.06 w=30.49 noto sans 400 normal 9.00pt #000000 "15,95\u{a0}€"
+  rect 445.45 222.07 28.62x0.75 #d1d5dc
+  text 449.70 201.06 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 222.07 64.52x0.75 #d1d5dc
+  text 498.70 201.06 w=35.64 noto sans 400 normal 9.00pt #000000 "207,35\u{a0}€"
+  rect 70.87 258.32 26.76x0.75 #d1d5dc
+  text 75.12 237.31 w=10.30 noto sans 400 normal 9.00pt #000000 "13"
+  rect 97.63 258.32 247.11x0.75 #d1d5dc
+  text 101.88 237.31 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 13 m"
+  text 101.88 250.81 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-112"
+  rect 344.74 258.32 44.02x0.75 #d1d5dc
+  text 348.99 237.31 w=35.51 noto sans 400 normal 9.00pt #000000 "12 Stück"
+  rect 388.76 258.32 56.69x0.75 #d1d5dc
+  text 410.70 237.31 w=30.49 noto sans 400 normal 9.00pt #000000 "16,95\u{a0}€"
+  rect 445.45 258.32 28.62x0.75 #d1d5dc
+  text 449.70 237.31 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 258.32 64.52x0.75 #d1d5dc
+  text 498.70 237.31 w=35.64 noto sans 400 normal 9.00pt #000000 "203,40\u{a0}€"
+  rect 70.87 294.58 26.76x0.75 #d1d5dc
+  text 75.12 273.57 w=10.30 noto sans 400 normal 9.00pt #000000 "14"
+  rect 97.63 294.58 247.11x0.75 #d1d5dc
+  text 101.88 273.57 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 14 m"
+  text 101.88 287.07 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-113"
+  rect 344.74 294.58 44.02x0.75 #d1d5dc
+  text 348.99 273.57 w=35.51 noto sans 400 normal 9.00pt #000000 "11 Stück"
+  rect 388.76 294.58 56.69x0.75 #d1d5dc
+  text 410.70 273.57 w=30.49 noto sans 400 normal 9.00pt #000000 "17,95\u{a0}€"
+  rect 445.45 294.58 28.62x0.75 #d1d5dc
+  text 449.70 273.57 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 294.58 64.52x0.75 #d1d5dc
+  text 498.70 273.57 w=35.64 noto sans 400 normal 9.00pt #000000 "197,45\u{a0}€"
+  rect 70.87 330.83 26.76x0.75 #d1d5dc
+  text 75.12 309.82 w=10.30 noto sans 400 normal 9.00pt #000000 "15"
+  rect 97.63 330.83 247.11x0.75 #d1d5dc
+  text 101.88 309.82 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 15 m"
+  text 101.88 323.32 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-114"
+  rect 344.74 330.83 44.02x0.75 #d1d5dc
+  text 348.99 309.82 w=35.51 noto sans 400 normal 9.00pt #000000 "10 Stück"
+  rect 388.76 330.83 56.69x0.75 #d1d5dc
+  text 410.70 309.82 w=30.49 noto sans 400 normal 9.00pt #000000 "18,95\u{a0}€"
+  rect 445.45 330.83 28.62x0.75 #d1d5dc
+  text 449.70 309.82 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 330.83 64.52x0.75 #d1d5dc
+  text 498.70 309.82 w=35.64 noto sans 400 normal 9.00pt #000000 "189,50\u{a0}€"
+  rect 70.87 367.09 26.76x0.75 #d1d5dc
+  text 75.12 346.08 w=10.30 noto sans 400 normal 9.00pt #000000 "16"
+  rect 97.63 367.09 247.11x0.75 #d1d5dc
+  text 101.88 346.08 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 16 m"
+  text 101.88 359.58 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-115"
+  rect 344.74 367.09 44.02x0.75 #d1d5dc
+  text 354.14 346.08 w=30.37 noto sans 400 normal 9.00pt #000000 "9 Stück"
+  rect 388.76 367.09 56.69x0.75 #d1d5dc
+  text 410.70 346.08 w=30.49 noto sans 400 normal 9.00pt #000000 "19,95\u{a0}€"
+  rect 445.45 367.09 28.62x0.75 #d1d5dc
+  text 449.70 346.08 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 367.09 64.52x0.75 #d1d5dc
+  text 498.70 346.08 w=35.64 noto sans 400 normal 9.00pt #000000 "179,55\u{a0}€"
+  rect 70.87 403.34 26.76x0.75 #d1d5dc
+  text 75.12 382.33 w=10.30 noto sans 400 normal 9.00pt #000000 "17"
+  rect 97.63 403.34 247.11x0.75 #d1d5dc
+  text 101.88 382.33 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 17 m"
+  text 101.88 395.83 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-116"
+  rect 344.74 403.34 44.02x0.75 #d1d5dc
+  text 354.14 382.33 w=30.37 noto sans 400 normal 9.00pt #000000 "8 Stück"
+  rect 388.76 403.34 56.69x0.75 #d1d5dc
+  text 410.70 382.33 w=30.49 noto sans 400 normal 9.00pt #000000 "20,95\u{a0}€"
+  rect 445.45 403.34 28.62x0.75 #d1d5dc
+  text 449.70 382.33 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 403.34 64.52x0.75 #d1d5dc
+  text 498.70 382.33 w=35.64 noto sans 400 normal 9.00pt #000000 "167,60\u{a0}€"
+  rect 70.87 439.59 26.76x0.75 #d1d5dc
+  text 75.12 418.58 w=10.30 noto sans 400 normal 9.00pt #000000 "18"
+  rect 97.63 439.59 247.11x0.75 #d1d5dc
+  text 101.88 418.58 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 18 m"
+  text 101.88 432.08 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-117"
+  rect 344.74 439.59 44.02x0.75 #d1d5dc
+  text 354.14 418.58 w=30.37 noto sans 400 normal 9.00pt #000000 "7 Stück"
+  rect 388.76 439.59 56.69x0.75 #d1d5dc
+  text 410.70 418.58 w=30.49 noto sans 400 normal 9.00pt #000000 "21,95\u{a0}€"
+  rect 445.45 439.59 28.62x0.75 #d1d5dc
+  text 449.70 418.58 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 439.59 64.52x0.75 #d1d5dc
+  text 498.70 418.58 w=35.64 noto sans 400 normal 9.00pt #000000 "153,65\u{a0}€"
+  rect 70.87 475.85 26.76x0.75 #d1d5dc
+  text 75.12 454.84 w=10.30 noto sans 400 normal 9.00pt #000000 "19"
+  rect 97.63 475.85 247.11x0.75 #d1d5dc
+  text 101.88 454.84 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 19 m"
+  text 101.88 468.34 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-118"
+  rect 344.74 475.85 44.02x0.75 #d1d5dc
+  text 354.14 454.84 w=30.37 noto sans 400 normal 9.00pt #000000 "6 Stück"
+  rect 388.76 475.85 56.69x0.75 #d1d5dc
+  text 410.70 454.84 w=30.49 noto sans 400 normal 9.00pt #000000 "22,95\u{a0}€"
+  rect 445.45 475.85 28.62x0.75 #d1d5dc
+  text 449.70 454.84 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 475.85 64.52x0.75 #d1d5dc
+  text 498.70 454.84 w=35.64 noto sans 400 normal 9.00pt #000000 "137,70\u{a0}€"
+  rect 70.87 512.10 26.76x0.75 #d1d5dc
+  text 75.12 491.09 w=10.30 noto sans 400 normal 9.00pt #000000 "20"
+  rect 97.63 512.10 247.11x0.75 #d1d5dc
+  text 101.88 491.09 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 20 m"
+  text 101.88 504.59 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-119"
+  rect 344.74 512.10 44.02x0.75 #d1d5dc
+  text 354.14 491.09 w=30.37 noto sans 400 normal 9.00pt #000000 "5 Stück"
+  rect 388.76 512.10 56.69x0.75 #d1d5dc
+  text 410.70 491.09 w=30.49 noto sans 400 normal 9.00pt #000000 "23,95\u{a0}€"
+  rect 445.45 512.10 28.62x0.75 #d1d5dc
+  text 449.70 491.09 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 512.10 64.52x0.75 #d1d5dc
+  text 498.70 491.09 w=35.64 noto sans 400 normal 9.00pt #000000 "119,75\u{a0}€"
+  rect 70.87 548.36 26.76x0.75 #d1d5dc
+  text 75.12 527.35 w=10.30 noto sans 400 normal 9.00pt #000000 "21"
+  rect 97.63 548.36 247.11x0.75 #d1d5dc
+  text 101.88 527.35 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 21 m"
+  text 101.88 540.85 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-120"
+  rect 344.74 548.36 44.02x0.75 #d1d5dc
+  text 354.14 527.35 w=30.37 noto sans 400 normal 9.00pt #000000 "4 Stück"
+  rect 388.76 548.36 56.69x0.75 #d1d5dc
+  text 410.70 527.35 w=30.49 noto sans 400 normal 9.00pt #000000 "24,95\u{a0}€"
+  rect 445.45 548.36 28.62x0.75 #d1d5dc
+  text 449.70 527.35 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 548.36 64.52x0.75 #d1d5dc
+  text 503.84 527.35 w=30.49 noto sans 400 normal 9.00pt #000000 "99,80\u{a0}€"
+  rect 70.87 584.61 26.76x0.75 #d1d5dc
+  text 75.12 563.60 w=10.30 noto sans 400 normal 9.00pt #000000 "22"
+  rect 97.63 584.61 247.11x0.75 #d1d5dc
+  text 101.88 563.60 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 22 m"
+  text 101.88 577.10 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-121"
+  rect 344.74 584.61 44.02x0.75 #d1d5dc
+  text 354.14 563.60 w=30.37 noto sans 400 normal 9.00pt #000000 "3 Stück"
+  rect 388.76 584.61 56.69x0.75 #d1d5dc
+  text 410.70 563.60 w=30.49 noto sans 400 normal 9.00pt #000000 "25,95\u{a0}€"
+  rect 445.45 584.61 28.62x0.75 #d1d5dc
+  text 449.70 563.60 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 584.61 64.52x0.75 #d1d5dc
+  text 503.84 563.60 w=30.49 noto sans 400 normal 9.00pt #000000 "77,85\u{a0}€"
+  rect 70.87 620.86 26.76x0.75 #d1d5dc
+  text 75.12 599.85 w=10.30 noto sans 400 normal 9.00pt #000000 "23"
+  rect 97.63 620.86 247.11x0.75 #d1d5dc
+  text 101.88 599.85 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 23 m"
+  text 101.88 613.35 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-122"
+  rect 344.74 620.86 44.02x0.75 #d1d5dc
+  text 354.14 599.85 w=30.37 noto sans 400 normal 9.00pt #000000 "2 Stück"
+  rect 388.76 620.86 56.69x0.75 #d1d5dc
+  text 410.70 599.85 w=30.49 noto sans 400 normal 9.00pt #000000 "26,95\u{a0}€"
+  rect 445.45 620.86 28.62x0.75 #d1d5dc
+  text 449.70 599.85 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 620.86 64.52x0.75 #d1d5dc
+  text 503.84 599.85 w=30.49 noto sans 400 normal 9.00pt #000000 "53,90\u{a0}€"
+  rect 70.87 657.12 26.76x0.75 #d1d5dc
+  text 75.12 636.11 w=10.30 noto sans 400 normal 9.00pt #000000 "24"
+  rect 97.63 657.12 247.11x0.75 #d1d5dc
+  text 101.88 636.11 w=86.25 noto sans 400 normal 9.00pt #000000 "Netzwerkkabel 24 m"
+  text 101.88 649.61 w=164.73 noto sans 400 normal 9.00pt #000000 "Artikelnummer des Verkäufers: NK-123"
+  rect 344.74 657.12 44.02x0.75 #d1d5dc
+  text 354.14 636.11 w=30.37 noto sans 400 normal 9.00pt #000000 "1 Stück"
+  rect 388.76 657.12 56.69x0.75 #d1d5dc
+  text 410.70 636.11 w=30.49 noto sans 400 normal 9.00pt #000000 "27,95\u{a0}€"
+  rect 445.45 657.12 28.62x0.75 #d1d5dc
+  text 449.70 636.11 w=20.12 noto sans 400 normal 9.00pt #000000 "19\u{a0}%"
+  rect 474.07 657.12 64.52x0.75 #d1d5dc
+  text 503.84 636.11 w=30.49 noto sans 400 normal 9.00pt #000000 "27,95\u{a0}€"
+
+page 4: 595.28 x 841.89
+  pdf-page 0.00 0.00 595.28x841.89 asset=3 page=0
+  text 402.46 754.14 w=136.13 noto sans 400 normal 7.50pt #4a5565 "Rechnung RE-2026-0043 · Seite 4 von 5"
+  text 301.89 141.21 w=77.99 noto sans 400 normal 10.00pt #000000 "Positionssumme"
+  text 486.34 141.21 w=48.00 noto sans 400 normal 10.00pt #000000 "3.785,00\u{a0}€"
+  text 301.89 160.74 w=38.30 noto sans 400 normal 10.00pt #000000 "Versand"
+  text 506.18 160.74 w=28.16 noto sans 400 normal 10.00pt #000000 "6,90\u{a0}€"
+  text 301.89 180.28 w=84.35 noto sans 400 normal 10.00pt #000000 "Summe ohne USt."
+  text 486.34 180.28 w=48.00 noto sans 400 normal 10.00pt #000000 "3.791,90\u{a0}€"
+  text 301.89 199.81 w=44.04 noto sans 400 normal 10.00pt #000000 "USt. 19\u{a0}%"
+  text 494.74 199.81 w=39.60 noto sans 400 normal 10.00pt #000000 "720,46\u{a0}€"
+  text 301.89 219.35 w=79.66 noto sans 400 normal 10.00pt #000000 "Summe inkl. USt."
+  text 486.34 219.35 w=48.00 noto sans 400 normal 10.00pt #000000 "4.512,36\u{a0}€"
+  text 301.89 238.88 w=69.94 noto sans 400 normal 10.00pt #000000 "Vorauszahlung"
+  text 494.74 238.88 w=39.60 noto sans 400 normal 10.00pt #000000 "500,00\u{a0}€"
+  text 301.89 258.42 w=54.47 noto sans 700 normal 10.00pt #000000 "Zahlbetrag"
+  text 486.04 258.42 w=48.30 noto sans 700 normal 10.00pt #000000 "4.012,36\u{a0}€"
+  image 70.87 281.31 85.04x85.04 asset=2
+  text 170.08 305.21 w=131.26 noto sans 700 normal 10.00pt #000000 "Bezahlen per Banking-App"
+  text 170.08 320.21 w=97.38 noto sans 400 normal 10.00pt #000000 "Zahlbar ohne Abzug."
+  text 170.08 335.21 w=98.65 noto sans 400 normal 10.00pt #000000 "Fällig am: 15.12.2026"
+  text 170.08 350.21 w=169.42 noto sans 400 normal 10.00pt #000000 "IBAN: DE02 1203 0000 0000 2020 51"
+
+page 5: 595.28 x 841.89
+  rect 70.87 790.20 467.72x0.75 #d1d5dc
+  text 70.87 805.16 w=228.53 noto sans 400 normal 7.50pt #4a5565 "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt · Germany"
+  text 403.63 805.16 w=134.96 noto sans 400 normal 7.50pt #4a5565 "Credit note GS-2026-0007 · Page 5 of 5"
+  text 70.87 58.45 w=114.17 noto sans 700 normal 14.00pt #000000 "Muster IT GmbH"
+  text 70.87 72.62 w=57.30 noto sans 400 normal 8.00pt #4a5565 "Musterstraße 1"
+  text 70.87 84.62 w=70.71 noto sans 400 normal 8.00pt #4a5565 "12345 Musterstadt"
+  text 70.87 96.62 w=34.63 noto sans 400 normal 8.00pt #4a5565 "Germany"
+  text 70.87 170.95 w=213.30 noto sans 400 normal 7.00pt #4a5565 "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt · Germany"
+  text 70.87 187.99 w=65.95 noto sans 400 normal 10.00pt #000000 "Exemple SARL"
+  text 70.87 200.75 w=87.69 noto sans 400 normal 10.00pt #000000 "Rue de l’Exemple 2"
+  text 70.87 213.50 w=54.36 noto sans 400 normal 10.00pt #000000 "75001 Paris"
+  text 70.87 226.26 w=31.35 noto sans 400 normal 10.00pt #000000 "France"
+  text 325.99 151.97 w=19.94 noto sans 400 normal 9.00pt #4a5565 "Date"
+  text 433.71 151.97 w=48.80 noto sans 400 normal 9.00pt #000000 "Dec 1, 2026"
+  text 325.99 165.47 w=55.49 noto sans 400 normal 9.00pt #4a5565 "Delivery date"
+  text 433.71 165.47 w=54.66 noto sans 400 normal 9.00pt #000000 "Nov 30, 2026"
+  text 325.99 178.97 w=62.06 noto sans 400 normal 9.00pt #4a5565 "Your reference"
+  text 433.71 178.97 w=54.31 noto sans 400 normal 9.00pt #000000 "PO-2026-118"
+  text 325.99 192.47 w=74.37 noto sans 400 normal 9.00pt #4a5565 "Preceding invoice"
+  text 433.71 192.47 w=97.38 noto sans 400 normal 9.00pt #000000 "RE-2026-0041 of Nov 2,"
+  text 433.71 205.97 w=20.59 noto sans 400 normal 9.00pt #000000 "2026"
+  text 325.99 219.47 w=64.51 noto sans 400 normal 9.00pt #4a5565 "Purchase order"
+  text 433.71 219.47 w=54.31 noto sans 400 normal 9.00pt #000000 "PO-2026-118"
+  text 325.99 232.97 w=36.10 noto sans 400 normal 9.00pt #4a5565 "Contract"
+  text 433.71 232.97 w=77.42 noto sans 400 normal 9.00pt #000000 "CONTRACT-2026-3"
+  text 325.99 246.47 w=29.39 noto sans 400 normal 9.00pt #4a5565 "Project"
+  text 433.71 246.47 w=52.07 noto sans 400 normal 9.00pt #000000 "PROJ-2026-7"
+  text 325.99 259.97 w=68.66 noto sans 400 normal 9.00pt #4a5565 "Invoicing period"
+  text 433.71 259.97 w=90.41 noto sans 400 normal 9.00pt #000000 "Nov 1, 2026 – Nov 30,"
+  text 433.71 273.47 w=20.59 noto sans 400 normal 9.00pt #000000 "2026"
+  text 325.99 286.97 w=48.83 noto sans 400 normal 9.00pt #4a5565 "Your VAT ID"
+  text 433.71 286.97 w=66.90 noto sans 400 normal 9.00pt #000000 "FR12345678901"
+  text 325.99 300.47 w=45.77 noto sans 400 normal 9.00pt #4a5565 "Our VAT ID"
+  text 433.71 300.47 w=57.91 noto sans 400 normal 9.00pt #000000 "DE123456789"
+  text 325.99 313.97 w=32.56 noto sans 400 normal 9.00pt #4a5565 "Contact"
+  text 433.71 313.97 w=54.14 noto sans 400 normal 9.00pt #000000 "Buchhaltung"
+  text 433.71 327.47 w=71.60 noto sans 400 normal 9.00pt #000000 "+49 30 12345678"
+  text 433.71 340.97 w=92.67 noto sans 400 normal 9.00pt #000000 "rechnungen@muster-"
+  text 433.71 354.47 w=64.63 noto sans 400 normal 9.00pt #000000 "it.example.com"
+  text 70.87 396.34 w=172.87 noto sans 700 normal 14.00pt #000000 "Credit note GS-2026-0007"
+  text 70.87 418.46 w=265.29 noto sans 400 normal 10.00pt #000000 "Deliver to: Entrepôt Exemple, Quai 3, 69001 Lyon, France"
+  rect 70.87 458.26 23.97x0.75 #d1d5dc
+  text 75.12 450.75 w=15.47 noto sans 700 normal 9.00pt #000000 "No."
+  rect 94.84 458.26 170.11x0.75 #d1d5dc
+  text 99.09 450.75 w=51.60 noto sans 700 normal 9.00pt #000000 "Description"
+  rect 264.96 458.26 48.36x0.75 #d1d5dc
+  text 269.21 450.75 w=39.85 noto sans 700 normal 9.00pt #000000 "Quantity"
+  rect 313.31 458.26 52.51x0.75 #d1d5dc
+  text 317.56 450.75 w=44.01 noto sans 700 normal 9.00pt #000000 "Unit price"
+  rect 365.83 458.26 109.92x0.75 #d1d5dc
+  text 455.22 450.75 w=16.28 noto sans 700 normal 9.00pt #000000 "VAT"
+  rect 475.75 458.26 62.84x0.75 #d1d5dc
+  text 480.00 450.75 w=54.33 noto sans 700 normal 9.00pt #000000 "Net amount"
+  rect 70.87 481.01 23.97x0.75 #d1d5dc
+  text 75.12 473.50 w=5.15 noto sans 400 normal 9.00pt #000000 "1"
+  rect 94.84 481.01 170.11x0.75 #d1d5dc
+  text 99.09 473.50 w=56.17 noto sans 400 normal 9.00pt #000000 "Solar module"
+  rect 264.96 481.01 48.36x0.75 #d1d5dc
+  text 280.57 473.50 w=28.49 noto sans 400 normal 9.00pt #000000 "2 units"
+  rect 313.31 481.01 52.51x0.75 #d1d5dc
+  text 328.27 473.50 w=33.30 noto sans 400 normal 9.00pt #000000 "€117.00"
+  rect 365.83 481.01 109.92x0.75 #d1d5dc
+  text 370.08 473.50 w=101.42 noto sans 400 normal 9.00pt #000000 "Intra-community supply"
+  rect 475.75 481.01 62.84x0.75 #d1d5dc
+  text 501.04 473.50 w=33.30 noto sans 400 normal 9.00pt #000000 "€234.00"
+  text 301.89 503.91 w=60.82 noto sans 400 normal 10.00pt #000000 "Line subtotal"
+  text 497.34 503.91 w=37.00 noto sans 400 normal 10.00pt #000000 "€234.00"
+  text 301.89 523.45 w=112.69 noto sans 400 normal 10.00pt #000000 "Intra-community supply"
+  text 508.78 523.45 w=25.56 noto sans 400 normal 10.00pt #000000 "€0.00"
+  text 301.89 542.98 w=61.65 noto sans 700 normal 10.00pt #000000 "Amount due"
+  text 497.21 542.98 w=37.13 noto sans 700 normal 10.00pt #000000 "€234.00"
+  text 70.87 577.26 w=191.11 noto sans 400 normal 10.00pt #000000 "We transfer the amount to your account."
+  text 70.87 606.43 w=169.43 noto sans 400 normal 10.00pt #000000 "VAT-exempt intra-community supply"
+
+outline
+  "Rechnung RE-2026-0042" page 1 70.87 277.80
+  "Rechnung RE-2026-0043" page 2 70.87 277.80
+  "Credit note GS-2026-0007" page 5 70.87 380.41
