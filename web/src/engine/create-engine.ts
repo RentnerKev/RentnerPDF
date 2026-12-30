@@ -15,9 +15,11 @@ import {
 } from './encryption.ts'
 import { rememberAssetBase } from './engine-asset-base.ts'
 import { toRentnerPdfError } from './errors.ts'
+import { readFonts } from './font-files.ts'
 import { fontBytes } from './fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from './lifecycle.ts'
 import { registerBackend } from './markup.ts'
+import { optionWarnings, unknownOptions } from './option-names.ts'
 import { mergeParts, pageEntries, pdfSourceBytes } from './page-export.ts'
 import {
     engineThemeWarnings,
@@ -29,6 +31,7 @@ import { localPreview } from './preview.ts'
 import { progressReporter, withProgressEnd } from './progress.ts'
 import { documentResult } from './property-warnings.ts'
 import { renderBatch } from './render-many.ts'
+import { withWarnings } from './render-result.ts'
 import { pdfStream } from './render-stream.ts'
 import type {
     Backend,
@@ -54,7 +57,11 @@ import type {
     RenderOptions,
     RenderProgress,
 } from './Types/render-options.types.ts'
-import type { PdfBytes, RenderResult } from './Types/render-result.types.ts'
+import type {
+    PdfBytes,
+    RenderResult,
+    RenderWarning,
+} from './Types/render-result.types.ts'
 import type { WarningReporter } from './Types/warning-reporter.types.ts'
 import { warningReporter } from './warning-reporter.ts'
 
@@ -62,12 +69,16 @@ function rethrow(error: unknown, locate?: SourceLocator): never {
     throw toRentnerPdfError(error, locate)
 }
 
-/** Passes the warnings of a render to `listener` before its result. */
+/**
+ * Passes the warnings of a render to `listener` before its result, after those
+ * about its options.
+ */
 async function reported(
     rendering: Promise<RenderResult>,
     listener: ReturnType<WarningReporter>,
+    unknown: readonly RenderWarning[],
 ): Promise<RenderResult> {
-    const result = await rendering
+    const result = withWarnings(await rendering, unknown)
     listener?.(result.warnings)
     return result
 }
@@ -76,8 +87,9 @@ async function reported(
 async function reportedPdf(
     rendering: Promise<RenderResult>,
     listener: ReturnType<WarningReporter>,
+    unknown: readonly RenderWarning[],
 ): Promise<PdfBytes> {
-    return (await reported(rendering, listener)).pdf
+    return (await reported(rendering, listener, unknown)).pdf
 }
 
 /**
@@ -90,6 +102,11 @@ export async function createEngine(
 ): Promise<Engine> {
     const prepared = prepareEngineOptions(options)
     const report = warningReporter(options.onWarning)
+    const aboutOptions = [
+        ...optionWarnings('createEngine()', options),
+        ...optionWarnings('`cache`', options.cache),
+    ]
+    report(undefined)?.(aboutOptions)
     const { debugLayout } = options
     rememberAssetBase(prepared.assetBaseUrl)
     const lifecycle = new EngineLifecycle()
@@ -97,17 +114,18 @@ export async function createEngine(
         module: options.wasmModule,
         assetBaseUrl: prepared.assetBaseUrl,
     })
-    const loadingFonts = prepared.defaultFont
-        ? loadDefaultFonts(prepared.assetBaseUrl)
-        : []
+    const loadingFonts = Promise.all([
+        readFonts(prepared.fonts),
+        prepared.defaultFont ? loadDefaultFonts(prepared.assetBaseUrl) : [],
+    ])
     let backend: Backend
     try {
-        const [defaultFonts, createBackend] = await Promise.all([
+        const [[fonts, defaultFonts], createBackend] = await Promise.all([
             loadingFonts,
             loadingBackend,
         ])
         backend = createBackend(
-            { ...prepared.settings, defaultFonts },
+            { ...prepared.settings, fonts, defaultFonts },
             lifecycle.closeSignal,
         )
     } catch (error) {
@@ -266,14 +284,16 @@ export async function createEngine(
     // that waits keeps its parameters, and with them the input, in memory.
     async function renderReported(
         input: RenderInput,
-        {
+        renderOptions: RenderOptions = {},
+    ): Promise<PdfBytes> {
+        const {
             signal,
             onProgress,
             onWarning,
             debugLayout: own,
             encryption,
-        }: RenderOptions = {},
-    ): Promise<PdfBytes> {
+        } = renderOptions
+        const unknown = optionWarnings('a render', renderOptions)
         const listener = report(onWarning)
         return reportedPdf(
             renderDetailed(
@@ -284,6 +304,7 @@ export async function createEngine(
                 own,
             ),
             listener,
+            unknown,
         )
     }
     const isReported = report(undefined) !== undefined
@@ -294,7 +315,8 @@ export async function createEngine(
     ): Promise<PdfBytes> {
         return isReported ||
             renderOptions?.onWarning !== undefined ||
-            renderOptions?.encryption !== undefined
+            renderOptions?.encryption !== undefined ||
+            unknownOptions('a render', renderOptions).length > 0
             ? renderReported(input, renderOptions)
             : render(
                   input,
@@ -306,14 +328,16 @@ export async function createEngine(
 
     async function renderResult(
         input: RenderInput,
-        {
+        renderOptions: RenderOptions = {},
+    ): Promise<RenderResult> {
+        const {
             signal,
             onProgress,
             onWarning,
             debugLayout: own,
             encryption,
-        }: RenderOptions = {},
-    ): Promise<RenderResult> {
+        } = renderOptions
+        const unknown = optionWarnings('a render', renderOptions)
         const listener = report(onWarning, true)
         const rendering = renderDetailed(
             input,
@@ -322,15 +346,22 @@ export async function createEngine(
             backendEncryption(encryption),
             own,
         )
-        return listener === undefined
+        return listener === undefined && unknown.length === 0
             ? rendering
-            : reported(rendering, listener)
+            : reported(rendering, listener, unknown)
     }
 
     function renderSync(
         input: RenderInput,
-        { signal, onWarning, debugLayout: own, encryption }: RenderOptions = {},
+        renderOptions: RenderOptions = {},
     ): PdfBytes {
+        const {
+            signal,
+            onWarning,
+            debugLayout: own,
+            encryption,
+        } = renderOptions
+        const unknown = optionWarnings('a render', renderOptions)
         lifecycle.assertOpen()
         throwIfAborted(signal)
         const listener = report(onWarning)
@@ -359,8 +390,9 @@ export async function createEngine(
         if (listener === undefined) {
             return finished(encoded(backend.renderSync))
         }
-        const { pdf, warnings } = documentResult(evaluated)(
-            encoded(backend.renderDetailedSync),
+        const { pdf, warnings } = withWarnings(
+            documentResult(evaluated)(encoded(backend.renderDetailedSync)),
+            unknown,
         )
         const result = finished(pdf)
         listener(warnings)
@@ -369,14 +401,16 @@ export async function createEngine(
 
     async function renderPreview(
         input: RenderInput,
-        {
+        previewOptions: PreviewOptions = {},
+    ): Promise<PdfBytes> {
+        const {
             signal,
             onProgress,
             onWarning,
             debugLayout: own,
             request = '',
-        }: PreviewOptions = {},
-    ): Promise<PdfBytes> {
+        } = previewOptions
+        const unknown = optionWarnings('renderPreview()', previewOptions)
         const listener = report(onWarning)
         const renderFor = renderInput(
             (document, call, progress) =>
@@ -386,6 +420,7 @@ export async function createEngine(
         return reportedPdf(
             renderFor(input, signal, onProgress, own),
             listener,
+            unknown,
         ).then(localPreview)
     }
 
@@ -426,9 +461,13 @@ export async function createEngine(
 
     /** Writes a PDF from others with `start` and encrypts it if asked for. */
     async function writePdf(
-        { signal, encryption }: MergePdfsOptions,
+        taker: 'exportPages()' | 'mergePdfs()',
+        writing: MergePdfsOptions,
         start: (call: AbortSignal) => Promise<Uint8Array>,
     ): Promise<PdfBytes> {
+        const { signal, encryption } = writing
+        const unknown = optionWarnings(taker, writing)
+        report(undefined)?.(unknown)
         const settings = backendEncryption(encryption)
         return withPdfs(
             signal,
@@ -444,7 +483,7 @@ export async function createEngine(
     }
 
     function exportPages(source: PdfSource, exporting: ExportPagesOptions) {
-        return writePdf(exporting, (call) =>
+        return writePdf('exportPages()', exporting, (call) =>
             backend.exportPages(
                 pdfSourceBytes(source),
                 pageEntries(exporting.pages),
@@ -457,18 +496,20 @@ export async function createEngine(
         sources: readonly MergeSource[],
         merging: MergePdfsOptions = {},
     ) {
-        return writePdf(merging, (call) => {
+        return writePdf('mergePdfs()', merging, (call) => {
             const { files, parts } = mergeParts(sources)
             return backend.mergePdfs(files, parts, call)
         })
     }
 
-    function getInvoiceFile(
+    async function getInvoiceFile(
         source: PdfSource,
-        { signal }: GetInvoiceFileOptions = {},
+        reading: GetInvoiceFileOptions = {},
     ) {
+        const unknown = optionWarnings('getInvoiceFile()', reading)
+        report(undefined)?.(unknown)
         return withPdfs(
-            signal,
+            reading.signal,
             (call) => backend.getInvoiceFile(pdfSourceBytes(source), call),
             (file) =>
                 file && { name: file.name, xml: arrayBufferBytes(file.xml) },

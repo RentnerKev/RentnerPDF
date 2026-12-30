@@ -26,6 +26,7 @@ import type { EngineInternals } from '../engine/Types/markup.types.ts'
 import { defaultEngine } from '../engine/render.ts'
 import { localPreview } from '../engine/preview.ts'
 import { progressReporter, withProgressEnd } from '../engine/progress.ts'
+import { optionWarnings } from '../engine/option-names.ts'
 import type { UnknownElement } from '../components/Types/unknown-properties.types.ts'
 import { propertyWarnings } from '../engine/property-warnings.ts'
 import { toRenderResult } from '../engine/render-result.ts'
@@ -52,6 +53,15 @@ import type {
 /** A React render: the markup, its assets and the registry that collected them. */
 interface RenderedMarkup extends EncodedMarkup {
     readonly registry: RenderRegistry
+}
+
+/** What a render has from its options. */
+interface RenderSettings {
+    readonly encryption: BackendEncryption | undefined
+    /** The warnings about options that do not exist. */
+    readonly unknownOptions: readonly RenderWarning[]
+    /** What a live preview asks for. */
+    readonly previewRequest?: string
 }
 
 /** Sets `componentStack` on an error object that has none yet. */
@@ -230,15 +240,17 @@ function engineError(
  * either phase. A closed engine refuses the render with `ENGINE_CLOSED`.
  */
 async function withEngine<T>(
+    renderer: 'renderToPdf()' | 'renderToPreview()',
     element: ReactNode,
     options: RenderToPdfOptions,
     run: (
         engine: EngineInternals,
         signal: AbortSignal,
         rendered: RenderedMarkup,
-        encryption: BackendEncryption | undefined,
+        settings: RenderSettings,
     ) => Promise<T>,
 ): Promise<T> {
+    const unknownOptions = optionWarnings(renderer, options)
     const encryption = backendEncryption(options.encryption)
     checkTimeout(options.timeoutMs)
     throwIfAborted(options.signal)
@@ -266,7 +278,10 @@ async function withEngine<T>(
                 prerender?.clear()
             }
             throwIfAborted(signal)
-            return run(engine, signal, rendered, encryption)
+            return run(engine, signal, rendered, {
+                encryption,
+                unknownOptions,
+            })
         })
     } finally {
         limit?.clear()
@@ -318,11 +333,12 @@ export async function renderToPdf(
     options: RenderToPdfOptions = {},
 ): Promise<PdfBytes> {
     return withEngine(
+        'renderToPdf()',
         element,
         options,
-        async (engine, signal, rendered, encryption) => {
+        async (engine, signal, rendered, settings) => {
             const listener = engine.report(options.onWarning)
-            if (listener === undefined && encryption === undefined) {
+            if (listener === undefined && settings.encryption === undefined) {
                 const pdf = await runMarkup(
                     engine,
                     options,
@@ -338,7 +354,7 @@ export async function renderToPdf(
                 options,
                 signal,
                 rendered,
-                { encryption },
+                settings,
             )
             listener?.(warnings)
             return pdf
@@ -352,13 +368,7 @@ async function runDetailed(
     options: RenderToPdfOptions,
     signal: AbortSignal,
     rendered: RenderedMarkup,
-    {
-        previewRequest,
-        encryption,
-    }: {
-        readonly previewRequest?: string
-        readonly encryption?: BackendEncryption | undefined
-    },
+    { encryption, unknownOptions, previewRequest }: RenderSettings,
 ): Promise<RenderResult> {
     const { backend } = engine
     const result = await runMarkup(
@@ -388,7 +398,10 @@ async function runDetailed(
             )
         },
     )
-    return toRenderResult(result, unknownPropertyWarnings(rendered, backend))
+    return toRenderResult(result, [
+        ...unknownOptions,
+        ...unknownPropertyWarnings(rendered, backend),
+    ])
 }
 
 /**
@@ -400,16 +413,17 @@ export async function renderToPdfDetailed(
     options: RenderToPdfOptions = {},
 ): Promise<RenderResult> {
     return withEngine(
+        'renderToPdf()',
         element,
         options,
-        async (engine, signal, rendered, encryption) => {
+        async (engine, signal, rendered, settings) => {
             const listener = engine.report(options.onWarning, true)
             const result = await runDetailed(
                 engine,
                 options,
                 signal,
                 rendered,
-                { encryption },
+                settings,
             )
             listener?.(result.warnings)
             return result
@@ -438,16 +452,21 @@ export async function renderToPreview(
     options: RenderToPreviewOptions = {},
 ): Promise<PdfBytes> {
     const { request = '' } = options
-    return withEngine(element, options, async (engine, signal, rendered) => {
-        const listener = engine.report(options.onWarning)
-        const { pdf, warnings } = await runDetailed(
-            engine,
-            options,
-            signal,
-            rendered,
-            { previewRequest: request },
-        )
-        listener?.(warnings)
-        return localPreview(pdf)
-    })
+    return withEngine(
+        'renderToPreview()',
+        element,
+        options,
+        async (engine, signal, rendered, settings) => {
+            const listener = engine.report(options.onWarning)
+            const { pdf, warnings } = await runDetailed(
+                engine,
+                options,
+                signal,
+                rendered,
+                { ...settings, previewRequest: request },
+            )
+            listener?.(warnings)
+            return localPreview(pdf)
+        },
+    )
 }

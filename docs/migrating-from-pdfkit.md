@@ -70,20 +70,20 @@ const letter = (
 
 [`configurePdf({ fonts })`](usage.md#one-setup-for-all-renders) sets the fonts for all renders, `createEngine({ fonts })` for an engine of your own (see the [statement](#side-by-side-a-multi-page-statement) below), and `font-bold` picks the bold file of the family.
 
-| PDFKit                                                                       | RentnerPDF                                                                                                                                    |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `new PDFDocument({ size, layout, margins })`                                 | `<Page size="A4" orientation="landscape" className="p-[57pt]">`; another `<Page>` element for another size or orientation                     |
-| `info` (`Title`, `Author`, `Subject`, `Keywords`, `Creator`), `lang`         | `Document` props `title`, `author`, `subject`, `keywords` (`string[]`), `creator`, `lang`; the producer is always RentnerPDF                  |
-| `doc.addPage()`                                                              | Not needed: content flows onto new pages; `<PageBreak />` or `break-before-page` forces a break                                               |
-| `doc.x`, `doc.y`, `moveDown()`, `text(s, x, y)`                              | Margins, padding and gaps (`mt-[8pt]`, `gap-4`); `absolute` with `top-*`/`left-*` where a box needs a fixed position                          |
-| `heightOfString()`, `widthOfString()`, page-break checks                     | Not needed: the engine measures and paginates; `renderDetailed()` explains every break it made                                                |
-| `registerFont(name, file)`, `font(name)`                                     | `configurePdf({ fonts: [bytes, …] })` once, `engine.registerFont(bytes)` later; `font-bold`, `italic`, `font-['Brand_Serif']` pick a face     |
-| `fontSize()`, `fillColor()`                                                  | `text-[10pt]`, `text-gray-700`                                                                                                                |
-| `text(s, { align, lineGap, paragraphGap, characterSpacing })`                | `text-right`, `text-justify`, `leading-*`, `mb-*`, `tracking-*`; `hyphens-auto` hyphenates with the text's `lang`                             |
-| `text(s, { continued: true })`, `link` or `underline` on part of a paragraph | Use nested `Text` and `Link` inside one paragraph ([inline text](usage.md#inline-text))                                                       |
-| `text(s, { columns, columnGap })`                                            | `columns-2 gap-[18pt]`; the columns go on on the next page and are balanced at the end ([columns](usage.md#columns))                          |
-| `text(s, { height, ellipsis })`                                              | `truncate` for one line, `line-clamp-3` for more ([truncated text](usage.md#truncated-text))                                                  |
-| `list(items, { listType, bulletRadius })`                                    | `<View role="list" className="list-disc pl-6">` with `<Text role="listitem">`, `list-decimal`, `list-[lower-alpha]` ([lists](usage.md#lists)) |
+| PDFKit                                                                       | RentnerPDF                                                                                                                                         |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new PDFDocument({ size, layout, margins })`                                 | `<Page size="A4" orientation="landscape" className="p-[57pt]">`; another `<Page>` element for another size or orientation                          |
+| `info` (`Title`, `Author`, `Subject`, `Keywords`, `Creator`), `lang`         | `Document` props `title`, `author`, `subject`, `keywords` (`string[]`), `creator`, `lang`; the producer is always RentnerPDF                       |
+| `doc.addPage()`                                                              | Not needed: content flows onto new pages; `<PageBreak />` or `break-before-page` forces a break                                                    |
+| `doc.x`, `doc.y`, `moveDown()`, `text(s, x, y)`                              | Margins, padding and gaps (`mt-[8pt]`, `gap-4`); `absolute` with `top-*`/`left-*` where a box needs a fixed position                               |
+| `heightOfString()`, `widthOfString()`, page-break checks                     | Not needed: the engine measures and paginates; `renderDetailed()` explains every break it made                                                     |
+| `registerFont(name, file)`, `font(name)`                                     | `configurePdf({ fonts: ['fonts/Brand.ttf'] })` once, `engine.registerFont(bytes)` later; `font-bold`, `italic`, `font-['Brand_Serif']` pick a face |
+| `fontSize()`, `fillColor()`                                                  | `text-[10pt]`, `text-gray-700`                                                                                                                     |
+| `text(s, { align, lineGap, paragraphGap, characterSpacing })`                | `text-right`, `text-justify`, `leading-*`, `mb-*`, `tracking-*`; `hyphens-auto` hyphenates with the text's `lang`                                  |
+| `text(s, { continued: true })`, `link` or `underline` on part of a paragraph | Use nested `Text` and `Link` inside one paragraph ([inline text](usage.md#inline-text))                                                            |
+| `text(s, { columns, columnGap })`                                            | `columns-2 gap-[18pt]`; the columns go on on the next page and are balanced at the end ([columns](usage.md#columns))                               |
+| `text(s, { height, ellipsis })`                                              | `truncate` for one line, `line-clamp-3` for more ([truncated text](usage.md#truncated-text))                                                       |
+| `list(items, { listType, bulletRadius })`                                    | `<View role="list" className="list-disc pl-6">` with `<Text role="listitem">`, `list-decimal`, `list-[lower-alpha]` ([lists](usage.md#lists))      |
 
 ## Graphics
 
@@ -262,10 +262,7 @@ import {
 } from '@rentnerkev/pdf'
 
 const engine = await createEngine({
-    fonts: [
-        await readFile('fonts/Brand-Regular.ttf'),
-        await readFile('fonts/Brand-Bold.ttf'),
-    ],
+    fonts: ['fonts/Brand-Regular.ttf', 'fonts/Brand-Bold.ttf'],
 })
 const logo = await readFile('logo.png')
 

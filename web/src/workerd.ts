@@ -6,6 +6,7 @@
 // entry loads them at runtime from files or URLs, which a Worker does not
 // have.
 import { createEngine as createHostEngine } from './engine/create-engine.ts'
+import { firstFontPath, noFontFiles } from './engine/font-files.ts'
 import { openConfigured, pdfConfig } from './engine/pdf-config.ts'
 import { getDefaultEngine, useDefaultEngine } from './engine/render.ts'
 import type { Engine, EngineOptions } from './engine/Types/engine.types.ts'
@@ -61,6 +62,9 @@ export async function createEngine(
         throw new TypeError(
             'In Cloudflare Workers, pass fonts and defaultFont: false (or an assetBaseUrl that serves fonts/): a Worker cannot read the bundled fonts',
         )
+    // With `nodejs_compat`, a Worker has files, but not those of the project.
+    const path = firstFontPath(options.fonts)
+    if (path !== -1) throw noFontFiles(path)
     // A failed instantiation is tried again by the next call.
     instantiated ??= glue.default({ module_or_path: wasmModule }).then(
         () => glue,
@@ -98,7 +102,7 @@ function pdfEngine(): Promise<Engine> {
         return getDefaultEngine()
     if (fontless !== undefined && fontless.config === config)
         return fontless.engine
-    const engine = openConfigured(config, (options) =>
+    const engine = openConfigured(config, false, (options) =>
         createEngine({ ...options, defaultFont: false }),
     ).catch((error: unknown) => {
         if (fontless === opening) fontless = undefined

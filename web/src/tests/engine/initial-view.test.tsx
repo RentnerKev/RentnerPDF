@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import {
     createEngine,
+    document,
     Document,
     type DocumentAttributes,
     type Engine,
@@ -81,9 +82,9 @@ test('both JSX paths write the same document', async () => {
         creationDate: '2026-12-01',
         modificationDate: new Date(Date.UTC(2026, 11, 5, 10)),
     }
-    const document = renderToIrSync(manual(full, attributes))
-    expect(document.initialView).toEqual(full)
-    expect(document.meta).toEqual({
+    const ir = renderToIrSync(manual(full, attributes))
+    expect(ir.initialView).toEqual(full)
+    expect(ir.meta).toEqual({
         creationDate: '2026-12-01',
         modificationDate: '2026-12-05T10:00:00.000Z',
     })
@@ -105,4 +106,13 @@ test('the print dialog is not possible in an archive', async () => {
     )
     expect(() => engine.renderSync(archive)).toThrow('print dialog')
     await engine.close()
+})
+
+test('a value that is no object fails instead of doing nothing', () => {
+    for (const value of [true, 'print', 2, ['outline']]) {
+        const view = value as unknown as View
+        const message = `initialView must be an object, such as { zoom: 'page-width', sidebar: 'outline' }; got ${JSON.stringify(value)}`
+        expect(() => renderToIrSync(manual(view))).toThrow(message)
+        expect(() => document({ initialView: view }, [])).toThrow(message)
+    }
 })

@@ -321,14 +321,7 @@ describe('fonts', () => {
         ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
     })
 
-    test('paths and broken data URLs fail with a clear message', async () => {
-        await expect(
-            createEngine({ fonts: [notoSans, './Brand.ttf'] }),
-        ).rejects.toThrow(
-            new TypeError(
-                'fonts[1] must be the bytes of a TrueType, OpenType, WOFF2 or WOFF font (Uint8Array or ArrayBuffer) or a data URL with them; read the file first',
-            ),
-        )
+    test('a broken data URL fails with a clear message', async () => {
         await expect(
             engine('native').registerFont('data:font/ttf;base64,ab*d'),
         ).rejects.toThrow(

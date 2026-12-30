@@ -2,7 +2,7 @@ import type { SourceLocation } from '../../jsx/Types/element.types.ts'
 
 /**
  * Stable warning codes, shared with the Rust engine (`rentnerpdf::WarningCode`)
- * except for `UNKNOWN_PROPERTY`.
+ * except for `UNKNOWN_PROPERTY` and `UNKNOWN_OPTION`.
  * With `strict: true`, `UNKNOWN_CLASS`, `INVALID_VALUE` and `UNSUPPORTED_CLASS`
  * become `UNSUPPORTED_CLASS` errors, and the tagged-PDF warnings
  * `UNKNOWN_ROLE` and `MISSING_ALT_TEXT` become `INVALID_DOCUMENT` errors;
@@ -17,7 +17,8 @@ import type { SourceLocation } from '../../jsx/Types/element.types.ts'
  * default family and stays a warning. `UNSUPPORTED_SVG_FEATURE` reports a
  * skipped SVG feature and becomes an `UNSUPPORTED_IMAGE` error in strict mode.
  * `UNKNOWN_PROPERTY` is a property that a component does not know, such as
- * `language` instead of `lang`; it always stays a warning, and so does
+ * `language` instead of `lang`; it always stays a warning, and so do
+ * `UNKNOWN_OPTION`, an option that a render or an engine does not know, and
  * `DEBUG_LAYOUT`: the pages show the boxes of the layout (`debugLayout`).
  * Strict-mode errors name the warning's code in `RentnerPdfError.warning`.
  */
@@ -34,6 +35,7 @@ export type RentnerPdfWarningCode =
     | 'UNREGISTERED_FONT'
     | 'UNSUPPORTED_SVG_FEATURE'
     | 'UNKNOWN_PROPERTY'
+    | 'UNKNOWN_OPTION'
     | 'DEBUG_LAYOUT'
 
 /** A problem the engine worked around, for example an unknown class. */

@@ -339,10 +339,7 @@ import { createEngine } from '@rentnerkev/pdf'
 // One engine per process; the first font's family is the default family,
 // and font-bold picks the bold file of that family.
 const engine = await createEngine({
-    fonts: [
-        await readFile('fonts/Brand-Regular.ttf'),
-        await readFile('fonts/Brand-Bold.ttf'),
-    ],
+    fonts: ['fonts/Brand-Regular.ttf', 'fonts/Brand-Bold.ttf'],
 })
 ```
 

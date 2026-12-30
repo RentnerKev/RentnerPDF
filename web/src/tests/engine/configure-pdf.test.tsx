@@ -233,6 +233,14 @@ describe('configurePdf()', () => {
             expect(error).toMatchObject({ code: 'ABORTED' })
     })
 
+    test('the options of the browser change nothing here', async () => {
+        const browser = { theme: {}, fonts: ['/fonts/Missing.ttf'] }
+        configurePdf({ ...brand, browser })
+        expect(isBrand(await render(letter))).toBe(true)
+        configurePdf(() => ({ ...brand, browser }))
+        expect(isBrand(await render(letter))).toBe(true)
+    })
+
     test('the same options, changed and set again, apply', async () => {
         const options: { theme?: EngineOptions['theme'] } = {}
         configurePdf(options)
@@ -274,9 +282,10 @@ describe('configurePdf()', () => {
         ['null', null],
         ['a path', 'pdf.config.ts'],
         ['a promise', Promise.resolve(brand)],
+        ['a list', [notoSans]],
     ])('explains %s as an argument', (_name, config) => {
         expect(() => configurePdf(config as PdfConfig)).toThrow(
-            'configurePdf() takes the options of createEngine(), or a function that returns them',
+            "configurePdf() takes an object with options, such as { fonts: ['fonts/Brand.ttf'] }, or a function that returns one",
         )
     })
 })

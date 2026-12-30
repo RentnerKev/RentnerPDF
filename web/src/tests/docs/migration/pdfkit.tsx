@@ -67,10 +67,7 @@ import {
 } from '@rentnerkev/pdf'
 
 const engine = await createEngine({
-    fonts: [
-        await readFile('fonts/Brand-Regular.ttf'),
-        await readFile('fonts/Brand-Bold.ttf'),
-    ],
+    fonts: ['fonts/Brand-Regular.ttf', 'fonts/Brand-Bold.ttf'],
 })
 const logo = await readFile('logo.png')
 

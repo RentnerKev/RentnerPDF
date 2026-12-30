@@ -77,7 +77,7 @@ const header = (
 
 ## Fonts
 
-`Font.register` becomes [`configurePdf({ fonts })`](usage.md#one-setup-for-all-renders), which applies to all renders, or `createEngine({ fonts })` for an engine of its own. `engine.registerFont(font)` adds one later. Fonts are bytes or data URLs. A family's weights and styles are separate files; `font-bold` and `italic` pick them.
+`Font.register` becomes [`configurePdf({ fonts })`](usage.md#one-setup-for-all-renders), which applies to all renders, or `createEngine({ fonts })` for an engine of its own. `engine.registerFont(font)` adds one later. `fonts` takes paths, URLs, bytes and data URLs; `registerFont()` only the last two. A family's weights and styles are separate files; `font-bold` and `italic` pick them.
 
 <!-- not-checked: React-PDF 4.9.2 -->
 
@@ -94,14 +94,13 @@ Font.register({
 <!-- snippet: web/src/tests/docs/migration/mapping.tsx#fonts -->
 
 ```tsx
-import { readFile } from 'node:fs/promises'
 import { createEngine } from '@rentnerkev/pdf'
 
 // One engine per process; the first font's family is the default family.
 const engine = await createEngine({
     fonts: [
-        await readFile('fonts/Brand-Regular.ttf'),
-        await readFile('fonts/Brand-Bold.ttf'), // font-bold picks it
+        'fonts/Brand-Regular.ttf',
+        'fonts/Brand-Bold.ttf', // font-bold picks it
     ],
 })
 ```
@@ -548,10 +547,7 @@ import {
 } from '@rentnerkev/pdf/react'
 
 const engine = await createEngine({
-    fonts: [
-        await readFile('fonts/Brand-Regular.ttf'),
-        await readFile('fonts/Brand-Bold.ttf'),
-    ],
+    fonts: ['fonts/Brand-Regular.ttf', 'fonts/Brand-Bold.ttf'],
 })
 const logo = await readFile('logo.png')
 

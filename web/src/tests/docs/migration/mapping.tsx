@@ -25,14 +25,13 @@ const header = (
 // #endregion styles
 
 // #region fonts
-import { readFile } from 'node:fs/promises'
 import { createEngine } from '@rentnerkev/pdf'
 
 // One engine per process; the first font's family is the default family.
 const engine = await createEngine({
     fonts: [
-        await readFile('fonts/Brand-Regular.ttf'),
-        await readFile('fonts/Brand-Bold.ttf'), // font-bold picks it
+        'fonts/Brand-Regular.ttf',
+        'fonts/Brand-Bold.ttf', // font-bold picks it
     ],
 })
 // #endregion fonts

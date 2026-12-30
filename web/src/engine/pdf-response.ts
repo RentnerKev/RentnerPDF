@@ -3,6 +3,8 @@
 import { checkTimeout, deadline } from './abort.ts'
 import { arrayBufferBytes } from './array-buffer-bytes.ts'
 import { safeFileName, shortFileName } from './file-name.ts'
+import { reportWarnings } from './markup.ts'
+import { optionWarnings } from './option-names.ts'
 import { defaultEngine } from './render.ts'
 import type { Engine, RenderInput } from './Types/engine.types.ts'
 import type {
@@ -74,6 +76,7 @@ export function finishedPdfResponse(
         throw new TypeError(
             'pdfResponse() cannot encrypt a finished PDF: pass `encryption` to the function that renders it, or to mergePdfs()',
         )
+    reportWarnings(undefined, optionWarnings('pdfResponse(pdf)', options))
     return responseWith(pdf, options)
 }
 
@@ -104,17 +107,25 @@ export async function respondTo(
     }
 }
 
-/** Renders with the engine of `options`, or the default one, in their time. */
+/**
+ * Renders with the engine of `options`, or the default one, in their time.
+ * `responder` is the function that got them.
+ */
 export async function renderWithin(
-    { engine, timeoutMs }: Pick<PdfRequestOptions, 'engine' | 'timeoutMs'>,
+    responder: 'pdfResponse()' | 'previewResponse()',
+    options: Pick<PdfRequestOptions, 'engine' | 'timeoutMs'>,
     signal: AbortSignal,
     render: (engine: Engine, signal: AbortSignal) => Promise<PdfBytes>,
 ): Promise<PdfBytes> {
+    const unknown = optionWarnings(responder, options)
+    const { timeoutMs } = options
     checkTimeout(timeoutMs)
     const limit = deadline(signal, timeoutMs)
     const ends = limit?.signal ?? signal
     try {
-        return await render(engine ?? (await defaultEngine(ends)), ends)
+        const engine = options.engine ?? (await defaultEngine(ends))
+        reportWarnings(engine, unknown)
+        return await render(engine, ends)
     } finally {
         limit?.clear()
     }
@@ -152,11 +163,15 @@ export function pdfResponse(
         return finishedPdfResponse(source, second as PdfResponseOptions)
     return respondTo(source, async (client) =>
         responseWith(
-            await renderWithin(options, client, (engine, signal) =>
-                engine.render(second as RenderInput, {
-                    signal,
-                    encryption: options.encryption,
-                }),
+            await renderWithin(
+                'pdfResponse()',
+                options,
+                client,
+                (engine, signal) =>
+                    engine.render(second as RenderInput, {
+                        signal,
+                        encryption: options.encryption,
+                    }),
             ),
             options,
         ),

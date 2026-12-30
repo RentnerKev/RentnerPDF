@@ -24,7 +24,7 @@ function currentEngine(): SharedEngine {
         if (shared === opening) shared = undefined
         close(opening)
     }
-    const engine = openConfigured(config, (options = {}) =>
+    const engine = openConfigured(config, true, (options = {}) =>
         openWorkerEngine(options, replace),
     )
     const opening: SharedEngine = { config, engine, renders: 0 }

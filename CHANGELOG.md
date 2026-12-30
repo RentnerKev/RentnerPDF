@@ -10,11 +10,16 @@
 
 ### Setup
 
-- **Set up fonts, the theme and limits once.** `configurePdf({ fonts, theme })` applies to `render()`, `renderToPdf()`, `pdfResponse()` and all other functions that get no `engine`, on Node.js, Bun and Cloudflare Workers, and to `usePdf()`, `<PdfPreview>` and `<PdfDownload>` in the browser. It also takes a function, for example to read font files, which runs with the first render ([guide](docs/usage.md#one-setup-for-all-renders)). [#572](https://github.com/RentnerKev/RentnerPDF/pull/572)
+- **Set up fonts, the theme and limits once.** `configurePdf({ fonts, theme })` applies to `render()`, `renderToPdf()`, `pdfResponse()` and all other functions that get no `engine`, on Node.js, Bun and Cloudflare Workers, and to `usePdf()`, `<PdfPreview>` and `<PdfDownload>` in the browser. It also takes a function, for example to read a theme from a file, which runs with the first render ([guide](docs/usage.md#one-setup-for-all-renders)). [#572](https://github.com/RentnerKev/RentnerPDF/pull/572)
+- **Fonts are paths.** `fonts: ['fonts/Brand.ttf']` needs no `readFile()`: `configurePdf()`, `createEngine()` and `createWorkerEngine()` read paths and URLs themselves, and a missing file is named in the error. `engine.registerFont()` still takes only bytes and `data:` URLs. [#598](https://github.com/RentnerKev/RentnerPDF/pull/598)
+- `browser` in `configurePdf()` has the options of the page, so one file sets up the server and the browser: `configurePdf({ fonts: ['fonts/Brand.ttf'], browser: { fonts: ['/fonts/Brand.woff2'] } })` ([guide](docs/usage.md#own-fonts-in-the-browser)). [#598](https://github.com/RentnerKev/RentnerPDF/pull/598)
 - In Cloudflare Workers, `render()` and `pdfResponse()` work without an `engine` as soon as `configurePdf()` has fonts. Before, every call needed an `engine`. [#572](https://github.com/RentnerKev/RentnerPDF/pull/572)
 
 ### Finding mistakes
 
+- Options that do not exist, such as `onProgres`, give an `UNKNOWN_OPTION` warning in every function that renders, creates an engine or writes a PDF. Before, they had no effect and nothing said so. `configurePdf()` refuses them. [#598](https://github.com/RentnerKev/RentnerPDF/pull/598)
+- Options that are meant to protect a PDF but are misspelled or in the wrong place, such as `encrypton` or `userPassword` outside of `encryption`, fail instead of writing a PDF that is open to everyone. [#598](https://github.com/RentnerKev/RentnerPDF/pull/598)
+- `initialView={true}` or another value that is no object fails with a valid example. Before, it did nothing. [#598](https://github.com/RentnerKev/RentnerPDF/pull/598)
 - `debugLayout` draws the boxes of the layout over the pages, with their padding and margin, to see why something is where it is. It is an option of a render, of `configurePdf()` and `createEngine()`, and a property of `<Document>`, and also works in the live preview. The layout stays the same, and the result has a `DEBUG_LAYOUT` warning ([guide](docs/usage.md#see-the-boxes-of-the-layout)). [#573](https://github.com/RentnerKev/RentnerPDF/pull/573)
 
 ### Opening the PDF

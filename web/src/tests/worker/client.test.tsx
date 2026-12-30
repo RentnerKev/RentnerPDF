@@ -3,7 +3,7 @@
 // transferred while the caller's bytes are copied, errors come back with
 // code, IR path and JSX source, signals and close() cancel, and fonts
 // registered later take their turn with the renders.
-import { afterEach, describe, expect, spyOn, test } from 'bun:test'
+import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test'
 import { Document, Page, Text } from '../../components/components.ts'
 import { engineError, RentnerPdfError } from '../../engine/errors.ts'
 import { document, image, page, svg, table, text } from '../../ir/factories.ts'
@@ -111,6 +111,18 @@ describe('createWorkerEngine', () => {
         )
         expect(error).toBeInstanceOf(RangeError)
         expect(worker.log.inits).toHaveLength(0)
+    })
+
+    test.each([
+        ['a wrong onWarning', { onWarning: 'log' }, 'onWarning must be'],
+        ['a misspelled password', { userPassword: 'x' }, '`userPassword` is'],
+    ])('%s stops the own worker', async (_name, options, message) => {
+        const terminate = mock(() => undefined)
+        const worker = { ...recordingPort(), terminate }
+        await expect(
+            createWorkerEngine({ worker, ...(options as object) }),
+        ).rejects.toThrow(message)
+        expect(terminate).toHaveBeenCalledTimes(1)
     })
 
     test('removes all port listeners before stopping a worker that fails to initialize', async () => {

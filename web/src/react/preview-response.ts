@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
+import { renderWithin } from '../engine/pdf-response.ts'
 import { respondWithPreview } from '../engine/preview-response.ts'
 import type {
     PreviewDocument,
     PreviewHttpRequest,
     PreviewResponseOptions,
 } from '../engine/Types/preview-response.types.ts'
-import { renderOptions } from './pdf-response.ts'
 import { renderToPreview } from './render.ts'
 
 /**
@@ -35,7 +35,21 @@ export function previewResponse(
     document: PreviewDocument<ReactNode>,
     options: PreviewResponseOptions = {},
 ): Promise<Response> {
-    return respondWithPreview(request, document, options, (element, preview) =>
-        renderToPreview(element, { ...renderOptions(options), ...preview }),
+    return respondWithPreview(
+        request,
+        document,
+        options,
+        (element, { request: pages, signal: client }) =>
+            renderWithin(
+                'previewResponse()',
+                options,
+                client,
+                (engine, signal) =>
+                    renderToPreview(element, {
+                        engine,
+                        signal,
+                        request: pages,
+                    }),
+            ),
     )
 }

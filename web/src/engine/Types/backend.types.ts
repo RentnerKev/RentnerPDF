@@ -253,9 +253,14 @@ export interface BackendOptions {
  */
 export type BackendSettings = Omit<BackendOptions, 'defaultFonts'>
 
+/** A font of `EngineOptions.fonts`: its bytes, or where to read them. */
+export type FontFile = Uint8Array | string | URL
+
 /** `EngineOptions` checked and converted before an engine exists. */
 export interface PreparedEngineOptions {
-    readonly settings: BackendSettings
+    /** The own fonts, some of them still to be read. */
+    readonly fonts: readonly FontFile[]
+    readonly settings: Omit<BackendSettings, 'fonts'>
     /** Whether the bundled Noto Sans fonts are registered (`defaultFont`). */
     readonly defaultFont: boolean
     /** `assetBaseUrl` as an absolute directory URL; `undefined`: the package's files. */

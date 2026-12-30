@@ -351,7 +351,17 @@ export function document(
     }
     if (tagged !== undefined) result.tagged = tagged
     if (debugLayout !== undefined) result.debugLayout = debugLayout
-    if (initialView !== undefined) result.initialView = { ...initialView }
+    if (initialView !== undefined) {
+        // A copy of `true` would be a view without any settings.
+        if (typeof initialView !== 'object' || Array.isArray(initialView)) {
+            throw new RentnerPdfError(
+                'INVALID_DOCUMENT',
+                `initialView must be an object, such as { zoom: 'page-width', sidebar: 'outline' }; got ${JSON.stringify(initialView)}`,
+                'initialView',
+            )
+        }
+        result.initialView = { ...initialView }
+    }
     return markUnknown('Document', attributes, result)
 }
 

@@ -176,8 +176,12 @@ export function previewResponse(
         document,
         options,
         (input, { request: pages, signal: client }) =>
-            renderWithin(options, client, (engine, signal) =>
-                engine.renderPreview(input, { request: pages, signal }),
+            renderWithin(
+                'previewResponse()',
+                options,
+                client,
+                (engine, signal) =>
+                    engine.renderPreview(input, { request: pages, signal }),
             ),
     )
 }

@@ -1,7 +1,6 @@
 // Snippets of docs/usage.md: scripts, directions, fallback, emoji and
 // variable fonts.
 // #region fonts
-import { readFile } from 'node:fs/promises'
 import { createEngine, Document, Page, Text, View } from '@rentnerkev/pdf'
 
 // Text falls back per character: the font-family stack, the default family
@@ -9,9 +8,9 @@ import { createEngine, Document, Page, Text, View } from '@rentnerkev/pdf'
 // the bundled Noto Sans. Emoji prefer color fonts.
 const engine = await createEngine({
     fonts: [
-        await readFile('fonts/NotoSansHebrew-Regular.ttf'),
-        await readFile('fonts/NotoColorEmoji.ttf'), // COLR or CBDT
-        await readFile('fonts/OpenSans-Variable.ttf'), // one file, every weight
+        'fonts/NotoSansHebrew-Regular.ttf',
+        'fonts/NotoColorEmoji.ttf', // COLR or CBDT
+        'fonts/OpenSans-Variable.ttf', // one file, every weight
     ],
 })
 // #endregion fonts

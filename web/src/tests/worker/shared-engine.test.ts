@@ -77,6 +77,49 @@ test('configurePdf() sets up the worker, which starts at once', async () => {
     expect((await opening).backend).toBe('wasm')
 })
 
+test('the options of `browser` win, and the fonts of the server stay there', async () => {
+    const { sharedWorkerEngine } = await newPage()
+    configurePdf({
+        fonts: ['fonts/Brand.ttf'],
+        rootFontSize: 12,
+        strict: true,
+        browser: { fonts: [new Uint8Array([1, 2])], strict: false },
+    })
+    const opening = sharedWorkerEngine()
+    const init = fake.started[0]?.init()
+    expect(init?.settings).toMatchObject({
+        strict: false,
+        theme: { rootFontSize: 12 },
+    })
+    expect(init?.settings.fonts).toEqual([new Uint8Array([1, 2])])
+    fake.started[0]?.ready()
+    await opening
+})
+
+test('a page needs fonts of its own next to a path of the server', async () => {
+    const { sharedWorkerEngine } = await newPage()
+    const bytes = new Uint8Array([1])
+    for (const [font, index] of [
+        ['fonts/Brand.ttf', 0],
+        ['C:\\fonts\\Brand.ttf', 1],
+        [new URL('file:///app/fonts/Brand.ttf'), 1],
+    ] as const) {
+        const fonts = index === 0 ? [font, bytes] : [bytes, font]
+        configurePdf({ fonts, browser: { strict: true } })
+        // eslint-disable-next-line no-await-in-loop -- one configuration after the other
+        expect(String(await settle(sharedWorkerEngine()))).toBe(
+            `TypeError: fonts[${index}] of configurePdf() is a file for the server, which a page cannot read (${String(font)}). Name the fonts of the page, too: configurePdf({ fonts, browser: { fonts: ['/fonts/Brand.woff2'] } })`,
+        )
+    }
+    expect(fake.started).toEqual([])
+    // Without any, the page has the default font.
+    configurePdf({ fonts: ['fonts/Brand.ttf'], browser: { fonts: [] } })
+    const opening = sharedWorkerEngine()
+    expect(fake.started[0]?.init().settings.fonts).toEqual([])
+    fake.started[0]?.ready()
+    await opening
+})
+
 test('a function loads the options with the first render', async () => {
     const { sharedWorkerEngine } = await newPage()
     let calls = 0

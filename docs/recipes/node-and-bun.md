@@ -88,7 +88,7 @@ export async function Invoice({ number }: { number: string }) {
 }
 ```
 
-All requests share one engine, which starts with the first render. For your own fonts, theme or limits, call `configurePdf()` in a file such as `src/pdf.config.ts` and import it in the server ([guide](../usage.md#one-setup-for-all-renders)).
+All requests share one engine, which starts with the first render. For your own fonts, theme or limits, call `configurePdf({ fonts: ['fonts/Brand.ttf'] })` in a file such as `src/pdf.config.ts` and import it in the server. The path starts at the directory where you start the server ([guide](../usage.md#one-setup-for-all-renders)).
 
 ## Node.js
 

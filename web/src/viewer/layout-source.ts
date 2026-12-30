@@ -5,7 +5,7 @@ import { throwIfAborted } from '../engine/abort.ts'
 import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { encodeDocument } from '../engine/encode.ts'
 import { toRentnerPdfError } from '../engine/errors.ts'
-import { fontList } from '../engine/fonts.ts'
+import { fontFiles, readFonts } from '../engine/font-files.ts'
 import { prepareInput } from '../engine/prepare.ts'
 import type { DocumentInput } from '../ir/Types/input.types.ts'
 import type { ViewerLayoutInput } from './Types/protocol.types.ts'
@@ -34,8 +34,10 @@ export async function layoutInput(
     source: PdfDocumentSource,
     signal: AbortSignal | undefined,
 ): Promise<ViewerLayoutInput> {
-    const fonts = fontList(source.fonts)
-    const { document, locate } = await prepareInput(source.document, signal)
+    const [fonts, { document, locate }] = await Promise.all([
+        readFonts(fontFiles(source.fonts), signal),
+        prepareInput(source.document, signal),
+    ])
     throwIfAborted(signal)
     try {
         // Snapshot immutable Blobs once so open, worker restart, and PDF export

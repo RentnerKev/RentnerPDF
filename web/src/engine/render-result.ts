@@ -29,6 +29,7 @@ const warningCodes: ReadonlySet<string> =
         'MISSING_GLYPH',
         'UNREGISTERED_FONT',
         'UNKNOWN_PROPERTY',
+        'UNKNOWN_OPTION',
         'UNSUPPORTED_SVG_FEATURE',
         'DEBUG_LAYOUT',
     ])
@@ -84,6 +85,16 @@ function toDiagnostic(
         message,
         ...(source === undefined ? {} : { source }),
     }
+}
+
+/** `result` with the warnings about the call that asked for it. */
+export function withWarnings(
+    result: RenderResult,
+    warnings: readonly RenderWarning[],
+): RenderResult {
+    return warnings.length === 0
+        ? result
+        : { ...result, warnings: [...warnings, ...result.warnings] }
 }
 
 const imageEmbeddings: ReadonlySet<string> =
