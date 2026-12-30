@@ -27,6 +27,7 @@
         ".": {
             "types": "./dist/index.d.ts",
             "workerd": "./dist/workerd.js",
+            "browser": "./dist/browser.js",
             "import": "./dist/index.js"
         },
         "./jsx-runtime": {

@@ -282,8 +282,9 @@ const selections = [
         symbol: 'readXmlInvoice',
         // 1.3.2: the loader of the invoice reader, which is Rust in its own
         // WebAssembly module. 1.5.0: it takes an ArrayBuffer too and names
-        // other input (#546): 4,139 bytes.
-        budget: 4.25 * 1024,
+        // other input (#546): 4,139 bytes. It tells a PDF from broken XML
+        // (#583): about 4,650 bytes.
+        budget: 4.75 * 1024,
         excluded: [
             'engine/backend',
             'engine/default-fonts',
@@ -300,8 +301,9 @@ const selections = [
         entry: 'index',
         symbol: 'validateXmlInvoice',
         // 1.3.2: the validation shares the loader of the invoice reader and
-        // its WebAssembly module.
-        budget: 4 * 1024,
+        // its WebAssembly module. 1.5.0: it tells a PDF from broken XML
+        // (#583): about 4,490 bytes.
+        budget: 4.5 * 1024,
         excluded: [
             'engine/backend',
             'engine/default-fonts',
@@ -330,6 +332,26 @@ const selections = [
             'react/',
             'invoice/wasm-invoice-reader',
             'invoice/xml-invoice-engine',
+        ],
+    },
+    {
+        entry: 'browser',
+        symbol: 'openInvoice',
+        // 1.5.0: the reader and the validation with their loader, the report
+        // and the data of the invoice (#583): about 15,800 bytes. The engine
+        // for PDFs and the page of `toPdf()` come when they are needed.
+        budget: 15.75 * 1024,
+        excluded: [
+            'engine/backend',
+            'engine/default-fonts',
+            'engine/encode',
+            'native/',
+            'wasm/',
+            'jsx/evaluate',
+            'components/',
+            'viewer/',
+            'react/',
+            'worker/',
         ],
     },
     {
@@ -371,8 +393,9 @@ const selections = [
         // 67,800 bytes. More names of the properties of form fields (#578):
         // 68,403 bytes. Unknown options with a suggestion, fonts from a path
         // and `browser` settings (#579, #580): 72,660 bytes. Files
-        // from `file()` (#581): about 74,050 bytes.
-        budget: 72.5 * 1024,
+        // from `file()` (#581): 74,218 bytes. The names of the options of
+        // `openInvoice()` (#583): 74,251 bytes.
+        budget: 72.75 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
@@ -398,11 +421,12 @@ for (const { entry, symbol, budget, excluded } of selections) {
                             ({ path }) => ({ path, namespace: 'fixture' }),
                         )
                         // Come with the first use of the tab, with the first
-                        // document that the viewer lays out, and with the
-                        // first render of the page's own engine.
+                        // document that the viewer lays out, with the first
+                        // render of the page's own engine, and with the first
+                        // PDF of a received invoice.
                         builder.onResolve(
                             {
-                                filter: /\/(?:ViewerInvoice|layout-source|shared-engine)\.js$/,
+                                filter: /\/(?:ViewerInvoice|layout-source|shared-engine|received-invoice-pdf)\.js$/,
                             },
                             ({ path, kind }) =>
                                 kind === 'dynamic-import'
@@ -701,8 +725,9 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     // Function declarations: +424 B, 36,177 bytes. The English names of units
     // have plural forms and are shared with the invoice components (#503):
     // +744 B, 36,921 bytes. The reader takes an ArrayBuffer too and names
-    // other input (#546): 37,196 bytes.
-    expect(total(tab)).toBeLessThanOrEqual(36.5 * 1024)
+    // other input (#546): 37,196 bytes. It says that a file is a PDF (#583):
+    // 37,377 bytes.
+    expect(total(tab)).toBeLessThanOrEqual(36.75 * 1024)
     // What cleans its name, decodes and saves it comes with the first
     // embedded file: 1,955 bytes. The keys of its three texts (#426): +143 B,
     // 2,098 bytes.

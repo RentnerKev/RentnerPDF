@@ -1,13 +1,25 @@
-// Snippet of docs/recipes/zugferd.md: the XML of an uploaded invoice on a
-// server.
+// Snippet of docs/recipes/zugferd.md: what an uploaded invoice says and whether
+// it is valid.
 // #region upload
-import { getInvoiceFile } from '@rentnerkev/pdf'
+import { openInvoice } from '@rentnerkev/pdf'
 
-/** The XML of a Factur-X or ZUGFeRD PDF, or undefined for any other PDF. */
-export async function readInvoiceXml(
-    upload: Uint8Array,
-): Promise<string | undefined> {
-    const invoice = await getInvoiceFile(upload)
-    return invoice && new TextDecoder().decode(invoice.xml)
+/** What the page shows about an uploaded PDF or XML file. */
+export async function readUpload(form: FormData) {
+    const file = form.get('invoice')
+    if (!(file instanceof File)) return { message: 'Choose a file' }
+    const received = await openInvoice(file)
+    if (!received.invoice) return { message: received.message }
+
+    const { number, seller, totals, currency } = received.invoice
+    const { valid, errors, message } = await received.validate()
+    return {
+        number, // 'RE-2026-0042'
+        seller: seller.name, // 'Muster IT GmbH'
+        amount: totals.payableAmount, // '838.95'
+        currency, // 'EUR'
+        valid,
+        errors: errors.map((error) => `${error.rule}: ${error.message}`),
+        message, // why the rules do not apply, for example to MINIMUM
+    }
 }
 // #endregion upload

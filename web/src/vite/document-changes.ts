@@ -33,6 +33,13 @@ const pageImports: ReadonlySet<string> = new Set<
     'viewerGerman',
 ])
 
+/** Whether an import is for a PDF that the application makes there. */
+function makesPdf(name: string, consumer: 'client' | 'server'): boolean {
+    // A route can answer with the PDF of a received invoice.
+    if (name === 'openInvoice') return consumer === 'server'
+    return !pageImports.has(name)
+}
+
 /** The names that a module imports from the package, without its types. */
 export function packageImports(code: string): string[] {
     return [...code.matchAll(packageEntry)].flatMap(({ index }) => {
@@ -123,7 +130,7 @@ export function documentChanges() {
         /** Remembers what a module of the app imports, there or on a page. */
         read(code: string, id: string, consumer: 'client' | 'server'): void {
             const names = packageImports(code)
-            const own = names.filter((name) => !pageImports.has(name))
+            const own = names.filter((name) => makesPdf(name, consumer))
             makers[consumer][own.length > 0 ? 'add' : 'delete'](id)
             if (consumer === 'server') return
             const isComponent =

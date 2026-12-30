@@ -4,7 +4,7 @@ Verified with Wrangler 4.177.0 and its workerd: in CI on Linux with the fixture 
 
 ## How it works
 
-Wrangler resolves `@rentnerkev/pdf` through the `workerd` export condition. That entry has the same API as the root entry, but its `createEngine()` uses the WebAssembly engine bundled into the Worker: the glue as code, the `.wasm` file as a compiled module. A Worker has no file system, so it cannot read the bundled Noto Sans files. Import the fonts you need as Data modules and pass them to [`configurePdf()`](../usage.md#one-setup-for-all-renders) with `defaultFont: false`. Without that, `render()`, `pdfResponse()` and the other functions that render a document reject with a `TypeError` that says so. `getInvoiceFile()`, `exportPages()` and `mergePdfs()` work as they are: they read and write existing PDFs, which needs no fonts.
+Wrangler resolves `@rentnerkev/pdf` through the `workerd` export condition. That entry has the same API as the root entry, but its `createEngine()` uses the WebAssembly engine bundled into the Worker: the glue as code, the `.wasm` file as a compiled module. A Worker has no file system, so it cannot read the bundled Noto Sans files. Import the fonts you need as Data modules and pass them to [`configurePdf()`](../usage.md#one-setup-for-all-renders) with `defaultFont: false`. Without that, `render()`, `pdfResponse()` and the other functions that render a document reject with a `TypeError` that says so. `openInvoice()`, `getInvoiceFile()`, `exportPages()` and `mergePdfs()` work as they are: they read and write existing PDFs, which needs no fonts. Only `toPdf()` of an opened invoice renders and needs them.
 
 ## Install and configuration
 

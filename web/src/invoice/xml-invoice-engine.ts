@@ -2,6 +2,7 @@
 // `validateXmlInvoice()`: the same limits, the same module and the same
 // JSON conventions for both.
 import { assetUrl, resolveAssetBaseUrl } from '../engine/asset-base.ts'
+import { isPdfHead } from '../engine/xml-head.ts'
 import type {
     XmlInvoiceJsonReader,
     XmlInvoiceReadLimits,
@@ -87,7 +88,18 @@ export async function runXmlInvoice(
     const run = await load()
     // Loading can take a while: skip the XML of a request given up meanwhile.
     signal?.throwIfAborted()
-    const result: unknown = JSON.parse(await run(input, limits))
+    const result = JSON.parse(await run(input, limits)) as {
+        readonly status: string
+        readonly reason?: string
+    }
+    // A PDF is the usual mistake, and "invalid UTF-8" says nothing about it.
+    if (result.status === 'unreadable' && isPdfHead(input))
+        return {
+            status: result.status,
+            reason: result.reason,
+            message:
+                'This is a PDF, not XML: open it with openInvoice(), or take the XML out with getInvoiceFile()',
+        }
     withUndefined(result)
     return result
 }

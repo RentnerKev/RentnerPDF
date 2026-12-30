@@ -177,6 +177,34 @@ export type {
     InvoiceTableProps,
     InvoiceTotalsProps,
 } from './invoice/Types/presentation.types.ts'
+export { openInvoice } from './invoice/open-invoice.ts'
+export type {
+    InvoiceProblem,
+    InvoiceProblemCode,
+    InvoiceSource,
+    OpenedInvoice,
+    OpenInvoiceOptions,
+    ReceivedInvoicePdfOptions,
+    ReceivedInvoiceValidation,
+} from './invoice/Types/open-invoice.types.ts'
+export type {
+    ReceivedInvoice,
+    ReceivedInvoiceAddress,
+    ReceivedInvoiceAllowance,
+    ReceivedInvoiceContact,
+    ReceivedInvoiceDelivery,
+    ReceivedInvoiceId,
+    ReceivedInvoiceLine,
+    ReceivedInvoiceLineAllowance,
+    ReceivedInvoiceParty,
+    ReceivedInvoicePayment,
+    ReceivedInvoicePeriod,
+    ReceivedInvoicePrecedingInvoice,
+    ReceivedInvoiceTax,
+    ReceivedInvoiceTaxSubtotal,
+    ReceivedInvoiceTotalTax,
+    ReceivedInvoiceTotals,
+} from './invoice/Types/received-invoice.types.ts'
 export { readXmlInvoice } from './invoice/read-xml-invoice.ts'
 export { renderXmlInvoice } from './invoice/render-xml-invoice.ts'
 export type { XmlInvoiceRenderOptions } from './invoice/Types/render-xml-invoice.types.ts'

@@ -18,7 +18,7 @@ import type {
     PdfSource,
     PdfViewerDocument,
 } from './Types/viewer.types.ts'
-import { isXmlHead } from './xml-source.ts'
+import { isXmlHead } from '../engine/xml-head.ts'
 
 /**
  * The invoice reader for the invoice tab: under `assetBaseUrl`, or the copy

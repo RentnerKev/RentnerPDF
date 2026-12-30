@@ -201,6 +201,17 @@ fn refuses_files_it_cannot_read() {
         "/Root 1 0 R/Encrypt<</Filter/Standard/V 1/R 2/O()/U()/P -44>>",
     );
     assert_refused(&engine, encrypted.as_bytes(), unsupported, "encrypted");
+    let details = |pdf: &[u8]| {
+        let error = engine
+            .invoice_file(InvoiceSearch::new(pdf.to_vec()))
+            .expect_err("refused");
+        error
+            .details()
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(details(encrypted.as_bytes()), ["reason=encrypted"]);
+    assert!(details(b"%PDF-1.7\n%%EOF").is_empty());
 }
 
 #[test]

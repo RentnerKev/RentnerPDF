@@ -13,6 +13,7 @@ import type {
     PdfResponseOptions,
     PreviewOptions,
     PreviewResponseOptions,
+    ReceivedInvoicePdfOptions,
     RenderOptions,
     WorkerEngineOptions,
     XmlInvoiceRenderOptions,
@@ -42,6 +43,7 @@ interface Options {
     'pdfResponse(pdf)': PdfResponseOptions
     'previewResponse()': PreviewResponseOptions
     'renderXmlInvoice()': XmlInvoiceRenderOptions
+    'toPdf()': ReceivedInvoicePdfOptions
 }
 
 // An error here names the function whose list differs from its options.
@@ -68,4 +70,5 @@ export const complete: {
     'pdfResponse(pdf)': true,
     'previewResponse()': true,
     'renderXmlInvoice()': true,
+    'toPdf()': true,
 }

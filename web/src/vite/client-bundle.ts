@@ -23,7 +23,8 @@ const engineModule =
 const workerRuntime = 'worker/serve'
 
 /** The package's entry modules, which re-export the names apps import. */
-const entryModule = /^(?:index|react|worker|jsx-runtime|jsx-dev-runtime)$/
+const entryModule =
+    /^(?:index|browser|react|worker|jsx-runtime|jsx-dev-runtime)$/
 
 function slashes(path: string): string {
     return path.replaceAll('\\', '/')

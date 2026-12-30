@@ -238,6 +238,20 @@ describe('the development server', () => {
         expect(sent).toEqual([])
     })
 
+    test('a received invoice is a PDF of the server alone', () => {
+        const received = `import { openInvoice } from '@rentnerkev/pdf'`
+        for (const [consumer, events] of [
+            ['client', []],
+            ['server', ['client rentnerpdf:document-change']],
+        ] as const) {
+            const { changes, sent } = followServer()
+            changes.read(received, 'render.ts', consumer)
+            changes.change([modules['render.ts']!])
+            jest.advanceTimersByTime(1_000)
+            expect(sent).toEqual([...events])
+        }
+    })
+
     test('knows a module whose page gets only a part of it', () => {
         const { changes, sent } = followServer()
         changes.read(invoice, 'render.ts', 'server')
