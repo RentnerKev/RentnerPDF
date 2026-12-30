@@ -74,10 +74,11 @@ const defaultFontAsset = /NotoSans-[\w-]+\.ttf/
 // first source of that kind (#529). A viewer for PDFs reads the parts of the
 // first page from memory and starts its worker and file with its first render:
 // 28,082 bytes for openPdf and 114,656 bytes for PdfViewer.
-// 1.5.0: the page, zoom and sidebar that a document asks for (#553): 116,476
-// bytes for PdfViewer.
-const viewerCoreBudget = 28 * 1024
-const viewerBudget = 114 * 1024
+// 1.5.0: the page, zoom and sidebar that a document asks for, also when their
+// part of the file cannot be loaded (#553): 28,852 bytes for openPdf and about
+// 117,100 bytes for PdfViewer.
+const viewerCoreBudget = 28.5 * 1024
+const viewerBudget = 115 * 1024
 // The canvas preview (1.3.1) and the parts of the viewer it shares, without
 // its toolbar, search field, sidebar and the tools for comments.
 // 1.3.2: pages keep whole device pixels and can fill the width beyond 100%,

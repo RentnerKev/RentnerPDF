@@ -21,18 +21,16 @@ export function useRoomForPages(
     useLayoutEffect(() => {
         const element = viewer.current as ScrollViewport | null
         if (element === null || wish === undefined) return
-        const { clientWidth } = element
-        if (clientWidth > 0) {
-            if (clientWidth < narrowViewer) onNarrow()
-            return
+        const observer =
+            browser.ResizeObserver && new browser.ResizeObserver(check)
+        function check() {
+            const width = element!.clientWidth
+            if (width === 0) return
+            observer?.disconnect()
+            if (width < narrowViewer) onNarrow()
         }
-        if (browser.ResizeObserver === undefined) return
-        const observer = new browser.ResizeObserver(() => {
-            if (element.clientWidth === 0) return
-            observer.disconnect()
-            if (element.clientWidth < narrowViewer) onNarrow()
-        })
-        observer.observe(element)
-        return () => observer.disconnect()
+        observer?.observe(element)
+        check()
+        return () => observer?.disconnect()
     }, [viewer, wish, onNarrow])
 }
