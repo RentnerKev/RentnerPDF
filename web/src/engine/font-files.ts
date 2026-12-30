@@ -35,12 +35,15 @@ export function firstFontPath(fonts: EngineOptions['fonts']): number {
     return listed(fonts).findIndex((font) => isPlace(font) && isPath(font))
 }
 
-/** The position of the first font that only a disk has, or -1. */
-export function firstDiskFont(fonts: EngineOptions['fonts']): number {
-    return listed(fonts).findIndex(
-        (font) =>
-            isPlace(font) && (isPath(font) || /^file:/i.test(String(font))),
-    )
+/** The first font that only a disk has: its name for messages and its path. */
+export function firstDiskFont(
+    fonts: EngineOptions['fonts'],
+): { readonly name: string; readonly place: string } | undefined {
+    for (const [index, font] of listed(fonts).entries()) {
+        if (isPlace(font) && (isPath(font) || /^file:/i.test(String(font))))
+            return { name: `fonts[${index}]`, place: String(font) }
+    }
+    return undefined
 }
 
 /** What to do about a path where there are no files. */
@@ -103,10 +106,8 @@ async function fetchFont(url: URL, name: string): Promise<Uint8Array> {
     return new Uint8Array(await response.arrayBuffer())
 }
 
-async function loadFont(
-    place: string | URL,
-    index: number,
-): Promise<Uint8Array> {
+async function loadFont(place: FontFile, index: number): Promise<Uint8Array> {
+    if (place instanceof Uint8Array) return place
     const name = `fonts[${index}]`
     const files = fileSystem()
     const page = currentLocation()
@@ -145,9 +146,5 @@ export function hasAllFonts(
 
 /** Reads what {@link fontFiles} has no bytes of, all at once. */
 export function readFonts(fonts: readonly FontFile[]): Promise<Uint8Array[]> {
-    return Promise.all(
-        fonts.map((font, index) =>
-            font instanceof Uint8Array ? font : loadFont(font, index),
-        ),
-    )
+    return Promise.all(fonts.map(loadFont))
 }

@@ -41,15 +41,16 @@ async function renderWith(options: EngineOptions): Promise<Uint8Array> {
 
 /** Answers `fetch` until the test has ended. */
 function answer(respond: (url: string) => Response | Promise<Response>) {
-    fetching = spyOn(globalThis, 'fetch').mockImplementation((async (
-        input: string | URL | Request,
+    const fetching = spyOn(globalThis, 'fetch').mockImplementation((async (
+        input: string | URL,
     ) => respond(String(input))) as unknown as typeof fetch)
+    stopAnswering = () => fetching.mockRestore()
     return fetching
 }
-let fetching: ReturnType<typeof spyOn> | undefined
+let stopAnswering: (() => void) | undefined
 afterEach(() => {
-    fetching?.mockRestore()
-    fetching = undefined
+    stopAnswering?.()
+    stopAnswering = undefined
     configurePdf({})
 })
 
@@ -202,7 +203,7 @@ async function inPage(
 ): Promise<void> {
     const scope = globalThis as { location?: { href: string } }
     const previous = scope.location
-    const builtin = process.getBuiltinModule
+    const builtin = process.getBuiltinModule.bind(process)
     const worker = replaceWorker()
     scope.location = { href: 'https://app.example.test/letters/new' }
     process.getBuiltinModule = undefined as never

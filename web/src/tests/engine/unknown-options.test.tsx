@@ -410,7 +410,7 @@ describe('configurePdf()', () => {
 
     test.each(cases)('refuses %j', async (config, message) => {
         expect(() => configurePdf(config as PdfConfig)).toThrow(message)
-        configurePdf(() => config as object)
+        configurePdf(() => config)
         expect(String(await settle(render(letter)))).toBe(
             `TypeError: ${message}`,
         )

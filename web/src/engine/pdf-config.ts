@@ -77,11 +77,11 @@ function pageOptions({
     threads: _threads,
     ...options
 }: PdfSettings): EngineOptions {
-    const index =
-        browser?.fonts === undefined ? firstDiskFont(options.fonts) : -1
-    if (index !== -1)
+    const font =
+        browser?.fonts === undefined ? firstDiskFont(options.fonts) : undefined
+    if (font !== undefined)
         throw new TypeError(
-            `fonts[${index}] of configurePdf() is a file for the server, which a page cannot read (${String(options.fonts?.[index])}). Name the fonts of the page, too: configurePdf({ fonts, browser: { fonts: ['/fonts/Brand.woff2'] } })`,
+            `${font.name} of configurePdf() is a file for the server, which a page cannot read (${font.place}). Name the fonts of the page, too: configurePdf({ fonts, browser: { fonts: ['/fonts/Brand.woff2'] } })`,
         )
     return { ...options, ...browser }
 }
