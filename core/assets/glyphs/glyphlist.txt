@@ -1,5 +1,8 @@
-# The Adobe Glyph List with the names of TeX fonts, in byte order of the names:
-# a glyph name, a semicolon and the code points of its text.
+# The Adobe Glyph List with the names of TeX fonts.
+# Copyright 2002-2019 Adobe. THIRD_PARTY_NOTICES.md has the license.
+#
+# The lines are in byte order of the names. Each has a glyph name, a semicolon
+# and the code points of its text.
 # A character gets the first of its names, or the one with an asterisk.
 # Run `bun scripts/pack-glyph-names.ts` after a change.
 A;0041

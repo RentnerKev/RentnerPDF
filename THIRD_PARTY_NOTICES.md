@@ -1,48 +1,32 @@
 # Third-party notices
 
-RentnerPDF is MIT-licensed (see [LICENSE](LICENSE)). `@rentnerkev/pdf` ships this notice, the Noto Sans files, the substitute fonts of the PDF viewer and the WebAssembly engine. The native platform packages ship this notice and their respective native engine. The engines include Tailwind's default theme, hyphenation patterns, the dictionary of Brotli, the EN 16931 code lists, tables derived from the e-invoice XML schemas and the sRGB ICC profiles of PDF/A output intents. Each third-party component is distributed under its own license.
+RentnerPDF is distributed under the [MIT license](LICENSE). Its engines have no third-party dependencies, but parts of their code are adapted from other projects, and the packages ship fonts and data of others. Their licenses ask for the notices in this file.
 
-Each engine tarball includes its build profile, enabled features and the license for the embedded ICC profiles.
+`@rentnerkev/pdf` ships this file, the default fonts, the substitute fonts of the PDF viewer and the WebAssembly engines. Each native platform package ships this file and its engine. At the end, the packages list the engines they contain, with the license of the embedded ICC profiles.
 
-RentnerPDF's PDF reader, serializer, DEFLATE codec, interpreter geometry, image decoders and PDF output are maintained in `core/src/` under the project's [MIT license](LICENSE). The PDF output is adapted from krilla 0.8.2 (MIT OR Apache-2.0, Copyright (c) 2024 Laurenz Stampfl): it keeps krilla's drawing interface, validation rules, content hashing and font embedding on RentnerPDF's own writer and geometry. [krilla's license](#pdf-output-adapted-from-krilla) The writer's formatting of PDF reals adapts the `f32` path of Ryū (Apache-2.0 OR BSL-1.0, Copyright 2018 Ulf Adams). [Ryū's license](#real-number-formatting-adapted-from-ryu) Its hash maps use FxHash, adapted from `rustc-hash` (Apache-2.0 OR MIT, The Rust Project Developers). [rustc-hash's license](#fxhash-adapted-from-rustc-hash) Its SFNT font reader follows the table reading of fontations' `read-fonts` 0.41 and the font attributes, TrueType outlines, font variations and metrics of `skrifa` 0.44 (MIT OR Apache-2.0, Copyright (c) 2019 Fontations Developers). [fontations' license](#font-reading-adapted-from-fontations)
+Paths below `core/`, `web/` and `scripts/` refer to the [source code](https://github.com/RentnerKev/RentnerPDF). The fonts that only the tests and benchmarks of the repository use are listed in [`fixtures/fonts/`](https://github.com/RentnerKev/RentnerPDF/blob/main/fixtures/fonts/README.md).
 
-The PDF interpreter of the native letterhead redraw is maintained in `core/src/interpreter/` under the project's MIT license. It is adapted from Hayro (MIT OR Apache-2.0, Copyright (c) The Hayro Authors). [Hayro's license](#pdf-interpreter-adapted-from-hayro)
+## Projects under the MIT License
 
-## PDF interpreter adapted from Hayro
+RentnerPDF contains code or data of these projects. Those that offer a choice of licenses are used under the MIT License.
 
-The PDF interpreter in `core/src/interpreter/` is adapted from [Hayro](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def) (`hayro-interpret`, `hayro-syntax` and `hayro-font`), its CMap parser and image codecs from the Hayro crates `hayro-cmap` 0.1.2, `hayro-postscript` 0.2.0, `hayro-ccitt` 0.6.0, `hayro-jbig2` 0.5.0 and `hayro-jpeg2000` 0.6.0. They are distributed under MIT OR Apache-2.0. The native PDF/A and PDF/UA letterhead redraw interprets the letterhead page with it. Its typed object views read through the document index, page tree and stream filters of `pdf`, which the ordinary importer uses too. RentnerPDF uses it under the MIT license:
+| Project                                                                                          | Copyright                                                  | Part of RentnerPDF                                                                      |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [Hayro](https://github.com/LaurenzV/hayro/tree/3f3825c3e50bb41ed6ec6c3f4b6007978bd13def)         | Copyright (c) The Hayro Authors                            | The PDF interpreter in `core/src/interpreter/`, with its CMap parser and image decoders |
+| [krilla](https://github.com/LaurenzV/krilla/tree/e750d27eeb5c5f2ce534209fd90b3206c522d39e) 0.8.2 | Copyright (c) 2024 Laurenz Stampfl                         | The PDF output in `core/src/pdf/`                                                       |
+| [fontations](https://github.com/googlefonts/fontations)                                          | Copyright (c) 2019 Fontations Developers                   | The font readers in `core/src/fonts/` and the color glyphs in `core/src/pdf/text/colr/` |
+| [pdf-writer](https://github.com/typst/pdf-writer) 0.15                                           | The authors of pdf-writer (its license names no holder)    | The interface and parts of the PDF writer in `core/src/pdf/writer/`                     |
+| [kurbo](https://github.com/linebender/kurbo) 0.13                                                | Copyright (c) 2018 Raph Levien                             | The interface and parts of the geometry in `core/src/geometry/`                         |
+| [rustc-hash](https://github.com/rust-lang/rustc-hash) 2.1.4                                      | Copyright (c) The Rust Project Developers                  | The hash function in `core/src/hash/fx.rs`                                              |
+| [Brotli](https://github.com/google/brotli)                                                       | Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors. | The dictionary and the word transforms for WOFF2 fonts in `core/src/brotli/`            |
+| [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) 4.3.5                                | Copyright (c) Tailwind Labs, Inc.                          | The default theme, unchanged, in `core/assets/theme/tailwind-theme.css`                 |
 
-```text
-Copyright (c) The Hayro Authors
+- **Hayro:** The interpreter comes from `hayro-interpret`, `hayro-syntax` and `hayro-font`, the CMap parser and the image decoders from `hayro-cmap` 0.1.2, `hayro-postscript` 0.2.0, `hayro-ccitt` 0.6.0, `hayro-jbig2` 0.5.0 and `hayro-jpeg2000` 0.6.0. The PDF viewer draws pages with it, and PDF/A and PDF/UA output redraws letterheads with it.
+- **fontations:** Reading TrueType, CFF, CFF2 and Type 1 fonts with their outlines, variations, metrics, bitmap, SVG and color glyphs follows `read-fonts` 0.41, `skrifa` 0.44 and `font-types`. The list of fonts that need their instructions comes from `skrifa`.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
-of the Software, and to permit persons to whom the Software is furnished to do
-so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-## PDF output adapted from krilla
-
-The PDF output in `pdf` (documents, drawing, fonts, tagging, navigation, forms, embedded files, metadata and validation) is adapted from [krilla 0.8.2](https://github.com/LaurenzV/krilla/tree/e750d27eeb5c5f2ce534209fd90b3206c522d39e), which is distributed under MIT OR Apache-2.0. RentnerPDF uses it under the MIT license:
+The MIT License:
 
 ```text
-MIT License
-
-Copyright (c) 2024 Laurenz Stampfl
-
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights
@@ -62,9 +46,201 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Real-number formatting adapted from ryu
+Four of the [hyphenation patterns](#hyphenation-patterns) are under the same license.
 
-The shortest round-trip formatting of PDF reals in `pdf` (`core/src/pdf/writer/real.rs`) adapts the `f32` path of [Ryū](https://github.com/ulfjack/ryu) by Ulf Adams, as ported to Rust in the [`ryu`](https://github.com/dtolnay/ryu) crate 1.0.23 by David Tolnay. Both are distributed under Apache-2.0 OR BSL-1.0. RentnerPDF uses it under the Boost Software License 1.0:
+## pdf.js and Apache PDFBox
+
+These parts come from projects under the Apache License 2.0. Hayro ported them to Rust, and RentnerPDF has changed them further.
+
+| Project                                                                                   | Copyright                                                                              | Part of RentnerPDF                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [pdf.js](https://github.com/mozilla/pdf.js/tree/06f44916c8936b92f464d337fe3a0a6b2b78d5b4) | Copyright 2012 Mozilla Foundation                                                      | The conversion of calibrated colors in `core/src/interpreter/color/cal_rgb.rs` and `cal_gray.rs`, and glyph names of TeX fonts in `core/assets/glyphs/glyphlist.txt` |
+| [Apache PDFBox](https://github.com/apache/pdfbox)                                         | Copyright 2014 The Apache Software Foundation. Copyright (c) 2002-2007, www.pdfbox.org | The list of dictionary keys in `core/src/interpreter/syntax/object/dict.rs`                                                                                          |
+
+Apache PDFBox includes software developed at The Apache Software Foundation (<http://www.apache.org/>). It is based on source code originally developed in the PDFBox and FontBox projects.
+
+```text
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+```
+
+## Ryū
+
+The formatting of numbers in `core/src/pdf/writer/real.rs` adapts the `f32` path of [Ryū](https://github.com/ulfjack/ryu) by Ulf Adams, as ported to Rust in the [`ryu`](https://github.com/dtolnay/ryu) crate 1.0.23 by David Tolnay. Both are distributed under Apache-2.0 OR BSL-1.0. RentnerPDF uses it under the Boost Software License 1.0:
 
 ```text
 Copyright 2018 Ulf Adams
@@ -94,109 +270,127 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-## FxHash adapted from rustc-hash
+## tiny-skia
 
-The hash maps of `pdf` and `interpreter` use the shared FxHash implementation (`core/src/hash/fx.rs`), adapted from [`rustc-hash`](https://github.com/rust-lang/rustc-hash) 2.1.4, which is distributed under Apache-2.0 OR MIT. RentnerPDF uses it under the MIT license:
-
-```text
-Copyright (c) The Rust Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-```
-
-## Brotli dictionary
-
-The decoder for WOFF2 fonts in `core/src/brotli/` is written for RentnerPDF after [RFC 7932](https://www.rfc-editor.org/rfc/rfc7932). The dictionary of the format (`core/assets/brotli/dictionary.bin`) and its word transforms come from [Brotli](https://github.com/google/brotli), which is distributed under the MIT license:
+The matrix calculations in `core/src/geometry/matrix.rs` are adapted from `tiny-skia-path` 0.12 of [tiny-skia](https://github.com/linebender/tiny-skia).
 
 ```text
-Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
+Copyright (c) 2011 Google Inc. All rights reserved.
+Copyright (c) 2020 Yevhenii Reizner All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in
+    the documentation and/or other materials provided with the
+    distribution.
+
+  * Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived
+    from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## Font reading adapted from fontations
+## OpenJPEG
 
-The SFNT font reader (`core/src/fonts/sfnt.rs` and `core/src/fonts/sfnt/`) adapts the table reading of [fontations](https://github.com/googlefonts/fontations)' `read-fonts` 0.41 and the font attributes of `skrifa` 0.44, including the standard Macintosh glyph names and the Mac Roman mapping. Its TrueType outlines, font variations and metrics adapt `skrifa` 0.44 with the `read-fonts` tables they read and the fixed-point arithmetic of `font-types`: the unhinted outline loader and its path conversion (`core/src/fonts/sfnt/outline.rs`, with the pen interface in `core/src/fonts/pen.rs`), `glyf` and `loca` (`core/src/fonts/sfnt/glyf.rs`), `gvar` with its interpolation of untouched points (`core/src/fonts/sfnt/gvar.rs`), `fvar` and `avar` locations (`core/src/fonts/sfnt/fvar.rs`, `core/src/fonts/sfnt/avar.rs`), item variation stores and delta-set index maps (`core/src/fonts/sfnt/variations.rs`), `HVAR` and `MVAR` (`core/src/fonts/sfnt/hvar.rs`, `core/src/fonts/sfnt/mvar.rs`), global and glyph metrics (`core/src/fonts/sfnt/metrics.rs`, with side bearings in `core/src/fonts/sfnt/hmtx.rs`) and the 16.16, 2.14 and 26.6 fixed-point types (`core/src/fonts/sfnt/fixed.rs`). Fontations is distributed under MIT OR Apache-2.0. RentnerPDF uses it under the MIT license:
+The conversion of CIELab colors in `core/src/interpreter/codec/jpx.rs` comes from [OpenJPEG](https://github.com/uclouvain/openjpeg), and the bit-plane decoder of JPEG 2000 follows ideas from it.
 
 ```text
-Copyright (c) 2019 Fontations Developers
+The copyright in this software is being made available under the 2-clauses
+BSD License, included below. This software may be subject to other third
+party and contributor rights, including patent rights, and no such rights
+are granted under this license.
 
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
+Copyright (c) 2002-2014, Universite catholique de Louvain (UCL), Belgium
+Copyright (c) 2002-2014, Professor Benoit Macq
+Copyright (c) 2003-2014, Antonin Descampe
+Copyright (c) 2003-2009, Francois-Olivier Devaux
+Copyright (c) 2005, Herve Drolon, FreeImage Team
+Copyright (c) 2002-2003, Yannick Verschueren
+Copyright (c) 2001-2003, David Janssens
+Copyright (c) 2011-2012, Centre National d'Etudes Spatiales (CNES), France
+Copyright (c) 2012, CS Systemes d'Information, France
 
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
+All rights reserved.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS `AS IS'
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
 ```
 
-The PostScript font reader (`core/src/fonts/ps.rs` and `core/src/fonts/ps/`) adapts CFF and Type 1 reading, charstring evaluation, and the standard CFF strings, encodings and charsets from `read-fonts` 0.41, plus unhinted CFF and CFF2 outlines from `skrifa` 0.44. The pen in `core/src/fonts/pen.rs` follows the `OutlinePen` interface.
+## Adobe Glyph List
 
-The TrueType instruction interpreter uses the hint-dependent font names and instruction-table fingerprints listed by fontations in `skrifa` 0.44.
+The engines embed the names and characters of the [Adobe Glyph List](https://github.com/adobe-type-tools/agl-aglfn) 2.0 and of Adobe's list for ITC Zapf Dingbats. The first is part of `core/assets/glyphs/glyphlist.txt`, the second is in `core/src/interpreter/pdf_font/generated/zapf_dings.rs`.
 
-The bitmap and SVG glyph readers (`core/src/fonts/sfnt/bitmap.rs` and `core/src/fonts/sfnt/svg.rs`) adapt the corresponding tables from `read-fonts` 0.41 and the bitmap strike selection and placement from `skrifa` 0.44.
+```text
+Copyright 2002-2019 Adobe (http://www.adobe.com/).
 
-The colour glyph reader (`core/src/pdf/text/colr/`) follows COLR and CPAL table reading from `read-fonts` 0.41 and paint traversal, variation resolution and gradient normalization from `skrifa` 0.44.
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
 
-## Unicode character data and segmentation
+Redistributions of source code must retain the above copyright notice,
+this list of conditions and the following disclaimer.
 
-The engines embed tables generated from the [Unicode 18.0.0 Character Database](https://www.unicode.org/Public/18.0.0/ucd/) under Unicode License V3.
+Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
 
-The engines use adapted ICU4X 2.4.0 segmentation code and tables. The Thai, Lao, Khmer and Myanmar dictionaries are derived from ICU word break data. [ICU4X source](https://github.com/unicode-org/icu4x/tree/031d9e89f6a3fd26a14491e090729d46094328fd) · [Dictionary sources](https://github.com/unicode-org/icu/tree/release-79.1rc/icu4c/source/data/brkitr/dictionaries)
+Neither the name of Adobe nor the names of its contributors may be
+used to endorse or promote products derived from this software without
+specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## Unicode data and text segmentation
+
+The engines embed tables that are generated from the [Unicode 18.0.0 Character Database](https://www.unicode.org/Public/18.0.0/ucd/) under Unicode License V3.
+
+The rules for graphemes and line breaks are generated from [ICU4X 2.4.0](https://github.com/unicode-org/icu4x/tree/031d9e89f6a3fd26a14491e090729d46094328fd), and the code that applies them is adapted from it. The Thai, Lao, Khmer and Myanmar dictionaries are derived from the [word break data of ICU](https://github.com/unicode-org/icu/tree/release-79.1rc/icu4c/source/data/brkitr/dictionaries).
 
 ```text
 UNICODE LICENSE V3
@@ -331,7 +525,7 @@ THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
 ```
 
-## Universal Shaping Engine categories from HarfBuzz
+## HarfBuzz
 
 The categories of the Universal Shaping Engine in `core/src/text/shaper/unicode_data.rs` are generated by `scripts/generate-shaping-data.ts` with the rules of HarfBuzz's [`src/gen-use-table.py`](https://github.com/harfbuzz/harfbuzz/blob/ce1ecd7c08210383bd5f92da0374418db27c2a6c/src/gen-use-table.py) from the Unicode data above and Microsoft's overrides in HarfBuzz's [`src/ms-use`](https://github.com/harfbuzz/harfbuzz/tree/cdbe72ca8bf2c077e91ae10c4e428e1183d7d5ec/src/ms-use). The syllable grammar in `core/src/text/shaper/universal.rs` follows HarfBuzz's `hb-ot-shaper-use-machine.rl`. HarfBuzz is distributed under the "Old MIT" license:
 
@@ -373,7 +567,7 @@ ON AN "AS IS" BASIS, AND THE COPYRIGHT HOLDER HAS NO OBLIGATION TO
 PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 ```
 
-## E-invoice XML schema structure from UN/CEFACT and OASIS
+## E-invoice XML schemas
 
 The schema check of the e-invoice validation uses tables in `core/src/invoice/validate/structure/` (`cii.rs`, `ubl.rs` and `words.rs`). `scripts/generate-invoice-schemas.ts` derives them from the XML schemas in the [KoSIT XRechnung configuration 3.0.2 (2026-08-31)](https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31): the element names, their order and number, the attributes and the value types. The tables keep none of the schemas' annotations or documentation. Each generated file names its source schemas and repeats their notices.
 
@@ -427,9 +621,21 @@ WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL NOT INFRINGE ANY RIGHTS OR
 ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
 ```
 
+## EN 16931 code lists
+
+The validation of e-invoices checks codes against the lists for EN 16931 that the European Commission publishes: the releases of 15.11.2026 and, for XRechnung, of 15.05.2026. `scripts/generate-invoice-code-lists.ts` pins both by their SHA-256 and generates `core/src/invoice/validate/codes/lists.rs` and `web/src/invoice/unit-codes.generated.ts`.
+
+The lists are changed: only the codes are kept, in compact tables, and a few codes follow the validation artefacts of CEN 1.3.17 and 1.3.16 instead. The generator names each of these changes.
+
+| Item      | Value                                                                                                                                                                                                                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Source    | European Commission, eInvoicing code lists: [15.11.2026](https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974/digital-genericodes-2026-11-15.zip), [15.05.2026](https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974/digital-genericodes-2026-05-15.zip) |
+| Copyright | © European Union                                                                                                                                                                                                                                                                                                   |
+| License   | [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)                                                                                                                                                                                                         |
+
 ## Noto Sans
 
-The default font family (D-21), shipped as unmodified files in `dist/fonts/` (source: `web/src/fonts/`) and registered unless `createEngine({ defaultFont: false })` is used.
+The default font family, shipped as unmodified files in `dist/fonts/` (source: `web/src/fonts/`).
 
 | Item      | Value                                                                                                                                                                       |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -445,13 +651,13 @@ The default font family (D-21), shipped as unmodified files in `dist/fonts/` (so
 
 The PDF viewer draws text in the 14 standard PDF fonts that a PDF does not embed with these Type 1 fonts. They ship as unmodified files next to the Noto Sans files in `dist/fonts/` (source: `web/src/fonts/`), and the viewer loads them only when a page uses them.
 
-| Item      | Value                                                                                                                                                                                               |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Files     | `FoxitSans*.pfb`, `FoxitSerif*.pfb`, `FoxitFixed*.pfb` (regular, bold, italic, bold italic), `FoxitSymbol.pfb`, `FoxitDingbats.pfb`                                                                 |
-| Copyright | Copyright 2014 PDFium Authors; original code copyright 2014 Foxit Software Inc.                                                                                                                     |
-| License   | BSD-style license of PDFium, below; full text in `dist/fonts/LICENSE_FOXIT`                                                                                                                         |
-| Source    | Extracted from [PDFium](https://pdfium.googlesource.com/pdfium/), as vendored by [Hayro](https://github.com/LaurenzV/hayro) at commit `3edadef18b22fa36c9e836306beac99282fa1ff7` (hayro-font 0.6.0) |
-| Integrity | Download URLs and SHA-256 hashes in `dist/fonts/foxit-sources.json`; the test suite verifies them                                                                                                   |
+| Item      | Value                                                                                                                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Files     | `FoxitSans*.pfb`, `FoxitSerif*.pfb`, `FoxitFixed*.pfb` (regular, bold, italic, bold italic), `FoxitSymbol.pfb`, `FoxitDingbats.pfb`                                                          |
+| Copyright | Copyright 2014 PDFium Authors; original code copyright 2014 Foxit Software Inc.                                                                                                              |
+| License   | BSD-style license of PDFium, below; full text in `dist/fonts/LICENSE_FOXIT`                                                                                                                  |
+| Source    | [PDFium](https://pdfium.googlesource.com/pdfium/), taken from the copy in [Hayro](https://github.com/LaurenzV/hayro) at commit `3edadef18b22fa36c9e836306beac99282fa1ff7` (hayro-font 0.6.0) |
+| Integrity | Download URLs and SHA-256 hashes in `dist/fonts/foxit-sources.json`; the test suite verifies them                                                                                            |
 
 ```text
 Copyright 2014 PDFium Authors. All rights reserved.
@@ -483,47 +689,17 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## Tailwind CSS default theme
-
-`core/assets/theme/tailwind-theme.css` is Tailwind CSS v4.3.5's `theme.css`, embedded unchanged in the engine as RentnerPDF's built-in default theme (D-22).
-
-Source: <https://github.com/tailwindlabs/tailwindcss>
-
-```text
-MIT License
-
-Copyright (c) Tailwind Labs, Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
 ## Hyphenation patterns
 
-The engine builds its Knuth–Liang tries from the unmodified hyph-utf8 files in `core/assets/hyphenation/`. The default build embeds patterns for five languages under their respective licenses. [hyph-utf8 project](https://www.hyphenation.org/tex), [pattern files used by hypher 0.1.8](https://github.com/typst/hypher/tree/d81cc506416bffef2a75ee2dc969d4b41bc36613/patterns)
+The engines embed patterns of the [hyph-utf8 project](https://www.hyphenation.org/tex) for five languages. `core/assets/hyphenation/` holds the [unmodified files](https://github.com/typst/hypher/tree/d81cc506416bffef2a75ee2dc969d4b41bc36613/patterns).
 
-| Language                   | Pattern file       | Copyright                                                                    | License                               |
-| -------------------------- | ------------------ | ---------------------------------------------------------------------------- | ------------------------------------- |
-| German (reformed spelling) | `hyph-de-1996.tex` | Copyright (c) 2013-2024 Deutschsprachige Trennmustermannschaft               | MIT                                   |
-| English (American)         | `hyph-en-us.tex`   | Copyright (C) 1990, 2004, 2005 Gerard D.C. Kuiken                            | Notice below                          |
-| Spanish                    | `hyph-es.tex`      | Copyright (C) 1993, 1997 Javier Bezos, 2001-2019 Javier Bezos, CervanTeX     | MIT                                   |
-| French                     | `hyph-fr.tex`      | Copyright (C) 1994-2002 Daniel Flipo, Bernard Gaulle, 2016 Arthur Reutenauer | MIT                                   |
-| Italian                    | `hyph-it.tex`      | Copyright (C) 2008-2011 Claudio Beccari                                      | MIT (the file offers LPPL 1.3 or MIT) |
+| Language                   | Pattern file       | Copyright                                                                    | License                                                                  |
+| -------------------------- | ------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| German (reformed spelling) | `hyph-de-1996.tex` | Copyright (c) 2013-2024 Deutschsprachige Trennmustermannschaft               | [MIT](#projects-under-the-mit-license)                                   |
+| English (American)         | `hyph-en-us.tex`   | Copyright (C) 1990, 2004, 2005 Gerard D.C. Kuiken                            | Notice below                                                             |
+| Spanish                    | `hyph-es.tex`      | Copyright (C) 1993, 1997 Javier Bezos, 2001-2019 Javier Bezos, CervanTeX     | [MIT](#projects-under-the-mit-license)                                   |
+| French                     | `hyph-fr.tex`      | Copyright (C) 1994-2002 Daniel Flipo, Bernard Gaulle, 2016 Arthur Reutenauer | [MIT](#projects-under-the-mit-license)                                   |
+| Italian                    | `hyph-it.tex`      | Copyright (C) 2008-2011 Claudio Beccari                                      | [MIT](#projects-under-the-mit-license) (the file offers LPPL 1.3 or MIT) |
 
 The English patterns carry this notice:
 
@@ -533,92 +709,8 @@ are permitted in any medium without royalty provided the copyright
 notice and this notice are preserved.
 ```
 
-The MIT license of the other patterns:
+The Dutch patterns are not part of the npm packages. The Cargo feature `hyphenation-dutch` embeds `hyph-nl.tex` (Copyright (C) 1996 Piet Tutelaers, [LPPL version 1 or later](https://www.latex-project.org/lppl/)).
 
-```text
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+## ICC profiles
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-The optional Cargo feature `hyphenation-dutch` builds and embeds `hyph-nl.tex` (Copyright (C) 1996 Piet Tutelaers, [LPPL version 1 or later](https://www.latex-project.org/lppl/)). The npm packages embed the five default languages.
-
-## sRGB ICC profiles
-
-PDF/A output (`standard="pdf-a-…"`, Phase 5) embeds an sRGB ICC profile as its output intent and for its colors. The `pdf` module compiles the profiles (`core/assets/icc/`) into the engine: `sRGB-v4.icc` (PDF 1.7 and later, used for PDF/A-2, PDF/A-3 and PDF/A-4) and `sRGB-v2-magic.icc` (PDF 1.4, used for PDF/A-1), with the matching grey profiles.
-
-| Item    | Value                                                                                                                                                  |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Source  | [saucecontrol/Compact-ICC-Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles), as vendored by [krilla](https://github.com/LaurenzV/krilla) |
-| License | CC0 1.0 Universal (public domain dedication); no attribution required, listed here for provenance                                                      |
-
-The PDF interpreter (`core/assets/icc/`) compiles a compact CMYK profile, `CGATS001Compat-v2-micro.icc` from the same collection, into the native engine. It converts the DeviceCMYK colors of redrawn letterheads to sRGB and is available under CC0 1.0 Universal (`core/assets/icc/LICENSE`).
-
-## EN 16931 code lists
-
-The e-invoice validation checks codes against the code lists for EN 16931 that the European Commission publishes. `scripts/generate-invoice-code-lists.ts` downloads the genericode releases of 15.11.2026 (`digital-genericodes-2026-11-15.zip`) and, for XRechnung, of 15.05.2026 (`digital-genericodes-2026-05-15.zip`), both pinned by their SHA-256, and generates `core/src/invoice/validate/codes/lists.rs` and, with the unit codes for `createInvoice()`, `web/src/invoice/unit-codes.generated.ts`. Only the codes are kept, packed into compact tables: the newer release and what differs in the older one. A few codes are changed so that the lists match those of the CEN validation artefacts, which the validation follows: 1.3.17 and, for XRechnung, 1.3.16 in the pinned KoSIT configuration. B (transferred VAT, for Italy) is added to UNTDID 5305 in both. In the lists for XRechnung, STD replaces STN in ISO 4217, the withdrawn address schemes 0219 and 0220 stay, CII accepts AN in place of SS as a country, and UBL does not accept 18 newer codes of UNTDID 4451 yet. The generator lists each change.
-
-| Item      | Value                                                                                                                                                              |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Source    | [European Commission, eInvoicing code lists](https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974/digital-genericodes-2026-05-15.zip) |
-| Copyright | © European Union                                                                                                                                                   |
-| License   | [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)                                                         |
-
-## Test fonts (repository only)
-
-The `fixtures/fonts/shaping/` files are renamed subsets for the OpenType shaping comparisons. They retain the source fonts' OpenType layout features and variation axes. Each subset is distributed under the SIL Open Font License 1.1 in its accompanying file.
-
-| Fixture       | Source at Google Fonts revision `97b86ff6`                                                                             | License                   |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `Bengali.ttf` | [Noto Sans Bengali](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansbengali) | `shaping/OFL-Bengali.txt` |
-| `Hangul.ttf`  | [Noto Sans KR](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosanskr)           | `shaping/OFL-Hangul.txt`  |
-| `Khmer.ttf`   | [Noto Sans Khmer](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosanskhmer)     | `shaping/OFL-Khmer.txt`   |
-| `Lao.ttf`     | [Noto Sans Lao](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosanslao)         | `shaping/OFL-Lao.txt`     |
-| `Myanmar.ttf` | [Noto Sans Myanmar](https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosansmyanmar) | `shaping/OFL-Myanmar.txt` |
-
-The test suites use these repository-only fonts from `fixtures/fonts/`. Sources, the subsetting command and SHA-256 hashes are in `fixtures/fonts/sources.json`, which the test suite verifies. The subsets retain the original font names and the characters the tests use. `web/` holds some of them packed as WOFF2 and WOFF files by `scripts/generate-web-fonts.ts`, under the license of the font. `malformed/` holds inputs the `font` fuzz target derived from them, deliberately broken and kept as regression tests.
-
-| File                                                                                                                                                                                         | Font                                              | Copyright                                    | License file                                             |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------- |
-| `NotoNaskhArabic-Regular.ttf`, `NotoSansHebrew-Regular.ttf`, `NotoSansThai-Regular.ttf`                                                                                                      | Noto Naskh Arabic, Noto Sans Hebrew and Thai      | Copyright 2022 The Noto Project Authors      | `OFL.txt`                                                |
-| `NotoSansDevanagari-Subset.ttf`                                                                                                                                                              | Noto Sans Devanagari (subset)                     | Copyright 2022 The Noto Project Authors      | `OFL.txt`                                                |
-| `NotoSansSC-Subset.otf`                                                                                                                                                                      | Noto Sans SC (subset)                             | © 2014-2021 Adobe                            | `OFL-NotoSansCJK.txt`                                    |
-| `NotoSansCJKjp-Subset.otf`, `NotoSansCJKsc-Subset.otf`                                                                                                                                       | Noto Sans CJK JP and SC (subsets)                 | © 2014-2021 Adobe                            | `OFL-NotoSansCJK.txt`                                    |
-| `malformed/fuzz-name-record.otf`                                                                                                                                                             | Noto Sans SC (subset, mutated by the fuzzer)      | © 2014-2021 Adobe                            | `OFL-NotoSansCJK.txt`                                    |
-| `NotoColorEmoji-COLRv1-Subset.ttf`, `NotoColorEmoji-CBDT-Subset.ttf`                                                                                                                         | Noto Color Emoji 2.051 (subsets)                  | Copyright 2022 Google Inc.                   | `OFL-NotoColorEmoji.txt`                                 |
-| `NotoEmoji-sbix-Subset.ttf`, `NotoEmoji-SVG-Subset.ttf`                                                                                                                                      | Google Color Fonts builds of Noto Emoji (subsets) | Copyright 2013 Google, Inc.                  | `Apache-2.0-color-fonts.txt`, `NOTICE-NotoEmoji-SVG.txt` |
-| `OpenSans-Variable-Subset.ttf`                                                                                                                                                               | Open Sans, `wdth` and `wght` axes (subset)        | Copyright 2020 The Open Sans Project Authors | `OFL-OpenSans.txt`                                       |
-| The PostScript tests use unchanged font files from fontations' `font-test-data/test_data/ttf/` and `font-test-data/test_data/type1/` at revision `81cd26741b1e12d378849c1c744ec01754cc4ae3`. |
-
-| File                                                                                  | Font                                                                                                               | Copyright                                    | License file                                               |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------- |
-| `fontations/notoserif-regular.subset.pfa`, `fontations/notoserif-regular.subset.pfb`  | Noto Serif Regular 2.007 as Type 1 (subsets)                                                                       | Copyright 2015-2021 Google LLC               | `fontations/OFL.txt`                                       |
-| `fontations/noto_serif_display_trimmed.ttf`, `fontations/charstring_path_ops.ttf`     | Noto Serif Display, CFF (subsets)                                                                                  | Copyright 2022 The Noto Project Authors      | `fontations/OFL.txt`                                       |
-| `fontations/NotoSansJP-Regular.subset.otf`                                            | Noto Sans CJK JP (subset)                                                                                          | © 2014-2021 Adobe                            | `fontations/OFL.txt`                                       |
-| `fontations/material_icons_subset.ttf`, `fontations/material_icons_subset_matrix.ttf` | Google Material Icons (one-glyph subsets)                                                                          | Copyright 2019-2023 Google LLC               | `fontations/Apache-2.0.txt`                                |
-| `fontations/cantarell_vf_trimmed.ttf`                                                 | [Cantarell](https://cantarell.gnome.org/) (variable CFF2 subset)                                                   | Copyright 2019 The Cantarell Project Authors | `fontations/OFL-Cantarell.txt`                             |
-| `fontations/test_glyphs-glyf_colr_1_variable.ttf`                                     | Fontations' variable COLR test font, adapted from [Google Color Fonts](https://github.com/googlefonts/color-fonts) | Google and Fontations contributors           | `Apache-2.0-color-fonts.txt`, `fontations/LICENSE-MIT.txt` |
-
-`fontations/` holds small fonts from fontations' `font-test-data` (revision `81cd26741b1e12d378849c1c744ec01754cc4ae3`) for the differential tests of the TrueType outline, variation and metrics reader. The files are unchanged copies from `font-test-data/test_data/ttf/` at that revision.
-
-| File                                                                                                                                                                                                                          | Font                                                                        | Copyright                                | License file                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- |
-| `fontations/Amstelvar-avar2.A.ttf`                                                                                                                                                                                            | Amstelvar avar2 repro subset (SIL Open Font License 1.1)                    | None stated in the font                  | `fontations/OFL-Amstelvar.txt`                                |
-| `fontations/avar2checker.ttf`                                                                                                                                                                                                 | avar2 checker (Apache-2.0)                                                  | None stated in the font                  | `fontations/Apache-2.0.txt`                                   |
-| `fontations/cubic_glyf.ttf`, `cvar.ttf`, `glyf_components.ttf`, `gvar_use_my_metrics.ttf`, `hvar_with_truncated_adv_index_map.ttf`, `interpolate_this.ttf`, `mostly_off_curve.ttf`, `simple_glyf.ttf`, `starts_off_curve.ttf` | Fontations test fonts compiled from its own TTX sources (MIT OR Apache-2.0) | Copyright (c) 2019 Fontations Developers | `fontations/LICENSE-MIT.txt`, `fontations/LICENSE-APACHE.txt` |
-
-"Noto" is a trademark of Google LLC.
+The engines embed profiles from [Compact ICC Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles) (`core/assets/icc/`): sRGB and grey for the colors and the output intent of PDF/A, and `CGATS001Compat-v2-micro.icc` to convert CMYK colors in the PDF viewer and in redrawn letterheads. They are in the public domain under CC0 1.0 Universal and are listed here for their origin.
