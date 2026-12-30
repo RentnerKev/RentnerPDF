@@ -93,6 +93,11 @@ function allowance(value: XmlInvoiceAllowanceCharge): ReceivedInvoiceAllowance {
     return { ...lineAllowance(value), tax: tax(value.tax) }
 }
 
+/** Whether a decimal is exactly 1, which a number cannot tell. */
+function isOne(decimal: string | undefined): boolean {
+    return decimal !== undefined && /^\+?0*1(?:\.0*)?$/.test(decimal)
+}
+
 function line(value: XmlInvoiceLine): ReceivedInvoiceLine {
     const { item, price, quantity } = value
     const baseQuantity = text(price.baseQuantity)
@@ -107,8 +112,7 @@ function line(value: XmlInvoiceLine): ReceivedInvoiceLine {
         quantity: text(quantity),
         unitCode: text(quantity?.unitCode),
         unitPrice: text(price.netPrice),
-        priceBaseQuantity:
-            Number(baseQuantity) === 1 ? undefined : baseQuantity,
+        priceBaseQuantity: isOne(baseQuantity) ? undefined : baseQuantity,
         charges: value.charges.map(lineAllowance),
         allowances: value.allowances.map(lineAllowance),
         netAmount: text(value.netAmount),

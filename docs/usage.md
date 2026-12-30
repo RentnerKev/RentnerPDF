@@ -2331,7 +2331,7 @@ export async function readInvoice(file: File) {
 }
 ```
 
-- **`invoice`** has the data with the field names of `createInvoice()`, and also `typeCode`, `profile` and `payee`. Values are text as the XML has them, such as `'838.95'` and `'2026-12-01'`: nothing is rounded or converted. A field that is missing or empty is `undefined`, and the groups `seller`, `buyer`, `address`, `tax` and `totals` are always there, so `invoice.seller.address.city` never fails.
+- **`invoice`** has the data with the field names of `createInvoice()`, and also `typeCode`, `profile` and `payee`. Values are text as the XML has them, such as `'838.95'`: nothing is rounded. Dates are `'2026-12-01'` in every syntax, and `text` in `xmlInvoice` has their original characters. A field that is missing or empty is `undefined`, and the groups `seller`, `buyer`, `address`, `tax` and `totals` are always there, so `invoice.seller.address.city` never fails.
 - **`validate()`** checks the rules like [`validateXmlInvoice()`](#validate-invoice-xml) and separates `errors` from `warnings`. An invoice also opens if it breaks rules, so validate it before you use its amounts. For the profiles MINIMUM and BASIC WL, which are no complete invoices, `valid` is `false` and `message` says why.
 - **`toReport()`** returns the [validation report](#validation-report), and **`toPdf({ locale, engine, signal })`** a [PDF to read and print](recipes/zugferd.md#invoices-as-xml). Both always belong to the invoice that was opened, also if you change its bytes afterwards.
 - **`xml`** and **`fileName`** are the original XML and its name, for example to archive the invoice of a PDF. The sender chose the name, so do not use it as a path. For XML without a `File`, pass `openInvoice(xml, { fileName })`.

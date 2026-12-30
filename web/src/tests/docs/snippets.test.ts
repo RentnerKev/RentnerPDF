@@ -727,21 +727,28 @@ describe('recipe snippets', () => {
     })
 
     test('the ZUGFeRD recipe reads and validates an uploaded invoice', async () => {
-        const readUpload = exported<(file: File) => Promise<object>>(
+        const readForm = exported<(form: FormData) => Promise<object>>(
             'recipes/zugferd-upload.ts',
             'readUpload',
         )
+        function readUpload(file: File): Promise<object> {
+            const form = new FormData()
+            form.set('invoice', file)
+            return readForm(form)
+        }
         const { pdf } = cleanResult('recipes/zugferd.tsx')
         const recipe = read('docs/recipes/zugferd.md')
         const shown = await readUpload(new File([pdf], 'invoice.pdf'))
         expect(shown).toEqual({
             number: 'RE-2026-0042',
             seller: 'Muster IT GmbH',
-            amount: '838.95 EUR',
+            amount: '838.95',
+            currency: 'EUR',
             valid: true,
             errors: [],
+            message: undefined,
         })
-        for (const value of Object.values(shown).slice(0, 3))
+        for (const value of Object.values(shown).slice(0, 4))
             expect(recipe).toContain(`, // '${value}'\n`)
 
         const xml = new TextDecoder().decode((await getInvoiceFile(pdf))?.xml)
@@ -760,6 +767,9 @@ describe('recipe snippets', () => {
         const other = await render({ pages: [{}] })
         expect(await readUpload(new File([other], 'letter.pdf'))).toEqual({
             message: 'The PDF contains no electronic invoice',
+        })
+        expect(await readForm(new FormData())).toEqual({
+            message: 'Choose a file',
         })
     })
 

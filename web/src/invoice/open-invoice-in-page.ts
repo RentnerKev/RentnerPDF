@@ -15,8 +15,12 @@ async function sharedEngine() {
 
 const page: InvoicePlatform = {
     getInvoiceFile: async (pdf, options) =>
-        (await sharedEngine())((engine) => engine.getInvoiceFile(pdf, options)),
-    withEngine: async (render) => (await sharedEngine())(render),
+        (await sharedEngine())(
+            (engine) => engine.getInvoiceFile(pdf, options),
+            options.signal,
+        ),
+    withEngine: async (render, signal) =>
+        (await sharedEngine())(render, signal),
     assetBaseUrl: pageAssetBaseUrl,
 }
 

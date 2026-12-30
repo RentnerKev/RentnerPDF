@@ -10,5 +10,7 @@ export const creditNoteTypes: ReadonlySet<string> = /* @__PURE__ */ new Set([
     '396',
     '420',
     '458',
+    '502',
+    '503',
     '532',
 ])

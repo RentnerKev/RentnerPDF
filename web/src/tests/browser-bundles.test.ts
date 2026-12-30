@@ -283,8 +283,8 @@ const selections = [
         // 1.3.2: the loader of the invoice reader, which is Rust in its own
         // WebAssembly module. 1.5.0: it takes an ArrayBuffer too and names
         // other input (#546): 4,139 bytes. It tells a PDF from broken XML
-        // (#583): about 4,430 bytes.
-        budget: 4.5 * 1024,
+        // (#583): about 4,650 bytes.
+        budget: 4.75 * 1024,
         excluded: [
             'engine/backend',
             'engine/default-fonts',
@@ -302,7 +302,7 @@ const selections = [
         symbol: 'validateXmlInvoice',
         // 1.3.2: the validation shares the loader of the invoice reader and
         // its WebAssembly module. 1.5.0: it tells a PDF from broken XML
-        // (#583): 4,361 bytes.
+        // (#583): about 4,490 bytes.
         budget: 4.5 * 1024,
         excluded: [
             'engine/backend',
@@ -338,9 +338,9 @@ const selections = [
         entry: 'browser',
         symbol: 'openInvoice',
         // 1.5.0: the reader and the validation with their loader, the report
-        // and the data of the invoice (#583): about 15,400 bytes. The engine
+        // and the data of the invoice (#583): about 15,800 bytes. The engine
         // for PDFs and the page of `toPdf()` come when they are needed.
-        budget: 15.5 * 1024,
+        budget: 15.75 * 1024,
         excluded: [
             'engine/backend',
             'engine/default-fonts',

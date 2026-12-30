@@ -14,11 +14,28 @@ function headText(file: Uint8Array): string {
     return String.fromCharCode(...file.subarray(0, xmlHeadLength))
 }
 
+/**
+ * The characters of a head without a byte order mark. UTF-16 keeps its ASCII
+ * between zero bytes, as the reader decodes both.
+ */
+function characters(head: string): string {
+    return head
+        .replace(/^(?:\xef\xbb\xbf|\xfe\xff|\xff\xfe|\ufeff)/, '')
+        .replaceAll('\0', '')
+}
+
+/** Whether a head has the header of a PDF. XML can name one in a comment. */
+function hasPdfHeader(head: string): boolean {
+    return head.includes('%PDF-') && !declaration.test(characters(head))
+}
+
 /** Whether a file, or a file that was read as text, starts like a PDF. */
 export function isPdfHead(file: Uint8Array | string): boolean {
-    const head =
-        typeof file === 'string' ? file.slice(0, xmlHeadLength) : headText(file)
-    return head.includes('%PDF-')
+    return hasPdfHeader(
+        typeof file === 'string'
+            ? file.slice(0, xmlHeadLength)
+            : headText(file),
+    )
 }
 
 /**
@@ -29,15 +46,11 @@ export function isPdfHead(file: Uint8Array | string): boolean {
  */
 export function isXmlHead(head: Uint8Array): boolean {
     const bytes = headText(head)
-    // A byte order mark goes, and UTF-16 keeps its ASCII between zero bytes,
-    // as the reader decodes both.
-    const text = bytes
-        .replace(/^(?:\xef\xbb\xbf|\xfe\xff|\xff\xfe)/, '')
-        .replaceAll('\0', '')
+    const text = characters(bytes)
     // XML declares itself or names a namespace anywhere in the head, as
     // invoices do; HTML does neither.
     return (
-        !bytes.includes('%PDF-') &&
+        !hasPdfHeader(bytes) &&
         markup.test(text) &&
         (declaration.test(text) || text.includes('xmlns'))
     )

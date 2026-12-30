@@ -191,7 +191,8 @@ const comparisonCode = /\/invoice-comparison-[\w-]+\.js$/
  * The code of the validation section, which the tab loads with its first
  * result, and the hash of its report, which the PDF of an XML source shares.
  */
-const validationCode = /\/(?:InvoiceValidation|sha256)-[\w-]+\.js$/
+const validationCode =
+    /\/(?:InvoiceValidation|sha256|xml-invoice-report)-[\w-]+\.js$/
 
 /** The code that saves embedded files, which the tab loads with the first. */
 const attachmentCode = /\/InvoiceAttachment-[\w-]+\.js$/

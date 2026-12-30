@@ -467,7 +467,7 @@ Use the native engine to render PDF/A on imported stationery. Its fonts must be 
 
 ## Uploaded invoices
 
-`openInvoice()` opens an invoice that you received: a Factur-X or ZUGFeRD PDF, or an XML file such as an XRechnung. Pass it the `File` of an upload, such as `(await request.formData()).get('invoice')`, or its bytes:
+`openInvoice()` opens an invoice that you received: a Factur-X or ZUGFeRD PDF, or an XML file such as an XRechnung. Pass it the `File` of an upload or its bytes. This function takes the form of a request, `await request.formData()`:
 
 <!-- snippet: web/src/tests/docs/recipes/zugferd-upload.ts#upload -->
 
@@ -475,18 +475,22 @@ Use the native engine to render PDF/A on imported stationery. Its fonts must be 
 import { openInvoice } from '@rentnerkev/pdf'
 
 /** What the page shows about an uploaded PDF or XML file. */
-export async function readUpload(file: File) {
+export async function readUpload(form: FormData) {
+    const file = form.get('invoice')
+    if (!(file instanceof File)) return { message: 'Choose a file' }
     const received = await openInvoice(file)
     if (!received.invoice) return { message: received.message }
 
     const { number, seller, totals, currency } = received.invoice
-    const { valid, errors } = await received.validate()
+    const { valid, errors, message } = await received.validate()
     return {
         number, // 'RE-2026-0042'
         seller: seller.name, // 'Muster IT GmbH'
-        amount: `${totals.payableAmount} ${currency}`, // '838.95 EUR'
+        amount: totals.payableAmount, // '838.95'
+        currency, // 'EUR'
         valid,
-        errors: errors.map(({ rule, message }) => `${rule}: ${message}`),
+        errors: errors.map((error) => `${error.rule}: ${error.message}`),
+        message, // why the rules do not apply, for example to MINIMUM
     }
 }
 ```

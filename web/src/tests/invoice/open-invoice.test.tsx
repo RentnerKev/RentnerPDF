@@ -237,21 +237,25 @@ describe('the data', () => {
 
     test('says what kind of invoice it is', async () => {
         const kinds = await Promise.all(
-            ['380', '389', '381', '261', '384'].map(async (code) => {
-                const { invoice } = await opened(
-                    text.replace(
-                        '<ram:TypeCode>380<',
-                        `<ram:TypeCode>${code}<`,
-                    ),
-                )
-                return [invoice.typeCode, invoice.type]
-            }),
+            ['380', '389', '381', '261', '502', '503', '384'].map(
+                async (code) => {
+                    const { invoice } = await opened(
+                        text.replace(
+                            '<ram:TypeCode>380<',
+                            `<ram:TypeCode>${code}<`,
+                        ),
+                    )
+                    return [invoice.typeCode, invoice.type]
+                },
+            ),
         )
         expect(kinds).toEqual([
             ['380', 'invoice'],
             ['389', 'invoice'],
             ['381', 'credit-note'],
             ['261', 'credit-note'],
+            ['502', 'credit-note'],
+            ['503', 'credit-note'],
             ['384', 'corrected-invoice'],
         ])
         const { invoice } = await opened(invalidXml())
@@ -264,16 +268,22 @@ describe('the data', () => {
         const creditNote = new TextDecoder().decode(
             fixture('e-invoices/all-fields-credit-note.cii.xml'),
         )
-        const { invoice } = await opened(
-            creditNote.replace(
-                '<ram:BasisQuantity unitCode="C62">1<',
-                '<ram:BasisQuantity unitCode="C62">100<',
-            ),
-        )
-        expect(invoice.lines[0]).toMatchObject({
-            unitPrice: '100.00',
-            priceBaseQuantity: '100',
-        })
+        for (const [quantity, expected] of [
+            ['100', '100'],
+            ['1.00', undefined],
+            // A number would round it to 1.
+            ['1.0000000000000001', '1.0000000000000001'],
+        ]) {
+            // eslint-disable-next-line no-await-in-loop -- one invoice after the other
+            const { invoice } = await opened(
+                creditNote.replace(
+                    '<ram:BasisQuantity unitCode="C62">1<',
+                    `<ram:BasisQuantity unitCode="C62">${quantity}<`,
+                ),
+            )
+            expect(invoice.lines[0]?.unitPrice).toBe('100.00')
+            expect(invoice.lines[0]?.priceBaseQuantity).toBe(expected)
+        }
     })
 })
 

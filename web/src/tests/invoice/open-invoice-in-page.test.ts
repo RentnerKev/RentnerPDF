@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test'
 import * as browser from '../../browser.ts'
 import * as root from '../../index.ts'
 import { fixture } from '../fixtures.ts'
+import { settle } from '../settle.ts'
 import { type ServedWorker, servedWorker } from '../worker/fakes.ts'
 
 const { configurePdf, openInvoice } = browser
@@ -57,6 +58,24 @@ test('the engine starts with the first PDF', async () => {
     expect(await openInvoice(new File([], 'empty.pdf'))).toMatchObject({
         code: 'NO_INVOICE',
     })
+})
+
+test('a signal ends the wait for the engine, which starts for others', async () => {
+    const options = Promise.withResolvers<browser.EngineOptions>()
+    configurePdf(() => options.promise)
+    const received = await openInvoice(xml)
+    if (!received.invoice) throw new Error(received.message)
+    const controller = new AbortController()
+    const { signal } = controller
+    const cancelled = [openInvoice(pdf, { signal }), received.toPdf({ signal })]
+    const waiting = openInvoice(pdf)
+    controller.abort()
+    for (const call of cancelled)
+        // eslint-disable-next-line no-await-in-loop -- one call after the other
+        expect(await settle(call)).toMatchObject({ code: 'ABORTED' })
+    options.resolve({})
+    expect((await waiting).invoice?.number).toBe('RE-2026-0042')
+    expect(workers).toHaveLength(1)
 })
 
 test('toPdf() renders in the worker, or with the engine that it gets', async () => {

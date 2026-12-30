@@ -6,6 +6,7 @@
 // entry loads them at runtime from files or URLs, which a Worker does not
 // have.
 import { createEngine as createHostEngine } from './engine/create-engine.ts'
+import { raceAbort } from './engine/abort.ts'
 import { useNoProjectFiles } from './engine/asset-base.ts'
 import { openConfigured, pdfConfig } from './engine/pdf-config.ts'
 import {
@@ -149,7 +150,8 @@ export async function getInvoiceFile(
     source: PdfSource,
     options?: GetInvoiceFileOptions,
 ): Promise<InvoiceFile | undefined> {
-    return (await pdfEngine()).getInvoiceFile(source, options)
+    const engine = await raceAbort(pdfEngine(), options?.signal)
+    return engine.getInvoiceFile(source, options)
 }
 
 /** The root `openInvoice()`, on an engine without fonts like `getInvoiceFile()`. */
