@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()`, the functions, components and types that [write e-invoices](#written-invoices), and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
+> The previews and downloads in the browser, the render worker and the APIs that write e-invoices are still [experimental](#experimental-apis). They become stable in v1.6.0 if no incompatible change follows after v1.5.0.
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -14,6 +14,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 
 - [Install](#install)
 - [Compatibility](#compatibility): runtimes, platforms, frameworks and what CI checks
+- [Experimental APIs](#experimental-apis): what may still change, and until when
 - [IR versioning](#ir-versioning)
 - [Quick start](#quick-start)
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
@@ -124,6 +125,25 @@ What runs where and what the repository's CI checks for it, on every pull reques
 | Tailwind CSS 4, `clsx`, `tailwind-merge` 3             | [Editor support](#editor-support)                                               | CI: the [support matrix](tailwind-support.md) covers every class of Tailwind CSS 4.3.5; theme reading and `tailwind-merge` 3.7.3 in the test suite                                                                                                                                                                                                                                                                                                                                         |
 | Wrangler (Cloudflare Workers)                          | Fonts as Data modules, `defaultFont: false`                                     | CI on Linux x64 with Wrangler 4.177.0: the `workerd` entry bundles the WebAssembly engine, the Worker renders in local workerd ([recipe](recipes/cloudflare-workers.md))                                                                                                                                                                                                                                                                                                                   |
 | Next.js' edge runtime, Nitro's edge presets            | –                                                                               | Not tested                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+
+## Experimental APIs
+
+Everything in this guide is stable, so SemVer applies to it in 1.x, except for these experimental APIs, which a minor release may still change:
+
+| Experimental        | What it covers                                                                                                                                                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Previews, downloads | `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()`                                                                                                                       |
+| Render worker       | `createWorkerEngine()` with the engine that it returns, `serveRenderWorker()` and their protocol (`rentnerpdf-worker/1`)                                                                                                          |
+| Written e-invoices  | `createInvoice()`, `createCreditNote()`, `createCorrection()`, `validateInvoice()`, `invoiceToXml()`, `loadInvoiceValidation()`, `eInvoice` on `Document`, `<InvoiceDocument>` and the other invoice components, with their types |
+
+**They become stable in v1.6.0 if no incompatible change follows after v1.5.0.**
+
+- **Incompatible** is what makes code fail or do something else that worked before: a name or a property that is gone, a value that is no longer accepted, or another meaning.
+- **Additions do not count**, such as a new option, property, field or message of the worker.
+- Each row of the table counts on its own. After an incompatible change, its APIs stay experimental in that release and become stable in the next minor release without one.
+- The checks of these APIs in CI, in Chromium and Firefox and with the official validators, have to pass on `main`, and no open issue may ask for an incompatible change.
+
+The changelog names every incompatible change of an experimental API.
 
 ## IR versioning
 
@@ -2159,7 +2179,7 @@ const labels = (
 
 Lines break greedily at spaces and other opportunities. Three class families (inherited, like their CSS properties) change that:
 
-- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). The npm builds embed German, English, Spanish, French and Italian patterns. `en-GB` uses the English (US) patterns. The optional Rust feature `hyphenation-dutch` adds Dutch patterns and is **experimental**. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) mark a place to break with a hyphen (`hyphens-manual`, the default). Use `hyphens-none` to disable hyphenation. `break-all` also disables automatic and soft hyphenation. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
+- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). The npm builds embed German, English, Spanish, French and Italian patterns. `en-GB` uses the English (US) patterns. Dutch patterns are in no npm build: they need your own build of the engine with the Rust feature `hyphenation-dutch`. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) mark a place to break with a hyphen (`hyphens-manual`, the default). Use `hyphens-none` to disable hyphenation. `break-all` also disables automatic and soft hyphenation. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
 - `text-justify` expands word spaces on non-final lines. It also distributes space between eligible Chinese and Japanese characters and between dictionary words in Thai.
 - `text-pretty` chooses the breaks of the whole paragraph together (Knuth–Plass): even lines, few hyphens, no lonely last word. `text-balance` gives every line of a heading about the same length.
 
@@ -2302,7 +2322,7 @@ const filed = (
 
 ## E-invoices
 
-RentnerPDF writes electronic invoices of EN 16931 and reads, validates and shows the ones you receive: Factur-X and ZUGFeRD as PDF/A-3 with their XML, and XRechnung and other invoices as XML in CII or UBL 2.1. The functions of this section come from the root entry `@rentnerkev/pdf`. Those for received invoices are [stable](#stable-functions-for-received-invoices), and those that write invoices are experimental. They read and validate with the Rust engine: the native addon in Node.js and Bun, and the WebAssembly module `rentnerpdf_invoice.wasm` elsewhere.
+RentnerPDF writes electronic invoices of EN 16931 and reads, validates and shows the ones you receive: Factur-X and ZUGFeRD as PDF/A-3 with their XML, and XRechnung and other invoices as XML in CII or UBL 2.1. The functions of this section come from the root entry `@rentnerkev/pdf`. Those for received invoices are [stable](#stable-functions-for-received-invoices), and those that write invoices are [experimental](#experimental-apis). They read and validate with the Rust engine: the native addon in Node.js and Bun, and the WebAssembly module `rentnerpdf_invoice.wasm` elsewhere.
 
 | Task                                       | API                                                                   | Guide                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -2400,7 +2420,7 @@ These changes can come in a minor release, so write your code for them:
 
 ### Written invoices
 
-**Experimental:** `createInvoice()`, `createCreditNote()`, `createCorrection()`, `validateInvoice()`, `invoiceToXml()`, `loadInvoiceValidation()`, `eInvoice` on `Document`, `InvoiceDocument` and the other invoice components and their types are exempt from SemVer in 1.x until promoted.
+The functions, components and types that write invoices are [experimental](#experimental-apis) until v1.6.0.
 
 `createInvoice()` calculates an invoice once, and `<InvoiceDocument invoice={invoice} />` is the finished PDF with its XML: a page with a [logo or letterhead and your own texts](recipes/zugferd.md#the-page). For a [layout of your own](recipes/zugferd.md#a-layout-of-your-own), the invoice components show the parts, and `eInvoice={invoice}` on `Document` adds the XML. `invoiceToXml()` writes the XML alone. One `tax` holds for every line without its own, amounts are numbers or decimal strings, and the PDF gets the issue date as its creation date. Lines and the whole invoice can have [discounts and charges, and an invoice a prepaid amount](recipes/zugferd.md#discounts-charges-and-a-down-payment). An invoice can also name its [order, contract, delivery address and article numbers](recipes/zugferd.md#order-delivery-and-item-details), be paid by [SEPA direct debit](recipes/zugferd.md#sepa-direct-debit), show a [QR code for the transfer](recipes/zugferd.md#qr-code-for-the-transfer), and be [cancelled or corrected](recipes/zugferd.md#credit-notes-and-corrected-invoices) with `createCreditNote()` and `createCorrection()`. The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice and [what the components show](recipes/zugferd.md#what-the-components-show).
 
@@ -2902,9 +2922,7 @@ const report = (
 
 `<PdfPreview>` from `@rentnerkev/pdf/react` shows a document while someone edits it: a [live preview](#live-preview) with pages from the browser or from your server. `<PdfDownload>` is a [button that saves a document](#pdf-files-in-the-page) without a server. [`PdfViewer`](#pdf-viewer) shows finished PDFs. The [Next.js example](../examples/nextjs/README.md) and the [TanStack Start example](../examples/tanstack-start/README.md) are apps with all of them that you can run.
 
-**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()` are exempt from SemVer in 1.x until promoted. The worker functions come from `@rentnerkev/pdf`. `usePdf()`, `<PdfPreview>` and `<PdfDownload>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
-
-They are promoted to stable APIs in a minor release once the browser check in CI (Chromium and Firefox) has passed on `main` for a whole minor release in which the worker protocol (`rentnerpdf-worker/1`), the options and state of `usePdf()` and the props of `<PdfPreview>` and `<PdfDownload>` did not change, and no open issue asks for an incompatible change to them.
+These previews, `<PdfDownload>` and the render worker are [experimental](#experimental-apis) until v1.6.0; `PdfViewer` is stable. The worker functions come from `@rentnerkev/pdf`. `usePdf()`, `<PdfPreview>` and `<PdfDownload>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
 
 ### Live preview
 

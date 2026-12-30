@@ -267,9 +267,11 @@ export interface Engine {
      * return new Response(bytes)
      * ```
      *
-     * @experimental Exempt from SemVer in 1.x until promoted, like
-     * `PdfPreview`. The bytes are only for the `PdfPreview` of the same
-     * package version; another version gets the PDF.
+     * The bytes are only for the `PdfPreview` of the same package version;
+     * another version gets the PDF.
+     *
+     * @experimental Stable from v1.6.0 on, unless an incompatible change
+     * follows after v1.5.0.
      */
     renderPreview(
         input: RenderInput,

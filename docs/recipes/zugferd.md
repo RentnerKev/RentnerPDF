@@ -4,7 +4,7 @@ A ZUGFeRD (2.1 or later) or Factur-X invoice is a PDF/A-3 file with a visible in
 
 ## The invoice
 
-`createInvoice()` calculates the amounts once, and `<InvoiceDocument>` is the whole invoice: its pages and its XML use the same immutable model. Both are experimental.
+`createInvoice()` calculates the amounts once, and `<InvoiceDocument>` is the whole invoice: its pages and its XML use the same immutable model. Both are [experimental](../usage.md#experimental-apis) until v1.6.0.
 
 The `Standards` workflow renders this example on [sample stationery](../../fixtures/pdf/letterhead.pdf) and checks the resulting PDF and XML with Mustang.
 

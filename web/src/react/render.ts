@@ -114,7 +114,8 @@ export function renderToPdfDetailed(
  * return new Response(preview)
  * ```
  *
- * @experimental Exempt from SemVer in 1.x until promoted, like `PdfPreview`.
+ * @experimental Stable from v1.6.0 on, unless an incompatible change follows
+ * after v1.5.0.
  */
 export function renderToPreview(
     element: ReactNode,

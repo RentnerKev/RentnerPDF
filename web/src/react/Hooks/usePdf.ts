@@ -41,8 +41,8 @@ const MAX_NEW_DOCUMENTS = 10
  * }
  * ```
  *
- * @experimental Exempt from SemVer in 1.x until promoted: its options and
- * state may change in a minor release.
+ * @experimental Stable from v1.6.0 on, unless an incompatible change follows
+ * after v1.5.0.
  */
 export function usePdf(
     document: PdfDocumentInput | null | undefined,

@@ -271,8 +271,8 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
  * serveRenderWorker()
  * ```
  *
- * @experimental Exempt from SemVer in 1.x until promoted, like the rest of
- * the render worker API and its protocol.
+ * @experimental Stable from v1.6.0 on, unless an incompatible change follows
+ * after v1.5.0.
  */
 export function serveRenderWorker(port?: RenderWorkerPort): void {
     const scope: unknown = port ?? globalThis
