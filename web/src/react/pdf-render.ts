@@ -1,7 +1,7 @@
 // Renders the documents of a page, and the render lifecycle behind `usePdf`,
-// free of hooks so it can be tested on its own: wait until the document has stayed unchanged for
-// `debounceMs`, render it with a signal, and drop the result when a newer
-// document (or unmounting) cancelled it in the meantime.
+// free of hooks so it can be tested on its own: wait until the document has
+// stayed unchanged for `debounceMs`, render it with a signal, and drop the
+// result when a newer document (or unmounting) cancelled it in the meantime.
 import { isValidElement, type ReactElement } from 'react'
 import type { RenderInput } from '../engine/Types/engine.types.ts'
 import type { RenderProgress } from '../engine/Types/render-options.types.ts'
@@ -70,10 +70,7 @@ async function withRenderer<
     }
     const { withSharedEngine } = await import('../worker/shared-engine.ts')
     signal.throwIfAborted()
-    return withSharedEngine((engine) => {
-        signal.throwIfAborted()
-        return render(engine)
-    })
+    return withSharedEngine(render, signal)
 }
 
 /** The PDF of `document`, with its warnings. */

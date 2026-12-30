@@ -2,8 +2,8 @@
 // Documents of React components on the page: React writes the markup there, and
 // the worker renders it, with the bytes and errors of `renderToPdf()`.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import * as React from 'react'
 import {
-    act,
     createContext,
     type ReactNode,
     Suspense,
@@ -41,7 +41,8 @@ import { recordingPort } from '../worker/fakes.ts'
 import { withReactRoot } from './client-root.ts'
 
 const development = process.env.NODE_ENV !== 'production'
-// React exposes act() in its development build.
+// Only the development build of React has act(), so it is no import by name.
+const { act } = React
 const clientTest = test.skipIf(!development)
 
 let worker: WorkerEngine

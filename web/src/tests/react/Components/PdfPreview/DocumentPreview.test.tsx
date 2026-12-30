@@ -2,7 +2,8 @@
 // `<PdfPreview document>`: the page renders the document itself and shows it
 // like the pages of a server.
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test'
-import { act, type ReactNode } from 'react'
+import * as React from 'react'
+import type { ReactNode } from 'react'
 import {
     createEngine,
     document,
@@ -30,7 +31,8 @@ import {
 } from '../../client-root.ts'
 import { withPageDocument } from '../../page-document.ts'
 
-// React exposes act() in its development build.
+// Only the development build of React has act(), so it is no import by name.
+const { act } = React
 const clientTest = test.skipIf(process.env.NODE_ENV === 'production')
 
 let engine: Engine
