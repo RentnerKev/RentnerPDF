@@ -82,15 +82,15 @@ impl Fields {
             annotation,
             ..
         } = widget;
-        let name = field.name();
-        let index = match self.names.get(name) {
-            Some(index) => *index,
-            None => {
-                self.names.insert(name.to_owned(), self.fields.len());
-                self.fields.push(pdf_field(field, text));
-                self.fields.len() - 1
+        let known = field.name().and_then(|name| self.names.get(name));
+        let index = known.copied().unwrap_or_else(|| {
+            let index = self.fields.len();
+            if let Some(name) = field.name() {
+                self.names.insert(name.to_owned(), index);
             }
-        };
+            self.fields.push(pdf_field(field, text));
+            index
+        });
         let owner = &mut self.fields[index];
         if let Field::Radio(choice) = field {
             // The first choices do not know which one is selected.
@@ -101,6 +101,9 @@ impl Fields {
             }
             owner.required |= choice.required;
             owner.read_only |= choice.read_only;
+            if let Some(label) = &choice.group_label {
+                owner.alt_name.clone_from(label);
+            }
         }
         page.add_widget_annotation(owner, annotation)
     }
@@ -111,7 +114,14 @@ impl Fields {
             return None;
         }
         let mut tree = FieldTree::new();
-        for field in self.fields {
+        // A button without a name gets the first number that is free.
+        let mut names = (1..)
+            .map(|number| format!("button-{number}"))
+            .filter(|name| !self.names.contains_key(name));
+        for mut field in self.fields {
+            if field.name.is_empty() {
+                field.name = names.next().unwrap_or_default();
+            }
             tree.push(field);
         }
         Some(tree)
@@ -166,7 +176,8 @@ fn pdf_field(field: &Field, style: VariableText) -> PdfField {
         }
         Field::Button(_) => (false, false, FieldKind::Push),
     };
-    // The label of a choice belongs to its widget: the group has its name.
+    // The label of a choice belongs to its widget: the group has a label of its
+    // own or its name.
     let label = match field {
         Field::Radio(choice) => &choice.name,
         _ => field.label(),
@@ -174,7 +185,11 @@ fn pdf_field(field: &Field, style: VariableText) -> PdfField {
     PdfField {
         required,
         read_only,
-        ..PdfField::new(field.name().to_owned(), label.to_owned(), kind)
+        ..PdfField::new(
+            field.name().unwrap_or_default().to_owned(),
+            label.to_owned(),
+            kind,
+        )
     }
 }
 

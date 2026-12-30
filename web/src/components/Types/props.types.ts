@@ -8,6 +8,7 @@ import type {
     Dir,
     FacturX,
     Field,
+    FieldOption,
     FormField,
     HeaderScope,
     Hyphenation,
@@ -575,26 +576,76 @@ export type FieldAttributes = Omit<
     'role' | 'alt' | 'start' | 'background'
 >
 
+/** Classes for the parts around a form field. */
+export interface FieldClassNames {
+    /**
+     * The box with the label and the field: its margin, its place in a grid
+     * or, with `flex-row`, a label at the side.
+     */
+    readonly root?: string
+    /** The text of the label. */
+    readonly label?: string
+}
+
+/** How the label of a form field is drawn. */
+export interface FieldLabelAttributes {
+    /**
+     * Draws no label, for a layout with a text of its own. Screen readers
+     * still say the label, and readers show it as a hint.
+     */
+    readonly hideLabel?: boolean
+    /**
+     * Classes for the label and the box around both, while `className`
+     * styles the field itself.
+     */
+    readonly classNames?: FieldClassNames
+}
+
 type FieldOf<Type extends Field['type']> = Omit<
     Extract<Field, { type: Type }>,
     'type'
 >
 
 /** The properties of a `TextField`. */
-export interface TextFieldProps extends FieldAttributes, FieldOf<'text'> {}
+export interface TextFieldProps
+    extends FieldAttributes, FieldLabelAttributes, FieldOf<'text'> {}
 
 /** The properties of a `CheckboxField`. */
 export interface CheckboxFieldProps
-    extends FieldAttributes, FieldOf<'checkbox'> {}
+    extends FieldAttributes, FieldLabelAttributes, FieldOf<'checkbox'> {}
 
-/** The properties of a `RadioField`. */
-export interface RadioFieldProps extends FieldAttributes, FieldOf<'radio'> {}
+/** The properties of a `RadioField` that is a group of choices. */
+export interface RadioGroupProps
+    extends
+        FieldAttributes,
+        FieldLabelAttributes,
+        Pick<FieldOf<'radio'>, 'name' | 'required' | 'readOnly'> {
+    /** Says what to choose. It is drawn above the choices. */
+    readonly label: string
+    /** The choices: texts, or objects with the `value` for the data and a `label`. */
+    readonly options: readonly FieldOption[]
+    /** The value of the choice that is selected at first. */
+    readonly value?: string
+    readonly checked?: undefined
+    readonly groupLabel?: undefined
+}
+
+/** The properties of a `RadioField` that is one choice, for a layout of your own. */
+export interface RadioChoiceProps
+    extends FieldAttributes, FieldLabelAttributes, FieldOf<'radio'> {
+    readonly options?: undefined
+}
+
+/** The properties of a `RadioField`: with `options`, it is a whole group. */
+export type RadioFieldProps = RadioGroupProps | RadioChoiceProps
 
 /** The properties of a `SelectField`. */
-export interface SelectFieldProps extends FieldAttributes, FieldOf<'select'> {}
+export interface SelectFieldProps
+    extends FieldAttributes, FieldLabelAttributes, FieldOf<'select'> {}
 
 /** The properties of a `ListField`. */
-export interface ListFieldProps extends FieldAttributes, FieldOf<'list'> {}
+export interface ListFieldProps
+    extends FieldAttributes, FieldLabelAttributes, FieldOf<'list'> {}
 
 /** The properties of a `ButtonField`. */
 export interface ButtonFieldProps<TNode>
@@ -603,8 +654,14 @@ export interface ButtonFieldProps<TNode>
     readonly children?: TNode
 }
 
-/** A form field of any `type` with the box around it, for `formField()`. */
-export type FormFieldAttributes = Field & FieldAttributes
+/** A form field of any `type` with its label, for `formField()`. */
+export type FormFieldAttributes =
+    | ({ readonly type: 'text' } & TextFieldProps)
+    | ({ readonly type: 'checkbox' } & CheckboxFieldProps)
+    | ({ readonly type: 'radio' } & RadioFieldProps)
+    | ({ readonly type: 'select' } & SelectFieldProps)
+    | ({ readonly type: 'list' } & ListFieldProps)
+    | ({ readonly type: 'button' } & Omit<ButtonFieldProps<never>, 'children'>)
 
 /**
  * How a column of an element table is laid out: `width` (points,

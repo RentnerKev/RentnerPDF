@@ -2439,7 +2439,7 @@ The [ZUGFeRD recipe](recipes/zugferd.md#uploaded-invoices) stores such a report 
 
 ### Form fields
 
-Fields that the reader of a PDF fills in are components. They take part in the layout like a `View`, in columns, grids and table cells, and move to the next page with it:
+Fields that the reader of a PDF fills in are components with a `label`. They take part in the layout like a `View`, in columns, grids and table cells, and move to the next page together with their label:
 
 <!-- snippet: web/src/tests/docs/usage/forms.tsx#fields -->
 
@@ -2451,7 +2451,6 @@ import {
     Page,
     RadioField,
     SelectField,
-    Text,
     TextField,
     View,
 } from '@rentnerkev/pdf'
@@ -2460,43 +2459,29 @@ export function Registration({ name }: { name: string }) {
     return (
         <Document title="Registration" lang="en">
             <Page size="A4" className="p-[20mm] text-sm">
-                <View className="grid grid-cols-2 gap-4">
-                    <View className="flex flex-col gap-1">
-                        <Text>Name</Text>
+                <View className="space-y-4">
+                    <View className="grid grid-cols-2 gap-4">
                         <TextField name="name" label="Name" value={name} />
-                    </View>
-                    <View className="flex flex-col gap-1">
-                        <Text>Day</Text>
                         <SelectField
                             name="day"
                             label="Day"
                             options={['Monday', 'Tuesday']}
                         />
                     </View>
+                    <RadioField
+                        name="lunch"
+                        label="Lunch"
+                        options={['With meat', 'Vegetarian', 'None']}
+                        value="Vegetarian"
+                    />
+                    <TextField name="note" label="Note" multiline rows={5} />
+                    <CheckboxField
+                        name="terms"
+                        label="I accept the terms"
+                        required
+                    />
+                    <ButtonField label="Clear the form" action="reset" />
                 </View>
-                <View className="mt-4 flex items-center gap-2">
-                    <RadioField name="meal" value="yes" label="With lunch" />
-                    <Text>With lunch</Text>
-                    <RadioField name="meal" value="no" label="Without lunch" />
-                    <Text>Without lunch</Text>
-                </View>
-                <View className="mt-4 flex items-center gap-2">
-                    <CheckboxField name="terms" label="Terms" required />
-                    <Text>I accept the terms</Text>
-                </View>
-                <TextField
-                    name="note"
-                    label="Note"
-                    multiline
-                    rows={5}
-                    className="mt-4 rounded bg-gray-50"
-                />
-                <ButtonField
-                    name="reset"
-                    label="Clear the form"
-                    action="reset"
-                    className="mt-4"
-                />
             </Page>
         </Document>
     )
@@ -2507,16 +2492,60 @@ export function Registration({ name }: { name: string }) {
 | --------------- | ----------------------------------------- | ------------------------------------------------------------------------------ |
 | `TextField`     | A text                                    | `value`, `multiline` with `rows`, `password`, `maxLength`                      |
 | `CheckboxField` | A box to tick                             | `checked`                                                                      |
-| `RadioField`    | One choice of a group                     | `value`, `checked`                                                             |
+| `RadioField`    | A group of choices to pick one from       | `options`, `value`; or [a single choice](#single-choices)                      |
 | `SelectField`   | One of several options, in a list to open | `options`, `value`, `editable` for other values                                |
 | `ListField`     | Several options at once                   | `options`, `values`, `multiple`, `rows`                                        |
 | `ButtonField`   | Its children, or its `label` without any  | `action="reset"`, or `action="submit"` with `url`; no `required` or `readOnly` |
 
-- **`name`** identifies the value and is unique in the document. Only the choices of a radio group share one. A field in a `<Header>` or `<Footer>` is one field with the same value on every page.
-- **`label`** is what screen readers say and readers show as a hint. It is not drawn, so write a `Text` next to the field. The tab key follows the order of your elements.
+- **`name`** identifies the value and is unique in the document. A button does not need one. A field in a `<Header>` or `<Footer>` is one field with the same value on every page.
+- **`label`** is drawn above the field, and beside a box to tick. It is also what screen readers say and readers show as a hint. The tab key follows the order of your elements.
+- **`value`**, `values` or `checked` is what the field holds at first, and what a reset brings back.
 - **`options`** are texts, or objects with a `value` for the data and a `label` for the reader.
-- **`className` and `style`** work as on a `View`. Without them, a field has a thin gray border and the padding of an input, and a text field is as wide as its container. The text inside takes the font size, color and alignment of the class. `border-0` removes the border.
 - **`<Link>`** is the element for a button that opens a page. PDF scripts are not supported.
+
+#### Style fields and labels
+
+<!-- snippet: web/src/tests/docs/usage/forms.tsx#labels -->
+
+```tsx
+<View className="space-y-4">
+    <TextField
+        name="city"
+        label="City"
+        className="rounded bg-gray-50"
+        classNames={{ root: 'w-1/2', label: 'font-bold text-xs' }}
+    />
+    <TextField
+        name="reference"
+        label="Reference"
+        className="w-40"
+        classNames={{ root: 'flex-row items-baseline gap-2' }}
+    />
+    <RadioField
+        name="size"
+        label="Size"
+        options={['S', 'M', 'L']}
+        className="flex-row gap-4"
+    />
+    <View className="flex items-baseline gap-2">
+        <Text>I order</Text>
+        <TextField name="pieces" label="Pieces" hideLabel className="w-12" />
+        <Text>pieces.</Text>
+    </View>
+</View>
+```
+
+- **`className` and `style`** belong to the field itself. Without them, it has a thin gray border and the padding of an input, and a text field is as wide as its container. The text inside takes the font size, color and alignment of the class. `border-0` removes the border. For a group of choices, they belong to the box around the choices: `flex-row` puts them side by side.
+- **`classNames`** has classes for the parts around it: `label` for the text of the label, and `root` for the box around both. Its margin, its width and its place in a grid belong to `root`. `flex-row` there puts the label at the side.
+- **`hideLabel`** draws no label, for a sentence or a table that already says what the field is. Write the `label` anyway for screen readers.
+- Fields have no margin, like all components. `space-y-4` or `gap-4` on the box around them sets the space between them.
+- A long label wraps at the width of `root`, not at that of its field. In a grid, `items-end` lines up fields whose labels have a different number of lines.
+
+#### Single choices
+
+For a layout that a group cannot have, such as choices in a table, a `<RadioField>` without `options` is one choice. The choices of a group have the same `name`, each has its own `value` and `label`, and `checked` selects one of them. `groupLabel` tells screen readers what the whole group is about.
+
+#### In PDF readers
 
 What readers do with the fields differs:
 
@@ -2530,7 +2559,7 @@ A transform moves a field and changes its size, but does not turn its text. Opac
 
 #### Fields at a fixed place
 
-`Document.formFields` places fields on a finished page instead, for example on a [letterhead](#page-templates-and-placeholders) with printed lines. They take the same properties, without `rows` and styles, and the `type` of the field, the `page` of the output from 1 and a `rect` in points from the top left:
+`Document.formFields` places fields on a finished page instead, for example on a [letterhead](#page-templates-and-placeholders) with printed lines. They draw no label and take no `rows`, styles or `options` for a group of choices: each choice is a field of its own. In addition, they have the `type` of the field, the `page` of the output from 1 and a `rect` in points from the top left:
 
 <!-- snippet: web/src/tests/docs/usage/forms.tsx#placed -->
 

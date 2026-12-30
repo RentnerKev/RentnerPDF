@@ -271,12 +271,12 @@ React-PDF renders in the page. RentnerPDF renders in the browser with the WebAss
 | React-PDF   | RentnerPDF                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------ |
 | `TextInput` | `<TextField name label value>`, with `multiline`, `password` and `maxLength`; `text-right` for `align` |
-| `Checkbox`  | `<CheckboxField name label checked>`, and `<RadioField>` for one choice of a group                     |
+| `Checkbox`  | `<CheckboxField name label checked>`, and `<RadioField options>` for a group of choices                |
 | `Select`    | `<SelectField name label options value>`: `options` for `select`, `editable` for `edit`                |
 | `List`      | `<ListField name label options values>`: `options` for `select`, `multiple` for `multiSelect`          |
 | `FieldSet`  | Not needed: every field has a `name` of its own                                                        |
 
-Every field needs a `label` for screen readers, and `className` styles it. [Form fields](usage.md#form-fields)
+Every field draws its `label`, so it needs no `Text` of its own; `hideLabel` leaves it out. `className` styles the field, `classNames` the label and the box around both. [Form fields](usage.md#form-fields)
 
 ## No equivalent yet
 

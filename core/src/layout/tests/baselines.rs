@@ -70,6 +70,19 @@ fn a_line_in_the_middle_of_a_field_has_its_baseline_there() {
     }
 }
 
+#[test]
+fn a_box_to_tick_is_in_the_middle_of_the_line_beside_it() {
+    let line = text_baseline(10.0, 12.0);
+    for (class, side) in [("size-[12pt]", 12.0), ("size-[8pt]", 8.0), ("", 10.5)] {
+        for field in [r#""type":"checkbox""#, r#""type":"radio","value":"b""#] {
+            let node = format!(
+                r#"{{"t":"view","className":"{class}","field":{{{field},"name":"a","label":"A"}}}}"#
+            );
+            assert_baseline(&node, side / 2.0 + line - 6.0);
+        }
+    }
+}
+
 /// The baselines of the texts of every page.
 fn text_baselines(content: &str, fonts: &FontSet) -> Vec<Vec<f32>> {
     let pages = prepared_with(&page(content), fonts).pages;

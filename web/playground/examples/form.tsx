@@ -12,6 +12,7 @@ import {
 } from '@rentnerkev/pdf'
 
 const sessions = ['Typography', 'Color', 'Print production']
+const bold = { label: 'font-bold' }
 
 export default (
     <Document title="Workshop registration" lang="en">
@@ -28,57 +29,45 @@ export default (
             <Text className="text-slate-600">
                 Thursday, 9 April · Studio 3 · 10 am to 4 pm
             </Text>
-            <View className="mt-[24pt] grid grid-cols-2 gap-[16pt]">
-                <View className="flex flex-col gap-[4pt]">
-                    <Text className="font-bold">Participant name</Text>
+            <View className="mt-[24pt] space-y-[16pt]">
+                <View className="grid grid-cols-2 gap-[16pt]">
                     <TextField
                         name="participant"
                         label="Participant name"
                         required
                         className="rounded bg-slate-50"
+                        classNames={bold}
                     />
-                </View>
-                <View className="flex flex-col gap-[4pt]">
-                    <Text className="font-bold">Session</Text>
                     <SelectField
                         name="session"
                         label="Session"
                         options={sessions}
                         value="Typography"
                         className="rounded bg-slate-50"
+                        classNames={bold}
                     />
                 </View>
-            </View>
-            <View className="mt-[16pt] flex items-center gap-[8pt]">
-                <Text className="font-bold">Lunch</Text>
-                <RadioField name="lunch" value="yes" label="With lunch" />
-                <Text>yes</Text>
-                <RadioField name="lunch" value="no" label="Without lunch" />
-                <Text>no</Text>
-            </View>
-            <View className="mt-[16pt] flex items-center gap-[8pt]">
+                <RadioField
+                    name="lunch"
+                    label="Lunch"
+                    options={['With meat', 'Vegetarian', 'None']}
+                    className="flex-row gap-[16pt]"
+                    classNames={bold}
+                />
                 <CheckboxField
                     name="materials"
                     label="Include printed materials"
                 />
-                <Text>Include printed materials</Text>
-            </View>
-            <View className="mt-[16pt] flex flex-col gap-[4pt]">
-                <Text className="font-bold">Questions</Text>
                 <TextField
                     name="questions"
                     label="Questions"
                     multiline
                     rows={5}
                     className="rounded bg-slate-50"
+                    classNames={bold}
                 />
+                <ButtonField label="Clear the form" action="reset" />
             </View>
-            <ButtonField
-                name="reset"
-                label="Clear the form"
-                action="reset"
-                className="mt-[16pt]"
-            />
         </Page>
     </Document>
 )

@@ -64,6 +64,16 @@ pub(super) fn with_defaults(
     style
 }
 
+/// What is wrong with a `field` that sets something that nothing uses.
+pub(super) fn without_effect(field: &Field) -> Option<&'static str> {
+    match field {
+        Field::Text(text) if text.rows.is_some() && !text.multiline => {
+            Some("`rows` needs `multiline`: this text field has a single line")
+        }
+        _ => None,
+    }
+}
+
 fn round(style: &mut ComputedStyle, radius: Length) {
     let corners = &mut style.border_radius;
     corners.top_left.get_or_insert(radius);

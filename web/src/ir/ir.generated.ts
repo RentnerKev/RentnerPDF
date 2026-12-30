@@ -309,7 +309,12 @@ required?: boolean,
  * Whether readers refuse to change the group. It applies to the group if
  * one of its choices has it.
  */
-readOnly?: boolean, } | { "type": "select", 
+readOnly?: boolean, 
+/**
+ * Says what the whole group is about, for assistive technology. It
+ * applies to the group if one of its choices has it.
+ */
+groupLabel?: string, } | { "type": "select", 
 /**
  * Names the field in the data of the form; unique in the document and
  * without periods.
@@ -366,9 +371,10 @@ required?: boolean,
  */
 readOnly?: boolean, } | { "type": "button", 
 /**
- * Names the button; unique in the document and without periods.
+ * Names the button; unique in the document and without periods. Only
+ * scripts and other programs need it.
  */
-name: string, 
+name?: string, 
 /**
  * The text on the button, unless a view has content of its own.
  */

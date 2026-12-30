@@ -8,115 +8,133 @@ page 1: 595.28 x 841.89
   rect 552.01 42.52 0.75x19.50 #6a7282
   text 42.52 105.34 w=83.82 noto sans 700 normal 15.00pt #000000 "Order form"
   text 42.52 128.51 w=25.38 noto sans 400 normal 9.00pt #4a5565 "Name"
-  rect 42.52 134.02 250.62x0.75 #6a7282
-  rect 42.52 155.77 250.62x0.75 #6a7282
-  rect 42.52 134.02 0.75x22.50 #6a7282
-  rect 292.39 134.02 0.75x22.50 #6a7282
+  rect 42.52 133.64 250.62x0.75 #6a7282
+  rect 42.52 155.39 250.62x0.75 #6a7282
+  rect 42.52 133.64 0.75x22.50 #6a7282
+  rect 292.39 133.64 0.75x22.50 #6a7282
   text 302.14 128.51 w=26.01 noto sans 400 normal 9.00pt #4a5565 "E-mail"
-  rect 302.14 134.02 250.62x0.75 #6a7282
-  rect 302.14 155.77 250.62x0.75 #6a7282
-  rect 302.14 134.02 0.75x22.50 #6a7282
-  rect 552.01 134.02 0.75x22.50 #6a7282
-  text 42.52 175.01 w=33.81 noto sans 400 normal 9.00pt #4a5565 "Country"
-  rect 42.52 180.52 250.62x0.75 #6a7282
-  rect 42.52 202.27 250.62x0.75 #6a7282
-  rect 42.52 180.52 0.75x22.50 #6a7282
-  rect 292.39 180.52 0.75x22.50 #6a7282
-  stroke 282.49 190.19 6.30x3.15 3seg w=1.05 Butt #000000
-  text 302.14 175.01 w=15.34 noto sans 400 normal 9.00pt #4a5565 "PIN"
-  rect 302.14 201.52 250.62x0.75 #101828
-  text 42.52 230.76 w=33.48 noto sans 400 normal 10.50pt #000000 "I order"
-  path 82.00 215.43 42.00x22.50 10seg nonzero #eff6ff
-  path 82.00 215.43 42.00x22.50 20seg evenodd #155dfc
-  text 130.00 230.76 w=105.66 noto sans 400 normal 13.50pt #000000 "pieces, delivered"
-  rect 241.67 215.43 84.00x22.50 #f3f4f6
-  rect 241.67 215.43 84.00x0.75 #6a7282
-  rect 241.67 237.18 84.00x0.75 #6a7282
-  rect 241.67 215.43 0.75x22.50 #6a7282
-  rect 324.92 215.43 0.75x22.50 #6a7282
-  stroke 315.02 225.11 6.30x3.15 3seg w=1.05 Butt #000000
-  path 42.52 249.93 510.24x81.75 20seg evenodd #6a7282
-  rect 42.52 345.93 10.50x0.75 #6a7282
-  rect 42.52 355.68 10.50x0.75 #6a7282
-  rect 42.52 345.93 0.75x10.50 #6a7282
-  rect 52.27 345.93 0.75x10.50 #6a7282
-  text 59.02 355.26 w=88.99 noto sans 400 normal 10.50pt #000000 "I accept the terms"
-  path 42.52 364.68 15.00x15.00 10seg nonzero #ecfdf5
-  path 42.52 364.68 15.00x15.00 20seg evenodd #007a55
-  text 63.52 376.26 w=116.72 noto sans 400 normal 10.50pt #000000 "Send me the newsletter"
-  rect 42.52 387.93 10.50x0.75 #6a7282
-  rect 42.52 397.68 10.50x0.75 #6a7282
-  rect 42.52 387.93 0.75x10.50 #6a7282
-  rect 52.27 387.93 0.75x10.50 #6a7282
-  text 59.02 397.26 w=76.93 noto sans 400 normal 10.50pt #000000 "Wrap it as a gift"
-  path 204.24 345.93 10.50x10.50 20seg evenodd #6a7282
-  text 220.74 355.26 w=34.56 noto sans 400 normal 10.50pt #000000 "invoice"
-  path 204.24 366.93 10.50x10.50 20seg evenodd #6a7282
-  text 220.74 376.26 w=25.34 noto sans 400 normal 10.50pt #000000 "debit"
-  path 204.24 385.68 15.00x15.00 20seg evenodd #c10007
-  text 225.24 397.26 w=22.45 noto sans 400 normal 10.50pt #000000 "cash"
-  rect 279.29 343.68 108.00x0.75 #6a7282
-  rect 279.29 410.43 108.00x0.75 #6a7282
-  rect 279.29 343.68 0.75x67.50 #6a7282
-  rect 386.54 343.68 0.75x67.50 #6a7282
-  rect 411.29 343.68 48.00x0.75 #6a7282
-  rect 411.29 380.43 48.00x0.75 #6a7282
-  rect 411.29 343.68 0.75x37.50 #6a7282
-  rect 458.54 343.68 0.75x37.50 #6a7282
-  rect 42.52 426.18 510.24x24.00 #f3f4f6
-  text 47.02 442.26 w=34.47 noto sans 700 normal 10.50pt #000000 "Article"
-  text 407.26 442.26 w=32.89 noto sans 700 normal 10.50pt #000000 "Pieces"
-  text 467.26 442.26 w=27.69 noto sans 700 normal 10.50pt #000000 "Color"
-  rect 42.52 450.18 510.24x0.75 #d1d5dc
-  text 47.02 470.76 w=48.81 noto sans 400 normal 10.50pt #000000 "Notebook"
-  rect 407.26 455.43 51.00x0.75 #6a7282
-  rect 407.26 477.18 51.00x0.75 #6a7282
-  rect 407.26 455.43 0.75x22.50 #6a7282
-  rect 457.51 455.43 0.75x22.50 #6a7282
-  rect 467.26 455.43 81.00x0.75 #6a7282
-  rect 467.26 477.18 81.00x0.75 #6a7282
-  rect 467.26 455.43 0.75x22.50 #6a7282
-  rect 547.51 455.43 0.75x22.50 #6a7282
-  stroke 537.61 465.11 6.30x3.15 3seg w=1.05 Butt #000000
-  rect 42.52 482.43 510.24x0.75 #d1d5dc
-  text 47.02 503.01 w=39.55 noto sans 400 normal 10.50pt #000000 "Monitor"
-  rect 407.26 487.68 51.00x0.75 #6a7282
-  rect 407.26 509.43 51.00x0.75 #6a7282
-  rect 407.26 487.68 0.75x22.50 #6a7282
-  rect 457.51 487.68 0.75x22.50 #6a7282
-  rect 467.26 487.68 81.00x0.75 #6a7282
-  rect 467.26 509.43 81.00x0.75 #6a7282
-  rect 467.26 487.68 0.75x22.50 #6a7282
-  rect 547.51 487.68 0.75x22.50 #6a7282
-  stroke 537.61 497.36 6.30x3.15 3seg w=1.05 Butt #000000
-  rect 42.52 514.68 510.24x0.75 #d1d5dc
-  text 47.02 535.26 w=77.10 noto sans 400 normal 10.50pt #000000 "Docking station"
-  rect 407.26 519.93 51.00x0.75 #6a7282
-  rect 407.26 541.68 51.00x0.75 #6a7282
-  rect 407.26 519.93 0.75x22.50 #6a7282
-  rect 457.51 519.93 0.75x22.50 #6a7282
-  rect 467.26 519.93 81.00x0.75 #6a7282
-  rect 467.26 541.68 81.00x0.75 #6a7282
-  rect 467.26 519.93 0.75x22.50 #6a7282
-  rect 547.51 519.93 0.75x22.50 #6a7282
-  stroke 537.61 529.61 6.30x3.15 3seg w=1.05 Butt #000000
-  path 42.52 561.93 46.70x25.50 10seg nonzero #f3f4f6
-  path 42.52 561.93 46.70x25.50 20seg evenodd #6a7282
-  text 52.27 578.76 w=27.20 noto sans 400 normal 10.50pt #000000 "Reset"
-  path 98.21 561.93 91.28x25.50 10seg nonzero #155dfc
-  path 98.21 561.93 91.28x25.50 20seg evenodd #193cb8
-  path 110.96 571.68 6.00x6.00 10seg nonzero #ffffff
-  text 121.46 578.76 w=55.28 noto sans 700 normal 10.50pt #ffffff "Order now"
-  transform 0.9945 0.1045 -0.1045 0.9945 61.35 -21.29
-  rect 228.50 569.43 10.50x0.75 #6a7282
-  rect 228.50 579.18 10.50x0.75 #6a7282
-  rect 228.50 569.43 0.75x10.50 #6a7282
-  rect 238.25 569.43 0.75x10.50 #6a7282
+  rect 302.14 133.64 250.62x0.75 #6a7282
+  rect 302.14 155.39 250.62x0.75 #6a7282
+  rect 302.14 133.64 0.75x22.50 #6a7282
+  rect 552.01 133.64 0.75x22.50 #6a7282
+  text 42.52 174.64 w=33.81 noto sans 400 normal 9.00pt #4a5565 "Country"
+  rect 42.52 179.77 250.62x0.75 #6a7282
+  rect 42.52 201.52 250.62x0.75 #6a7282
+  rect 42.52 179.77 0.75x22.50 #6a7282
+  rect 292.39 179.77 0.75x22.50 #6a7282
+  stroke 282.49 189.44 6.30x3.15 3seg w=1.05 Butt #000000
+  text 302.14 174.64 w=15.34 noto sans 400 normal 9.00pt #4a5565 "PIN"
+  rect 302.14 200.77 250.62x0.75 #101828
+  text 42.52 230.01 w=33.48 noto sans 400 normal 10.50pt #000000 "I order"
+  path 82.00 214.68 42.00x22.50 10seg nonzero #eff6ff
+  path 82.00 214.68 42.00x22.50 20seg evenodd #155dfc
+  text 130.00 230.01 w=105.66 noto sans 400 normal 13.50pt #000000 "pieces, delivered"
+  rect 241.67 214.68 84.00x22.50 #f3f4f6
+  rect 241.67 214.68 84.00x0.75 #6a7282
+  rect 241.67 236.43 84.00x0.75 #6a7282
+  rect 241.67 214.68 0.75x22.50 #6a7282
+  rect 324.92 214.68 0.75x22.50 #6a7282
+  stroke 315.02 224.36 6.30x3.15 3seg w=1.05 Butt #000000
+  text 42.52 260.76 w=474.31 noto sans 400 normal 10.50pt #000000 "A note for the driver, with the bell, the floor and everything else that helps to find the door in the"
+  text 42.52 275.76 w=182.18 noto sans 400 normal 10.50pt #000000 "evening when the reception is closed"
+  path 42.52 281.81 510.24x81.75 20seg evenodd #6a7282
+  rect 42.52 377.81 10.50x0.75 #6a7282
+  rect 42.52 387.56 10.50x0.75 #6a7282
+  rect 42.52 377.81 0.75x10.50 #6a7282
+  rect 52.27 377.81 0.75x10.50 #6a7282
+  text 58.27 387.13 w=88.99 noto sans 400 normal 10.50pt #000000 "I accept the terms"
+  text 58.27 402.13 w=80.39 noto sans 400 normal 10.50pt #000000 "of the order and"
+  text 58.27 417.13 w=70.37 noto sans 400 normal 10.50pt #000000 "of the delivery"
+  path 42.52 426.56 15.00x15.00 10seg nonzero #ecfdf5
+  path 42.52 426.56 15.00x15.00 20seg evenodd #007a55
+  text 62.77 438.13 w=53.45 noto sans 400 normal 10.50pt #000000 "Newsletter"
+  rect 42.52 447.73 10.50x0.75 #6a7282
+  rect 42.52 457.48 10.50x0.75 #6a7282
+  rect 42.52 447.73 0.75x10.50 #6a7282
+  rect 52.27 447.73 0.75x10.50 #6a7282
+  text 58.27 457.05 w=15.22 noto sans 400 normal 9.00pt #000000 "Gift"
+  text 174.52 385.05 w=37.39 noto sans 400 normal 9.00pt #4a5565 "Payment"
+  path 174.52 392.43 10.50x10.50 20seg evenodd #6a7282
+  text 190.27 401.76 w=34.56 noto sans 400 normal 10.50pt #000000 "invoice"
+  path 174.52 410.06 10.50x10.50 20seg evenodd #6a7282
+  text 190.27 419.38 w=56.11 noto sans 400 normal 10.50pt #000000 "direct debit"
+  text 174.52 440.38 w=25.20 noto sans 400 normal 10.50pt #000000 "Floor"
+  path 174.52 447.18 10.50x10.50 20seg evenodd #6a7282
+  text 189.52 455.93 w=5.15 noto sans 400 normal 9.00pt #000000 "1"
+  path 203.67 447.18 10.50x10.50 20seg evenodd #6a7282
+  text 218.67 455.93 w=5.15 noto sans 400 normal 9.00pt #000000 "2"
+  path 232.82 447.18 10.50x10.50 20seg evenodd #6a7282
+  text 247.82 455.93 w=5.15 noto sans 400 normal 9.00pt #000000 "3"
+  path 174.52 465.93 12.00x12.00 20seg evenodd #c10007
+  text 191.77 476.01 w=37.46 noto sans 400 normal 10.50pt #000000 "Lift: yes"
+  path 174.52 486.93 12.00x12.00 20seg evenodd #c10007
+  text 191.77 497.01 w=34.00 noto sans 400 normal 10.50pt #000000 "Lift: no"
+  text 276.96 387.13 w=30.69 noto sans 400 normal 10.50pt #000000 "Topics"
+  rect 276.96 393.18 84.00x0.75 #6a7282
+  rect 276.96 459.93 84.00x0.75 #6a7282
+  rect 276.96 393.18 0.75x67.50 #6a7282
+  rect 360.21 393.18 0.75x67.50 #6a7282
+  text 384.96 387.13 w=19.33 noto sans 400 normal 10.50pt #000000 "Size"
+  rect 384.96 393.18 48.00x0.75 #6a7282
+  rect 384.96 429.93 48.00x0.75 #6a7282
+  rect 384.96 393.18 0.75x37.50 #6a7282
+  rect 432.21 393.18 0.75x37.50 #6a7282
+  rect 42.52 515.43 510.24x24.00 #f3f4f6
+  text 47.02 531.51 w=34.47 noto sans 700 normal 10.50pt #000000 "Article"
+  text 407.26 531.51 w=32.89 noto sans 700 normal 10.50pt #000000 "Pieces"
+  text 467.26 531.51 w=27.69 noto sans 700 normal 10.50pt #000000 "Color"
+  rect 42.52 539.43 510.24x0.75 #d1d5dc
+  text 47.02 560.01 w=48.81 noto sans 400 normal 10.50pt #000000 "Notebook"
+  rect 407.26 544.68 51.00x0.75 #6a7282
+  rect 407.26 566.43 51.00x0.75 #6a7282
+  rect 407.26 544.68 0.75x22.50 #6a7282
+  rect 457.51 544.68 0.75x22.50 #6a7282
+  rect 467.26 544.68 81.00x0.75 #6a7282
+  rect 467.26 566.43 81.00x0.75 #6a7282
+  rect 467.26 544.68 0.75x22.50 #6a7282
+  rect 547.51 544.68 0.75x22.50 #6a7282
+  stroke 537.61 554.36 6.30x3.15 3seg w=1.05 Butt #000000
+  rect 42.52 571.68 510.24x0.75 #d1d5dc
+  text 47.02 592.26 w=39.55 noto sans 400 normal 10.50pt #000000 "Monitor"
+  rect 407.26 576.93 51.00x0.75 #6a7282
+  rect 407.26 598.68 51.00x0.75 #6a7282
+  rect 407.26 576.93 0.75x22.50 #6a7282
+  rect 457.51 576.93 0.75x22.50 #6a7282
+  rect 467.26 576.93 81.00x0.75 #6a7282
+  rect 467.26 598.68 81.00x0.75 #6a7282
+  rect 467.26 576.93 0.75x22.50 #6a7282
+  rect 547.51 576.93 0.75x22.50 #6a7282
+  stroke 537.61 586.61 6.30x3.15 3seg w=1.05 Butt #000000
+  rect 42.52 603.93 510.24x0.75 #d1d5dc
+  text 47.02 624.51 w=77.10 noto sans 400 normal 10.50pt #000000 "Docking station"
+  rect 407.26 609.18 51.00x0.75 #6a7282
+  rect 407.26 630.93 51.00x0.75 #6a7282
+  rect 407.26 609.18 0.75x22.50 #6a7282
+  rect 457.51 609.18 0.75x22.50 #6a7282
+  rect 467.26 609.18 81.00x0.75 #6a7282
+  rect 467.26 630.93 81.00x0.75 #6a7282
+  rect 467.26 609.18 0.75x22.50 #6a7282
+  rect 547.51 609.18 0.75x22.50 #6a7282
+  stroke 537.61 618.86 6.30x3.15 3seg w=1.05 Butt #000000
+  path 42.52 658.50 46.70x25.50 10seg nonzero #f3f4f6
+  path 42.52 658.50 46.70x25.50 20seg evenodd #6a7282
+  text 52.27 675.32 w=27.20 noto sans 400 normal 10.50pt #000000 "Reset"
+  path 98.21 658.50 91.28x25.50 10seg nonzero #155dfc
+  path 98.21 658.50 91.28x25.50 20seg evenodd #193cb8
+  path 110.96 668.25 6.00x6.00 10seg nonzero #ffffff
+  text 121.46 675.32 w=55.28 noto sans 700 normal 10.50pt #ffffff "Order now"
+  transform 0.9945 0.1045 -0.1045 0.9945 71.57 -23.05
+  rect 228.50 666.00 10.50x0.75 #6a7282
+  rect 228.50 675.75 10.50x0.75 #6a7282
+  rect 228.50 666.00 0.75x10.50 #6a7282
+  rect 238.25 666.00 0.75x10.50 #6a7282
+  text 244.25 675.32 w=38.73 noto sans 400 normal 10.50pt #000000 "Rotated"
   end transform
-  rect 248.00 563.43 72.00x0.75 #6a7282
-  rect 248.00 585.18 72.00x0.75 #6a7282
-  rect 248.00 563.43 0.75x22.50 #6a7282
-  rect 319.25 563.43 0.75x22.50 #6a7282
+  text 291.98 662.76 w=83.90 noto sans 400 normal 10.50pt #000000 "From right to left"
+  rect 303.88 668.81 72.00x0.75 #6a7282
+  rect 303.88 690.56 72.00x0.75 #6a7282
+  rect 303.88 668.81 0.75x22.50 #6a7282
+  rect 375.13 668.81 0.75x22.50 #6a7282
 
 page 2: 595.28 x 841.89
   text 432.34 55.76 w=42.42 noto sans 400 normal 9.00pt #000000 "Reference"
@@ -124,11 +142,12 @@ page 2: 595.28 x 841.89
   rect 480.76 61.27 72.00x0.75 #6a7282
   rect 480.76 42.52 0.75x19.50 #6a7282
   rect 552.01 42.52 0.75x19.50 #6a7282
-  rect 42.52 71.02 510.24x0.75 #6a7282
-  rect 42.52 325.39 510.24x0.75 #6a7282
-  rect 42.52 71.02 0.75x255.12 #6a7282
-  rect 552.01 71.02 0.75x255.12 #6a7282
-  text 42.52 346.71 w=212.40 noto sans 400 normal 10.50pt #000000 "The field above did not fit on the first page."
+  text 42.52 82.59 w=135.06 noto sans 400 normal 10.50pt #000000 "Comment on the next page"
+  rect 42.52 88.64 510.24x0.75 #6a7282
+  rect 42.52 343.01 510.24x0.75 #6a7282
+  rect 42.52 88.64 0.75x255.12 #6a7282
+  rect 552.01 88.64 0.75x255.12 #6a7282
+  text 42.52 364.34 w=212.40 noto sans 400 normal 10.50pt #000000 "The field above did not fit on the first page."
 
 outline
   "Order form" page 1 42.52 89.02

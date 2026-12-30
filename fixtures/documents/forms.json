@@ -9,21 +9,28 @@
             "className": "p-[15mm] text-sm",
             "header": {
                 "t": "view",
-                "className": "flex flex-row items-center justify-end gap-2 pb-3 text-xs",
+                "className": "pb-3 text-xs",
                 "children": [
                     {
-                        "t": "text",
-                        "text": "Reference"
-                    },
-                    {
                         "t": "view",
-                        "className": "w-24",
-                        "field": {
-                            "type": "text",
-                            "name": "reference",
-                            "label": "Reference",
-                            "value": "2026-0042"
-                        }
+                        "className": "flex flex-col gap-[0.25em] break-inside-avoid ml-auto w-fit flex-row items-baseline gap-2",
+                        "children": [
+                            {
+                                "t": "text",
+                                "text": "Reference",
+                                "role": "artifact"
+                            },
+                            {
+                                "t": "view",
+                                "className": "w-24",
+                                "field": {
+                                    "type": "text",
+                                    "name": "reference",
+                                    "label": "Reference",
+                                    "value": "2026-0042"
+                                }
+                            }
+                        ]
                     }
                 ]
             },
@@ -40,19 +47,20 @@
                     "children": [
                         {
                             "t": "view",
-                            "className": "flex flex-col gap-1",
+                            "className": "flex flex-col gap-[0.25em] break-inside-avoid",
                             "children": [
                                 {
                                     "t": "text",
                                     "text": "Name",
-                                    "className": "text-xs text-gray-600"
+                                    "className": "text-xs text-gray-600",
+                                    "role": "artifact"
                                 },
                                 {
                                     "t": "view",
                                     "field": {
                                         "type": "text",
-                                        "label": "Name",
                                         "name": "name",
+                                        "label": "Name",
                                         "value": "Erika Beispiel",
                                         "required": true
                                     }
@@ -61,31 +69,33 @@
                         },
                         {
                             "t": "view",
-                            "className": "flex flex-col gap-1",
+                            "className": "flex flex-col gap-[0.25em] break-inside-avoid",
                             "children": [
                                 {
                                     "t": "text",
                                     "text": "E-mail",
-                                    "className": "text-xs text-gray-600"
+                                    "className": "text-xs text-gray-600",
+                                    "role": "artifact"
                                 },
                                 {
                                     "t": "view",
                                     "field": {
                                         "type": "text",
-                                        "label": "E-mail",
-                                        "name": "mail"
+                                        "name": "mail",
+                                        "label": "E-mail"
                                     }
                                 }
                             ]
                         },
                         {
                             "t": "view",
-                            "className": "flex flex-col gap-1",
+                            "className": "flex flex-col gap-[0.25em] break-inside-avoid",
                             "children": [
                                 {
                                     "t": "text",
                                     "text": "Country",
-                                    "className": "text-xs text-gray-600"
+                                    "className": "text-xs text-gray-600",
+                                    "role": "artifact"
                                 },
                                 {
                                     "t": "view",
@@ -111,20 +121,21 @@
                         },
                         {
                             "t": "view",
-                            "className": "flex flex-col gap-1",
+                            "className": "flex flex-col gap-[0.25em] break-inside-avoid",
                             "children": [
                                 {
                                     "t": "text",
                                     "text": "PIN",
-                                    "className": "text-xs text-gray-600"
+                                    "className": "text-xs text-gray-600",
+                                    "role": "artifact"
                                 },
                                 {
                                     "t": "view",
                                     "className": "border-0 border-b border-gray-900 px-0",
                                     "field": {
                                         "type": "text",
-                                        "label": "PIN",
                                         "name": "pin",
+                                        "label": "PIN",
                                         "value": "1234",
                                         "password": true,
                                         "maxLength": 6
@@ -173,15 +184,26 @@
                 },
                 {
                     "t": "view",
-                    "className": "mt-4 rounded-md p-2 leading-relaxed",
-                    "field": {
-                        "type": "text",
-                        "name": "note",
-                        "label": "Note",
-                        "multiline": true,
-                        "rows": 4,
-                        "value": "Please ring twice.\nThe second line is long enough that it has to go on in a third one, because the field is only as wide as the page allows, whatever is written in it."
-                    }
+                    "className": "flex flex-col gap-[0.25em] break-inside-avoid mt-4",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "A note for the driver, with the bell, the floor and everything else that helps to find the door in the evening when the reception is closed",
+                            "role": "artifact"
+                        },
+                        {
+                            "t": "view",
+                            "className": "rounded-md p-2 leading-relaxed",
+                            "field": {
+                                "type": "text",
+                                "name": "note",
+                                "label": "A note for the driver, with the bell, the floor and everything else that helps to find the door in the evening when the reception is closed",
+                                "multiline": true,
+                                "rows": 4,
+                                "value": "Please ring twice.\nThe second line is long enough that it has to go on in a third one, because the field is only as wide as the page allows, whatever is written in it."
+                            }
+                        }
+                    ]
                 },
                 {
                     "t": "view",
@@ -189,30 +211,31 @@
                     "children": [
                         {
                             "t": "view",
-                            "className": "flex flex-col gap-2",
+                            "className": "flex w-36 flex-col gap-2",
                             "children": [
                                 {
                                     "t": "view",
-                                    "className": "flex flex-row items-center gap-2",
+                                    "className": "flex items-baseline gap-[0.5em] break-inside-avoid",
                                     "children": [
                                         {
                                             "t": "view",
                                             "field": {
                                                 "type": "checkbox",
                                                 "name": "terms",
-                                                "label": "Terms",
+                                                "label": "I accept the terms of the order and of the delivery",
                                                 "checked": true
                                             }
                                         },
                                         {
                                             "t": "text",
-                                            "text": "I accept the terms"
+                                            "text": "I accept the terms of the order and of the delivery",
+                                            "role": "artifact"
                                         }
                                     ]
                                 },
                                 {
                                     "t": "view",
-                                    "className": "flex flex-row items-center gap-2",
+                                    "className": "flex items-baseline gap-[0.5em] break-inside-avoid",
                                     "children": [
                                         {
                                             "t": "view",
@@ -226,13 +249,14 @@
                                         },
                                         {
                                             "t": "text",
-                                            "text": "Send me the newsletter"
+                                            "text": "Newsletter",
+                                            "role": "artifact"
                                         }
                                     ]
                                 },
                                 {
                                     "t": "view",
-                                    "className": "flex flex-row items-center gap-2",
+                                    "className": "flex items-baseline gap-[0.5em] break-inside-avoid",
                                     "children": [
                                         {
                                             "t": "view",
@@ -244,7 +268,9 @@
                                         },
                                         {
                                             "t": "text",
-                                            "text": "Wrap it as a gift"
+                                            "text": "Gift",
+                                            "className": "text-xs",
+                                            "role": "artifact"
                                         }
                                     ]
                                 }
@@ -256,62 +282,186 @@
                             "children": [
                                 {
                                     "t": "view",
-                                    "className": "flex flex-row items-center gap-2",
+                                    "className": "flex flex-col gap-[0.25em] break-inside-avoid",
                                     "children": [
                                         {
-                                            "t": "view",
-                                            "field": {
-                                                "type": "radio",
-                                                "name": "payment",
-                                                "label": "Payment by invoice",
-                                                "value": "invoice",
-                                                "checked": false
-                                            }
+                                            "t": "text",
+                                            "text": "Payment",
+                                            "className": "text-xs text-gray-600"
                                         },
                                         {
-                                            "t": "text",
-                                            "text": "invoice"
+                                            "t": "view",
+                                            "className": "flex flex-col gap-[0.25em]",
+                                            "children": [
+                                                {
+                                                    "t": "view",
+                                                    "className": "flex items-baseline gap-[0.5em] break-inside-avoid",
+                                                    "children": [
+                                                        {
+                                                            "t": "view",
+                                                            "field": {
+                                                                "type": "radio",
+                                                                "name": "payment",
+                                                                "value": "invoice",
+                                                                "label": "invoice",
+                                                                "groupLabel": "Payment"
+                                                            }
+                                                        },
+                                                        {
+                                                            "t": "text",
+                                                            "text": "invoice",
+                                                            "role": "artifact"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "t": "view",
+                                                    "className": "flex items-baseline gap-[0.5em] break-inside-avoid",
+                                                    "children": [
+                                                        {
+                                                            "t": "view",
+                                                            "field": {
+                                                                "type": "radio",
+                                                                "name": "payment",
+                                                                "value": "debit",
+                                                                "label": "direct debit",
+                                                                "groupLabel": "Payment",
+                                                                "checked": true
+                                                            }
+                                                        },
+                                                        {
+                                                            "t": "text",
+                                                            "text": "direct debit",
+                                                            "role": "artifact"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
                                         }
                                     ]
                                 },
                                 {
                                     "t": "view",
-                                    "className": "flex flex-row items-center gap-2",
+                                    "className": "flex flex-col gap-[0.25em] break-inside-avoid",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Floor"
+                                        },
+                                        {
+                                            "t": "view",
+                                            "className": "flex flex-col gap-[0.25em] flex-row gap-3 text-xs",
+                                            "children": [
+                                                {
+                                                    "t": "view",
+                                                    "className": "flex items-baseline gap-[0.5em] break-inside-avoid",
+                                                    "children": [
+                                                        {
+                                                            "t": "view",
+                                                            "field": {
+                                                                "type": "radio",
+                                                                "name": "floor",
+                                                                "value": "1",
+                                                                "label": "1",
+                                                                "groupLabel": "Floor"
+                                                            }
+                                                        },
+                                                        {
+                                                            "t": "text",
+                                                            "text": "1",
+                                                            "role": "artifact"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "t": "view",
+                                                    "className": "flex items-baseline gap-[0.5em] break-inside-avoid",
+                                                    "children": [
+                                                        {
+                                                            "t": "view",
+                                                            "field": {
+                                                                "type": "radio",
+                                                                "name": "floor",
+                                                                "value": "2",
+                                                                "label": "2",
+                                                                "groupLabel": "Floor"
+                                                            }
+                                                        },
+                                                        {
+                                                            "t": "text",
+                                                            "text": "2",
+                                                            "role": "artifact"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "t": "view",
+                                                    "className": "flex items-baseline gap-[0.5em] break-inside-avoid",
+                                                    "children": [
+                                                        {
+                                                            "t": "view",
+                                                            "field": {
+                                                                "type": "radio",
+                                                                "name": "floor",
+                                                                "value": "3",
+                                                                "label": "3",
+                                                                "groupLabel": "Floor"
+                                                            }
+                                                        },
+                                                        {
+                                                            "t": "text",
+                                                            "text": "3",
+                                                            "role": "artifact"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex items-baseline gap-[0.5em] break-inside-avoid",
                                     "children": [
                                         {
                                             "t": "view",
+                                            "className": "size-4 border-red-700 text-red-700",
                                             "field": {
                                                 "type": "radio",
-                                                "name": "payment",
-                                                "label": "Payment by debit",
-                                                "value": "debit",
+                                                "name": "lift",
+                                                "groupLabel": "Is there a lift?",
+                                                "label": "Lift: yes",
+                                                "value": "yes",
                                                 "checked": true
                                             }
                                         },
                                         {
                                             "t": "text",
-                                            "text": "debit"
+                                            "text": "Lift: yes",
+                                            "role": "artifact"
                                         }
                                     ]
                                 },
                                 {
                                     "t": "view",
-                                    "className": "flex flex-row items-center gap-2",
+                                    "className": "flex items-baseline gap-[0.5em] break-inside-avoid",
                                     "children": [
                                         {
                                             "t": "view",
-                                            "className": "size-5 border-red-700 text-red-700",
+                                            "className": "size-4 border-red-700 text-red-700",
                                             "field": {
                                                 "type": "radio",
-                                                "name": "payment",
-                                                "label": "Payment by cash",
-                                                "value": "cash",
+                                                "name": "lift",
+                                                "groupLabel": "Is there a lift?",
+                                                "label": "Lift: no",
+                                                "value": "no",
                                                 "checked": false
                                             }
                                         },
                                         {
                                             "t": "text",
-                                            "text": "cash"
+                                            "text": "Lift: no",
+                                            "role": "artifact"
                                         }
                                     ]
                                 }
@@ -319,32 +469,54 @@
                         },
                         {
                             "t": "view",
-                            "className": "w-36",
-                            "field": {
-                                "type": "list",
-                                "name": "topics",
-                                "label": "Topics",
-                                "options": [
-                                    "Network",
-                                    "Servers",
-                                    "Phones",
-                                    "Security",
-                                    "Websites"
-                                ],
-                                "values": ["Servers", "Security"],
-                                "multiple": true
-                            }
+                            "className": "flex flex-col gap-[0.25em] break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Topics",
+                                    "role": "artifact"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "w-28",
+                                    "field": {
+                                        "type": "list",
+                                        "name": "topics",
+                                        "label": "Topics",
+                                        "options": [
+                                            "Network",
+                                            "Servers",
+                                            "Phones",
+                                            "Security",
+                                            "Websites"
+                                        ],
+                                        "values": ["Servers", "Security"],
+                                        "multiple": true
+                                    }
+                                }
+                            ]
                         },
                         {
                             "t": "view",
-                            "className": "w-16 self-start",
-                            "field": {
-                                "type": "list",
-                                "name": "size",
-                                "label": "Size",
-                                "options": ["S", "M", "L", "XL"],
-                                "rows": 2
-                            }
+                            "className": "flex flex-col gap-[0.25em] break-inside-avoid",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Size",
+                                    "role": "artifact"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "w-16",
+                                    "field": {
+                                        "type": "list",
+                                        "name": "size",
+                                        "label": "Size",
+                                        "options": ["S", "M", "L", "XL"],
+                                        "rows": 2
+                                    }
+                                }
+                            ]
                         }
                     ]
                 },
@@ -551,7 +723,6 @@
                             "t": "view",
                             "field": {
                                 "type": "button",
-                                "name": "reset",
                                 "label": "Reset",
                                 "action": "reset"
                             },
@@ -589,37 +760,70 @@
                             "children": [
                                 {
                                     "t": "view",
-                                    "field": {
-                                        "type": "checkbox",
-                                        "name": "rotated",
-                                        "label": "In a rotated box",
-                                        "checked": true
-                                    }
+                                    "className": "flex items-baseline gap-[0.5em] break-inside-avoid",
+                                    "children": [
+                                        {
+                                            "t": "view",
+                                            "field": {
+                                                "type": "checkbox",
+                                                "name": "rotated",
+                                                "label": "Rotated",
+                                                "checked": true
+                                            }
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Rotated",
+                                            "role": "artifact"
+                                        }
+                                    ]
                                 }
                             ]
                         },
                         {
                             "t": "view",
-                            "className": "w-24",
+                            "className": "flex flex-col gap-[0.25em] break-inside-avoid",
                             "dir": "rtl",
-                            "field": {
-                                "type": "text",
-                                "name": "rtl",
-                                "label": "From right to left",
-                                "value": "1234"
-                            }
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "From right to left",
+                                    "role": "artifact"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "w-24",
+                                    "field": {
+                                        "type": "text",
+                                        "name": "rtl",
+                                        "label": "From right to left",
+                                        "value": "1234"
+                                    }
+                                }
+                            ]
                         }
                     ]
                 },
                 {
                     "t": "view",
-                    "className": "mt-6 h-[90mm]",
-                    "field": {
-                        "type": "text",
-                        "name": "comment",
-                        "label": "Comment on the next page",
-                        "multiline": true
-                    }
+                    "className": "flex flex-col gap-[0.25em] break-inside-avoid mt-6",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Comment on the next page",
+                            "role": "artifact"
+                        },
+                        {
+                            "t": "view",
+                            "className": "h-[90mm]",
+                            "field": {
+                                "type": "text",
+                                "name": "comment",
+                                "label": "Comment on the next page",
+                                "multiline": true
+                            }
+                        }
+                    ]
                 },
                 {
                     "t": "text",

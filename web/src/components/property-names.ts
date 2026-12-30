@@ -3,7 +3,7 @@ const TARGET = `${BOX} id bookmark marker role`
 const TEXT = `${TARGET} alt lang dir`
 const VIEW = `${TEXT} start background`
 const FIELD = `${BOX} id bookmark marker lang dir name label`
-const INPUT = `${FIELD} required readOnly`
+const INPUT = `${FIELD} hideLabel classNames required readOnly`
 const INVOICE_TABLE = 'className cellClassName'
 
 /**
@@ -24,7 +24,7 @@ export const propertyNames = {
     QrCode: `${TARGET} alt value errorCorrection quietZone`,
     TextField: `${INPUT} value multiline rows password maxLength`,
     CheckboxField: `${INPUT} checked`,
-    RadioField: `${INPUT} value checked`,
+    RadioField: `${INPUT} value checked groupLabel options`,
     SelectField: `${INPUT} options value editable`,
     ListField: `${INPUT} options values multiple rows`,
     ButtonField: `${FIELD} action url`,
