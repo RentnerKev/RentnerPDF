@@ -97,9 +97,7 @@ export interface WrapDiagnostic {
 
 /** How the raster image's samples reached the PDF. */
 export type ImageEmbedding =
-    | 'jpeg-pass-through'
-    | 'png-pass-through'
-    | 'decoded'
+    'jpeg-pass-through' | 'png-pass-through' | 'decoded'
 
 /** One placement of a raster image, including raster images inside SVGs. */
 export interface ImageDiagnostic {

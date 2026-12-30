@@ -132,8 +132,7 @@ function markersOf(
 ): MarkerSet[] | undefined {
     if (input === undefined) return undefined
     const list = (Array.isArray(input) ? input : [input]) as readonly (
-        | string
-        | TextMarkerAssignment
+        string | TextMarkerAssignment
     )[]
     return list.map((entry) =>
         typeof entry === 'string'
