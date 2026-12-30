@@ -237,6 +237,26 @@ const terms = (
 )
 // #endregion line-breaking
 
+// #region hyphenation
+const letter = (
+    <Document
+        lang="de"
+        hyphenation={{
+            minWord: 8,
+            minBefore: 3,
+            minAfter: 3,
+            exceptions: ['Haus\u00ADverwaltungs\u00ADbeirat', 'RentnerPDF'],
+        }}
+    >
+        <Page>
+            <Text className="hyphens-auto">
+                Der Hausverwaltungsbeirat druckt mit RentnerPDF.
+            </Text>
+        </Page>
+    </Document>
+)
+// #endregion hyphenation
+
 // #region theme
 import { createEngine, themeFromCss } from '@rentnerkev/pdf'
 
@@ -307,4 +327,6 @@ const appResult = await appEngine.renderDetailed(
     </Document>,
 )
 
-export { appEngine, appResult, result, themeWarnings }
+const letterResult = await engine.renderDetailed(letter)
+
+export { appEngine, appResult, letterResult, result, themeWarnings }

@@ -21,7 +21,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Components](#components): document, pages, boxes, text, page flow, columns, lists
 - [Styling](#styling): `className`, `style`, space and lines between children, underlines, alignment, invisible boxes, opacity, gradients, shadows, transforms, themes, editor support
 - [Tables](#tables): element tables, data tables and one line between cells
-- [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads
+- [Page templates and placeholders](#page-templates-and-placeholders): headers, footers, page numbers, letterheads, [watermarks](#watermarks), [tables of contents](#tables-of-contents-and-page-references)
 - [Images, SVG, links and bookmarks](#images-svg-links-and-bookmarks): pictures, drawings, [QR codes](#qr-codes), destinations, [notes](#notes)
 - [Languages, scripts and typography](#languages-scripts-and-typography): fonts, right-to-left, white space, word breaking, truncated text, hyphenation, justification
 - [PDF/A and attachments](#pdfa-and-attachments): archiving, attachments, XMP metadata
@@ -44,6 +44,22 @@ Requirements: Node.js 22.14+ or Bun 1.4+. TypeScript consumers need [TypeScript 
 Install the published package with `npm install @rentnerkev/pdf` (or `bun add @rentnerkev/pdf`). The main package includes WebAssembly. The package manager also installs the matching optional native package on Windows or Linux x64 and ARM64, with separate glibc and musl targets on Linux. Use Bun 1.4.4 or newer to filter by libc during a Bun install.
 
 `backend: 'auto'` uses WebAssembly when the matching addon is unavailable, including on macOS or after `npm install --omit=optional @rentnerkev/pdf`. `backend: 'native'` reports which binding it could not load. In Docker, install dependencies in the target image for its architecture and libc. For an Alpine image with Bun, use the musl build of Bun.
+
+If your `bunfig.toml` holds back new versions with `minimumReleaseAge`, exclude each engine package by its name. Bun knows no wildcards there: with `@rentnerkev/pdf-*`, it leaves out the native engine of a new version without an error, and WebAssembly renders your PDFs.
+
+```toml
+[install]
+minimumReleaseAge = 86400
+minimumReleaseAgeExcludes = [
+    "@rentnerkev/pdf",
+    "@rentnerkev/pdf-linux-arm64-gnu",
+    "@rentnerkev/pdf-linux-arm64-musl",
+    "@rentnerkev/pdf-linux-x64-gnu",
+    "@rentnerkev/pdf-linux-x64-musl",
+    "@rentnerkev/pdf-win32-arm64-msvc",
+    "@rentnerkev/pdf-win32-x64-msvc",
+]
+```
 
 For a source checkout, install the [development requirements](../README.md#development) and build the engines you need.
 
@@ -1304,7 +1320,7 @@ const stamped = (
 - A box that continues on the next page is transformed on every page around the origin of its part there. `break-inside-avoid` keeps it on one page.
 - Links, anchors, bookmarks and the elements of the [live preview](#live-preview) follow the box. The clickable area of a link in a PDF is the upright rectangle around the turned box. Text stays selectable and searchable, and tags keep the order of your elements.
 - An `absolute` box inside of a transformed one is placed in that box, as if it was `relative`.
-- For a stamp on every page, put it into an `absolute` box in the `<Header>`. It takes up no space there.
+- For a stamp on every page, use a [watermark](#watermarks).
 - `scale-0` hides a box and its links, but its text stays in the document, as with `opacity-0`.
 - Unlike in browsers, a transform does not bring a box to the front: boxes are painted in the order of your elements.
 - A [form field](#form-fields) moves with its box, but its text does not turn. Transforms on `Page` and on inline text have no effect. 3D transforms and functions in `transform-[…]` are not supported.
@@ -1700,6 +1716,75 @@ const body = (
 
 Formats: `'decimal'`, `'lower-roman'`, `'upper-roman'`, `'lower-alpha'`, `'upper-alpha'`.
 
+### Watermarks
+
+An `absolute` box in the `<Header>` is on every page and takes up no space:
+
+<!-- snippet: web/src/tests/docs/usage/templates.tsx#watermark -->
+
+```tsx
+const draft = (
+    <Page size="A4" className="p-page">
+        <Header>
+            <Text className="absolute inset-x-0 top-[100mm] -rotate-45 text-center text-[96pt] font-bold text-gray-200">
+                DRAFT
+            </Text>
+        </Header>
+        {chapters}
+    </Page>
+)
+```
+
+- The header is painted before the content, so the text of the page stays readable over it. A box with a background covers it.
+- `top-*` and `inset-x-*` count from the header, which starts inside the page padding.
+- A `<Header on="first">` replaces the header without `on` there, so give it the watermark too.
+- Screen readers skip it, like everything in a header.
+
+### Tables of contents and page references
+
+`<TocEntry>` is a line of a table of contents: a label and the page number of its `target`, the `id` of a node. A click goes there. `<PageReference>` writes the same number into a text, without a link.
+
+<!-- snippet: web/src/tests/docs/usage/templates.tsx#contents -->
+
+```tsx
+import { PageReference, TocEntry, View } from '@rentnerkev/pdf'
+
+const parts = [
+    { id: 'delivery', title: 'Delivery' },
+    { id: 'payment', title: 'Payment' },
+]
+
+const terms = (
+    <Page size="A4" className="p-page">
+        <Text role="h1">Contents</Text>
+        <View role="toc">
+            {parts.map(({ id, title }) => (
+                <TocEntry target={id} label={title} />
+            ))}
+        </View>
+        {parts.map(({ id, title }) => (
+            <View className="break-before-page">
+                <Text role="h1" id={id}>
+                    {title}
+                </Text>
+                <Text>
+                    Invoices are explained on page{' '}
+                    <PageReference target="payment" />.
+                </Text>
+            </View>
+        ))}
+    </Page>
+)
+```
+
+- You list the entries yourself, for example from the array that also makes the chapters.
+- The numbers are those of the finished pages, in the `numbering` format of the target's page. `format` changes it.
+- To make a page reference clickable, put it into a link: `<Link src="#payment">page <PageReference target="payment" /></Link>`.
+- `className` styles an entry: `pl-4` for a second level, `font-bold` for a chapter.
+- `role="toc"` on the box around the entries tags them as a table of contents for [screen readers](#accessibility).
+- A `target` without a node is an `INVALID_DOCUMENT` error.
+- With the [factories](#factories), use `tocEntry()` and `pageReference()`.
+
 ## Images, SVG, links and bookmarks
 
 <!-- snippet: web/src/tests/docs/usage/assets.tsx#images -->
@@ -2053,6 +2138,30 @@ Lines break greedily at spaces and other opportunities. Three class families (in
 - `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). The npm builds embed German, English, Spanish, French and Italian patterns. `en-GB` uses the English (US) patterns. The optional Rust feature `hyphenation-dutch` adds Dutch patterns and is **experimental**. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) mark a place to break with a hyphen (`hyphens-manual`, the default). Use `hyphens-none` to disable hyphenation. `break-all` also disables automatic and soft hyphenation. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
 - `text-justify` expands word spaces on non-final lines. It also distributes space between eligible Chinese and Japanese characters and between dictionary words in Thai.
 - `text-pretty` chooses the breaks of the whole paragraph together (Knuth–Plass): even lines, few hyphens, no lonely last word. `text-balance` gives every line of a heading about the same length.
+
+`hyphenation` on the `Document` sets the shortest word to hyphenate, the fewest letters before and after a hyphen, and exceptions. An exception is a whole word with a soft hyphen at each place where it may break; one without soft hyphens never breaks:
+
+<!-- snippet: web/src/tests/docs/usage/styling.tsx#hyphenation -->
+
+```tsx
+const letter = (
+    <Document
+        lang="de"
+        hyphenation={{
+            minWord: 8,
+            minBefore: 3,
+            minAfter: 3,
+            exceptions: ['Haus\u00ADverwaltungs\u00ADbeirat', 'RentnerPDF'],
+        }}
+    >
+        <Page>
+            <Text className="hyphens-auto">
+                Der Hausverwaltungsbeirat druckt mit RentnerPDF.
+            </Text>
+        </Page>
+    </Document>
+)
+```
 
 Typed `style` has `hyphens`, `textAlign: 'justify'` and `textWrapStyle: 'pretty' | 'balance'`.
 
@@ -2608,7 +2717,7 @@ const report = (
 ```
 
 - **Reading order** is the order of your elements, not where they end up on the page (`order-*`, absolute positioning). A paragraph or table that continues on the next page stays one element.
-- **Roles:** an outer `Text` is a paragraph unless its `role` says `h1`–`h6`, `caption`, `blockquote`, `code`, `listitem` or `label`; a `View` has no element of its own unless its `role` is `section`, `article`, `part`, `div`, `blockquote`, `figure` (with `alt`), `list`, `listitem` or a text role. Unknown roles are `UNKNOWN_ROLE` warnings.
+- **Roles:** an outer `Text` is a paragraph unless its `role` says `h1`–`h6`, `caption`, `blockquote`, `code`, `listitem`, `label`, `note`, `reference` or `formula`; a `View` has no element of its own unless its `role` is `section`, `article`, `part`, `div`, `blockquote`, `figure` or `formula` (with `alt`), `list`, `listitem`, `toc`, `tocitem` or a text role. In a paragraph, `strong`, `em`, `code` and links are elements too. Unknown roles are `UNKNOWN_ROLE` warnings.
 - **Lists:** the markers of a [list](#lists) are the labels of its items, and the kind of marker says how the list is numbered. With markers of your own (`<Text role="label">`), the labels say it.
 - **Images and SVGs** are figures and need `alt`. `alt=""` or `role="artifact"` marks decoration. A missing `alt` is a `MISSING_ALT_TEXT` warning, an `INVALID_DOCUMENT` error in strict mode and a `STANDARD_VIOLATION` in PDF/UA-1. A `View role="figure" alt="…"` describes a chart built from several elements.
 - **Tables:** header rows hold column headers; `<Cell role="th">` in a body row is a row header. `scope="col" | "row" | "both"` overrides that. `role="presentation"` on a `Table` that only arranges content leaves the table structure out.
@@ -3714,19 +3823,16 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 
 ### Not supported yet
 
-| Area          | Not supported in this release                                                                                                                                                                                                                                                                         |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Text          | Vertical text; `whitespace-break-spaces` (parsed, rendering planned)                                                                                                                                                                                                                                  |
-| Typography    | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
-| Emoji         | sbix color fonts are untested                                                                                                                                                                                                                                                                         |
-| Layout        | Inline-level boxes (`inline`, `inline-block` lay out as blocks); columns inside of columns, lines between columns and boxes across them; baseline alignment in table cells and to the last baseline; `collapse`                                                                                       |
-| Graphics      | 3D transforms; text shadows and filters; `transform-box` in SVG; repeating gradients and gradient text; barcodes other than QR codes, such as EAN and Code 128 (pass them to `Svg`)                                                                                                                   |
-| Tables        | Header associations for irregular tables (`Headers`)                                                                                                                                                                                                                                                  |
-| Standards     | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
-| Accessibility | Inline structure (`Em`, `Strong`, links inside a paragraph); `Note`, `Reference`, `TOC`, `Formula`                                                                                                                                                                                                    |
-| PDF features  | Encryption, highlights and other annotations besides links, form fields and [notes](#notes), and merging other PDFs beyond letterhead pages                                                                                                                                                           |
-| Output        | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                          |
-| Runtimes      | Edge runtimes other than Cloudflare Workers with Wrangler (Next.js' edge runtime, Nitro's `cloudflare-*` presets); bundler plugins other than the one for Vite that serve the engine files in browser builds ([manual setup](#copy-the-engine-files)); React documents in the worker engine           |
+| Area         | Not supported in this release                                                                                                                                                                                                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text         | Vertical text; `whitespace-break-spaces` (parsed, rendering planned)                                                                                                                                                                                                                                  |
+| Typography   | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
+| Layout       | Boxes in a line of text other than [labels](#labels-in-a-text): `inline` and `inline-block` lay out as blocks; columns inside of columns, lines between columns and boxes across them; baseline alignment in table cells and to the last baseline; `collapse`                                         |
+| Graphics     | 3D transforms; text shadows and filters; `transform-box` in SVG; repeating gradients and gradient text; barcodes other than QR codes, such as EAN and Code 128 (pass them to `Svg`)                                                                                                                   |
+| Standards    | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
+| PDF features | Encryption; highlights and other annotations besides links, form fields and [notes](#notes)                                                                                                                                                                                                           |
+| Output       | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                          |
+| Runtimes     | Edge runtimes other than Cloudflare Workers with Wrangler (Next.js' edge runtime, Nitro's `cloudflare-*` presets); bundler plugins other than the one for Vite that serve the engine files in browser builds ([manual setup](#copy-the-engine-files)); React documents in the worker engine           |
 
 Open [milestones](https://github.com/RentnerKev/RentnerPDF/milestones) track planned work.
 
