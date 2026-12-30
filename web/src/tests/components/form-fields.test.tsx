@@ -308,7 +308,7 @@ describe('form fields', () => {
             name: 'delivery',
             required: true,
             groupLabel: 'Delivery',
-        }
+        } as const
         expect(asNodes[4]).toEqual({
             t: 'view',
             id: 'delivery',

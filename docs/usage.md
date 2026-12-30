@@ -2508,31 +2508,38 @@ export function Registration({ name }: { name: string }) {
 <!-- snippet: web/src/tests/docs/usage/forms.tsx#labels -->
 
 ```tsx
-<View className="space-y-4">
-    <TextField
-        name="city"
-        label="City"
-        className="rounded bg-gray-50"
-        classNames={{ root: 'w-1/2', label: 'font-bold text-xs' }}
-    />
-    <TextField
-        name="reference"
-        label="Reference"
-        className="w-40"
-        classNames={{ root: 'flex-row items-baseline gap-2' }}
-    />
-    <RadioField
-        name="size"
-        label="Size"
-        options={['S', 'M', 'L']}
-        className="flex-row gap-4"
-    />
-    <View className="flex items-baseline gap-2">
-        <Text>I order</Text>
-        <TextField name="pieces" label="Pieces" hideLabel className="w-12" />
-        <Text>pieces.</Text>
+const fields = (
+    <View className="space-y-4">
+        <TextField
+            name="city"
+            label="City"
+            className="rounded bg-gray-50"
+            classNames={{ root: 'w-1/2', label: 'font-bold text-xs' }}
+        />
+        <TextField
+            name="reference"
+            label="Reference"
+            className="w-40"
+            classNames={{ root: 'flex-row items-baseline gap-2' }}
+        />
+        <RadioField
+            name="size"
+            label="Size"
+            options={['S', 'M', 'L']}
+            className="flex-row gap-4"
+        />
+        <View className="flex items-baseline gap-2">
+            <Text>I order</Text>
+            <TextField
+                name="pieces"
+                label="Pieces"
+                hideLabel
+                className="w-12"
+            />
+            <Text>pieces.</Text>
+        </View>
     </View>
-</View>
+)
 ```
 
 - **`className` and `style`** belong to the field itself. Without them, it has a thin gray border and the padding of an input, and a text field is as wide as its container. The text inside takes the font size, color and alignment of the class. `border-0` removes the border. For a group of choices, they belong to the box around the choices: `flex-row` puts them side by side.

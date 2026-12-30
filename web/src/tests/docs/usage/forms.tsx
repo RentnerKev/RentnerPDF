@@ -46,8 +46,8 @@ export function Registration({ name }: { name: string }) {
 }
 // #endregion fields
 
-const styled = (
-    // #region labels
+// #region labels
+const fields = (
     <View className="space-y-4">
         <TextField
             name="city"
@@ -78,14 +78,14 @@ const styled = (
             <Text>pieces.</Text>
         </View>
     </View>
-    // #endregion labels
 )
+// #endregion labels
 
 const engine = await createEngine()
 const result = await engine.renderDetailed(<Registration name="Erika Muster" />)
 const labels = await engine.renderDetailed(
     <Document>
-        <Page size="A4">{styled}</Page>
+        <Page size="A4">{fields}</Page>
     </Document>,
 )
 
