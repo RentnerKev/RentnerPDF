@@ -264,23 +264,22 @@ impl Builder<'_> {
         };
         let kind = match rows {
             None => BoxKind::Container,
-            // Its style has the size.
-            Some(0) => BoxKind::Field(FieldLeaf {
-                min_width: 0.0,
-                width: 0.0,
-                height: 0.0,
-                baseline: None,
-                is_centered: false,
-            }),
             Some(rows) => {
                 let face = paragraph
                     .chain
                     .primary()
                     .and_then(|primary| self.fonts.face(primary.id));
                 let (ascent, descent) = face.map_or((0.8, 0.2), |face| (face.ascent, face.descent));
+                // A box to tick has its size from its style. It is in the
+                // middle of the line of text beside it.
+                let (width, line_height) = if rows == 0 {
+                    (0.0, 0.0)
+                } else {
+                    (size, line_height)
+                };
                 BoxKind::Field(FieldLeaf {
-                    min_width: size * 4.0,
-                    width: size * 12.0,
+                    min_width: width * 4.0,
+                    width: width * 12.0,
                     height: line_height * rows as f32,
                     baseline: Some((line_height + (ascent - descent) * size) / 2.0),
                     is_centered: !is_block(field),

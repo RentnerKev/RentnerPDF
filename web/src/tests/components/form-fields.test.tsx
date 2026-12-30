@@ -60,7 +60,17 @@ const everyField = [
     />,
     <CheckboxField name="terms" label="Terms" checked data-kind="legal" />,
     <RadioField name="pay" label="Invoice" value="invoice" checked />,
-    <RadioField name="pay" label="Debit" value="debit" />,
+    <RadioField name="pay" label="Debit" value="debit" hideLabel />,
+    <RadioField
+        name="delivery"
+        label="Delivery"
+        options={['Standard', { value: 'fast', label: 'Express' }]}
+        value="fast"
+        required
+        id="delivery"
+        className="flex-row"
+        classNames={{ root: 'mt-4', label: 'font-bold' }}
+    />,
     <SelectField
         name="country"
         label="Country"
@@ -74,7 +84,7 @@ const everyField = [
         values={['A', 'C']}
         multiple
     />,
-    <ButtonField name="reset" label="Clear" action="reset" />,
+    <ButtonField label="Clear" action="reset" />,
     <ButtonField
         name="send"
         label="Send"
@@ -115,6 +125,18 @@ const inReact = [
         name: 'pay',
         label: 'Debit',
         value: 'debit',
+        hideLabel: true,
+    }),
+    react(React.RadioField, {
+        key: 9,
+        name: 'delivery',
+        label: 'Delivery',
+        options: ['Standard', { value: 'fast', label: 'Express' }],
+        value: 'fast',
+        required: true,
+        id: 'delivery',
+        className: 'flex-row',
+        classNames: { root: 'mt-4', label: 'font-bold' },
     }),
     react(React.SelectField, {
         key: 5,
@@ -131,12 +153,7 @@ const inReact = [
         values: ['A', 'C'],
         multiple: true,
     }),
-    react(React.ButtonField, {
-        key: 7,
-        name: 'reset',
-        label: 'Clear',
-        action: 'reset',
-    }),
+    react(React.ButtonField, { key: 7, label: 'Clear', action: 'reset' }),
     react(
         React.ButtonField,
         {
@@ -174,7 +191,24 @@ const asNodes = [
         value: 'invoice',
         checked: true,
     }),
-    formField({ type: 'radio', name: 'pay', label: 'Debit', value: 'debit' }),
+    formField({
+        type: 'radio',
+        name: 'pay',
+        label: 'Debit',
+        value: 'debit',
+        hideLabel: true,
+    }),
+    formField({
+        type: 'radio',
+        name: 'delivery',
+        label: 'Delivery',
+        options: ['Standard', { value: 'fast', label: 'Express' }],
+        value: 'fast',
+        required: true,
+        id: 'delivery',
+        className: 'flex-row',
+        classNames: { root: 'mt-4', label: 'font-bold' },
+    }),
     formField({
         type: 'select',
         name: 'country',
@@ -190,12 +224,7 @@ const asNodes = [
         values: ['A', 'C'],
         multiple: true,
     }),
-    formField({
-        type: 'button',
-        name: 'reset',
-        label: 'Clear',
-        action: 'reset',
-    }),
+    formField({ type: 'button', label: 'Clear', action: 'reset' }),
     formField(
         {
             type: 'button',
@@ -222,27 +251,314 @@ async function message(field: PdfNode): Promise<string> {
     return String(await settle(render(onPage(field))))
 }
 
+const above = 'flex flex-col gap-[0.25em] break-inside-avoid'
+const beside = 'flex items-baseline gap-[0.5em] break-inside-avoid'
+
+/** A label that only the eye needs, because the field tells it as well. */
+function drawn(label: string) {
+    return text({ role: 'artifact' }, label)
+}
+
+/** A field of 60 pt with its label below an empty box. */
+function below(space: string) {
+    return onPage([
+        <View className={space} />,
+        <TextField name="a" label="Label" className="h-[60pt]" />,
+    ])
+}
+
 describe('form fields', () => {
-    test('become views with a field and their own box', () => {
+    test('become views with a field and their label', () => {
         const input = renderToIrSync(onPage(everyField))
         expect(input.pages[0]?.children).toEqual(asNodes)
         expect(asNodes[0]).toEqual({
             t: 'view',
-            className: 'rounded',
-            field: {
-                type: 'text',
-                name: 'note',
-                label: 'Note',
-                value: 'One\nTwo',
-                multiline: true,
-                rows: 2,
-            },
+            className: above,
+            children: [
+                drawn('Note'),
+                {
+                    t: 'view',
+                    className: 'rounded',
+                    field: {
+                        type: 'text',
+                        name: 'note',
+                        label: 'Note',
+                        value: 'One\nTwo',
+                        multiline: true,
+                        rows: 2,
+                    },
+                },
+            ],
         })
-        expect(asNodes[1]).toMatchObject({ dataset: { kind: 'legal' } })
+        expect(asNodes[1]).toMatchObject({
+            className: beside,
+            children: [{ dataset: { kind: 'legal' } }, drawn('Terms')],
+        })
         // A button without children shows its label.
-        expect(asNodes[6]).toMatchObject({
+        expect(asNodes[7]).toEqual({
+            t: 'view',
+            field: { type: 'button', label: 'Clear', action: 'reset' },
             children: [{ t: 'text', text: 'Clear' }],
         })
+    })
+
+    test('a group of choices has a label and each choice its own', () => {
+        const shared = {
+            type: 'radio',
+            name: 'delivery',
+            required: true,
+            groupLabel: 'Delivery',
+        } as const
+        expect(asNodes[4]).toEqual({
+            t: 'view',
+            id: 'delivery',
+            className: `${above} mt-4`,
+            children: [
+                // Nothing else tells it to a screen reader.
+                { t: 'text', className: 'font-bold', text: 'Delivery' },
+                {
+                    t: 'view',
+                    className: 'flex flex-col gap-[0.25em] flex-row',
+                    children: [
+                        {
+                            t: 'view',
+                            className: beside,
+                            children: [
+                                {
+                                    t: 'view',
+                                    field: {
+                                        ...shared,
+                                        value: 'Standard',
+                                        label: 'Standard',
+                                    },
+                                },
+                                drawn('Standard'),
+                            ],
+                        },
+                        {
+                            t: 'view',
+                            className: beside,
+                            children: [
+                                {
+                                    t: 'view',
+                                    field: {
+                                        ...shared,
+                                        value: 'fast',
+                                        label: 'Express',
+                                        checked: true,
+                                    },
+                                },
+                                drawn('Express'),
+                            ],
+                        },
+                    ],
+                },
+            ],
+        })
+    })
+
+    test('without a label, a field is a single box', () => {
+        const place = { id: 'city', lang: 'de', className: 'w-40' }
+        const field = { type: 'text', name: 'city', label: 'City' } as const
+        expect(formField({ ...field, ...place, hideLabel: true })).toEqual({
+            t: 'view',
+            ...place,
+            field,
+        })
+        expect(
+            formField({
+                ...field,
+                ...place,
+                hideLabel: true,
+                classNames: { root: 'mt-4', label: 'font-bold' },
+            }),
+        ).toEqual({
+            t: 'view',
+            id: 'city',
+            lang: 'de',
+            className: `${above} mt-4`,
+            children: [{ t: 'view', className: 'w-40', field }],
+        })
+        const group = {
+            type: 'radio',
+            name: 'size',
+            label: 'Size',
+            options: ['S', 'M'],
+        } as const
+        expect(formField({ ...group, hideLabel: true })).toMatchObject({
+            className: 'flex flex-col gap-[0.25em]',
+            children: [
+                { children: [{ field: { groupLabel: 'Size' } }, drawn('S')] },
+                { children: [{ field: { groupLabel: 'Size' } }, drawn('M')] },
+            ],
+        })
+    })
+
+    test('a choice takes only its value and label from an option', () => {
+        const group = {
+            type: 'radio',
+            name: 'size',
+            label: 'Size',
+            value: 's',
+        } as const
+        const data = [
+            { value: 's', label: 'Small', name: 'other', required: true },
+            { value: 'm', label: 'Medium', checked: true, id: 7 },
+        ]
+        expect(formField({ ...group, options: data })).toEqual(
+            formField({
+                ...group,
+                options: data.map(({ value, label }) => ({ value, label })),
+            }),
+        )
+    })
+
+    test('a group of choices has no other content', () => {
+        const group = {
+            type: 'radio',
+            name: 'size',
+            label: 'Size',
+            options: ['S', 'M'],
+        } as const
+        expect(() => formField(group, [text('More')])).toThrow(
+            'a group shows its `options` and has no other content',
+        )
+        const children: Record<string, unknown> = { children: 'More' }
+        expect(() =>
+            renderToIrSync(onPage(<RadioField {...group} {...children} />)),
+        ).toThrow('a group shows its `options`')
+        const without: Record<string, unknown> = { children: false }
+        expect(
+            renderToIrSync(onPage(<RadioField {...group} {...without} />)),
+        ).toEqual(renderToIrSync(onPage(<RadioField {...group} />)))
+    })
+
+    test('a label stays on the page of its field', async () => {
+        // 300 pt: the label and the field need 81 pt.
+        const [fits, moves] = await Promise.all(
+            ['h-[215pt]', 'h-[225pt]'].map(async (space) => {
+                const pdf = await engines.native!.render(below(space))
+                const opened = await openPdf(pdf)
+                const pages = await Promise.all(
+                    Array.from({ length: opened.pageCount }, (_, index) =>
+                        opened.getPageContent(index),
+                    ),
+                )
+                opened.close()
+                return pages.map((shown) => [
+                    shown.text.map((item) => item.text).join(''),
+                    shown.fields.length,
+                ])
+            }),
+        )
+        expect(fits).toEqual([['Label', 1]])
+        expect(moves).toEqual([
+            ['', 0],
+            ['Label', 1],
+        ])
+    })
+
+    test('names from HTML are explained', async () => {
+        const habits: readonly (readonly [object, string])[] = [
+            [
+                { type: 'text', defaultValue: 'A' },
+                '<TextField>: use `value` instead of `defaultValue`',
+            ],
+            [
+                { type: 'text', disabled: true },
+                '<TextField>: use `readOnly` instead of `disabled`',
+            ],
+            [
+                { type: 'checkbox', defaultChecked: true },
+                '<CheckboxField>: use `checked` instead of `defaultChecked`',
+            ],
+            [
+                { type: 'radio', options: ['A'], defaultValue: 'A' },
+                '<RadioField>: use `value` instead of `defaultValue`',
+            ],
+            [
+                { type: 'select', options: ['A'], multiple: true },
+                '<SelectField>: `multiple` is for a <ListField>',
+            ],
+            [
+                { type: 'list', options: ['A'], value: 'A' },
+                '<ListField>: use `values` instead of `value`',
+            ],
+            [
+                { type: 'list', options: ['A'], defaultValue: ['A'] },
+                '<ListField>: use `values` instead of `defaultValue`',
+            ],
+            [
+                { type: 'radio', options: ['A'], value: 'B' },
+                '<RadioField>: no option has the value "B"',
+            ],
+            [
+                { type: 'radio', options: ['A'], checked: true },
+                '`checked` is for a single choice',
+            ],
+            [
+                { type: 'radio', options: [] },
+                '<RadioField>: `options` needs at least one choice',
+            ],
+            [
+                {
+                    type: 'radio',
+                    options: ['A'],
+                    label: undefined,
+                    hideLabel: true,
+                },
+                '<RadioField>: `label` is missing',
+            ],
+            [
+                { type: 'radio' },
+                'a choice needs its `value`; for a whole group, set `options`',
+            ],
+        ]
+        for (const [props, expected] of habits) {
+            const field = { name: 'a', label: 'A', ...props }
+            expect(() =>
+                formField(field as Parameters<typeof formField>[0]),
+            ).toThrow(expected)
+        }
+        // The error of a component says where it is.
+        const habit: Record<string, unknown> = { defaultValue: 'A' }
+        const failure = await settle(
+            render(onPage(<TextField name="a" label="A" {...habit} />)),
+        )
+        expect(failure).toMatchObject({ code: 'INVALID_DOCUMENT' })
+        const undefinedValue: Record<string, unknown> = {
+            defaultValue: undefined,
+        }
+        expect(
+            formField({
+                type: 'text',
+                name: 'a',
+                label: 'A',
+                ...undefinedValue,
+            }),
+        ).toEqual(formField({ type: 'text', name: 'a', label: 'A' }))
+    })
+
+    test('a button without a name works in both engines', async () => {
+        const button = <ButtonField label="Clear" action="reset" />
+        const [native, wasm] = await Promise.all([
+            engines.native!.render(onPage([button, button])),
+            engines.wasm!.render(onPage([button, button])),
+        ])
+        expect(same(native, wasm)).toBe(true)
+        const names = new TextDecoder('latin1').decode(native)
+        expect(names).toContain('(button-1)')
+        expect(names).toContain('(button-2)')
+    })
+
+    test('`rows` without `multiline` gives a warning', async () => {
+        const engine = await createEngine({ backend: 'native' })
+        const { warnings } = await engine.renderDetailed(
+            onPage(<TextField name="a" label="A" rows={3} />),
+        )
+        expect(warnings).toHaveLength(1)
+        expect(warnings[0]).toMatchObject({ code: 'NO_EFFECT' })
+        expect(warnings[0]?.message).toContain('`rows` needs `multiline`')
     })
 
     test('a button without anything to show has its label', async () => {
@@ -319,16 +635,18 @@ describe('form fields', () => {
             ['terms', 'Terms', 'checkbox', 'Yes'],
             ['pay', 'Invoice', 'radio', 'invoice'],
             ['pay', 'Debit', 'radio', 'invoice'],
+            ['delivery', 'Standard', 'radio', 'fast'],
+            ['delivery', 'Express', 'radio', 'fast'],
             ['country', 'Country', 'select', 'DE'],
             ['topics', 'Topics', 'select', 'A\nC'],
         ])
         expect(fields[0]).toMatchObject({ multiline: true })
         expect(fields[2]).toMatchObject({ exportValue: 'invoice' })
-        expect(fields[4]?.options).toEqual([
+        expect(fields[6]?.options).toEqual([
             { value: 'DE', label: 'Germany' },
             { value: 'Austria', label: 'Austria' },
         ])
-        expect(fields[5]).toMatchObject({ list: true, multiple: true })
+        expect(fields[7]).toMatchObject({ list: true, multiple: true })
     })
 
     test('keep what was filled in with the viewer', async () => {
@@ -339,6 +657,7 @@ describe('form fields', () => {
             note: 'Three',
             terms: '',
             pay: 'debit',
+            delivery: 'Standard',
             country: 'Austria',
             topics: 'B\nC',
         }
@@ -356,13 +675,19 @@ describe('form fields', () => {
                 onPage(
                     <View className="p-5">
                         <View className="grid grid-cols-2 gap-[20px]">
-                            <TextField name="a" label="A" />
-                            <TextField name="b" label="B" className="h-10" />
+                            <TextField name="a" label="A" hideLabel />
+                            <TextField
+                                name="b"
+                                label="B"
+                                hideLabel
+                                className="h-10"
+                            />
                         </View>
                         <CheckboxField
                             name="c"
                             label="C"
-                            className="mt-[20px] size-[40px]"
+                            className="size-[40px]"
+                            classNames={{ root: 'mt-[20px]' }}
                         />
                     </View>,
                 ),

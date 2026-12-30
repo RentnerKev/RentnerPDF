@@ -92,7 +92,7 @@ impl<'a> Fields<'a> {
         out.field_count += 1;
         let fields = &mut out.fields;
         fields.f32s(&area);
-        fields.block(field.field.name().as_bytes());
+        fields.block(field.field.name().unwrap_or_default().as_bytes());
         fields.block(field.field.label().as_bytes());
         if let Some((kind, checked)) = mark {
             fields.u8(kind);

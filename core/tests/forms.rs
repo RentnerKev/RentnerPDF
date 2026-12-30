@@ -1,8 +1,8 @@
 mod common;
 
-use rentnerpdf::ErrorCode;
 use rentnerpdf::interpreter::syntax::Pdf;
 use rentnerpdf::interpreter::syntax::object::{Array, Dict, Name, Stream, String as PdfString};
+use rentnerpdf::{ErrorCode, WarningCode};
 use serde_json::{Value, json};
 
 fn document() -> Value {
@@ -553,4 +553,103 @@ fn standards_refuse_the_fields_of_the_layout() {
             "pages[0].children[0].field",
         );
     }
+}
+
+#[test]
+fn buttons_without_a_name_get_a_free_one() {
+    let reset = json!({"type":"button","label":"Reset","action":"reset"});
+    let pdf = render(&layout(&[
+        reset.clone(),
+        json!({"type":"text","name":"button-1","label":"Text"}),
+        reset.clone(),
+        json!({"type":"button","name":"button-3","label":"Named","action":"reset"}),
+        reset.clone(),
+    ]));
+    let names = with_fields(&pdf, |name, _| name.to_owned());
+    assert_eq!(
+        names,
+        ["button-2", "button-1", "button-4", "button-3", "button-5"]
+    );
+    // It is a form also if nothing else is a field.
+    let pdf = render(&layout(&[reset]));
+    let root = pdf.xref().get::<Dict>(pdf.xref().root_id()).unwrap();
+    assert!(root.get::<Dict>(b"StructTreeRoot").is_some());
+    let blank = json!({"type":"button","name":" ","label":"Reset","action":"reset"});
+    let error = common::engine()
+        .render(layout(&[blank]).to_string().as_str())
+        .unwrap_err();
+    common::assert_error(
+        &error,
+        ErrorCode::InvalidDocument,
+        "pages[0].children[0].field.name",
+    );
+}
+
+#[test]
+fn a_group_of_choices_has_a_label_of_its_own() {
+    let choice = |name: &str, value: &str, group: Option<&str>| {
+        let mut field = json!({"type":"radio","name":name,"value":value,"label":value});
+        if let Some(group) = group {
+            field["groupLabel"] = json!(group);
+        }
+        field
+    };
+    let pdf = render(&layout(&[
+        choice("delivery", "fast", None),
+        choice("delivery", "slow", Some("How to deliver")),
+        choice("floor", "1", None),
+    ]));
+    let labels = with_fields(&pdf, |_, field| {
+        let choices: Vec<_> = dictionaries(field, b"Kids")
+            .iter()
+            .map(|widget| string(widget, b"TU"))
+            .collect();
+        (string(field, b"TU"), choices)
+    });
+    assert_eq!(
+        labels,
+        [
+            (
+                b"How to deliver".to_vec(),
+                vec![b"fast".to_vec(), b"slow".to_vec()]
+            ),
+            (b"floor".to_vec(), vec![b"1".to_vec()]),
+        ]
+    );
+    let error = common::engine()
+        .render(
+            layout(&[choice("floor", "1", Some(" "))])
+                .to_string()
+                .as_str(),
+        )
+        .unwrap_err();
+    common::assert_error(
+        &error,
+        ErrorCode::InvalidDocument,
+        "pages[0].children[0].field.groupLabel",
+    );
+}
+
+#[test]
+fn rows_of_a_field_with_a_single_line_have_no_effect() {
+    let warnings = |field: Value| {
+        let input = layout(&[field]).to_string();
+        let result = common::engine().render_detailed(input.as_str()).unwrap();
+        result
+            .warnings
+            .iter()
+            .map(|warning| (warning.code(), warning.path().map(str::to_owned)))
+            .collect::<Vec<_>>()
+    };
+    let field = json!({"type":"text","name":"a","label":"A","rows":2});
+    assert_eq!(
+        warnings(field.clone()),
+        [(
+            WarningCode::NoEffect,
+            Some("pages[0].children[0]".to_owned())
+        )]
+    );
+    let mut lines = field;
+    lines["multiline"] = json!(true);
+    assert_eq!(warnings(lines), []);
 }

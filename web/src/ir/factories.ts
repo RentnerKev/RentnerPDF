@@ -1,7 +1,7 @@
 // Factories: the canonical IR builders. JSX elements are evaluated into
 // these calls, and code without JSX can use them directly.
 import { datasetOf } from '../components/dataset.ts'
-import { fieldParts, isEmpty } from '../components/field-parts.ts'
+import { fieldNode, isEmpty } from '../components/field-node.ts'
 import { FIELD } from '../components/field-symbol.ts'
 import { linkDestination } from '../components/inline-text.ts'
 import { qrCodeParts } from '../components/qr-code.ts'
@@ -594,9 +594,9 @@ export function qrCode(attributes: QrCodeProps): {
 }
 
 /**
- * Builds the view node of a form field: `formField({ type: 'text', name:
- * 'city', label: 'City' })`. Only a button has children; without any, it shows
- * its label.
+ * Builds the view node of a form field with its label: `formField({ type:
+ * 'text', name: 'city', label: 'City' })`. Only a button has children; without
+ * any, it shows its label.
  */
 export function formField(
     { type, ...attributes }: FormFieldAttributes,
@@ -606,7 +606,12 @@ export function formField(
         type === 'button' && isEmpty(children)
             ? [text(attributes.label)]
             : children
-    return view(fieldParts(type, attributes), shown)
+    return fieldNode<BoxChild, { t: 'view' } & ViewNodeInput>(
+        type,
+        attributes,
+        { view, text },
+        shown,
+    )
 }
 
 /**

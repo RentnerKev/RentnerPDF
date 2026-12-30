@@ -418,6 +418,9 @@ impl Styler<'_> {
                     let own = self.styles.pools.computed(style);
                     let computed = field::with_defaults(own, field, direction.layout());
                     style = self.styles.add_computed(Arc::new(computed))?;
+                    if let Some(message) = field::without_effect(field) {
+                        self.report(Warning::new(WarningCode::NoEffect, message), "rows", path)?;
+                    }
                 }
                 self.check_background(style, view.background.is_some(), path)?;
                 let inherited = parent.child_with(

@@ -134,8 +134,10 @@ const selections = [
     {
         entry: 'index',
         symbol: 'TextField',
-        // 1.5.0 (#549): 6,735 bytes. Notes (#552): 6,935 bytes.
-        budget: 7 * 1024,
+        // 1.5.0 (#549): 6,735 bytes. Notes (#552): 6,935 bytes. The labels,
+        // groups of choices and messages for names from HTML (#578): about 9,600
+        // bytes, which include the error class that an engine has anyway.
+        budget: 9.5 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
@@ -361,8 +363,9 @@ const selections = [
         // bytes. The boxes of the layout and the start view (#554, #553):
         // 62,509 bytes. Notes (#552): +940 B, 63,449 bytes. Password
         // protection with the checks of its options (#547): about +4,350 B,
-        // 67,800 bytes.
-        budget: 66.75 * 1024,
+        // 67,800 bytes. More names of the properties of form fields (#578):
+        // 68,403 bytes.
+        budget: 67 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]

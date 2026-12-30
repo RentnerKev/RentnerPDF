@@ -12,7 +12,11 @@ const MAX_ROWS: u32 = 1_000;
 
 /// The names of the fields of a document so far.
 #[derive(Default)]
-pub(super) struct FieldNames(HashMap<String, Owner>);
+pub(super) struct FieldNames {
+    owners: HashMap<String, Owner>,
+    /// Whether there is a field, also one without a name.
+    has_fields: bool,
+}
 
 enum Owner {
     Field,
@@ -25,7 +29,7 @@ enum Owner {
 
 impl FieldNames {
     pub(super) fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        !self.has_fields
     }
 
     /// Checks `field` and that nothing else has its name.
@@ -35,27 +39,23 @@ impl FieldNames {
         path: &dyn Display,
         limits: &Limits,
     ) -> Result<(), Error> {
-        let name = field.name();
-        if name.trim().is_empty() || name.contains('.') || name.chars().any(char::is_control) {
-            return Err(invalid(
-                "a form field needs a nonblank name without periods or control characters",
-                format!("{path}.name"),
-            ));
+        self.has_fields = true;
+        if let Some(name) = field.name() {
+            if name.trim().is_empty() || name.contains('.') || name.chars().any(char::is_control) {
+                return Err(invalid(
+                    "a form field needs a nonblank name without periods or control characters",
+                    format!("{path}.name"),
+                ));
+            }
+            self.register(name, field, path)?;
         }
-        self.register(field, path)?;
-        if field.label().trim().is_empty() || field.label().chars().any(char::is_control) {
-            return Err(invalid(
-                "a form field needs an accessible label without control characters",
-                format!("{path}.label"),
-            ));
-        }
+        check_label(field.label(), &format_args!("{path}.label"))?;
         check_field(field, path, limits)
     }
 
-    fn register(&mut self, field: &Field, path: &dyn Display) -> Result<(), Error> {
-        let name = field.name();
+    fn register(&mut self, name: &str, field: &Field, path: &dyn Display) -> Result<(), Error> {
         let Field::Radio(choice) = field else {
-            if self.0.insert(name.to_owned(), Owner::Field).is_some() {
+            if self.owners.insert(name.to_owned(), Owner::Field).is_some() {
                 return Err(invalid(
                     format!("duplicate form field name \"{}\"", name.escape_debug()),
                     format!("{path}.name"),
@@ -64,7 +64,7 @@ impl FieldNames {
             return Ok(());
         };
         let group = self
-            .0
+            .owners
             .entry(name.to_owned())
             .or_insert_with(|| Owner::Radio {
                 values: HashSet::new(),
@@ -198,6 +198,16 @@ pub(super) fn content_of_button(property: &str, path: &dyn Display) -> Error {
     )
 }
 
+fn check_label(label: &str, path: &dyn Display) -> Result<(), Error> {
+    if label.trim().is_empty() || label.chars().any(char::is_control) {
+        return Err(invalid(
+            "a form field needs an accessible label without control characters",
+            path.to_string(),
+        ));
+    }
+    Ok(())
+}
+
 fn check_field(field: &Field, path: &dyn Display, limits: &Limits) -> Result<(), Error> {
     match field {
         Field::Text(text) => check_text(text, path, limits),
@@ -209,6 +219,9 @@ fn check_field(field: &Field, path: &dyn Display, limits: &Limits) -> Result<(),
                     "a choice of a radio group needs a nonblank value other than \"Off\"",
                     format!("{path}.value"),
                 ));
+            }
+            if let Some(label) = &choice.group_label {
+                check_label(label, &format_args!("{path}.groupLabel"))?;
             }
             check_line(&choice.value, &format_args!("{path}.value"), limits)
         }

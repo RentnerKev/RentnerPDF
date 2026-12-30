@@ -1,5 +1,5 @@
 // Snippets of docs/usage.md: form fields.
-import { createEngine } from '@rentnerkev/pdf'
+import { createEngine, Text } from '@rentnerkev/pdf'
 
 // #region fields
 import {
@@ -9,7 +9,6 @@ import {
     Page,
     RadioField,
     SelectField,
-    Text,
     TextField,
     View,
 } from '@rentnerkev/pdf'
@@ -18,51 +17,77 @@ export function Registration({ name }: { name: string }) {
     return (
         <Document title="Registration" lang="en">
             <Page size="A4" className="p-[20mm] text-sm">
-                <View className="grid grid-cols-2 gap-4">
-                    <View className="flex flex-col gap-1">
-                        <Text>Name</Text>
+                <View className="space-y-4">
+                    <View className="grid grid-cols-2 gap-4">
                         <TextField name="name" label="Name" value={name} />
-                    </View>
-                    <View className="flex flex-col gap-1">
-                        <Text>Day</Text>
                         <SelectField
                             name="day"
                             label="Day"
                             options={['Monday', 'Tuesday']}
                         />
                     </View>
+                    <RadioField
+                        name="lunch"
+                        label="Lunch"
+                        options={['With meat', 'Vegetarian', 'None']}
+                        value="Vegetarian"
+                    />
+                    <TextField name="note" label="Note" multiline rows={5} />
+                    <CheckboxField
+                        name="terms"
+                        label="I accept the terms"
+                        required
+                    />
+                    <ButtonField label="Clear the form" action="reset" />
                 </View>
-                <View className="mt-4 flex items-center gap-2">
-                    <RadioField name="meal" value="yes" label="With lunch" />
-                    <Text>With lunch</Text>
-                    <RadioField name="meal" value="no" label="Without lunch" />
-                    <Text>Without lunch</Text>
-                </View>
-                <View className="mt-4 flex items-center gap-2">
-                    <CheckboxField name="terms" label="Terms" required />
-                    <Text>I accept the terms</Text>
-                </View>
-                <TextField
-                    name="note"
-                    label="Note"
-                    multiline
-                    rows={5}
-                    className="mt-4 rounded bg-gray-50"
-                />
-                <ButtonField
-                    name="reset"
-                    label="Clear the form"
-                    action="reset"
-                    className="mt-4"
-                />
             </Page>
         </Document>
     )
 }
 // #endregion fields
 
+// #region labels
+const fields = (
+    <View className="space-y-4">
+        <TextField
+            name="city"
+            label="City"
+            className="rounded bg-gray-50"
+            classNames={{ root: 'w-1/2', label: 'font-bold text-xs' }}
+        />
+        <TextField
+            name="reference"
+            label="Reference"
+            className="w-40"
+            classNames={{ root: 'flex-row items-baseline gap-2' }}
+        />
+        <RadioField
+            name="size"
+            label="Size"
+            options={['S', 'M', 'L']}
+            className="flex-row gap-4"
+        />
+        <View className="flex items-baseline gap-2">
+            <Text>I order</Text>
+            <TextField
+                name="pieces"
+                label="Pieces"
+                hideLabel
+                className="w-12"
+            />
+            <Text>pieces.</Text>
+        </View>
+    </View>
+)
+// #endregion labels
+
 const engine = await createEngine()
 const result = await engine.renderDetailed(<Registration name="Erika Muster" />)
+const labels = await engine.renderDetailed(
+    <Document>
+        <Page size="A4">{fields}</Page>
+    </Document>,
+)
 
 // #region placed
 const placed = (
@@ -84,4 +109,4 @@ const placed = (
 
 const second = await engine.renderDetailed(placed)
 
-export { result, second }
+export { labels, result, second }

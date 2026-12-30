@@ -6,7 +6,7 @@
 import * as React from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { datasetOf } from '../components/dataset.ts'
-import { fieldParts, isEmpty } from '../components/field-parts.ts'
+import { fieldNode, isEmpty } from '../components/field-node.ts'
 import { inlineTextFields, linkDestination } from '../components/inline-text.ts'
 import { hasNoChildren, regionVariant } from '../components/page-regions.ts'
 import { qrCodeParts } from '../components/qr-code.ts'
@@ -719,33 +719,40 @@ function fieldElement(
     // The engine explains that only a button has children.
     children = (props as { readonly children?: ReactNode }).children,
 ): ReactElement {
-    return element1(
-        registry,
-        'rpdf-view',
-        view(fieldParts(type, props)),
-        children,
+    return fieldNode<ReactNode, ReactElement>(
+        type,
+        props,
+        {
+            view: (attributes, nodes) =>
+                element(registry, 'rpdf-view', view(attributes), ...nodes),
+            text: (attributes, content) =>
+                element1(registry, 'rpdf-text', text(attributes), content),
+        },
+        [children],
     )
 }
 
 /**
  * A text that the reader of the PDF can fill in, with several lines if it is
- * `multiline`. `className` styles the box and the text; without a width, it
- * fills its container like a `View`.
+ * `multiline`. Its `label` is above it. `className` styles the box and the
+ * text; without a width, the field fills its container like a `View`.
  */
 export const TextField = /*#__PURE__*/ component<TextFieldProps>(
     'TextField',
     (props, registry) => fieldElement('text', props, registry),
 )
 
-/** A box that the reader of the PDF can tick. Its text is a `Text` next to it. */
+/** A box that the reader of the PDF can tick, with its `label` beside it. */
 export const CheckboxField = /*#__PURE__*/ component<CheckboxFieldProps>(
     'CheckboxField',
     (props, registry) => fieldElement('checkbox', props, registry),
 )
 
 /**
- * One choice of a group, of which one can be selected. The choices of a group
- * have the same `name`.
+ * A group of `options`, of which one can be selected. `className` styles the
+ * box around them: `flex-row gap-4` puts them side by side. Without `options`,
+ * it is a single choice with its `value`; the choices of a group have the
+ * same `name`.
  */
 export const RadioField = /*#__PURE__*/ component<RadioFieldProps>(
     'RadioField',

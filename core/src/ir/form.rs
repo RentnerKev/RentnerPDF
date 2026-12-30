@@ -25,15 +25,16 @@ crate::typescript::union_type!(Field {
 });
 
 impl Field {
-    pub(crate) fn name(&self) -> &str {
-        match self {
+    /// The name that the document sets. Only a button can do without one.
+    pub(crate) fn name(&self) -> Option<&str> {
+        Some(match self {
             Self::Text(field) => &field.name,
             Self::Checkbox(field) => &field.name,
             Self::Radio(field) => &field.name,
             Self::Select(field) => &field.name,
             Self::List(field) => &field.name,
-            Self::Button(field) => &field.name,
-        }
+            Self::Button(field) => return field.name.as_deref(),
+        })
     }
 
     pub(crate) fn label(&self) -> &str {
@@ -126,6 +127,9 @@ pub struct RadioField {
     /// Whether readers refuse to change the group. It applies to the group if
     /// one of its choices has it.
     pub read_only: bool,
+    /// Says what the whole group is about, for assistive technology. It
+    /// applies to the group if one of its choices has it.
+    pub group_label: Option<String>,
 }
 
 wire_struct!(RadioField {
@@ -135,6 +139,7 @@ wire_struct!(RadioField {
     checked: "checked" => default,
     required: "required" => default,
     read_only: "readOnly" => default,
+    group_label: "groupLabel" => optional,
 });
 
 /// One choice of a list, which opens when it is clicked.
@@ -202,8 +207,9 @@ wire_struct!(ListField {
 /// A button that does something with the form.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ButtonField {
-    /// Names the button; unique in the document and without periods.
-    pub name: String,
+    /// Names the button; unique in the document and without periods. Only
+    /// scripts and other programs need it.
+    pub name: Option<String>,
     /// The text on the button, unless a view has content of its own.
     pub label: String,
     pub action: ButtonAction,
@@ -212,7 +218,7 @@ pub struct ButtonField {
 }
 
 wire_struct!(ButtonField {
-    name: "name" => required,
+    name: "name" => optional,
     label: "label" => required,
     action: "action" => required,
     url: "url" => optional,

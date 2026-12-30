@@ -49,17 +49,17 @@ catalog
                             /Type /FontDescriptor
                             /Ascent 1069
                             /CIDSet stream
-                              data 7 bytes, FNV-1a 7654864f2e7c981d
+                              data 7 bytes, FNV-1a 76542a4f2e7bfbc9
                             /CapHeight 714
                             /Descent -293
                             /Flags 131076
-                            /FontBBox [0 -240 917 765]
+                            /FontBBox [0 -240 854 765]
                             /FontFile2 stream
-                              data 5500 bytes, FNV-1a d66db38ad759d556
+                              data 5680 bytes, FNV-1a c0d5655d94c2a700
                             /FontName /SUBSET+NotoSans-Regular
                             /ItalicAngle 0
                             /StemV 95.4
-                          /W [129 items, FNV-1a af0f46c36de619f0]
+                          /W [144 items, FNV-1a 2017af3dd33c1771]
                       /Encoding /Identity-H
                       /ToUnicode stream
                         /Type /CMap
@@ -79,7 +79,7 @@ catalog
             /F 4
             /MK <<>>
             /Rect [482.51 780.62 551.01 798.62]
-            /StructParent 29
+            /StructParent 33
         /T "reference"
         /TU "Reference"
         /V "2026-0042"
@@ -104,7 +104,7 @@ catalog
                 content
             /F 4
             /MK <<>>
-            /Rect [44.27 686.12 291.39 707.12]
+            /Rect [44.27 686.495 291.39 707.495]
             /StructParent 1
         /T "name"
         /TU "Name"
@@ -128,7 +128,7 @@ catalog
                 content
             /F 4
             /MK <<>>
-            /Rect [303.89 686.12 551.01 707.12]
+            /Rect [303.89 686.495 551.01 707.495]
             /StructParent 2
         /T "mail"
         /TU "E-mail"
@@ -154,7 +154,7 @@ catalog
                 content
             /F 4
             /MK <<>>
-            /Rect [44.27 639.62 292.39 660.62]
+            /Rect [44.27 640.37 292.39 661.37]
             /StructParent 3
         /Opt [["DE" "Germany"] ["AT" "Austria"] "Switzerland"]
         /T "country"
@@ -181,7 +181,7 @@ catalog
                 content
             /F 4
             /MK <<>>
-            /Rect [302.14 640.37 552.76 661.37]
+            /Rect [302.14 641.12 552.76 662.12]
             /StructParent 4
         /MaxLen 6
         /T "pin"
@@ -208,7 +208,7 @@ catalog
                 content
             /F 4
             /MK <<>>
-            /Rect [83.754 604.706 122.254 625.706]
+            /Rect [83.754 605.456 122.254 626.456]
             /StructParent 5
         /Q 2
         /T "amount"
@@ -232,7 +232,7 @@ catalog
                 content
             /F 4
             /MK <<>>
-            /Rect [243.419 604.706 324.919 625.706]
+            /Rect [243.419 605.456 324.919 626.456]
             /StructParent 6
         /Opt ["today" "tomorrow"]
         /T "delivery"
@@ -258,19 +258,19 @@ catalog
                 content
             /F 4
             /MK <<>>
-            /Rect [47.27 514.956 548.01 587.206]
+            /Rect [47.27 483.081 548.01 555.331]
             /StructParent 7
         /T "note"
-        /TU "Note"
+        /TU "A note for the driver, with the bell, the floor and everything else that helps to find the door in the evening when the reception is closed"
         /V "Please ring twice.\nThe second line is long enough that it has to go on in a third one, because the field is only as wide as the page allows, whatever is written in it."
-      … 17 more items, FNV-1a b58033c7598dd717
+      … 19 more items, FNV-1a b94403111349b848
       -
         /DA "/ff0 11.7 Tf"
         /DV "DE"
         /FT /Ch
         /Ff 131072
         /Kids
-          - @35
+          - @41
             /Type /Annot
             /Subtype /Widget
             /AP
@@ -285,7 +285,7 @@ catalog
                 content
             /F 4
             /Rect [480 65.89 550 83.89]
-            /StructParent 27
+            /StructParent 31
         /Opt [["DE" "Germany"] ["AT" "Austria"] "Switzerland"]
         /T "place"
         /TU "Placed on the page: a list that opens"
@@ -296,7 +296,7 @@ catalog
         /FT /Tx
         /Ff 4096
         /Kids
-          - @36
+          - @42
             /Type /Annot
             /Subtype /Widget
             /AP
@@ -309,8 +309,8 @@ catalog
                 content
             /F 4
             /MK <<>>
-            /Rect [44.27 517.502 551.01 769.12]
-            /StructParent 30
+            /Rect [44.27 499.877 551.01 751.495]
+            /StructParent 34
         /T "comment"
         /TU "Comment on the next page"
         /V ""
@@ -340,11 +340,6 @@ catalog
             /T "Order form"
           -
             /Type /StructElem
-            /S /P
-            /K [1]
-            /Pg page 1
-          -
-            /Type /StructElem
             /S /Form
             /Alt "Name"
             /K
@@ -352,11 +347,6 @@ catalog
                 /Type /OBJR
                 /Obj @5
                 /Pg page 1
-          -
-            /Type /StructElem
-            /S /P
-            /K [2]
-            /Pg page 1
           -
             /Type /StructElem
             /S /Form
@@ -368,11 +358,6 @@ catalog
                 /Pg page 1
           -
             /Type /StructElem
-            /S /P
-            /K [3]
-            /Pg page 1
-          -
-            /Type /StructElem
             /S /Form
             /Alt "Country"
             /K
@@ -382,10 +367,33 @@ catalog
                 /Pg page 1
           -
             /Type /StructElem
+            /S /Form
+            /Alt "PIN"
+            /K
+              -
+                /Type /OBJR
+                /Obj @8
+                /Pg page 1
+          -
+            /Type /StructElem
             /S /P
-            /K [4]
+            /K [1]
             /Pg page 1
-          … 28 more items, FNV-1a 50d4a57abe9db67b
+          -
+            /Type /StructElem
+            /S /Form
+            /Alt "Amount"
+            /K
+              -
+                /Type /OBJR
+                /Obj @9
+                /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K [2]
+            /Pg page 1
+          … 24 more items, FNV-1a 26488deddbea6d34
           -
             /Type /StructElem
             /S /Form
@@ -393,7 +401,7 @@ catalog
             /K
               -
                 /Type /OBJR
-                /Obj @34
+                /Obj @40
                 /Pg page 1
           -
             /Type /StructElem
@@ -402,11 +410,11 @@ catalog
             /K
               -
                 /Type /OBJR
-                /Obj @35
+                /Obj @41
                 /Pg page 1
         /Lang "en"
-    /ParentTree 32 entries
-    /ParentTreeNextKey 32
+    /ParentTree 36 entries
+    /ParentTreeNextKey 36
     /RoleMap
       /Datetime /Span
       /Em /Span
@@ -415,7 +423,7 @@ catalog
       /Title /P
 page 1
   /Type /Page
-  /Annots [28 items, FNV-1a 4653eefaab329fa7]
+  /Annots [32 items, FNV-1a 7cedd6d584f7b82a]
   /Contents content
   /MediaBox [0 0 595.28 841.89]
   /Resources
@@ -457,7 +465,7 @@ page 1
           cmap
       - @3
     /ProcSet [/PDF /Text /ImageC /ImageB]
-  /StructParents 28
+  /StructParents 32
   /Tabs /S
   text
     "Reference"
@@ -465,17 +473,27 @@ page 1
     "NameE-mail"
     "CountryPIN"
     "I orderpieces, delivered"
+    "A note for the driver, with the bell, the floor and everything else that helps to find the door in the"
+    "evening when the reception is closed"
     "I accept the terms"
-    "Send me the newsletter"
-    "Wrap it as a gift"
+    "of the order and"
+    "of the delivery"
+    "Newsletter"
+    "Gift"
+    "Payment"
     "invoice"
-    "debit"
-    "cash"
+    "direct debit"
+    "Floor"
+    "123"
+    "Lift: yes"
+    "Lift: no"
+    "TopicsSize"
     "ArticlePiecesColor"
     "Notebook"
     "Monitor"
     "Docking station"
-    "ResetOrder now"
+    "ResetOrder nowRotated"
+    "From right to left"
     "2026-0042"
     "Erika Beispiel"
     "Austria••••"
@@ -496,16 +514,17 @@ page 1
     "Germany"
 page 2
   /Type /Page
-  /Annots [@4 @36]
+  /Annots [@4 @42]
   /Contents content
   /MediaBox [0 0 595.28 841.89]
   /Resources
     /Font
       - @3
     /ProcSet [/PDF /Text /ImageC /ImageB]
-  /StructParents 31
+  /StructParents 35
   /Tabs /S
   text
     "Reference"
+    "Comment on the next page"
     "The field above did not fit on the first page."
     "2026-0042"

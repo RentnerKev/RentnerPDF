@@ -1,15 +1,17 @@
-// The components of form fields: a box with the definition of its field.
+// Sorts the props of a form field: its definition, its box and what is
+// around them.
+import { RentnerPdfError } from '../engine/errors.ts'
 import type { Field } from '../ir/ir.generated.ts'
-import { FIELD } from './field-symbol.ts'
 import { propertyNames } from './property-names.ts'
-import type { ViewAttributes } from './Types/props.types.ts'
+import type { FieldParts } from './Types/field-node.types.ts'
 import { forwardUnknown } from './unknown-properties.ts'
 
-/**
- * The properties of a field that belong to its box. The engine explains that
- * only a button has children.
- */
-const BOX = 'className style dataset id bookmark marker lang dir children'
+/** The properties that belong to the box of the field. */
+const BOX = 'className style dataset'
+/** The properties that a field shares with its label. */
+const OUTER = 'id bookmark marker lang dir'
+/** The properties that say how the label is drawn. */
+const LABEL = 'hideLabel classNames children'
 
 /** The component of each type of field. */
 const components = {
@@ -21,38 +23,65 @@ const components = {
     button: 'ButtonField',
 } as const
 
-/** Whether `children` show nothing, so a button shows its label. */
-export function isEmpty(children: unknown): boolean {
-    return Array.isArray(children)
-        ? children.every(isEmpty)
-        : children === undefined ||
-              children === null ||
-              children === '' ||
-              typeof children === 'boolean'
+/** The error for props that make no field. */
+export function invalidField(
+    type: Field['type'],
+    message: string,
+): RentnerPdfError {
+    return new RentnerPdfError(
+        'INVALID_DOCUMENT',
+        `<${components[type]}>: ${message}`,
+    )
 }
 
-/**
- * The props of the `View` that is a field, for both runtimes and the factory.
- * The engine checks the values.
- */
-export function fieldParts(
-    type: Field['type'],
-    props: object,
-): ViewAttributes & { readonly [FIELD]: object } {
+/** What a field has instead of a property that HTML or React has. */
+function replacement(type: Field['type'], name: string): string | undefined {
+    if (type === 'button') return undefined
+    const isTicked = type === 'checkbox' || type === 'radio'
+    if (name === 'disabled') return 'readOnly'
+    if (name === 'defaultChecked' && isTicked) return 'checked'
+    if (name === 'defaultValue' && type !== 'checkbox') {
+        return type === 'list' ? 'values' : 'value'
+    }
+    return name === 'value' && type === 'list' ? 'values' : undefined
+}
+
+function checkHabit(type: Field['type'], name: string): void {
+    if (name === 'multiple' && type === 'select') {
+        throw invalidField(
+            type,
+            '`multiple` is for a <ListField>, which shows several options at once',
+        )
+    }
+    const other = replacement(type, name)
+    if (other !== undefined) {
+        throw invalidField(type, `use \`${other}\` instead of \`${name}\``)
+    }
+}
+
+/** Sorts the `props` of a field. The engine checks the values. */
+export function fieldParts(type: Field['type'], props: object): FieldParts {
     const component = components[type]
     const own = propertyNames[component].split(' ')
-    const boxed = BOX.split(' ')
+    const [boxed, shared, label] = [BOX, OUTER, LABEL].map((names) =>
+        names.split(' '),
+    ) as [string[], string[], string[]]
     const field: Record<string, unknown> = { type }
-    const box: Record<string, unknown> = {
+    const box: Record<string, unknown> = {}
+    const outer: Record<string, unknown> = {
         ...forwardUnknown(component, props),
     }
     for (const [name, value] of Object.entries(props)) {
-        if (value === undefined) continue
+        if (value === undefined || label.includes(name)) continue
         if (boxed.includes(name) || name.startsWith('data-')) {
             box[name] = value
+        } else if (shared.includes(name)) {
+            outer[name] = value
         } else if (own.includes(name)) {
             field[name] = value
+        } else {
+            checkHabit(type, name)
         }
     }
-    return { ...box, [FIELD]: field }
+    return { field, box, outer }
 }

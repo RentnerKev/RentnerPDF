@@ -1,7 +1,7 @@
-// Form fields in the layout: every kind with its own look and with styles, on
-// the baseline of a text, in a grid, a table, a header that repeats and a
-// rotated box, over a page break, from right to left, and fields with a place
-// of their own.
+// Form fields in the layout: every kind with its label, its own look and with
+// styles, groups of choices, fields without a label on the baseline of a text
+// and in a table, in a grid, a header that repeats and a rotated box, over a
+// page break, from right to left, and fields with a place of their own.
 import {
     ButtonField,
     Cell,
@@ -16,7 +16,6 @@ import {
     Table,
     Text,
     TextField,
-    type TextFieldProps,
     View,
 } from '../../../index.ts'
 import type { PdfElement } from '../../../jsx/Types/element.types.ts'
@@ -28,15 +27,7 @@ const countries = [
 ]
 const topics = ['Network', 'Servers', 'Phones', 'Security', 'Websites']
 const items = ['Notebook', 'Monitor', 'Docking station']
-
-function Labeled({ label, ...props }: TextFieldProps): PdfElement {
-    return (
-        <View className="flex flex-col gap-1">
-            <Text className="text-xs text-gray-600">{label}</Text>
-            <TextField label={label} {...props} />
-        </View>
-    )
-}
+const small = { label: 'text-xs text-gray-600' }
 
 export function Forms(): PdfElement {
     return (
@@ -65,42 +56,44 @@ export function Forms(): PdfElement {
             ]}
         >
             <Page className="p-[15mm] text-sm">
-                <Header className="flex flex-row items-center justify-end gap-2 pb-3 text-xs">
-                    <Text>Reference</Text>
+                <Header className="pb-3 text-xs">
                     <TextField
                         name="reference"
                         label="Reference"
                         value="2026-0042"
                         className="w-24"
+                        classNames={{
+                            root: 'ml-auto w-fit flex-row items-baseline gap-2',
+                        }}
                     />
                 </Header>
                 <Text role="h1" className="mt-6 text-xl font-bold">
                     Order form
                 </Text>
                 <View className="mt-3 grid grid-cols-2 gap-3">
-                    <Labeled
+                    <TextField
                         name="name"
                         label="Name"
                         value="Erika Beispiel"
                         required
+                        classNames={small}
                     />
-                    <Labeled name="mail" label="E-mail" />
-                    <View className="flex flex-col gap-1">
-                        <Text className="text-xs text-gray-600">Country</Text>
-                        <SelectField
-                            name="country"
-                            label="Country"
-                            options={countries}
-                            value="AT"
-                        />
-                    </View>
-                    <Labeled
+                    <TextField name="mail" label="E-mail" classNames={small} />
+                    <SelectField
+                        name="country"
+                        label="Country"
+                        options={countries}
+                        value="AT"
+                        classNames={small}
+                    />
+                    <TextField
                         name="pin"
                         label="PIN"
                         value="1234"
                         password
                         maxLength={6}
                         className="border-0 border-b border-gray-900 px-0"
+                        classNames={small}
                     />
                 </View>
                 <View className="mt-4 flex flex-row items-baseline gap-2">
@@ -108,6 +101,7 @@ export function Forms(): PdfElement {
                     <TextField
                         name="amount"
                         label="Amount"
+                        hideLabel
                         value="12"
                         className="w-14 rounded border-blue-600 bg-blue-50 text-right text-blue-900"
                     />
@@ -115,6 +109,7 @@ export function Forms(): PdfElement {
                     <SelectField
                         name="delivery"
                         label="Delivery"
+                        hideLabel
                         options={['today', 'tomorrow']}
                         editable
                         readOnly
@@ -123,50 +118,60 @@ export function Forms(): PdfElement {
                 </View>
                 <TextField
                     name="note"
-                    label="Note"
+                    label="A note for the driver, with the bell, the floor and everything else that helps to find the door in the evening when the reception is closed"
                     multiline
                     rows={4}
                     value={
                         'Please ring twice.\nThe second line is long enough that it has to go on in a third one, because the field is only as wide as the page allows, whatever is written in it.'
                     }
-                    className="mt-4 rounded-md p-2 leading-relaxed"
+                    className="rounded-md p-2 leading-relaxed"
+                    classNames={{ root: 'mt-4' }}
                 />
                 <View className="mt-4 flex flex-row gap-8">
-                    <View className="flex flex-col gap-2">
-                        <View className="flex flex-row items-center gap-2">
-                            <CheckboxField name="terms" label="Terms" checked />
-                            <Text>I accept the terms</Text>
-                        </View>
-                        <View className="flex flex-row items-center gap-2">
-                            <CheckboxField
-                                name="news"
-                                label="Newsletter"
-                                checked
-                                className="size-5 rounded border-2 border-emerald-700 bg-emerald-50 text-emerald-700"
-                            />
-                            <Text>Send me the newsletter</Text>
-                        </View>
-                        <View className="flex flex-row items-center gap-2">
-                            <CheckboxField name="gift" label="Gift" />
-                            <Text>Wrap it as a gift</Text>
-                        </View>
+                    <View className="flex w-36 flex-col gap-2">
+                        <CheckboxField
+                            name="terms"
+                            label="I accept the terms of the order and of the delivery"
+                            checked
+                        />
+                        <CheckboxField
+                            name="news"
+                            label="Newsletter"
+                            checked
+                            className="size-5 rounded border-2 border-emerald-700 bg-emerald-50 text-emerald-700"
+                        />
+                        <CheckboxField
+                            name="gift"
+                            label="Gift"
+                            classNames={{ label: 'text-xs' }}
+                        />
                     </View>
                     <View className="flex flex-col gap-2">
-                        {['invoice', 'debit', 'cash'].map((value) => (
-                            <View className="flex flex-row items-center gap-2">
-                                <RadioField
-                                    name="payment"
-                                    label={`Payment by ${value}`}
-                                    value={value}
-                                    checked={value === 'debit'}
-                                    className={
-                                        value === 'cash'
-                                            ? 'size-5 border-red-700 text-red-700'
-                                            : undefined
-                                    }
-                                />
-                                <Text>{value}</Text>
-                            </View>
+                        <RadioField
+                            name="payment"
+                            label="Payment"
+                            options={[
+                                'invoice',
+                                { value: 'debit', label: 'direct debit' },
+                            ]}
+                            value="debit"
+                            classNames={small}
+                        />
+                        <RadioField
+                            name="floor"
+                            label="Floor"
+                            options={['1', '2', '3']}
+                            className="flex-row gap-3 text-xs"
+                        />
+                        {['yes', 'no'].map((value) => (
+                            <RadioField
+                                name="lift"
+                                groupLabel="Is there a lift?"
+                                label={`Lift: ${value}`}
+                                value={value}
+                                checked={value === 'yes'}
+                                className="size-4 border-red-700 text-red-700"
+                            />
                         ))}
                     </View>
                     <ListField
@@ -175,14 +180,14 @@ export function Forms(): PdfElement {
                         options={topics}
                         values={['Servers', 'Security']}
                         multiple
-                        className="w-36"
+                        className="w-28"
                     />
                     <ListField
                         name="size"
                         label="Size"
                         options={['S', 'M', 'L', 'XL']}
                         rows={2}
-                        className="w-16 self-start"
+                        className="w-16"
                     />
                 </View>
                 <Table
@@ -201,6 +206,7 @@ export function Forms(): PdfElement {
                                 <TextField
                                     name={`pieces-${index + 1}`}
                                     label={`Pieces of ${item}`}
+                                    hideLabel
                                     value={String(index + 1)}
                                     className="text-right"
                                 />
@@ -209,6 +215,7 @@ export function Forms(): PdfElement {
                                 <SelectField
                                     name={`color-${index + 1}`}
                                     label={`Color of ${item}`}
+                                    hideLabel
                                     options={['black', 'silver']}
                                 />
                             </Cell>
@@ -216,7 +223,7 @@ export function Forms(): PdfElement {
                     ))}
                 </Table>
                 <View className="mt-5 flex flex-row items-center gap-3">
-                    <ButtonField name="reset" label="Reset" action="reset" />
+                    <ButtonField label="Reset" action="reset" />
                     <ButtonField
                         name="send"
                         label="Send the order"
@@ -228,11 +235,7 @@ export function Forms(): PdfElement {
                         <Text>Order now</Text>
                     </ButtonField>
                     <View className="ml-10 rotate-6">
-                        <CheckboxField
-                            name="rotated"
-                            label="In a rotated box"
-                            checked
-                        />
+                        <CheckboxField name="rotated" label="Rotated" checked />
                     </View>
                     <TextField
                         name="rtl"
@@ -246,7 +249,8 @@ export function Forms(): PdfElement {
                     name="comment"
                     label="Comment on the next page"
                     multiline
-                    className="mt-6 h-[90mm]"
+                    className="h-[90mm]"
+                    classNames={{ root: 'mt-6' }}
                 />
                 <Text className="mt-3">
                     The field above did not fit on the first page.
