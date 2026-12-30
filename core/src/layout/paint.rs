@@ -41,6 +41,7 @@ mod background;
 mod frames;
 mod gradient;
 mod inline;
+mod inline_boxes;
 mod lists;
 mod marks;
 mod notes;
@@ -58,6 +59,7 @@ use std::ops::Range;
 use crate::notes::NoteArea;
 use frames::Frame;
 use gradient::Slices;
+use inline::SpanLines;
 use lists::PendingMark;
 pub(super) use repeats::count_images;
 use scopes::{PendingOutline, Scope};
@@ -151,6 +153,7 @@ pub(super) fn paint_subtree(
         scopes: Vec::new(),
         outlines: Vec::new(),
         pending_marks: Vec::new(),
+        span_lines: HashMap::new(),
         slices: None,
         column_parts: None,
         frames: Vec::new(),
@@ -259,6 +262,7 @@ pub(super) fn paint(
             scopes: Vec::new(),
             outlines: Vec::new(),
             pending_marks: Vec::new(),
+            span_lines: HashMap::new(),
             slices: Some(&mut slices),
             column_parts: None,
             frames: Vec::new(),
@@ -491,6 +495,8 @@ struct Painter<'t, 'f> {
     outlines: Vec<PendingOutline>,
     /// List markers that wait for the end of a scope.
     pending_marks: Vec<PendingMark<'t>>,
+    /// The widths of the spans of the text that is painted, by their styles.
+    span_lines: HashMap<usize, SpanLines>,
     /// `None` for headers and footers, whose boxes are never split by pages.
     slices: Option<&'t mut Slices<'f>>,
     /// The split boxes of the box with columns that is painted whole.
@@ -659,7 +665,7 @@ impl Painter<'_, '_> {
         let edge = shadow::Edge { bounds, radii };
         let has_opaque_background =
             is_covered || background.is_some_and(|fill| fill.opacity >= 1.0);
-        let (shadows, ends) = (&decoration.shadows, (first, last));
+        let (shadows, ends) = (&decoration.shadows, [first, true, last, true]);
         shadow::outer(&mut self.items, shadows, edge, ends, has_opaque_background);
         if let Some(background) = background {
             shapes::background(&mut self.items, bounds, &radii, background);

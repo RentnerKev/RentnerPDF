@@ -156,7 +156,33 @@ pub(in crate::text) fn intrinsic_sizes(
         let lines = lay_out(text, style, f32::INFINITY, None);
         return (min, width.max(lines.width), lines.height);
     }
+    // Only a box can take that much space back.
+    let has_negative = |text: &ShapedText| {
+        let mut clusters = text.paragraph.clusters.iter();
+        clusters.any(|cluster| cluster.advance < 0.0)
+    };
+    let width = if text.edges.is_some() && has_negative(text) {
+        width.max(widest_start(&text.paragraph, style))
+    } else {
+        width
+    };
     (min, width, height)
+}
+
+/// The width at which no line wraps before a negative margin on it makes it
+/// narrower again.
+fn widest_start(paragraph: &ShapedParagraph, style: &ParagraphStyle) -> f32 {
+    let indent = style.text_indent.resolve(f32::INFINITY);
+    let measure = Measure::new(paragraph).indented(indent);
+    let mut widest = 0.0_f32;
+    for line in greedy_lines(&measure, f32::INFINITY).map(LineBreak::clusters) {
+        for end in line.start + 1..line.end {
+            if measure.clusters[end].break_before() {
+                widest = widest.max(measure.line_width(line.start, end));
+            }
+        }
+    }
+    widest
 }
 
 /// Intrinsic widths and max-content height computed with the same advances,

@@ -33,6 +33,7 @@ mod discretionary;
 mod fallback;
 mod fonts;
 mod hyphenation;
+mod insets;
 mod justify;
 mod lines;
 mod model;
@@ -63,8 +64,9 @@ pub(crate) use style::MAX_FONT_SIZE;
 
 pub(crate) use bidi::first_strong_direction;
 pub(crate) use fonts::{FontChain, FontInstance, FontOrigin, FontRegistry, Variation};
+pub(crate) use insets::Inset;
 pub(crate) use lines::MeasuredLines;
-pub(crate) use model::{LineLayout, ShapedParagraph, ShapedText};
+pub(crate) use model::{LineLayout, ShapedParagraph, ShapedText, SpanEdge};
 pub(crate) use paint::ShapedGlyph;
 pub(crate) use run_cache::{DEFAULT_MAX_RUNS, RunCache};
 pub(crate) use truncate::{Ellipsis, Truncation};
@@ -462,6 +464,7 @@ impl<'a> Typesetter<'a> {
             ellipsis: None,
             marker_below: None,
             notes: None,
+            edges: None,
         })
     }
 }

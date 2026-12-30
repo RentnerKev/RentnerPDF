@@ -1,0 +1,148 @@
+labels: 2 pages
+
+page 1: 298.00 x 420.00
+  path 258.15 28.52 11.50x11.03 20seg evenodd #cad5e2
+  text 239.91 36.75 w=18.24 noto sans 400 normal 7.00pt #000000 "Page "
+  text 261.90 36.75 w=4.00 noto sans 400 normal 7.00pt #000000 "1"
+  path 72.22 45.14 32.35x11.03 10seg nonzero #e7000b
+  text 28.35 53.38 w=43.87 noto sans 700 normal 12.00pt #000000 "Orders "
+  text 76.72 53.38 w=23.35 noto sans 700 normal 7.00pt #ffffff "3 open"
+  path 87.49 66.29 24.06x11.03 10seg nonzero #dcfce7
+  path 164.88 65.54 65.66x12.53 10seg nonzero #fef3c6
+  path 164.88 65.54 65.66x12.53 20seg evenodd #ffba00
+  text 28.35 74.53 w=59.14 noto sans 400 normal 9.00pt #000000 "Order 1042 is "
+  text 91.99 74.53 w=15.06 noto sans 700 normal 7.00pt #016630 "Paid"
+  text 111.54 74.53 w=53.33 noto sans 400 normal 9.00pt #000000 ", order 1043 "
+  text 170.13 74.53 w=55.16 noto sans 700 normal 7.00pt #7b3306 "Partly delivered"
+  text 230.54 74.53 w=18.49 noto sans 400 normal 9.00pt #000000 " and"
+  path 76.93 80.92 38.86x11.03 10seg nonzero #e7000b
+  path 146.31 80.60 20.81x13.15 10seg nonzero #cbd5e1
+  path 146.31 79.85 20.81x13.15 10seg nonzero #ffffff
+  path 146.31 79.85 20.81x13.15 20seg evenodd #90a1b9
+  path 178.45 80.60 12.34x13.15 10seg nonzero #cbd5e1
+  path 178.45 79.85 12.34x13.15 10seg nonzero #ffffff
+  path 178.45 79.85 12.34x13.15 20seg evenodd #90a1b9
+  text 28.35 89.15 w=48.58 noto sans 400 normal 9.00pt #000000 "order 1044 "
+  text 81.43 89.15 w=29.86 noto sans 700 normal 7.00pt #ffffff "Overdue"
+  text 115.78 89.15 w=29.77 noto sans 400 normal 9.00pt #000000 ". Press "
+  text 150.06 89.15 w=13.31 noto sans 400 normal 8.00pt #000000 "Ctrl"
+  text 167.87 89.15 w=9.83 noto sans 400 normal 9.00pt #000000 " + "
+  text 182.20 89.15 w=4.84 noto sans 400 normal 8.00pt #000000 "P"
+  text 191.54 89.15 w=72.32 noto sans 400 normal 9.00pt #000000 " to print them, or"
+  path 45.53 93.72 55.90x13.90 10seg nonzero #f1f5f9
+  text 28.35 103.78 w=17.18 noto sans 400 normal 9.00pt #000000 "run "
+  text 48.53 103.78 w=49.90 noto sans 400 normal 8.00pt #a50036 "orders --print"
+  text 101.43 103.78 w=2.41 noto sans 400 normal 9.00pt #000000 "."
+  clip 91.18 116.28 154.52x15.26 8seg
+  stroke 93.46 117.03 152.23x1.54 3seg w=1.50 Butt #0084d1 dash [4.50 3.30] 0.000
+  stroke 93.46 129.25 152.23x1.54 3seg w=1.50 Butt #0084d1 dash [4.50 3.30] 0.000
+  stroke 91.93 118.57 1.54x10.68 4seg w=1.50 Butt #0084d1
+  end clip
+  text 28.35 127.40 w=62.83 noto sans 400 normal 9.00pt #000000 "With a border: "
+  text 98.68 127.40 w=147.02 noto sans 400 normal 9.00pt #000000 "a part of the text that goes on over"
+  clip 28.35 130.90 232.71x15.26 8seg
+  stroke 28.35 131.65 230.42x1.54 3seg w=1.50 Butt #0084d1 dash [4.50 3.04] 0.000
+  stroke 258.77 133.19 1.54x10.68 4seg w=1.50 Butt #0084d1
+  stroke 28.35 143.88 230.42x1.54 3seg w=1.50 Butt #0084d1 dash [4.50 3.04] 0.000
+  end clip
+  text 28.35 142.03 w=225.21 noto sans 400 normal 9.00pt #000000 "several lines, so that its box is open where a line ends"
+  text 261.05 142.03 w=2.41 noto sans 400 normal 9.00pt #000000 ","
+  text 28.35 156.65 w=105.51 noto sans 400 normal 9.00pt #000000 "and then the text after it."
+  gradient 148.95 169.15 120.70x15.26 8seg linear [386.99 0.00 -0.00 386.99 148.95 176.78] #c6d2ff 0.000, #fccee8 1.000
+  text 28.35 180.28 w=120.61 noto sans 400 normal 9.00pt #000000 "Justified, with one gradient: "
+  text 153.45 180.28 w=116.20 noto sans 400 normal 9.00pt #000000 "a part of the text that goes"
+  gradient 28.35 183.78 241.31x15.26 6seg linear [386.99 0.00 -0.00 386.99 -92.36 191.41] #c6d2ff 0.000, #fccee8 1.000
+  text 28.35 194.90 w=241.31 noto sans 400 normal 9.00pt #000000 "on over several lines, so that its box is open where a line"
+  gradient 28.35 198.40 24.98x15.26 8seg linear [386.99 0.00 -0.00 386.99 -333.66 206.03] #c6d2ff 0.000, #fccee8 1.000
+  text 28.35 209.53 w=20.48 noto sans 400 normal 9.00pt #000000 "ends"
+  text 53.33 209.53 w=110.26 noto sans 400 normal 9.00pt #000000 ", and then the text after it."
+  path 92.45 220.53 128.43x18.26 10seg nonzero #e2e8f0
+  path 131.54 222.78 84.09x13.76 10seg nonzero #90a1b9
+  path 132.29 223.53 82.59x12.26 10seg nonzero #ffffff
+  rect 162.76 223.53 3.00x12.26 #e7000b
+  text 28.35 233.15 w=61.10 noto sans 400 normal 9.00pt #000000 "In each other: "
+  text 98.45 233.15 w=33.84 noto sans 400 normal 9.00pt #000000 "outside "
+  text 135.29 233.15 w=27.47 noto sans 400 normal 9.00pt #000000 "inside "
+  text 168.76 233.15 w=43.12 noto sans 400 normal 9.00pt #000000 "and a side"
+  text 223.87 233.15 w=2.41 noto sans 400 normal 9.00pt #000000 ","
+  rect 88.37 238.68 43.10x17.71 #d8f999
+  rect 152.29 241.77 52.86x14.62 #fff085
+  text 34.35 252.58 w=46.27 noto sans 400 normal 9.00pt #000000 "underlined"
+  text 86.62 252.58 w=4.75 noto sans 400 normal 9.00pt #000000 ", "
+  text 88.37 252.58 w=34.10 noto sans 400 normal 13.00pt #000000 "wide"
+  text 131.47 252.58 w=20.83 noto sans 400 normal 9.00pt #000000 " and "
+  text 152.29 252.58 w=52.86 noto sans 400 normal 9.00pt #000000 "only marked"
+  text 205.15 252.58 w=2.41 noto sans 400 normal 9.00pt #000000 "."
+  rect 34.35 253.48 46.27x0.45 #000000
+  path 56.20 265.28 81.39x18.26 10seg nonzero #1447e6
+  text 28.35 277.90 w=27.85 noto sans 400 normal 9.00pt #000000 "A link: "
+  text 62.20 277.90 w=69.39 noto sans 400 normal 9.00pt #ffffff "Open the orders"
+  clip 28.35 290.72 127.56x14.62 6seg
+  path 61.57 291.90 87.20x12.26 8seg nonzero #ffccd3
+  text 28.35 301.53 w=33.23 noto sans 400 normal 9.00pt #000000 "Cut off: "
+  text 66.07 301.53 w=82.70 noto sans 400 normal 9.00pt #000000 "a label that is too lo"
+  text 148.78 301.53 w=7.12 noto sans 400 normal 9.00pt #000000 "…"
+  end clip
+  path 203.15 315.53 40.56x12.26 10seg nonzero #b8e6fe
+  path 203.15 315.53 40.56x12.26 20seg nonzero #0084d1
+  path 133.49 315.53 44.38x12.26 10seg nonzero #d8f999
+  text 246.05 325.15 w=23.61 noto sans hebrew 400 normal 9.00pt #000000 "הזמנה"
+  text 243.71 325.15 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 215.15 325.15 w=25.56 noto sans hebrew 400 normal 9.00pt #000000 "שולמה"
+  text 200.81 325.15 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 180.21 325.15 w=20.59 noto sans 400 normal 9.00pt #000000 "1042"
+  text 177.87 325.15 w=2.34 noto sans 400 normal 9.00pt #000000 " "
+  text 139.49 325.15 w=32.38 noto sans 400 normal 9.00pt #000000 "Order 7"
+  path 110.76 338.40 152.27x13.76 8seg nonzero #ecfdf5
+  path 110.76 338.40 152.27x13.76 16seg nonzero #009966
+  text 28.35 348.78 w=82.41 noto sans 400 normal 9.00pt #000000 "Over a page break: "
+  text 116.01 348.78 w=147.02 noto sans 400 normal 9.00pt #000000 "a part of the text that goes on over"
+  rect 28.35 353.03 235.01x13.76 #ecfdf5
+  rect 28.35 353.03 235.01x0.75 #009966
+  rect 28.35 366.04 235.01x0.75 #009966
+  text 28.35 363.40 w=235.01 noto sans 400 normal 9.00pt #000000 "several lines, so that its box is open where a line ends. a"
+  rect 28.35 367.65 239.84x13.76 #ecfdf5
+  rect 28.35 367.65 239.84x0.75 #009966
+  rect 28.35 380.66 239.84x0.75 #009966
+  text 28.35 378.03 w=239.84 noto sans 400 normal 9.00pt #000000 "part of the text that goes on over several lines, so that its"
+  link 56.20 265.28 81.39x18.26 -> https://example.com/orders
+
+page 2: 298.00 x 420.00
+  path 258.15 28.52 11.50x11.03 20seg evenodd #cad5e2
+  text 239.91 36.75 w=18.24 noto sans 400 normal 7.00pt #000000 "Page "
+  text 261.90 36.75 w=4.00 noto sans 400 normal 7.00pt #000000 "2"
+  rect 28.35 40.15 219.74x13.76 #ecfdf5
+  rect 28.35 40.15 219.74x0.75 #009966
+  rect 28.35 53.16 219.74x0.75 #009966
+  text 28.35 50.53 w=219.74 noto sans 400 normal 9.00pt #000000 "box is open where a line ends. a part of the text that"
+  rect 28.35 54.78 234.40x13.76 #ecfdf5
+  rect 28.35 54.78 234.40x0.75 #009966
+  rect 28.35 67.79 234.40x0.75 #009966
+  text 28.35 65.15 w=234.40 noto sans 400 normal 9.00pt #000000 "goes on over several lines, so that its box is open where"
+  rect 28.35 69.40 229.36x13.76 #ecfdf5
+  rect 28.35 69.40 229.36x0.75 #009966
+  rect 28.35 82.41 229.36x0.75 #009966
+  text 28.35 79.78 w=229.37 noto sans 400 normal 9.00pt #000000 "a line ends. a part of the text that goes on over several"
+  path 28.35 84.03 200.77x13.76 8seg nonzero #ecfdf5
+  path 28.35 84.03 200.77x13.76 16seg nonzero #009966
+  text 28.35 94.40 w=195.52 noto sans 400 normal 9.00pt #000000 "lines, so that its box is open where a line ends."
+  path 28.68 113.22 3.21x3.21 10seg nonzero #000000
+  path 40.35 109.79 24.72x11.03 10seg nonzero #dcfce7
+  text 44.85 118.03 w=15.72 noto sans 700 normal 7.00pt #016630 "New"
+  text 65.07 118.03 w=58.42 noto sans 400 normal 9.00pt #000000 " The first item"
+  path 28.68 127.84 3.21x3.21 10seg nonzero #000000
+  path 40.35 123.67 41.31x12.53 10seg nonzero #fef3c6
+  path 40.35 123.67 41.31x12.53 20seg evenodd #ffba00
+  text 45.60 132.65 w=30.81 noto sans 700 normal 7.00pt #7b3306 "Changed"
+  text 81.66 132.65 w=184.41 noto sans 400 normal 9.00pt #000000 " The second item, whose text is so long that"
+  text 40.35 147.28 w=109.63 noto sans 400 normal 9.00pt #000000 "it goes on on the next line"
+  rect 28.35 180.72 241.31x0.75 #000000
+  text 28.35 173.90 w=27.48 noto sans 400 normal 9.00pt #000000 "Coffee"
+  path 232.68 165.67 36.97x11.03 10seg nonzero #dcfce7
+  text 237.18 173.90 w=27.97 noto sans 700 normal 7.00pt #016630 "In stock"
+  text 28.35 195.28 w=14.50 noto sans 400 normal 9.00pt #000000 "Tea"
+  path 232.13 187.04 37.52x11.03 10seg nonzero #e7000b
+  text 236.63 195.28 w=28.53 noto sans 700 normal 7.00pt #ffffff "Sold out"
+
+outline
+  "Orders 3 open" page 1 28.35 39.72

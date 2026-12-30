@@ -737,6 +737,7 @@ const pdf = await render(
             {terms}
             {instructions}
             {paymentNote}
+            {orderState}
         </Page>
     </Document>,
 )
@@ -835,7 +836,7 @@ const layout = (
 
 ### Inline text
 
-Nest `Text` or `Link` inside a `Text` paragraph. Each run can set its font family, size, weight and style, text color, letter spacing, background color, [decoration](#lines-under-over-and-through-text) and [white space](#white-space) through `className` or typed `style`. The enclosing paragraph controls its width, alignment, line breaking rules and pagination. A link can wrap across lines with the rest of the paragraph.
+Nest `Text` or `Link` inside a `Text` paragraph. Each run can set its font family, size, weight and style, text color, letter spacing, background color, [decoration](#lines-under-over-and-through-text), [white space](#white-space) and [a box around it](#labels-in-a-text) through `className` or typed `style`. The enclosing paragraph controls its width, alignment, line breaking rules and pagination. A link can wrap across lines with the rest of the paragraph.
 
 Inline `Text` supports `role="span"` (the default), `"strong"`, `"em"` and `"code"` for tagged PDFs. Set the visual styles separately and use `lang` to mark a change in language. Keep block attributes such as `id`, `bookmark` and `dir` on the enclosing node. Import `Text` and `Link` from the same package entry.
 
@@ -869,6 +870,40 @@ const paymentNote = (
 ```
 
 See [links and bookmarks](#images-svg-links-and-bookmarks) for destinations.
+
+#### Labels in a text
+
+Padding, borders, rounded corners, margins, shadows and rings make a label, a badge or a key of a run. It stays a part of the sentence and wraps with it.
+
+<!-- snippet: web/src/tests/docs/usage/components.tsx#inline-boxes -->
+
+```tsx
+const orderState = (
+    <Text>
+        Order 1042 is{' '}
+        <Text className="rounded-full bg-green-100 px-1.5 text-xs text-green-800">
+            Paid
+        </Text>
+        . Press{' '}
+        <Text
+            role="code"
+            className="rounded border border-b-2 border-slate-400 px-1"
+        >
+            Ctrl
+        </Text>{' '}
+        + P to print it.
+    </Text>
+)
+```
+
+- As in CSS, padding, borders and margins at the left and at the right move the text around the label. Those at the top and at the bottom take up no space: a high label reaches over the lines next to it, so give the paragraph a larger line height, such as `leading-loose`.
+- A label that goes on on the next line is open at the break: its corners, side borders and padding are only at its start and its end. `whitespace-nowrap` keeps a short label in one piece.
+- The box is as high as the font of the label, not as the line. A run with nothing but a background color still fills the height of its line.
+- A space at the start or the end of the label is outside of its box. Use padding for the space inside.
+- A label without text is not drawn, unlike in browsers, which show its padding and borders.
+- The whole box of a `Link` can be clicked, and those of the labels in it.
+- A run has no size, place or layout of its own, and its paragraph decides how lines break. `w-*`, `inline-flex`, `text-center`, `my-2`, `hyphens-auto`, `rotate-*` and other classes without an effect on it give a `NO_EFFECT` warning. Outlines, padding and margins in percent and `box-decoration-clone` are not supported.
+- A label that is read against the direction of its paragraph, such as an English one in Hebrew text, has its start and its end where it is read, also when it wraps. In browsers, they follow the paragraph.
 
 ### Page flow
 
@@ -1246,7 +1281,7 @@ const card = (
 - Soft shadows stay smooth at every zoom level: the PDF describes their blur with a mesh instead of an image. Boxes of the same size share that mesh, also with other colors, so a list of equal cards needs it only once. Rings and shadows without a blur are plain shapes.
 - An arbitrary value has at most 16 shadows. Shadows do not inherit a color; `shadow-inherit` and `ring-inherit` are not supported.
 - PDF/A-1 forbids transparency, so soft and translucent shadows fail there with `STANDARD_VIOLATION`. Rings and sharp shadows in opaque colors work. PDF/A-2 and later allow all of them.
-- Shadows on `Page` and on inline text have no effect. `text-shadow-*`, `drop-shadow-*` and other filters are not supported.
+- Shadows on `Page` have no effect. On [inline text](#labels-in-a-text), they follow the box of the label. `text-shadow-*`, `drop-shadow-*` and other filters are not supported.
 
 ### Transforms
 

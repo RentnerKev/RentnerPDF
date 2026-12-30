@@ -124,9 +124,11 @@ impl Painter<'_, '_> {
                 continue;
             }
             let lines = style.decorations.as_deref().unwrap_or(&[]);
+            // They leave out padding, borders and margins, as in CSS.
+            let (x, width) = line.extent(piece.fragment, None);
             let stretch = Stretch {
-                x: line.left(piece.fragment),
-                width: piece.fragment.width,
+                x,
+                width,
                 clusters: piece.fragment.clusters.len(),
             };
             for decoration in lines.iter().filter(|line| line.is_in(layer)) {

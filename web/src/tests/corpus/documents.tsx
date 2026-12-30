@@ -33,6 +33,7 @@ import { QrCodes } from './documents/qr-codes.tsx'
 import { S6Bidi } from './documents/s6-bidi.tsx'
 import { S6ComplexScripts } from './documents/s6-complex-scripts.tsx'
 import { S6Fonts } from './documents/s6-fonts.tsx'
+import { Labels } from './documents/labels.tsx'
 import { Lists } from './documents/lists.tsx'
 import { Notes } from './documents/notes.tsx'
 import { LongTables } from './documents/long-tables.tsx'
@@ -169,6 +170,11 @@ export const corpusDocuments: readonly CorpusDocument[] = [
         name: 'graphics',
         covers: 'letterhead PDF, SVG chart and seal (preserveAspectRatio, object-*), every object-fit mode and position, PNG alpha, GIF, WebP',
         element: <Graphics />,
+    },
+    {
+        name: 'labels',
+        covers: 'padding, borders, margins, rounded corners, rings and gradients of inline text: labels and keys in sentences, over lines and a page break, in each other, in a link, a list, table cells and the header, justified, cut off and from right to left',
+        element: <Labels />,
     },
     {
         name: 'lists',
