@@ -23,6 +23,7 @@ mod direction;
 mod frames;
 mod gradients;
 mod indent;
+mod inline_boxes;
 mod invariants;
 mod lists;
 mod long_tables;

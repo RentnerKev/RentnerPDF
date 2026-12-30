@@ -26,17 +26,17 @@ pub(super) struct Discretionary {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-struct Word {
+pub(super) struct Word {
     original: Range<usize>,
     boundary: usize,
-    prefix: Fragment,
-    suffix: Fragment,
+    pub(super) prefix: Fragment,
+    pub(super) suffix: Fragment,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-struct Fragment {
-    clusters: Vec<Cluster>,
-    glyphs: Vec<Glyph>,
+pub(super) struct Fragment {
+    pub(super) clusters: Vec<Cluster>,
+    pub(super) glyphs: Vec<Glyph>,
 }
 
 impl Fragment {
@@ -275,6 +275,16 @@ fn boundary(paragraph: &ShapedParagraph, offset: usize) -> Result<usize, usize> 
 }
 
 impl Discretionary {
+    /// The word with the cluster `index` of the paragraph.
+    pub(super) fn word_at(&mut self, index: usize) -> Option<&mut Word> {
+        let word = self
+            .words
+            .partition_point(|word| word.original.end <= index);
+        self.words
+            .get_mut(word)
+            .filter(|word| word.original.contains(&index))
+    }
+
     /// Replace the words whose virtual boundary was chosen, then remap all
     /// ranges to the real clusters (even if no word needed replacing).
     pub(super) fn materialize(

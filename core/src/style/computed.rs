@@ -46,6 +46,11 @@ impl<T> Default for Edges<T> {
 }
 
 impl<T> Edges<T> {
+    /// Whether no side has a value.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.top.is_none() && self.right.is_none() && self.bottom.is_none() && self.left.is_none()
+    }
+
     fn set(&mut self, side: Side, direction: Direction, value: T) {
         match side.physical(direction) {
             Side::Top => self.top = Some(value),
@@ -77,6 +82,14 @@ impl<T> Default for Corners<T> {
 }
 
 impl<T> Corners<T> {
+    /// Whether no corner has a value.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.top_left.is_none()
+            && self.top_right.is_none()
+            && self.bottom_right.is_none()
+            && self.bottom_left.is_none()
+    }
+
     fn set(&mut self, corner: Corner, direction: Direction, value: T) {
         match corner.physical(direction) {
             Corner::TopRight => self.top_right = Some(value),

@@ -10,6 +10,7 @@
 
 mod field;
 mod inherited;
+mod inline_text;
 mod list;
 mod pools;
 mod table;
@@ -560,6 +561,7 @@ impl Styler<'_> {
             )?;
             self.check_between(style, BetweenUse::of_text(&span.text), path)?;
             self.check_background(style, false, path)?;
+            self.check_inline(style, path)?;
             let computed = self.styles.pools.computed(style);
             let inherited = parent.span(computed, span.lang.as_deref());
             let background = computed
@@ -694,6 +696,26 @@ impl Styler<'_> {
             "background",
             path,
         )
+    }
+
+    /// Reports what the style of a span asks for and inline text does not have.
+    fn check_inline(&mut self, style: ComputedId, path: &dyn Display) -> Result<(), Error> {
+        if style == UNSTYLED {
+            return Ok(());
+        }
+        let names = inline_text::without_effect(self.styles.pools.computed(style));
+        let Some((last, others)) = names.split_last() else {
+            return Ok(());
+        };
+        let list = if others.is_empty() {
+            format!("`{last}` has")
+        } else {
+            format!("`{}` and `{last}` have", others.join("`, `"))
+        };
+        let message = format!(
+            "{list} no effect on inline text, which is a `Text` or `Link` inside of a `Text`; use a `View` or a `Text` of its own"
+        );
+        self.report(Warning::new(WarningCode::NoEffect, message), "inline", path)
     }
 
     /// The computed style of one node from its class list and typed style.

@@ -165,6 +165,23 @@ impl PageGlyphs {
         }))
     }
 
+    /// Takes the space at the `left` and the `right` out of `run`, whose
+    /// glyphs stay where they are.
+    pub(crate) fn trim(&mut self, run: &mut PackedGlyphRun, left: f32, right: f32) {
+        let glyphs = run.glyphs.start as usize..run.glyphs.end as usize;
+        let Some(glyphs) = self.glyphs.get_mut(glyphs).filter(|_| run.size > 0.0) else {
+            return;
+        };
+        if let Some(first) = glyphs.first_mut() {
+            run.x += left;
+            first.x_offset -= left / run.size;
+            first.advance -= left / run.size;
+        }
+        if let Some(last) = glyphs.last_mut() {
+            last.advance -= right / run.size;
+        }
+    }
+
     pub(crate) fn get(&self, run: &PackedGlyphRun) -> GlyphRunRef<'_> {
         GlyphRunRef {
             font: &self.fonts[run.font_index()],

@@ -330,7 +330,7 @@ fn utilities_section(out: &mut String, system: &StyleSystem) {
 
 /// What partly supported and newly rendered classes do on paper: the
 /// details a status cannot say. Every class listed must exist.
-const NOTES: [(&[&str], &str); 27] = [
+const NOTES: [(&[&str], &str); 28] = [
     (
         &["aspect-square", "aspect-video", "aspect-auto"],
         "The ratio is that of the border box and sets the side that `w-*`, `h-*` or the layout leaves automatic. Longer content makes the box taller, unless it has `min-h-0` or `overflow-hidden`; in a `flex-col` box, `max-w-*` limits that height too. A stretched flex item keeps its stretched height; `items-start` or `self-start` keeps the ratio. A grid item fills its column and is as tall as its ratio; with `mx-auto` or `w-fit` it is as tall as the row and as wide as its ratio. A box with its ratio moves to the next page whole. Tables, rows and cells have no ratio.",
@@ -370,7 +370,7 @@ const NOTES: [(&[&str], &str); 27] = [
             "inset-ring",
             "ring-offset-2",
         ],
-        "Drawn around or inside of the box along its rounded corners, without taking up space. Shadows and rings add up as in Tailwind. A box split across pages has no shadow and no ring at the break, and the edge of the page cuts both off. Pages and inline text have none.",
+        "Drawn around or inside of the box along its rounded corners, without taking up space. Shadows and rings add up as in Tailwind. A box split across pages has no shadow and no ring at the break, and the edge of the page cuts both off. Pages have none.",
     ),
     (
         &[
@@ -448,7 +448,11 @@ const NOTES: [(&[&str], &str); 27] = [
     ),
     (
         &["inline", "inline-block", "inline-flex", "inline-grid"],
-        "Laid out as block-level boxes (`inline-flex` and `inline-grid` as flex and grid containers); boxes do not flow within a line yet.",
+        "Laid out as block-level boxes (`inline-flex` and `inline-grid` as flex and grid containers); boxes do not flow within a line yet. On inline text, `inline` is the default and the others give a `NO_EFFECT` warning.",
+    ),
+    (
+        &["px-1", "mx-1", "border", "rounded-full"],
+        "On inline text, which is a `Text` or `Link` inside of a `Text`, padding, borders, margins, rounded corners, shadows and rings make a label. The sides at the start and the end move the text, those at the top and the bottom do not change the height of the line. A label is open where a line ends, as with `box-decoration-slice`. Classes for a size, a place, a layout or line breaks have no effect there and give a `NO_EFFECT` warning.",
     ),
     (
         &["align-top", "align-middle", "align-bottom"],

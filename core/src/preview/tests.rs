@@ -249,6 +249,7 @@ fn pages_report_their_elements_links_and_outline() {
             r##"{{"t":"view","id":"long","dataset":{{"field":"items","line-item":"3"}},"children":[{}]}},
             {{"t":"view","href":"#end","children":[{{"t":"text","text":"go"}}]}},
             {{"t":"text","text":["plain ",{{"t":"span","text":"inline","dataset":{{"field":"name"}}}}]}},
+            {{"t":"text","text":["plain ",{{"t":"span","className":"py-[10pt]","text":"inline","dataset":{{"field":"label"}}}}]}},
             {{"t":"table","children":[{{"t":"row","dataset":{{"row":"1"}},"children":[
                 {{"t":"cell","dataset":{{"cell":"a"}},"children":[{{"t":"text","text":"A"}}]}},
                 {{"t":"cell","children":[{{"t":"text","text":"B"}}]}}]}}]}}"##,
@@ -280,6 +281,11 @@ fn pages_report_their_elements_links_and_outline() {
     };
     let inline = find("field", "name").expect("the inline element");
     assert!(inline.rect[0] > 20.0 && inline.rect[2] < 60.0, "{inline:?}");
+    let label = find("field", "label").expect("the label");
+    assert!(
+        (label.rect[3] - inline.rect[3] - 20.0).abs() < 8.0,
+        "{label:?}"
+    );
     let (row, cell) = (
         find("row", "1").expect("the row"),
         find("cell", "a").expect("the cell"),

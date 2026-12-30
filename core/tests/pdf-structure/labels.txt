@@ -1,0 +1,508 @@
+labels: 2 pages, PDF 1.7
+info
+  /Title "Labels"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "en"
+  /MarkInfo
+    /Marked true
+    /Suspects false
+  /Outlines
+    /Type /Outlines
+    /Count 1
+    /First
+      -
+        /Dest [page 1 /XYZ 28.346 380.279 0]
+        /Title "Orders 3 open"
+  /StructTreeRoot
+    /Type /StructTreeRoot
+    /K
+      -
+        /Type /StructElem
+        /S /Document
+        /K
+          -
+            /Type /StructElem
+            /S /H1
+            /K
+              - 0
+              -
+                /Type /StructElem
+                /S /Span
+                /K [1]
+                /Pg page 1
+            /Pg page 1
+            /T "Orders 3 open"
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 2
+              -
+                /Type /StructElem
+                /S /Span
+                /K [3]
+                /Pg page 1
+              - 4
+              -
+                /Type /StructElem
+                /S /Span
+                /K [5]
+                /Pg page 1
+              - 6
+              - 7
+              -
+                /Type /StructElem
+                /S /Span
+                /K [8]
+                /Pg page 1
+              - 9
+              … 5 more items, FNV-1a 5d706f5ef064820e
+              -
+                /Type /StructElem
+                /S /Code
+                /K [15]
+                /Pg page 1
+              - 16
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 17
+              -
+                /Type /StructElem
+                /S /Span
+                /K [18 19]
+                /Pg page 1
+              - 20
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 21
+              -
+                /Type /StructElem
+                /S /Span
+                /K [22 23 24]
+                /Pg page 1
+              - 25
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 26
+              -
+                /Type /StructElem
+                /S /Span
+                /K
+                  - 27
+                  -
+                    /Type /StructElem
+                    /S /Span
+                    /K
+                      - 28
+                      -
+                        /Type /StructElem
+                        /S /Span
+                        /K [29]
+                        /Pg page 1
+                    /Pg page 1
+                /Pg page 1
+              - 30
+              -
+                /Type /StructElem
+                /S /Span
+                /K [31]
+                /Pg page 1
+              - 32
+              -
+                /Type /StructElem
+                /S /Span
+                /K [33]
+                /Pg page 1
+              - 34
+              -
+                /Type /StructElem
+                /S /Span
+                /K [35]
+                /Pg page 1
+              - 36
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 37
+              -
+                /Type /StructElem
+                /S /Link
+                /Alt "Open the orders"
+                /K
+                  - 38
+                  -
+                    /Type /OBJR
+                    /Obj @1
+                      /Type /Annot
+                      /Subtype /Link
+                      /A
+                        /Type /Action
+                        /S /URI
+                        /URI "https://example.com/orders"
+                      /Border [0 0 0]
+                      /Contents "Open the orders"
+                      /F 4
+                      /Rect [56.201 136.462 137.591 154.72]
+                      /StructParent 0
+                    /Pg page 1
+                /Pg page 1
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 39
+              -
+                /Type /StructElem
+                /S /Span
+                /K [40]
+                /Pg page 1
+              - 41
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 42
+              -
+                /Type /StructElem
+                /S /Span
+                /K [43]
+                /Pg page 1
+              - 44
+              -
+                /Type /StructElem
+                /S /Span
+                /K [45]
+                /Pg page 1
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /P
+            /K
+              - 46
+              -
+                /Type /StructElem
+                /S /Span
+                /K
+                  - 47
+                  - 48
+                  - 49
+                  -
+                    /Type /MCR
+                    /MCID 0
+                    /Pg page 2
+                  -
+                    /Type /MCR
+                    /MCID 1
+                    /Pg page 2
+                  -
+                    /Type /MCR
+                    /MCID 2
+                    /Pg page 2
+                  -
+                    /Type /MCR
+                    /MCID 3
+                    /Pg page 2
+                /Pg page 1
+            /Pg page 1
+          -
+            /Type /StructElem
+            /S /L
+            /A
+              -
+                /ListNumbering /Disc
+                /O /List
+            /K
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /ActualText "•"
+                    /K [4]
+                    /Pg page 2
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /Span
+                        /K [5]
+                        /Pg page 2
+                      - 6
+                    /Pg page 2
+              -
+                /Type /StructElem
+                /S /LI
+                /K
+                  -
+                    /Type /StructElem
+                    /S /Lbl
+                    /ActualText "•"
+                    /K [7]
+                    /Pg page 2
+                  -
+                    /Type /StructElem
+                    /S /LBody
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /Span
+                        /K [8]
+                        /Pg page 2
+                      - 9
+                    /Pg page 2
+          -
+            /Type /StructElem
+            /S /Table
+            /K
+              -
+                /Type /StructElem
+                /S /TBody
+                /K
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [10]
+                        /Pg page 2
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /Span
+                            /K [11]
+                            /Pg page 2
+                  -
+                    /Type /StructElem
+                    /S /TR
+                    /K
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K [12]
+                        /Pg page 2
+                      -
+                        /Type /StructElem
+                        /S /TD
+                        /K
+                          -
+                            /Type /StructElem
+                            /S /Span
+                            /K [13]
+                            /Pg page 2
+        /Lang "en"
+    /ParentTree 3 entries
+    /ParentTreeNextKey 3
+    /RoleMap
+      /Datetime /Span
+      /Em /Span
+      /Strong /Span
+      /Terms /Part
+      /Title /P
+page 1
+  /Type /Page
+  /Annots [@1]
+  /Contents content
+  /MediaBox [0 0 298 420]
+  /Resources
+    /Font
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 4 bytes, FNV-1a 994f6f653e2a2d6c
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 846 761]
+              /FontFile2 stream
+                data 3856 bytes, FNV-1a dece8f503e684d85
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [81 items, FNV-1a 73b2da1d7db7eb8a]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @3
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 6 bytes, FNV-1a 708536aad943f4bc
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-78 -240 917 765]
+              /FontFile2 stream
+                data 5056 bytes, FNV-1a afbfc77e11303e90
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [135 items, FNV-1a c105ab44847535ab]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      -
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSansHebrew-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSansHebrew-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1068
+              /CIDSet stream
+                data 1 bytes, FNV-1a af64724c8602eb6e
+              /CapHeight 714
+              /Descent -292
+              /Flags 131076
+              /FontBBox [34 -292 665 1068]
+              /FontFile2 stream
+                data 2304 bytes, FNV-1a 45012e23def81362
+              /FontName /SUBSET+NotoSansHebrew-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [0 0 500 1 1 627 2 2 379 3 3 660 4 4 330 5 5 522 6 6 301 7 7 730]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /Pattern
+      -
+        /Type /Pattern
+        /Matrix [386.993 0 0 -386.993 -333.663 213.966]
+        /PatternType 2
+        /Shading @4
+          /AntiAlias false
+          /ColorSpace /DeviceRGB
+          /Coords [0 0 1 0]
+          /Extend [true true]
+          /Function
+            /C0 [0.776 0.824 1]
+            /C1 [0.988 0.808 0.91]
+            /Domain [0 1]
+            /FunctionType 2
+            /N 1
+            /Range [0 1 0 1 0 1]
+          /ShadingType 2
+      -
+        /Type /Pattern
+        /Matrix [386.993 0 0 -386.993 -92.356 228.591]
+        /PatternType 2
+        /Shading @4
+      -
+        /Type /Pattern
+        /Matrix [386.993 0 0 -386.993 148.951 243.216]
+        /PatternType 2
+        /Shading @4
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 1
+  /Tabs /S
+  text
+    "Page 1"
+    "Orders 3 open"
+    "Order 1042 is Paid, order 1043 Partly delivered and"
+    "order 1044 Overdue. Press Ctrl + P to print them, or"
+    "run orders --print."
+    "With a border: a part of the text that goes on over"
+    "several lines, so that its box is open where a line ends,"
+    "and then the text after it."
+    "Justified, with one gradient: a part of the text that goes"
+    "on over several lines, so that its box is open where a line"
+    "ends, and then the text after it."
+    "In each other: outside inside and a side,"
+    "underlined, wide and only marked."
+    "A link: Open the orders"
+    "Cut off: a label that is too lo…"
+    "הזמנה שולמה 1042 Order 7"
+    "Over a page break: a part of the text that goes on over"
+    "several lines, so that its box is open where a line ends. a"
+    "part of the text that goes on over several lines, so that its"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 298 420]
+  /Resources
+    /Font
+      - @2
+      - @3
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  /StructParents 2
+  text
+    "Page 2"
+    "box is open where a line ends. a part of the text that"
+    "goes on over several lines, so that its box is open where"
+    "a line ends. a part of the text that goes on over several"
+    "lines, so that its box is open where a line ends."
+    "New The first item"
+    "Changed The second item, whose text is so long that"
+    "it goes on on the next line"
+    "CoffeeIn stock"
+    "TeaSold out"

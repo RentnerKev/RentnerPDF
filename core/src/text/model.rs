@@ -270,11 +270,24 @@ pub(crate) struct ShapedText {
     /// The end of the text before each note, as a byte offset in the text of
     /// the paragraph.
     pub(crate) notes: Option<Box<[usize]>>,
+    /// The ends of the spans with a box, in the order of their clusters; at
+    /// the same cluster, those of outer spans come first.
+    pub(crate) edges: Option<Box<[SpanEdge]>>,
+}
+
+/// The left or the right end of a span with a box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SpanEdge {
+    /// A byte of the cluster beside it.
+    pub(crate) offset: usize,
+    pub(crate) is_right: bool,
+    /// The style of the span.
+    pub(crate) span: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct OverflowShape {
-    alternative: ShapedParagraph,
+    pub(super) alternative: ShapedParagraph,
     splits: Vec<LigatureSplit>,
 }
 

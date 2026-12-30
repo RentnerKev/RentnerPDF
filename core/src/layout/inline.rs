@@ -1,6 +1,8 @@
 //! Logical inline content and its prepared styles. Each paragraph keeps one
 //! text flow while retaining the source order needed for tagged PDF.
 
+mod boxes;
+
 use std::{str::Chars, sync::Arc};
 
 use super::paint_style::fill;
@@ -11,7 +13,9 @@ use crate::display::{Fill, LinkTarget};
 use crate::error::{Error, ErrorCode};
 use crate::ir::InlineRun;
 use crate::navigation::{self, ElementData, link_target};
-use crate::style::{Gradient, StyledInline, TextStyle, TextTransform};
+use crate::style::{Gradient, StylePools, StyledInline, TextTransform};
+pub(super) use boxes::InlineBox;
+
 use crate::text::{
     FontRegistry, Run, RunBoundary, ShapedParagraph, ShapedText, StyledTextRun, TextWrapMode,
     Typesetter,
@@ -40,6 +44,8 @@ impl InlineTagKind {
 
 pub(super) struct InlineTagNode {
     pub(super) parent: Option<u32>,
+    /// The style of the span, an index into [`InlineContent::styles`].
+    pub(super) style: usize,
     pub(super) kind: InlineTagKind,
     pub(super) lang: Option<Arc<str>>,
     pub(super) link: Option<InlineLink>,
@@ -56,10 +62,11 @@ pub(super) struct InlineLink {
 const MAX_LINK_LABEL_CHARS: usize = 1024;
 
 impl InlineTagNode {
-    /// The tag of `span`. `text` gives what it reads as, for the label of a
+    /// The tag of `span`, which has the style `style`. `text` gives what it reads as, for the label of a
     /// link.
     pub(super) fn span(
         span: &InlineRun,
+        style: usize,
         text: impl FnOnce() -> String,
         parent: Option<u32>,
     ) -> Self {
@@ -87,6 +94,7 @@ impl InlineTagNode {
         };
         Self {
             parent,
+            style,
             kind,
             lang: span.lang.as_deref().map(Arc::from),
             link,
@@ -103,9 +111,14 @@ pub(super) struct InlinePaint {
     pub(super) depth: u32,
     pub(super) paragraph: Arc<PreparedParagraph>,
     pub(super) fill: Fill,
-    /// The backgrounds of this span and the spans around it, outermost
-    /// first.
+    /// The backgrounds and boxes of this span and the spans around it,
+    /// outermost first.
     pub(super) backgrounds: Arc<[InlineBackground]>,
+    /// The span's box, if it has more than a background.
+    pub(super) frame: Option<Arc<InlineBox>>,
+    /// The innermost of this span and the spans around it with a box, as an
+    /// index into [`InlineContent::styles`]; 0 without one.
+    boxed: usize,
     pub(super) decorations: Option<Box<[DecorationLine]>>,
     /// The span's opacity with everything in it; 1 for the paragraph's own
     /// style, whose box has the opacity.
@@ -118,7 +131,8 @@ pub(super) struct InlinePaint {
 
 /// A span's background and the band it fills on each line: the span's line
 /// height around its primary font's ascent and descent, in points. Nested
-/// spans in other sizes paint it with the same band.
+/// spans in other sizes paint it with the same band. A box starts at the
+/// ascent and the descent instead, as in CSS.
 #[derive(Clone)]
 pub(super) struct InlineBackground {
     pub(super) fill: Option<Fill>,
@@ -134,11 +148,13 @@ pub(super) struct InlineBackground {
 impl InlinePaint {
     pub(super) fn span(
         fonts: &FontRegistry,
-        style: &TextStyle,
+        pools: &StylePools,
         paragraph: Arc<PreparedParagraph>,
         styles: &[Self],
         parent_index: usize,
         &StyledInline {
+            computed,
+            text,
             background,
             opacity,
             visible,
@@ -146,6 +162,7 @@ impl InlinePaint {
         }: &StyledInline,
         gradient: Option<Arc<Gradient>>,
     ) -> Self {
+        let style = pools.text(text);
         let parent = &styles[parent_index];
         let group = if opacity < 1.0 {
             // This span's style comes next.
@@ -153,7 +170,16 @@ impl InlinePaint {
         } else {
             parent.group
         };
-        let backgrounds = if background.is_none() && gradient.is_none() {
+        let font_size = paragraph.style.font_size;
+        let frame = InlineBox::new(
+            pools.computed(computed),
+            style.color,
+            font_size,
+            gradient.as_ref(),
+        );
+        // This span's style comes next.
+        let boxed = frame.as_ref().map_or(parent.boxed, |_| styles.len());
+        let backgrounds = if background.is_none() && gradient.is_none() && frame.is_none() {
             Arc::clone(&parent.backgrounds)
         } else {
             let size = paragraph.style.font_size;
@@ -185,6 +211,8 @@ impl InlinePaint {
             paragraph,
             fill: fill(style.color),
             backgrounds,
+            frame,
+            boxed,
             decorations,
             opacity,
             group,
@@ -235,6 +263,8 @@ impl InlineContent {
                 fill: root.fill,
                 decorations: root.decorations.clone(),
                 backgrounds: Arc::from([]),
+                frame: None,
+                boxed: 0,
                 opacity: 1.0,
                 group: 0,
                 visible,
@@ -344,6 +374,7 @@ impl InlineContent {
         }
         self.add_tag(InlineTagNode {
             parent,
+            style: 0,
             kind: InlineTagKind::Text,
             lang: None,
             link: None,
@@ -446,11 +477,20 @@ impl InlineContent {
         if runs.is_empty() {
             return Ok(ShapedText::default());
         }
-        if self.notes.is_empty() {
-            return typesetter.shape_inline(&text, &root.style, &root.chain, &runs);
+        let has_boxes = self.has_boxes();
+        if has_boxes {
+            runs = self.split_spaces(&text, runs);
         }
-        places.resize(self.notes.len(), text.len());
-        typesetter.shape_with_notes(&text, &root.style, &root.chain, &runs, places.into())
+        let mut shaped = if self.notes.is_empty() {
+            typesetter.shape_inline(&text, &root.style, &root.chain, &runs)?
+        } else {
+            places.resize(self.notes.len(), text.len());
+            typesetter.shape_with_notes(&text, &root.style, &root.chain, &runs, places.into())?
+        };
+        if has_boxes {
+            self.add_boxes(&mut shaped);
+        }
+        Ok(shaped)
     }
 }
 

@@ -14,7 +14,7 @@ use crate::layout::structure::inline_key;
 use crate::layout::text::TextLeaf;
 use crate::layout::tree::{BoxId, BoxTree};
 use crate::table::TotalsContent;
-use crate::text::{Line, ShapedParagraph, Typesetter};
+use crate::text::{Line, ShapedParagraph, SpanEdge, Typesetter};
 
 /// Reshapes texts with placeholders for the page they are painted on.
 pub(super) struct FieldPaint<'f> {
@@ -116,7 +116,8 @@ impl Painter<'_, '_> {
         };
         let content = self.tagged.then(|| self.content_mark(id));
         let figure = if self.tagged { self.figure(id) } else { None };
-        for line in lines.get(range).unwrap_or(&[]) {
+        self.span_lines.clear();
+        for (index, line) in lines.iter().enumerate().take(range.end).skip(range.start) {
             let line_top = top + (line.top - first_top);
             let baseline = line_top + line.baseline;
             if let Some(figure) = figure {
@@ -128,7 +129,9 @@ impl Painter<'_, '_> {
             }
             let runs = match leaf.inline.as_deref() {
                 Some(inline) => {
-                    self.inline_line(id, inline, paragraph, (lines, line), (content_x, line_top))
+                    let edges = leaf.shaped().edges.as_deref().unwrap_or(&[]);
+                    let place = (content_x, line_top);
+                    self.inline_line(id, inline, paragraph, edges, (lines, index), place)
                 }
                 None => {
                     if leaf.decorations.is_some() {
@@ -174,28 +177,32 @@ impl Painter<'_, '_> {
         }
     }
 
-    /// A line of inline text, one of `lines`, whose content starts at
+    /// The line of inline text at `index` of `lines`, whose content starts at
     /// `content_x` and whose top is at `top`.
     fn inline_line(
         &mut self,
         id: BoxId,
         inline: &InlineContent,
         paragraph: &ShapedParagraph,
-        (lines, line): (&[Line], &Line),
+        edges: &[SpanEdge],
+        (lines, index): (&[Line], usize),
         (content_x, top): (f32, f32),
     ) -> Result<(), Error> {
+        let line = &lines[index];
         let at = InlineLine {
             id,
             inline,
             paragraph,
             lines,
             line,
+            index,
             x: content_x,
             baseline: top + line.baseline,
+            edges,
         };
         // In visual order.
         let mut pieces = Vec::with_capacity(line.fragments.len());
-        for fragment in &line.fragments {
+        for (index, fragment) in line.fragments.iter().enumerate() {
             let run = paragraph.runs.get(fragment.run);
             let (Some(run), Some(part)) = (run, at.part(fragment)) else {
                 return Err(Error::new(
@@ -204,46 +211,52 @@ impl Painter<'_, '_> {
                 ));
             };
             pieces.push(InlinePiece {
+                index,
                 fragment,
                 run,
                 part,
             });
         }
         self.mark(self.layout_mark());
+        self.span_backgrounds(&at, &pieces, 0);
         let mut link_fragment: Option<(u32, Bounds)> = None;
+        // The link whose box has ended on this line.
+        let mut ended = None;
         // Merge only adjacent areas belonging to the same link on this line.
         for piece in &pieces {
             let InlinePiece { fragment, part, .. } = piece;
-            if fragment.width <= 0.0 {
-                continue;
-            }
-            self.span_backgrounds(&at, piece, 0);
             if !inline.styles[part.style].visible {
                 continue;
             }
-            let x = at.left(fragment);
+            let link_style = part.link.map(|link| inline.tags[link as usize].style);
+            // White space at the ends of a link is outside of its box.
+            let has_end =
+                |is_right| link_style.is_some_and(|style| at.has_end(fragment, style, is_right));
+            if ended.is_some() && ended == part.link {
+                continue;
+            }
+            if has_end(false) {
+                link_fragment.take_if(|(owner, _)| Some(*owner) == part.link);
+            }
+            if has_end(true) {
+                ended = part.link;
+            }
+            let area = at.area(fragment, link_style, top);
+            if area.width <= 0.0 {
+                continue;
+            }
             match (link_fragment.take(), part.link) {
                 (Some((owner, mut bounds)), Some(next))
-                    if owner == next && x <= bounds.x + bounds.width + 1e-3 =>
+                    if owner == next && area.x <= bounds.x + bounds.width + 1e-3 =>
                 {
-                    bounds.width = bounds.width.max(x + fragment.width - bounds.x);
+                    bounds.width = bounds.width.max(area.x + area.width - bounds.x);
                     link_fragment = Some((owner, bounds));
                 }
                 (previous, next) => {
                     if let Some((owner, bounds)) = previous {
                         self.inline_link(id, inline, owner, bounds);
                     }
-                    link_fragment = next.map(|owner| {
-                        (
-                            owner,
-                            Bounds {
-                                x,
-                                y: top,
-                                width: fragment.width,
-                                height: line.height,
-                            },
-                        )
-                    });
+                    link_fragment = next.map(|owner| (owner, area));
                 }
             }
         }
@@ -255,14 +268,13 @@ impl Painter<'_, '_> {
                 inline,
                 pieces
                     .iter()
-                    .filter(|piece| {
-                        piece.fragment.width > 0.0 && inline.styles[piece.part.style].visible
-                    })
+                    .filter(|piece| inline.styles[piece.part.style].visible)
                     .map(|piece| {
-                        let fragment = piece.fragment;
-                        (piece.part.element, at.left(fragment), fragment.width)
-                    }),
-                (top, line.height),
+                        let element = piece.part.element;
+                        let style = element.map(|element| inline.tags[element as usize].style);
+                        (element, at.area(piece.fragment, style, top))
+                    })
+                    .filter(|(_, area)| area.width > 0.0),
             );
         }
 
@@ -277,26 +289,17 @@ impl Painter<'_, '_> {
     fn inline_elements(
         &mut self,
         inline: &InlineContent,
-        parts: impl Iterator<Item = (Option<u32>, f32, f32)>,
-        (y, height): (f32, f32),
+        parts: impl Iterator<Item = (Option<u32>, Bounds)>,
     ) {
         let mut areas: Vec<(u32, Bounds)> = Vec::new();
         let mut last = None;
-        for (element, x, width) in parts {
+        for (element, part) in parts {
             if let Some(element) = element {
                 match areas.last_mut() {
                     Some((owner, area)) if *owner == element && last == Some(element) => {
-                        area.width = area.width.max(x + width - area.x);
+                        area.width = area.width.max(part.x + part.width - area.x);
                     }
-                    _ => areas.push((
-                        element,
-                        Bounds {
-                            x,
-                            y,
-                            width,
-                            height,
-                        },
-                    )),
+                    _ => areas.push((element, part)),
                 }
             }
             last = element;

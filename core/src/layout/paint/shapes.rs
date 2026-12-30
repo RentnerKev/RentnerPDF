@@ -190,6 +190,19 @@ impl Radii {
         ])
     }
 
+    /// The radii of a part of a box split over lines: the corners of a side
+    /// belong to the part that has it.
+    pub(super) fn slice_across(self, has_left: bool, has_right: bool) -> Self {
+        let [top_left, top_right, bottom_right, bottom_left] = self.0;
+        let keep = |radius: (f32, f32), kept: bool| if kept { radius } else { (0.0, 0.0) };
+        Self([
+            keep(top_left, has_left),
+            keep(top_right, has_right),
+            keep(bottom_right, has_right),
+            keep(bottom_left, has_left),
+        ])
+    }
+
     /// The radii of the edge `insets` (top, right, bottom, left) inside the
     /// edge with these radii.
     pub(super) fn inset(self, [top, right, bottom, left]: [f32; 4]) -> Self {

@@ -33,13 +33,14 @@ pub(super) struct Edge {
     pub(super) radii: Radii,
 }
 
-/// Paints the `shadows` around a box, of which the fragment has the `ends`;
-/// `is_covered` tells that an opaque background follows.
+/// Paints the `shadows` around a box, of which the fragment has the `ends`
+/// (top, right, bottom, left); `is_covered` tells that an opaque background
+/// follows.
 pub(super) fn outer(
     items: &mut Vec<DisplayItem>,
     shadows: &[BoxShadow],
     edge: Edge,
-    ends: (bool, bool),
+    ends: [bool; 4],
     is_covered: bool,
 ) {
     paint(items, shadows, false, edge, ends, |items, shadow, edge| {
@@ -47,7 +48,7 @@ pub(super) fn outer(
         // the shadow.
         let hole = match (is_covered, ends) {
             (false, _) => Some(edge),
-            (true, (true, true)) => None,
+            (true, [true, true, true, true]) => None,
             (true, _) => edge.inset(OVERLAP),
         };
         outer_shadow(items, shadow, edge, hole);
@@ -60,31 +61,31 @@ pub(super) fn inset(
     items: &mut Vec<DisplayItem>,
     shadows: &[BoxShadow],
     edge: Edge,
-    ends: (bool, bool),
+    ends: [bool; 4],
 ) {
     paint(items, shadows, true, edge, ends, inset_shadow);
 }
 
 /// Paints the outer or the inset ones of `shadows`. Those of a box that is
-/// split over pages go on behind the break and are clipped there.
+/// split over pages or lines go on behind the break and are clipped there.
 fn paint(
     items: &mut Vec<DisplayItem>,
     shadows: &[BoxShadow],
     is_inset: bool,
     mut edge: Edge,
-    (first, last): (bool, bool),
+    ends: [bool; 4],
     draw: impl Fn(&mut Vec<DisplayItem>, &BoxShadow, Edge),
 ) {
     let shadows = shadows.iter().filter(|shadow| shadow.inset == is_inset);
     // Behind this distance, the edge at a break has no influence.
     let reach = shadows.clone().map(reach).fold(0.0, f32::max);
-    let is_split = reach > 0.0 && !(first && last);
+    let is_split = reach > 0.0 && ends.contains(&false);
     if is_split {
-        let [top, bottom] = [first, last].map(|is_end| if is_end { reach } else { 0.0 });
-        let page = edge.bounds.outset([top, reach, bottom, reach]);
+        let outside = ends.map(|is_end| if is_end { reach } else { 0.0 });
+        let page = edge.bounds.outset(outside);
         let clip = shapes::rounded_path(page, &Radii::default());
         items.push(DisplayItem::PushClip(clip));
-        edge.bounds = edge.bounds.outset([reach - top, 0.0, reach - bottom, 0.0]);
+        edge.bounds = edge.bounds.outset(outside.map(|distance| reach - distance));
     }
     for shadow in shadows {
         draw(items, shadow, edge);

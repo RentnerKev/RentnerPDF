@@ -25,6 +25,12 @@
 - `font-thin` and `font-extralight` tell files apart that both state a weight of 250, as many Google Fonts do. [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
 - The `UNREGISTERED_FONT` warning lists the weights of the registered families. [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)
 
+### Labels in texts
+
+- A `<Text>` or `<Link>` inside of a `<Text>` can have padding, borders, rounded corners, margins, shadows and rings, for labels, badges and keys in a sentence. The text makes room for them, and a label that wraps is open where its line ends, as in browsers ([guide](docs/usage.md#labels-in-a-text)). [#576](https://github.com/RentnerKev/RentnerPDF/pull/576)
+- Existing documents change where inline text already had such classes, which had no effect before. The corners of its background are round now, and its padding takes up space. Without them, documents look the same. [#576](https://github.com/RentnerKev/RentnerPDF/pull/576)
+- Classes that do nothing on inline text, such as `inline-flex`, `w-10`, `text-center` or `break-all`, give a `NO_EFFECT` warning. It is not an error in strict mode. [#576](https://github.com/RentnerKev/RentnerPDF/pull/576)
+
 ### Images behind boxes
 
 - `background` puts an image or an SVG behind a `Page`, `View`, `Header`, `Footer`, `Link`, `Keep`, `Row` or `Cell`, for example a photo with a heading on it or a pattern of dots. `bg-cover`, `bg-contain`, `bg-size-[…]`, `bg-center` and the other places, `bg-no-repeat` and the other ways to repeat work as in Tailwind CSS. The PDF contains the image once, however often it is repeated ([guide](docs/usage.md#images-behind-boxes)). [#570](https://github.com/RentnerKev/RentnerPDF/pull/570)

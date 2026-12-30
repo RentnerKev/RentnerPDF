@@ -160,7 +160,8 @@ impl Builder<'_> {
                         let inner = styles.clone().map(|style| style.visible);
                         span.text.visible_literal(style.visible, inner)
                     };
-                    let node = InlineTagNode::span(span, text, parent.tag);
+                    let paint = output.styles.len();
+                    let node = InlineTagNode::span(span, paint, text, parent.tag);
                     let is_link = node.kind == InlineTagKind::Link;
                     let has_element = node.element.is_some();
                     let tag = output.add_tag(node)?;
@@ -168,6 +169,7 @@ impl Builder<'_> {
                     let child_tag = if is_link && role != InlineTagKind::Span {
                         output.add_tag(InlineTagNode {
                             parent: Some(tag),
+                            style: paint,
                             kind: role,
                             lang: None,
                             link: None,
@@ -178,12 +180,11 @@ impl Builder<'_> {
                     };
                     let lang = span.lang.as_deref().or(parent.lang);
                     let paragraph = self.prepared_paragraph(style.text, lang);
-                    let paint = output.styles.len();
                     let text = self.pools.text(style.text);
                     let font_size = paragraph.style.font_size;
                     output.styles.push(InlinePaint::span(
                         self.fonts,
-                        text,
+                        self.pools,
                         paragraph,
                         &output.styles,
                         parent.paint,

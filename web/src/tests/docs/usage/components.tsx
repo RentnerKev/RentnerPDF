@@ -69,6 +69,25 @@ const paymentNote = (
 )
 // #endregion inline-text
 
+// #region inline-boxes
+const orderState = (
+    <Text>
+        Order 1042 is{' '}
+        <Text className="rounded-full bg-green-100 px-1.5 text-xs text-green-800">
+            Paid
+        </Text>
+        . Press{' '}
+        <Text
+            role="code"
+            className="rounded border border-b-2 border-slate-400 px-1"
+        >
+            Ctrl
+        </Text>{' '}
+        + P to print it.
+    </Text>
+)
+// #endregion inline-boxes
+
 // #region flow
 const flow = (
     <>
@@ -138,6 +157,7 @@ const pdf = await render(
             {terms}
             {instructions}
             {paymentNote}
+            {orderState}
         </Page>
     </Document>,
 )
