@@ -4,7 +4,9 @@ import type {
     BackendRenderResult,
     BackendSettings,
     BackendWarning,
+    BackendDebugPath,
     EncodedDocument,
+    EncodedMarkup,
 } from '../../engine/Types/backend.types.ts'
 import type { WasmModuleSource } from '../../wasm/Types/binding.types.ts'
 
@@ -33,24 +35,37 @@ export interface WorkerEngineInit {
     readonly files?: WorkerEngineFiles
 }
 
+/** What a request to render says about its answer. */
+interface WorkerRenderSettings {
+    /** `renderDetailed` (page count, warnings, diagnostics) or `render`. */
+    readonly detailed: boolean
+    /**
+     * The request of a live preview (`renderPreview`). A worker of an older
+     * version renders the PDF, which a preview shows as well.
+     */
+    readonly preview?: string
+    /**
+     * Whether the page wants `progress` messages while the document renders.
+     * A worker of an older version sends none.
+     */
+    readonly progress?: boolean
+}
+
 /** What the page asks the worker to do. */
 export type WorkerRequestBody =
     | { readonly type: 'init'; readonly init: WorkerEngineInit }
-    | {
+    | (WorkerRenderSettings & {
           readonly type: 'render'
-          /** `renderDetailed` (page count, warnings, diagnostics) or `render`. */
-          readonly detailed: boolean
           readonly document: EncodedDocument
-          /**
-           * The request of a live preview (`renderPreview`). A worker of an
-           * older version renders the PDF, which a preview shows as well.
-           */
-          readonly preview?: string
-          /**
-           * Whether the page wants `progress` messages while the document
-           * renders. A worker of an older version sends none.
-           */
-          readonly progress?: boolean
+      })
+    | (WorkerRenderSettings & {
+          readonly type: 'renderMarkup'
+          /** What React rendered on the page, with copies of its assets. */
+          readonly markup: EncodedMarkup
+      })
+    | {
+          readonly type: 'markupDebugPaths'
+          readonly markup: Uint8Array
       }
     | {
           readonly type: 'registerFont'
@@ -124,6 +139,11 @@ export type WorkerReply =
            * does not say so.
            */
           readonly encryptsPdfs?: boolean
+          /**
+           * Whether the worker answers `renderMarkup` and `markupDebugPaths`.
+           * One of an older version does not say so.
+           */
+          readonly rendersMarkup?: boolean
       }
     | { readonly type: 'rendered'; readonly pdf: Uint8Array }
     | {
@@ -134,6 +154,10 @@ export type WorkerReply =
     | {
           readonly type: 'renderedDetailed'
           readonly result: BackendRenderResult
+      }
+    | {
+          readonly type: 'markupDebugPaths'
+          readonly paths: readonly BackendDebugPath[]
       }
     | { readonly type: 'fontRegistered' }
 

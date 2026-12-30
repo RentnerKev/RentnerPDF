@@ -276,6 +276,7 @@ export function usePreviews(
     input: own.RenderInput | null,
     engine: own.WorkerEngine,
 ) {
+    void react.usePdf(<react.Document />, { engine, debounceMs: 0 })
     void react.usePdf(input).state.url
     void react.usePdf(undefined, { debounceMs: 0 })
     void react.usePdf(input, { engine: undefined })
@@ -296,9 +297,23 @@ export function usePreviews(
         />,
         <react.PdfPreview
             document={input}
-            // @ts-expect-error -- it reports renders, not events of the iframe.
+            // @ts-expect-error -- it reports renders, not events of the page.
             onError={(event: SyntheticEvent) => event.preventDefault()}
         />,
+        // A document of React components, with the options of a live preview.
+        <react.PdfPreview
+            document={<react.Document />}
+            toolbar
+            sidebar
+            fileName="invoice.pdf"
+            onElementClick={({ id, dataset, page }) => [id, dataset, page]}
+        />,
+        // @ts-expect-error -- pages follow at once, `usePdf()` has a delay.
+        <react.PdfPreview document={input} debounceMs={200} />,
+        // @ts-expect-error -- the pages are no `<iframe>` of their own.
+        <react.PdfPreview document={input} loading="lazy" />,
+        // @ts-expect-error -- the page renders `document` itself.
+        <react.PdfPreview document={input} render="/api/preview" />,
         // @ts-expect-error -- an engine renders, a worker does not.
         <react.PdfPreview document={input} engine={new Worker('/w.js')} />,
     ]
@@ -311,6 +326,7 @@ export function downloads(
 ) {
     return [
         <react.PdfDownload document={input}>Download</react.PdfDownload>,
+        <react.PdfDownload document={<react.Document />} />,
         <react.PdfDownload
             document={input}
             fileName="invoice.pdf"

@@ -3,7 +3,6 @@
 // started by the first render.
 import { raceAbort } from '../engine/abort.ts'
 import { openConfigured, pdfConfig } from '../engine/pdf-config.ts'
-import type { PdfRenderer } from '../react/Types/preview.types.ts'
 import { openWorkerEngine } from './client.ts'
 import type { SharedEngine } from './Types/shared-engine.types.ts'
 import type { WorkerEngine } from './Types/worker-engine.types.ts'
@@ -63,13 +62,4 @@ export async function withSharedEngine<Result>(
         current.renders -= 1
         if (current !== shared && current.renders === 0) close(current)
     }
-}
-
-/** Renders with the page's shared engine. */
-export const sharedRenderer: PdfRenderer = {
-    renderDetailed: (input, options) =>
-        withSharedEngine(
-            (engine) => engine.renderDetailed(input, options),
-            options?.signal,
-        ),
 }

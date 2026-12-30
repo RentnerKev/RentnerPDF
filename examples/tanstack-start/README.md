@@ -1,16 +1,16 @@
 # RentnerPDF with TanStack Start
 
-An existing PDF and two e-invoices in the viewer, and an invoice editor whose pages follow every keystroke. One document definition serves the preview and the PDF.
+An existing PDF and two e-invoices in the viewer, and an invoice editor whose pages follow every keystroke. One React component serves the preview and the PDF.
 
 | Page            | What it shows                                                                     | Start reading at                                                   |
 | --------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `/viewer`       | `PdfViewer` opens `public/sample.pdf`                                             | [`routes/viewer.tsx`](src/routes/viewer.tsx)                       |
-| `/editor`       | `PdfPreview` with pages from a server route, no WebAssembly in the browser        | [`server/invoice-preview.ts`](src/server/invoice-preview.ts)       |
-| `/editor/local` | The same editor with the WebAssembly engine in a Web Worker                       | [`render-in-browser.ts`](src/pdf/render-in-browser.ts)             |
+| `/editor`       | `PdfPreview` with pages from a server route, no WebAssembly in the browser        | [`server/invoice-preview.tsx`](src/server/invoice-preview.tsx)     |
+| `/editor/local` | The same editor, whose page renders the invoice itself                            | [`features/invoice-editor`](src/features/invoice-editor/index.tsx) |
 | `/e-invoice`    | `PdfViewer` opens `public/invoice.pdf`, a Factur-X invoice, with its invoice data | [`features/invoice-viewer`](src/features/invoice-viewer/index.tsx) |
 | `/xrechnung`    | The same viewer in German with `public/xrechnung.xml`, an XRechnung without a PDF | [`routes/xrechnung.tsx`](src/routes/xrechnung.tsx)                 |
 
-The editor's invoice is in [`invoice-document.ts`](src/pdf/invoice-document.ts). **Download** in the toolbar of the preview exports it.
+The editor's invoice is in [`invoice.tsx`](src/pdf/invoice.tsx). **Download** in the toolbar of the preview exports it.
 
 `/e-invoice` and `/xrechnung` open one invoice that RentnerPDF wrote twice: as a Factur-X PDF and as an XRechnung. The [e-invoice recipe](../../docs/recipes/invoice-viewer.md) explains what the viewer shows.
 

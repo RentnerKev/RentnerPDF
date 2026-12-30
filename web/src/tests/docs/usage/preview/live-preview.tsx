@@ -1,28 +1,20 @@
 /** @jsxImportSource react */
 // Snippets of the live preview in docs/usage.md: an editor next to the pages
-// of its document, rendered by a server route or by the page's own worker.
+// of its document, which a server route renders.
 
 // #region live
 import { PdfPreview } from '@rentnerkev/pdf/react'
-import type { Draft } from './invoice-document.ts'
+import type { Draft } from './invoice.tsx'
 
 // `input` is the data of the document. The pages follow every change of it.
-export function InvoiceEditorPreview({
-    draft,
-    focusField,
-}: {
-    draft: Draft
-    focusField: (id: string | undefined) => void
-}) {
+export function ServerPreview({ draft }: { draft: Draft }) {
     return (
         <PdfPreview
             input={draft}
             render="/api/invoice-preview"
-            onElementClick={({ id }) => focusField(id)}
             toolbar
             className="h-full w-full"
             fallback={<p>Rendering …</p>}
-            error={(error) => <p role="alert">{String(error)}</p>}
         />
     )
 }
@@ -45,21 +37,16 @@ export function fetchPreview(
 }
 // #endregion request
 
-// #region worker
-import { invoiceDocument } from './invoice-document.ts'
-import { pdfEngine } from './worker-engine.ts'
-
-export async function renderInWorker(
-    draft: Draft,
-    options: PreviewRenderOptions,
-) {
-    return (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
-}
-// #endregion worker
-
 // #region viewer
+import { document, page, text } from '@rentnerkev/pdf'
 import PdfViewer, { type PdfSource } from '@rentnerkev/pdf/viewer'
 import { useMemo } from 'react'
+
+function invoiceDocument(draft: Draft) {
+    return document({ title: `Invoice ${draft.number}`, lang: 'en' }, [
+        page({ className: 'p-page' }, [text({}, draft.customer)]),
+    ])
+}
 
 export function InvoiceViewer({
     draft,

@@ -56,6 +56,13 @@ test('a click renders the document and saves the PDF', async ({ page }) => {
     expect(workers).toHaveLength(1)
 })
 
+test('downloads a document of React components', async ({ page }) => {
+    await page.goto('/built-in.html?react')
+    const { bytes } = await download(page)
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
+    await expect(page.getByTestId('currency')).toHaveText('Example Ltd: none')
+})
+
 test('shows a failed render, and another click tries again', async ({
     page,
 }) => {

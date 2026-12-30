@@ -1,7 +1,6 @@
 // `usePdf`: a live PDF preview for React apps in the browser. Documents
 // render in a Web Worker, so typing never blocks the page.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { RenderInput } from '../../engine/Types/engine.types.ts'
 import {
     debounceDelay,
     initialPdfState,
@@ -11,6 +10,7 @@ import {
 } from '../pdf-render.ts'
 import { sameDocument } from '../same-document.ts'
 import type {
+    PdfDocumentInput,
     PdfRendererSource,
     UsePdfOptions,
     UsePdfResult,
@@ -18,14 +18,16 @@ import type {
 import { useLatest } from './useLatest.ts'
 
 /**
- * Renders `document` (an element of the own JSX runtime or an IR document)
- * and keeps the latest PDF, its object URL, warnings and errors. A new
- * render starts when the document changes in content (a new element with
- * the same props does not count) and has stayed unchanged for
- * `debounceMs`; a newer document cancels the render in progress. A missing
- * document clears the preview. Components are evaluated on the page, and a
- * Web Worker renders them. All documents of the page share its engine, which
- * `configurePdf()` gives your fonts, theme and limits.
+ * Renders `document` (React components of this entry, an element of the own
+ * JSX runtime or a document of the factories) and keeps the latest PDF, its
+ * object URL, warnings and errors. A new render starts when the document
+ * changes in content (a new element with the same props does not count) and
+ * has stayed unchanged for `debounceMs`; a newer document cancels the render
+ * in progress. A missing document clears the preview.
+ *
+ * Components run on the page, apart from its own tree, so pass what they need
+ * as props. A Web Worker renders the PDF. All documents of the page share its
+ * engine, which `configurePdf()` gives your fonts, theme and limits.
  *
  * ```tsx
  * function InvoicePreview({ invoice }: { invoice: InvoiceData }) {
@@ -38,7 +40,7 @@ import { useLatest } from './useLatest.ts'
  * state may change in a minor release.
  */
 export function usePdf(
-    document: RenderInput | null | undefined,
+    document: PdfDocumentInput | null | undefined,
     { engine, debounceMs, onError }: UsePdfOptions = {},
 ): UsePdfResult {
     const delay = debounceDelay(debounceMs)
@@ -53,7 +55,7 @@ export function usePdf(
     }>()
     const ownedUrls = useRef(new Set<string>())
     const completedRequest = useRef<{
-        document: RenderInput
+        document: PdfDocumentInput
         engine: PdfRendererSource | true | undefined
         delay: number
     }>(undefined)

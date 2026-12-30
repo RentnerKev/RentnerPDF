@@ -1,6 +1,6 @@
 import { type MouseEvent, useLayoutEffect, useRef, useState } from 'react'
-import type { RenderInput } from '../../../../engine/Types/engine.types.ts'
-import { resolveRenderer } from '../../../pdf-render.ts'
+import { renderPdf } from '../../../pdf-render.ts'
+import type { PdfDocumentInput } from '../../../Types/preview.types.ts'
 import { downloadBlob, downloadName } from '../../PdfViewer/viewer-files.ts'
 import type {
     PdfDownloadProps,
@@ -33,16 +33,14 @@ export function usePdfDownloadLogic({
         }
     }, [])
 
-    async function save(input: RenderInput): Promise<void> {
+    async function save(input: PdfDocumentInput): Promise<void> {
         const controller = new AbortController()
         const { signal } = controller
         request.current = controller
         setDownload({ status: 'rendering' })
         let next = idle
         try {
-            const renderer = await resolveRenderer(engine)
-            if (signal.aborted) return
-            const { pdf } = await renderer.renderDetailed(input, { signal })
+            const { pdf } = await renderPdf(input, engine, { signal })
             if (signal.aborted) return
             downloadBlob(
                 new Blob([pdf], { type: 'application/pdf' }),

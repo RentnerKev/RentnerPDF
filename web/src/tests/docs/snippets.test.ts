@@ -38,9 +38,12 @@ import type {
 } from '../../index.ts'
 import {
     createInvoice,
+    document,
     getInvoiceFile,
     invoiceToXml,
+    page,
     render,
+    text,
     validateXmlInvoice,
 } from '../../index.ts'
 import {
@@ -114,7 +117,7 @@ const modules = [
     'usage/preview/worker-engine.ts',
     'usage/preview/live-preview.tsx',
     'usage/preview/viewer-forms.tsx',
-    'usage/preview/preview-route.ts',
+    'usage/preview/preview-route.tsx',
     'usage/preview/viewer-control.tsx',
     'usage/preview/viewer-preload.tsx',
     'migration/mapping.tsx',
@@ -464,6 +467,7 @@ describe('browser preview snippets', () => {
             '<button type="button">Download</button>',
         ],
         ['pdf-link.tsx', 'InvoiceLink', '<p>Rendering …</p>'],
+        ['pdf-link.tsx', 'InvoiceFrame', '<p>Rendering …</p>'],
     ])('a server renders %s without an engine', (module, name, markup) => {
         const component = exported<(props: { draft: unknown }) => null>(
             `usage/preview/${module}`,
@@ -478,9 +482,9 @@ describe('browser preview snippets', () => {
                 'usage/preview/worker-engine.ts',
                 name,
             )()
-            const { invoiceDocument } =
-                await import('./usage/preview/invoice-document.ts')
-            const result = await engine.renderDetailed(invoiceDocument(draft))
+            const result = await engine.renderDetailed(
+                document({}, [page({}, [text(draft.customer)])]),
+            )
             expect(isPdf(result.pdf)).toBe(true)
             expect(result.warnings).toEqual([])
             await engine.close()
@@ -493,21 +497,16 @@ describe('live preview snippets', () => {
     test('server rendering shows the fallback', () => {
         const component = exported<(props: object) => null>(
             'usage/preview/live-preview.tsx',
-            'InvoiceEditorPreview',
+            'ServerPreview',
         )
         expect(
-            renderToString(
-                createElement(component, {
-                    draft,
-                    focusField: () => {},
-                } as object),
-            ),
+            renderToString(createElement(component, { draft } as object)),
         ).toContain('Rendering …')
     })
 
     test('the route answers with the pages for the preview', async () => {
         const post = exported<(request: Request) => Promise<Response>>(
-            'usage/preview/preview-route.ts',
+            'usage/preview/preview-route.tsx',
             'POST',
         )
         const response = await post(

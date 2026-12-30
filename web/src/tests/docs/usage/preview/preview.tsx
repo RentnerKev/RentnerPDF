@@ -1,19 +1,26 @@
 /** @jsxImportSource react */
 // Snippets of the browser preview in docs/usage.md: a React app that
 // previews a document while it is edited. The snippet test renders the
-// component on the server.
+// components on the server.
 
 // #region preview
 import { PdfPreview } from '@rentnerkev/pdf/react'
-import { invoiceDocument, type Draft } from './invoice-document.ts'
+import { type Draft, Invoice } from './invoice.tsx'
 
-// The browser's PDF viewer in an <iframe>; it renders again once the draft
-// has stayed unchanged for 200 ms and keeps the previous PDF meanwhile.
-export function InvoicePreview({ draft }: { draft: Draft }) {
+// The pages follow every change of the draft.
+export function InvoicePreview({
+    draft,
+    focusField,
+}: {
+    draft: Draft
+    focusField: (id: string | undefined) => void
+}) {
     return (
         <PdfPreview
-            document={invoiceDocument(draft)}
-            title={`Invoice ${draft.number}`}
+            document={<Invoice {...draft} />}
+            onElementClick={({ id }) => focusField(id)}
+            toolbar
+            fileName={`invoice-${draft.number}.pdf`}
             className="h-full w-full"
             fallback={<p>Rendering …</p>}
             error={(error) => <p role="alert">{String(error)}</p>}

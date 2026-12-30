@@ -1,24 +1,41 @@
 import { createElement, type ReactNode } from 'react'
 import { onDemand } from '../../on-demand.ts'
-import { placeholder } from '../../placeholder.ts'
-import type { PdfLivePreviewProps } from './Types/live-preview.types.ts'
-import type { PdfPreviewProps } from '../../Types/preview.types.ts'
-import { usePdf } from '../../Hooks/usePdf.ts'
+import type {
+    PdfLivePreviewProps,
+    PdfPreviewProps,
+} from './Types/live-preview.types.ts'
 
-// The canvas preview comes on demand, so a page with the browser's viewer
-// stays small.
+// What draws the pages comes on demand, so other parts of the page are there
+// before it.
 const LivePreview = /* @__PURE__ */ onDemand<PdfLivePreviewProps<unknown>>(
     async () => (await import('./Components/LivePreview.tsx')).LivePreview,
 )
+const DocumentPreview = /* @__PURE__ */ onDemand<PdfPreviewProps>(
+    async () =>
+        (await import('./Components/DocumentPreview.tsx')).DocumentPreview,
+)
+
+function logError(error: unknown): void {
+    console.error(error)
+}
 
 /**
- * Shows a document while it is being edited.
+ * Shows a document while it is being edited. The pages are drawn on a canvas
+ * and follow every keystroke. They keep their scroll position and zoom, and
+ * their elements are clickable.
  *
- * With `input` and `render`, the pages are drawn on a canvas and follow every
- * keystroke. They keep their scroll position and zoom, and their elements are
- * clickable. `render` is the URL of a route that answers with
- * `previewResponse()`, or a function that calls `renderPreview`, for example
- * in a worker:
+ * With `document`, the page renders the document itself: React components of
+ * this entry, elements of the own JSX runtime and documents of the factories.
+ * Components run on the page, apart from its own tree, and a Web Worker does
+ * the rest:
+ *
+ * ```tsx
+ * <PdfPreview document={<Invoice draft={draft} />} toolbar />
+ * ```
+ *
+ * With `input` and `render`, a server renders it. `render` is the URL of a
+ * route that answers with `previewResponse()`, or a function that calls
+ * `renderPreview`:
  *
  * ```tsx
  * <PdfPreview
@@ -28,19 +45,11 @@ const LivePreview = /* @__PURE__ */ onDemand<PdfLivePreviewProps<unknown>>(
  * />
  * ```
  *
- * With `document`, the PDF is shown in the browser's own viewer:
- * `usePdf` and an `<iframe>` of its object URL. The previous PDF stays visible
- * while a newer document renders; each PDF gets a fresh frame, so the frame's
- * history stays empty. A missing document shows the fallback. Other props go
- * to the `<iframe>`.
- *
  * Both forms show `fallback` until there are pages, and `error` instead once
  * a render has failed. After a later failure the previous pages stay.
- * `onError` gets every error.
- *
- * ```tsx
- * <PdfPreview document={<Invoice invoice={invoice} />} className="h-full w-full" />
- * ```
+ * `onError` gets every error; without it and without `error`, errors go to the
+ * console. For the viewer of the browser instead of the pages, show the `url`
+ * of `usePdf` in an `<iframe>`.
  *
  * @experimental Exempt from SemVer in 1.x until promoted, like `usePdf`.
  */
@@ -49,33 +58,18 @@ export function PdfPreview(props: PdfPreviewProps): ReactNode
 export function PdfPreview(
     props: PdfPreviewProps | PdfLivePreviewProps<unknown>,
 ): ReactNode {
+    const { fallback, error, onError } = props
     // A server shows the fallback and calls no hooks. Next.js loads packages
     // of `serverExternalPackages` with another React than the one it renders
     // with, and every hook would fail there.
-    if (!('window' in globalThis)) return props.fallback
-    return 'render' in props
-        ? createElement(LivePreview, props)
-        : createElement(PdfFilePreview, props)
-}
-
-function PdfFilePreview({
-    document,
-    engine,
-    debounceMs,
-    onError,
-    fallback,
-    error,
-    title = 'PDF preview',
-    ...frame
-}: PdfPreviewProps): ReactNode {
-    const { state } = usePdf(document, { engine, debounceMs, onError })
-
-    return state.url === undefined
-        ? placeholder({ fallback, error }, state)
-        : createElement('iframe', {
-              ...frame,
-              key: state.url,
-              src: state.url,
-              title,
-          })
+    if (!('window' in globalThis)) return fallback
+    // Nobody would see an error without a place to show it.
+    const reported = {
+        onError: onError ?? (error === undefined ? logError : undefined),
+    }
+    if ('render' in props)
+        return createElement(LivePreview, { ...props, ...reported })
+    return props.document === null || props.document === undefined
+        ? fallback
+        : createElement(DocumentPreview, { ...props, ...reported })
 }
