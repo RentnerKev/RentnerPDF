@@ -34,6 +34,10 @@ test('the workerd entry renders on the bundled module', () => {
         invoiceView: true,
         limited:
             'RentnerPdfError: the new PDF has more than 1 pages (maxPages)',
+        // The functions that need no fonts ask for none.
+        limitedWithoutFonts:
+            'RentnerPdfError: the new PDF has more than 1 pages (maxPages)',
+        exportedWithoutFonts: true,
         withoutFonts:
             'TypeError: In Cloudflare Workers, pass fonts and defaultFont: false (or an assetBaseUrl that serves fonts/): a Worker cannot read the bundled fonts',
         configured: [true, true, true],

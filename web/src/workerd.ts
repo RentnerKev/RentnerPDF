@@ -6,7 +6,7 @@
 // entry loads them at runtime from files or URLs, which a Worker does not
 // have.
 import { createEngine as createHostEngine } from './engine/create-engine.ts'
-import { pdfConfig } from './engine/pdf-config.ts'
+import { openConfigured, pdfConfig } from './engine/pdf-config.ts'
 import { getDefaultEngine, useDefaultEngine } from './engine/render.ts'
 import type { Engine, EngineOptions } from './engine/Types/engine.types.ts'
 import type {
@@ -18,6 +18,10 @@ import type {
     MergePdfsOptions,
     MergeSource,
 } from './engine/Types/page-export.types.ts'
+import type {
+    ConfiguredEngine,
+    PdfConfig,
+} from './engine/Types/pdf-config.types.ts'
 import type { PdfBytes } from './engine/Types/render-result.types.ts'
 import type { PdfSource } from './ir/Types/input.types.ts'
 import { useBundledInvoiceWasm } from './invoice/xml-invoice-reader.ts'
@@ -72,7 +76,16 @@ export async function createEngine(
     })
 }
 
-let fontless: Promise<Engine> | undefined
+let fontless: ConfiguredEngine<Engine> | undefined
+
+/** Whether `config` can have fonts. Of a function, only its call tells. */
+function mayRender(config: PdfConfig): boolean {
+    return (
+        typeof config === 'function' ||
+        config.defaultFont === false ||
+        config.assetBaseUrl !== undefined
+    )
+}
 
 /**
  * The engine of the root functions on existing PDFs, which need no fonts: the
@@ -80,14 +93,20 @@ let fontless: Promise<Engine> | undefined
  * use and reused. A failed creation is tried again by the next call.
  */
 function pdfEngine(): Promise<Engine> {
-    if (pdfConfig() !== undefined) return getDefaultEngine()
-    fontless ??= createEngine({ defaultFont: false }).catch(
-        (error: unknown) => {
-            fontless = undefined
-            throw error
-        },
-    )
-    return fontless
+    const config = pdfConfig()
+    if (config !== undefined && mayRender(config.config))
+        return getDefaultEngine()
+    if (fontless !== undefined && fontless.config === config)
+        return fontless.engine
+    const engine = openConfigured(config, (options) =>
+        createEngine({ ...options, defaultFont: false }),
+    ).catch((error: unknown) => {
+        if (fontless === opening) fontless = undefined
+        throw error
+    })
+    const opening = { config, engine }
+    fontless = opening
+    return engine
 }
 
 /**

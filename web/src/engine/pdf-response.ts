@@ -3,7 +3,7 @@
 import { checkTimeout, deadline } from './abort.ts'
 import { arrayBufferBytes } from './array-buffer-bytes.ts'
 import { safeFileName, shortFileName } from './file-name.ts'
-import { getDefaultEngine } from './render.ts'
+import { defaultEngine } from './render.ts'
 import type { Engine, RenderInput } from './Types/engine.types.ts'
 import type {
     PdfRequestOptions,
@@ -99,11 +99,9 @@ export async function renderWithin(
 ): Promise<PdfBytes> {
     checkTimeout(timeoutMs)
     const limit = deadline(signal, timeoutMs)
+    const ends = limit?.signal ?? signal
     try {
-        return await render(
-            engine ?? (await getDefaultEngine()),
-            limit?.signal ?? signal,
-        )
+        return await render(engine ?? (await defaultEngine(ends)), ends)
     } finally {
         limit?.clear()
     }

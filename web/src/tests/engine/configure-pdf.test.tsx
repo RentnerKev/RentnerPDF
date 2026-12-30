@@ -214,6 +214,34 @@ describe('configurePdf()', () => {
         expect(warnings).toEqual(['INVALID_THEME'])
     })
 
+    test('a render that is stopped does not wait for the function', async () => {
+        configurePdf(() => new Promise<EngineOptions>(() => undefined))
+        const controller = new AbortController()
+        const { signal } = controller
+        const timeoutMs = 5
+        const stopped = [
+            render(letter, { signal }),
+            renderDetailed(letter, { signal }),
+            new Response(renderToStream(letter, { signal })).bytes(),
+            exportPages(new Uint8Array(), { pages: [0], signal }),
+            pdfResponse(request, letter, { timeoutMs }),
+            react.renderToPdf(reactLetter, { signal }),
+            react.renderToPdf(reactLetter, { timeoutMs }),
+        ].map(settle)
+        controller.abort()
+        for (const error of await Promise.all(stopped))
+            expect(error).toMatchObject({ code: 'ABORTED' })
+    })
+
+    test('the same options, changed and set again, apply', async () => {
+        const options: { theme?: EngineOptions['theme'] } = {}
+        configurePdf(options)
+        expect(isBrand(await render(letter))).toBe(false)
+        options.theme = brand.theme
+        configurePdf(options)
+        expect(isBrand(await render(letter))).toBe(true)
+    })
+
     test('another call replaces all options for the next renders', async () => {
         configurePdf(brand)
         const running = render(letter)

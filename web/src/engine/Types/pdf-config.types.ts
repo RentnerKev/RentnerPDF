@@ -8,8 +8,13 @@ import type { EngineOptions } from './engine.types.ts'
 export type PdfConfig =
     EngineOptions | (() => EngineOptions | Promise<EngineOptions>)
 
+/** What one call of `configurePdf()` set, an object of its own for each call. */
+export interface CurrentConfig {
+    readonly config: PdfConfig
+}
+
 /** One engine and the configuration that it has. */
 export interface ConfiguredEngine<Engine> {
-    readonly config: PdfConfig | undefined
+    readonly config: CurrentConfig | undefined
     readonly engine: Promise<Engine>
 }

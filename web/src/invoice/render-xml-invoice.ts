@@ -1,4 +1,4 @@
-import { getDefaultEngine } from '../engine/render.ts'
+import { defaultEngine } from '../engine/render.ts'
 import type { PdfBytes } from '../engine/Types/render-result.types.ts'
 import { readXmlInvoice } from './read-xml-invoice.ts'
 import type { XmlInvoiceRenderOptions } from './Types/render-xml-invoice.types.ts'
@@ -32,5 +32,7 @@ export async function renderXmlInvoice(
         readXmlInvoice(input, options),
     )
     const { engine, signal } = options
-    return (engine ?? (await getDefaultEngine())).render(document, { signal })
+    return (engine ?? (await defaultEngine(signal))).render(document, {
+        signal,
+    })
 }

@@ -92,6 +92,10 @@ const merged = await mergePdfs([pdf, exported])
 // With configurePdf(), all of them use its options.
 configurePdf({ defaultFont: false, limits: { maxPages: 1 } })
 const limited = String(await settle(mergePdfs([pdf, pdf])))
+// Without fonts, they still work.
+configurePdf({ limits: { maxPages: 1 } })
+const limitedWithoutFonts = String(await settle(mergePdfs([pdf, pdf])))
+const exportedWithoutFonts = isPdf(await exportPages(pdf, { pages: [0] }))
 configurePdf({})
 const withoutFonts = String(await settle(render(label)))
 configurePdf(options)
@@ -120,6 +124,8 @@ console.log(
         previewed,
         invoiceView,
         limited,
+        limitedWithoutFonts,
+        exportedWithoutFonts,
         withoutFonts,
         configured,
     }),

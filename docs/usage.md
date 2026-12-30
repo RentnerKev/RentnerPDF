@@ -372,7 +372,8 @@ export function GET(request: Request): Promise<Response> {
 - **Where to import it:** in every file that renders, or once where your server starts. The file runs only once, however many files import it.
 - **What it applies to:** every function that renders or reads a PDF without an `engine`, also from `@rentnerkev/pdf/react`, on Node.js, Bun and [Cloudflare Workers](recipes/cloudflare-workers.md). In the browser, it sets up the worker of `usePdf()`, `<PdfPreview document>` and `<PdfDownload>` ([own fonts in the browser](#browser-preview)). An `engine` that you pass wins.
 - **Mistakes in the theme** go to `onWarning`, or to the console during development.
-- Another call replaces all options for the renders that start afterwards.
+- **Changes:** another call replaces all options, for the renders that start afterwards.
+- **Server and browser** need a file each. Frameworks such as Next.js and TanStack Start also run the files of a page on the server, so the file of the browser sets up nothing there. Otherwise it would replace the options of your server ([example](#pdf-files-in-the-page)).
 
 ### Your own engine
 
@@ -3215,20 +3216,22 @@ export function InvoiceLink({ draft }: { draft: Draft }) {
 }
 ```
 
-For your own fonts, theme or limits, call [`configurePdf()`](#one-setup-for-all-renders) in a file that your page imports. The browser has no file system, so load the font from its URL:
+For your own fonts, theme or limits, call [`configurePdf()`](#one-setup-for-all-renders) in a file that your page imports. The browser has no file system, so load the font from its URL. The condition keeps the setup of your server, where frameworks run this file too:
 
 <!-- snippet: web/src/tests/docs/usage/preview/pdf.config.ts#config -->
 
 ```ts
 import { configurePdf } from '@rentnerkev/pdf'
 
-configurePdf(async () => {
-    const font = await fetch('/fonts/Brand.woff2')
-    return {
-        fonts: [await font.arrayBuffer()],
-        theme: { '--color-brand': '#0f766e' },
-    }
-})
+if (typeof document !== 'undefined')
+    configurePdf(async () => {
+        const font = await fetch('/fonts/Brand.woff2')
+        if (!font.ok) throw new Error(`No font: status ${font.status}`)
+        return {
+            fonts: [await font.arrayBuffer()],
+            theme: { '--color-brand': '#0f766e' },
+        }
+    })
 ```
 
 If you need several engines, create them yourself and pass one as `engine`: `usePdf(document, { engine: pdfEngine })`, `<PdfPreview document={…} engine={pdfEngine} />` or `<PdfDownload document={…} engine={pdfEngine}>`. The variable keeps one engine for the page, because `usePdf()` calls the function for every render:

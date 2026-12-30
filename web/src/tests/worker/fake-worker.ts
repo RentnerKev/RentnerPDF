@@ -1,5 +1,6 @@
 // Stands in for the global `Worker`: it records the workers that the package
 // starts, and tests answer them by hand.
+import type { RenderWarning } from '../../engine/Types/render-result.types.ts'
 import { WORKER_PROTOCOL } from '../../worker/protocol.ts'
 import type { WorkerEngineInit } from '../../worker/Types/protocol.types.ts'
 import { recordingPort } from './fakes.ts'
@@ -11,7 +12,7 @@ export interface StartedFakeWorker extends ReturnType<typeof recordingPort> {
     /** What the page sent to create the engine. */
     init(): WorkerEngineInit
     /** Answers `init` like a worker whose engine is ready. */
-    ready(): void
+    ready(themeWarnings?: readonly RenderWarning[]): void
     /** Answers the latest request with a PDF of one page. */
     rendered(pdf: Uint8Array): void
 }
@@ -36,13 +37,13 @@ export function replaceWorker(replacement?: null) {
             },
             init: () =>
                 (port.posted[0] as unknown as { init: WorkerEngineInit }).init,
-            ready: () =>
+            ready: (themeWarnings = []) =>
                 port.deliver({
                     protocol: WORKER_PROTOCOL,
                     type: 'ready',
                     id: port.posted[0]?.id,
                     version: '9.8.7-fake',
-                    themeWarnings: [],
+                    themeWarnings,
                 }),
             rendered: (pdf) =>
                 port.deliver({

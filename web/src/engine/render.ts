@@ -1,3 +1,4 @@
+import { raceAbort } from './abort.ts'
 import { createEngine } from './create-engine.ts'
 import { openConfigured, pdfConfig } from './pdf-config.ts'
 import { pdfStream } from './render-stream.ts'
@@ -57,6 +58,16 @@ export function getDefaultEngine(): Promise<Engine> {
 }
 
 /**
+ * The default engine for a call that `signal` can stop while it is created,
+ * for example while the function of `configurePdf()` loads fonts.
+ */
+export function defaultEngine(
+    signal: AbortSignal | undefined,
+): Promise<Engine> {
+    return raceAbort(getDefaultEngine(), signal)
+}
+
+/**
  * Renders with a default engine that is created on first use and reused: it
  * has the bundled Noto Sans fonts and default options, or your own ones from
  * `configurePdf()`.
@@ -65,7 +76,7 @@ export async function render(
     input: RenderInput,
     options?: RenderOptions,
 ): Promise<PdfBytes> {
-    const engine = await getDefaultEngine()
+    const engine = await defaultEngine(options?.signal)
     return engine.render(input, options)
 }
 
@@ -77,7 +88,7 @@ export async function renderDetailed(
     input: RenderInput,
     options?: RenderOptions,
 ): Promise<RenderResult> {
-    const engine = await getDefaultEngine()
+    const engine = await defaultEngine(options?.signal)
     return engine.renderDetailed(input, options)
 }
 
@@ -105,7 +116,7 @@ export async function renderPreview(
     input: RenderInput,
     options?: PreviewOptions,
 ): Promise<PdfBytes> {
-    const engine = await getDefaultEngine()
+    const engine = await defaultEngine(options?.signal)
     return engine.renderPreview(input, options)
 }
 
@@ -117,7 +128,7 @@ export async function exportPages(
     source: PdfSource,
     options: ExportPagesOptions,
 ): Promise<PdfBytes> {
-    const engine = await getDefaultEngine()
+    const engine = await defaultEngine(options.signal)
     return engine.exportPages(source, options)
 }
 
@@ -128,7 +139,7 @@ export async function mergePdfs(
     sources: readonly MergeSource[],
     options?: MergePdfsOptions,
 ): Promise<PdfBytes> {
-    const engine = await getDefaultEngine()
+    const engine = await defaultEngine(options?.signal)
     return engine.mergePdfs(sources, options)
 }
 
@@ -140,6 +151,6 @@ export async function getInvoiceFile(
     source: PdfSource,
     options?: GetInvoiceFileOptions,
 ): Promise<InvoiceFile | undefined> {
-    const engine = await getDefaultEngine()
+    const engine = await defaultEngine(options?.signal)
     return engine.getInvoiceFile(source, options)
 }

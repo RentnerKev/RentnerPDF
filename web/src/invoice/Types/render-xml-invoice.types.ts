@@ -12,8 +12,8 @@ export interface XmlInvoiceRenderOptions extends XmlInvoiceReadOptions {
     readonly locale?: 'en' | 'de'
     /**
      * The engine that renders the PDF, such as one with your fonts, or with
-     * `assetBaseUrl` in a browser. Defaults to the engine of `render()`;
-     * Cloudflare Workers have none and need one.
+     * `assetBaseUrl` in a browser. Defaults to the engine of `render()`,
+     * which needs the fonts of `configurePdf()` in Cloudflare Workers.
      */
     readonly engine?: Pick<Engine, 'render'>
     /**

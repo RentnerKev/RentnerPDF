@@ -24,8 +24,8 @@ import { useLatest } from './useLatest.ts'
  * the same props does not count) and has stayed unchanged for
  * `debounceMs`; a newer document cancels the render in progress. A missing
  * document clears the preview. Components are evaluated on the page, and a
- * Web Worker renders them. All documents of the page share its engine; pass
- * `engine` for your own fonts, theme or limits.
+ * Web Worker renders them. All documents of the page share its engine, which
+ * `configurePdf()` gives your fonts, theme and limits.
  *
  * ```tsx
  * function InvoicePreview({ invoice }: { invoice: InvoiceData }) {

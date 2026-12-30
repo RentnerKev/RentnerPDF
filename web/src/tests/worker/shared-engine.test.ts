@@ -1,7 +1,7 @@
 // The engine that `usePdf()` and `<PdfPreview document>` share without
 // `engine`: one worker for the page, and another one once that is of no use.
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test'
-import { configurePdf } from '../../index.ts'
+import { configurePdf, document, page } from '../../index.ts'
 import { settle } from '../settle.ts'
 import { replaceWorker } from './fake-worker.ts'
 
@@ -115,4 +115,61 @@ test('other options start another worker for the next render', async () => {
     expect(fake.started[0]?.terminated).toBe(true)
     expect(fake.started[1]?.terminated).toBe(false)
     expect(await sharedWorkerEngine()).toBe(await next)
+})
+
+test('the same options, set again, start another worker too', async () => {
+    const { sharedWorkerEngine } = await newPage()
+    const options = { strict: true }
+    configurePdf(options)
+    void sharedWorkerEngine()
+    configurePdf(options)
+    void sharedWorkerEngine()
+    expect(fake.started).toHaveLength(2)
+})
+
+test('renders finish on the engine that they started with', async () => {
+    const { sharedRenderer } = await newPage()
+    configurePdf({ strict: true })
+    // The first render runs, the second one still waits for the engine.
+    const running = sharedRenderer.renderDetailed(document({}, [page({})]))
+    fake.started[0]?.ready()
+    await Bun.sleep(0)
+    configurePdf({ strict: false })
+    const next = sharedRenderer.renderDetailed(document({}, [page({})]))
+    configurePdf({ strict: true })
+    const last = sharedRenderer.renderDetailed(document({}, [page({})]))
+    expect(fake.started).toHaveLength(3)
+
+    fake.started[0]?.rendered(new Uint8Array([1]))
+    expect([...(await running).pdf]).toEqual([1])
+    expect(fake.started[1]?.terminated).toBe(false)
+    fake.started[1]?.ready()
+    await Bun.sleep(0)
+    fake.started[1]?.rendered(new Uint8Array([2]))
+    expect([...(await next).pdf]).toEqual([2])
+    fake.started[2]?.ready()
+    await Bun.sleep(0)
+    fake.started[2]?.rendered(new Uint8Array([3]))
+    expect([...(await last).pdf]).toEqual([3])
+    // Those with other options stop after their last render.
+    expect(fake.started.map(({ terminated }) => terminated)).toEqual([
+        true,
+        true,
+        false,
+    ])
+})
+
+test('a warning that throws stops the worker', async () => {
+    const { sharedWorkerEngine } = await newPage()
+    configurePdf({
+        onWarning: ({ message }) => {
+            throw new Error(message)
+        },
+    })
+    const opening = sharedWorkerEngine()
+    fake.started[0]?.ready([
+        { code: 'INVALID_THEME', message: 'no such color', path: 'theme' },
+    ])
+    expect(String(await settle(opening))).toBe('Error: no such color')
+    expect(fake.started[0]?.terminated).toBe(true)
 })

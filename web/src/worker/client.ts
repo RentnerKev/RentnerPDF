@@ -129,7 +129,7 @@ async function renderInWorker<T>(
  * Creates an engine that renders in a Web Worker, so the page stays
  * responsive; reuse it for every render. The worker loads the WebAssembly
  * engine and the fonts once. `usePdf()` and `<PdfPreview>` start one
- * themselves, so they need this only for your own fonts, theme or limits.
+ * themselves, with the options of `configurePdf()`.
  *
  * ```ts
  * const engine = await createWorkerEngine({ fonts: [inter] })
