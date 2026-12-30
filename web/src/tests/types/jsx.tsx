@@ -46,6 +46,7 @@ import {
     View,
     type ViewProps,
 } from '../../index.ts'
+import { customerSchema, labelSchema } from './standard-schema.ts'
 import { jsx } from '../../jsx-runtime.ts'
 
 const Theme = createContext({ accent: 'text-brand' })
@@ -271,6 +272,20 @@ export async function previewed(
     void previewResponse(request, async () => document({}, []))
     // @ts-expect-error -- the input is unknown until the route checks it.
     void previewResponse(request, (input) => <Customer id={input.id} />)
+    void previewResponse(request, ({ id }) => <Customer id={id} />, {
+        schema: customerSchema,
+        engine,
+    })
+    // @ts-expect-error -- the checked value has another type.
+    void previewResponse(request, ({ id }) => <Customer id={id} />, {
+        schema: labelSchema,
+    })
+    // @ts-expect-error -- a type alone checks nothing.
+    void previewResponse(request, (input: { id: number }) => (
+        <Customer id={input.id} />
+    ))
+    // @ts-expect-error -- a function is no schema.
+    void previewResponse(request, () => invoice, { schema: () => true })
     // @ts-expect-error -- a function makes the document from the input.
     void previewResponse(request, invoice)
     // @ts-expect-error -- a preview has no file name.

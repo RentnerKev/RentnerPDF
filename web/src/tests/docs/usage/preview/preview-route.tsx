@@ -3,28 +3,13 @@
 
 // #region route
 import { previewResponse } from '@rentnerkev/pdf/react'
-import { type Draft, Invoice } from './invoice.tsx'
-
-/** The draft comes from the browser, so the route checks it. */
-function isDraft(input: unknown): input is Draft {
-    return (
-        typeof input === 'object' &&
-        input !== null &&
-        'number' in input &&
-        typeof input.number === 'string' &&
-        'customer' in input &&
-        typeof input.customer === 'string'
-    )
-}
+import { Invoice } from './invoice.tsx'
+import { invoiceDraft } from './invoice-draft.ts'
 
 // Check the session here, as in the route of the PDF.
 export function POST(request: Request): Promise<Response> {
-    return previewResponse(request, (input) =>
-        isDraft(input) ? (
-            <Invoice {...input} />
-        ) : (
-            new Response('Invalid invoice', { status: 400 })
-        ),
-    )
+    return previewResponse(request, (draft) => <Invoice {...draft} />, {
+        schema: invoiceDraft,
+    })
 }
 // #endregion route

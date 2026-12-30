@@ -517,6 +517,14 @@ describe('live preview snippets', () => {
         )
         const bytes = new Uint8Array(await response.arrayBuffer())
         expect(new TextDecoder().decode(bytes.subarray(0, 4))).toBe('RPDL')
+
+        const refused = await post(
+            new Request('https://example.com/api/invoice-preview', {
+                method: 'POST',
+                body: JSON.stringify({ input: { number: 1 }, request: '' }),
+            }),
+        )
+        expect(refused.status).toBe(400)
     })
 })
 

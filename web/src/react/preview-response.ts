@@ -6,34 +6,39 @@ import type {
     PreviewHttpRequest,
     PreviewResponseOptions,
 } from '../engine/Types/preview-response.types.ts'
+import type {
+    SchemaOutput,
+    StandardSchema,
+} from '../engine/Types/standard-schema.types.ts'
 import { renderToPreview } from './render.ts'
 
 /**
  * Answers the route that `<PdfPreview render="/api/…">` calls, like
  * `previewResponse()` of `@rentnerkev/pdf`: `document` gets the `input` of the
  * preview and returns the React element to render with `renderToPreview()`.
- * The input comes from the browser, so check it first; a `Response` that
- * `document` returns is the answer.
+ * The input comes from the browser, so pass a `schema` that checks it, or check
+ * it yourself; a `Response` that `document` returns is the answer.
  *
  * ```tsx
- * return previewResponse(request, (input) => {
- *     const draft = invoiceDraft.safeParse(input)
- *     if (!draft.success) return new Response('Invalid invoice', { status: 400 })
- *     return <Invoice {...draft.data} />
+ * return previewResponse(request, (draft) => <Invoice {...draft} />, {
+ *     schema: invoiceDraft,
  * })
  * ```
  *
  * The answer has the header `cache-control: no-store`. A body that is no
- * request of a preview gets status 400, one above 4 MiB gets 413. The render
- * stops when the browser no longer needs it; a failed render rejects, so the
- * framework answers it with its error page.
+ * request of a preview and input that does not match the `schema` get status
+ * 400, a body above 4 MiB gets 413. The render stops when the browser no
+ * longer needs it; a failed render rejects, so the framework answers it with
+ * its error page.
  *
  * @experimental Exempt from SemVer in 1.x until promoted, like `PdfPreview`.
  */
-export function previewResponse(
+export function previewResponse<
+    Schema extends StandardSchema | undefined = undefined,
+>(
     request: PreviewHttpRequest,
-    document: PreviewDocument<ReactNode>,
-    options: PreviewResponseOptions = {},
+    document: PreviewDocument<ReactNode, SchemaOutput<Schema>>,
+    options: PreviewResponseOptions<Schema> = {},
 ): Promise<Response> {
     return respondWithPreview(
         request,

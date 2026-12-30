@@ -4,6 +4,8 @@ import { raceAbort, subscribeAbort } from './abort.ts'
 import { concatBytes } from './bytes.ts'
 import { RentnerPdfError } from './errors.ts'
 import { renderWithin, respondTo, withDefaults } from './pdf-response.ts'
+import { assertSchema, checkInput } from './schema-input.ts'
+import type { RenderInput } from './Types/engine.types.ts'
 import type {
     PreviewBody,
     PreviewDocument,
@@ -11,6 +13,10 @@ import type {
     PreviewResponseOptions,
 } from './Types/preview-response.types.ts'
 import type { PdfBytes } from './Types/render-result.types.ts'
+import type {
+    SchemaOutput,
+    StandardSchema,
+} from './Types/standard-schema.types.ts'
 
 /** Room for long documents and a few pictures as `data:` URLs. */
 const MAX_BODY_MIB = 4
@@ -84,10 +90,13 @@ function isMalformedRequest(error: unknown): boolean {
  * for its input. A refusal does not repeat the body, which can hold personal
  * data.
  */
-export function respondWithPreview<Document>(
+export function respondWithPreview<
+    Document,
+    Schema extends StandardSchema | undefined,
+>(
     request: PreviewHttpRequest,
-    document: PreviewDocument<Document>,
-    { headers }: PreviewResponseOptions,
+    document: PreviewDocument<Document, SchemaOutput<Schema>>,
+    { headers, schema }: PreviewResponseOptions<Schema>,
     render: (
         document: Document,
         options: { readonly request: string; readonly signal: AbortSignal },
@@ -117,7 +126,21 @@ export function respondWithPreview<Document>(
         )
     }
 
+    async function makeDocument(posted: unknown): Promise<Document | Response> {
+        // Without a schema, the output is `unknown`, too.
+        if (schema === undefined)
+            return document(posted as SchemaOutput<Schema>)
+        const input = await checkInput(schema, posted)
+        return 'wrong' in input
+            ? refuse(
+                  400,
+                  `The input does not match the schema of previewResponse(): ${input.wrong}`,
+              )
+            : document(input.value)
+    }
+
     return respondTo(request, async (signal) => {
+        if (schema !== undefined) assertSchema(schema, 'previewResponse()')
         const bytes = await raceAbort(readBody(request, signal), signal)
         if (bytes === undefined)
             return refuse(
@@ -126,10 +149,7 @@ export function respondWithPreview<Document>(
             )
         const body = parseBody(bytes)
         if (body === undefined) return refuseBody()
-        const input = await raceAbort(
-            Promise.resolve(document(body.input)),
-            signal,
-        )
+        const input = await raceAbort(makeDocument(body.input), signal)
         if (input instanceof Response) return input
         try {
             const preview = await render(input, {
@@ -147,29 +167,29 @@ export function respondWithPreview<Document>(
 /**
  * Answers the route that `<PdfPreview render="/api/…">` calls. `document` gets
  * the `input` of the preview and returns the document to render. The input
- * comes from the browser, so check it first; a `Response` that `document`
- * returns is the answer.
+ * comes from the browser, so pass a `schema` that checks it, or check it
+ * yourself; a `Response` that `document` returns is the answer.
  *
  * ```tsx
- * return previewResponse(request, (input) => {
- *     const draft = invoiceDraft.safeParse(input)
- *     if (!draft.success) return new Response('Invalid invoice', { status: 400 })
- *     return <Invoice {...draft.data} />
+ * return previewResponse(request, (draft) => <Invoice {...draft} />, {
+ *     schema: invoiceDraft,
  * })
  * ```
  *
  * The answer has the header `cache-control: no-store`, unless `headers` or
- * your own `Response` say something else. A body that is no
- * request of a preview gets status 400, one above 4 MiB gets 413. The render
- * stops when the browser no longer needs it; a failed render rejects, so the
- * framework answers it with its error page.
+ * your own `Response` say something else. A body that is no request of a
+ * preview and input that does not match the `schema` get status 400, a body
+ * above 4 MiB gets 413. The render stops when the browser no longer needs it;
+ * a failed render rejects, so the framework answers it with its error page.
  *
  * @experimental Exempt from SemVer in 1.x until promoted, like `PdfPreview`.
  */
-export function previewResponse(
+export function previewResponse<
+    Schema extends StandardSchema | undefined = undefined,
+>(
     request: PreviewHttpRequest,
-    document: PreviewDocument,
-    options: PreviewResponseOptions = {},
+    document: PreviewDocument<RenderInput, SchemaOutput<Schema>>,
+    options: PreviewResponseOptions<Schema> = {},
 ): Promise<Response> {
     return respondWithPreview(
         request,
