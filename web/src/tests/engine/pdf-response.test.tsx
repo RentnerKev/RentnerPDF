@@ -121,6 +121,21 @@ describe('a finished PDF', () => {
         )
     })
 
+    test('is not sent without the password that it should have', () => {
+        // JavaScript and a variable of the other type reach this.
+        const options: PdfRequestOptions = {
+            encryption: { userPassword: 'secret' },
+        }
+        for (const respond of [pdfResponse, reactPdfResponse]) {
+            expect(() => respond(pdf, options)).toThrow(
+                'pdfResponse() cannot encrypt a finished PDF',
+            )
+            expect(respond(pdf, { encryption: undefined } as object).ok).toBe(
+                true,
+            )
+        }
+    })
+
     test('ignores an empty name', () => {
         expect(disposition({ filename: '' })).toBe('inline')
         expect(disposition({ filename: '  ', download: true })).toBe(

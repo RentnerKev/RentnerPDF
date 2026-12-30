@@ -215,11 +215,12 @@ fn write_catalog(
         write_opening(copier, catalog, has_outline, output)?;
     }
     if let ([copier], [catalog]) = (&mut *copiers, catalogs) {
-        let keys: &[&[u8]] = &[b"Extensions", b"Lang", b"OutputIntents", b"URI"];
+        let keys: &[&[u8]] = &[b"Lang", b"OutputIntents", b"URI"];
         copier.write_keys(catalog, keys, output)?;
     } else {
         write_joined(copiers, catalogs, output, current)?;
     }
+    write_extensions(copiers, catalogs, output, current)?;
     write_layers(copiers, catalogs, output, current)
 }
 
@@ -256,7 +257,6 @@ fn write_joined(
 ) -> Result<()> {
     let mut languages = FxHashSet::default();
     let mut bases = FxHashSet::default();
-    let mut extensions = Vec::new();
     for (document, (copier, catalog)) in copiers.iter_mut().zip(catalogs).enumerate() {
         *current = document;
         languages.insert(copier.string_entry(catalog, b"Lang")?);
@@ -264,9 +264,6 @@ fn write_joined(
             Some(uri) => copier.string_entry(&uri, b"Base")?,
             None => None,
         });
-        if let Some(dict) = copier.dict_entry(catalog, b"Extensions")? {
-            extensions.push((document, dict));
-        }
     }
     if languages.len() == 1
         && let Some(Some(language)) = languages.into_iter().next()
@@ -278,6 +275,24 @@ fn write_joined(
     {
         let mut uri = output.insert(Name(b"URI")).dict();
         uri.pair(Name(b"Base"), Str(&base));
+    }
+    Ok(())
+}
+
+/// The extensions of PDF that any document uses, in the catalog itself: the
+/// encryption adds its own there.
+fn write_extensions(
+    copiers: &mut [Copier<'_>],
+    catalogs: &[Dict],
+    output: &mut WriteDict,
+    current: &mut usize,
+) -> Result<()> {
+    let mut extensions = Vec::new();
+    for (document, (copier, catalog)) in copiers.iter_mut().zip(catalogs).enumerate() {
+        *current = document;
+        if let Some(dict) = copier.dict_entry(catalog, b"Extensions")? {
+            extensions.push((document, dict));
+        }
     }
     if !extensions.is_empty() {
         let mut output = output.insert(Name(b"Extensions")).dict();

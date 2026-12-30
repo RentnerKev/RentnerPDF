@@ -36,6 +36,9 @@ export interface PdfRequestOptions extends PdfResponseOptions {
      * many milliseconds.
      */
     readonly timeoutMs?: number
-    /** Protects the PDF with a password. */
+    /**
+     * Protects the PDF with a password. A finished PDF cannot get one here:
+     * pass `encryption` to the function that renders it, or to `mergePdfs()`.
+     */
     readonly encryption?: PdfEncryption | undefined
 }

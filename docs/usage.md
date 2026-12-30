@@ -665,7 +665,7 @@ export function letterPdf(request: Request): Promise<Response> {
 ```
 
 - **With a request**, it renders the document, and stops the render when the client leaves. Nobody reads that answer, so it is an empty one with the status 499 and no error for your log. A render that fails, or takes longer than `timeoutMs`, rejects before anything is sent, so the framework answers with its error page. Without `engine`, it uses the engine of `render()`; Cloudflare Workers need [`configurePdf()`](#one-setup-for-all-renders) with your fonts then.
-- **With a finished PDF**, `pdfResponse(pdf, { filename })` takes its bytes or a stream.
+- **With a finished PDF**, `pdfResponse(pdf, { filename })` takes its bytes or a stream. It cannot add a [password](#password-and-permissions) to it and fails with `encryption`.
 - `filename` is any text: umlauts and emoji arrive, and characters that no file name can have, such as `/`, `"` and line breaks, become `_`. A very long name is shortened before its extension. The browser shows the PDF; `download: true` saves it as a file instead. Your own `headers` win over the ones that `pdfResponse()` sets, `content-type` and `content-disposition`.
 
 ### Fonts later, and closing
@@ -2693,7 +2693,7 @@ export function payslipPdf(employee: { name: string; pdfPassword: string }) {
 
 **Permissions are only a request.** The program that opens a PDF has the whole content, and nothing but its good will keeps it from copying or printing. Only a `userPassword` keeps content secret. To show that nobody changed a PDF, [sign](#forms-and-signatures) it instead.
 
-The option is part of `render()`, `renderDetailed()`, `renderSync()`, `renderToStream()`, `renderMany()`, `pdfResponse()` and `renderToPdf()`, on the native and the WebAssembly engine. The engine of `createWorkerEngine()` takes it in `render()` and `renderDetailed()`; it has no `renderSync()`. `exportPages()` and `mergePdfs()` take it on every engine, also in the worker, which protects a PDF that you already have:
+The option is part of `render()`, `renderDetailed()`, `renderSync()`, `renderToStream()`, `renderMany()`, `renderToPdf()` and `pdfResponse(request, document, options)`, on the native and the WebAssembly engine. The engine of `createWorkerEngine()` takes it in `render()` and `renderDetailed()`; it has no `renderSync()`. `exportPages()` and `mergePdfs()` take it on every engine, also in the worker, which protects a PDF that you already have:
 
 <!-- snippet: web/src/tests/docs/usage/encryption.tsx#permissions -->
 

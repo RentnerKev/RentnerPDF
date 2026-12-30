@@ -180,7 +180,12 @@ mod round_trip {
             .map(|id| {
                 let object = index.get_raw(id).expect("an object");
                 let mut text = String::new();
-                describe(&object, id == index.root(), &mut text);
+                let changed: &[u8] = if id == index.root() {
+                    b"Extensions"
+                } else {
+                    b""
+                };
+                describe(&object, changed, &mut text);
                 (id, text)
             })
             .collect();
@@ -188,7 +193,8 @@ mod round_trip {
         objects
     }
 
-    fn describe(object: &MaybeRef<Object>, is_catalog: bool, out: &mut String) {
+    /// `changed` is the entry of a dictionary that the encryption changes.
+    fn describe(object: &MaybeRef<Object>, changed: &[u8], out: &mut String) {
         let MaybeRef::NotRef(object) = object else {
             out.push_str(&format!("{object:?}"));
             return;
@@ -197,9 +203,9 @@ mod round_trip {
             Object::Dict(dict) => {
                 out.push_str("<<");
                 for (key, value) in dict.entries() {
-                    if key != b"Length" && !(is_catalog && key == b"Extensions") {
+                    if key != changed {
                         out.push_str(&format!("/{} ", key.escape_ascii()));
-                        describe(&value, false, out);
+                        describe(&value, b"", out);
                     }
                 }
                 out.push_str(">>");
@@ -207,17 +213,14 @@ mod round_trip {
             Object::Array(array) => {
                 out.push('[');
                 for value in array.raw_iter() {
-                    describe(&value, false, out);
+                    describe(&value, b"", out);
                     out.push(' ');
                 }
                 out.push(']');
             }
             Object::Stream(stream) => {
-                describe(
-                    &MaybeRef::NotRef(Object::Dict(stream.dict().clone())),
-                    false,
-                    out,
-                );
+                let dict = Object::Dict(stream.dict().clone());
+                describe(&MaybeRef::NotRef(dict), b"Length", out);
                 out.push_str(&stream.raw_data().escape_ascii().to_string());
             }
             other => out.push_str(&format!("{other:?}")),
@@ -323,6 +326,31 @@ mod round_trip {
             "{text}"
         );
         assert_round_trip(&exported);
+    }
+
+    #[test]
+    fn extensions_in_an_object_of_their_own_are_kept() {
+        let source = file(&[
+            "<< /Type /Catalog /Pages 2 0 R /Extensions 4 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 9 9] >>",
+            "<< /ACME 5 0 R /ADBE << /BaseVersion /1.7 /ExtensionLevel 3 >> >>",
+            "<< /BaseVersion /1.7 /ExtensionLevel 2 >>",
+        ]);
+        let pages = vec![PageSelection::page(0)];
+        let exported = engine()
+            .export_pages(PageExport::new(source.clone(), pages))
+            .expect("an exported page");
+        let merged = engine()
+            .merge_pdfs(PdfMerge::new().document(source))
+            .expect("a merged PDF");
+        for pdf in [exported, merged] {
+            let protected = protect(&pdf).expect("a protected PDF");
+            assert!(contains(&protected, b"/ACME"));
+            assert!(contains(&protected, b"/ExtensionLevel 8"));
+            assert!(!contains(&protected, b"/ExtensionLevel 3"));
+            assert_round_trip(&pdf);
+        }
     }
 
     #[test]

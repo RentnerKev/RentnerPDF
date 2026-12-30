@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import {
     finishedPdfResponse,
     isRequest,
+    responseWith,
     respondTo,
 } from '../engine/pdf-response.ts'
 import type {
@@ -57,7 +58,7 @@ export function pdfResponse(
     if (!isRequest(source))
         return finishedPdfResponse(source, second as PdfResponseOptions)
     return respondTo(source, async (signal) =>
-        finishedPdfResponse(
+        responseWith(
             await renderToPdf(second as ReactNode, {
                 ...renderOptions(options),
                 encryption: options.encryption,
