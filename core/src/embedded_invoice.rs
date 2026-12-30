@@ -115,7 +115,7 @@ impl Engine {
 
 fn refused(refusal: Refusal, budget: u64) -> Error {
     match refusal {
-        Refusal::Encrypted => page_export::unsupported(
+        Refusal::Encrypted => Error::encrypted_pdf(
             "the PDF is encrypted: the files of protected documents are not read",
         ),
         Refusal::Budget => Error::new(

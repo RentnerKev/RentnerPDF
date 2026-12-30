@@ -21,6 +21,7 @@ import {
 import { InvoiceContext } from '../components/invoice-context.ts'
 import { jsx } from '../jsx-runtime.ts'
 import type { PdfElement } from '../jsx/Types/element.types.ts'
+import { creditNoteTypes } from './credit-note-types.ts'
 import { invoiceLabels, type InvoiceLabels } from './labels.ts'
 import type { InvoiceRowsPresentation } from './Types/presentation.types.ts'
 import type { XmlInvoice } from './Types/xml-invoice.types.ts'
@@ -32,8 +33,6 @@ import type {
 import { xmlInvoiceDetails } from './xml-invoice-details.ts'
 import { xmlInvoiceRows } from './xml-invoice-rows.ts'
 import { codeName, joined, xmlInvoiceText } from './xml-invoice-text.ts'
-
-const creditNoteTypes: ReadonlySet<string> = new Set(['261', '381', '396'])
 
 /** The title: the name of the document type and the invoice number. */
 function titleOf(invoice: XmlInvoice, labels: InvoiceLabels): string {

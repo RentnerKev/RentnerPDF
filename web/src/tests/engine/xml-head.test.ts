@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { isXmlHead } from '../../viewer/xml-source.ts'
+import { isPdfHead, isXmlHead } from '../../engine/xml-head.ts'
 import { fixture } from '../fixtures.ts'
 
 function latin1(text: string) {
@@ -81,4 +81,13 @@ test('decides on the first KiB', () => {
             latin1(`<Invoice>${' '.repeat(1100)}xmlns="urn:x"</Invoice>`),
         ),
     ).toBe(false)
+})
+
+test('isPdfHead() finds the header within the first KiB, also in a text', () => {
+    for (const file of ['%PDF-1.7\n', `${'\0'.repeat(1019)}%PDF-1.7`])
+        for (const form of [file, latin1(file)])
+            expect(isPdfHead(form)).toBe(true)
+    for (const file of ['', '<x/>', 'PDF-1.7', `${' '.repeat(1020)}%PDF-1.7`])
+        for (const form of [file, latin1(file)])
+            expect(isPdfHead(form)).toBe(false)
 })

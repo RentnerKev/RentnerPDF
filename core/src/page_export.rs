@@ -161,7 +161,7 @@ impl Stop {
 pub(crate) fn refused(refusal: Refusal, budget: u64) -> Error {
     let message = match refusal {
         Refusal::Encrypted => {
-            return unsupported(
+            return Error::encrypted_pdf(
                 "the PDF is encrypted: pages of protected documents are not exported",
             );
         }

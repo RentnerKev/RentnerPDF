@@ -7,7 +7,7 @@ import type { OpenPdfOptions, PdfSource } from './Types/viewer.types.ts'
 import { headSize, maxPdfBytes } from './limits.ts'
 import { firstRange, takeResponse } from './preload.ts'
 import { contentRange, PdfRanges, version } from './ranges.ts'
-import { xmlHeadLength } from './xml-source.ts'
+import { xmlHeadLength } from '../engine/xml-head.ts'
 import type { ViewerXmlInput } from './Types/document.types.ts'
 
 interface SourceOptions {

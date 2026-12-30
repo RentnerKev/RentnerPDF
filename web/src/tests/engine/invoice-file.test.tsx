@@ -169,6 +169,9 @@ describe('getInvoiceFile', () => {
                 expect(error).toBeInstanceOf(RentnerPdfError)
                 expect(error).toMatchObject({ code: 'UNSUPPORTED_PDF' })
             }
+            expect(
+                errors.map((error) => (error as RentnerPdfError).details),
+            ).toEqual([undefined, undefined, { reason: 'encrypted' }])
         }
         const limited = await Promise.all(
             (['native', 'wasm'] as const).flatMap((backend) =>

@@ -28,6 +28,7 @@ const pageImports: ReadonlySet<string> = new Set<
     'createWorkerEngine',
     'formatAmount',
     'numberFormat',
+    'openInvoice',
     'serveRenderWorker',
     'usePdf',
     'viewerGerman',

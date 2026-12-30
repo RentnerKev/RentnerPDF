@@ -70,6 +70,17 @@ export function pdfConfig(): CurrentConfig | undefined {
     return current
 }
 
+/**
+ * The `assetBaseUrl` of the page in `configurePdf()`, for what needs no engine.
+ * A function is not called for it: it may load fonts.
+ */
+export function pageAssetBaseUrl(): string | URL | undefined {
+    const config = current?.config
+    return typeof config === 'object'
+        ? (config.browser?.assetBaseUrl ?? config.assetBaseUrl)
+        : undefined
+}
+
 /** The options that a page has, which never asks a server for a file on its disk. */
 function pageOptions({
     browser,

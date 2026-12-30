@@ -282,8 +282,9 @@ const selections = [
         symbol: 'readXmlInvoice',
         // 1.3.2: the loader of the invoice reader, which is Rust in its own
         // WebAssembly module. 1.5.0: it takes an ArrayBuffer too and names
-        // other input (#546): 4,139 bytes.
-        budget: 4.25 * 1024,
+        // other input (#546): 4,139 bytes. It tells a PDF from broken XML
+        // (#583): about 4,430 bytes.
+        budget: 4.5 * 1024,
         excluded: [
             'engine/backend',
             'engine/default-fonts',
@@ -300,8 +301,8 @@ const selections = [
         entry: 'index',
         symbol: 'validateXmlInvoice',
         // 1.3.2: the validation shares the loader of the invoice reader and
-        // its WebAssembly module.
-        budget: 4 * 1024,
+        // its WebAssembly module. 1.5.0: it tells a PDF from broken XML (#583).
+        budget: 4.25 * 1024,
         excluded: [
             'engine/backend',
             'engine/default-fonts',
@@ -330,6 +331,26 @@ const selections = [
             'react/',
             'invoice/wasm-invoice-reader',
             'invoice/xml-invoice-engine',
+        ],
+    },
+    {
+        entry: 'browser',
+        symbol: 'openInvoice',
+        // 1.5.0: the reader and the validation with their loader, the report
+        // and the data of the invoice (#583): about 15,400 bytes. The engine
+        // for PDFs and the page of `toPdf()` come when they are needed.
+        budget: 15.5 * 1024,
+        excluded: [
+            'engine/backend',
+            'engine/default-fonts',
+            'engine/encode',
+            'native/',
+            'wasm/',
+            'jsx/evaluate',
+            'components/',
+            'viewer/',
+            'react/',
+            'worker/',
         ],
     },
     {
@@ -398,11 +419,12 @@ for (const { entry, symbol, budget, excluded } of selections) {
                             ({ path }) => ({ path, namespace: 'fixture' }),
                         )
                         // Come with the first use of the tab, with the first
-                        // document that the viewer lays out, and with the
-                        // first render of the page's own engine.
+                        // document that the viewer lays out, with the first
+                        // render of the page's own engine, and with the first
+                        // PDF of a received invoice.
                         builder.onResolve(
                             {
-                                filter: /\/(?:ViewerInvoice|layout-source|shared-engine)\.js$/,
+                                filter: /\/(?:ViewerInvoice|layout-source|shared-engine|received-invoice-pdf)\.js$/,
                             },
                             ({ path, kind }) =>
                                 kind === 'dynamic-import'

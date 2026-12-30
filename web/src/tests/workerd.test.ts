@@ -28,6 +28,9 @@ test('the workerd entry renders on the bundled module', () => {
         // The root functions on existing PDFs need no fonts, which a Worker
         // cannot read.
         invoice: ['factur-x.xml', '<x/>'],
+        received: ['RE-2026-0042', `TypeError: ${noDefaultEngine}`],
+        unsupported: 'UNSUPPORTED',
+        receivedPdf: true,
         exported: true,
         merged: true,
         // Every root function that renders says the same without an engine.

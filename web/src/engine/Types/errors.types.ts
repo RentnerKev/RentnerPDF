@@ -7,7 +7,8 @@ import type { RentnerPdfWarningCode } from './render-result.types.ts'
  * `UNSUPPORTED_LETTERHEAD` comes from the WebAssembly engine only: a
  * letterhead in a document with a `standard`, which only the native engine
  * draws. `INVALID_PAGE_SELECTION` and `UNSUPPORTED_PDF` come from
- * `exportPages` and `mergePdfs`. `INVOICE_INVALID` is an invoice that breaks
+ * `exportPages` and `mergePdfs`; the latter also from `getInvoiceFile`, with
+ * `encrypted` in `details.reason` for an encrypted PDF. `INVOICE_INVALID` is an invoice that breaks
  * a business rule (`details.rule`; `details.validation` is `basic` for the
  * rules of the input and `full` for those of the written XML, with its
  * findings as JSON in `details.findings`), or invoice XML that

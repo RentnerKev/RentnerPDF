@@ -17,6 +17,7 @@ import {
 import { viewerInvoice } from '../viewer/invoice.ts'
 import { containsColor, revisionColors } from '../viewer/markers.ts'
 import { featureChecks } from './features.ts'
+import { receivedInvoice } from './received-invoice.ts'
 import { compareXmlInvoices, handWrittenCii } from './xml-invoices.ts'
 
 /** How a call settled, as data Playwright can read. */
@@ -99,6 +100,9 @@ function throwingWorker(): Worker {
 const checks = {
     /** readXmlInvoice() next to the DOMParser of the browser. */
     xmlInvoices: compareXmlInvoices,
+
+    /** openInvoice() with XML and PDFs. */
+    receivedInvoice,
 
     /** Page export, merging and render progress in the worker. */
     ...featureChecks,

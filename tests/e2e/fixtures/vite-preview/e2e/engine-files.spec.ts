@@ -19,4 +19,17 @@ for (const { name, port } of [
             header: '%PDF-',
             invoice: 'ready',
         })
+        const invoice = {
+            number: 'CN-2026-0007',
+            type: 'credit-note',
+            valid: false,
+            unvalidated: true,
+            view: '%PDF-',
+        }
+        expect(await runCheck(page, 'receivedInvoice')).toEqual({
+            xml: { ...invoice, fileName: 'invoice.xml' },
+            pdf: { ...invoice, fileName: 'factur-x.xml' },
+            encrypted: 'ENCRYPTED',
+            other: 'NO_INVOICE',
+        })
     })

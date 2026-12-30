@@ -34,6 +34,7 @@ import type {
     RenderResult,
     WorkerEngine,
     XmlInvoiceReport,
+    XmlInvoiceValidation,
 } from '../../index.ts'
 import {
     createInvoice,
@@ -101,6 +102,7 @@ const modules = [
     'usage/encryption.tsx',
     'usage/notes.tsx',
     'usage/qr-codes.tsx',
+    'usage/received-invoice.ts',
     'usage/forms.tsx',
     'usage/errors.tsx',
     'usage/i18n.tsx',
@@ -125,7 +127,7 @@ const modules = [
     'recipes/zugferd-direct-debit.ts',
     'recipes/zugferd-eu-delivery.ts',
     'recipes/zugferd-upload.ts',
-    'recipes/zugferd-validate.ts',
+    'recipes/zugferd-steps.ts',
     'recipes/zugferd-report.ts',
     'recipes/zugferd-xml-view.ts',
     'recipes/node-and-bun/frameworks.tsx',
@@ -724,15 +726,57 @@ describe('recipe snippets', () => {
             expect(recipe).toContain(part.replaceAll('\u00a0', ' '))
     })
 
-    test('the ZUGFeRD recipe reads the XML of an uploaded invoice', async () => {
-        const readInvoiceXml = exported<
-            (upload: Uint8Array) => Promise<string | undefined>
-        >('recipes/zugferd-upload.ts', 'readInvoiceXml')
-        const xml = await readInvoiceXml(cleanResult('recipes/zugferd.tsx').pdf)
-        expect(xml).toContain('<ram:ID>RE-2026-0042</ram:ID>')
-        expect(
-            await readInvoiceXml(await render({ pages: [{}] })),
-        ).toBeUndefined()
+    test('the ZUGFeRD recipe reads and validates an uploaded invoice', async () => {
+        const readUpload = exported<(file: File) => Promise<object>>(
+            'recipes/zugferd-upload.ts',
+            'readUpload',
+        )
+        const { pdf } = cleanResult('recipes/zugferd.tsx')
+        const recipe = read('docs/recipes/zugferd.md')
+        const shown = await readUpload(new File([pdf], 'invoice.pdf'))
+        expect(shown).toEqual({
+            number: 'RE-2026-0042',
+            seller: 'Muster IT GmbH',
+            amount: '838.95 EUR',
+            valid: true,
+            errors: [],
+        })
+        for (const value of Object.values(shown).slice(0, 3))
+            expect(recipe).toContain(`, // '${value}'\n`)
+
+        const xml = new TextDecoder().decode((await getInvoiceFile(pdf))?.xml)
+        const broken = xml.replace(
+            '<ram:ID>RE-2026-0042</ram:ID>',
+            '<ram:ID></ram:ID>',
+        )
+        expect(await readUpload(new File([broken], 'invoice.xml'))).toEqual(
+            expect.objectContaining({
+                valid: false,
+                errors: expect.arrayContaining([
+                    expect.stringMatching(/^BR-02: /),
+                ]),
+            }),
+        )
+        const other = await render({ pages: [{}] })
+        expect(await readUpload(new File([other], 'letter.pdf'))).toEqual({
+            message: 'The PDF contains no electronic invoice',
+        })
+    })
+
+    test('the guide opens a received invoice', async () => {
+        const readInvoice = exported<
+            (file: File) => Promise<{ readonly pdf: PdfBytes }>
+        >('usage/received-invoice.ts', 'readInvoice')
+        const { pdf } = cleanResult('recipes/zugferd.tsx')
+        const received = await readInvoice(new File([pdf], 'invoice.pdf'))
+        expect(received).toMatchObject({
+            number: 'RE-2026-0042',
+            total: '838.95',
+            valid: true,
+            errors: [],
+            report: { status: 'valid' },
+        })
+        expect(pdfText(received.pdf)).toContain('/Title(Rechnung RE-2026-0042)')
     })
 
     test('the ZUGFeRD recipe renders invoice XML as a PDF without the XML', async () => {
@@ -745,19 +789,14 @@ describe('recipe snippets', () => {
         expect(await getInvoiceFile(pdf)).toBeUndefined()
     })
 
-    test('the ZUGFeRD recipe validates the XML of a received invoice', async () => {
-        const invoiceErrors = exported<
-            (xml: string | Uint8Array) => Promise<string[]>
-        >('recipes/zugferd-validate.ts', 'invoiceErrors')
-        const readInvoiceXml = exported<
-            (upload: Uint8Array) => Promise<string | undefined>
-        >('recipes/zugferd-upload.ts', 'readInvoiceXml')
-        const xml = await readInvoiceXml(cleanResult('recipes/zugferd.tsx').pdf)
-        expect(await invoiceErrors(xml!)).toEqual([])
-        const errors = await invoiceErrors(
-            xml!.replace('<ram:ID>RE-2026-0042</ram:ID>', '<ram:ID></ram:ID>'),
-        )
-        expect(errors.some((error) => error.startsWith('BR-02 at '))).toBe(true)
+    test('the ZUGFeRD recipe validates the XML in a PDF', async () => {
+        const validatePdfInvoice = exported<
+            (pdf: Uint8Array) => Promise<XmlInvoiceValidation | undefined>
+        >('recipes/zugferd-steps.ts', 'validatePdfInvoice')
+        const { pdf } = cleanResult('recipes/zugferd.tsx')
+        expect(await validatePdfInvoice(pdf)).toMatchObject({ status: 'valid' })
+        const other = await render({ pages: [{}] })
+        expect(await validatePdfInvoice(other)).toBeUndefined()
     })
 
     test('the ZUGFeRD recipe stores the validation report of an uploaded PDF or XML invoice', async () => {

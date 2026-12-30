@@ -2298,12 +2298,58 @@ RentnerPDF writes electronic invoices of EN 16931 and reads, validates and shows
 | Task                                       | API                                                                   | Guide                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Write a Factur-X PDF or an XRechnung       | `createInvoice()`, `eInvoice` on `Document`, `invoiceToXml()`         | [ZUGFeRD recipe](recipes/zugferd.md), [written invoices](#written-invoices)                                        |
+| Open a received invoice, a PDF or XML      | `openInvoice()`                                                       | [Received invoices](#received-invoices)                                                                            |
 | Take the XML out of a received PDF         | `getInvoiceFile()`, and `getInvoiceFile()` of `openPdf()` in browsers | [Uploaded invoices](recipes/zugferd.md#uploaded-invoices)                                                          |
 | Read the data of invoice XML               | `readXmlInvoice()`                                                    | [Read invoice XML](#read-invoice-xml)                                                                              |
 | Validate invoice XML                       | `validateXmlInvoice()`                                                | [Validate invoice XML](#validate-invoice-xml)                                                                      |
 | Store or send the result of the validation | `createXmlInvoiceReport()`                                            | [Validation report](#validation-report)                                                                            |
 | Print an invoice that arrived as XML       | `renderXmlInvoice()`                                                  | [Invoices as XML](recipes/zugferd.md#invoices-as-xml)                                                              |
 | Show, compare and validate in the browser  | `PdfViewer`                                                           | [Invoice data](#invoice-data), [invoice XML files](#invoice-xml-files), [viewer recipe](recipes/invoice-viewer.md) |
+
+### Received invoices
+
+`openInvoice()` opens an invoice that you received: a Factur-X or ZUGFeRD PDF, or the XML of an XRechnung or another invoice of EN 16931. It takes the `File` of an upload, a `Blob` or bytes. A string is the XML itself, not a path.
+
+<!-- snippet: web/src/tests/docs/usage/received-invoice.ts#open -->
+
+```ts
+import { openInvoice } from '@rentnerkev/pdf'
+
+export async function readInvoice(file: File) {
+    const received = await openInvoice(file) // a PDF or XML
+    if (!received.invoice) return { message: received.message }
+
+    const { valid, errors } = await received.validate()
+    return {
+        number: received.invoice.number, // 'RE-2026-0042'
+        total: received.invoice.totals.payableAmount, // '838.95'
+        valid,
+        errors,
+        report: await received.toReport(), // JSON to store or send
+        pdf: await received.toPdf({ locale: 'de' }), // to read and print
+    }
+}
+```
+
+- **`invoice`** has the data with the field names of `createInvoice()`, and also `typeCode`, `profile` and `payee`. Values are text as the XML has them, such as `'838.95'` and `'2026-12-01'`: nothing is rounded or converted. A field that is missing or empty is `undefined`, and the groups `seller`, `buyer`, `address`, `tax` and `totals` are always there, so `invoice.seller.address.city` never fails.
+- **`validate()`** checks the rules like [`validateXmlInvoice()`](#validate-invoice-xml) and separates `errors` from `warnings`. An invoice also opens if it breaks rules, so validate it before you use its amounts. For the profiles MINIMUM and BASIC WL, which are no complete invoices, `valid` is `false` and `message` says why.
+- **`toReport()`** returns the [validation report](#validation-report), and **`toPdf({ locale, engine, signal })`** a [PDF to read and print](recipes/zugferd.md#invoices-as-xml). Both always belong to the invoice that was opened, also if you change its bytes afterwards.
+- **`xml`** and **`fileName`** are the original XML and its name, for example to archive the invoice of a PDF. The sender chose the name, so do not use it as a path. For XML without a `File`, pass `openInvoice(xml, { fileName })`.
+- **`xmlInvoice`** has everything that [`readXmlInvoice()`](#read-invoice-xml) finds, each value with its line, column and path in the XML, for example for a message about a field.
+
+If the file has no invoice that can be read, the result has a `code` and a `message` in English instead of `invoice`. Nothing is thrown for it:
+
+| `code`           | The file                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NO_INVOICE`     | A PDF without an electronic invoice, or neither a PDF nor XML                                                                              |
+| `UNSUPPORTED`    | XML of another kind or version, such as ZUGFeRD 1.0 or Order-X                                                                             |
+| `ENCRYPTED`      | A PDF with a password or restricted permissions                                                                                            |
+| `UNREADABLE`     | A damaged PDF, or XML that cannot be read                                                                                                  |
+| `LIMIT_EXCEEDED` | A file beyond `limits`, which are those of [`readXmlInvoice()`](#read-invoice-xml), or beyond the [limits of the engine](#resource-limits) |
+
+It works the same in Node.js, Bun, Cloudflare Workers and browsers. On a page, XML loads only the small reader. The PDF engine starts with the first PDF or `toPdf()` in the worker that [`usePdf()`](#live-preview) uses, with the options of [`configurePdf()`](#one-setup-for-all-renders). To show an invoice beside its pages, use [`PdfViewer`](#invoice-data).
+
+The functions behind it are there on their own, too: `getInvoiceFile()`, `readXmlInvoice()`, `validateXmlInvoice()`, `createXmlInvoiceReport()` and `renderXmlInvoice()`.
 
 ### E-invoice support
 
@@ -2333,14 +2379,14 @@ What the checks do not cover:
 
 ### Stable functions for received invoices
 
-`getInvoiceFile()`, `readXmlInvoice()`, `validateXmlInvoice()`, `createXmlInvoiceReport()` and `renderXmlInvoice()` are stable APIs with their types: SemVer applies to them in 1.x. Every field, option and status stays, and with it the `formatVersion` 1 of the [validation report](#validation-report).
+`openInvoice()`, `getInvoiceFile()`, `readXmlInvoice()`, `validateXmlInvoice()`, `createXmlInvoiceReport()` and `renderXmlInvoice()` are stable APIs with their types: SemVer applies to them in 1.x. Every field, option and status stays, and with it the `formatVersion` 1 of the [validation report](#validation-report).
 
 These changes can come in a minor release, so write your code for them:
 
 - **More to read:** new optional options and new fields of the invoice, the validation and the report.
-- **More values:** a `profile`, a `reason` of unreadable XML or a `code` in `unchecked` that did not exist before. Give a `switch` over them a `default` branch. The values of `status`, `syntax` and `severity` stay as they are.
+- **More values:** a `profile`, a `reason` of unreadable XML, or a `code` of `openInvoice()` or in `unchecked` that did not exist before. Give a `switch` over them a `default` branch. The values of `status`, `syntax` and `severity` stay as they are.
 - **Newer rules:** the [rules and code lists](#e-invoice-support) follow new releases of the official ones. An invoice can then have other findings, and one that was valid can become invalid or the other way round. `rules` names another version of XRechnung, so ask for `rules.startsWith('XRechnung')`.
-- **Texts and looks:** the wording of messages, and the layout and labels of the PDF of `renderXmlInvoice()`.
+- **Texts and looks:** the wording of messages, and the layout and labels of the PDF of `renderXmlInvoice()` and `toPdf()`.
 
 ### Written invoices
 
@@ -2352,7 +2398,7 @@ Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they wri
 
 ### Read invoice XML
 
-`readXmlInvoice()` reads the XML of an invoice, as a string, a `Uint8Array` or an `ArrayBuffer`, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The [invoice tab](#invoice-data) of the viewer shows this data. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes in the [encodings](#e-invoice-support) of the support table; XML in another one is unreadable with reason `encoding` and its label in `encoding`.
+[`openInvoice()`](#received-invoices) reads XML and PDFs into plain values. `readXmlInvoice()` reads the XML of an invoice, as a string, a `Uint8Array` or an `ArrayBuffer`, into the invoice data of CII and UBL 2.1: header, parties, delivery, references, lines, allowances and charges, VAT breakdown, totals and payment instructions. The [invoice tab](#invoice-data) of the viewer shows this data. Each value keeps its original text, line, column and path in the XML. The reader refuses document type declarations and stops at limits for the size, depth, elements and attributes of the XML. It decodes bytes in the [encodings](#e-invoice-support) of the support table; XML in another one is unreadable with reason `encoding` and its label in `encoding`.
 
 The reader is part of the Rust engine, so `readXmlInvoice()` returns a promise. Node.js and Bun read with the native addon. Elsewhere the reader loads its own WebAssembly module, `rentnerpdf_invoice.wasm`, on the first call. A Cloudflare Worker bundles it. The viewer's invoice tab brings it through the bundler or loads it from the viewer's `assetBaseUrl`. For other browser code, the [Vite plugin](#browser-assets) serves it. Without the plugin, pass `assetBaseUrl` with a copy of the package's `dist/wasm/pkg/`, as the [browser assets](#browser-assets) describe: `readXmlInvoice(xml, { assetBaseUrl: '/rentnerpdf/' })`.
 
@@ -3481,7 +3527,7 @@ export async function readInvoiceXml(file: File): Promise<string | undefined> {
 }
 ```
 
-On a server, [`getInvoiceFile()`](recipes/zugferd.md#uploaded-invoices) reads the same file from the bytes of a PDF.
+[`openInvoice(file)`](#received-invoices) reads the data of the invoice as well, on a page and on a server.
 
 #### Invoice XML files
 
@@ -3758,22 +3804,22 @@ try {
 }
 ```
 
-| Code                     | Meaning                                                                                                                                       |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INVALID_DOCUMENT`       | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href`                                                  |
-| `FONT_NOT_FOUND`         | Text to draw but no font registered (`defaultFont: false` without `fonts`)                                                                    |
-| `UNSUPPORTED_FONT`       | Font bytes that cannot be read                                                                                                                |
-| `UNSUPPORTED_IMAGE`      | Image, SVG or letterhead bytes that cannot be decoded                                                                                         |
-| `UNSUPPORTED_CLASS`      | A class or value problem in `strict` mode                                                                                                     |
-| `LIMIT_EXCEEDED`         | A [limit](#limits) was hit                                                                                                                    |
-| `INCOMPLETE_RENDER`      | The React render did not complete (an error or pending `<Suspense>` boundary)                                                                 |
-| `ABORTED`                | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it                                                    |
-| `ENGINE_CLOSED`          | A method of an engine that [`close()`](#fonts-later-and-closing) released                                                                     |
-| `INVALID_PAGE_SELECTION` | [`exportPages()`](#export-pages-of-a-pdf) and [`mergePdfs()`](#merge-pdfs): pages the PDF does not have, a page listed twice or an empty list |
-| `UNSUPPORTED_PDF`        | [`exportPages()`](#export-pages-of-a-pdf) and [`mergePdfs()`](#merge-pdfs): a damaged or encrypted PDF                                        |
-| `STANDARD_VIOLATION`     | The selected [standard](#pdfa-and-attachments) forbids something in the document                                                              |
-| `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments)                                                  |
-| `INTERNAL`               | A bug in RentnerPDF; please report it                                                                                                         |
+| Code                     | Meaning                                                                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INVALID_DOCUMENT`       | The tree breaks a rule: text outside `Text`, an unknown prop, a duplicate `id`, a bad `href`                                                                                    |
+| `FONT_NOT_FOUND`         | Text to draw but no font registered (`defaultFont: false` without `fonts`)                                                                                                      |
+| `UNSUPPORTED_FONT`       | Font bytes that cannot be read                                                                                                                                                  |
+| `UNSUPPORTED_IMAGE`      | Image, SVG or letterhead bytes that cannot be decoded                                                                                                                           |
+| `UNSUPPORTED_CLASS`      | A class or value problem in `strict` mode                                                                                                                                       |
+| `LIMIT_EXCEEDED`         | A [limit](#limits) was hit                                                                                                                                                      |
+| `INCOMPLETE_RENDER`      | The React render did not complete (an error or pending `<Suspense>` boundary)                                                                                                   |
+| `ABORTED`                | A `signal` (or `timeoutMs` of `renderToPdf`) stopped the render, or `close()` cancelled it                                                                                      |
+| `ENGINE_CLOSED`          | A method of an engine that [`close()`](#fonts-later-and-closing) released                                                                                                       |
+| `INVALID_PAGE_SELECTION` | [`exportPages()`](#export-pages-of-a-pdf) and [`mergePdfs()`](#merge-pdfs): pages the PDF does not have, a page listed twice or an empty list                                   |
+| `UNSUPPORTED_PDF`        | [`exportPages()`](#export-pages-of-a-pdf), [`mergePdfs()`](#merge-pdfs) and `getInvoiceFile()`: a damaged PDF, or an encrypted one with `'encrypted'` in `error.details.reason` |
+| `STANDARD_VIOLATION`     | The selected [standard](#pdfa-and-attachments) forbids something in the document                                                                                                |
+| `UNSUPPORTED_LETTERHEAD` | WebAssembly engine only: a letterhead in a document with a [standard](#pdfa-and-attachments)                                                                                    |
+| `INTERNAL`               | A bug in RentnerPDF; please report it                                                                                                                                           |
 
 `error.path` is the IR path of the node (`pages[0].children[2]`), or of the field for an unknown field or a value of the wrong type (`pages[0].children[2].className`). With the development JSX runtime `error.source` names the file and line; on the React path, development builds add the component stack. A [strict mode](#strict-mode) error names the warning it was made from in `error.warning`.
 

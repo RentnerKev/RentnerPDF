@@ -8,7 +8,11 @@
 import { createEngine as createHostEngine } from './engine/create-engine.ts'
 import { useNoProjectFiles } from './engine/asset-base.ts'
 import { openConfigured, pdfConfig } from './engine/pdf-config.ts'
-import { getDefaultEngine, useDefaultEngine } from './engine/render.ts'
+import {
+    defaultEngine,
+    getDefaultEngine,
+    useDefaultEngine,
+} from './engine/render.ts'
 import type { Engine, EngineOptions } from './engine/Types/engine.types.ts'
 import type {
     GetInvoiceFileOptions,
@@ -25,6 +29,13 @@ import type {
 } from './engine/Types/pdf-config.types.ts'
 import type { PdfBytes } from './engine/Types/render-result.types.ts'
 import type { PdfSource } from './ir/Types/input.types.ts'
+import { openInvoiceWith } from './invoice/opened-invoice.ts'
+import type {
+    InvoiceProblem,
+    InvoiceSource,
+    OpenedInvoice,
+    OpenInvoiceOptions,
+} from './invoice/Types/open-invoice.types.ts'
 import { useBundledInvoiceWasm } from './invoice/xml-invoice-reader.ts'
 import invoiceModule from './wasm/pkg/rentnerpdf_invoice.wasm?module'
 import * as glue from './wasm/pkg/rentnerpdf_wasm.js'
@@ -139,4 +150,20 @@ export async function getInvoiceFile(
     options?: GetInvoiceFileOptions,
 ): Promise<InvoiceFile | undefined> {
     return (await pdfEngine()).getInvoiceFile(source, options)
+}
+
+/** The root `openInvoice()`, on an engine without fonts like `getInvoiceFile()`. */
+export function openInvoice(
+    source: InvoiceSource,
+    options?: OpenInvoiceOptions,
+): Promise<OpenedInvoice | InvoiceProblem> {
+    return openInvoiceWith(
+        {
+            getInvoiceFile,
+            withEngine: async (render, signal) =>
+                render(await defaultEngine(signal)),
+        },
+        source,
+        options,
+    )
 }

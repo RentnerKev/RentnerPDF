@@ -1,14 +1,14 @@
-// Snippet of docs/recipes/zugferd.md: a PDF view of an invoice that arrives
-// as XML only.
+// Snippet of docs/recipes/zugferd.md: a PDF view of invoice XML.
 // #region view
 import { readFile, writeFile } from 'node:fs/promises'
-import { renderXmlInvoice } from '@rentnerkev/pdf'
+import { openInvoice } from '@rentnerkev/pdf'
 
-const xml = await readFile('xrechnung.xml')
-export const pdf = await renderXmlInvoice(xml, {
+const received = await openInvoice(await readFile('xrechnung.xml'), {
     fileName: 'xrechnung.xml',
-    locale: 'de',
 })
+if (!received.invoice) throw new Error(received.message)
+
 // The PDF is for reading and printing; xrechnung.xml stays the invoice.
+export const pdf = await received.toPdf({ locale: 'de' })
 await writeFile('xrechnung.pdf', pdf)
 // #endregion view

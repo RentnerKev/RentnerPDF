@@ -30,6 +30,7 @@ const {
     getInvoiceFile,
     image,
     mergePdfs,
+    openInvoice,
     page,
     pdfResponse,
     previewResponse,
@@ -85,10 +86,15 @@ const preview = await previewResponse(
 )
 const previewed = (await preview.text()).startsWith('RPDL')
 const invoiceView = isPdf(await renderXmlInvoice(xml, { fileName, engine }))
+const received = await openInvoice(xml, { fileName })
+if (!received.invoice) throw new Error(received.message)
+const receivedPdf = isPdf(await received.toPdf({ engine }))
 await engine.close()
 // The root functions on existing PDFs need no fonts: they run on the
 // bundled module without any.
 const invoice = await getInvoiceFile(invoicePdf)
+const receivedView = String(await settle(received.toPdf()))
+const unsupported = (await openInvoice(invoicePdf)).code
 const exported = await exportPages(invoicePdf, { pages: [0] })
 const merged = await mergePdfs([pdf, exported])
 // With configurePdf(), all of them use its options.
@@ -126,6 +132,9 @@ console.log(
             invoice.name,
             new TextDecoder().decode(invoice.xml),
         ],
+        received: [received.invoice.number, receivedView],
+        unsupported,
+        receivedPdf,
         exported: isPdf(exported),
         merged: isPdf(merged),
         withoutEngine: [...new Set(withoutEngine)],

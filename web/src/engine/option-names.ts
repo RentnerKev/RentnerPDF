@@ -32,6 +32,8 @@ export const optionNames = {
     'pdfResponse(pdf)': 'filename download headers',
     'previewResponse()': 'headers engine timeoutMs',
     'renderXmlInvoice()': 'fileName locale engine signal limits assetBaseUrl',
+    // Of an invoice that openInvoice() opened.
+    'toPdf()': 'locale engine signal',
 } as const
 
 /** Names that are meant to protect a PDF, such as `userPassword` in PDFKit. */

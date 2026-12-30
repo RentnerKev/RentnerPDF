@@ -88,6 +88,8 @@ struct ErrorInner {
     message: String,
     path: Option<String>,
     warning: Option<WarningCode>,
+    /// Whether an encrypted PDF is the reason.
+    encrypted: bool,
 }
 
 impl Error {
@@ -102,7 +104,18 @@ impl Error {
             message: message.into(),
             path: None,
             warning: None,
+            encrypted: false,
         }))
+    }
+
+    /// The error for an encrypted PDF, which only its details tell from a
+    /// damaged one.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn encrypted_pdf(message: &str) -> Self {
+        let mut error = Self::new(ErrorCode::UnsupportedPdf, message);
+        error.0.encrypted = true;
+        error
     }
 
     /// The `strict` mode error for a warning of `warning`'s code (see
@@ -158,12 +171,13 @@ impl Error {
 
     /// Facts about this error beyond its code, message and path, as
     /// `(name, value)` pairs that bindings transport without knowing them:
-    /// today the `warning` of a `strict` mode error. A code that needs more
+    /// today the `warning` of a `strict` mode error, and the `reason`
+    /// `encrypted` of [`ErrorCode::UnsupportedPdf`]. A code that needs more
     /// (such as the rule an e-invoice breaks) adds its pairs here.
     pub fn details(&self) -> impl Iterator<Item = (&'static str, &str)> {
-        self.warning()
-            .map(|warning| ("warning", warning.as_str()))
-            .into_iter()
+        let warning = self.warning().map(|warning| ("warning", warning.as_str()));
+        let reason = self.0.encrypted.then_some(("reason", "encrypted"));
+        warning.into_iter().chain(reason)
     }
 }
 

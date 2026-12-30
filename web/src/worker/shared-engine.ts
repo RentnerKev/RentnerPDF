@@ -1,5 +1,6 @@
 // The engine behind `usePdf()`, `<PdfPreview document>` and `<PdfDownload>`
-// without `engine`: one for the page, started by the first render.
+// without `engine`, and behind `openInvoice()` in a browser: one for the page,
+// started by the first render.
 import { openConfigured, pdfConfig } from '../engine/pdf-config.ts'
 import type { PdfRenderer } from '../react/Types/preview.types.ts'
 import { openWorkerEngine } from './client.ts'
@@ -44,16 +45,22 @@ export function sharedWorkerEngine(): Promise<WorkerEngine> {
     return currentEngine().engine
 }
 
+/** Gives `run` the page's shared engine, which stays open until it is done. */
+export async function withSharedEngine<Result>(
+    run: (engine: WorkerEngine) => Promise<Result>,
+): Promise<Result> {
+    const current = currentEngine()
+    current.renders += 1
+    try {
+        return await run(await current.engine)
+    } finally {
+        current.renders -= 1
+        if (current !== shared && current.renders === 0) close(current)
+    }
+}
+
 /** Renders with the page's shared engine. */
 export const sharedRenderer: PdfRenderer = {
-    async renderDetailed(input, options) {
-        const current = currentEngine()
-        current.renders += 1
-        try {
-            return await (await current.engine).renderDetailed(input, options)
-        } finally {
-            current.renders -= 1
-            if (current !== shared && current.renders === 0) close(current)
-        }
-    },
+    renderDetailed: (input, options) =>
+        withSharedEngine((engine) => engine.renderDetailed(input, options)),
 }
