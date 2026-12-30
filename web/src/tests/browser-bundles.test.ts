@@ -393,8 +393,9 @@ const selections = [
         // 67,800 bytes. More names of the properties of form fields (#578):
         // 68,403 bytes. Unknown options with a suggestion, fonts from a path
         // and `browser` settings (#579, #580): 72,660 bytes. Files
-        // from `file()` (#581): about 74,050 bytes.
-        budget: 72.5 * 1024,
+        // from `file()` (#581): 74,218 bytes. The names of the options of
+        // `openInvoice()` (#583): 74,251 bytes.
+        budget: 72.75 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
