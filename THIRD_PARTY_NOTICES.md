@@ -1,10 +1,10 @@
 # Third-party notices
 
-RentnerPDF is distributed under the [MIT license](LICENSE). It has no third-party runtime dependencies, but parts of its code are adapted from other projects, and it ships fonts and data of others. Their licenses ask for the notices in this file.
+RentnerPDF is distributed under the [MIT license](LICENSE). Its engines have no third-party dependencies, but parts of their code are adapted from other projects, and the packages ship fonts and data of others. Their licenses ask for the notices in this file.
 
 `@rentnerkev/pdf` ships this file, the default fonts, the substitute fonts of the PDF viewer and the WebAssembly engines. Each native platform package ships this file and its engine. At the end, the packages list the engines they contain, with the license of the embedded ICC profiles.
 
-Paths below `core/`, `web/` and `scripts/` refer to the [source code](https://github.com/RentnerKev/RentnerPDF). The fonts that only the tests use are listed in [`fixtures/fonts/`](https://github.com/RentnerKev/RentnerPDF/blob/main/fixtures/fonts/README.md).
+Paths below `core/`, `web/` and `scripts/` refer to the [source code](https://github.com/RentnerKev/RentnerPDF). The fonts that only the tests and benchmarks of the repository use are listed in [`fixtures/fonts/`](https://github.com/RentnerKev/RentnerPDF/blob/main/fixtures/fonts/README.md).
 
 ## Projects under the MIT License
 
@@ -627,11 +627,11 @@ The validation of e-invoices checks codes against the lists for EN 16931 that th
 
 The lists are changed: only the codes are kept, in compact tables, and a few codes follow the validation artefacts of CEN 1.3.17 and 1.3.16 instead. The generator names each of these changes.
 
-| Item      | Value                                                                                                                                                              |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Source    | [European Commission, eInvoicing code lists](https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974/digital-genericodes-2026-05-15.zip) |
-| Copyright | © European Union                                                                                                                                                   |
-| License   | [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)                                                         |
+| Item      | Value                                                                                                                                                                                                                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Source    | European Commission, eInvoicing code lists: [15.11.2026](https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974/digital-genericodes-2026-11-15.zip), [15.05.2026](https://ec.europa.eu/digital-building-blocks/sites/download/attachments/467108974/digital-genericodes-2026-05-15.zip) |
+| Copyright | © European Union                                                                                                                                                                                                                                                                                                   |
+| License   | [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)                                                                                                                                                                                                         |
 
 ## Noto Sans
 

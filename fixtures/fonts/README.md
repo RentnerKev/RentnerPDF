@@ -1,6 +1,6 @@
 # Test fonts
 
-Only the tests use these fonts. No npm package contains them.
+The tests and the benchmarks use these fonts. No npm package contains them.
 
 `sources.json` holds the sources, the subsetting command and the SHA-256 hashes, which the test suite verifies. The subsets keep the original font names and the characters the tests need. The license files are next to the fonts.
 
