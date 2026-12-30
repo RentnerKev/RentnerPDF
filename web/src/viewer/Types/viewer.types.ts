@@ -16,12 +16,7 @@ import type { PdfPasswordError } from '../client-worker.ts'
  * engine that exports it.
  */
 export type PdfSource =
-    | Uint8Array
-    | ArrayBuffer
-    | Blob
-    | string
-    | URL
-    | PdfDocumentSource
+    Uint8Array | ArrayBuffer | Blob | string | URL | PdfDocumentSource
 
 /** A RentnerPDF document that the viewer lays out itself. */
 export interface PdfDocumentSource extends Readonly<
