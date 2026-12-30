@@ -1,4 +1,5 @@
 import type {
+    BackendEncryption,
     BackendInvoiceFile,
     BackendRenderResult,
     BackendSettings,
@@ -71,6 +72,12 @@ export type WorkerRequestBody =
           readonly parts: number[]
       }
     | {
+          readonly type: 'encryptPdf'
+          /** The PDF that the worker wrote before. */
+          readonly source: Uint8Array
+          readonly encryption: BackendEncryption
+      }
+    | {
           readonly type: 'getInvoiceFile'
           /** A copy of the caller's PDF. */
           readonly source: Uint8Array
@@ -112,6 +119,11 @@ export type WorkerReply =
            * version does not say so.
            */
           readonly readsInvoices?: boolean
+          /**
+           * Whether the worker answers `encryptPdf`. One of an older version
+           * does not say so.
+           */
+          readonly encryptsPdfs?: boolean
       }
     | { readonly type: 'rendered'; readonly pdf: Uint8Array }
     | {

@@ -8,7 +8,7 @@ This is the direction for 2027, as of 2026-12-29. It states intentions, not prom
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Accessibility          | PDF/UA-2                                                                                                                              |
 | Stable APIs            | Promote the render worker, `usePdf()`, `<PdfPreview>` and `<PdfDownload>` once they meet [their conditions](usage.md#browser-preview) |
-| Editing existing PDFs  | More annotation types, and encrypted output                                                                                           |
+| Editing existing PDFs  | More annotation types                                                                                                                 |
 | Stability and security | Branch coverage of at least 80 %, a software bill of materials for each release and longer fuzzing campaigns                          |
 
 Two earlier goals are reached. CI measures the [test coverage](../.github/CONTRIBUTING.md#test-coverage), which is above 90 % for Rust and TypeScript since December 2026, and checks that [release builds are repeatable](../.github/AUTOMATION.md#repeat-a-release-build).

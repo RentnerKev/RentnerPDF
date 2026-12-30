@@ -39,6 +39,7 @@ const fn substitution() -> [u8; 256] {
     table
 }
 
+#[cfg(any(test, feature = "viewer"))]
 const fn invert(table: [u8; 256]) -> [u8; 256] {
     let mut inverse = [0; 256];
     let mut i = 0;
@@ -50,9 +51,10 @@ const fn invert(table: [u8; 256]) -> [u8; 256] {
 }
 
 const SBOX: [u8; 256] = substitution();
+#[cfg(any(test, feature = "viewer"))]
 const INVERSE_SBOX: [u8; 256] = invert(SBOX);
 
-pub(super) struct Aes {
+pub(crate) struct Aes {
     keys: [[u8; 16]; 15],
     rounds: usize,
 }
@@ -60,18 +62,31 @@ pub(super) struct Aes {
 impl Drop for Aes {
     fn drop(&mut self) {
         for round in &mut self.keys {
-            crate::viewer::wipe(round);
+            super::wipe(round);
         }
     }
 }
 
 impl Aes {
-    pub(super) fn new(key: &[u8]) -> Option<Self> {
-        let (rounds, nk) = match key.len() {
-            16 => (10, 4),
-            32 => (14, 8),
-            _ => return None,
-        };
+    /// AES-128 or AES-256, whichever the length of the key asks for.
+    #[cfg(any(test, feature = "viewer"))]
+    pub(crate) fn new(key: &[u8]) -> Option<Self> {
+        if let Ok(key) = key.try_into() {
+            return Some(Self::aes128(key));
+        }
+        key.try_into().ok().map(Self::aes256)
+    }
+
+    pub(crate) fn aes128(key: &[u8; 16]) -> Self {
+        Self::expand(key, 10, 4)
+    }
+
+    pub(crate) fn aes256(key: &[u8; 32]) -> Self {
+        Self::expand(key, 14, 8)
+    }
+
+    /// The keys of all rounds for a key of `nk` words.
+    fn expand(key: &[u8], rounds: usize, nk: usize) -> Self {
         let mut keys = [[0u8; 16]; 15];
         keys[0].copy_from_slice(&key[..16]);
         if nk == 8 {
@@ -94,10 +109,10 @@ impl Aes {
                 slot[j] = word[j] ^ prev[j];
             }
         }
-        Some(Self { keys, rounds })
+        Self { keys, rounds }
     }
 
-    fn encrypt_block(&self, mut state: [u8; 16]) -> [u8; 16] {
+    pub(crate) fn encrypt_block(&self, mut state: [u8; 16]) -> [u8; 16] {
         xor(&mut state, &self.keys[0]);
         for round in 1..=self.rounds {
             state = sub_shift(state);
@@ -111,7 +126,8 @@ impl Aes {
         state
     }
 
-    pub(super) fn decrypt_block(&self, mut state: [u8; 16]) -> [u8; 16] {
+    #[cfg(any(test, feature = "viewer"))]
+    pub(crate) fn decrypt_block(&self, mut state: [u8; 16]) -> [u8; 16] {
         xor(&mut state, &self.keys[self.rounds]);
         for round in (0..self.rounds).rev() {
             state = inv_sub_shift(state);
@@ -127,7 +143,7 @@ impl Aes {
         state
     }
 
-    pub(super) fn encrypt_cbc(&self, bytes: &mut [u8], mut iv: [u8; 16]) {
+    pub(crate) fn encrypt_cbc(&self, bytes: &mut [u8], mut iv: [u8; 16]) {
         for block in bytes.as_chunks_mut::<16>().0 {
             xor(block, &iv);
             *block = self.encrypt_block(*block);
@@ -135,7 +151,8 @@ impl Aes {
         }
     }
 
-    pub(super) fn decrypt_cbc(&self, bytes: &mut [u8], mut iv: [u8; 16]) {
+    #[cfg(any(test, feature = "viewer"))]
+    pub(crate) fn decrypt_cbc(&self, bytes: &mut [u8], mut iv: [u8; 16]) {
         for block in bytes.as_chunks_mut::<16>().0 {
             let previous = *block;
             *block = self.decrypt_block(*block);
@@ -175,7 +192,7 @@ fn mix_column_word(word: u32) -> u32 {
     xtime4(word ^ r1) ^ r1 ^ r2 ^ r3
 }
 
-pub(super) fn xor(bytes: &mut [u8; 16], mask: &[u8; 16]) {
+pub(crate) fn xor(bytes: &mut [u8; 16], mask: &[u8; 16]) {
     for (byte, key) in bytes.iter_mut().zip(mask) {
         *byte ^= key;
     }
@@ -203,6 +220,7 @@ fn sub_shift(s: [u8; 16]) -> [u8; 16] {
     ]
 }
 
+#[cfg(any(test, feature = "viewer"))]
 #[inline]
 fn inv_sub_shift(s: [u8; 16]) -> [u8; 16] {
     [

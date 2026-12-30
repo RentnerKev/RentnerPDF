@@ -1,6 +1,7 @@
 // What the engine and the TypeScript around its WebAssembly module exchange.
 import type {
     BackendDebugPath,
+    BackendEncryption,
     BackendImageDiagnostic,
     BackendInvoiceFile,
     BackendProgress,
@@ -138,6 +139,12 @@ export interface WasmEngine {
     mergePdfs(
         sources: readonly Uint8Array[],
         parts: readonly number[],
+    ): Uint8Array
+    /** Absent in the glue of builds before 1.5. */
+    encryptPdf?(
+        source: Uint8Array,
+        encryption: BackendEncryption,
+        seed: Uint8Array,
     ): Uint8Array
     getInvoiceFile(source: Uint8Array): BackendInvoiceFile | undefined
     stats(): EngineStats

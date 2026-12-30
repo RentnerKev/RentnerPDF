@@ -2,6 +2,12 @@
 
 ## v1.5.0
 
+### Passwords
+
+- `encryption` protects a PDF with a password: its content, attachments, bookmarks and metadata are encrypted with AES-256. `userPassword` opens the PDF, `ownerPassword` opens it with all permissions, and `permissions` names what readers should not allow, such as printing or copying. All functions that render a PDF, `pdfResponse()` with a request, `exportPages()` and `mergePdfs()` take the option on both engines, and so do `render()`, `renderDetailed()`, `exportPages()` and `mergePdfs()` of the worker engine. Previews do not take it. PDF/A and Factur-X forbid encryption, so such a document fails before it renders ([guide](docs/usage.md#password-and-permissions)). The WebAssembly engine grows by 35 kB or 0.6 %. [#566](https://github.com/RentnerKev/RentnerPDF/pull/566)
+- If you host the script of the render worker yourself, update it together with the package. A worker of an older version reports that it cannot encrypt PDFs, and everything else works as before. [#566](https://github.com/RentnerKev/RentnerPDF/pull/566)
+- The PDF viewer prepares a password with umlauts, accents or unusual spaces as the PDF standard asks for (SASLprep), so it opens the file however the keyboard composes them. If the program that wrote the file skipped this step, the password also works exactly as it was typed there. [#566](https://github.com/RentnerKev/RentnerPDF/pull/566)
+
 ### Setup
 
 - **Set up fonts, the theme and limits once.** `configurePdf({ fonts, theme })` applies to `render()`, `renderToPdf()`, `pdfResponse()` and all other functions that get no `engine`, on Node.js, Bun and Cloudflare Workers, and to `usePdf()`, `<PdfPreview>` and `<PdfDownload>` in the browser. It also takes a function, for example to read font files, which runs with the first render ([guide](docs/usage.md#one-setup-for-all-renders)). [#572](https://github.com/RentnerKev/RentnerPDF/pull/572)

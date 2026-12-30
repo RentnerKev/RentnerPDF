@@ -18,6 +18,7 @@ import { Document, Image, Page, Text } from '../../components/components.ts'
 import { PROGRESS_INTERVAL_MS } from '../../engine/progress.ts'
 import { assetBudgetCases } from '../engine/asset-budgets.ts'
 import { brokenDocument, longDocument } from '../engine/batch-documents.ts'
+import { decrypted } from '../engine/decrypted.ts'
 import { fixture, notoSans, pdfText } from '../fixtures.ts'
 import { same } from '../same-bytes.ts'
 import { eInvoiceSamples } from '../standards/e-invoices.tsx'
@@ -171,6 +172,21 @@ describe('worker engine on WebAssembly', () => {
             code: 'UNSUPPORTED_PDF',
             path: 'sources[1]',
         })
+    })
+
+    test('protects renders, exports and merged files with a password', async () => {
+        const worker = await inChannel()
+        const encryption = { userPassword: 'öffnen' }
+        const source = fixture('pdf/viewer-form.pdf')
+        const files = await Promise.all([
+            worker.render(invoice, { encryption }),
+            worker.exportPages(source, { pages: [0], encryption }),
+            worker.mergePdfs([source, source], { encryption }),
+        ])
+        for (const pdf of files) {
+            expect(decrypted(pdf, '')).toBeUndefined()
+            expect(decrypted(pdf, 'öffnen')).toBeDefined()
+        }
     })
 
     test('reads the same invoice as the WebAssembly engine on the page', async () => {

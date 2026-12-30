@@ -95,6 +95,13 @@ export function fakeBackend(
             log.returned.push(pdf)
             return pdf
         },
+        encryptPdf: async (source, { userPassword, permissions }) => {
+            const text = new TextDecoder().decode(source)
+            const pdf = pdfOf(`${text}, ${userPassword} ${permissions}`)
+            log.returned.push(pdf)
+            return pdf
+        },
+        encryptPdfSync: unused,
         // The source as the XML of `factur-x.xml`; none in an empty file.
         getInvoiceFile: async (source) => {
             if (source.length === 0) return undefined

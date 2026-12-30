@@ -5,7 +5,8 @@
 use std::cell::RefCell;
 
 use super::status::Status;
-use super::{MAX_FILE_BYTES, security, wipe};
+use super::{MAX_FILE_BYTES, security};
+use crate::crypto::{Secret, wipe};
 
 /// Raised when the exports or their meaning change.
 const ABI_VERSION: u32 = 1;
@@ -15,14 +16,6 @@ const MAX_PASSWORD_BYTES: usize = 4096;
 struct Runtime {
     input: Vec<u8>,
     output: Vec<u8>,
-}
-
-struct SecretBytes(Vec<u8>);
-
-impl Drop for SecretBytes {
-    fn drop(&mut self) {
-        wipe(&mut self.0);
-    }
 }
 
 thread_local! {
@@ -61,7 +54,7 @@ pub extern "C" fn rpdf_security_decrypt(password_len: u32) -> u32 {
         let Some(file_len) = file.len().checked_sub(password_len as usize) else {
             return Status::NoInput as u32;
         };
-        let password = SecretBytes(file[file_len..].to_vec());
+        let password = Secret(file[file_len..].to_vec());
         wipe(&mut file[file_len..]);
         file.truncate(file_len);
         if password.0.len() > MAX_PASSWORD_BYTES {

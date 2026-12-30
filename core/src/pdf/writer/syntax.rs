@@ -317,7 +317,7 @@ pub struct GlyphStr<'a> {
 }
 
 #[inline(always)]
-fn push_escaped_glyph_byte(out: &mut Vec<u8>, byte: u8) {
+pub(crate) fn push_escaped_byte(out: &mut Vec<u8>, byte: u8) {
     match byte {
         b'(' | b')' | b'\\' => {
             out.push(b'\\');
@@ -336,7 +336,7 @@ impl Primitive for GlyphStr<'_> {
             out.bytes.reserve(self.bytes.len() + 4);
             out.bytes.push(b'(');
             for &byte in self.bytes {
-                push_escaped_glyph_byte(&mut out.bytes, byte);
+                push_escaped_byte(&mut out.bytes, byte);
             }
             out.bytes.push(b')');
         } else {
@@ -371,9 +371,9 @@ impl Primitive for CidStr<'_> {
                 if hi == 0 {
                     out.bytes.push(0);
                 } else {
-                    push_escaped_glyph_byte(&mut out.bytes, hi);
+                    push_escaped_byte(&mut out.bytes, hi);
                 }
-                push_escaped_glyph_byte(&mut out.bytes, lo);
+                push_escaped_byte(&mut out.bytes, lo);
             }
             out.bytes.push(b')');
         } else {

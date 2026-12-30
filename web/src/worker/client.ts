@@ -10,6 +10,11 @@ import { arrayBufferBytes } from '../engine/array-buffer-bytes.ts'
 import { resolveLocationUrl } from '../engine/asset-base.ts'
 import { prepareDocumentEncoding } from '../engine/encode.ts'
 import { withDebugLayout } from '../engine/debug-layout.ts'
+import {
+    backendEncryption,
+    beforeEncryption,
+    checkEncryptable,
+} from '../engine/encryption.ts'
 import { rememberAssetBase } from '../engine/engine-asset-base.ts'
 import { fontBytes } from '../engine/fonts.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from '../engine/lifecycle.ts'
@@ -28,7 +33,9 @@ import { progressReporter, withProgressEnd } from '../engine/progress.ts'
 import { documentResult } from '../engine/property-warnings.ts'
 import { warningReporter } from '../engine/warning-reporter.ts'
 import type { RenderInput } from '../engine/Types/engine.types.ts'
+import type { BackendEncryption } from '../engine/Types/backend.types.ts'
 import type { InvoiceFile } from '../engine/Types/invoice-file.types.ts'
+import type { MergePdfsOptions } from '../engine/Types/page-export.types.ts'
 import type { RenderOptions } from '../engine/Types/render-options.types.ts'
 import type {
     PdfBytes,
@@ -80,6 +87,7 @@ function readResult(reply: WorkerReply, evaluated: Evaluated): RenderResult {
 /**
  * Evaluates and encodes `input` here, renders it in the worker and reads
  * the answer with `read`. The worker posts the progress while it renders.
+ * `encrypt` encrypts the result afterwards.
  */
 async function renderInWorker<T>(
     connection: WorkerConnection,
@@ -88,6 +96,7 @@ async function renderInWorker<T>(
     options: { readonly detailed: boolean; readonly preview?: string },
     read: (reply: WorkerReply, evaluated: Evaluated) => T,
     { onProgress, debugLayout }: RenderOptions,
+    encrypt?: (result: T) => Promise<T>,
 ): Promise<T> {
     throwIfAborted(signal)
     const reporter = progressReporter(onProgress, signal)
@@ -96,8 +105,10 @@ async function renderInWorker<T>(
     const document = withDebugLayout(evaluated.document, debugLayout)
     throwIfAborted(signal)
     try {
+        if (encrypt !== undefined) checkEncryptable(document)
         const transfer: ArrayBuffer[] = []
         const encode = prepareDocumentEncoding(document, transfer)
+        const report = reporter?.report
         const result = await withProgressEnd(
             connection
                 .request(
@@ -113,9 +124,10 @@ async function renderInWorker<T>(
                         transfer,
                     ],
                     signal,
-                    reporter?.report,
+                    encrypt === undefined ? report : beforeEncryption(report),
                 )
-                .then((reply) => read(reply, evaluated)),
+                .then((reply) => read(reply, evaluated))
+                .then(encrypt),
             reporter,
         )
         // The `done` reported here, for a worker that posts no progress,
@@ -160,6 +172,7 @@ export async function openWorkerEngine(
     let version: string
     let exportsPages: boolean
     let readsInvoices: boolean
+    let encryptsPdfs: boolean
     let themeWarnings: WorkerEngine['themeWarnings']
     let report: WarningReporter
     try {
@@ -203,6 +216,7 @@ export async function openWorkerEngine(
         version = reply.version
         exportsPages = reply.exportsPages === true
         readsInvoices = reply.readsInvoices === true
+        encryptsPdfs = reply.encryptsPdfs === true
         themeWarnings = engineThemeWarnings(
             prepared.themeWarnings,
             reply.themeWarnings,
@@ -240,25 +254,39 @@ export async function openWorkerEngine(
         throwIfAborted(signal)
         try {
             const request = prepare()
-            if (!known) {
-                throw new Error(
-                    `the render worker has version ${version}, which cannot ${task}: update its script`,
-                )
-            }
+            requireWorker(known, task)
             return read(await connected.request(() => request, signal))
         } catch (error) {
             throw toRentnerPdfError(error)
         }
     }
-    function writeInWorker(
+    function requireWorker(known: boolean, task: string): void {
+        if (known) return
+        throw new Error(
+            `the render worker has version ${version}, which cannot ${task}: update its script`,
+        )
+    }
+
+    /** `encryption` checked, for a worker that can encrypt. */
+    function workerEncryption(
+        encryption: RenderOptions['encryption'],
+    ): BackendEncryption | undefined {
+        const settings = backendEncryption(encryption)
+        if (settings !== undefined) requireWorker(encryptsPdfs, 'encrypt PDFs')
+        return settings
+    }
+    function encryptInWorker(
         signal: AbortSignal,
-        task: string,
-        prepare: WorkerRequestFactory,
+        pdf: PdfBytes,
+        encryption: BackendEncryption,
     ): Promise<PdfBytes> {
         return askWorker(
             signal,
-            { known: exportsPages, task },
-            prepare,
+            { known: encryptsPdfs, task: 'encrypt PDFs' },
+            () => [
+                { type: 'encryptPdf', source: pdf, encryption },
+                [pdf.buffer],
+            ],
             readPdf,
         )
     }
@@ -268,11 +296,32 @@ export async function openWorkerEngine(
         return { ...own, debugLayout: own.debugLayout ?? debugLayout }
     }
 
-    function renderResult(
+    /** Has the worker write a PDF from others and encrypt it if asked for. */
+    async function writeInWorker(
+        { signal, encryption }: MergePdfsOptions,
+        task: string,
+        prepare: WorkerRequestFactory,
+    ): Promise<PdfBytes> {
+        const settings = workerEncryption(encryption)
+        return lifecycle.run(signal, async (call) => {
+            const pdf = await askWorker(
+                call,
+                { known: exportsPages, task },
+                prepare,
+                readPdf,
+            )
+            return settings === undefined
+                ? pdf
+                : encryptInWorker(call, pdf, settings)
+        })
+    }
+
+    async function renderResult(
         input: RenderInput,
         renderOptions: RenderOptions,
         preview?: string,
     ): Promise<RenderResult> {
+        const settings = workerEncryption(renderOptions.encryption)
         return lifecycle.run(renderOptions.signal, (call) =>
             renderInWorker(
                 connected,
@@ -284,6 +333,11 @@ export async function openWorkerEngine(
                 },
                 readResult,
                 withDefaults(renderOptions),
+                settings &&
+                    (async (result) => ({
+                        ...result,
+                        pdf: await encryptInWorker(call, result.pdf, settings),
+                    })),
             ),
         )
     }
@@ -295,7 +349,7 @@ export async function openWorkerEngine(
         preview?: string,
     ): Promise<PdfBytes> {
         const listener = report(renderOptions.onWarning)
-        if (listener === undefined) {
+        if (listener === undefined && renderOptions.encryption === undefined) {
             return lifecycle.run(renderOptions.signal, (call) =>
                 renderInWorker(
                     connected,
@@ -315,7 +369,7 @@ export async function openWorkerEngine(
             renderOptions,
             preview,
         )
-        listener(warnings)
+        listener?.(warnings)
         return pdf
     }
 
@@ -338,29 +392,25 @@ export async function openWorkerEngine(
                     previewOptions.request ?? '',
                 ),
             ),
-        exportPages: (source, { pages, signal }) =>
-            lifecycle.run(signal, (call) =>
-                writeInWorker(call, 'export pages', () => {
-                    const entries = pageEntries(pages)
-                    // Copied at the call and transferred, like a font.
-                    const bytes = new Uint8Array(pdfSourceBytes(source))
-                    return [
-                        { type: 'exportPages', source: bytes, pages: entries },
-                        [bytes.buffer],
-                    ]
-                }),
-            ),
-        mergePdfs: (sources, { signal } = {}) =>
-            lifecycle.run(signal, (call) =>
-                writeInWorker(call, 'merge PDFs', () => {
-                    const { files, parts } = mergeParts(sources)
-                    const copies = files.map((file) => new Uint8Array(file))
-                    return [
-                        { type: 'mergePdfs', sources: copies, parts },
-                        copies.map(({ buffer }) => buffer),
-                    ]
-                }),
-            ),
+        exportPages: (source, exportOptions) =>
+            writeInWorker(exportOptions, 'export pages', () => {
+                const entries = pageEntries(exportOptions.pages)
+                // Copied at the call and transferred, like a font.
+                const bytes = new Uint8Array(pdfSourceBytes(source))
+                return [
+                    { type: 'exportPages', source: bytes, pages: entries },
+                    [bytes.buffer],
+                ]
+            }),
+        mergePdfs: (sources, mergeOptions = {}) =>
+            writeInWorker(mergeOptions, 'merge PDFs', () => {
+                const { files, parts } = mergeParts(sources)
+                const copies = files.map((file) => new Uint8Array(file))
+                return [
+                    { type: 'mergePdfs', sources: copies, parts },
+                    copies.map(({ buffer }) => buffer),
+                ]
+            }),
         getInvoiceFile: (source, { signal } = {}) =>
             lifecycle.run(signal, (call) =>
                 askWorker(

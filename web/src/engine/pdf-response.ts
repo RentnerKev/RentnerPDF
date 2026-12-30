@@ -45,10 +45,10 @@ function contentDisposition({
     return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`
 }
 
-/** The response with a finished PDF. */
-export function finishedPdfResponse(
+/** The response with a PDF as it is. */
+export function responseWith(
     pdf: PdfResponseBody,
-    options: PdfResponseOptions = {},
+    options: PdfResponseOptions,
 ): Response {
     // Without the check, a forgotten `await` sends "[object Promise]".
     if (!isObject(pdf) || !('byteLength' in pdf || 'getReader' in pdf))
@@ -62,6 +62,19 @@ export function finishedPdfResponse(
             'content-disposition': contentDisposition(options),
         }),
     })
+}
+
+/** The response with a PDF that the application already has. */
+export function finishedPdfResponse(
+    pdf: PdfResponseBody,
+    options: PdfResponseOptions & Pick<PdfRequestOptions, 'encryption'> = {},
+): Response {
+    // Without the check, a PDF would be sent without its password.
+    if (options.encryption !== undefined)
+        throw new TypeError(
+            'pdfResponse() cannot encrypt a finished PDF: pass `encryption` to the function that renders it, or to mergePdfs()',
+        )
+    return responseWith(pdf, options)
 }
 
 /** An application's headers, and the `defaults` that it does not set. */
@@ -138,9 +151,12 @@ export function pdfResponse(
     if (!isRequest(source))
         return finishedPdfResponse(source, second as PdfResponseOptions)
     return respondTo(source, async (client) =>
-        finishedPdfResponse(
+        responseWith(
             await renderWithin(options, client, (engine, signal) =>
-                engine.render(second as RenderInput, { signal }),
+                engine.render(second as RenderInput, {
+                    signal,
+                    encryption: options.encryption,
+                }),
             ),
             options,
         ),

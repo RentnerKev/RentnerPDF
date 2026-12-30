@@ -41,6 +41,7 @@ flowchart LR
 | Bindings (Rust)       | `core/src/bindings`                                     | Node-API and WebAssembly interfaces of the engine                                                        |
 | Engine                | `core/src/engine.rs` and the modules below `core/src`   | Validates, styles, lays out and writes documents                                                         |
 | Page export           | `core/src/page_export`, `web/src/engine/page-export.ts` | Copies pages of one or several existing PDFs into a new one, with their links, form fields and bookmarks |
+| Encryption            | `core/src/encryption`, `core/src/crypto`                | Protects a finished PDF of the engine with a password. The viewer uses the same AES and SHA-2 code       |
 | Render worker         | `web/src/worker`                                        | Runs the WebAssembly engine in a Web Worker                                                              |
 | PDF viewer            | `web/src/viewer`, `core/src/viewer`                     | Draws, searches, fills and annotates PDFs in its own worker. The React interface is in `web/src/react`   |
 | Live preview          | `web/src/preview`, `core/src/preview`                   | Draws the pages of a changing document on a canvas, without writing a PDF                                |

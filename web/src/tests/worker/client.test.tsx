@@ -841,6 +841,74 @@ describe('createWorkerEngine', () => {
         await engine.close()
     })
 
+    test('encrypts what the worker wrote and says `done` afterwards', async () => {
+        const worker = serve({
+            render: (_document, progress) => {
+                progress?.(3, 1, 1, 0.9)
+                progress?.(4, 1, 1, 1)
+                return {
+                    pdf: new TextEncoder().encode('%PDF-rendered'),
+                    pageCount: 1,
+                    warnings: [],
+                    diagnostics: [],
+                }
+            },
+        })
+        const engine = await createWorkerEngine({ worker: worker.port })
+        const encryption = { userPassword: 'open' }
+        // Each stage with the PDFs that the worker had written by then.
+        const stages: string[] = []
+        const all = 0b1101_0011_1100
+        const encrypted = `%PDF-%PDF-rendered, open ${all}`
+        const detailed = await engine.renderDetailed(<Document />, {
+            encryption,
+            onProgress: ({ stage }) =>
+                stages.push(`${stage} ${worker.log.returned.length}`),
+        })
+        expect(new TextDecoder().decode(detailed.pdf)).toBe(encrypted)
+        expect(detailed.pageCount).toBe(1)
+        expect(stages).toEqual(['finish 1', 'done 2'])
+        const [rendered, exported, merged] = await Promise.all([
+            engine.render(<Document />, { encryption }),
+            engine.exportPages(new Uint8Array([1]), { pages: [0], encryption }),
+            engine.mergePdfs([new Uint8Array([2])], { encryption }),
+        ])
+        const texts = [rendered, exported, merged].map((pdf) =>
+            new TextDecoder().decode(pdf),
+        )
+        expect(texts).toEqual([
+            encrypted,
+            `%PDF-%PDF-1, pages 0 0 0, open ${all}`,
+            `%PDF-%PDF-2, parts 0 0, open ${all}`,
+        ])
+        // The worker keeps no copy.
+        for (const { byteLength } of worker.log.returned)
+            expect(byteLength).toBe(0)
+        await engine.close()
+    })
+
+    test('checks an encryption before the worker renders', async () => {
+        const worker = serve()
+        const engine = await createWorkerEngine({ worker: worker.port })
+        expect(
+            await settle(
+                engine.render(<Document />, {
+                    encryption: { userPassword: '' },
+                }),
+            ),
+        ).toBeInstanceOf(TypeError)
+        expect(
+            await settle(
+                engine.render(
+                    <Document standard="pdf-a-3b" creationDate={new Date(0)} />,
+                    { encryption: { userPassword: 'open' } },
+                ),
+            ),
+        ).toMatchObject({ code: 'STANDARD_VIOLATION' })
+        expect(worker.log.documents).toHaveLength(0)
+        await engine.close()
+    })
+
     test('getInvoiceFile() copies the source at the call and transfers the XML', async () => {
         const worker = serve()
         const engine = await createWorkerEngine({ worker: worker.port })
@@ -902,6 +970,18 @@ describe('createWorkerEngine', () => {
             message:
                 'the render worker has version 1.3.0, which cannot read invoice files: update its script',
         })
+        // It would ignore the password and return a PDF that anybody can open.
+        const encryption = { userPassword: 'open' }
+        const [first, ...others] = await Promise.all([
+            settle(engine.render(<Document />, { encryption })),
+            settle(engine.renderDetailed(<Document />, { encryption })),
+            settle(engine.mergePdfs([new Uint8Array(1)], { encryption })),
+        ])
+        expect(first).toMatchObject({
+            message:
+                'the render worker has version 1.3.0, which cannot encrypt PDFs: update its script',
+        })
+        expect(others).toEqual([first, first])
         expect(port.posted.map(({ type }) => type)).toEqual(['init'])
         await engine.close()
     })

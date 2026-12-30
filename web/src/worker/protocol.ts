@@ -25,6 +25,7 @@ const requestTypes: ReadonlySet<unknown> = /* @__PURE__ */ new Set([
     'registerFont',
     'exportPages',
     'mergePdfs',
+    'encryptPdf',
     'getInvoiceFile',
 ])
 const responseTypes: ReadonlySet<unknown> = /* @__PURE__ */ new Set([

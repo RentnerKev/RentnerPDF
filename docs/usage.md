@@ -29,6 +29,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 - [Forms and signatures](#forms-and-signatures): fields to fill in, signatures
 - [Export pages of a PDF](#export-pages-of-a-pdf): selection, order and rotation
 - [Merge PDFs](#merge-pdfs): order, page selections, forms and bookmarks
+- [Password and permissions](#password-and-permissions): encrypted PDFs
 - [Accessibility](#accessibility): tagged PDF and PDF/UA-1
 - [Browser preview](#browser-preview): [live preview](#live-preview) while editing, [PDF viewer](#pdf-viewer), [PDF files and download buttons](#pdf-files-in-the-page) from a Web Worker, [browser assets](#browser-assets)
 - [Errors, warnings and diagnostics](#errors-warnings-and-diagnostics): error codes, [setup mistakes](#setup-mistakes), warnings, strict mode, [the boxes of the layout](#see-the-boxes-of-the-layout)
@@ -664,7 +665,7 @@ export function letterPdf(request: Request): Promise<Response> {
 ```
 
 - **With a request**, it renders the document, and stops the render when the client leaves. Nobody reads that answer, so it is an empty one with the status 499 and no error for your log. A render that fails, or takes longer than `timeoutMs`, rejects before anything is sent, so the framework answers with its error page. Without `engine`, it uses the engine of `render()`; Cloudflare Workers need [`configurePdf()`](#one-setup-for-all-renders) with your fonts then.
-- **With a finished PDF**, `pdfResponse(pdf, { filename })` takes its bytes or a stream.
+- **With a finished PDF**, `pdfResponse(pdf, { filename })` takes its bytes or a stream. It cannot add a [password](#password-and-permissions) to it and fails with `encryption`.
 - `filename` is any text: umlauts and emoji arrive, and characters that no file name can have, such as `/`, `"` and line breaks, become `_`. A very long name is shortened before its extension. The browser shows the PDF; `download: true` saves it as a file instead. Your own `headers` win over the ones that `pdfResponse()` sets, `content-type` and `content-disposition`.
 
 ### Fonts later, and closing
@@ -2523,7 +2524,7 @@ What readers do with the fields differs:
 - A submit button asks for the values in the format of an HTML form. Chrome sends an FDF file instead, and the viewer in Firefox cannot send. Try your form in the readers of your recipients.
 - Our [PDF viewer](#pdf-viewer) fills in all fields and reports them with `onFormChange`. A button has no function in it.
 
-**A password field only hides the text on the screen.** Its value is readable in the PDF.
+**A password field only hides the text on the screen.** Its value is readable in the PDF. To protect it, [encrypt the PDF](#password-and-permissions).
 
 A transform moves a field and changes its size, but does not turn its text. Opacity does not fade a field, because readers draw it above the page. PDF/A and PDF/UA documents cannot have form fields and fail with `STANDARD_VIOLATION`.
 
@@ -2662,6 +2663,71 @@ The rules of the [page export](#export-pages-of-a-pdf) apply to every file. In a
 A file can appear several times, for example as a separator page or to place another file between its pages. The same bytes count as one document, so links between its parts still work and its fonts are stored once. If a page repeats, the new PDF gets a second copy of it.
 
 Errors have the codes of `exportPages()`. `error.path` names the file, such as `sources[1]`, or the entry of its selection, such as `sources[1].pages[0]`. The limits apply to all files together. To merge many or large files, raise `maxAssetBytes` and `maxLetterheadParseBytes` of your engine.
+
+## Password and permissions
+
+`encryption` protects a PDF with a password. Its text, images, fonts, attachments, form fields, bookmarks and metadata are encrypted with AES-256:
+
+<!-- snippet: web/src/tests/docs/usage/encryption.tsx#password -->
+
+```tsx
+import { createEngine, Document, Page, Text } from '@rentnerkev/pdf'
+
+const engine = await createEngine()
+
+export function payslipPdf(employee: { name: string; pdfPassword: string }) {
+    return engine.render(
+        <Document title="Payslip">
+            <Page size="A4" className="p-page">
+                <Text>{employee.name}</Text>
+            </Page>
+        </Document>,
+        { encryption: { userPassword: employee.pdfPassword } },
+    )
+}
+```
+
+- **`userPassword`** opens the PDF. Without this password, nobody can read the content.
+- **`ownerPassword`** opens it as well, with all permissions. Without one, the user password does that.
+- **`permissions`** names what readers should not allow with the user password, or without a password if there is no `userPassword`. Everything that you do not name is allowed, except that `fillForms` follows `annotate` and `assemble` follows `modify`: with `annotate: false`, readers refuse to fill in forms as well, unless you set `fillForms: true`.
+
+**Permissions are only a request.** The program that opens a PDF has the whole content, and nothing but its good will keeps it from copying or printing. Only a `userPassword` keeps content secret. To show that nobody changed a PDF, [sign](#forms-and-signatures) it instead.
+
+The option is part of `render()`, `renderDetailed()`, `renderSync()`, `renderToStream()`, `renderMany()`, `renderToPdf()` and `pdfResponse(request, document, options)`, on the native and the WebAssembly engine. The engine of `createWorkerEngine()` takes it in `render()` and `renderDetailed()`; it has no `renderSync()`. `exportPages()` and `mergePdfs()` take it on every engine, also in the worker, which protects a PDF that you already have:
+
+<!-- snippet: web/src/tests/docs/usage/encryption.tsx#permissions -->
+
+```tsx
+import { mergePdfs } from '@rentnerkev/pdf'
+
+/** Everybody can open the offer; readers are asked not to let them copy it. */
+export function readOnly(pdf: Uint8Array, ownerPassword: string) {
+    return mergePdfs([pdf], {
+        encryption: {
+            ownerPassword,
+            permissions: { copy: false, modify: false, annotate: false },
+        },
+    })
+}
+```
+
+| Permission  | What `false` asks readers to refuse                                                           |
+| ----------- | --------------------------------------------------------------------------------------------- |
+| `print`     | Printing. `'low-resolution'` allows only a print of low quality                               |
+| `copy`      | Copying text and images. Screen readers can still read the text                               |
+| `modify`    | Changing the content, and, unless `assemble` is `true`, inserting, deleting and turning pages |
+| `annotate`  | Adding and changing comments, and, unless `fillForms` is `true`, filling in form fields       |
+| `fillForms` | Filling in form fields. It follows `annotate`, and `false` needs `annotate: false`            |
+| `assemble`  | Inserting, deleting and turning pages. It follows `modify`, and `false` needs `modify: false` |
+
+- `permissions` that forbid something need an `ownerPassword` that differs from the `userPassword`. Otherwise the password for opening the PDF would also lift them.
+- A password has at most 127 bytes in UTF-8. Umlauts, accents and other scripts work, no matter how a keyboard composes them. Wrong options fail with a `TypeError` that never contains the password.
+- A short password can be guessed on another computer, as often as an attacker wants. Use a long one, and send it on another way than the PDF.
+- [PDF/A](#pdfa-and-attachments) forbids encryption, and with it ZUGFeRD and Factur-X. A document with such a `standard` or with `eInvoice` fails with `STANDARD_VIOLATION` before it renders. PDF/UA allows it.
+- Every file gets random keys of its own, so the same document has other bytes each time. Without `encryption`, the output stays the same as before.
+- Files with AES-256 open in Acrobat since version X from 2010 and in the PDF viewers of Chrome, Edge and Firefox, but not in very old programs. Weaker kinds of encryption are not offered.
+- `exportPages()`, `mergePdfs()`, `getInvoiceFile()` and `signGeneratedPdf()` refuse encrypted PDFs, also your own. Protect a PDF in the last step. An encrypted PDF cannot be signed with this package.
+- The [PDF viewer](#pdf-viewer) asks for the password, or takes it as `password`. It does not enforce the permissions.
 
 ## Accessibility
 
@@ -3830,7 +3896,7 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 | Layout       | Boxes in a line of text other than [labels](#labels-in-a-text): `inline` and `inline-block` lay out as blocks; columns inside of columns, lines between columns and boxes across them; baseline alignment in table cells and to the last baseline; `collapse`                                         |
 | Graphics     | 3D transforms; text shadows and filters; `transform-box` in SVG; repeating gradients and gradient text; barcodes other than QR codes, such as EAN and Code 128 (pass them to `Svg`)                                                                                                                   |
 | Standards    | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
-| PDF features | Encryption; highlights and other annotations besides links, form fields and [notes](#notes)                                                                                                                                                                                                           |
+| PDF features | Highlights and other annotations besides links, form fields and [notes](#notes)                                                                                                                                                                                                                       |
 | Output       | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                          |
 | Runtimes     | Edge runtimes other than Cloudflare Workers with Wrangler (Next.js' edge runtime, Nitro's `cloudflare-*` presets); bundler plugins other than the one for Vite that serve the engine files in browser builds ([manual setup](#copy-the-engine-files)); React documents in the worker engine           |
 

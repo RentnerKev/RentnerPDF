@@ -20,6 +20,7 @@ import { toReact } from '../react/own-to-react.ts'
 import { same } from '../same-bytes.ts'
 import { settle } from '../settle.ts'
 import { longDocument } from './batch-documents.ts'
+import { decrypted } from './decrypted.ts'
 
 const pdf = new TextEncoder().encode('%PDF-1.7 sample')
 const url = 'http://localhost/invoice.pdf'
@@ -120,6 +121,21 @@ describe('a finished PDF', () => {
         )
     })
 
+    test('is not sent without the password that it should have', () => {
+        // JavaScript and a variable of the other type reach this.
+        const options: PdfRequestOptions = {
+            encryption: { userPassword: 'secret' },
+        }
+        for (const respond of [pdfResponse, reactPdfResponse]) {
+            expect(() => respond(pdf, options)).toThrow(
+                'pdfResponse() cannot encrypt a finished PDF',
+            )
+            expect(respond(pdf, { encryption: undefined } as object).ok).toBe(
+                true,
+            )
+        }
+    })
+
     test('ignores an empty name', () => {
         expect(disposition({ filename: '' })).toBe('inline')
         expect(disposition({ filename: '  ', download: true })).toBe(
@@ -206,6 +222,16 @@ describe.each(entries)('the answer to a request: %s', (_entry, respond) => {
         })
         const expected = await engine.render(invoice())
         expect(same(await response.bytes(), expected)).toBe(true)
+    })
+
+    test('can be protected with a password', async () => {
+        const response = await respond(new Request(url), {
+            engine: engines.engine!,
+            encryption: { userPassword: 'open' },
+        })
+        const protectedPdf = await response.bytes()
+        expect(decrypted(protectedPdf, '')).toBeUndefined()
+        expect(decrypted(protectedPdf, 'open')).toBeDefined()
     })
 
     test('uses the default engine without one', async () => {

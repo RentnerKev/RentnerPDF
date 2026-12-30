@@ -932,6 +932,29 @@ test('finds the invoice data that another program embedded', async () => {
     )
 })
 
+test('opens a file with its password however it is typed', async () => {
+    await using engine = await createEngine()
+    const encryption = { userPassword: 'gr\u00fcn' }
+    const own = await engine.render(mixedPages, { encryption })
+    // Another program hashes the password as it was typed.
+    const other = await PDF.load(await engine.render(mixedPages))
+    other.setProtection({ userPassword: 'gru\u0308n' })
+    const typed = await other.save()
+    for (const [file, password] of [
+        [own, 'gr\u00fcn'],
+        [own, 'gru\u0308n'],
+        [typed, 'gru\u0308n'],
+    ] as const) {
+        // eslint-disable-next-line no-await-in-loop -- one viewer at a time
+        const pdf = await openPdf(file, { password })
+        expect(pdf.pageCount).toBe(mixedPages.pages.length)
+        pdf.close()
+    }
+    await expect(openPdf(own, { password: 'green' })).rejects.toThrow(
+        'Incorrect PDF password',
+    )
+})
+
 test('refuses annotations without a place on a page', async () => {
     const pdf = await openPdf({ document: mixedPages })
     try {

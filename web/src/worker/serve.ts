@@ -69,6 +69,21 @@ async function render(
     }
 }
 
+/** Writes a PDF from others. */
+function writePdf(
+    engine: Backend,
+    request: Extract<
+        WorkerRequest,
+        { readonly type: 'exportPages' | 'mergePdfs' | 'encryptPdf' }
+    >,
+): Promise<Uint8Array> {
+    if (request.type === 'exportPages')
+        return engine.exportPages(request.source, request.pages)
+    if (request.type === 'mergePdfs')
+        return engine.mergePdfs(request.sources, request.parts)
+    return engine.encryptPdf(request.source, request.encryption)
+}
+
 /** Serves the protocol on `port` with the engine `open` creates. */
 export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
     let backend: Promise<Backend> | undefined
@@ -101,6 +116,7 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                         themeWarnings,
                         exportsPages: true,
                         readsInvoices: true,
+                        encryptsPdfs: true,
                         protocol: WORKER_PROTOCOL,
                         id,
                     },
@@ -124,14 +140,10 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
             }
             if (
                 request.type === 'exportPages' ||
-                request.type === 'mergePdfs'
+                request.type === 'mergePdfs' ||
+                request.type === 'encryptPdf'
             ) {
-                const engine = await backend
-                const pdf = transferable(
-                    await (request.type === 'exportPages'
-                        ? engine.exportPages(request.source, request.pages)
-                        : engine.mergePdfs(request.sources, request.parts)),
-                )
+                const pdf = transferable(await writePdf(await backend, request))
                 send({ type: 'rendered', pdf, protocol: WORKER_PROTOCOL, id }, [
                     pdf.buffer,
                 ])

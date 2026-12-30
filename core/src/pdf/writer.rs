@@ -20,6 +20,7 @@ pub mod writers;
 
 pub use chunk::{Chunk, Pdf};
 pub use content::Content;
+pub(crate) use syntax::push_escaped_byte;
 pub use syntax::{
     Array, Buf, CidStr, Date, Dict, Finish, GlyphStr, Limits, Name, Null, Obj, Primitive, Rect,
     Ref, Settings, Str, Stream, TextStr, Writer,

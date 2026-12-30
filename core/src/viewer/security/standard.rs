@@ -1,10 +1,12 @@
 //! Password authentication for the Standard security handler (ISO 32000 §7.6).
 
+use crate::crypto::aes::{Aes, xor as xor_block};
+use crate::crypto::password::{MAX_PASSWORD_BYTES, initial_hash, password_hash};
+use crate::crypto::wipe;
 use crate::pdf::syntax::object::{Dict, ObjRef, Object};
 
-use super::super::{Error, wipe};
-use super::aes::{Aes, xor as xor_block};
-use super::hash::{md5, sha256, sha512};
+use super::super::Error;
+use super::md5::md5;
 
 const PAD: [u8; 32] = [
     0x28, 0xbf, 0x4e, 0x5e, 0x4e, 0x75, 0x8a, 0x41, 0x64, 0x00, 0x4e, 0x56, 0xff, 0xfa, 0x01, 0x08,
@@ -470,25 +472,30 @@ fn modern(
     let user = &user_bytes[..48];
     // Modern handlers store UTF-8. Passwords that require SASLprep normalization
     // must be supplied in their prepared form.
-    let password = &password.as_bytes()[..password.len().min(127)];
-    let hash = |salt, suffix| password_hash(password, salt, suffix, revision);
+    let password = &password.as_bytes()[..password.len().min(MAX_PASSWORD_BYTES)];
+    let hash = |salt, suffix| {
+        if revision == 5 {
+            initial_hash(password, salt, suffix)
+        } else {
+            password_hash(password, salt, suffix)
+        }
+    };
     // Test user password first: almost all opens authenticate with the user
     // password, avoiding an unnecessary second ~200-round R6 derivation.
-    let (entry, parameters, suffix) = if equal(&hash(&user[32..40], &[])?, &user[..32]) {
+    let (entry, parameters, suffix) = if equal(&hash(&user[32..40], &[]), &user[..32]) {
         (b"UE", user, &[][..])
-    } else if equal(&hash(&owner[32..40], user)?, &owner[..32]) {
+    } else if equal(&hash(&owner[32..40], user), &owner[..32]) {
         (b"OE", owner, user)
     } else {
         return Err(Error::EncryptedPdf);
     };
     let mut key = required_string(dict, entry, 32)?;
-    let mut intermediate = hash(&parameters[40..48], suffix)?;
+    let mut intermediate = hash(&parameters[40..48], suffix);
     // ISO 32000-2, Algorithm 2.A. UE and OE contain two blocks without
     // an IV prefix. The first decrypts directly (zero initial chaining
     // value). Only the second is chained, using the original first block.
-    let aes = Aes::new(&intermediate).ok_or(Error::InvalidPdf);
+    let aes = Aes::aes256(&intermediate);
     wipe(&mut intermediate);
-    let aes = aes?;
     let (first, second) = key.split_first_chunk_mut::<16>().ok_or(Error::InvalidPdf)?;
     let previous = *first;
     *first = aes.decrypt_block(previous);
@@ -508,80 +515,6 @@ fn modern(
         return Err(Error::InvalidPdf);
     }
     Ok((key, file_aes))
-}
-
-fn password_hash(
-    password: &[u8],
-    salt: &[u8],
-    suffix: &[u8],
-    revision: u8,
-) -> Result<[u8; 32], Error> {
-    let mut input = Vec::with_capacity(password.len() + salt.len() + suffix.len());
-    input.extend_from_slice(password);
-    input.extend_from_slice(salt);
-    input.extend_from_slice(suffix);
-    let initial = sha256(&input);
-    wipe(&mut input);
-    if revision == 5 {
-        return Ok(initial);
-    }
-
-    // Algorithm 2.B: the largest input is 64 × (127 + 64 + 48) bytes.
-    // The byte termination condition cannot require more than 287 rounds.
-    let mut round_data = Vec::with_capacity(64 * (password.len() + 64 + suffix.len()));
-    let mut digest = [0u8; 64];
-    digest[..32].copy_from_slice(&initial);
-    let mut length = 32;
-    let mut result = Err(Error::Limit);
-    for round in 1..=287 {
-        round_data.clear();
-        round_data.extend_from_slice(password);
-        round_data.extend_from_slice(&digest[..length]);
-        round_data.extend_from_slice(suffix);
-        let unit = round_data.len();
-        let total = unit * 64;
-        round_data.resize(total, 0);
-        let mut filled = unit;
-        while filled < total {
-            round_data.copy_within(0..filled, filled);
-            filled *= 2;
-        }
-        let Ok(iv) = digest[16..32].try_into() else {
-            result = Err(Error::InvalidPdf);
-            break;
-        };
-        let Some(aes) = Aes::new(&digest[..16]) else {
-            result = Err(Error::InvalidPdf);
-            break;
-        };
-        aes.encrypt_cbc(&mut round_data, iv);
-        let selector: u16 = round_data[..16].iter().map(|&byte| u16::from(byte)).sum();
-        length = match selector % 3 {
-            0 => {
-                digest[..32].copy_from_slice(&sha256(&round_data));
-                32
-            }
-            1 => {
-                digest = sha512(&round_data, true);
-                48
-            }
-            _ => {
-                digest = sha512(&round_data, false);
-                64
-            }
-        };
-        let Some(last) = round_data.last().copied() else {
-            result = Err(Error::InvalidPdf);
-            break;
-        };
-        if round >= 64 && round >= u16::from(last) + 32 {
-            result = digest[..32].try_into().map_err(|_| Error::InvalidPdf);
-            break;
-        }
-    }
-    wipe(&mut round_data);
-    wipe(&mut digest);
-    result
 }
 
 fn equal(left: &[u8], right: &[u8]) -> bool {

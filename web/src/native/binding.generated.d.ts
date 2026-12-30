@@ -105,6 +105,14 @@ export declare class NativeEngine {
    */
   mergePdfs(sources: Array<Uint8Array>, parts: Array<number>, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
   /**
+   * Protects a PDF that this engine wrote with AES-256 on the engine's
+   * render threads. `permissions` are the bits of the entry `P`, and
+   * `seed` has 32 secure random bytes for this file only.
+   */
+  encryptPdf(source: Uint8Array, userPassword: string, ownerPassword: string, permissions: number, seed: Uint8Array, cancel?: NativeCancelToken | undefined | null): Promise<Buffer>
+  /** Protects a PDF like `encryptPdf` on the calling thread. */
+  encryptPdfSync(source: Uint8Array, userPassword: string, ownerPassword: string, permissions: number, seed: Uint8Array): Buffer
+  /**
    * Reads the embedded invoice XML of a Factur-X or ZUGFeRD PDF on the
    * engine's render threads; undefined without one.
    */

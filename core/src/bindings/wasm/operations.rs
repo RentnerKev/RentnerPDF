@@ -4,7 +4,8 @@
 use crate::ir::DataChannel;
 use crate::{
     Engine, EngineOptions, Error, FontFallbackRule, InputFormat, InvoiceSearch, Limits, PageExport,
-    PageSelection, PdfMerge, ProgressSink, RenderInput, RenderOutput, ThemeStylesheet,
+    PageSelection, PdfEncryption, PdfMerge, Permissions, ProgressSink, RenderInput, RenderOutput,
+    ThemeStylesheet,
 };
 
 use super::abi::{buffer_length, read_buffer, report_progress};
@@ -196,6 +197,28 @@ pub(super) fn merge_pdfs(
     let sources = sources.map(|(index, len)| read_buffer(index, len));
     let merge = PdfMerge::from_numbers(sources.collect::<Result<_, _>>()?, &parts)?;
     result.pdf = engine.merge_pdfs(merge)?;
+    Ok(())
+}
+
+/// Protects the PDF in buffer 0 with the random seed in buffer 1. The request
+/// has the user password, the owner password and the permissions.
+pub(super) fn encrypt_pdf(
+    engine: &Engine,
+    request: &[u8],
+    result: &mut ResultParts,
+) -> Result<(), Error> {
+    let mut input = Reader::new(request);
+    let user = input.string()?;
+    let owner = input.string()?;
+    let permissions = Permissions::from_bits(input.u32()?);
+    input.finish()?;
+
+    let source = read_buffer(0, buffer_length(0)?)?;
+    let seed = read_buffer(1, buffer_length(1)?)?
+        .try_into()
+        .map_err(|_| invalid("the seed must have 32 bytes"))?;
+    let encryption = PdfEncryption::new(source, user, owner, seed).with_permissions(permissions);
+    result.pdf = engine.encrypt_pdf(encryption)?;
     Ok(())
 }
 

@@ -34,6 +34,7 @@ import {
     View,
 } from '../../react.ts'
 import { renderToMarkup } from '../../react/render.ts'
+import { decrypted } from '../engine/decrypted.ts'
 import { same } from '../same-bytes.ts'
 
 let engine: Engine
@@ -66,6 +67,8 @@ function OnePage({ children }: { children: ReactNode }) {
         </Document>
     )
 }
+
+function ignore(): void {}
 
 function caught<T>(promise: Promise<T>): Promise<unknown> {
     return promise.then(
@@ -112,6 +115,40 @@ describe('renderToPdf', () => {
                 path: 'pages[0].children[0]',
             }),
         ])
+    })
+
+    test('protects the PDF with a password', async () => {
+        const encryption = { userPassword: 'open' }
+        const element = <OnePage>{null}</OnePage>
+        for (const pdf of [
+            await renderToPdf(element, { engine, encryption }),
+            await renderToPdf(element, {
+                engine,
+                encryption,
+                onWarning: ignore,
+            }),
+            (await renderToPdfDetailed(element, { engine, encryption })).pdf,
+        ]) {
+            expect(decrypted(pdf, '')).toBeUndefined()
+            expect(decrypted(pdf, 'open')).toBeDefined()
+        }
+        const error = await caught(
+            renderToPdf(element, { encryption: { userPassword: '' } }),
+        )
+        expect(error).toBeInstanceOf(TypeError)
+    })
+
+    test('refuses to encrypt PDF/A before the engine renders', async () => {
+        const encryption = { userPassword: 'open' }
+        // Without a creation date, the engine would refuse the document.
+        const error = await caught(
+            renderToPdf(<Document standard="pdf-a-3b" />, { encryption }),
+        )
+        expect(error).toBeInstanceOf(RentnerPdfError)
+        expect(error).toMatchObject({
+            code: 'STANDARD_VIOLATION',
+            path: 'standards',
+        })
     })
 
     test('only engines from createEngine are accepted', async () => {

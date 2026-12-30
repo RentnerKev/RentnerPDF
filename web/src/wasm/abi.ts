@@ -1,6 +1,7 @@
 // The raw binding bundled as rentnerpdf_wasm.js next to the ABI v1 module.
 import { isLimitName } from '../engine/options.ts'
 import type {
+    BackendEncryption,
     BackendImageDiagnostic,
     BackendInvoiceFile,
 } from '../engine/Types/backend.types.ts'
@@ -38,6 +39,7 @@ const Operation = {
     ExportPages: 13,
     MergePdfs: 14,
     InvoiceFile: 15,
+    EncryptPdf: 16,
 } as const
 
 let active: WasmInstance | undefined
@@ -577,6 +579,25 @@ export class Engine {
             this.#handle,
             request,
             { read: (index) => sources[index] as Uint8Array },
+            (result) => result(1).slice(),
+        )
+    }
+
+    /** A PDF of this engine, encrypted; `seed` has 32 random bytes. */
+    encryptPdf(
+        source: Uint8Array,
+        { userPassword, ownerPassword, permissions }: BackendEncryption,
+        seed: Uint8Array,
+    ): Uint8Array {
+        const request = new WireWriter()
+        request.string(userPassword)
+        request.string(ownerPassword)
+        request.u32(permissions)
+        return this.#instance().call(
+            Operation.EncryptPdf,
+            this.#handle,
+            request,
+            { read: (index) => (index === 0 ? source : seed) },
             (result) => result(1).slice(),
         )
     }

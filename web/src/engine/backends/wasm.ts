@@ -5,10 +5,12 @@ import type {
     WasmEngine,
     WasmValues,
 } from '../../wasm/Types/binding.types.ts'
+import { encryptionSeed } from '../encryption.ts'
 import { engineError, errorMessage, withEngineErrorData } from '../errors.ts'
 import { throttleProgress } from '../progress.ts'
 import type {
     Backend,
+    BackendEncryption,
     BackendOptions,
     BackendProgress,
     BackendRenderResult,
@@ -40,16 +42,18 @@ function resetModule(binding: WasmBinding): unknown {
     return undefined
 }
 
+function outdated(binding: WasmBinding): Error {
+    return new Error(
+        `the WebAssembly files are from version ${binding.engineVersion()} of @rentnerkev/pdf, which is too old for the installed version; copy dist/wasm/pkg of the installed package again to where assetBaseUrl or RENTNERPDF_WASM_PATH points`,
+    )
+}
+
 /**
  * The value conversions of the glue. Files copied from a version before
  * 1.2.0 have none, although they read the same IR version.
  */
 function valuesOf(binding: WasmBinding): WasmValues {
-    if (binding.createWasmValues === undefined) {
-        throw new Error(
-            `the WebAssembly files are from version ${binding.engineVersion()} of @rentnerkev/pdf, which is too old for the installed version; copy dist/wasm/pkg of the installed package again to where assetBaseUrl or RENTNERPDF_WASM_PATH points`,
-        )
-    }
+    if (binding.createWasmValues === undefined) throw outdated(binding)
     return binding.createWasmValues(binding, {
         engineError,
         withEngineErrorData,
@@ -219,6 +223,16 @@ export function createWasmBackend(
         }
     }
 
+    function encryptPdf(
+        source: Uint8Array,
+        encryption: BackendEncryption,
+    ): Uint8Array {
+        return guard((target) => {
+            if (target.encryptPdf === undefined) throw outdated(binding)
+            return target.encryptPdf(source, encryption, encryptionSeed())
+        })
+    }
+
     return {
         name: 'wasm',
         version: binding.engineVersion(),
@@ -294,6 +308,9 @@ export function createWasmBackend(
             guard((target) => target.exportPages(source, pages)),
         mergePdfs: async (sources, parts) =>
             guard((target) => target.mergePdfs(sources, parts)),
+        encryptPdf: async (source, encryption) =>
+            encryptPdf(source, encryption),
+        encryptPdfSync: encryptPdf,
         getInvoiceFile: async (source) =>
             guard((target) => target.getInvoiceFile(source)),
         markupDebugPaths: (markup) => {

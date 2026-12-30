@@ -16,6 +16,8 @@ import type {
     PageSize,
     PdfBytes,
     PdfConfig,
+    PdfEncryption,
+    PdfPermissions,
     RentnerPdfError,
     RentnerPdfWarningCode,
     Style,
@@ -53,6 +55,18 @@ export const unlimited = { limits: 'unlimited' } satisfies EngineOptions
 
 // @ts-expect-error: limits are known by name
 export const typo: Limits = { maxPagez: 1 }
+
+export const protectedFile = {
+    userPassword: 'open',
+    ownerPassword: 'change',
+    permissions: { print: 'low-resolution', copy: false },
+} satisfies PdfEncryption
+
+// @ts-expect-error: permissions are known by name
+export const wrongPermission: PdfPermissions = { copying: false }
+
+// @ts-expect-error: a preview is not a file
+void engine.renderPreview(document, { encryption: protectedFile })
 
 // A stream is a response body, as PDF bytes are.
 export function response(): Response {
