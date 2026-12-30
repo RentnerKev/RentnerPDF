@@ -301,8 +301,9 @@ const selections = [
         entry: 'index',
         symbol: 'validateXmlInvoice',
         // 1.3.2: the validation shares the loader of the invoice reader and
-        // its WebAssembly module. 1.5.0: it tells a PDF from broken XML (#583).
-        budget: 4.25 * 1024,
+        // its WebAssembly module. 1.5.0: it tells a PDF from broken XML
+        // (#583): 4,361 bytes.
+        budget: 4.5 * 1024,
         excluded: [
             'engine/backend',
             'engine/default-fonts',
@@ -723,8 +724,9 @@ test('loads the invoice tab of PdfViewer on demand', async () => {
     // Function declarations: +424 B, 36,177 bytes. The English names of units
     // have plural forms and are shared with the invoice components (#503):
     // +744 B, 36,921 bytes. The reader takes an ArrayBuffer too and names
-    // other input (#546): 37,196 bytes.
-    expect(total(tab)).toBeLessThanOrEqual(36.5 * 1024)
+    // other input (#546): 37,196 bytes. It says that a file is a PDF (#583):
+    // 37,377 bytes.
+    expect(total(tab)).toBeLessThanOrEqual(36.75 * 1024)
     // What cleans its name, decodes and saves it comes with the first
     // embedded file: 1,955 bytes. The keys of its three texts (#426): +143 B,
     // 2,098 bytes.
