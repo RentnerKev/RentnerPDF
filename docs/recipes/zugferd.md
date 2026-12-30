@@ -54,18 +54,17 @@ const invoice = createInvoice({
         },
     },
     buyerReference: 'PO-2026-118',
-    tax: { category: 'S', rate: 19 },
+    tax: 19,
     lines: [
         {
             name: 'IT-Wartungsvertrag Dezember 2026',
             quantity: 1,
-            unitCode: 'C62',
             unitPrice: 450,
         },
         {
             name: 'Einrichtung Firewall',
             quantity: 3,
-            unitCode: 'HUR',
+            unit: 'hour',
             unitPrice: 85,
         },
     ],
@@ -111,22 +110,24 @@ const result = await engine.renderDetailed(document)
 await writeFile('RE-2026-0042.pdf', result.pdf)
 ```
 
-- `tax` is the VAT of every line, allowance and charge that has none of its own. A line with another rate sets `tax` itself, such as `tax: { category: 'S', rate: 7 }`.
+- `tax: 19` is the VAT of every line, allowance and charge that has none of its own. A line with another rate sets `tax` itself, such as `tax: 7`. Sales without VAT have [names](#vat-categories), such as `tax: 'reverse-charge'`.
 - Quantities, prices, rates and amounts are numbers or decimal strings, as [Amounts and validation](#amounts-and-validation) describes.
-- `unitCode` is a [unit code](#unit-codes), such as `C62` for one or `HUR` for an hour.
+- `unit` is what the quantity counts, such as `'hour'`, `'piece'` or `'kg'` ([all units](#units)). Without it, a line counts in units of one.
 - A wrong value fails with a message that says what is expected, together with [every other mistake](#mistakes-in-an-invoice).
 
-### Unit codes
+### Units
 
-The editor completes the common codes of UN/ECE Recommendations 20 and 21, and every other code of the [complete list](https://docs.peppol.eu/poacc/billing/3.0/codelist/UNECERec20/) works too:
+The editor completes the names:
 
-| Units               | Codes                                                                                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Pieces              | `C62` one, `H87` piece, `EA` each, `XPP` piece (package), `SET` set, `PR` pair, `LS` lump sum                                          |
-| Time                | `SEC` second, `MIN` minute, `HUR` hour, `DAY` day, `WEE` week, `MON` month, `ANN` year                                                 |
-| Weight and energy   | `GRM` gram, `KGM` kilogram, `TNE` tonne, `KWH` kilowatt hour                                                                           |
-| Length, area, space | `MMT` millimetre, `CMT` centimetre, `MTR` metre, `KMT` kilometre, `MTK` square metre, `MTQ` cubic metre, `MLT` millilitre, `LTR` litre |
-| Share               | `P1` percent                                                                                                                           |
+| Units               | `unit`                                                                |
+| ------------------- | --------------------------------------------------------------------- |
+| Pieces              | `unit` (without a `unit` as well), `piece`, `set`, `pair`, `lump-sum` |
+| Time                | `second`, `minute`, `hour`, `day`, `week`, `month`, `year`            |
+| Weight and energy   | `g`, `kg`, `t`, `kWh`                                                 |
+| Length, area, space | `mm`, `cm`, `m`, `km`, `m2`, `m3`, `ml`, `l`                          |
+| Share               | `percent`                                                             |
+
+Every other unit has a code of UN/ECE Recommendation 20 or 21, such as `unitCode: 'NAR'` for the number of articles ([complete list](https://docs.peppol.eu/poacc/billing/3.0/codelist/UNECERec20/)). The units above have codes too, for example `unitCode: 'HUR'` for hours, which the finished invoice and the XML contain.
 
 ## Discounts, charges and a down payment
 
@@ -145,7 +146,7 @@ export function finalInvoice(order: Omit<InvoiceInput, 'lines'>) {
             {
                 name: 'Einrichtung Firewall',
                 quantity: 3,
-                unitCode: 'HUR',
+                unit: 'hour',
                 unitPrice: 85,
                 allowances: [{ percentage: 10, reason: 'Treuerabatt' }],
             },
@@ -177,15 +178,19 @@ With the `tax` of 19 percent from above, `<InvoiceLines>` shows "Treuerabatt 10 
 
 ## VAT categories
 
-| `category` | For                                                                 | What the invoice needs                                                                                                             |
-| ---------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `S`        | VAT at a rate above 0                                               | The seller's `vatId` or `taxRegistrationId`                                                                                        |
-| `Z`        | Goods and services with a zero rate                                 | The same                                                                                                                           |
-| `E`        | Exemptions                                                          | The same, and an `exemptionReason` or its code                                                                                     |
-| `AE`       | Reverse charge                                                      | The same, and the buyer's `vatId` or `legalRegistrationId`                                                                         |
-| `K`        | Intra-community supplies: goods for companies in other EU countries | The `vatId` of both parties, `deliveryDate` or `invoicingPeriod`, and `delivery` with the address, even if it is that of the buyer |
-| `G`        | Exports to countries outside the EU                                 | The seller's `vatId`                                                                                                               |
-| `O`        | Sales outside the scope of VAT                                      | No `vatId` of either party, and no other category in the same invoice. The seller has an `id` or `legalRegistrationId` instead     |
+A number is the rate of the VAT in percent. Sales without VAT have a name, because each of them needs other data:
+
+| `tax`                        | Code | For                                                                 | What the invoice needs                                                                                                             |
+| ---------------------------- | ---- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| A rate above 0, such as `19` | `S`  | VAT at this rate                                                    | The seller's `vatId` or `taxRegistrationId`                                                                                        |
+| `'zero-rated'`               | `Z`  | Goods and services with a zero rate                                 | The same                                                                                                                           |
+| `'exempt'`                   | `E`  | Exemptions                                                          | The same, and an `exemptionReason` or its code                                                                                     |
+| `'reverse-charge'`           | `AE` | Reverse charge                                                      | The same, and the buyer's `vatId` or `legalRegistrationId`                                                                         |
+| `'intra-community-supply'`   | `K`  | Intra-community supplies: goods for companies in other EU countries | The `vatId` of both parties, `deliveryDate` or `invoicingPeriod`, and `delivery` with the address, even if it is that of the buyer |
+| `'export'`                   | `G`  | Exports to countries outside the EU                                 | The seller's `vatId`                                                                                                               |
+| `'outside-scope'`            | `O`  | Sales outside the scope of VAT                                      | No `vatId` of either party, and no other category in the same invoice. The seller has an `id` or `legalRegistrationId` instead     |
+
+A reason stands beside the name: `tax: { category: 'exempt', exemptionReason: 'Steuerfrei nach § 4 Nr. 21 UStG' }`. The codes work as well, for example `tax: { category: 'S', rate: 19 }`. `tax: 0` fails and lists the names.
 
 An invoice for goods that go to a company in Austria:
 
@@ -212,12 +217,12 @@ export function euDelivery(order: Omit<InvoiceInput, 'buyer' | 'tax'>) {
         // The VAT identifier of the seller is part of the order.
         deliveryDate: '2026-11-30',
         delivery: { address: buyer.address },
-        tax: { category: 'K', rate: 0 },
+        tax: 'intra-community-supply',
     })
 }
 ```
 
-- `AE`, `K`, `G` and `O` have one exemption reason code each, which the XML contains without further input. `<InvoiceNotes>` shows the reason in the language of the page, for `K` "Steuerfreie innergemeinschaftliche Lieferung" or "VAT-exempt intra-community supply". Your own `exemptionReason` appears below it and in the XML.
+- All names but `'zero-rated'` and `'exempt'` have one exemption reason code each, which the XML contains without further input. `<InvoiceNotes>` shows the reason in the language of the page, for `'intra-community-supply'` "Steuerfreie innergemeinschaftliche Lieferung" or "VAT-exempt intra-community supply". Your own `exemptionReason` appears below it and in the XML.
 - The outputs report what is missing together with all other mistakes, each with the path of the input, for example `delivery.address` with the rule `BR-IC-12`.
 - The categories for the Canary Islands, Ceuta and Melilla (`L` and `M`) are not supported.
 - The table describes the data, not which category applies to a sale. Have a tax adviser decide that.
@@ -415,7 +420,7 @@ The PDF viewer shows the data of such an invoice beside its pages, compares the 
 ## Amounts and validation
 
 - Quantities, unit prices, VAT rates, percentages and amounts are non-negative numbers or decimal strings. A number counts with its shortest decimal form, so `85.1` is exactly 85.1, and the amounts are calculated from these decimals without rounding errors. A number with more than 15 significant digits fails, because it is usually the result of a calculation with rounding errors, such as `0.1 + 0.2`: round it, or pass a decimal string. Use positive quantities and write [credits](#credit-notes-and-corrected-invoices) with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values, and the charges and allowances of the invoice count before VAT.
-- The `category` of a `tax` is one of the [VAT categories](#vat-categories). Every category but `S` has a rate of 0.
+- A `tax` is a rate above 0 or one of the [VAT categories](#vat-categories). Every category but `S` has a rate of 0.
 - `validateInvoice(invoice, { profile })` returns the violations of a basic set of rules on an `Invoice` object, each with the path of the input, such as `seller.vatId`, and a message. It runs synchronously in every runtime and loads nothing, so a form can show the issues while someone types. It keeps this set on purpose: the full rules check XML, name business terms and positions in the XML instead of input paths, and differ between CII and UBL.
 - `invoiceToXml()` and `eInvoice` on `Document` check the basic set first and then the XML they write with the full rules of `validateXmlInvoice()`: the schema structure, the syntax binding, EN 16931 with its code lists and, for XRechnung, the rules of XRechnung 3.0.2. Every sample invoice of the `Standards` workflow passes them. A broken rule throws or rejects with `INVOICE_INVALID`. `details.rule` names the first broken rule and `details.validation` the check that found it: `'basic'` with [every broken rule and its input](#mistakes-in-an-invoice), or `'full'` with every finding of the XML in `details.findings`, a JSON array of `XmlInvoiceFinding` objects (rule, severity, business terms, message, line, column and path). Warnings do not fail an output.
 - `validateXmlInvoice(xml)` checks XML itself, from RentnerPDF or any other producer. The reference validators remain the authority for generated documents.
@@ -436,7 +441,7 @@ Unknown field, which createInvoice() would leave out (at cashDiscount)
 - An unknown field is a mistake in every object of the input, because the invoice would lack its value. TypeScript does not see it in data of a database or in a spread object. Take out what belongs to your application first, for example with `const { createdAt, ...buyer } = customer`. A field with the value `undefined` does not count.
 - A finished invoice can be the input of another one, such as [its credit note](#credit-notes-and-corrected-invoices). The amounts in its `totals`, its `taxBreakdown`, the `netAmount` of its lines and the amounts of percentages are calculated again.
 - An IBAN and a creditor identifier need the length of their country and matching check digits, which the rules of EN 16931 do not check. White space in them is allowed.
-- A `unitCode` has to be on the list of EN 16931.
+- A `unit` has to be one of the [names](#units), a `unitCode` on the list of EN 16931.
 
 ### The full validation
 

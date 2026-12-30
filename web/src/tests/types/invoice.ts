@@ -5,6 +5,8 @@ import type {
     InvoiceInput,
     InvoiceLineInput,
     InvoicePaymentInput,
+    InvoiceTaxShorthand,
+    InvoiceUnit,
     InvoiceUnitCode,
 } from '../../index.ts'
 
@@ -18,7 +20,25 @@ export const lines = [
         unitPrice: 9.95,
         tax: { category: 'S', rate: 7 },
     },
+    { name: 'Travel', quantity: 80, unit: 'km', unitPrice: 0.5, tax: 19 },
+    { name: 'Licence', quantity: 1, unitPrice: 50, tax: 'reverse-charge' },
+    {
+        name: 'Course',
+        quantity: 1,
+        unitPrice: 50,
+        tax: { category: 'exempt', exemptionReason: 'Education' },
+    },
 ] satisfies InvoiceLineInput[]
+
+// Only the names, so that the editor completes them and finds a wrong one.
+// @ts-expect-error: a name of a unit is in the singular
+export const hours: InvoiceUnit = 'hours'
+// @ts-expect-error: `unit` has names, `unitCode` has codes
+export const hourCode: InvoiceUnit = 'HUR'
+// @ts-expect-error: a rate alone is a number
+export const rate: InvoiceTaxShorthand = '19'
+// @ts-expect-error: the names have hyphens
+export const reverseCharge: InvoiceTaxShorthand = 'reverse charge'
 
 // The common codes are literals of the type, so that the editor completes
 // them, and every other code is still a string.

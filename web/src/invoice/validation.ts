@@ -169,7 +169,7 @@ function validateExemption(
                 report(
                     'BR-E-10',
                     `${path}.exemptionReason`,
-                    'Exempt VAT requires an exemption reason or reason code',
+                    "Exempt VAT requires an exemption reason or reason code, such as tax: { category: 'exempt', exemptionReason: '…' }",
                 )
             }
             break

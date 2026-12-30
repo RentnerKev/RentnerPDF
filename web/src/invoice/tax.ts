@@ -1,57 +1,134 @@
 // The VAT of an invoice: what its input says, and the breakdown by category
 // and rate.
+import { closestName } from '../engine/closest-name.ts'
 import { decimalAmount, readDecimal, roundDecimal } from './decimal.ts'
 import { inputObject, optionalText } from './input.ts'
 import { expected } from './issues.ts'
 import type {
     InvoiceTax,
-    InvoiceTaxInput,
+    InvoiceTaxCategory,
     InvoiceTaxSubtotal,
 } from './Types/invoice.types.ts'
 import type { ReportMistake } from './Types/issue.types.ts'
-import type { DefaultTax, ReadTax, TaxGroups } from './Types/tax.types.ts'
+import type {
+    Decimal,
+    DefaultTax,
+    ReadTax,
+    TaxGroups,
+    TaxValue,
+} from './Types/tax.types.ts'
 import {
     exemptionCodes,
-    isTaxCategory,
     knownCategories,
+    taxCategory,
+    taxNameOf,
+    taxNames,
 } from './vat-categories.ts'
 
-function invoiceTax(
-    value: InvoiceTaxInput,
+/** The names for a message. */
+function quotedTaxNames(): string {
+    return taxNames.map((name) => `"${name}"`).join(', ')
+}
+
+/** The VAT of a rate alone. It must be above 0: none can have several reasons. */
+function taxOfRate(
+    value: number,
     path: string,
     report: ReportMistake,
 ): ReadTax | undefined {
-    const input = inputObject(value, 'tax', path, report)
-    if (input === undefined) return undefined
-    const { category } = input
-    const known = isTaxCategory(category)
-    if (!known)
-        report(`${path}.category`, expected(knownCategories(), category))
-    const reasonCode = optionalText(
-        input.exemptionReasonCode,
-        `${path}.exemptionReasonCode`,
-        report,
-    )
-    const rate = readDecimal(input.rate, `${path}.rate`, report)
-    const exemptionReason = optionalText(
-        input.exemptionReason,
-        `${path}.exemptionReason`,
-        report,
-    )
-    if (!known || rate === undefined) return undefined
+    if (value === 0) {
+        report(
+            path,
+            `A VAT rate of 0 needs its reason. Use a name instead: ${quotedTaxNames()}`,
+        )
+        return undefined
+    }
+    if (value > 0 && value < 1) {
+        const percent = Number((value * 100).toPrecision(12))
+        report(
+            path,
+            `The VAT rate is a percentage: ${percent} instead of ${value}`,
+        )
+        return undefined
+    }
+    const rate = readDecimal(value, path, report)
+    return rate && readTax('S', rate)
+}
+
+/** What a wrong text was probably meant to be, as a question. */
+function taxHint(text: string): string {
+    const rate = /^\s*([1-9]\d*(?:[.,]\d+)?)\s*%?\s*$/u.exec(text)?.[1]
+    if (rate !== undefined) return `Did you mean ${rate.replace(',', '.')}?`
+    const code = taxCategory(text.trim().toUpperCase())
+    const name =
+        (code && taxNameOf(code)) ??
+        closestName(text.trim().replaceAll(/[\s_]+/gu, '-'), taxNames)
+    return name === undefined ? '' : `Did you mean "${name}"?`
+}
+
+function readTax(
+    category: InvoiceTaxCategory,
+    rate: Decimal,
+    exemptionReason?: string,
+    exemptionReasonCode = exemptionCodes[category],
+): ReadTax {
     return {
         rate,
         tax: Object.freeze({
             category,
             rate: rate.text,
             exemptionReason,
-            exemptionReasonCode: reasonCode ?? exemptionCodes[category],
+            exemptionReasonCode,
         }),
     }
 }
 
+function invoiceTax(
+    value: TaxValue,
+    path: string,
+    report: ReportMistake,
+): ReadTax | undefined {
+    if (typeof value === 'number') return taxOfRate(value, path, report)
+    if (typeof value === 'string' && taxNames.includes(value))
+        return invoiceTax({ category: value }, path, report)
+    if (typeof value !== 'object' || value === null) {
+        report(
+            path,
+            expected(
+                `a VAT rate in percent, such as 19, or one of the names ${quotedTaxNames()}`,
+                value,
+                typeof value === 'string' ? taxHint(value) : '',
+            ),
+        )
+        return undefined
+    }
+    const input = inputObject(value, 'tax', path, report)
+    if (input === undefined) return undefined
+    const category = taxCategory(input.category)
+    if (category === undefined)
+        report(`${path}.category`, expected(knownCategories(), input.category))
+    const reasonCode = optionalText(
+        input.exemptionReasonCode,
+        `${path}.exemptionReasonCode`,
+        report,
+    )
+    const isFree = category !== undefined && category !== 'S'
+    const rate = readDecimal(
+        input.rate ?? (isFree ? 0 : undefined),
+        `${path}.rate`,
+        report,
+    )
+    const exemptionReason = optionalText(
+        input.exemptionReason,
+        `${path}.exemptionReason`,
+        report,
+    )
+    if (category === undefined || rate === undefined) return undefined
+    return readTax(category, rate, exemptionReason, reasonCode)
+}
+
 export function defaultTax(
-    value: InvoiceTaxInput | undefined,
+    value: TaxValue | undefined,
     report: ReportMistake,
 ): DefaultTax {
     const given = value !== undefined
@@ -60,7 +137,7 @@ export function defaultTax(
 
 /** The VAT of the line, allowance or charge at `path`, or else that of the invoice. */
 export function itemTax(
-    value: InvoiceTaxInput | undefined,
+    value: TaxValue | undefined,
     path: string,
     { given, read }: DefaultTax,
     report: ReportMistake,

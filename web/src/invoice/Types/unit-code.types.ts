@@ -32,6 +32,37 @@ export type CommonUnitCode =
     | 'P1'
 
 /**
+ * @experimental The common units in plain words. Other units have a code, see
+ * `unitCode`.
+ */
+export type InvoiceUnit =
+    | 'unit'
+    | 'piece'
+    | 'set'
+    | 'pair'
+    | 'lump-sum'
+    | 'second'
+    | 'minute'
+    | 'hour'
+    | 'day'
+    | 'week'
+    | 'month'
+    | 'year'
+    | 'g'
+    | 'kg'
+    | 't'
+    | 'mm'
+    | 'cm'
+    | 'm'
+    | 'km'
+    | 'm2'
+    | 'm3'
+    | 'ml'
+    | 'l'
+    | 'kWh'
+    | 'percent'
+
+/**
  * @experimental UN/ECE unit of measure. The editor completes the common codes;
  * every other code of the list works too.
  */
