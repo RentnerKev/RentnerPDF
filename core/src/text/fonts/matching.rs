@@ -323,6 +323,19 @@ impl FontRegistry {
     /// It stays the family of the file if that has another width, or a style
     /// that the larger family lacks.
     pub(super) fn default_family(&self) -> Option<&Family> {
+        match &self.default_family {
+            Some(key) => self.family(key),
+            None => self.first_family(),
+        }
+    }
+
+    /// Keeps the default family that the fonts so far have, whatever fonts
+    /// come later.
+    pub(crate) fn keep_default_family(&mut self) {
+        self.default_family = self.first_family().map(|family| family.key.as_str().into());
+    }
+
+    fn first_family(&self) -> Option<&Family> {
         let family = self.family(&self.families.first()?.key)?;
         let Some((face, name)) = self
             .faces

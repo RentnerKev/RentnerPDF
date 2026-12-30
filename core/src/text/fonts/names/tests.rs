@@ -456,6 +456,24 @@ fn the_default_family_keeps_a_width_and_a_style_of_its_own() {
 }
 
 #[test]
+fn a_later_file_keeps_the_default_family() {
+    let light = || file("Example Light", "Regular", "Example-Light", 300);
+    let regular = || file("Example", "Regular", "Example-Regular", 400);
+    // Its name does not say its weight, so it belongs to `Example Light`.
+    let bold = || file("Example Light", "Bold", "Other-Name", 700);
+    let mut fonts = registry([light(), regular()]);
+    fonts.keep_default_family();
+    assert!(fonts.register(font(bold()), FontOrigin::User).is_ok());
+    assert_eq!(chosen(&fonts, &default(400)), 1);
+    // The default family gets the weights that come later.
+    let mut fonts = registry([light()]);
+    fonts.keep_default_family();
+    assert_eq!(chosen(&fonts, &default(400)), 0);
+    assert!(fonts.register(font(regular()), FontOrigin::User).is_ok());
+    assert_eq!(chosen(&fonts, &default(400)), 1);
+}
+
+#[test]
 fn a_weight_of_the_bundled_family_completes_it() {
     let bundled = |fonts: &mut FontRegistry| {
         for weight in [400, 700] {

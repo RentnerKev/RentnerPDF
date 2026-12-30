@@ -213,6 +213,8 @@ pub(crate) struct FontRegistry {
     faces: Arc<Vec<Arc<Face>>>,
     /// In registration order of each family's first face.
     families: Arc<Vec<Family>>,
+    /// The key of the default family, once `keep_default_family` set it.
+    default_family: Option<Arc<str>>,
     fallback: Arc<[FontFallbackRule]>,
 }
 
