@@ -42,6 +42,11 @@ async function contentOf(source: InvoiceSource): Promise<string | Uint8Array> {
     )
 }
 
+/** `slice()` of a Node.js `Buffer` would share its memory. */
+function ownCopy(xml: string | Uint8Array): string | Uint8Array<ArrayBuffer> {
+    return typeof xml === 'string' ? xml : new Uint8Array(xml)
+}
+
 function nameOf(source: InvoiceSource): string | undefined {
     const name: unknown =
         typeof source === 'object' && 'name' in source ? source.name : undefined
@@ -167,7 +172,7 @@ function opened(
         invoice: receivedInvoice(xmlInvoice),
         xmlInvoice,
         // A copy, so that a change of it does not reach the functions.
-        xml: typeof xml === 'string' ? xml : xml.slice(),
+        xml: ownCopy(xml),
         fileName,
         validate: async () => validationResult(await validation()),
         toReport: async () =>
@@ -204,7 +209,7 @@ export async function openInvoiceWith(
     const file: InvoiceXml | InvoiceProblem = isPdf
         ? await xmlOfPdf(platform, content, signal)
         : {
-              xml: content.slice(),
+              xml: ownCopy(content),
               fileName: options.fileName ?? nameOf(source),
           }
     if ('code' in file) return file

@@ -109,6 +109,19 @@ describe('a file with an invoice', () => {
         expect(expected.xml).toBe(text)
     })
 
+    test('keeps its XML when the bytes change, also those of a Buffer', async () => {
+        for (const source of [Buffer.from(xml), new Uint8Array(xml)]) {
+            // eslint-disable-next-line no-await-in-loop -- one engine
+            const received = await opened(source)
+            source.fill(0)
+            expect(received.xml).toEqual(xml)
+            if (typeof received.xml !== 'string') received.xml.fill(0)
+            // eslint-disable-next-line no-await-in-loop -- one engine
+            const { valid } = await received.validate()
+            expect(valid).toBe(true)
+        }
+    })
+
     test('the name of the XML can be given', async () => {
         const { fileName, toReport } = await opened(xml, { fileName: 'a.xml' })
         expect(fileName).toBe('a.xml')
