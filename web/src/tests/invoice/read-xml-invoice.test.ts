@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+    type Invoice,
     type InvoiceLineAllowance,
     type InvoicePartyInput,
     type InvoiceTax,
@@ -166,6 +167,20 @@ function party(input: Partial<InvoicePartyInput>) {
         address: input.address,
         contact: input.contact,
     }
+}
+
+/** The payment means that `format` has for an invoice. */
+function paymentMeans({ payment }: Invoice, format: InvoiceXmlFormat) {
+    if (payment === undefined)
+        return format === 'factur-x' ? [] : [{ typeCode: '1' }]
+    const { meansCode, iban } = payment
+    return [
+        {
+            typeCode: meansCode,
+            creditTransfer:
+                meansCode === '59' ? undefined : { accountId: iban },
+        },
+    ]
 }
 
 /** The VAT of a line, allowance or charge; only the breakdown has a reason. */
@@ -352,20 +367,7 @@ describe('the invoice data of the XML', () => {
                                       date: invoice.deliveryDate,
                                       address: invoice.delivery?.address,
                                   },
-                        payment: {
-                            means: [
-                                {
-                                    typeCode: invoice.payment?.meansCode,
-                                    creditTransfer:
-                                        invoice.payment?.meansCode === '59'
-                                            ? undefined
-                                            : {
-                                                  accountId:
-                                                      invoice.payment?.iban,
-                                              },
-                                },
-                            ],
-                        },
+                        payment: { means: paymentMeans(invoice, format) },
                         allowances: invoice.allowances.map((allowance) => ({
                             ...entry(allowance, 'false'),
                             tax: itemTax(allowance.tax),

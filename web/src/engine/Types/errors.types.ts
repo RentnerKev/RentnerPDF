@@ -14,7 +14,7 @@ import type { RentnerPdfWarningCode } from './render-result.types.ts'
  * findings as JSON in `details.findings`), or invoice XML that
  * `renderXmlInvoice()` cannot read (`details.status`). For wrong values and
  * basic rules, `path` and `details.rule` are those of the first mistake, and
- * `details.issues` lists all as the JSON of an `InvoiceIssue[]`.
+ * `error.issues` lists all, as `details.issues` does as JSON.
  */
 export type RentnerPdfErrorCode =
     | 'INVALID_DOCUMENT'

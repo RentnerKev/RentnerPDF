@@ -354,6 +354,16 @@ export interface InvoiceInput {
     readonly notes?: readonly string[]
 }
 
+type Changeable = Omit<InvoiceInput, 'type' | 'number' | 'issueDate'>
+
+/**
+ * @experimental What a credit note or a corrected invoice has instead of the
+ * values of its invoice. A field with the value `undefined` is left out.
+ */
+export type InvoiceChanges = Pick<InvoiceInput, 'number' | 'issueDate'> & {
+    readonly [Field in keyof Changeable]?: Changeable[Field] | undefined
+}
+
 /** @experimental */
 export interface InvoiceLine extends Omit<InvoiceLineInput, 'unit'> {
     readonly id: string

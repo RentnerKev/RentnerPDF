@@ -1,3 +1,4 @@
+import type { InvoiceIssue } from '../invoice/Types/invoice.types.ts'
 import { formatSource } from '../jsx/source.ts'
 import type { SourceLocation } from '../jsx/Types/element.types.ts'
 import { isWarningCode } from './render-result.ts'
@@ -65,6 +66,11 @@ export class RentnerPdfError extends Error {
     /** Code-specific facts, such as the rule of an invalid e-invoice. */
     declare readonly details?: Readonly<Record<string, string>>
     /**
+     * Every mistake in an invoice, each with its `rule`, `path` and `message`:
+     * those of `createInvoice()`, `invoiceToXml()` and `eInvoice`.
+     */
+    declare readonly issues?: readonly InvoiceIssue[]
+    /**
      * Components that were rendering when the error occurred, innermost
      * first, like React's component stack. Errors thrown by your components
      * get the same property.
@@ -95,6 +101,12 @@ export class RentnerPdfError extends Error {
         }
         if (options?.details !== undefined) {
             this.details = Object.freeze({ ...options.details })
+            const { issues } = options.details
+            // Not enumerable: a log of the error has them in its details.
+            if (issues !== undefined)
+                Object.defineProperty(this, 'issues', {
+                    value: JSON.parse(issues),
+                })
         }
     }
 }
