@@ -119,6 +119,8 @@ pub mod text;
 #[doc(hidden)]
 #[forbid(unsafe_code)]
 pub mod typescript;
+#[forbid(unsafe_code)]
+mod view;
 #[cfg(feature = "viewer")]
 pub mod viewer;
 #[forbid(unsafe_code)]

@@ -20,6 +20,8 @@ mod font_text;
 mod form_fields;
 #[path = "viewer/gradients.rs"]
 mod gradients;
+#[path = "viewer/initial_view.rs"]
+mod initial_view;
 #[path = "viewer/meshes.rs"]
 mod meshes;
 #[path = "viewer/opacity.rs"]

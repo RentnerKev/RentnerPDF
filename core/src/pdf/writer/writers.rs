@@ -3,7 +3,7 @@ use std::ops::{Deref, DerefMut};
 
 use super::types::*;
 use super::{
-    Array, Chunk, Date, Dict, Name, Obj, Primitive, Rect, Ref, Str, Stream, TextStr, Writer,
+    Array, Chunk, Date, Dict, Name, Null, Obj, Primitive, Rect, Ref, Str, Stream, TextStr, Writer,
 };
 
 macro_rules! dereference {
@@ -245,6 +245,23 @@ impl Destination<'_> {
 
     pub fn xyz(mut self, left: f32, top: f32, zoom: Option<f32>) {
         self.0.item(Name(b"XYZ")).item(left).item(top);
+        self.0.item(zoom.unwrap_or(0.0));
+    }
+
+    /// The whole page fits the window.
+    pub fn fit(mut self) {
+        self.0.item(Name(b"Fit"));
+    }
+
+    /// The width of the page fits the window.
+    pub fn fit_width(mut self) {
+        self.0.item(Name(b"FitH")).item(Null);
+    }
+
+    /// The start of the page at `zoom`, or at that of the reader. Edge takes
+    /// the coordinates of the upper left corner for a place further down.
+    pub fn zoomed(mut self, zoom: Option<f32>) {
+        self.0.item(Name(b"XYZ")).item(Null).item(Null);
         self.0.item(zoom.unwrap_or(0.0));
     }
 }

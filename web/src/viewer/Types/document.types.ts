@@ -14,6 +14,7 @@ import type {
     ViewerLayoutInput,
 } from './protocol.types.ts'
 import type {
+    PdfInitialView,
     PdfInvoiceFile,
     PdfOutlineItem,
     PdfPageContent,
@@ -107,6 +108,7 @@ export interface PageRenderer {
     ): Promise<PdfPageFrame | PdfPageBitmap>
     content(index: number): Promise<PdfPageContent>
     readonly encrypted: boolean
+    readonly initialView?: PdfInitialView | undefined
     /** How many milliseconds the worker took for the last page. */
     readonly pageTime: number
     outline(): Promise<readonly PdfOutlineItem[]>

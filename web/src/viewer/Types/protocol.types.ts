@@ -3,6 +3,7 @@ import type { PageSelection } from '../../engine/Types/page-export.types.ts'
 import type { XmlInvoiceReadLimits } from '../../invoice/Types/xml-invoice-reader.types.ts'
 import type { WorkerError } from '../../worker/Types/protocol.types.ts'
 import type {
+    PdfInitialView,
     PdfInvoiceFile,
     PdfPageContent,
     PdfPageFrame,
@@ -91,6 +92,8 @@ export type ViewerRequest =
           /** The module that decrypts the file, if the page has it. */
           security?: object
           partial?: boolean
+          /** The page knows how the file asks to be opened, or goes without. */
+          skipsView?: boolean
       }
     | { type: 'outline' }
     | { type: 'invoice' }
@@ -138,12 +141,20 @@ export type ViewerResponse =
           type: 'opened'
           encrypted: boolean
           sizes: Float64Array<ArrayBuffer>
+          /** Without `skipsView`. */
+          initialView?: PdfInitialView
           cachedModule?: object
           /** The module that decrypted the file, for the page to keep. */
           security?: object
       }
     | { type: 'locked'; cachedModule?: object }
-    | { type: 'missing'; id: number; cachedModule?: object }
+    | {
+          type: 'missing'
+          id: number
+          /** Only how the file asks to be opened needs the object. */
+          isOptional?: boolean
+          cachedModule?: object
+      }
     | { type: 'outline'; items: readonly PdfOutlineItem[] }
     | { type: 'invoice'; file?: PdfInvoiceFile }
     /** The JSON of the `XmlInvoiceReading`, or of the `XmlInvoiceValidation`. */

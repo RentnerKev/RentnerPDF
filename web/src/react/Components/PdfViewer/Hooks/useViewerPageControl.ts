@@ -19,6 +19,8 @@ export function useViewerPageControl(
     pageCount: number,
     activePage: number,
     goToPage: ViewerPageNavigation,
+    /** The page a new document opens at without `page`, counted from 1. */
+    firstPage = 1,
 ): void {
     const [checks, setChecks] = useState(0)
     const report = useLatest(onPageChange)
@@ -39,8 +41,10 @@ export function useViewerPageControl(
         if (!isNewDocument && last?.page === page) return
         if (page === undefined) {
             applied.current = { session, page }
-            // Every document opens at its first page.
-            if (isNewDocument) move.current = { from: activePage, to: 0 }
+            if (!isNewDocument) return
+            const to = normalizeViewerPage(firstPage, pageCount) - 1
+            move.current = { from: activePage, to }
+            if (to > 0) goToPage(to)
             return
         }
 
@@ -66,7 +70,7 @@ export function useViewerPageControl(
         const to = normalizeViewerPage(page, pageCount) - 1
         move.current = { from: activePage, to }
         if (isNewDocument || to !== activePage) goToPage(to)
-    }, [page, session, pageCount, activePage, goToPage, checks])
+    }, [page, session, pageCount, activePage, goToPage, firstPage, checks])
 
     useEffect(() => {
         if (session === undefined || pageCount === 0) return

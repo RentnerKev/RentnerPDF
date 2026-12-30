@@ -14,6 +14,7 @@ use crate::pdf::outline::Outline;
 use crate::pdf::page::{Page, PageSettings};
 use crate::pdf::serialize::{SerializeSettings, Serializer};
 use crate::pdf::tagging::TagTree;
+use crate::pdf::view::OpeningView;
 
 /// A PDF document under construction.
 pub struct Document {
@@ -59,6 +60,11 @@ impl Document {
     /// Sets the metadata of the document: the Info dictionary and the XMP packet.
     pub fn set_metadata(&mut self, metadata: Metadata) {
         self.ser.metadata = Some(metadata);
+    }
+
+    /// Sets how a reader opens the document.
+    pub fn set_opening_view(&mut self, view: OpeningView) {
+        self.ser.opening_view = Some(view);
     }
 
     /// Sets the outline of the document. An empty outline is ignored unless a validator

@@ -34,6 +34,7 @@ export type {
     PdfFormField,
     PdfFormValues,
     PdfHighlight,
+    PdfInitialView,
     PdfInvoiceFile,
     PdfMergeSource,
     PdfOutlineItem,

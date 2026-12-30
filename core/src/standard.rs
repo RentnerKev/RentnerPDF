@@ -137,6 +137,16 @@ pub(crate) fn validate(document: &Document) -> Result<(), Error> {
         return Ok(());
     };
     let name = standard.as_str();
+    if document
+        .initial_view
+        .as_ref()
+        .is_some_and(|view| view.print == Some(true))
+    {
+        return Err(violation(
+            format!("{name} does not allow a file to open the print dialog; leave out `print`"),
+            "initialView.print",
+        ));
+    }
     if document.meta.creation_date.is_none() {
         return Err(violation(
             format!(
@@ -385,6 +395,10 @@ pub(crate) fn violation_error<'a>(
         ValidationError::MissingAltText(location) => (
             "a figure has no alt text".to_owned(),
             *location,
+        ),
+        ValidationError::OpensPrintDialog => (
+            "the standard does not allow a file to open the print dialog".to_owned(),
+            None,
         ),
         ValidationError::MissingHeadingTitle => (
             "a heading has no text".to_owned(),

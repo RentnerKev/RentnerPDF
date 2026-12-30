@@ -81,7 +81,7 @@ function isoDate(date: Date | string): string {
 }
 
 function meta(attributes: DocumentAttributes): Meta | undefined {
-    const { keywords, lang, dir, creator, creationDate, xmp } = attributes
+    const { keywords, lang, dir, creator, xmp } = attributes
     const result: Meta = {}
     for (const key of ['title', 'author', 'subject'] as const) {
         const value = attributes[key]
@@ -91,8 +91,9 @@ function meta(attributes: DocumentAttributes): Meta | undefined {
     if (lang !== undefined) result.lang = lang
     if (dir !== undefined) result.dir = dir
     if (creator !== undefined) result.creator = creator
-    if (creationDate !== undefined) {
-        result.creationDate = isoDate(creationDate)
+    for (const key of ['creationDate', 'modificationDate'] as const) {
+        const value = attributes[key]
+        if (value !== undefined) result[key] = isoDate(value)
     }
     if (xmp !== undefined) {
         result.xmp = Array.from(xmp, (schema) => ({
@@ -284,6 +285,7 @@ export function document(
         tagged,
         debugLayout,
         hyphenation,
+        initialView,
     } = attributes
     if (hyphenation !== undefined) {
         result.hyphenation = { ...hyphenation }
@@ -308,6 +310,7 @@ export function document(
     }
     if (tagged !== undefined) result.tagged = tagged
     if (debugLayout !== undefined) result.debugLayout = debugLayout
+    if (initialView !== undefined) result.initialView = { ...initialView }
     return markUnknown('Document', attributes, result)
 }
 

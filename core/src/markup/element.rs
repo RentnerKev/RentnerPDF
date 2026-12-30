@@ -248,12 +248,14 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, 
         factur_x: None,
         tagged: None,
         debug_layout: None,
+        initial_view: None,
     };
     let debug = read(Kind::Document, attributes, &mut |name, value| {
         Some(match name {
             "tagged" => set(&mut document.tagged, values::boolean(value)),
             "debug-layout" => set(&mut document.debug_layout, values::boolean(value)),
             "hyphenation" => set(&mut document.hyphenation, values::json(value)),
+            "initial-view" => set(&mut document.initial_view, values::json(value)),
             "title" => set(&mut meta.title, values::string(value)),
             "author" => set(&mut meta.author, values::string(value)),
             "subject" => set(&mut meta.subject, values::string(value)),
@@ -262,6 +264,7 @@ pub(super) fn document<'a>(attributes: Attributes<'a, '_>) -> Result<(Document, 
             "dir" => set(&mut meta.dir, values::keyword(value)),
             "creator" => set(&mut meta.creator, values::string(value)),
             "creation-date" => set(&mut meta.creation_date, values::string(value)),
+            "modification-date" => set(&mut meta.modification_date, values::string(value)),
             "standards" => values::json(value).map(|standards| document.standards = standards),
             "form-fields" => values::json(value).map(|fields| document.form_fields = fields),
             "attachments" => {

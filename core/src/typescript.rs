@@ -192,7 +192,7 @@ macro_rules! union_type {
 pub(crate) use union_type;
 
 /// The IR sources, for the doc comments of their fields.
-const SOURCES: [&str; 10] = [
+const SOURCES: [&str; 11] = [
     include_str!("ir.rs"),
     include_str!("ir/fields.rs"),
     include_str!("ir/form.rs"),
@@ -202,6 +202,7 @@ const SOURCES: [&str; 10] = [
     include_str!("ir/table.rs"),
     include_str!("ir/tagged.rs"),
     include_str!("ir/template.rs"),
+    include_str!("ir/view.rs"),
     include_str!("ir/xmp.rs"),
 ];
 

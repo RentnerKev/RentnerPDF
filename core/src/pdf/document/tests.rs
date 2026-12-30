@@ -362,6 +362,35 @@ fn a_relaxed_finish_returns_the_file_and_the_report() {
 }
 
 #[test]
+fn a_standard_for_archives_does_not_allow_the_print_dialog() {
+    for (validator, is_allowed) in [
+        (Some(Archival::A1_B), false),
+        (Some(Archival::A3_B), false),
+        (Some(Archival::A4), false),
+        (None, true),
+    ] {
+        let mut builder = ConfigurationBuilder::new();
+        if let Some(validator) = validator {
+            builder = builder.with_archival_validator(validator);
+        }
+        let mut document = Document::new_with(SerializeSettings {
+            configuration: builder.finish().unwrap(),
+            ..settings()
+        });
+        document.set_opening_view(OpeningView {
+            print: true,
+            ..OpeningView::default()
+        });
+        document.start_page().finish();
+        let (_, report) = document.finish_relaxed().unwrap();
+        let is_reported = report
+            .iter()
+            .any(|(error, _)| matches!(error, ValidationError::OpensPrintDialog));
+        assert_eq!(is_reported, !is_allowed, "{validator:?}");
+    }
+}
+
+#[test]
 fn deferred_compression_matches_immediate_compression() {
     let build = |deferred: bool| {
         let mut document = Document::new_with(SerializeSettings {

@@ -1,7 +1,7 @@
 import type { PdfPageSize } from '../../../viewer/core.ts'
 import type {
     PdfViewerPageMode,
-    PdfViewerProps,
+    ViewerFit,
     ViewerLayout,
     ViewerPageLayout,
     ViewerPagePlacement,
@@ -10,6 +10,8 @@ import type {
 
 export const pageInset = 20
 const pageGap = pageInset
+/** Below this width, no tab of the sidebar opens by itself. */
+export const narrowViewer = 560
 const minZoom = 0.25
 const maxZoom = 4
 const zoomStops = [minZoom, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, maxZoom]
@@ -37,14 +39,43 @@ export function normalizeViewerScale(scale: number): number {
         : 1
 }
 
+/** The page `index` with the one beside it: what a fitted zoom is for. */
+export function viewerRow(
+    sizes: readonly PdfPageSize[] | undefined,
+    index: number,
+    mode: PdfViewerPageMode,
+): readonly PdfPageSize[] {
+    if (sizes === undefined) return []
+    const count = mode === 'spread' ? 2 : 1
+    const start = index < sizes.length ? index - (index % count) : 0
+    return sizes.slice(start, start + count)
+}
+
 /**
  * The largest zoom that fits the width while the reader has chosen none:
- * 100%, or the largest zoom for `'page-width'`.
+ * 100%, or the largest zoom for `'page-width'`. For `'page'` the height of
+ * the window limits it, so that the pages of `row` fit as a whole.
  */
 export function viewerFitLimit(
-    initialScale: PdfViewerProps['initialScale'],
+    fit: ViewerFit | undefined,
+    height: number,
+    rotation: ViewerRotation,
+    row: readonly PdfPageSize[],
+    ratio = 1,
 ): number {
-    return initialScale === 'page-width' ? maxZoom : 1
+    if (fit === undefined) return 1
+    if (fit === 'page-width' || height <= 0) return maxZoom
+    const swap = rotation === 90 || rotation === 270
+    const tallest = Math.max(
+        1,
+        ...row.map((size) => (swap ? size.width : size.height)),
+    )
+    // Pages round up to whole pixels: one more would need a scroll bar.
+    const room = Math.max(0, Math.floor((height - 2 * pageInset) * ratio))
+    const limit = room / (tallest * ratio)
+    return pagePixels(tallest, limit * ratio) > room
+        ? Math.max(0, room - 1) / (tallest * ratio)
+        : limit
 }
 
 /** The page to show for `page`, counted from 1, in a document of `pageCount`. */

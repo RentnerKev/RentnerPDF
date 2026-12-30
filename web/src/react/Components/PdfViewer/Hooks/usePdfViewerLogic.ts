@@ -7,6 +7,7 @@ import {
     type ChangeEvent,
     type KeyboardEvent,
 } from 'react'
+import type { PdfInitialView } from '../../../../viewer/core.ts'
 import { xmlInvoiceDocument } from '../../../../viewer/internal-document.ts'
 import type {
     PdfViewerLogicResult,
@@ -30,13 +31,17 @@ import { downloadName } from '../viewer-files.ts'
 import {
     fitViewerScale,
     layoutViewerPages,
+    normalizeViewerPage,
     rotateViewerPage,
     viewerDestination,
+    viewerFitLimit,
+    viewerRow,
     viewerZoomStops,
 } from '../viewer-layout.ts'
 import { scrollInto, scrollToPlace } from '../viewer-scroll.ts'
 import { viewerParts } from '../viewer-styles.ts'
 import { usePdfViewerAppearance } from './usePdfViewerAppearance.ts'
+import { useRoomForPages } from './useRoomForPages.ts'
 import { useViewerAnnotations } from './useViewerAnnotations.ts'
 import { useViewerArrangement } from './useViewerArrangement.ts'
 import { useViewerFiles } from './useViewerFiles.ts'
@@ -65,7 +70,8 @@ export function usePdfViewerLogic(
         toolbar,
         fileName,
         sidebar,
-        initialPageMode = 'single',
+        initialPageMode,
+        initialView: followsView = true,
         onFormChange,
         formFonts,
         onAnnotationsChange,
@@ -90,12 +96,14 @@ export function usePdfViewerLogic(
         undefined,
     )
     const zoomChoice = useViewerScale(props)
-    const { selectedScale, fitLimit } = zoomChoice.state
+    const { selectedScale, fit } = zoomChoice.state
     const { setOwnScale } = zoomChoice.setter
     const [pageEntry, setPageEntry] = useState<string>()
     const [selectedPage, setSelectedPage] = useState<number>()
     const [rotation, setRotation] = useState<ViewerRotation>(0)
-    const [pageMode, setPageMode] = useState<PdfViewerPageMode>(initialPageMode)
+    const [pageMode, setPageMode] = useState<PdfViewerPageMode>(
+        initialPageMode ?? 'single',
+    )
     const [theme, setTheme] = useState<PdfViewerTheme>(initialTheme)
     const [prevInitialTheme, setPrevInitialTheme] =
         useState<PdfViewerTheme>(initialTheme)
@@ -130,7 +138,7 @@ export function usePdfViewerLogic(
         (tools.invoice || sidebar === 'invoice')
     const {
         state: { tab: sidebarTab, isShown: isSidebarShown },
-        handler: { showTab, makeWay, toggle: toggleTab },
+        handler: { showTab, makeWay, followTab, closeAsked, toggle: toggleTab },
     } = useViewerSidebarTab(
         sidebar,
         {
@@ -142,13 +150,38 @@ export function usePdfViewerLogic(
         cover,
     )
 
-    const [prevSession, setPrevSession] = useState(session)
+    const [prevSession, setPrevSession] = useState<object>()
+    const [view, setView] = useState<PdfInitialView>()
+    /** The page that the document opened at, counted from 1. */
+    const [firstPage, setFirstPage] = useState(1)
     if (prevSession !== session) {
         setPrevSession(session)
         setPageEntry(undefined)
         setSelectedPage(undefined)
         setRotation(0)
+        const nextView = followsView ? pdf?.initialView : undefined
+        // What one document asked for does not stay for the next one, but what
+        // the reader chose does.
+        if (session !== undefined) {
+            setView(nextView)
+            setFirstPage(props.page ?? nextView?.page ?? 1)
+            if (nextView?.zoom ?? view?.zoom)
+                zoomChoice.handler.followZoom(nextView?.zoom)
+            if (nextView?.layout ?? view?.layout)
+                setPageMode(
+                    initialPageMode ??
+                        (nextView?.layout?.startsWith('spread')
+                            ? 'spread'
+                            : 'single'),
+                )
+            if (nextView?.sidebar ?? view?.sidebar) followTab(nextView?.sidebar)
+        }
     }
+    // Without a wish for the zoom, the first page fits, as always.
+    const fittedPage =
+        fit === undefined
+            ? 0
+            : normalizeViewerPage(firstPage, sizes?.length ?? 1) - 1
 
     const {
         layout,
@@ -165,7 +198,8 @@ export function usePdfViewerLogic(
         sizes,
         session,
         selectedScale,
-        fitLimit,
+        fit,
+        fittedPage,
         rotation,
         pageMode,
         selectedPage,
@@ -266,7 +300,15 @@ export function usePdfViewerLogic(
         syncScroll(0)
     }, [session, syncScroll])
     // Moves after the scroll position of the last document is gone.
-    useViewerPageControl(props, session, pageCount, activePage, goToPage)
+    useViewerPageControl(
+        props,
+        session,
+        pageCount,
+        activePage,
+        goToPage,
+        firstPage,
+    )
+    useRoomForPages(viewer, view?.sidebar && view, closeAsked)
 
     function changeView(
         nextSelectedScale: number | undefined,
@@ -277,15 +319,22 @@ export function usePdfViewerLogic(
         const page = layout.pages[activePage]
         if (sizes === undefined || element === null || page === undefined)
             return
+        const row = viewerRow(sizes, fittedPage, nextPageMode)
         const nextScale =
             nextSelectedScale ??
             fitViewerScale(
-                sizes[0],
+                row[0],
                 element.clientWidth,
                 nextRotation,
-                nextPageMode === 'spread' ? sizes[1] : undefined,
+                row[1],
                 ratio,
-                fitLimit,
+                viewerFitLimit(
+                    fit,
+                    element.clientHeight,
+                    nextRotation,
+                    row,
+                    ratio,
+                ),
             )
         const target = layoutViewerPages(
             sizes,

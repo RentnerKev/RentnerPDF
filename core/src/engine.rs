@@ -587,6 +587,12 @@ impl Engine {
             output.paint(text, |_, _| {})?;
             return Err(error);
         }
+        if let Some(view) = &document.initial_view
+            && let Err(error) = crate::view::check_page(view, output.page_count())
+        {
+            output.paint(text, |_, _| {})?;
+            return Err(error);
+        }
         warnings.append(&mut output.warnings);
         finish(output, text, parallel, assets, document, warnings)
     }

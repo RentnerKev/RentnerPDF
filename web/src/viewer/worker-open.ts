@@ -2,6 +2,7 @@ import { utf8Encoder } from '../engine/bytes.ts'
 import { readBlob } from './blobs.ts'
 import { decrypt } from './security-module.ts'
 import type { ViewerRequest } from './Types/protocol.types.ts'
+import type { PdfInitialView } from './Types/viewer.types.ts'
 import type {
     LayoutExports,
     PdfExports,
@@ -27,6 +28,7 @@ export async function open({
     isEncrypted,
     security,
     partial,
+    skipsView = false,
 }: Extract<ViewerRequest, { type: 'open' }>): Promise<
     ViewerExports | undefined
 > {
@@ -60,7 +62,7 @@ export async function open({
         }
         write(layoutViewer, ir)
         check(layoutViewer.rpdf_viewer_open_layout())
-        return emitOpened(layoutViewer, compiled, isReturned)
+        return emitOpened(layoutViewer, compiled, isReturned, skipsView)
     }
 
     if (password !== undefined && password.length > 4096)
@@ -82,11 +84,18 @@ export async function open({
         // Few files are encrypted: free the copy, and read those again.
         pdf = undefined
         status = pdfViewer.rpdf_viewer_open()
-        const missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
+        let missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
+        const isOptional = !missing && !status && !skipsView
+        if (partial && isOptional) {
+            // In a part of the file, its objects can be missing, too.
+            initialView(pdfViewer)
+            missing = pdfViewer.rpdf_viewer_take_missing() >>> 0
+        }
         if (partial && (missing || status)) {
             post({
                 type: 'missing',
                 id: missing,
+                isOptional,
                 cachedModule: isReturned ? compiled : undefined,
             })
             return undefined
@@ -122,14 +131,37 @@ export async function open({
         pdfViewer,
         compiled,
         isReturned,
+        skipsView,
         returnModule === true && !security ? decryption : undefined,
     )
+}
+
+const layouts = ['single', 'spread', 'spread-after-cover'] as const
+const sidebars = ['outline', 'thumbnails', 'attachments', 'none'] as const
+
+/** Reads the numbers of `rpdf_viewer_initial_view`. */
+function initialView(viewer: ViewerExports): PdfInitialView | undefined {
+    const [page = 0, zoom = 0, arrangement = 0, tab = 0] = [0, 1, 2, 3].map(
+        (part) => viewer.rpdf_viewer_initial_view(part),
+    )
+    if (!page && !zoom && !arrangement && !tab) return undefined
+    const layout = layouts[Math.abs(arrangement) - 1]
+    const sidebar = sidebars[tab - 1]
+    return {
+        ...(page && { page }),
+        ...(zoom > 0 && { zoom: Math.round(zoom * 10_000) / 10_000 }),
+        ...(zoom < 0 && { zoom: zoom === -1 ? 'page' : 'page-width' }),
+        ...(layout && { layout }),
+        ...(arrangement < 0 && { scroll: false }),
+        ...(sidebar && { sidebar }),
+    }
 }
 
 function emitOpened(
     viewer: ViewerExports,
     compiled: object,
     isReturned: boolean,
+    skipsView: boolean,
     security?: object,
 ): ViewerExports {
     const sizes = new Float64Array(viewer.rpdf_viewer_page_count() * 2)
@@ -144,6 +176,7 @@ function emitOpened(
                 'rpdf_viewer_is_encrypted' in viewer &&
                 Boolean((viewer as PdfExports).rpdf_viewer_is_encrypted()),
             sizes,
+            initialView: skipsView ? undefined : initialView(viewer),
             cachedModule: isReturned ? compiled : undefined,
             security,
         },

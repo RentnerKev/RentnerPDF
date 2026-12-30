@@ -258,6 +258,11 @@ export class PdfRanges {
             })
     }
 
+    /** Whether the file has the object `id`. */
+    has(id: number): boolean {
+        return this.#index?.byId.has(id) === true
+    }
+
     /** Stops what loads ahead of the engine. */
     close(): void {
         this.#controller.abort()
@@ -323,7 +328,7 @@ export class PdfRanges {
                 await this.#fetch(this.#gaps(0, this.#total), signal)
                 return
             }
-            const wanted = missing.filter((item) => {
+            let wanted = missing.filter((item) => {
                 if (nodes.includes(item)) return true
                 const bytes = length(this.#missing([item], headSize))
                 // The first page waits only a little for the second one.
@@ -334,8 +339,23 @@ export class PdfRanges {
             })
             // Never a round trip for the second page alone.
             if (wanted.every(({ kind }) => kind === 'below')) return
-            // eslint-disable-next-line no-await-in-loop -- One round of requests after the other.
-            await this.#fetch(this.#missing(wanted, headSize), signal)
+            try {
+                // eslint-disable-next-line no-await-in-loop -- One round of requests after the other.
+                await this.#fetch(this.#missing(wanted, headSize), signal)
+            } catch (error) {
+                const needed = wanted.filter(({ kind }) => kind !== 'below')
+                if (
+                    error instanceof RentnerPdfError ||
+                    signal?.aborted ||
+                    needed.length === wanted.length
+                )
+                    throw error
+                // The connection failed. The first page also shows without
+                // the second one and without the view that the file asks for.
+                wanted = needed
+                // eslint-disable-next-line no-await-in-loop -- What has arrived is not requested again.
+                await this.#fetch(this.#missing(wanted, headSize), signal)
+            }
             pending = wanted
         }
     }
@@ -414,12 +434,16 @@ export class PdfRanges {
         signal: AbortSignal | undefined,
     ): Promise<void> {
         for (let i = 0; i < gaps.length; i += 4) {
+            // After a failure, the others still arrive: a new request for their
+            // bytes would overlap.
             // eslint-disable-next-line no-await-in-loop -- Bounded batches of up to 4 concurrent ranges.
-            await Promise.all(
+            const results = await Promise.allSettled(
                 gaps
                     .slice(i, i + 4)
                     .map((gap) => this.#receive(gap.start, gap.end, signal)),
             )
+            for (const result of results)
+                if (result.status === 'rejected') throw result.reason
         }
     }
 

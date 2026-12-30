@@ -169,6 +169,7 @@ export type {
 export type {
     Dir,
     FacturX,
+    InitialView,
     FacturXLevel,
     FieldOption,
     HeaderScope,

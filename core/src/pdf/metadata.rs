@@ -39,6 +39,7 @@ pub struct Metadata {
     pub(crate) authors: Option<Vec<String>>,
     pub(crate) language: Option<String>,
     pub(crate) creation_date: Option<DateTime>,
+    pub(crate) modification_date: Option<DateTime>,
     pub(crate) trapped: Option<bool>,
     pub(crate) custom_xmp_properties: Vec<Property>,
     pub(crate) custom_xmp_schemas: Vec<Schema>,
@@ -120,6 +121,12 @@ impl Metadata {
         self
     }
 
+    /// The date of the last change. Defaults to the creation date.
+    pub fn modification_date(mut self, modification_date: DateTime) -> Self {
+        self.modification_date = Some(modification_date);
+        self
+    }
+
     /// Whether the document has been trapped.
     ///
     /// If this is not set, the trapping status is unknown.
@@ -166,6 +173,7 @@ impl Metadata {
             || self.authors.is_some()
             || self.creator.is_some()
             || self.creation_date.is_some()
+            || self.modification_date.is_some()
             || self.description.is_some()
             || self.trapped.is_some()
             || !self.custom_fields.is_empty()
@@ -254,8 +262,11 @@ impl Metadata {
                 .value(if trapped { "True" } else { "False" });
         }
 
+        if let Some(date) = self.modification_date.or(self.creation_date) {
+            xmp.element("ModifyDate", XmpNamespace::XMP)
+                .value(xmp_date(date));
+        }
         if let Some(date) = self.creation_date.map(xmp_date) {
-            xmp.element("ModifyDate", XmpNamespace::XMP).value(&date);
             xmp.element("CreateDate", XmpNamespace::XMP).value(&date);
 
             if ser
@@ -395,8 +406,10 @@ impl Metadata {
                 }
             }
 
-            if let Some(date_time) = self.creation_date {
+            if let Some(date_time) = self.modification_date.or(self.creation_date) {
                 document_info.modified_date(pdf_date(date_time));
+            }
+            if let Some(date_time) = self.creation_date {
                 document_info.creation_date(pdf_date(date_time));
             }
 

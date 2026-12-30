@@ -131,7 +131,7 @@ impl<'a> Destinations<'a> {
         Ok(self.explicit(&array))
     }
 
-    fn explicit(&self, array: &Array) -> Option<LinkDestination> {
+    pub(super) fn explicit(&self, array: &Array) -> Option<LinkDestination> {
         let mut entries = array.raw_iter();
         let MaybeRef::Ref(reference) = entries.next()? else {
             return None;
@@ -196,7 +196,7 @@ impl<'a> Destinations<'a> {
         })
     }
 
-    fn resolve(&self, value: MaybeRef<Object>) -> Option<Object> {
+    pub(super) fn resolve(&self, value: MaybeRef<Object>) -> Option<Object> {
         match value {
             MaybeRef::Ref(reference) => self.document.indexed.xref().get(reference),
             MaybeRef::NotRef(value) => Some(value),
@@ -243,7 +243,7 @@ impl<'a> Destinations<'a> {
         Ok(())
     }
 
-    fn named(&mut self, name: &[u8]) -> Result<Option<Object>, Error> {
+    pub(super) fn named(&mut self, name: &[u8]) -> Result<Option<Object>, Error> {
         self.charge(name.len())?;
         self.ensure_roots()?;
         if let Some(dests) = self.roots.as_ref().and_then(|r| r.dests.as_ref())

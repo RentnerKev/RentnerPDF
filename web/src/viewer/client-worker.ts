@@ -1,5 +1,5 @@
 import { abortedError, throwIfAborted } from '../engine/abort.ts'
-import { toRentnerPdfError } from '../engine/errors.ts'
+import { RentnerPdfError, toRentnerPdfError } from '../engine/errors.ts'
 import type { XmlInvoiceReadLimits } from '../invoice/Types/xml-invoice-reader.types.ts'
 import { fromWorkerError } from '../worker/protocol.ts'
 import { takeWorker } from './preload.ts'
@@ -23,6 +23,7 @@ import type {
     ViewerWorker,
 } from './Types/protocol.types.ts'
 import type {
+    PdfInitialView,
     PdfInvoiceFile,
     PdfOutlineItem,
     PdfPageContent,
@@ -63,6 +64,7 @@ export class ViewerClient {
      */
     pageTime = 0
     encrypted = false
+    initialView?: PdfInitialView
     ranges?: PdfRanges
 
     constructor(base: string | undefined) {
@@ -129,7 +131,7 @@ export class ViewerClient {
         prepareEngine(this.#start(), kind, this.#base)
     }
 
-    async #load(id: number): Promise<ViewerInput> {
+    async #load(id: number, isOptional = false): Promise<ViewerInput> {
         const controller = new AbortController()
         const ranges = this.ranges
         if (!ranges) throw abortedError(undefined)
@@ -143,7 +145,7 @@ export class ViewerClient {
         } catch (error) {
             // A missing reference may have left an empty page in the native
             // cache. Retry against a fresh instance after a network failure.
-            if (this.#loading === controller) this.interrupt()
+            if (this.#loading === controller && !isOptional) this.interrupt()
             throw error
         } finally {
             if (this.#loading === controller) this.#loading = undefined
@@ -167,6 +169,8 @@ export class ViewerClient {
                 this.#checkWorker(worker)
             }
             let reply: ViewerResponse
+            // A worker that opens the file again has nothing to tell about it.
+            let skipsView = this.#sizes !== undefined
             for (let attempt = 0; ; attempt++) {
                 // eslint-disable-next-line no-await-in-loop -- The index identifies the next required object.
                 reply = await this.#request(worker, {
@@ -174,6 +178,7 @@ export class ViewerClient {
                     source,
                     password,
                     partial: !!this.ranges,
+                    skipsView,
                     cachedModule: cachedModule(kind, base),
                     returnModule: mayCompile(),
                     isEncrypted: this.encrypted,
@@ -196,8 +201,30 @@ export class ViewerClient {
                     keepModule('security', base, reply.security)
                     break
                 }
-                // eslint-disable-next-line no-await-in-loop -- Fetch only bytes needed by this open attempt.
-                source = await this.#load(attempt < 6 ? reply.id : 0)
+                // Its pages do not wait long for how the file asks to be opened.
+                if (
+                    reply.isOptional &&
+                    (attempt > 2 || !this.ranges?.has(reply.id))
+                ) {
+                    skipsView = true
+                    continue
+                }
+                try {
+                    // eslint-disable-next-line no-await-in-loop -- Fetch only bytes needed by this open attempt.
+                    source = await this.#load(
+                        attempt < 6 ? reply.id : 0,
+                        reply.isOptional,
+                    )
+                } catch (error) {
+                    // The connection failed, but the pages are already there.
+                    if (
+                        !reply.isOptional ||
+                        error instanceof RentnerPdfError ||
+                        worker !== this.#worker
+                    )
+                        throw error
+                    skipsView = true
+                }
                 this.#checkWorker(worker)
             }
             if (
@@ -218,6 +245,7 @@ export class ViewerClient {
                 throw new Error('PDF page dimensions changed while loading')
             this.#sizes = reply.sizes
             this.encrypted = reply.encrypted
+            if (!skipsView) this.initialView = reply.initialView
             this.#password = reply.encrypted ? password : undefined
             return reply.sizes
         } catch (error) {

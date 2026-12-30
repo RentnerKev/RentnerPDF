@@ -325,6 +325,15 @@ fn legacy_positional_form_fields_and_unit_enum_maps_render_like_named_ir() {
         .render(br#"{"v":1,"pages":[{}]}"#)
         .expect("named IR with defaults");
     assert_eq!(positional, named);
+
+    // New fields are behind those that a list could already have.
+    let positional = engine
+        .render(br#"[1,["T","A","S",[],"en","ltr","app","2026-12-01",[]],[[]]]"#)
+        .expect("legacy positional metadata");
+    let named = engine
+        .render(br#"{"v":1,"meta":{"title":"T","author":"A","subject":"S","lang":"en","dir":"ltr","creator":"app","creationDate":"2026-12-01"},"pages":[{}]}"#)
+        .expect("named metadata");
+    assert_eq!(positional, named);
 }
 
 #[test]

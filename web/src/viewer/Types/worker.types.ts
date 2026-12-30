@@ -15,6 +15,7 @@ export interface ViewerExports extends ModuleExports {
     rpdf_viewer_page_count(): number
     rpdf_viewer_page_width(index: number): number
     rpdf_viewer_page_height(index: number): number
+    rpdf_viewer_initial_view(part: number): number
     rpdf_viewer_page_content(index: number): number
     rpdf_viewer_render(index: number, scale: number): number
     rpdf_viewer_frame_width(): number

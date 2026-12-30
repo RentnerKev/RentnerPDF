@@ -88,6 +88,8 @@ pub enum ValidationError {
     EmbeddedFile(EmbedError, Option<Location>),
     /// The document is not tagged.
     MissingTagging,
+    /// The file opens the print dialog of the reader.
+    OpensPrintDialog,
     /// A page of another PDF is embedded.
     EmbeddedPDF(Option<Location>),
     /// A feature needs a newer PDF version than the selected one.
@@ -471,7 +473,8 @@ impl Archival {
                 | E::MissingDocumentDate
                 | E::Transparency(_)
                 | E::EmbeddedFile(EmbedError::Existence, _)
-                | E::EmbeddedPDF(_) => true,
+                | E::EmbeddedPDF(_)
+                | E::OpensPrintDialog => true,
                 E::ContainsNotDefGlyph(..)
                 | E::NoCodepointMapping(..)
                 | E::NoDocumentLanguage
@@ -493,7 +496,8 @@ impl Archival {
                 | E::ContainsNotDefGlyph(..)
                 | E::RestrictedLicense(_)
                 | E::MissingDocumentDate
-                | E::EmbeddedPDF(_) => true,
+                | E::EmbeddedPDF(_)
+                | E::OpensPrintDialog => true,
                 E::EmbeddedFile(EmbedError::Existence, _) => part_2,
                 E::EmbeddedFile(..) => !part_2,
                 E::UnicodePrivateArea(..)
@@ -516,7 +520,8 @@ impl Archival {
                 | E::UnicodePrivateArea(..)
                 | E::RestrictedLicense(_)
                 | E::MissingDocumentDate
-                | E::EmbeddedPDF(_) => true,
+                | E::EmbeddedPDF(_)
+                | E::OpensPrintDialog => true,
                 E::EmbeddedFile(EmbedError::Existence | EmbedError::MissingDescription, _) => {
                     self == Self::A4
                 }

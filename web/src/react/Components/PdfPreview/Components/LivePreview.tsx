@@ -93,6 +93,7 @@ export function LivePreview<Input>(
                 title={title}
                 toolbar={toolbar}
                 sidebar={sidebar}
+                initialView={false}
                 document={state.document}
                 tools={tools}
                 Overlay={PageElements}

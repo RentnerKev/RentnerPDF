@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { PDF } from '@libpdf/core'
 import { promises, readFileSync } from 'node:fs'
+import { createEngine } from '../../index.ts'
 import type {
     PdfPageKind,
     ViewerLayoutInput,
@@ -12,6 +13,7 @@ import type {
 import type { PdfPageFrame } from '../../viewer/Types/viewer.types.ts'
 import { fixture, notoSans } from '../fixtures.ts'
 import { imageFile, jbig2Dots, maskFile, shownImages } from './image-file.ts'
+import { pdfOf } from './range-server.ts'
 
 interface Scope {
     addEventListener: unknown
@@ -243,6 +245,34 @@ describe('viewer worker messages', () => {
         })
     })
 
+    test('tells how a document wants to be opened', async () => {
+        const initialView = {
+            page: 2,
+            zoom: 1.1,
+            layout: 'spread-after-cover',
+            scroll: false,
+            sidebar: 'outline',
+        } as const
+        const page = { children: [{ t: 'text', text: 'Text' }] } as const
+        const document = { v: 1, initialView, pages: [page, page] }
+        // The view of a PDF and of a layout that has not become one.
+        const engine = await createEngine({ fonts: [notoSans] })
+        expect(await openFile(engine.renderSync(document))).toMatchObject({
+            type: 'opened',
+            initialView,
+        })
+        await engine.close()
+        const ir = new Blob([JSON.stringify(document)])
+        expect(await openLayout({ ir })).toMatchObject({
+            type: 'opened',
+            initialView,
+        })
+
+        const plain = await openFile(fixture('pdf/letterhead.pdf'))
+        if (plain.type !== 'opened') throw new Error('not opened')
+        expect(plain.initialView).toBeUndefined()
+    })
+
     test('hands the pages of one size over as bitmaps', async () => {
         await openFile(fixture('pdf/letterhead.pdf'))
         const { rgba } = pixelsOf(await draw(0.5))
@@ -312,6 +342,24 @@ describe('viewer worker messages', () => {
         expect(
             await openFile(encoder.encode('%PDF-1.7'), { partial: true }),
         ).toMatchObject({ type: 'missing' })
+    })
+
+    test('says that only the wish for a view needs a missing part', async () => {
+        const part = pdfOf([
+            [1, '<< /Type /Catalog /Pages 2 0 R /OpenAction 9 0 R >>'],
+            [2, '<< /Type /Pages /Count 1 /Kids [3 0 R] >>'],
+            [3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 200] >>'],
+        ])
+        expect(await openFile(part, { partial: true })).toMatchObject({
+            type: 'missing',
+            id: 9,
+            isOptional: true,
+        })
+        const opened = await openFile(part, { partial: true, skipsView: true })
+        expect(opened).toMatchObject({ type: 'opened' })
+        expect('initialView' in opened && opened.initialView).toBeFalsy()
+        // The complete file has no such object.
+        expect(await openFile(part)).toMatchObject({ type: 'opened' })
     })
 
     test('lays out a document with the given fonts', async () => {

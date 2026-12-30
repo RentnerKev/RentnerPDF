@@ -31,6 +31,9 @@ const streams = new Set([
 const tokens =
     /\/([^\s/<>[\](){}%]+)|(<<|\[)|(>>|\])|(\d{1,10})\s{1,4}\d{1,5}\s{1,4}R\b/g
 
+/** The entry of the catalog for how the file opens, as an object of its own. */
+const openAction = /\/OpenAction\s{1,4}(\d{1,10})\s{1,4}\d{1,5}\s{1,4}R\b/
+
 /** The objects that the entries of a dictionary refer to, if `isWanted`. */
 function references(
     text: string,
@@ -58,13 +61,17 @@ function references(
  * page only to draw it.
  */
 export function lookAhead(kind: LookAheadKind, text: string): LookAhead[] {
-    if (kind === 'catalog')
-        return references(text, (name) => name === 'Pages').map(({ id }) => ({
-            id,
-            kind: 'first',
-        }))
-    if (kind === 'below') return []
     const next: LookAhead[] = []
+    if (kind === 'catalog') {
+        for (const { id } of references(text, (name) => name === 'Pages'))
+            next.push({ id, kind: 'first' })
+        // An array names the page itself, which the page tree leads to.
+        const [, action] = openAction.exec(text) ?? []
+        if (action !== undefined)
+            next.push({ id: Number(action), kind: 'below' })
+        return next
+    }
+    if (kind === 'below') return next
     const isParent = kind !== 'content' && text.includes('/Kids')
     if (isParent)
         for (const [i, { id }] of references(

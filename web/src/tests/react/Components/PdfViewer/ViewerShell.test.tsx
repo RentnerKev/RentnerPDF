@@ -1098,6 +1098,260 @@ clientTest('a new document starts at its first page', async () => {
     })
 })
 
+clientTest('opens a document as it asks to be opened', async () => {
+    const document = fakeDocument({
+        initialView: {
+            page: 3,
+            zoom: 0.5,
+            layout: 'spread',
+            sidebar: 'outline',
+        },
+    })
+    await withViewer(ready(document), async ({ get, all, press, update }) => {
+        function zoom() {
+            return get('Zoom level').textContent
+        }
+        expect(get('Page number').value).toBe('3')
+        expect(zoom()).toBe('50%')
+        expect(get('Page layout').textContent).toContain('Two-page')
+        expect(all('PDF outline')).toHaveLength(1)
+
+        // The reader can change all of it.
+        await press('+')
+        expect(zoom()).toBe('67%')
+        await press('Home')
+        expect(get('Page number').value).toBe('1')
+
+        // The next one does not ask for anything, so it opens as always.
+        await update({ document: ready(fakeDocument()) })
+        expect(zoom()).toBe('100%')
+        expect(get('Page layout').textContent).toContain('Single')
+        expect(all('PDF outline')).toEqual([])
+        expect(get('Page number').value).toBe('1')
+    })
+})
+
+clientTest(
+    'a document without a wish keeps what the reader chose',
+    async () => {
+        await withViewer(
+            ready(fakeDocument()),
+            async ({ get, press, update }) => {
+                await press('-')
+                const chosen = get('Zoom level').textContent
+                expect(chosen).not.toBe('100%')
+                await update({ document: ready(fakeDocument()) })
+                expect(get('Zoom level').textContent).toBe(chosen)
+            },
+        )
+    },
+)
+
+clientTest(
+    'a document changes only what it asks for, and nothing after it',
+    async () => {
+        await withViewer(
+            ready(fakeDocument()),
+            async ({ get, all, press, update }) => {
+                await press('-')
+                const chosen = get('Zoom level').textContent
+                await update({
+                    document: ready(
+                        fakeDocument({
+                            initialView: { layout: 'spread', page: 2 },
+                        }),
+                    ),
+                })
+                expect(get('Zoom level').textContent).toBe(chosen)
+                expect(get('Page layout').textContent).toContain('Two-page')
+                await update({
+                    document: ready(
+                        fakeDocument({ initialView: { sidebar: 'outline' } }),
+                    ),
+                })
+                expect(get('Zoom level').textContent).toBe(chosen)
+                expect(get('Page layout').textContent).toContain('Single')
+                expect(all('PDF outline')).toHaveLength(1)
+            },
+        )
+    },
+)
+
+clientTest('a narrow viewer opens no tab for a document', async () => {
+    const wish = { initialView: { sidebar: 'outline' } } as const
+    await withViewer(
+        ready(fakeDocument()),
+        async ({ all, viewport, update }) => {
+            let element: HostElement | null = viewport
+            while (element !== null) {
+                element.clientWidth = 400
+                element = element.parentNode
+            }
+            await update({ document: ready(fakeDocument(wish)) })
+            expect(all('PDF outline')).toEqual([])
+        },
+    )
+})
+
+clientTest('a hidden viewer decides about the tab when it shows', async () => {
+    const wish = { initialView: { sidebar: 'outline' } } as const
+    const { ResizeObserver } = globalThis as { ResizeObserver?: unknown }
+    const observers = new Set<() => void>()
+    class ScriptedObserver {
+        readonly report: () => void
+        constructor(report: () => void) {
+            this.report = report
+        }
+        observe() {
+            observers.add(this.report)
+        }
+        disconnect() {
+            observers.delete(this.report)
+        }
+    }
+    Object.assign(globalThis, { ResizeObserver: ScriptedObserver })
+    try {
+        await withViewer(
+            ready(fakeDocument()),
+            async ({ all, viewport, update }) => {
+                async function show(width: number) {
+                    let element: HostElement | null = viewport
+                    while (element !== null) {
+                        element.clientWidth = width
+                        element = element.parentNode
+                    }
+                    await React.act(async () => {
+                        for (const report of observers) report()
+                    })
+                }
+                for (const [width, tabs] of [
+                    [400, 0],
+                    [900, 1],
+                ] as const) {
+                    /* eslint-disable no-await-in-loop -- One document after the other. */
+                    await show(0)
+                    await update({ document: ready(fakeDocument(wish)) })
+                    await show(0)
+                    expect(all('PDF outline')).toHaveLength(1)
+                    await show(width)
+                    expect(all('PDF outline')).toHaveLength(tabs)
+                    /* eslint-enable no-await-in-loop */
+                }
+                // Later, only the reader closes it.
+                await show(400)
+                expect(all('PDF outline')).toHaveLength(1)
+            },
+        )
+    } finally {
+        Object.assign(globalThis, { ResizeObserver })
+    }
+})
+
+clientTest('sidebar={true} starts closed for every document', async () => {
+    await withViewer(
+        ready(fakeDocument({ initialView: { sidebar: 'outline' } })),
+        async ({ all }) => {
+            expect(all('PDF outline')).toEqual([])
+        },
+        { sidebar: true },
+    )
+})
+
+clientTest('fits the page that the app opens', async () => {
+    const document = fakeDocument({
+        initialView: { page: 1, zoom: 'page' },
+        getPageSize: (index) =>
+            index === 1 ? { width: 1_200, height: 1_600 } : size,
+    })
+    for (const page of [2, 99]) {
+        // eslint-disable-next-line no-await-in-loop -- One viewer at a time.
+        await withViewer(
+            ready(document, {}),
+            async ({ get, viewport }) => {
+                await resize(viewport, 2_000)
+                const shown = Math.min(page, 3)
+                const { height } = get(`Page ${shown}`).parentNode!.parentNode!
+                    .style
+                expect(Number.parseFloat(String(height))).toBeCloseTo(
+                    viewport.clientHeight - 40,
+                    0,
+                )
+            },
+            { page },
+        )
+    }
+})
+
+clientTest('fits the whole page if the document asks for it', async () => {
+    const document = fakeDocument({ initialView: { zoom: 'page' } })
+    await withViewer(ready(document), async ({ get, press, viewport }) => {
+        function sheet() {
+            return get('Page 1').parentNode!.parentNode!.style
+        }
+        await resize(viewport, 2_000)
+        // The height of the window less the inset on both sides.
+        const room = viewport.clientHeight - 40
+        expect(Number.parseFloat(String(sheet().height))).toBeCloseTo(room, 0)
+        // Turned, the width of the page is its height.
+        await press('r')
+        expect(Number.parseFloat(String(sheet().height))).toBeCloseTo(room, 0)
+        await resize(viewport, 340)
+        expect(Number.parseFloat(String(sheet().width))).toBeLessThanOrEqual(
+            300,
+        )
+    })
+})
+
+const wishes = {
+    page: 3,
+    zoom: 0.5,
+    layout: 'spread',
+    sidebar: 'outline',
+} as const
+
+clientTest('the properties of the app come before the document', async () => {
+    await withViewer(
+        ready(fakeDocument({ initialView: wishes })),
+        async ({ get, all }) => {
+            expect(get('Page number').value).toBe('2')
+            expect(get('Zoom level').textContent).toBe('80%')
+            expect(get('Page layout').textContent).toContain('Single')
+            expect(all('PDF outline')).toEqual([])
+        },
+        {
+            page: 2,
+            initialScale: 0.8,
+            initialPageMode: 'single',
+            sidebar: 'thumbnails',
+        },
+    )
+})
+
+clientTest(
+    'initialView={false} opens every document the same way',
+    async () => {
+        await withViewer(
+            ready(fakeDocument({ initialView: wishes })),
+            async ({ get, all }) => {
+                expect(get('Page number').value).toBe('1')
+                expect(get('Zoom level').textContent).toBe('100%')
+                expect(all('PDF outline')).toEqual([])
+            },
+            { initialView: false },
+        )
+    },
+)
+
+clientTest('no tab opens that the reader could not close', async () => {
+    await withViewer(
+        ready(fakeDocument({ initialView: { sidebar: 'outline' } })),
+        async ({ all }) => {
+            expect(all('PDF outline')).toEqual([])
+        },
+        { toolbar: { sidebar: false } },
+    )
+})
+
 clientTest('a revision of the same document keeps the place', async () => {
     const session = {}
     const viewer = ready(fakeDocument(), session)

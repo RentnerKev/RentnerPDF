@@ -13,6 +13,7 @@ mod style;
 mod table;
 mod tagged;
 mod template;
+mod view;
 mod xmp;
 
 use crate::decode::wire::{
@@ -43,6 +44,7 @@ pub use table::{
 };
 pub(crate) use template::{MAX_NUMBERING_START, RegionKind, RegionSlot, VariantKind};
 pub use template::{Override, PageNumbering, PageVariant};
+pub use view::{InitialLayout, InitialSidebar, InitialView, InitialZoom, ZoomFit};
 pub use xmp::{XmpProperty, XmpSchema, XmpValue};
 
 /// IR version this engine reads.
@@ -80,6 +82,9 @@ pub struct Document {
     /// margin, to find mistakes. The layout stays the same. The result has
     /// a `DEBUG_LAYOUT` warning, and a `standards` entry makes it an error.
     pub debug_layout: Option<bool>,
+    /// How a PDF reader opens the document: the page, the zoom, the
+    /// arrangement of the pages, the sidebar and the print dialog.
+    pub initial_view: Option<InitialView>,
 }
 
 wire_struct!(Document {
@@ -94,6 +99,7 @@ wire_struct!(Document {
     factur_x: "facturX" => optional,
     tagged: "tagged" => optional,
     debug_layout: "debugLayout" => optional,
+    initial_view: "initialView" => optional,
 });
 
 impl Document {
@@ -170,6 +176,9 @@ pub struct Meta {
     /// fraction, which is dropped) with `Z` or an offset (`+01:00`). There is
     /// no default, so the same input always gives the same bytes.
     pub creation_date: Option<String>,
+    /// Date of the last change, in the form of `creationDate`, which it
+    /// defaults to.
+    pub modification_date: Option<String>,
     /// Custom XMP metadata: properties of the caller's own namespaces.
     pub xmp: Vec<XmpSchema>,
 }
@@ -184,6 +193,8 @@ wire_struct!(Meta {
     creator: "creator" => optional,
     creation_date: "creationDate" => optional,
     xmp: "xmp" => default,
+    // New fields come last: a list names the values by their position.
+    modification_date: "modificationDate" => optional,
 });
 
 /// An entry of the document outline (bookmarks). Text nodes with a heading
@@ -286,7 +297,6 @@ wire_struct!(Page {
     orientation: "orientation" => default,
     class_name: "className" => optional,
     style: "style" => optional,
-    background: "background" => optional,
     letterhead: "letterhead" => optional,
     header: "header" => optional,
     footer: "footer" => optional,
@@ -297,6 +307,8 @@ wire_struct!(Page {
     numbering: "numbering" => optional,
     mirror_margins: "mirrorMargins" => optional,
     children: "children" => default,
+    // New fields come last: a list names the values by their position.
+    background: "background" => optional,
 });
 
 /// A page of a PDF used as page background (stationery). It is drawn at its
@@ -603,7 +615,6 @@ wire_struct!(ViewNode {
     children: "children" => default,
     class_name: "className" => optional,
     style: "style" => optional,
-    background: "background" => optional,
     role: "role" => optional,
     alt: "alt" => optional,
     lang: "lang" => optional,
@@ -615,6 +626,7 @@ wire_struct!(ViewNode {
     dataset: "dataset" => optional,
     field: "field" => optional,
     start: "start" => optional,
+    background: "background" => optional,
 });
 
 /// A paragraph of text; `\n` starts a new line.
