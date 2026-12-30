@@ -48,7 +48,7 @@ fn a_family_without_a_font_names_what_is_registered() {
     assert_eq!(
         warnings[0].message(),
         "no font of the family `Inter` is registered, so the text uses `Open Sans`; \
-         registered families: `Open Sans`, `Noto Sans Hebrew`, `Noto Sans`"
+         registered families: `Open Sans` (300–800), `Noto Sans Hebrew` (400), `Noto Sans` (400, 700)"
     );
     assert_eq!(warnings[0].suggestion(), None);
 }
@@ -271,7 +271,7 @@ fn a_family_with_several_faces_is_listed_once() {
     assert!(
         warnings[0]
             .message()
-            .ends_with("registered families: `Noto Sans`"),
+            .ends_with("registered families: `Noto Sans` (400, 700)"),
         "{warnings:?}"
     );
 }

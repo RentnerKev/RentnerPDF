@@ -135,6 +135,7 @@ impl Engine {
             registry.register(font, origin)?;
             generation += 1;
         }
+        registry.keep_default_family();
         let assets = AssetCache::new(options.cache.max_image_bytes);
         if generation != 0 {
             assets.fonts_changed(generation);

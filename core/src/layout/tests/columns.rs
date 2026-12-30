@@ -2,7 +2,7 @@
 //! columns with a gap of 10 pt are 100 pt wide each, and three with 15 pt
 //! 60 pt.
 
-use super::{Laid, lay_out, view};
+use super::{Laid, invariants, lay_out, view};
 use crate::layout::paginate::{FragmentKind, WrapReason};
 
 const TWO: &str = "columns-2 gap-[10pt]";
@@ -295,4 +295,22 @@ fn boxes_that_never_break_have_columns() {
     for around in ["grid", "h-[80pt]"] {
         assert_eq!(columns(around), [(0.0, 30.0), (110.0, 20.0)], "{around}");
     }
+}
+
+#[test]
+fn the_last_lines_of_a_page_break_rules_where_no_column_holds_them_all() {
+    // The rest of three lines needs the first column and the padding below
+    // it, which together are taller than the page.
+    let laid = page(
+        32.0,
+        &[view(
+            &format!("{TWO} pb-[4pt] orphans-3 widows-3"),
+            &[lines("", 9)],
+        )],
+    );
+    assert_eq!(
+        units(&laid),
+        ["0: 0,0 30", "0: 110,0 30", "1: 0,0 20", "1: 110,0 10"]
+    );
+    invariants::check(&laid).unwrap();
 }

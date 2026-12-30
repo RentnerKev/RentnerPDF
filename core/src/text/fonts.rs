@@ -1,5 +1,5 @@
 //! Fonts registered from bytes: one parsed face per file, grouped into
-//! families by the family name read from the font.
+//! families by the names read from the font ([`names`]).
 //!
 //! The registry knows two origins. Fonts the caller passes are user fonts;
 //! RentnerPDF's bundled default fonts (D-21) are registered as default fonts
@@ -14,6 +14,7 @@
 mod checks;
 mod fallback_rules;
 mod matching;
+mod names;
 mod unregistered;
 mod variation;
 
@@ -26,6 +27,7 @@ use super::style::FontStyle;
 use crate::error::{Error, ErrorCode};
 pub use fallback_rules::FontFallbackRule;
 pub(crate) use matching::FontChain;
+use names::FontNames;
 pub(crate) use variation::Variation;
 use variation::{Axis, Capabilities};
 
@@ -81,13 +83,16 @@ pub struct FaceInfo {
 }
 
 impl FaceInfo {
-    /// Typographic family name (name ID 16), else the family name (ID 1).
+    /// Typographic family name (name ID 16), else the family name (ID 1)
+    /// without a weight or width that the file names as a part of it, such as
+    /// `Poppins` for `Poppins SemiBold`.
     #[must_use]
     pub fn family(&self) -> &str {
         &self.family
     }
 
-    /// `usWeightClass` from the OS/2 table, 1–1000.
+    /// `usWeightClass` from the OS/2 table, 1–1000. Thin and extra light
+    /// files, which often state 250 there, have the 100 and 200 of their name.
     #[must_use]
     pub fn weight(&self) -> u16 {
         self.weight
@@ -160,6 +165,9 @@ pub(crate) struct Face {
     pub(super) color: GlyphColor,
     svg_glyphs: bool,
     info: FaceInfo,
+    /// The family name in the file if it has the weight in it, such as
+    /// `Poppins SemiBold`.
+    own_family: Option<String>,
     /// Variation axes; empty for a static font.
     axes: Vec<Axis>,
     /// The weights, widths and slants font matching can select.
@@ -173,6 +181,22 @@ struct Family {
     key: String,
     origin: FontOrigin,
     faces: Vec<FontId>,
+    /// Whether this is only another name for faces of a larger family, such as
+    /// `Poppins SemiBold` for one of `Poppins`.
+    is_alias: bool,
+    /// Whether no file has this name alone, but only with a weight or width.
+    is_derived: bool,
+}
+
+/// How the name of a family is in the file of a face.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FamilyName {
+    /// The only name.
+    Own,
+    /// With a weight or width, such as `Poppins` in `Poppins SemiBold`.
+    Shared,
+    /// Another name for a face of a family with a shared name.
+    Alias,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -189,6 +213,8 @@ pub(crate) struct FontRegistry {
     faces: Arc<Vec<Arc<Face>>>,
     /// In registration order of each family's first face.
     families: Arc<Vec<Family>>,
+    /// The key of the default family, once `keep_default_family` set it.
+    default_family: Option<Arc<str>>,
     fallback: Arc<[FontFallbackRule]>,
 }
 
@@ -277,22 +303,39 @@ impl FontRegistry {
         let charmap = UnicodeMap::new(pdf_data.clone(), 0).map_err(|_| invalid())?;
         let pdf = crate::pdf::text::Font::new(pdf_data, 0).ok_or_else(invalid)?;
         let face = Face::new(pdf, charmap, &sfnt, Arc::clone(&data), color);
-        let key = face.info.family.to_ascii_lowercase();
+        if let Some(own) = &face.own_family {
+            self.join_family(&face.info.family, origin, id, FamilyName::Shared);
+            self.join_family(own, origin, id, FamilyName::Alias);
+        } else {
+            self.join_family(&face.info.family, origin, id, FamilyName::Own);
+        }
+        Arc::make_mut(&mut self.faces).push(Arc::new(face));
+        self.snapshot = None;
+        Ok(id)
+    }
+
+    fn join_family(&mut self, name: &str, origin: FontOrigin, id: FontId, kind: FamilyName) {
+        let key = name.to_ascii_lowercase();
+        let is_alias = kind == FamilyName::Alias;
+        let is_derived = kind == FamilyName::Shared;
         let families = Arc::make_mut(&mut self.families);
         match families
             .iter_mut()
             .find(|family| family.key == key && family.origin == origin)
         {
-            Some(family) => family.faces.push(id),
+            Some(family) => {
+                family.faces.push(id);
+                family.is_alias &= is_alias;
+                family.is_derived &= is_derived;
+            }
             None => families.push(Family {
                 key,
                 origin,
                 faces: vec![id],
+                is_alias,
+                is_derived,
             }),
         }
-        Arc::make_mut(&mut self.faces).push(Arc::new(face));
-        self.snapshot = None;
-        Ok(id)
     }
 
     pub(crate) fn face(&self, id: FontId) -> Option<&Face> {
@@ -413,9 +456,14 @@ impl Face {
         };
         let stretch = attributes.stretch * 100.0;
         let axes = variation::axes(tables);
+        let FontNames {
+            family,
+            own_family,
+            weight,
+        } = FontNames::new(tables, weight, stretch, !axes.is_empty());
         let capabilities = Capabilities::new(f32::from(weight), stretch, style, &axes);
         let info = FaceInfo {
-            family: family_name(tables),
+            family,
             weight,
             style,
             stretch,
@@ -446,6 +494,7 @@ impl Face {
             color,
             svg_glyphs,
             info,
+            own_family,
             axes,
             capabilities,
         }
@@ -501,20 +550,6 @@ impl Face {
     pub(super) fn glyph_for(&self, character: char) -> Option<GlyphId> {
         self.charmap.map(character)
     }
-}
-
-fn family_name(font: &FontRef<'_>) -> String {
-    let Ok(names) = font.name() else {
-        return String::new();
-    };
-    const TYPOGRAPHIC_FAMILY: u16 = 16;
-    const FAMILY: u16 = 1;
-    [TYPOGRAPHIC_FAMILY, FAMILY]
-        .into_iter()
-        .filter_map(|id| names.english_or_first(id))
-        .map(|name| name.to_string())
-        .find(|name| !name.trim().is_empty())
-        .unwrap_or_default()
 }
 
 #[cfg(test)]
