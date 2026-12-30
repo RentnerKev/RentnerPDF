@@ -1742,7 +1742,7 @@ const draft = (
 
 ### Tables of contents and page references
 
-`<TocEntry>` is a line of a table of contents: a label and the page number of its `target`, the `id` of a node. A click goes there. `<PageReference>` writes the same number into a text.
+`<TocEntry>` is a line of a table of contents: a label and the page number of its `target`, the `id` of a node. A click goes there. `<PageReference>` writes the same number into a text, without a link.
 
 <!-- snippet: web/src/tests/docs/usage/templates.tsx#contents -->
 
@@ -1779,6 +1779,7 @@ const terms = (
 
 - You list the entries yourself, for example from the array that also makes the chapters.
 - The numbers are those of the finished pages, in the `numbering` format of the target's page. `format` changes it.
+- To make a page reference clickable, put it into a link: `<Link src="#payment">page <PageReference target="payment" /></Link>`.
 - `className` styles an entry: `pl-4` for a second level, `font-bold` for a chapter.
 - `role="toc"` on the box around the entries tags them as a table of contents for [screen readers](#accessibility).
 - A `target` without a node is an `INVALID_DOCUMENT` error.
