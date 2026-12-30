@@ -35,7 +35,7 @@ export async function resolveRenderer(
 ): Promise<PdfRenderer> {
     // On demand, so an application with its own engine never loads it.
     return engine === undefined
-        ? (await import('../worker/shared-engine.ts')).sharedWorkerEngine()
+        ? (await import('../worker/shared-engine.ts')).sharedRenderer
         : typeof engine === 'function'
           ? engine()
           : engine

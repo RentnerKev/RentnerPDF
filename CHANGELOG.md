@@ -2,6 +2,11 @@
 
 ## v1.5.0
 
+### Setup
+
+- **Set up fonts, the theme and limits once.** `configurePdf({ fonts, theme })` applies to `render()`, `renderToPdf()`, `pdfResponse()` and all other functions that get no `engine`, on Node.js, Bun and Cloudflare Workers, and to `usePdf()`, `<PdfPreview>` and `<PdfDownload>` in the browser. It also takes a function, for example to read font files, which runs with the first render ([guide](docs/usage.md#one-setup-for-all-renders)). [#572](https://github.com/RentnerKev/RentnerPDF/pull/572)
+- In Cloudflare Workers, `render()` and `pdfResponse()` work without an `engine` as soon as `configurePdf()` has fonts. Before, every call needed an `engine`. [#572](https://github.com/RentnerKev/RentnerPDF/pull/572)
+
 ### Fonts
 
 - `font-['Poppins'] font-semibold` finds the file with that weight, also if the web font names it `Poppins SemiBold` and does not say that the weights belong together. The same goes for italics and widths. Names such as `font-['Poppins_SemiBold']` keep working ([guide](docs/usage.md#fonts-and-fallback)). [#571](https://github.com/RentnerKev/RentnerPDF/pull/571)

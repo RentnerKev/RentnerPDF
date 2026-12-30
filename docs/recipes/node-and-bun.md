@@ -88,15 +88,7 @@ export async function Invoice({ number }: { number: string }) {
 }
 ```
 
-`src/pdf/engine.ts`, one engine per process:
-
-<!-- snippet: web/src/tests/docs/recipes/node-and-bun/pdf/engine.ts#engine -->
-
-```ts
-import { createEngine } from '@rentnerkev/pdf'
-
-export const engine = await createEngine()
-```
+All requests share one engine, which starts with the first render. For your own fonts, theme or limits, call `configurePdf()` in a file such as `src/pdf.config.ts` and import it in the server ([guide](../usage.md#one-setup-for-all-renders)).
 
 ## Node.js
 
@@ -108,12 +100,12 @@ Save the `node:http` example as `src/server.tsx` and run `node dist/server.js` a
 
 ```tsx
 import { createServer } from 'node:http'
-import { engine } from './pdf/engine.ts'
+import { render } from '@rentnerkev/pdf'
 import { Invoice } from './pdf/invoice.tsx'
 
 createServer(async (request, response) => {
     if (request.url !== '/invoice.pdf') return response.writeHead(404).end()
-    const pdf = await engine.render(<Invoice number="RE-2026-0042" />)
+    const pdf = await render(<Invoice number="RE-2026-0042" />)
     response
         .writeHead(200, {
             'content-type': 'application/pdf',
@@ -130,20 +122,19 @@ The route handler of the other frameworks:
 ```tsx
 // Express 5
 app.get('/invoice.pdf', async (_request, response) => {
-    const pdf = await engine.render(<Invoice number="RE-2026-0042" />)
+    const pdf = await render(<Invoice number="RE-2026-0042" />)
     response.type('application/pdf').send(pdf)
 })
 
 // Fastify 5
 app.get('/invoice.pdf', async (_request, reply) => {
-    const pdf = await engine.render(<Invoice number="RE-2026-0042" />)
+    const pdf = await render(<Invoice number="RE-2026-0042" />)
     return reply.type('application/pdf').send(pdf)
 })
 
 // Hono (with @hono/node-server on Node.js; on Bun, export the app)
 app.get('/invoice.pdf', (c) =>
     pdfResponse(c.req.raw, <Invoice number="RE-2026-0042" />, {
-        engine,
         filename: 'RE-2026-0042.pdf',
     }),
 )
@@ -159,7 +150,6 @@ Save this example as `src/server.tsx` and run `bun src/server.tsx`.
 
 ```tsx
 import { pdfResponse } from '@rentnerkev/pdf'
-import { engine } from './pdf/engine.ts'
 import { Invoice } from './pdf/invoice.tsx'
 
 Bun.serve({
@@ -167,7 +157,6 @@ Bun.serve({
     routes: {
         '/invoice.pdf': (request) =>
             pdfResponse(request, <Invoice number="RE-2026-0042" />, {
-                engine,
                 filename: 'RE-2026-0042.pdf',
             }),
     },
@@ -184,8 +173,8 @@ Deno 2.9+ runs the package from the project's `node_modules`, installed with npm
 deno run --allow-read --allow-env --allow-ffi --allow-net server.ts
 ```
 
-Without `--allow-ffi`, create the engine with `backend: 'wasm'`. CI runs the native and the WebAssembly smoke test as plain ES modules on Linux x64 (Deno 2.9.8). Deno's `npm:` imports without a `node_modules` directory and Deno's own JSX settings are not tested.
+Without `--allow-ffi`, set `configurePdf({ backend: 'wasm' })`. CI runs the native and the WebAssembly smoke test as plain ES modules on Linux x64 (Deno 2.9.8). Deno's `npm:` imports without a `node_modules` directory and Deno's own JSX settings are not tested.
 
 ## With React
 
-Projects that already use React on the server can write the same document with `@rentnerkev/pdf/react` and render it with `renderToPdf(<Invoice />, { engine })` ([React in the usage guide](../usage.md#react)); keep the project's React JSX setup.
+Projects that already use React on the server can write the same document with `@rentnerkev/pdf/react` and render it with `renderToPdf(<Invoice />)` ([React in the usage guide](../usage.md#react)); keep the project's React JSX setup.

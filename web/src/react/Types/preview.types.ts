@@ -36,9 +36,9 @@ export type PdfRendererSource =
 export interface UsePdfOptions {
     /**
      * What renders the document. Without it, all documents of the page share
-     * one engine in a Web Worker, which starts with the first render. Pass
-     * your own for other fonts, a theme or limits:
-     * `createWorkerEngine({ fonts })`.
+     * one engine in a Web Worker, which starts with the first render and has
+     * the fonts, theme and limits of `configurePdf()`. Pass your own, from
+     * `createWorkerEngine()`, to use several.
      */
     readonly engine?: PdfRendererSource | undefined
     /**

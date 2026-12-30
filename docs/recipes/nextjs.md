@@ -37,17 +37,13 @@ The route can build the PDF with RentnerPDF's factories using the app's existing
 
 ```ts
 import {
-    createEngine,
     document,
     page,
     pageNumber,
     pdfResponse,
     text,
     totalPages,
-    type Engine,
 } from '@rentnerkev/pdf'
-
-let engine: Promise<Engine> | undefined
 
 export async function GET(
     request: Request,
@@ -69,13 +65,11 @@ export async function GET(
             [text({ className: 'text-xl font-bold' }, `Rechnung ${number}`)],
         ),
     ])
-    engine ??= createEngine()
-    return pdfResponse(request, invoice, {
-        engine: await engine,
-        filename: `${number}.pdf`,
-    })
+    return pdfResponse(request, invoice, { filename: `${number}.pdf` })
 }
 ```
+
+For your own fonts, theme or limits, call `configurePdf()` in a file such as `pdf.config.ts` and import it in every route that renders ([guide](../usage.md#one-setup-for-all-renders)).
 
 React PDF components that use no hooks or context can also render in a route handler with `pdfResponse()` from `@rentnerkev/pdf/react`.
 
@@ -88,11 +82,8 @@ PDF components that use React hooks, context or `use()` belong in a Pages Router
 ```ts
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { createElement } from 'react'
-import { createEngine, type Engine } from '@rentnerkev/pdf'
 import { renderToPdf } from '@rentnerkev/pdf/react'
 import { InvoiceDocument } from '../../../pdf/invoice.tsx'
-
-let engine: Promise<Engine> | undefined
 
 export default async function handler(
     request: NextApiRequest,
@@ -101,7 +92,7 @@ export default async function handler(
     const number = String(request.query.number)
     const pdf = await renderToPdf(
         createElement(InvoiceDocument, { invoice: loadInvoice(number) }),
-        { engine: await (engine ??= createEngine()), timeoutMs: 10_000 },
+        { timeoutMs: 10_000 },
     )
     response.setHeader('content-type', 'application/pdf')
     response.send(Buffer.from(pdf.buffer, pdf.byteOffset, pdf.byteLength))
@@ -116,33 +107,36 @@ The code below comes from the [example app](../../examples/nextjs/README.md), wh
 
 ### Pages from the server
 
-`PdfPreview` shows the pages of a document while its data changes. This route lays them out with the native engine, so the browser loads no WebAssembly. `app/api/invoice-preview/route.ts`:
+`PdfPreview` shows the pages of a document while its data changes. This route lays them out with the native engine, so the browser loads no WebAssembly. `pdf.config.ts` limits the pages, because the route renders what a browser sends:
+
+<!-- snippet: examples/nextjs/src/pdf.config.ts -->
+
+```ts
+import { configurePdf } from '@rentnerkev/pdf'
+
+// Fonts, the theme and limits for every PDF that the server renders. The
+// preview renders what a browser sends, so its documents have a limit.
+configurePdf({ limits: { maxPages: 50 } })
+```
+
+`app/api/invoice-preview/route.ts`:
 
 <!-- snippet: examples/nextjs/src/app/api/invoice-preview/route.ts -->
 
 ```ts
-import { createEngine, previewResponse, type Engine } from '@rentnerkev/pdf'
+import '@/pdf.config'
+import { previewResponse } from '@rentnerkev/pdf'
 import { invoiceDocument } from '@/pdf/invoice-document'
 import { invoiceDraft } from '@/pdf/invoice-draft'
 
-// One engine per server process, shared by all requests.
-let engine: Promise<Engine> | undefined
-function pdfEngine(): Promise<Engine> {
-    return (engine ??= createEngine({ limits: { maxPages: 50 } }))
-}
-
 // In your app, check the session and limit the rate of requests here.
 export async function POST(request: Request): Promise<Response> {
-    return previewResponse(
-        request,
-        (input) => {
-            const draft = invoiceDraft.safeParse(input)
-            return draft.success
-                ? invoiceDocument(draft.data)
-                : new Response('Invalid invoice', { status: 400 })
-        },
-        { engine: await pdfEngine() },
-    )
+    return previewResponse(request, (input) => {
+        const draft = invoiceDraft.safeParse(input)
+        return draft.success
+            ? invoiceDocument(draft.data)
+            : new Response('Invalid invoice', { status: 400 })
+    })
 }
 ```
 

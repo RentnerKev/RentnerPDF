@@ -15,12 +15,14 @@ import type {
     PageSelection,
     PageSize,
     PdfBytes,
+    PdfConfig,
     RentnerPdfError,
     RentnerPdfWarningCode,
     Style,
     WorkerEngine,
 } from '../../index.ts'
 import {
+    configurePdf,
     createWorkerEngine,
     exportPages,
     getInvoiceFile,
@@ -189,4 +191,22 @@ export async function workerLifecycle(worker: WorkerEngine): Promise<void> {
     worker satisfies Disposable & AsyncDisposable
     // @ts-expect-error: renamed to close()
     worker.terminate()
+}
+
+// One setup for all renders without `engine`: options, or a function.
+export function configuration(
+    font: Uint8Array,
+    config: PdfConfig,
+    load: () => Promise<EngineOptions>,
+): void {
+    configurePdf({ fonts: [font], defaultFont: false })
+    configurePdf(() => ({ fonts: [font] }))
+    configurePdf(load)
+    configurePdf(config)
+    // @ts-expect-error: the options, or a function that returns them
+    configurePdf()
+    // @ts-expect-error: the function, not its result
+    configurePdf(load())
+    // @ts-expect-error: no option of an engine
+    configurePdf({ font })
 }

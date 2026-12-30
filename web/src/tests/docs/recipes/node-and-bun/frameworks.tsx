@@ -2,8 +2,7 @@
 // recipe. The recipe was checked against the real frameworks locally. Here
 // `app` only collects the handlers so the test can call them, and `Reply` and
 // `Context` have the shape of the framework calls the handlers make.
-import { pdfResponse } from '@rentnerkev/pdf'
-import { engine } from './pdf/engine.ts'
+import { pdfResponse, render } from '@rentnerkev/pdf'
 import { Invoice } from './pdf/invoice.tsx'
 
 /** `response.type().send()` in Express 5, `reply.type().send()` in Fastify 5. */
@@ -30,20 +29,19 @@ const app = {
 // #region handlers
 // Express 5
 app.get('/invoice.pdf', async (_request, response) => {
-    const pdf = await engine.render(<Invoice number="RE-2026-0042" />)
+    const pdf = await render(<Invoice number="RE-2026-0042" />)
     response.type('application/pdf').send(pdf)
 })
 
 // Fastify 5
 app.get('/invoice.pdf', async (_request, reply) => {
-    const pdf = await engine.render(<Invoice number="RE-2026-0042" />)
+    const pdf = await render(<Invoice number="RE-2026-0042" />)
     return reply.type('application/pdf').send(pdf)
 })
 
 // Hono (with @hono/node-server on Node.js; on Bun, export the app)
 app.get('/invoice.pdf', (c) =>
     pdfResponse(c.req.raw, <Invoice number="RE-2026-0042" />, {
-        engine,
         filename: 'RE-2026-0042.pdf',
     }),
 )

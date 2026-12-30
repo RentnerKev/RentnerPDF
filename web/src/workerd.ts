@@ -6,7 +6,8 @@
 // entry loads them at runtime from files or URLs, which a Worker does not
 // have.
 import { createEngine as createHostEngine } from './engine/create-engine.ts'
-import { useDefaultEngine } from './engine/render.ts'
+import { openConfigured, pdfConfig } from './engine/pdf-config.ts'
+import { getDefaultEngine, useDefaultEngine } from './engine/render.ts'
 import type { Engine, EngineOptions } from './engine/Types/engine.types.ts'
 import type {
     GetInvoiceFileOptions,
@@ -17,6 +18,10 @@ import type {
     MergePdfsOptions,
     MergeSource,
 } from './engine/Types/page-export.types.ts'
+import type {
+    ConfiguredEngine,
+    PdfConfig,
+} from './engine/Types/pdf-config.types.ts'
 import type { PdfBytes } from './engine/Types/render-result.types.ts'
 import type { PdfSource } from './ir/Types/input.types.ts'
 import { useBundledInvoiceWasm } from './invoice/xml-invoice-reader.ts'
@@ -30,12 +35,14 @@ export * from './index.ts'
 
 useBundledInvoiceWasm(invoiceModule)
 // For render() and every other root function that renders a document.
-useDefaultEngine(() =>
-    Promise.reject(
-        new TypeError(
-            'In Cloudflare Workers, there is no default engine: a Worker cannot read the bundled fonts. Create one with createEngine({ fonts, defaultFont: false }) and call its methods, or pass it as the option engine',
-        ),
-    ),
+useDefaultEngine((options) =>
+    options === undefined
+        ? Promise.reject(
+              new TypeError(
+                  'In Cloudflare Workers, a render needs your fonts, because a Worker cannot read the bundled ones. Call configurePdf({ fonts, defaultFont: false }) once, or create an engine with createEngine({ fonts, defaultFont: false }) and pass it as the option engine',
+              ),
+          )
+        : createEngine(options),
 )
 
 let instantiated: Promise<WasmBinding> | undefined
@@ -69,21 +76,37 @@ export async function createEngine(
     })
 }
 
-let fontless: Promise<Engine> | undefined
+let fontless: ConfiguredEngine<Engine> | undefined
+
+/** Whether `config` can have fonts. Of a function, only its call tells. */
+function mayRender(config: PdfConfig): boolean {
+    return (
+        typeof config === 'function' ||
+        config.defaultFont === false ||
+        config.assetBaseUrl !== undefined
+    )
+}
 
 /**
- * The engine of the root functions on existing PDFs, which need no fonts:
- * created on first use without any and reused. A failed creation is tried
- * again by the next call.
+ * The engine of the root functions on existing PDFs, which need no fonts: the
+ * one of `configurePdf()`, or else one without any that is created on first
+ * use and reused. A failed creation is tried again by the next call.
  */
-function fontlessEngine(): Promise<Engine> {
-    fontless ??= createEngine({ defaultFont: false }).catch(
-        (error: unknown) => {
-            fontless = undefined
-            throw error
-        },
-    )
-    return fontless
+function pdfEngine(): Promise<Engine> {
+    const config = pdfConfig()
+    if (config !== undefined && mayRender(config.config))
+        return getDefaultEngine()
+    if (fontless !== undefined && fontless.config === config)
+        return fontless.engine
+    const engine = openConfigured(config, (options) =>
+        createEngine({ ...options, defaultFont: false }),
+    ).catch((error: unknown) => {
+        if (fontless === opening) fontless = undefined
+        throw error
+    })
+    const opening = { config, engine }
+    fontless = opening
+    return engine
 }
 
 /**
@@ -94,7 +117,7 @@ export async function exportPages(
     source: PdfSource,
     options: ExportPagesOptions,
 ): Promise<PdfBytes> {
-    return (await fontlessEngine()).exportPages(source, options)
+    return (await pdfEngine()).exportPages(source, options)
 }
 
 /** The root `mergePdfs()`, on an engine without fonts like `exportPages()`. */
@@ -102,7 +125,7 @@ export async function mergePdfs(
     sources: readonly MergeSource[],
     options?: MergePdfsOptions,
 ): Promise<PdfBytes> {
-    return (await fontlessEngine()).mergePdfs(sources, options)
+    return (await pdfEngine()).mergePdfs(sources, options)
 }
 
 /**
@@ -113,5 +136,5 @@ export async function getInvoiceFile(
     source: PdfSource,
     options?: GetInvoiceFileOptions,
 ): Promise<InvoiceFile | undefined> {
-    return (await fontlessEngine()).getInvoiceFile(source, options)
+    return (await pdfEngine()).getInvoiceFile(source, options)
 }

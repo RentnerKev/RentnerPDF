@@ -1,25 +1,59 @@
 // The engine behind `usePdf()`, `<PdfPreview document>` and `<PdfDownload>`
 // without `engine`: one for the page, started by the first render.
+import { openConfigured, pdfConfig } from '../engine/pdf-config.ts'
+import type { PdfRenderer } from '../react/Types/preview.types.ts'
 import { openWorkerEngine } from './client.ts'
+import type { SharedEngine } from './Types/shared-engine.types.ts'
 import type { WorkerEngine } from './Types/worker-engine.types.ts'
 
-let shared: Promise<WorkerEngine> | undefined
+let shared: SharedEngine | undefined
 
-/**
- * The page's shared engine. After a failed start, or once its worker breaks,
- * the next render starts another one.
- */
-export function sharedWorkerEngine(): Promise<WorkerEngine> {
-    if (shared !== undefined) return shared
+function close({ engine }: SharedEngine): void {
+    engine.then(
+        (opened) => opened.close(),
+        () => undefined,
+    )
+}
+
+/** The page's engine, or a new one if that has other options. */
+function currentEngine(): SharedEngine {
+    const config = pdfConfig()
+    const previous = shared
+    if (previous !== undefined && previous.config === config) return previous
     function replace(): void {
         if (shared === opening) shared = undefined
-        opening.then(
-            (engine) => engine.close(),
-            () => undefined,
-        )
+        close(opening)
     }
-    const opening = openWorkerEngine({}, replace)
+    const engine = openConfigured(config, (options = {}) =>
+        openWorkerEngine(options, replace),
+    )
+    const opening: SharedEngine = { config, engine, renders: 0 }
     shared = opening
-    opening.catch(replace)
+    engine.catch(replace)
+    // Its renders still finish. The last one closes it.
+    if (previous?.renders === 0) close(previous)
     return opening
+}
+
+/**
+ * The page's shared engine with the options of `configurePdf()`. After a
+ * failed start, once its worker breaks or with another configuration, the next
+ * render starts another one.
+ */
+export function sharedWorkerEngine(): Promise<WorkerEngine> {
+    return currentEngine().engine
+}
+
+/** Renders with the page's shared engine. */
+export const sharedRenderer: PdfRenderer = {
+    async renderDetailed(input, options) {
+        const current = currentEngine()
+        current.renders += 1
+        try {
+            return await (await current.engine).renderDetailed(input, options)
+        } finally {
+            current.renders -= 1
+            if (current !== shared && current.renders === 0) close(current)
+        }
+    },
 }

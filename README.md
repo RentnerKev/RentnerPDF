@@ -87,7 +87,7 @@ Run `bun invoice.tsx` to write `invoice.pdf`. For Node.js, compile the TSX first
 - **React projects** use their existing JSX configuration. Import components from `@rentnerkev/pdf/react` and render with `renderToPdf()`.
 - **Plain TypeScript** can build the same documents with the [factory functions](docs/usage.md#factories).
 - **PDFs in a React app:** the [Next.js example](examples/nextjs/README.md) and the [TanStack Start example](examples/tanstack-start/README.md) open an existing PDF and show a live preview of an invoice while you edit it.
-- **Your fonts, theme and limits:** create one engine per process with `createEngine({ fonts, theme })` and call `engine.render()`.
+- **Your fonts, theme and limits:** call [`configurePdf({ fonts, theme })`](docs/usage.md#one-setup-for-all-renders) once. It applies to every render of your server, and in a file of the page to those in the browser.
 
 ## Features
 

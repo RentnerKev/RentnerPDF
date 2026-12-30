@@ -342,7 +342,7 @@ const engine = await createEngine({
 })
 ```
 
-- Fonts belong to an engine, not to the process: register them once in `createEngine({ fonts })` and reuse the engine; `engine.registerFont(bytes)` adds one later, for example a tenant's upload. A family's faces are separate files; `font-bold` and `italic` pick them (CSS font matching, no synthetic bold or italic). One variable font file serves every weight.
+- [`configurePdf({ fonts })`](usage.md#one-setup-for-all-renders) sets the fonts for all renders without an engine of your own. `engine.registerFont(bytes)` adds one to an engine later, for example a tenant's upload. A family's faces are separate files; `font-bold` and `italic` pick them (CSS font matching, no synthetic bold or italic). One variable font file serves every weight.
 - Other families: `font-['Brand_Serif']` or a theme token (`--font-display: 'Brand Serif'` → `font-display`).
 - Characters a font lacks fall back per character through every registered font and the bundled Noto Sans ([languages and typography](usage.md#languages-scripts-and-typography)).
 
@@ -378,7 +378,7 @@ for await (const result of engine.renderMany([brochure, order])) {
 }
 ```
 
-- `render()` from the main package uses a default engine with the bundled fonts, for quick scripts.
+- `render()` from the main package needs no engine: it uses the bundled fonts, or those of [`configurePdf()`](usage.md#one-setup-for-all-renders).
 - In browsers, the WebAssembly engine renders in a Web Worker. In React, `<PdfDownload document={…} fileName="invoice.pdf">` is a [download button](usage.md#pdf-files-in-the-page), and `<PdfPreview>` shows a [live preview](usage.md#live-preview). Without React, `const engine = await createWorkerEngine()` from `@rentnerkev/pdf` starts the engine, and `await engine.render(document)` returns the bytes for a `Blob`.
 
 ## Side by side: the S2 invoice

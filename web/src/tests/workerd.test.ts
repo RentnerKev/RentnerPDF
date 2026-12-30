@@ -1,13 +1,13 @@
 // The `workerd` entry (Cloudflare Workers): the root API, with its own
 // createEngine(), exportPages(), mergePdfs() and getInvoiceFile() (the last
-// three on an engine without fonts), and a default engine that explains why
-// a Worker has none.
+// three on an engine without fonts), and functions that render with the fonts
+// of configurePdf() or explain that they need some.
 import { expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const noDefaultEngine =
-    'In Cloudflare Workers, there is no default engine: a Worker cannot read the bundled fonts. Create one with createEngine({ fonts, defaultFont: false }) and call its methods, or pass it as the option engine'
+    'In Cloudflare Workers, a render needs your fonts, because a Worker cannot read the bundled ones. Call configurePdf({ fonts, defaultFont: false }) once, or create an engine with createEngine({ fonts, defaultFont: false }) and pass it as the option engine'
 
 test('the workerd entry renders on the bundled module', () => {
     const run = spawnSync(
@@ -32,6 +32,15 @@ test('the workerd entry renders on the bundled module', () => {
         answered: true,
         previewed: true,
         invoiceView: true,
+        limited:
+            'RentnerPdfError: the new PDF has more than 1 pages (maxPages)',
+        // The functions that need no fonts ask for none.
+        limitedWithoutFonts:
+            'RentnerPdfError: the new PDF has more than 1 pages (maxPages)',
+        exportedWithoutFonts: true,
+        withoutFonts:
+            'TypeError: In Cloudflare Workers, pass fonts and defaultFont: false (or an assetBaseUrl that serves fonts/): a Worker cannot read the bundled fonts',
+        configured: [true, true, true],
     })
 })
 

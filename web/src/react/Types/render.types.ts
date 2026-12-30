@@ -8,8 +8,8 @@ import type {
 export interface RenderToPdfOptions {
     /**
      * The engine to render with, from `createEngine()`. Defaults to the
-     * engine `render()` uses: the bundled Noto Sans fonts and default
-     * options, created on first use.
+     * engine `render()` uses, with the options of `configurePdf()` or else
+     * the bundled Noto Sans fonts.
      */
     readonly engine?: Engine
     /**

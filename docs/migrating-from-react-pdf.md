@@ -75,7 +75,7 @@ const header = (
 
 ## Fonts
 
-`Font.register` is global; RentnerPDF registers fonts per engine, as bytes or data URLs: in `createEngine({ fonts })`, or later with `engine.registerFont(font)`. A family's weights and styles are separate files; `font-bold` and `italic` pick them.
+`Font.register` becomes [`configurePdf({ fonts })`](usage.md#one-setup-for-all-renders), which applies to all renders, or `createEngine({ fonts })` for an engine of its own. `engine.registerFont(font)` adds one later. Fonts are bytes or data URLs. A family's weights and styles are separate files; `font-bold` and `italic` pick them.
 
 <!-- not-checked: React-PDF 4.9.2 -->
 

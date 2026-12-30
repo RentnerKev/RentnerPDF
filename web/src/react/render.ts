@@ -18,7 +18,7 @@ import {
 } from '../engine/errors.ts'
 import { internalsOf } from '../engine/markup.ts'
 import type { EngineInternals } from '../engine/Types/markup.types.ts'
-import { getDefaultEngine } from '../engine/render.ts'
+import { defaultEngine } from '../engine/render.ts'
 import { localPreview } from '../engine/preview.ts'
 import { progressReporter, withProgressEnd } from '../engine/progress.ts'
 import type { UnknownElement } from '../components/Types/unknown-properties.types.ts'
@@ -222,9 +222,11 @@ async function withEngine<T>(
 ): Promise<T> {
     checkTimeout(options.timeoutMs)
     throwIfAborted(options.signal)
-    const engine = internalsOf(options.engine ?? (await getDefaultEngine()))
     const limit = deadline(options.signal, options.timeoutMs)
     try {
+        const engine = internalsOf(
+            options.engine ?? (await defaultEngine(limit?.signal)),
+        )
         return await engine.lifecycle.run(limit?.signal, async (signal) => {
             // Older React versions may leave a listener on the prerender signal.
             const prerender =

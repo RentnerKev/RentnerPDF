@@ -2,6 +2,7 @@
 // `@rentnerkev/pdf` through its `workerd` export condition, which bundles
 // the WebAssembly engine; the fonts arrive as Data modules.
 import {
+    configurePdf,
     createEngine,
     type Engine,
     pdfResponse,
@@ -14,11 +15,15 @@ import { Invoice } from './invoice.tsx'
 import { invoiceFile } from './invoice-file.tsx'
 import { invoiceXml } from './xml-invoice.ts'
 
+const options = { defaultFont: false, fonts: [regular, bold] }
+// For the renders without an engine, as in the recipe.
+configurePdf(options)
+
 let engine: Promise<Engine> | undefined
 
-/** One engine per Worker isolate, reused for every request. */
+/** An own engine for the responses that say more about it. */
 function pdfEngine(): Promise<Engine> {
-    engine ??= createEngine({ defaultFont: false, fonts: [regular, bold] })
+    engine ??= createEngine(options)
     return engine
 }
 
@@ -41,9 +46,8 @@ async function invoice(): Promise<Response> {
 }
 
 /** The invoice as the plain answer to a request. */
-async function answer(request: Request): Promise<Response> {
+function answer(request: Request): Promise<Response> {
     return pdfResponse(request, <Invoice number="RE-1001" />, {
-        engine: await pdfEngine(),
         filename: 'RE-1001.pdf',
         timeoutMs: 10_000,
     })

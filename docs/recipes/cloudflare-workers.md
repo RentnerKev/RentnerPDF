@@ -1,10 +1,10 @@
 # Cloudflare Workers
 
-Verified with Wrangler 4.177.0 and its workerd: in CI on Linux with the fixture in [`tests/e2e/fixtures/cloudflare-workers`](../../tests/e2e/fixtures/cloudflare-workers). `wrangler deploy --dry-run` bundles the fixture's Worker, which creates its engine like the one below, and `wrangler dev` renders its two-page invoice in local workerd. The Worker was not deployed to Cloudflare from CI.
+Verified with Wrangler 4.177.0 and its workerd: in CI on Linux with the fixture in [`tests/e2e/fixtures/cloudflare-workers`](../../tests/e2e/fixtures/cloudflare-workers). `wrangler deploy --dry-run` bundles the fixture's Worker, which sets up its fonts like the one below, and `wrangler dev` renders its two-page invoice in local workerd. The Worker was not deployed to Cloudflare from CI.
 
 ## How it works
 
-Wrangler resolves `@rentnerkev/pdf` through the `workerd` export condition. That entry has the same API as the root entry, but its `createEngine()` uses the WebAssembly engine bundled into the Worker: the glue as code, the `.wasm` file as a compiled module. A Worker has no file system, so it cannot read the bundled Noto Sans files. Import the fonts you need as Data modules and pass them with `defaultFont: false`. For the same reason a Worker has no default engine: `render()` and the other root functions that render a document reject with a `TypeError`. Create an engine as below and call its methods, or pass it as `engine` to `pdfResponse()` and `renderXmlInvoice()`. The root `getInvoiceFile()`, `exportPages()` and `mergePdfs()` work as they are: they read and write existing PDFs, which needs no fonts, so they use an engine without any.
+Wrangler resolves `@rentnerkev/pdf` through the `workerd` export condition. That entry has the same API as the root entry, but its `createEngine()` uses the WebAssembly engine bundled into the Worker: the glue as code, the `.wasm` file as a compiled module. A Worker has no file system, so it cannot read the bundled Noto Sans files. Import the fonts you need as Data modules and pass them to [`configurePdf()`](../usage.md#one-setup-for-all-renders) with `defaultFont: false`. Without that, `render()`, `pdfResponse()` and the other functions that render a document reject with a `TypeError` that says so. `getInvoiceFile()`, `exportPages()` and `mergePdfs()` work as they are: they read and write existing PDFs, which needs no fonts.
 
 ## Install and configuration
 
@@ -70,17 +70,17 @@ declare module '*.woff2' {
 
 ```tsx
 import {
-    createEngine,
+    configurePdf,
     Document,
     Page,
     pdfResponse,
     Text,
-    type Engine,
 } from '@rentnerkev/pdf'
 import bold from '@rentnerkev/pdf/fonts/NotoSans-Bold.ttf'
 import regular from '@rentnerkev/pdf/fonts/NotoSans-Regular.ttf'
 
-let engine: Promise<Engine> | undefined
+// The first render starts one engine per isolate, which all requests share.
+configurePdf({ defaultFont: false, fonts: [regular, bold] })
 
 function Invoice({ number }: { number: string }) {
     return (
@@ -93,18 +93,15 @@ function Invoice({ number }: { number: string }) {
 }
 
 export default {
-    async fetch(request: Request): Promise<Response> {
-        // One engine per isolate, reused for every request.
-        engine ??= createEngine({ defaultFont: false, fonts: [regular, bold] })
+    fetch(request: Request): Promise<Response> {
         return pdfResponse(request, <Invoice number="RE-1001" />, {
-            engine: await engine,
             filename: 'RE-1001.pdf',
         })
     },
 }
 ```
 
-The package exports the four bundled fonts as `@rentnerkev/pdf/fonts/NotoSans-{Regular,Bold,Italic,BoldItalic}.ttf`; import only the styles your documents use. Your own TrueType, OpenType, WOFF2 or WOFF files work the same way; WOFF2 files are the smallest. `createEngine()` without `fonts` and `defaultFont: false` throws a `TypeError` that says so. An `assetBaseUrl` whose `fonts/` directory serves the four files also works, because the engine then fetches them; CI does not cover that variant.
+The package exports the four bundled fonts as `@rentnerkev/pdf/fonts/NotoSans-{Regular,Bold,Italic,BoldItalic}.ttf`; import only the styles your documents use. Your own TrueType, OpenType, WOFF2 or WOFF files work the same way; WOFF2 files are the smallest. Without `defaultFont: false`, the first render fails with a `TypeError` that says so. An `assetBaseUrl` whose `fonts/` directory serves the four files also works, because the engine then fetches them; CI does not cover that variant.
 
 ## Size and plan limits
 
