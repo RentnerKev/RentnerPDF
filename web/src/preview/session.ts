@@ -107,8 +107,7 @@ export class PreviewSession<Input> implements PageSource {
     #failures = 0
     /** Why the last pages of a document did not arrive. */
     #pause:
-        | { document: LiveDocument; error: unknown; until: number }
-        | undefined
+        { document: LiveDocument; error: unknown; until: number } | undefined
     /** One engine on this machine renders one preview after another. */
     #isLocal = true
     #showsPdf = false
