@@ -2,18 +2,16 @@
 import {
     createInvoice,
     type InvoiceInput,
-    type InvoiceIssue,
     RentnerPdfError,
 } from '../../index.ts'
 
-/** The `INVOICE_INVALID` error of `run` with the issues of its details. */
+/** The `INVOICE_INVALID` error of `run` with its issues. */
 export function mistakesOf(run: () => unknown) {
     try {
         run()
     } catch (error) {
         if (!(error instanceof RentnerPdfError)) throw error
-        const { code, message, path, details } = error
-        const issues = JSON.parse(details?.issues ?? '[]') as InvoiceIssue[]
+        const { code, message, path, details, issues = [] } = error
         return { code, message, path, details, issues }
     }
     throw new Error('Expected the invoice to be wrong')

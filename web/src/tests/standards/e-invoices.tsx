@@ -1,4 +1,5 @@
 import {
+    createCreditNote,
     createInvoice,
     Document,
     InvoiceDate,
@@ -332,6 +333,19 @@ const cases: Readonly<Record<string, InvoiceInput>> = {
         },
         lines: [service],
     },
+    // It has no payment, but XRechnung asks for payment instructions.
+    'cancelled-invoice': createCreditNote(
+        {
+            ...header,
+            number: 'INV-2026-17',
+            lines: [service],
+            charges: [
+                { amount: 10, tax: standardVat, reason: 'Express delivery' },
+            ],
+            prepaidAmount: 20,
+        },
+        { number: 'CN-2026-17', issueDate: '2026-12-10' },
+    ),
 }
 
 const titles: Readonly<Record<InvoiceType, string>> = {

@@ -3,6 +3,7 @@
 // an envelope, 45 mm below the top of the page and 25 mm from its left edge.
 import type { DocumentAttributes } from '../components/Types/props.types.ts'
 import { formatInvoiceDate, localeOf } from './format.ts'
+import { languageOfCountry } from './invoice-language.ts'
 import { invoiceLabels } from './labels.ts'
 import { paymentCode } from './payment-code.ts'
 import {
@@ -42,9 +43,6 @@ const de: typeof en = {
     buyerRegistrationId: 'Ihre Register-Nr.',
     pay: 'Bezahlen per Banking-App',
 }
-
-/** The countries whose buyers get a German invoice by default. */
-const german: ReadonlySet<string> = new Set(['DE', 'AT', 'LI'])
 
 function classes(defaults: string, own: string | undefined): string {
     return own === undefined ? defaults : `${defaults} ${own}`
@@ -88,7 +86,7 @@ export function invoicePages<TNode>(
     {
         invoice,
         profile,
-        lang = german.has(invoice.buyer.address.countryCode) ? 'de' : 'en',
+        lang = languageOfCountry(invoice.buyer.address.countryCode),
         letterhead,
         logo,
         intro,

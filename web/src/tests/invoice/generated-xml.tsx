@@ -101,5 +101,10 @@ export function expectBroken(error: unknown, rule: string): void {
     expect(finding).toMatchObject({ severity: 'error' })
     expect(finding?.fields.length).toBeGreaterThan(0)
     expect(finding?.message).toBeString()
+    expect((error as RentnerPdfError).issues).toContainEqual({
+        rule,
+        path: finding!.path,
+        message: finding!.message,
+    })
     expect((error as Error).message).toContain(rule)
 }

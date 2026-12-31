@@ -13,6 +13,13 @@ function bindingError(data: unknown): Error {
     return Object.assign(new Error('engine text'), { rentnerpdf: data })
 }
 
+/** An error with `issues` in its details. */
+function errorWith(code: 'INVOICE_INVALID' | 'INTERNAL', issues: string) {
+    return new RentnerPdfError(code, 'original', undefined, {
+        details: { issues },
+    })
+}
+
 describe('toRentnerPdfError', () => {
     test('reads code, message and path from the engine error data', () => {
         const cause = bindingError({
@@ -137,6 +144,22 @@ describe('engine error data', () => {
             path: 'pages[0].children[0].src',
         })
         expect(engineError('INTERNAL', 'boom').message).toBe('INTERNAL: boom')
+    })
+
+    test('has the mistakes of an invoice, and no others', () => {
+        const issue = { rule: 'BR-2', path: 'number', message: 'Missing' }
+        const list = JSON.stringify([issue])
+        expect(errorWith('INVOICE_INVALID', list).issues).toEqual([issue])
+        for (const error of [
+            errorWith('INTERNAL', 'plain text'),
+            errorWith('INTERNAL', list),
+            errorWith('INVOICE_INVALID', 'plain text'),
+            errorWith('INVOICE_INVALID', '{}'),
+        ]) {
+            expect(error.message).toBe('original')
+            expect(error.details?.issues).toBeString()
+            expect(error.issues).toBeUndefined()
+        }
     })
 
     test('keeps only string details', () => {

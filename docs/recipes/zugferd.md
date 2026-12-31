@@ -395,50 +395,64 @@ Many buyers, public authorities among them, only accept an invoice that names th
 
 ## Credit notes and corrected invoices
 
-An invoice that the buyer already has is not changed. A second document corrects it. `type` says what this document is, and `precedingInvoices` names the invoice that it corrects:
+An invoice that the buyer already has is not changed. A second document corrects it. `createCreditNote()` and `createCorrection()` create it from the invoice:
 
 <!-- snippet: web/src/tests/docs/recipes/zugferd-correction.ts#correction -->
 
 ```ts
-import { createInvoice, type Invoice, type InvoiceInput } from '@rentnerkev/pdf'
+import { createCorrection, createCreditNote } from '@rentnerkev/pdf'
 
-/** Cancels an invoice: the buyer gets all of its lines back. */
-export function creditNoteOf(
-    invoice: Invoice,
-    number: string,
-    issueDate: string,
-) {
-    return createInvoice({
-        ...invoice,
-        type: 'credit-note',
-        number,
-        issueDate,
-        precedingInvoices: [
-            { number: invoice.number, issueDate: invoice.issueDate },
-        ],
-        // The payment goes the other way.
-        prepaidAmount: undefined,
-        payment: undefined,
-        dueDate: undefined,
-        paymentTerms: 'Wir überweisen den Betrag auf Ihr Konto.',
-    })
-}
+// Cancels the invoice: the buyer gets all of it back.
+const credit = createCreditNote(invoice, {
+    number: 'GS-2026-0007',
+    issueDate: '2026-12-10',
+})
 
-/** The whole invoice again, with other values such as its lines. */
-export function correctionOf(
-    invoice: Invoice,
-    changes: Partial<InvoiceInput> & Pick<InvoiceInput, 'number' | 'issueDate'>,
-) {
-    return createInvoice({
-        ...invoice,
-        ...changes,
-        type: 'corrected-invoice',
-        precedingInvoices: [
-            { number: invoice.number, issueDate: invoice.issueDate },
-        ],
-    })
-}
+// Gives back one of the three hours.
+const partialCredit = createCreditNote(invoice, {
+    number: 'GS-2026-0008',
+    issueDate: '2026-12-10',
+    lines: [
+        {
+            name: 'Einrichtung Firewall',
+            quantity: 1,
+            unit: 'hour',
+            unitPrice: 85,
+        },
+    ],
+})
+
+// Replaces the invoice: all of it again, with two hours.
+const corrected = createCorrection(invoice, {
+    number: 'RE-2026-0051',
+    issueDate: '2026-12-10',
+    lines: [
+        {
+            name: 'Einrichtung Firewall',
+            quantity: 2,
+            unit: 'hour',
+            unitPrice: 85,
+        },
+    ],
+})
 ```
+
+Both name the invoice in `precedingInvoices` and take its seller, buyer, delivery and references. Every field of `createInvoice()` can be changed, and a field with the value `undefined` is left out of the new document: `lines: undefined` is a mistake, not the lines of the invoice. The invoice itself does not change. It can also be the saved input or the saved JSON of an invoice, for example from a database.
+
+|                                                | `createCreditNote()`                                                                 | `createCorrection()`      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------- |
+| `lines`                                        | All, or only the ones that you pass                                                  | All, or the ones you pass |
+| `charges` and `allowances` of the invoice      | All, or none if you pass `lines`                                                     | All                       |
+| `prepaidAmount`, `payment`, `dueDate`, `notes` | None, because the buyer has nothing to pay                                           | As on the invoice         |
+| `paymentTerms`                                 | "Dieser Betrag wird Ihnen gutgeschrieben." or "This amount will be credited to you." | As on the invoice         |
+
+- The text of a credit note is German for a buyer in Germany, Austria or Liechtenstein and English for all others. It fits a transfer as well as an amount that the buyer deducts from another invoice. Set `paymentTerms` for a text of your own, and `payment` with the IBAN of the buyer if the invoice should say where the money goes.
+- XRechnung asks for payment instructions on a credit note as well. Without a `payment`, the XML contains the code 1, "instrument not defined".
+- If the `reference` of the payment is the number of the invoice, a correction has its new number there.
+- A new `tax` of a correction counts for all lines, charges and allowances that had the `tax` of the invoice.
+- Neither function takes a credit note.
+
+The `type` says which document it is. `createInvoice()` takes it together with `precedingInvoices` as well, for example if the first invoice comes from another program:
 
 | `type`                | Code | What it contains                                                                           | Title of `<InvoiceTitle>` in German |
 | --------------------- | ---- | ------------------------------------------------------------------------------------------ | ----------------------------------- |
@@ -448,7 +462,6 @@ export function correctionOf(
 - Both use positive quantities and amounts. A corrected invoice does not contain the difference to the first one.
 - A corrected invoice needs `precedingInvoices` in every format. Without it, `createInvoice()` fails with `BR-DE-26`, because nobody would know what is corrected. In XML that `validateXmlInvoice()` checks, the same rule is a warning, as in XRechnung itself. On a credit note and an invoice it is optional. An invoice can use it for the invoice of a down payment, for example.
 - The `issueDate` of a preceding invoice is optional, but it helps the buyer to find it.
-- XRechnung needs payment instructions on a credit note as well. Keep `payment` there.
 - `<InvoiceReferences>` shows "Vorausgegangene Rechnung: RE-2026-0042 vom 01.12.2026".
 - CII, and with it a PDF with an invoice, has room for one preceding invoice. The format `xrechnung-ubl` can name several.
 - This describes the documents, not when tax law asks for which one. Have a tax adviser check how you correct invoices, in Germany for example by § 31 (5) UStDV and because "Gutschrift" also means an invoice that the buyer writes (§ 14 (2) UStG).
@@ -482,7 +495,7 @@ The PDF viewer shows the data of such an invoice beside its pages, compares the 
 - Quantities, unit prices, VAT rates, percentages and amounts are non-negative numbers or decimal strings. A number counts with its shortest decimal form, so `85.1` is exactly 85.1, and the amounts are calculated from these decimals without rounding errors. A number with more than 15 significant digits fails, because it is usually the result of a calculation with rounding errors, such as `0.1 + 0.2`: round it, or pass a decimal string. Use positive quantities and write [credits](#credit-notes-and-corrected-invoices) with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values, and the charges and allowances of the invoice count before VAT.
 - A `tax` is a rate above 0 or one of the [VAT categories](#vat-categories). Every category but `S` has a rate of 0.
 - `validateInvoice(invoice, { profile })` returns the violations of a basic set of rules on an `Invoice` object, each with the path of the input, such as `seller.vatId`, and a message. It runs synchronously in every runtime and loads nothing, so a form can show the issues while someone types. It keeps this set on purpose: the full rules check XML, name business terms and positions in the XML instead of input paths, and differ between CII and UBL.
-- `invoiceToXml()` and `eInvoice` on `Document` check the basic set first and then the XML they write with the full rules of `validateXmlInvoice()`: the schema structure, the syntax binding, EN 16931 with its code lists and, for XRechnung, the rules of XRechnung 3.0.2. Every sample invoice of the `Standards` workflow passes them. A broken rule throws or rejects with `INVOICE_INVALID`. `details.rule` names the first broken rule and `details.validation` the check that found it: `'basic'` with [every broken rule and its input](#mistakes-in-an-invoice), or `'full'` with every finding of the XML in `details.findings`, a JSON array of `XmlInvoiceFinding` objects (rule, severity, business terms, message, line, column and path). Warnings do not fail an output.
+- `invoiceToXml()` and `eInvoice` on `Document` check the basic set first and then the XML they write with the full rules of `validateXmlInvoice()`: the schema structure, the syntax binding, EN 16931 with its code lists and, for XRechnung, the rules of XRechnung 3.0.2. Every sample invoice of the `Standards` workflow passes them. A broken rule throws or rejects with `INVOICE_INVALID`. `details.rule` names the first broken rule and `details.validation` the check that found it: `'basic'` with [every broken rule and its input](#mistakes-in-an-invoice) in `error.issues`, or `'full'` with the broken rules and their places in the XML there. `details.findings` then has every finding of the XML, a JSON array of `XmlInvoiceFinding` objects (rule, severity, business terms, message, line, column and path). Warnings do not fail an output.
 - `validateXmlInvoice(xml)` checks XML itself, from RentnerPDF or any other producer. The reference validators remain the authority for generated documents.
 
 ### Mistakes in an invoice
@@ -497,7 +510,62 @@ Unknown field, which createInvoice() would leave out (at cashDiscount)
 - The check digits do not fit this IBAN, so it has a typing error (at payment.iban)
 ```
 
-- `path` and `details.rule` are those of the first mistake. `details.issues` lists all of them as the JSON of an `InvoiceIssue[]` with `rule`, `path` and `message`, for example to mark the fields of a form: `JSON.parse(error.details.issues)`. The rule is `INVOICE_INPUT` for a value that `createInvoice()` cannot use.
+`error.issues` lists all of them with `rule`, `path` and `message`. A form gets them without a `try`: with `onError`, `createInvoice()`, `createCreditNote()` and `createCorrection()` return `undefined` for a wrong input.
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-form.tsx#form -->
+
+```tsx
+import { createInvoice, type InvoiceIssue } from '@rentnerkev/pdf'
+import { useState } from 'react'
+
+export function InvoiceForm({ order, onCreate }: InvoiceFormProps) {
+    const [draft, setDraft] = useState({ number: '', issueDate: '' })
+    const [issues, setIssues] = useState<readonly InvoiceIssue[]>([])
+
+    function errorAt(path: string) {
+        return issues.find((issue) => issue.path === path)?.message
+    }
+
+    // Mistakes in `order`, which has no fields here.
+    const others = issues.filter(({ path }) => !Object.hasOwn(draft, path))
+
+    function create() {
+        setIssues([])
+        const invoice = createInvoice(
+            { ...order, ...draft },
+            { onError: (error) => setIssues(error.issues) },
+        )
+        if (invoice) onCreate(invoice)
+    }
+
+    // `Field` is the text field of your application.
+    return (
+        <form action={create}>
+            <Field
+                label="Number"
+                value={draft.number}
+                error={errorAt('number')}
+                onChange={(number) => setDraft({ ...draft, number })}
+            />
+            <Field
+                label="Date"
+                value={draft.issueDate}
+                error={errorAt('issueDate')}
+                onChange={(issueDate) => setDraft({ ...draft, issueDate })}
+            />
+            {others.map(({ path, message }) => (
+                <p key={`${path} ${message}`} role="alert">
+                    {path}: {message}
+                </p>
+            ))}
+            <button>Create invoice</button>
+        </form>
+    )
+}
+```
+
+- `path` and `details.rule` of the error are those of the first mistake. The rule is `INVOICE_INPUT` for a value that `createInvoice()` cannot use. `details.issues` has the same list as JSON.
+- An invoice can be right and still lack something that XRechnung asks for, such as the buyer reference. `validateInvoice(invoice, { profile: 'XRECHNUNG' })` returns these issues for the same form, before `invoiceToXml()` fails with them.
 - An unknown field is a mistake in every object of the input, because the invoice would lack its value. TypeScript does not see it in data of a database or in a spread object. Take out what belongs to your application first, for example with `const { createdAt, ...buyer } = customer`. A field with the value `undefined` does not count.
 - A finished invoice can be the input of another one, such as [its credit note](#credit-notes-and-corrected-invoices). The amounts in its `totals`, its `taxBreakdown`, the `netAmount` of its lines and the amounts of percentages are calculated again.
 - An IBAN and a creditor identifier need the length of their country and matching check digits, which the rules of EN 16931 do not check. White space in them is allowed.

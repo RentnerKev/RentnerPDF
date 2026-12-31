@@ -97,8 +97,9 @@ function findingsWith(
 }
 
 /**
- * Throws `INVOICE_INVALID` for the first error among `findings`, with
- * every finding as JSON in `details.findings`.
+ * Throws `INVOICE_INVALID` for the first error among `findings`. Its `issues`
+ * are the errors with their paths in the XML, and `details.findings` has every
+ * finding as JSON.
  */
 function assertNoErrors(findings: readonly XmlInvoiceFinding[]): undefined {
     const errors = findings.filter(({ severity }) => severity === 'error')
@@ -114,6 +115,13 @@ function assertNoErrors(findings: readonly XmlInvoiceFinding[]): undefined {
                 rule: first.rule,
                 validation: 'full',
                 findings: JSON.stringify(findings),
+                issues: JSON.stringify(
+                    errors.map(({ rule, path, message }) => ({
+                        rule,
+                        path,
+                        message,
+                    })),
+                ),
             },
         },
     )

@@ -131,6 +131,7 @@ const modules = [
     'recipes/zugferd-own-layout.tsx',
     'recipes/zugferd-down-payment.ts',
     'recipes/zugferd-correction.ts',
+    'recipes/zugferd-form.tsx',
     'recipes/zugferd-direct-debit.ts',
     'recipes/zugferd-eu-delivery.ts',
     'recipes/zugferd-upload.ts',
@@ -698,32 +699,12 @@ describe('recipe snippets', () => {
 
     test('the ZUGFeRD recipe cancels and corrects an invoice', () => {
         const module = 'recipes/zugferd-correction.ts'
-        const creditNoteOf = exported<
-            (invoice: Invoice, number: string, issueDate: string) => Invoice
-        >(module, 'creditNoteOf')
-        const correctionOf = exported<
-            (invoice: Invoice, changes: Partial<InvoiceInput>) => Invoice
-        >(module, 'correctionOf')
-        const line = {
-            name: 'Einrichtung Firewall',
-            quantity: 3,
-            unit: 'hour',
-            unitPrice: 85,
-        } as const
-        const invoice = createInvoice({
-            ...recipeOrder,
-            number: 'RE-2026-0042',
-            lines: [line],
-            prepaidAmount: 50,
-        })
-
-        const credit = creditNoteOf(invoice, 'GS-2026-0007', '2026-12-10')
+        const invoice = exported<Invoice>(module, 'invoice')
+        const credit = exported<Invoice>(module, 'credit')
+        const partial = exported<Invoice>(module, 'partialCredit')
+        const correction = exported<Invoice>(module, 'corrected')
         expect(credit.totals.payableAmount).toBe(invoice.totals.taxInclusive)
-        const correction = correctionOf(invoice, {
-            number: 'RE-2026-0051',
-            issueDate: '2026-12-10',
-            lines: [{ ...line, quantity: 2 }],
-        })
+        expect(partial.totals.lineNetAmount).toBe('85.00')
         expect(correction.totals.lineNetAmount).toBe('170.00')
 
         const recipe = read('docs/recipes/zugferd.md')

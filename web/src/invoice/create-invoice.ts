@@ -20,6 +20,7 @@ import { invoicePayment } from './payment.ts'
 import { registerInvoice } from './profile-cache.ts'
 import { defaultTax, taxBreakdown } from './tax.ts'
 import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'
+import type { InvoiceErrorOptions } from './Types/invoice-error.types.ts'
 import type {
     Invoice,
     InvoiceInput,
@@ -175,21 +176,62 @@ function readInvoice(
     }
 }
 
+/** Gives the mistakes to `onError`, or throws them. */
+export function reportIssues(
+    issues: readonly InvoiceIssue[],
+    { onError }: Partial<InvoiceErrorOptions> = {},
+): undefined {
+    const error = invoiceErrors(issues)
+    if (onError === undefined) throw error
+    onError(error)
+}
+
+/** `createInvoice()` with the mistakes that were found before. */
+export function newInvoice(
+    source: InvoiceInput,
+    options?: Partial<InvoiceErrorOptions>,
+    found: readonly InvoiceIssue[] = [],
+): Invoice | undefined {
+    const issues = [...found]
+    const invoice = readInvoice(source, (path, message, rule = inputRule) => {
+        issues.push({ rule, path, message })
+    })
+    if (invoice === undefined || issues.length > 0)
+        return reportIssues(issues, options)
+    Object.defineProperty(invoice, invoiceDocument, { enumerable: false })
+    Object.freeze(invoice)
+    registerInvoice(invoice)
+    return invoice
+}
+
 /**
  * @experimental Creates an immutable invoice. Line and VAT amounts are
  * rounded to two decimal places once and shared by every output.
  *
  * Wrong values and unknown fields throw one `INVOICE_INVALID` error that
- * names each of them with its path; `details.issues` lists them as JSON.
+ * names each of them with its path, and `error.issues` lists them. With
+ * `onError`, a form gets this error without a `try`:
+ *
+ * ```ts
+ * const invoice = createInvoice(draft, {
+ *     onError: (error) => showIssues(error.issues),
+ * })
+ * if (!invoice) return
+ * ```
  */
-export function createInvoice(source: InvoiceInput): Invoice {
-    const issues: InvoiceIssue[] = []
-    const invoice = readInvoice(source, (path, message, rule = inputRule) => {
-        issues.push({ rule, path, message })
-    })
-    if (invoice === undefined || issues.length > 0) throw invoiceErrors(issues)
-    Object.defineProperty(invoice, invoiceDocument, { enumerable: false })
-    Object.freeze(invoice)
-    registerInvoice(invoice)
-    return invoice
+export function createInvoice(
+    source: InvoiceInput,
+    options?: { readonly onError?: undefined },
+): Invoice
+export function createInvoice(
+    source: InvoiceInput,
+    options: Partial<InvoiceErrorOptions>,
+): Invoice | undefined
+// For `inputs.map(createInvoice)`, `ReturnType` and `Parameters`.
+export function createInvoice(source: InvoiceInput): Invoice
+export function createInvoice(
+    source: InvoiceInput,
+    options?: Partial<InvoiceErrorOptions>,
+): Invoice | undefined {
+    return newInvoice(source, options)
 }

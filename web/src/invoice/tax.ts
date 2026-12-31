@@ -152,6 +152,19 @@ export function defaultTax(
     return { given, read: given ? invoiceTax(value, 'tax', report) : undefined }
 }
 
+/** Whether two values of an input are the same VAT, however they are written. */
+export function isSameTax(
+    value: TaxValue | undefined,
+    other: TaxValue | undefined,
+): boolean {
+    if (value === undefined || other === undefined) return false
+    const [first, second] = [value, other].map((each) => {
+        const read = invoiceTax(each, 'tax', () => undefined)
+        return read && JSON.stringify(read.tax)
+    })
+    return first !== undefined && first === second
+}
+
 /** The VAT of the line, allowance or charge at `path`, or else that of the invoice. */
 export function itemTax(
     value: TaxValue | undefined,

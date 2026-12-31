@@ -136,14 +136,23 @@ export { createEngine } from './engine/create-engine.ts'
 export { configurePdf } from './engine/pdf-config.ts'
 export type { PdfConfig } from './engine/Types/pdf-config.types.ts'
 export { createInvoice } from './invoice/create-invoice.ts'
+export {
+    createCorrection,
+    createCreditNote,
+} from './invoice/follow-up-invoice.ts'
 export { loadInvoiceValidation } from './invoice/generated-xml-validation.ts'
 export { invoiceToXml } from './invoice/invoice-to-xml.ts'
 export { validateInvoice } from './invoice/validation.ts'
+export type {
+    InvoiceError,
+    InvoiceErrorOptions,
+} from './invoice/Types/invoice-error.types.ts'
 export type {
     Invoice,
     InvoiceAddress,
     InvoiceAllowance,
     InvoiceAllowanceInput,
+    InvoiceChanges,
     InvoiceCharge,
     InvoiceChargeInput,
     InvoiceContact,

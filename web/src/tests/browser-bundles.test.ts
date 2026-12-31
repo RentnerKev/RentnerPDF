@@ -287,8 +287,9 @@ const selections = [
         // #580): 62,397 bytes. Files from `file()` with their messages in
         // the browser (#581): about 63,790 bytes. Lists with their items
         // (#584): about 65,150 bytes. The markup of React components
-        // (#586): 66,010 bytes.
-        budget: 64.75 * 1024,
+        // (#586): 66,010 bytes. `issues` of an error (#592): about 66,460
+        // bytes.
+        budget: 65 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -428,8 +429,9 @@ const selections = [
         // and `browser` settings (#579, #580): 72,660 bytes. Files
         // from `file()` (#581): 74,218 bytes. The names of the options of
         // `openInvoice()` (#583): 74,251 bytes. Lists with their items
-        // (#584): 75,502 bytes.
-        budget: 74 * 1024,
+        // (#584): 75,502 bytes. `issues` of an error (#592): about 75,930
+        // bytes.
+        budget: 74.25 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
