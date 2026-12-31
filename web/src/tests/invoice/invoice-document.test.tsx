@@ -19,6 +19,7 @@ import {
 } from '../../index.ts'
 import type { PdfNode } from '../../jsx/Types/element.types.ts'
 import * as React from '../../react.ts'
+import { sameDocument } from '../../react/same-document.ts'
 import { renderToPdfDetailed } from '../../react/render.ts'
 import { openPdf } from '../../viewer/core.ts'
 import { fixture } from '../fixtures.ts'
@@ -345,6 +346,38 @@ describe('what an application changes', () => {
         expect([intro, table, terms, outro]).toEqual(
             [intro!, table!, terms!, outro!].toSorted((a, b) => a - b),
         )
+    })
+
+    test('a text that is left out leaves no gap', () => {
+        const empty = renderToIrSync(<InvoiceDocument invoice={invoice} />)
+        for (const none of [undefined, null, false, ''])
+            expect(
+                renderToIrSync(
+                    <InvoiceDocument
+                        invoice={invoice}
+                        title={undefined}
+                        intro={none}
+                        outro={none}
+                    />,
+                ),
+            ).toEqual(empty)
+        const text = JSON.stringify(
+            renderToIrSync(<InvoiceDocument invoice={invoice} intro={2026} />),
+        )
+        expect(text).toContain('"2026"')
+    })
+
+    test('the same input is the same document for a preview', () => {
+        const [first, second, other] = [85, 85, 90].map((unitPrice) => (
+            <InvoiceDocument
+                invoice={createInvoice({
+                    ...input,
+                    lines: [{ name: 'Wartung', quantity: 2, unitPrice }],
+                })}
+            />
+        ))
+        expect(sameDocument(first, second)).toBe(true)
+        expect(sameDocument(first, other)).toBe(false)
     })
 
     test('the document takes its own properties', () => {

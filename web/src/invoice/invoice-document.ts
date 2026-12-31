@@ -121,13 +121,21 @@ export function invoicePages<TNode>(
               )
     }
 
-    /** Text or elements of the application. */
+    /** Text or elements of the application, such as `isPaid && 'Paid'`. */
     function own(content: TNode | undefined): TNode | null {
-        if (content === undefined || content === null) return null
+        if (
+            content === undefined ||
+            content === null ||
+            typeof content === 'boolean' ||
+            content === ''
+        )
+            return null
         return create(
             'View',
             { className: 'mt-[5mm]' },
-            typeof content === 'string' ? create('Text', {}, content) : content,
+            typeof content === 'string' || typeof content === 'number'
+                ? create('Text', {}, String(content))
+                : content,
         )
     }
 
@@ -240,9 +248,9 @@ export function invoicePages<TNode>(
     }
 
     const documentAttributes: DocumentAttributes = {
-        title,
-        author: seller.name,
         ...attributes,
+        title: attributes.title ?? title,
+        author: attributes.author ?? seller.name,
         lang,
     }
     return create(
