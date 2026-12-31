@@ -127,9 +127,23 @@ export default async function handler(
 
 The code below comes from the [example app](../../examples/nextjs/README.md), which you can run and copy from. Client pages that import `@rentnerkev/pdf/react` need Turbopack, the default bundler of Next.js 16.
 
+### Pages from the browser
+
+`PdfPreview` shows the pages of a document while its data changes. In a client component (`'use client'`), pass the document itself:
+
+<!-- not-checked: shortened; the example below is checked -->
+
+```tsx
+<PdfPreview document={<Invoice {...draft} />} toolbar fileName="invoice.pdf" />
+```
+
+`Invoice` is a component made of those of `@rentnerkev/pdf/react`, such as [`invoice.tsx`](../../examples/nextjs/src/pdf/invoice.tsx) of the example. It runs in the browser and may use hooks, and the draft never leaves the page. The server renders the `fallback` of the preview.
+
+Turbopack serves the worker, the WebAssembly engine and the default fonts with the app. There is nothing to copy and no `assetBaseUrl` to set. The browser loads them when the first preview renders. Your own font for the browser is `browser.fonts` of [`configurePdf()`](../usage.md#own-fonts-in-the-browser): import `pdf.config.ts` in the client component, too.
+
 ### Pages from the server
 
-`PdfPreview` shows the pages of a document while its data changes. This route lays them out with the native engine, so the browser loads no WebAssembly. `pdf.config.ts` limits the pages, because the route renders what a browser sends:
+The same preview can get its pages from a route, which lays them out with the native engine, so the browser loads no WebAssembly. `pdf.config.ts` limits the pages, because the route renders what a browser sends:
 
 <!-- snippet: examples/nextjs/src/pdf.config.ts -->
 
@@ -141,60 +155,27 @@ import { configurePdf } from '@rentnerkev/pdf'
 configurePdf({ limits: { maxPages: 50 } })
 ```
 
-`app/api/invoice-preview/route.ts`:
+`app/api/invoice-preview/route.tsx`:
 
-<!-- snippet: examples/nextjs/src/app/api/invoice-preview/route.ts -->
+<!-- snippet: examples/nextjs/src/app/api/invoice-preview/route.tsx -->
 
-```ts
+```tsx
 import '@/pdf.config'
-import { previewResponse } from '@rentnerkev/pdf'
-import { invoiceDocument } from '@/pdf/invoice-document'
+import { previewResponse } from '@rentnerkev/pdf/react'
+import { Invoice } from '@/pdf/invoice'
 import { invoiceDraft } from '@/pdf/invoice-draft'
 
 // In your app, check the session and limit the rate of requests here.
 export async function POST(request: Request): Promise<Response> {
-    return previewResponse(request, (input) => {
-        const draft = invoiceDraft.safeParse(input)
-        return draft.success
-            ? invoiceDocument(draft.data)
-            : new Response('Invalid invoice', { status: 400 })
+    return previewResponse(request, (draft) => <Invoice {...draft} />, {
+        schema: invoiceDraft,
     })
 }
 ```
 
-A client component (`'use client'`) shows them with `<PdfPreview input={draft} render="/api/invoice-preview" toolbar />`. The server renders its `fallback`. The download in the toolbar gets the PDF from the same route, so both use `invoiceDocument()`. For own headers, pass a [function as `render`](../usage.md#live-preview).
+A client component shows them with `<PdfPreview input={draft} render="/api/invoice-preview" toolbar />`. The download in the toolbar gets the PDF from the same route. In a route handler, the components of the document cannot use [hooks or context](#react-with-hooks-pages-router-api-route). For own headers, pass a [function as `render`](../usage.md#live-preview).
 
 The route does the work of a PDF export and receives drafts that can hold personal data. The example lists [what to check before you go live](../../examples/nextjs/README.md#before-you-go-live).
-
-### Pages from the browser
-
-The same component can render with the WebAssembly engine in a Web Worker:
-
-<!-- snippet: examples/nextjs/src/pdf/render-in-browser.ts -->
-
-```ts
-import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
-import type { PreviewRenderOptions } from '@rentnerkev/pdf/react'
-import { invoiceDocument } from './invoice-document'
-import type { InvoiceDraft } from './invoice-draft'
-
-// One engine per browser tab, started by the first render. Next.js serves
-// the worker, the WebAssembly engine and the default fonts with the app.
-let engine: Promise<WorkerEngine> | undefined
-
-/** A Web Worker lays out the pages. The draft never leaves the browser. */
-export async function renderInBrowser(
-    draft: InvoiceDraft,
-    options: PreviewRenderOptions,
-) {
-    engine ??= createWorkerEngine()
-    return (await engine).renderPreview(invoiceDocument(draft), options)
-}
-```
-
-Turbopack serves the worker, the WebAssembly engine and the default fonts with the app. There is nothing to copy and no `assetBaseUrl` to set. The browser loads them when the first preview renders.
-
-`createWorkerEngine()` takes its own options and none of `configurePdf()`. For the font from above: `createWorkerEngine({ fonts: ['/fonts/Brand.woff2'] })`.
 
 ### An existing PDF
 

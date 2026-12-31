@@ -140,6 +140,18 @@ export function displayName(
     }
 }
 
+/** The locale of a document's `lang`, for the texts and numbers of its invoice. */
+export function localeOf(lang: string | undefined): string {
+    if (lang === undefined) return 'en'
+    try {
+        return new Intl.Locale(lang).toString()
+    } catch (error) {
+        if (!(error instanceof RangeError)) throw error
+        // The metadata retains the original language for PDF validation.
+        return 'en'
+    }
+}
+
 /** Date-only invoice fields must keep their calendar day in every time zone. */
 export function formatInvoiceDate(locale: string, date: string): string {
     const formatter = cachedFormat(

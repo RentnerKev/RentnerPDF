@@ -4,7 +4,11 @@
 // components or JSX, only bytes.
 import { createWasmBackend } from '../engine/backends/wasm.ts'
 import { loadDefaultFonts } from '../engine/default-fonts.ts'
-import type { Backend, BackendProgress } from '../engine/Types/backend.types.ts'
+import type {
+    Backend,
+    BackendProgress,
+    BackendRenderResult,
+} from '../engine/Types/backend.types.ts'
 import { loadWasmBinding } from '../wasm/loader.ts'
 import {
     WORKER_PROTOCOL,
@@ -41,25 +45,49 @@ async function openWasmBackend({
     return createWasmBackend(binding, { ...settings, defaultFonts })
 }
 
+type RenderRequest = Extract<
+    WorkerRequest,
+    { readonly type: 'render' | 'renderMarkup' }
+>
+
+/** Renders a document or the markup of React, or what a preview shows of it. */
+function renderDetailed(
+    backend: Backend,
+    request: RenderRequest,
+    progress: BackendProgress | undefined,
+): Promise<BackendRenderResult> {
+    const { preview } = request
+    if (request.type === 'renderMarkup')
+        return preview === undefined
+            ? backend.renderMarkupDetailed(request.markup, undefined, progress)
+            : backend.renderMarkupPreview(
+                  request.markup,
+                  preview,
+                  undefined,
+                  progress,
+              )
+    return preview === undefined
+        ? backend.renderDetailed(request.document, undefined, progress)
+        : backend.renderPreview(request.document, preview, undefined, progress)
+}
+
 /**
  * The answer to a render request and the buffers it hands over. `progress`
  * posts the render's progress while the engine works.
  */
 async function render(
     backend: Backend,
-    request: Extract<WorkerRequest, { readonly type: 'render' }>,
+    request: RenderRequest,
     progress: BackendProgress | undefined,
 ): Promise<{ reply: WorkerReply; transfer: ArrayBuffer[] }> {
-    const { document, detailed, preview } = request
-    if (!detailed && preview === undefined) {
+    const { detailed, preview } = request
+    if (request.type === 'render' && !detailed && preview === undefined) {
         const pdf = transferable(
-            await backend.render(document, undefined, progress),
+            await backend.render(request.document, undefined, progress),
         )
         return { reply: { type: 'rendered', pdf }, transfer: [pdf.buffer] }
     }
-    const result = await (preview === undefined
-        ? backend.renderDetailed(document, undefined, progress)
-        : backend.renderPreview(document, preview, undefined, progress))
+    const result = await renderDetailed(backend, request, progress)
     const pdf = transferable(result.pdf)
     return {
         reply: detailed
@@ -117,6 +145,7 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                         exportsPages: true,
                         readsInvoices: true,
                         encryptsPdfs: true,
+                        rendersMarkup: true,
                         protocol: WORKER_PROTOCOL,
                         id,
                     },
@@ -164,6 +193,19 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
                         id,
                     },
                     file === undefined ? [] : [file.xml.buffer],
+                )
+                return
+            }
+            if (request.type === 'markupDebugPaths') {
+                const engine = await backend
+                send(
+                    {
+                        type: 'markupDebugPaths',
+                        paths: engine.markupDebugPaths(request.markup),
+                        protocol: WORKER_PROTOCOL,
+                        id,
+                    },
+                    [],
                 )
                 return
             }
@@ -229,8 +271,8 @@ export function serveWorker(port: RenderWorkerPort, open: OpenBackend): void {
  * serveRenderWorker()
  * ```
  *
- * @experimental Exempt from SemVer in 1.x until promoted, like the rest of
- * the render worker API and its protocol.
+ * @experimental Stable from v1.6.0 on, unless an incompatible change follows
+ * after v1.5.0.
  */
 export function serveRenderWorker(port?: RenderWorkerPort): void {
     const scope: unknown = port ?? globalThis

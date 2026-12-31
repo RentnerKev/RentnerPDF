@@ -5,17 +5,8 @@ import { writeFile } from 'node:fs/promises'
 import {
     createEngine,
     createInvoice,
-    Document,
     file,
-    InvoiceDate,
-    InvoiceLines,
-    InvoiceNotes,
-    InvoiceParty,
-    InvoicePaymentTerms,
-    InvoiceTotals,
-    Page,
-    Text,
-    View,
+    InvoiceDocument,
 } from '@rentnerkev/pdf'
 
 const invoice = createInvoice({
@@ -44,18 +35,17 @@ const invoice = createInvoice({
         },
     },
     buyerReference: 'PO-2026-118',
-    tax: { category: 'S', rate: 19 },
+    tax: 19,
     lines: [
         {
             name: 'IT-Wartungsvertrag Dezember 2026',
             quantity: 1,
-            unitCode: 'C62',
             unitPrice: 450,
         },
         {
             name: 'Einrichtung Firewall',
             quantity: 3,
-            unitCode: 'HUR',
+            unit: 'hour',
             unitPrice: 85,
         },
     ],
@@ -64,36 +54,11 @@ const invoice = createInvoice({
 })
 
 const document = (
-    <Document
-        title={`Rechnung ${invoice.number}`}
-        lang="de-DE"
-        eInvoice={{ invoice, profile: 'EN 16931' }}
-    >
-        <Page
-            size="A4"
-            letterhead={file('letterhead.pdf')}
-            className="px-[20mm] pt-[35mm] pb-[25mm] text-[10pt]"
-        >
-            <InvoiceParty party="seller" className="mb-2" />
-            <InvoiceParty party="buyer" />
-            <Text role="h1" className="mt-4 text-lg font-bold">
-                Rechnung {invoice.number}
-            </Text>
-            <View className="flex flex-row gap-2">
-                <Text>Rechnungsdatum</Text>
-                <InvoiceDate />
-            </View>
-            <View className="flex flex-row gap-2">
-                <Text>Leistungsdatum</Text>
-                <InvoiceDate field="deliveryDate" />
-            </View>
-            <Text className="mb-4">Ihre Referenz {invoice.buyerReference}</Text>
-            <InvoiceLines />
-            <InvoiceTotals className="mt-2 ml-auto w-[80mm]" />
-            <InvoicePaymentTerms className="mt-4" />
-            <InvoiceNotes />
-        </Page>
-    </Document>
+    <InvoiceDocument
+        invoice={invoice}
+        letterhead={file('letterhead.pdf')}
+        intro="Vielen Dank für Ihren Auftrag. Wir berechnen Ihnen:"
+    />
 )
 
 using engine = await createEngine()

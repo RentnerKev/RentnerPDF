@@ -15,6 +15,8 @@ import type {
 } from '../../../react/Types/preview.types.ts'
 import { usePdf } from '../../../react/Hooks/usePdf.ts'
 import { eventually } from '../../engine/batch-documents.ts'
+import { installFakeCanvas } from '../../preview/fake-canvas.ts'
+import { settle } from '../../settle.ts'
 import {
     replaceWorker,
     type StartedFakeWorker,
@@ -470,6 +472,40 @@ clientTest(
     },
 )
 
+function Price({ format }: { format: (value: number) => string }) {
+    return pdfElement(Document, { title: format(5) })
+}
+
+clientTest(
+    'usePdf explains a function that is new with every render',
+    async () => {
+        const engine: PdfRenderer = { renderDetailed: async () => pdf }
+        function Probe({ format }: { format?: (value: number) => string }) {
+            usePdf(
+                pdfElement(Price, {
+                    format: format ?? ((value) => String(value)),
+                }),
+                { engine, debounceMs: 0 },
+            )
+            return null
+        }
+        await withReactRoot(async (root) => {
+            await act(() =>
+                root.render(createElement(Probe, { format: String })),
+            )
+            await act(() => Bun.sleep(5))
+            async function showInline(): Promise<void> {
+                await act(() => root.render(createElement(Probe)))
+            }
+            expect(await settle(showInline())).toMatchObject({
+                message: expect.stringContaining(
+                    'usePdf() gets another document with every render: a function',
+                ),
+            })
+        })
+    },
+)
+
 function unusedEngine(): never {
     throw new Error('A missing document must never need an engine')
 }
@@ -493,6 +529,7 @@ test('a server renders the fallback and starts no worker without an engine', () 
 clientTest(
     'usePdf and PdfPreview share one worker of the package without an engine',
     async () => {
+        const removeFakeCanvas = installFakeCanvas()
         const fake = replaceWorker()
         let actual: UsePdfState | undefined
         function Probe() {
@@ -502,7 +539,6 @@ clientTest(
             }, [state])
             return createElement(PdfPreview, {
                 document: document({ title: 'Two' }),
-                debounceMs: 0,
             })
         }
         try {
@@ -531,6 +567,7 @@ clientTest(
             worker?.fail('the test is over')
             await Bun.sleep(0)
             fake.restore()
+            removeFakeCanvas()
             expect(worker?.terminated).toBe(true)
         }
     },
@@ -562,106 +599,33 @@ function pendingEngine() {
     return { engine, renders }
 }
 
-clientTest(
-    'PdfPreview shows an error in place of the fallback until a render succeeds',
-    async () => {
-        const { engine, renders } = pendingEngine()
-        const reported: unknown[] = []
-        await withReactRoot(async (root, container) => {
-            async function show(input: RenderInput | null) {
-                await act(() =>
-                    root.render(
-                        createElement(PdfPreview, {
-                            document: input,
-                            engine,
-                            debounceMs: 0,
-                            fallback: createElement('p', null, 'Rendering'),
-                            error: (error) =>
-                                createElement('p', null, String(error)),
-                            onError: (error) => void reported.push(error),
-                        }),
-                    ),
-                )
-                await act(() => Bun.sleep(5))
-            }
-            const first = new Error('No font')
-            await show(document({ title: 'First' }))
-            expect(container.textContent).toBe('Rendering')
-            await act(async () => renders[0]?.reject(first))
-            expect(container.textContent).toBe('Error: No font')
-            expect(reported).toEqual([first])
-
-            // It stays while the next document renders, unlike the fallback
-            // of a document that is gone.
-            await show(document({ title: 'Second' }))
-            expect(container.textContent).toBe('Error: No font')
-            await show(null)
-            expect(container.textContent).toBe('Rendering')
-
-            await show(document({ title: 'Third' }))
-            // The render of a document that is gone reports nothing.
-            await act(async () => renders[1]?.reject(new Error('Too late')))
-            await act(async () => renders[2]?.resolve(pdf))
-            const frame = container.children[0]
-            expect(frame?.tagName).toBe('IFRAME')
-            expect(container.textContent).toBe('')
-
-            const later = new Error('No image')
-            await show(document({ title: 'Fourth' }))
-            await act(async () => renders[3]?.reject(later))
-            expect(container.children).toEqual([frame!])
-            expect(reported).toEqual([first, later])
-        })
-    },
-)
-
-clientTest('PdfPreview takes a node as its error', async () => {
-    const { engine, renders } = pendingEngine()
-    await withReactRoot(async (root, container) => {
-        function show(error?: string) {
-            return act(() =>
-                root.render(
-                    createElement(PdfPreview, {
-                        document: document({ title: 'Broken' }),
-                        engine,
-                        debounceMs: 0,
-                        fallback: 'Rendering',
-                        error,
-                    }),
-                ),
-            )
-        }
-        await show()
-        await act(() => Bun.sleep(5))
-        await act(async () => renders[0]?.reject(new Error('No font')))
-        // Without an error of its own, the fallback stays.
-        expect(container.textContent).toBe('Rendering')
-        await show('Please try again')
-        expect(container.textContent).toBe('Please try again')
-        // An empty one shows nothing.
-        await show('')
-        expect(container.textContent).toBe('')
-        expect(renders).toHaveLength(1)
-    })
-})
+/** The PDF in the viewer of the browser, as the guide shows it. */
+function PdfFrame({
+    input,
+    engine,
+}: {
+    input: RenderInput | null
+    engine: PdfRenderer
+}) {
+    const { state } = usePdf(input, { engine, debounceMs: 0 })
+    return state.url === undefined
+        ? createElement('p', null, 'No PDF')
+        : createElement('iframe', {
+              key: state.url,
+              src: state.url,
+              title: 'Invoice',
+          })
+}
 
 clientTest(
-    'mounted PdfPreview keeps its iframe until a new PDF commits',
+    'an iframe keeps the URL of usePdf until a new PDF commits',
     async () => {
         const { engine, renders: pending } = pendingEngine()
         let finalUrl = ''
         await withReactRoot(async (root, container) => {
             function show(input: RenderInput | null) {
                 return act(() =>
-                    root.render(
-                        createElement(PdfPreview, {
-                            document: input,
-                            engine,
-                            debounceMs: 0,
-                            fallback: createElement('p', null, 'No PDF'),
-                            title: 'Invoice',
-                        }),
-                    ),
+                    root.render(createElement(PdfFrame, { input, engine })),
                 )
             }
 

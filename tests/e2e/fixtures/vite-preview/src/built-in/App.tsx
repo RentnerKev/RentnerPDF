@@ -1,5 +1,16 @@
 import { PdfDownload, PdfPreview, usePdf } from '@rentnerkev/pdf/react'
-import { useDraftLogic } from './Hooks/useDraftLogic.ts'
+import { useContext } from 'react'
+import { Currency } from '../pdf/react-invoice.tsx'
+import { useDraftLogic } from './Hooks/useDraftLogic.tsx'
+
+/** The value of the page, which no document may change. */
+function PageCurrency({ customer }: { customer: string }) {
+    return (
+        <output data-testid="currency">
+            {customer}: {useContext(Currency)}
+        </output>
+    )
+}
 
 // Rendering without any setup: no worker file and no engine. The hook and
 // the preview share the engine that the package starts, and so does the button
@@ -15,6 +26,14 @@ export function App() {
                     value={state.customer}
                     onChange={handler.changeCustomer}
                 />
+            </label>
+            <label>
+                <input
+                    type="checkbox"
+                    checked={state.broken}
+                    onChange={handler.toggleBroken}
+                />
+                Broken document
             </label>
             <button type="button" onClick={handler.show}>
                 Show
@@ -32,6 +51,7 @@ export function App() {
             <output data-testid="error">
                 {pdf.error === undefined ? '' : String(pdf.error)}
             </output>
+            <PageCurrency customer={state.customer} />
             <PdfPreview
                 document={state.document}
                 title="Invoice preview"

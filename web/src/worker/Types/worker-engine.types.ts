@@ -87,8 +87,8 @@ export interface WorkerEngineOptions extends Omit<
  * are functions); the IR crosses to the worker and the PDF comes back
  * transferred, without a copy.
  *
- * @experimental Exempt from SemVer in 1.x until promoted, like the rest of
- * the render worker API and its protocol.
+ * @experimental Stable from v1.6.0 on, unless an incompatible change follows
+ * after v1.5.0.
  */
 export interface WorkerEngine {
     /** The backend the worker renders with. */
@@ -138,9 +138,9 @@ export interface WorkerEngine {
         options?: MergePdfsOptions,
     ): Promise<PdfBytes>
     /**
-     * @experimental Reads the embedded invoice XML of a PDF in the worker,
-     * like `Engine.getInvoiceFile`. The bytes of the source are copied at
-     * the call.
+     * Reads the embedded invoice XML of a PDF in the worker, like
+     * `Engine.getInvoiceFile`. The bytes of the source are copied at the
+     * call.
      */
     getInvoiceFile(
         source: PdfSource,

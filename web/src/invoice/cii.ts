@@ -16,6 +16,7 @@ import { itemRate } from './vat-categories.ts'
 import {
     billingProcess,
     en16931Guideline,
+    openPaymentCode,
     xmlDeclaration,
     xmlGroup,
     xmlText,
@@ -210,7 +211,11 @@ function ciiTaxSubtotal(subtotal: Invoice['taxBreakdown'][number]): string {
     ])
 }
 
-function ciiPayment(payment: NonNullable<Invoice['payment']>): string {
+function ciiPayment(payment: Invoice['payment']): string {
+    if (payment === undefined)
+        return xmlGroup('ram:SpecifiedTradeSettlementPaymentMeans', [
+            xmlText('ram:TypeCode', openPaymentCode),
+        ])
     const { debitedIban } = payment
     if (payment.meansCode === '59') {
         return xmlGroup('ram:SpecifiedTradeSettlementPaymentMeans', [
@@ -236,14 +241,14 @@ function ciiPayment(payment: NonNullable<Invoice['payment']>): string {
     ])
 }
 
-function ciiSettlement(invoice: Invoice): string {
+function ciiSettlement(invoice: Invoice, xrechnung: boolean): string {
     const { currency, dueDate, payment, paymentTerms, totals } = invoice
     const mandateReference = payment?.mandateReference
     return xmlGroup('ram:ApplicableHeaderTradeSettlement', [
         xmlText('ram:CreditorReferenceID', payment?.creditorId),
         xmlText('ram:PaymentReference', payment?.reference),
         xmlText('ram:InvoiceCurrencyCode', currency),
-        payment === undefined ? '' : ciiPayment(payment),
+        payment !== undefined || xrechnung ? ciiPayment(payment) : '',
         ...invoice.taxBreakdown.map(ciiTaxSubtotal),
         ciiPeriod(invoice.invoicingPeriod),
         ...ciiAllowances(invoice),
@@ -361,7 +366,7 @@ function invoiceToCii(invoice: Invoice, profile: InvoiceProfile): string {
                 ...invoice.lines.map(ciiLine),
                 ciiAgreement(invoice),
                 ciiDelivery(invoice),
-                ciiSettlement(invoice),
+                ciiSettlement(invoice, xrechnung),
             ]),
         ],
         {

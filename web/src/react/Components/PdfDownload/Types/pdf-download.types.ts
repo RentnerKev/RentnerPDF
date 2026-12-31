@@ -1,13 +1,15 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import type { RenderInput } from '../../../../engine/Types/engine.types.ts'
-import type { PdfRendererSource } from '../../../Types/preview.types.ts'
+import type {
+    PdfDocumentInput,
+    PdfRendererSource,
+} from '../../../Types/preview.types.ts'
 
 export interface PdfDownloadProps extends Omit<
     ButtonHTMLAttributes<HTMLButtonElement>,
     'type'
 > {
     /** What to download; without a document the button is disabled. */
-    readonly document: RenderInput | null | undefined
+    readonly document: PdfDocumentInput | null | undefined
     /** The name of the file, such as `invoice.pdf`. Defaults to `document.pdf`. */
     readonly fileName?: string | undefined
     /**

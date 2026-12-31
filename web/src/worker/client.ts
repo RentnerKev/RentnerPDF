@@ -18,6 +18,7 @@ import {
 import { rememberAssetBase } from '../engine/engine-asset-base.ts'
 import { hasAllFonts, readFonts } from '../engine/font-files.ts'
 import { fontBytes } from '../engine/fonts.ts'
+import { registerBackend } from '../engine/markup.ts'
 import { ASYNC_DISPOSE, DISPOSE, EngineLifecycle } from '../engine/lifecycle.ts'
 import {
     engineThemeWarnings,
@@ -36,7 +37,12 @@ import { documentResult } from '../engine/property-warnings.ts'
 import { withWarnings } from '../engine/render-result.ts'
 import { warningReporter } from '../engine/warning-reporter.ts'
 import type { RenderInput } from '../engine/Types/engine.types.ts'
-import type { BackendEncryption } from '../engine/Types/backend.types.ts'
+import type {
+    BackendEncryption,
+    BackendProgress,
+    BackendRenderResult,
+    EncodedMarkup,
+} from '../engine/Types/backend.types.ts'
 import type { InvoiceFile } from '../engine/Types/invoice-file.types.ts'
 import type { OptionTaker } from '../engine/Types/option-names.types.ts'
 import type { MergePdfsOptions } from '../engine/Types/page-export.types.ts'
@@ -78,6 +84,11 @@ function readPdf(reply: WorkerReply): PdfBytes {
     return arrayBufferBytes(reply.pdf)
 }
 
+function readBackendResult(reply: WorkerReply): BackendRenderResult {
+    if (reply.type !== 'renderedDetailed') throw unexpected(reply)
+    return reply.result
+}
+
 function readInvoice(reply: WorkerReply): InvoiceFile | undefined {
     if (reply.type !== 'invoiceFile') throw unexpected(reply)
     const { file } = reply
@@ -85,8 +96,7 @@ function readInvoice(reply: WorkerReply): InvoiceFile | undefined {
 }
 
 function readResult(reply: WorkerReply, evaluated: Evaluated): RenderResult {
-    if (reply.type !== 'renderedDetailed') throw unexpected(reply)
-    return documentResult(evaluated)(reply.result)
+    return documentResult(evaluated)(readBackendResult(reply))
 }
 
 /**
@@ -158,8 +168,8 @@ async function renderInWorker<T>(
  * The worker comes with the package. `worker` takes your own, which calls
  * `serveRenderWorker()`.
  *
- * @experimental Exempt from SemVer in 1.x until promoted: the render
- * worker API and its protocol may change in a minor release.
+ * @experimental Stable from v1.6.0 on, unless an incompatible change follows
+ * after v1.5.0.
  */
 export async function createWorkerEngine(
     options: WorkerEngineOptions = {},
@@ -188,6 +198,7 @@ export async function openWorkerEngine(
     let exportsPages: boolean
     let readsInvoices: boolean
     let encryptsPdfs: boolean
+    let rendersMarkup: boolean
     let themeWarnings: WorkerEngine['themeWarnings']
     let report: WarningReporter
     try {
@@ -236,6 +247,7 @@ export async function openWorkerEngine(
         exportsPages = reply.exportsPages === true
         readsInvoices = reply.readsInvoices === true
         encryptsPdfs = reply.encryptsPdfs === true
+        rendersMarkup = reply.rendersMarkup === true
         themeWarnings = engineThemeWarnings(
             prepared.themeWarnings,
             reply.themeWarnings,
@@ -307,6 +319,40 @@ export async function openWorkerEngine(
                 [pdf.buffer],
             ],
             readPdf,
+        )
+    }
+
+    /**
+     * Renders what React wrote on the page. The assets are copied at the call
+     * and transferred, like those of other documents.
+     */
+    async function renderMarkup(
+        { markup, assets, channel }: EncodedMarkup,
+        signal: AbortSignal | undefined,
+        progress: BackendProgress | undefined,
+        preview?: string,
+    ): Promise<BackendRenderResult> {
+        requireWorker(rendersMarkup, 'render React components')
+        const copies = assets.map((asset) => new Uint8Array(asset))
+        return readBackendResult(
+            await connected.request(
+                () => [
+                    {
+                        type: 'renderMarkup',
+                        detailed: true,
+                        ...(preview === undefined ? {} : { preview }),
+                        markup: {
+                            markup,
+                            assets: copies,
+                            ...(channel === undefined ? {} : { channel }),
+                        },
+                        ...(progress === undefined ? {} : { progress: true }),
+                    },
+                    copies.map(({ buffer }) => buffer),
+                ],
+                signal,
+                progress,
+            ),
         )
     }
 
@@ -407,7 +453,7 @@ export async function openWorkerEngine(
         return pdf
     }
 
-    return {
+    const engine: WorkerEngine = {
         backend: 'wasm',
         version,
         themeWarnings,
@@ -499,4 +545,34 @@ export async function openWorkerEngine(
         },
         [ASYNC_DISPOSE]: close,
     }
+    // `usePdf()` and the components beside it render the markup of React with
+    // the same worker and lifecycle.
+    registerBackend(engine, {
+        backend: {
+            renderMarkup: async (rendered, signal, progress) =>
+                (await renderMarkup(rendered, signal, progress)).pdf,
+            renderMarkupDetailed: renderMarkup,
+            renderMarkupPreview: (rendered, request, signal, progress) =>
+                renderMarkup(rendered, signal, progress, request),
+            markupDebugPaths: async (markup, signal) => {
+                const reply = await connected.request(
+                    () => [{ type: 'markupDebugPaths', markup }, []],
+                    signal,
+                )
+                if (reply.type !== 'markupDebugPaths') throw unexpected(reply)
+                return reply.paths
+            },
+            encryptPdf: (source, encryption, signal) =>
+                encryptInWorker(
+                    signal ?? lifecycle.closeSignal,
+                    arrayBufferBytes(source),
+                    encryption,
+                ),
+        },
+        lifecycle,
+        validate: undefined,
+        report,
+        debugLayout,
+    })
+    return engine
 }

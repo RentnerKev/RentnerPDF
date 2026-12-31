@@ -169,7 +169,7 @@ function validateExemption(
                 report(
                     'BR-E-10',
                     `${path}.exemptionReason`,
-                    'Exempt VAT requires an exemption reason or reason code',
+                    "Exempt VAT requires an exemption reason or reason code, such as tax: { category: 'exempt', exemptionReason: '…' }",
                 )
             }
             break
@@ -227,7 +227,8 @@ function validateIntraCommunity(invoice: Invoice, report: Report): void {
 }
 
 function validateXRechnung(invoice: Invoice, report: Report): void {
-    if (invoice.payment === undefined) {
+    // A credit note without a payment gets the code of an open one.
+    if (invoice.payment === undefined && invoice.type !== 'credit-note') {
         report('BR-DE-1', 'payment', 'XRechnung requires payment instructions')
     }
     if (

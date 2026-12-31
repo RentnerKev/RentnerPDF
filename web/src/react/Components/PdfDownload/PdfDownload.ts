@@ -22,7 +22,8 @@ import type {
  * </PdfDownload>
  * ```
  *
- * @experimental Exempt from SemVer in 1.x until promoted, like `usePdf`.
+ * @experimental Stable from v1.6.0 on, unless an incompatible change follows
+ * after v1.5.0.
  */
 export function PdfDownload(props: PdfDownloadProps): ReactNode {
     // A server calls no hooks, as in `PdfPreview`.

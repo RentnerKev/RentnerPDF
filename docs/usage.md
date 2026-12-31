@@ -6,7 +6,7 @@ How to build PDFs with RentnerPDF from TypeScript and React. Coming from another
 > RentnerPDF `1.0.0` establishes the stable TypeScript API and [IR v1 contract](#ir-versioning).
 
 > [!NOTE]
-> **Experimental** parts are exempt from SemVer in 1.x until promoted and may change in a minor release. They include the render worker (`createWorkerEngine()`, `serveRenderWorker()` and their protocol), `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()`, the functions, components and types that [write e-invoices](#written-invoices), and the optional Dutch hyphenation patterns (the Rust feature `hyphenation-dutch`).
+> The previews and downloads in the browser, the render worker and the APIs that write e-invoices are still [experimental](#experimental-apis). They become stable in v1.6.0 if no incompatible change follows after v1.5.0.
 
 Every TypeScript example in this guide is a region of a file in [`web/src/tests/docs/`](../web/src/tests/docs/), type-checked and rendered by `bun test`.
 
@@ -14,6 +14,7 @@ Every TypeScript example in this guide is a region of a file in [`web/src/tests/
 
 - [Install](#install)
 - [Compatibility](#compatibility): runtimes, platforms, frameworks and what CI checks
+- [Experimental APIs](#experimental-apis): what may still change, and until when
 - [IR versioning](#ir-versioning)
 - [Quick start](#quick-start)
 - [Authoring paths](#authoring-paths): own JSX runtime, React, factories
@@ -124,6 +125,25 @@ What runs where and what the repository's CI checks for it, on every pull reques
 | Tailwind CSS 4, `clsx`, `tailwind-merge` 3             | [Editor support](#editor-support)                                               | CI: the [support matrix](tailwind-support.md) covers every class of Tailwind CSS 4.3.5; theme reading and `tailwind-merge` 3.7.3 in the test suite                                                                                                                                                                                                                                                                                                                                         |
 | Wrangler (Cloudflare Workers)                          | Fonts as Data modules, `defaultFont: false`                                     | CI on Linux x64 with Wrangler 4.177.0: the `workerd` entry bundles the WebAssembly engine, the Worker renders in local workerd ([recipe](recipes/cloudflare-workers.md))                                                                                                                                                                                                                                                                                                                   |
 | Next.js' edge runtime, Nitro's edge presets            | –                                                                               | Not tested                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+
+## Experimental APIs
+
+Everything in this guide is stable, so SemVer applies to it in 1.x, except for these experimental APIs, which a minor release may still change:
+
+| Experimental        | What it covers                                                                                                                                                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Previews, downloads | `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()`                                                                                                                       |
+| Render worker       | `createWorkerEngine()` with the engine that it returns, `serveRenderWorker()` and their protocol (`rentnerpdf-worker/1`)                                                                                                          |
+| Written e-invoices  | `createInvoice()`, `createCreditNote()`, `createCorrection()`, `validateInvoice()`, `invoiceToXml()`, `loadInvoiceValidation()`, `eInvoice` on `Document`, `<InvoiceDocument>` and the other invoice components, with their types |
+
+**They become stable in v1.6.0 if no incompatible change follows after v1.5.0.**
+
+- **Incompatible** is what makes code fail or do something else that worked before: a name or a property that is gone, a value that is no longer accepted, or another meaning.
+- **Additions do not count**, such as a new option, property, field or message of the worker.
+- Each row of the table counts on its own. After an incompatible change, its APIs stay experimental in that release and become stable in the next minor release without one.
+- The checks of these APIs in CI, in Chromium and Firefox and with the official validators, have to pass on `main`, and no open issue may ask for an incompatible change.
+
+The changelog names every incompatible change of an experimental API.
 
 ## IR versioning
 
@@ -2159,7 +2179,7 @@ const labels = (
 
 Lines break greedily at spaces and other opportunities. Three class families (inherited, like their CSS properties) change that:
 
-- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). The npm builds embed German, English, Spanish, French and Italian patterns. `en-GB` uses the English (US) patterns. The optional Rust feature `hyphenation-dutch` adds Dutch patterns and is **experimental**. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) mark a place to break with a hyphen (`hyphens-manual`, the default). Use `hyphens-none` to disable hyphenation. `break-all` also disables automatic and soft hyphenation. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
+- `hyphens-auto` hyphenates words with the patterns of the text's `lang` (from the text, a view, a table or cell, or the `Document`). The npm builds embed German, English, Spanish, French and Italian patterns. `en-GB` uses the English (US) patterns. Dutch patterns are in no npm build: they need your own build of the engine with the Rust feature `hyphenation-dutch`. Without patterns for the language the class has no effect and warns `NO_EFFECT`. Soft hyphens (U+00AD, `­` in a JSX string) mark a place to break with a hyphen (`hyphens-manual`, the default). Use `hyphens-none` to disable hyphenation. `break-all` also disables automatic and soft hyphenation. Copied or searched text gives the word without the hyphen. Right-to-left text is not hyphenated.
 - `text-justify` expands word spaces on non-final lines. It also distributes space between eligible Chinese and Japanese characters and between dictionary words in Thai.
 - `text-pretty` chooses the breaks of the whole paragraph together (Knuth–Plass): even lines, few hyphens, no lonely last word. `text-balance` gives every line of a heading about the same length.
 
@@ -2302,11 +2322,12 @@ const filed = (
 
 ## E-invoices
 
-RentnerPDF writes electronic invoices of EN 16931 and reads, validates and shows the ones you receive: Factur-X and ZUGFeRD as PDF/A-3 with their XML, and XRechnung and other invoices as XML in CII or UBL 2.1. The functions of this section come from the root entry `@rentnerkev/pdf`. Those for received invoices are [stable](#stable-functions-for-received-invoices), and those that write invoices are experimental. They read and validate with the Rust engine: the native addon in Node.js and Bun, and the WebAssembly module `rentnerpdf_invoice.wasm` elsewhere.
+RentnerPDF writes electronic invoices of EN 16931 and reads, validates and shows the ones you receive: Factur-X and ZUGFeRD as PDF/A-3 with their XML, and XRechnung and other invoices as XML in CII or UBL 2.1. The functions of this section come from the root entry `@rentnerkev/pdf`. Those for received invoices are [stable](#stable-functions-for-received-invoices), and those that write invoices are [experimental](#experimental-apis). They read and validate with the Rust engine: the native addon in Node.js and Bun, and the WebAssembly module `rentnerpdf_invoice.wasm` elsewhere.
 
 | Task                                       | API                                                                   | Guide                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Write a Factur-X PDF or an XRechnung       | `createInvoice()`, `eInvoice` on `Document`, `invoiceToXml()`         | [ZUGFeRD recipe](recipes/zugferd.md), [written invoices](#written-invoices)                                        |
+| Write a Factur-X PDF or an XRechnung       | `createInvoice()`, `<InvoiceDocument>`, `invoiceToXml()`              | [ZUGFeRD recipe](recipes/zugferd.md), [written invoices](#written-invoices)                                        |
+| Cancel or correct an invoice               | `createCreditNote()`, `createCorrection()`                            | [Credit notes and corrected invoices](recipes/zugferd.md#credit-notes-and-corrected-invoices)                      |
 | Open a received invoice, a PDF or XML      | `openInvoice()`                                                       | [Received invoices](#received-invoices)                                                                            |
 | Take the XML out of a received PDF         | `getInvoiceFile()`, and `getInvoiceFile()` of `openPdf()` in browsers | [Uploaded invoices](recipes/zugferd.md#uploaded-invoices)                                                          |
 | Read the data of invoice XML               | `readXmlInvoice()`                                                    | [Read invoice XML](#read-invoice-xml)                                                                              |
@@ -2364,7 +2385,7 @@ The functions behind it are there on their own, too: `getInvoiceFile()`, `readXm
 
 | Invoice                                                                            | Written                                                                                                    | Read and shown           | Validated                                                                                                                                      |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| EN 16931 in CII, such as Factur-X 1.0 and ZUGFeRD 2.x EN 16931, or in UBL 2.1      | `eInvoice` with `profile: 'EN 16931'`; `invoiceToXml()` with `'factur-x'`                                  | Yes                      | Schema structure, syntax binding, business rules and code lists of EN 16931                                                                    |
+| EN 16931 in CII, such as Factur-X 1.0 and ZUGFeRD 2.x EN 16931, or in UBL 2.1      | `<InvoiceDocument>` or `eInvoice`; `invoiceToXml()` with `'factur-x'`                                      | Yes                      | Schema structure, syntax binding, business rules and code lists of EN 16931                                                                    |
 | XRechnung in CII or UBL 2.1                                                        | `eInvoice` with `profile: 'XRECHNUNG'` (CII); `invoiceToXml()` with `'xrechnung-cii'` or `'xrechnung-ubl'` | Yes                      | As EN 16931, and BR-DE, BR-TMP and the PEPPOL rules of XRechnung 3.0.2; not the extension (BR-DEX) or the Clean Vehicles Directive (BR-DE-CVD) |
 | Factur-X and ZUGFeRD BASIC                                                         | No                                                                                                         | Yes                      | As EN 16931, against the full CII schema instead of the narrower one of the profile                                                            |
 | Factur-X and ZUGFeRD EXTENDED                                                      | No                                                                                                         | The data of EN 16931     | As EN 16931; the data beyond it against the CII schema only, not against the rules of EXTENDED                                                 |
@@ -2399,11 +2420,11 @@ These changes can come in a minor release, so write your code for them:
 
 ### Written invoices
 
-**Experimental:** `createInvoice()`, `validateInvoice()`, `invoiceToXml()`, `loadInvoiceValidation()`, `eInvoice` on `Document`, the invoice components and their types are exempt from SemVer in 1.x until promoted.
+The functions, components and types that write invoices are [experimental](#experimental-apis) until v1.6.0.
 
-`createInvoice()` calculates an invoice once; the invoice components show it, and `eInvoice` on `Document` or `invoiceToXml()` write its XML. One `tax` holds for every line without its own, amounts are numbers or decimal strings, and the PDF gets the issue date as its creation date. Lines and the whole invoice can have [discounts and charges, and an invoice a prepaid amount](recipes/zugferd.md#discounts-charges-and-a-down-payment). An invoice can also name its [order, contract, delivery address and article numbers](recipes/zugferd.md#order-delivery-and-item-details), be paid by [SEPA direct debit](recipes/zugferd.md#sepa-direct-debit), show a [QR code for the transfer](recipes/zugferd.md#qr-code-for-the-transfer), and [correct another one](recipes/zugferd.md#credit-notes-and-corrected-invoices). The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice and [what the components show](recipes/zugferd.md#what-the-components-show).
+`createInvoice()` calculates an invoice once, and `<InvoiceDocument invoice={invoice} />` is the finished PDF with its XML: a page with a [logo or letterhead and your own texts](recipes/zugferd.md#the-page). For a [layout of your own](recipes/zugferd.md#a-layout-of-your-own), the invoice components show the parts, and `eInvoice={invoice}` on `Document` adds the XML. `invoiceToXml()` writes the XML alone. One `tax` holds for every line without its own, amounts are numbers or decimal strings, and the PDF gets the issue date as its creation date. Lines and the whole invoice can have [discounts and charges, and an invoice a prepaid amount](recipes/zugferd.md#discounts-charges-and-a-down-payment). An invoice can also name its [order, contract, delivery address and article numbers](recipes/zugferd.md#order-delivery-and-item-details), be paid by [SEPA direct debit](recipes/zugferd.md#sepa-direct-debit), show a [QR code for the transfer](recipes/zugferd.md#qr-code-for-the-transfer), and be [cancelled or corrected](recipes/zugferd.md#credit-notes-and-corrected-invoices) with `createCreditNote()` and `createCorrection()`. The [ZUGFeRD recipe](recipes/zugferd.md) shows a complete invoice and [what the components show](recipes/zugferd.md#what-the-components-show).
 
-Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule; `details.validation` is `'basic'` or `'full'` for the check that found it. Wrong values and broken basic rules are [all in one error](recipes/zugferd.md#mistakes-in-an-invoice), each with the path of the input. Asynchronous outputs such as `render()` load the validation in every runtime; on the native engine it runs off the event loop on the engine's threads, without waiting for the queued renders: while all `threads` render, one more thread validates. Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until `loadInvoiceValidation()` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
+Before they return it, `invoiceToXml()` and `eInvoice` validate the XML they write with the full rules of [`validateXmlInvoice()`](#validate-invoice-xml) and fail with `INVOICE_INVALID` and the broken rule; `details.validation` is `'basic'` or `'full'` for the check that found it. Wrong values and broken basic rules are [all in one error](recipes/zugferd.md#mistakes-in-an-invoice), each with the path of the input, and `createInvoice(draft, { onError })` gives them to a form without a `try`. Asynchronous outputs such as `render()` load the validation in every runtime; on the native engine it runs off the event loop on the engine's threads, without waiting for the queued renders: while all `threads` render, one more thread validates. Node.js, Bun and Cloudflare Workers also load it for synchronous ones. In a browser, `invoiceToXml()`, `renderSync()` and `renderToIrSync()` check only the basic rules of `validateInvoice()` until `loadInvoiceValidation()` has resolved. [Amounts and validation](recipes/zugferd.md#amounts-and-validation)
 
 ### Read invoice XML
 
@@ -2899,24 +2920,50 @@ const report = (
 
 ## Browser preview
 
-`<PdfPreview>` from `@rentnerkev/pdf/react` shows a document while someone edits it: as a [live preview](#live-preview) with pages from your server or from the browser, or as [PDF files](#pdf-files-in-the-page) in the browser's own viewer. `<PdfDownload>` is a [button that saves a document](#pdf-files-in-the-page) without a server. [`PdfViewer`](#pdf-viewer) shows finished PDFs. The [Next.js example](../examples/nextjs/README.md) and the [TanStack Start example](../examples/tanstack-start/README.md) are apps with both that you can run.
+`<PdfPreview>` from `@rentnerkev/pdf/react` shows a document while someone edits it: a [live preview](#live-preview) with pages from the browser or from your server. `<PdfDownload>` is a [button that saves a document](#pdf-files-in-the-page) without a server. [`PdfViewer`](#pdf-viewer) shows finished PDFs. The [Next.js example](../examples/nextjs/README.md) and the [TanStack Start example](../examples/tanstack-start/README.md) are apps with all of them that you can run.
 
-**Experimental:** `createWorkerEngine()`, `serveRenderWorker()` and their protocol, `usePdf()`, `<PdfPreview>`, `<PdfDownload>`, `previewResponse()`, `renderPreview()` and `renderToPreview()` are exempt from SemVer in 1.x until promoted. The worker functions come from `@rentnerkev/pdf`. `usePdf()`, `<PdfPreview>` and `<PdfDownload>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
-
-They are promoted to stable APIs in a minor release once the browser check in CI (Chromium and Firefox) has passed on `main` for a whole minor release in which the worker protocol (`rentnerpdf-worker/1`), the options and state of `usePdf()` and the props of `<PdfPreview>` and `<PdfDownload>` did not change, and no open issue asks for an incompatible change to them.
+These previews, `<PdfDownload>` and the render worker are [experimental](#experimental-apis) until v1.6.0; `PdfViewer` is stable. The worker functions come from `@rentnerkev/pdf`. `usePdf()`, `<PdfPreview>` and `<PdfDownload>` come from `@rentnerkev/pdf/react`, because they need React and the root does not import it. A worker engine reports its engine's version in `version`, like `Engine.version`.
 
 ### Live preview
 
-`<PdfPreview>` with `input` and `render` shows the pages of a document while its data changes. The engine lays the document out and sends the changed pages in a compact form; the component draws them on a canvas. Lines, glyphs and page breaks come from the engine, so they are those of the PDF.
+`<PdfPreview>` shows the pages of a document while its data changes and draws them on a canvas. Lines, glyphs and page breaks come from the engine, so they are those of the PDF.
 
-<!-- snippet: web/src/tests/docs/usage/preview/live-preview.tsx#live -->
+Write the document with the components of `@rentnerkev/pdf/react`. The preview, a download and your server use the same component:
+
+<!-- snippet: web/src/tests/docs/usage/preview/invoice.tsx#invoice -->
+
+```tsx
+import { Document, Page, Text } from '@rentnerkev/pdf/react'
+
+export interface Draft {
+    readonly number: string
+    readonly customer: string
+}
+
+export function Invoice({ number, customer }: Draft) {
+    return (
+        <Document title={`Invoice ${number}`} lang="en">
+            <Page size="A4" className="p-page text-sm">
+                <Text role="h1" className="text-2xl font-bold">
+                    Invoice {number}
+                </Text>
+                <Text id="customer">Customer: {customer}</Text>
+            </Page>
+        </Document>
+    )
+}
+```
+
+With `document`, the page renders it itself:
+
+<!-- snippet: web/src/tests/docs/usage/preview/preview.tsx#preview -->
 
 ```tsx
 import { PdfPreview } from '@rentnerkev/pdf/react'
-import type { Draft } from './invoice-document.ts'
+import { type Draft, Invoice } from './invoice.tsx'
 
-// `input` is the data of the document. The pages follow every change of it.
-export function InvoiceEditorPreview({
+// The pages follow every change of the draft.
+export function InvoicePreview({
     draft,
     focusField,
 }: {
@@ -2925,10 +2972,10 @@ export function InvoiceEditorPreview({
 }) {
     return (
         <PdfPreview
-            input={draft}
-            render="/api/invoice-preview"
+            document={<Invoice {...draft} />}
             onElementClick={({ id }) => focusField(id)}
             toolbar
+            fileName={`invoice-${draft.number}.pdf`}
             className="h-full w-full"
             fallback={<p>Rendering …</p>}
             error={(error) => <p role="alert">{String(error)}</p>}
@@ -2937,26 +2984,48 @@ export function InvoiceEditorPreview({
 }
 ```
 
-The route gets `input` and returns the document. It renders with the native engine, and the browser loads no WebAssembly:
+React renders the components on the page, and the WebAssembly engine lays out the pages in a Web Worker, so typing stays smooth and the draft never leaves the browser. The worker comes with the package. The [files it loads](#browser-assets) come from the Vite plugin or from Next.js.
 
-<!-- snippet: web/src/tests/docs/usage/preview/preview-route.ts -->
+With `input` and `render`, your server renders the pages with the native engine. The browser gets them in a compact form and loads no WebAssembly:
 
-```ts
-// The route that the live preview calls, as a web standard handler.
-import { previewResponse } from '@rentnerkev/pdf'
-import { invoiceDocument, isDraft } from './invoice-document.ts'
+<!-- snippet: web/src/tests/docs/usage/preview/live-preview.tsx#live -->
 
-// Check the session here, as in the route of the PDF.
-export function POST(request: Request): Promise<Response> {
-    return previewResponse(request, (input) =>
-        isDraft(input)
-            ? invoiceDocument(input)
-            : new Response('Invalid invoice', { status: 400 }),
+```tsx
+import { PdfPreview } from '@rentnerkev/pdf/react'
+import type { Draft } from './invoice.tsx'
+
+// `input` is the data of the document. The pages follow every change of it.
+export function ServerPreview({ draft }: { draft: Draft }) {
+    return (
+        <PdfPreview
+            input={draft}
+            render="/api/invoice-preview"
+            toolbar
+            className="h-full w-full"
+            fallback={<p>Rendering …</p>}
+        />
     )
 }
 ```
 
-With React components, take `previewResponse()` from `@rentnerkev/pdf/react` and return `<Invoice {...input} />`.
+The route gets `input` and returns the document. The input comes from the browser, so a `schema` checks it first, for example one of [Zod](https://zod.dev): `z.object({ number: z.string(), customer: z.string() })`.
+
+<!-- snippet: web/src/tests/docs/usage/preview/preview-route.tsx#route -->
+
+```tsx
+import { previewResponse } from '@rentnerkev/pdf/react'
+import { Invoice } from './invoice.tsx'
+import { invoiceDraft } from './invoice-draft.ts'
+
+// Check the session here, as in the route of the PDF.
+export function POST(request: Request): Promise<Response> {
+    return previewResponse(request, (draft) => <Invoice {...draft} />, {
+        schema: invoiceDraft,
+    })
+}
+```
+
+For documents of the [own JSX runtime](#own-jsx-runtime) and the [factories](#factories), take `previewResponse()` from `@rentnerkev/pdf`. On a page, `<PdfPreview document>` takes them as they are.
 
 `render` can also be a function, for example for own headers:
 
@@ -2979,26 +3048,14 @@ export function fetchPreview(
 }
 ```
 
-A server without a web standard `Request`, such as Express, reads this body itself, checks `input` and sends the bytes of `renderPreview(invoiceDocument(input), { request, signal })`, or with React components those of `renderToPreview()` from `@rentnerkev/pdf/react`.
+A server without a web standard `Request`, such as Express, reads this body itself, checks `input` and sends the bytes of `renderToPreview(<Invoice {...input} />, { request, signal })` from `@rentnerkev/pdf/react`. For the other documents, they come from `renderPreview()` of `@rentnerkev/pdf`.
 
-To render in the browser, use a [worker engine](#pdf-files-in-the-page):
+Both forms have the same properties:
 
-<!-- snippet: web/src/tests/docs/usage/preview/live-preview.tsx#worker -->
-
-```tsx
-import { invoiceDocument } from './invoice-document.ts'
-import { pdfEngine } from './worker-engine.ts'
-
-export async function renderInWorker(
-    draft: Draft,
-    options: PreviewRenderOptions,
-) {
-    return (await pdfEngine()).renderPreview(invoiceDocument(draft), options)
-}
-```
-
-- **Updates:** a change of `input` renders at once, without a delay. Up to three requests to a server overlap, a local engine gets one at a time, and the newest input always wins. The current pages stay visible until the next ones are drawn.
-- **Errors:** `fallback` shows until the first pages are there. If their render fails, `error` takes its place, a node or a function of the error, until a render succeeds; without `error`, `fallback` stays. Once there are pages, they stay after an error. `onError` gets every error, also a later one, for example to show it next to the pages. After three errors in a row, the next try waits until the input has not changed for a second.
+- **Updates:** a change of `document` or `input` renders at once, without a delay. Up to three requests to a server overlap, an engine on the page gets one at a time, and the newest document always wins, also if an older one still waits for its data. The current pages stay visible until the next ones are drawn.
+- **Errors:** `fallback` shows until the first pages are there. If their render fails, `error` takes its place, a node or a function of the error, until a render succeeds; without `error`, `fallback` stays. Once there are pages, they stay after an error. `onError` gets every error, also a later one, for example to show it next to the pages. Without `error` and `onError`, errors go to the console. After three errors in a row, the next try waits until the document has not changed for a second.
+- **`document`:** a missing document, `null` or `undefined`, shows `fallback`. A new element with the same content renders nothing: components compare by their props, and props like `input` below. A function in the props compares by its identity, so define it outside of your component or with `useCallback()`.
+- **Components on the page:** the document renders on its own, not inside of your page, so it does not see the context of the page. Pass what it needs as props, or put the provider around the document: `document={<Theme value={theme}><Invoice {...draft} /></Theme>}`. If the page has a provider of the same context, React writes "Detected multiple renderers concurrently rendering the same context provider" to the console during development. Both still get their own values. Everything else works as with [`renderToPdf()`](#react), and an error in a component has its `componentStack`.
 - **`input` and `render`:** everything the document shows belongs in `input`. Plain objects, arrays, dates and bytes are compared by their content, other objects by identity. Another URL renders again, another `render` function alone does not.
 - **JSON:** a URL gets `input` as JSON, so dates arrive as text such as `2026-12-01T00:00:00.000Z`. A value that JSON does not have, such as bytes, a `Map`, a `bigint` or `NaN`, is an error for `onError` that names its field. Pass a function to send it in your own way.
 - **Position:** the visible page, scroll position, zoom and search stay when the document changes. If the visible page disappears, the preview shows the last one that is left.
@@ -3008,12 +3065,13 @@ export async function renderInWorker(
 - **Zoom:** without a zoom, the first page fills the width up to 100 %, with `initialScale="page-width"` at any zoom up to 400 %. `scale` and `onScaleChange` set and report it as in the [viewer](#control-the-viewer-from-your-app).
 - **Language:** `language` sets that of the texts and accessible names, as in the [viewer](#language-of-the-viewer).
 - **Form fields** appear with their values, but you cannot fill them in. A letterhead is a picture: its text cannot be selected or found.
-- **PDF instead of pages:** the component shows the PDF in an `<iframe>` when the engine has a version with another preview format, when it cannot draw a letterhead, or when the route returns a PDF.
+- **PDF instead of pages:** the component shows the PDF in the browser's own viewer, in an `<iframe>`, when the engine has a version with another preview format, when it cannot draw a letterhead, or when the route returns a PDF.
 - **Standards:** the rules of PDF/A and PDF/UA are checked when you export the PDF, not in the preview.
-- **`previewResponse(request, document, options)`:** `document` gets `input` as `unknown`, so check it first. It can be `async`, and a `Response` that it returns is the answer. A body that is no request of a preview gets the status 400, one above 4 MiB gets 413. When the browser no longer needs an answer, the render stops, without an error for your log. A failed render rejects, so the framework answers with its error page. `options` takes `engine`, `timeoutMs` and own `headers`, as for [`pdfResponse()`](#pdf-responses).
+- **`previewResponse(request, document, options)`:** `document` can be `async`, and a `Response` that it returns is the answer. A body that is no request of a preview gets the status 400, one above 4 MiB gets 413. `options` takes `schema`, and `engine`, `timeoutMs` and own `headers` as for [`pdfResponse()`](#pdf-responses). When the browser no longer needs an answer, the render stops, without an error for your log. A failed render rejects, so the framework answers with its error page.
+- **`schema`:** a schema of any library that follows [Standard Schema](https://standardschema.dev), such as Zod, Valibot and ArkType. `document` gets the value that the schema returns, with its type: `z.coerce.date()` makes a `Date` of the text that JSON carries. Input that does not match gets the status 400, and `document` does not run. The answer names the fields, such as `items[0].price`, and `<PdfPreview>` passes it on in its error. The messages of the schema stay out, because they can repeat what somebody typed. Without a `schema`, `input` is `unknown`: check it in `document` and return a `Response` of your own.
 - **Development:** with the [Vite plugin](#browser-assets), the open page of `vite dev` follows the document itself. After a change of its components, tokens or data, the preview renders again and a `PdfViewer` loads its URL again, without a reload of the page, so typed text stays. The viewer opens the PDF anew, without the entries in its form fields and your annotations. Files that the server opens on its own, such as a logo read with `readFile()`, need a reload, and a PDF that your route lets the browser cache stays until it expires. Builds do not change.
 - **Your route** runs the same engine work as a PDF route. Protect it with the same session, validation and [resource limits](#resource-limits). Typing sends a request per change, so the route needs a higher rate limit than an export.
-- **Personal data:** the route receives every draft, also before the user saves it. `previewResponse()` answers with `cache-control: no-store` unless your `headers` say something else. It logs nothing, except [warnings](#warnings-in-the-console-and-onwarning) during development. A `Response` of your own goes out as it is, so set `cache-control: no-store` on one that repeats the draft. Keep request bodies out of your own logs and caches. With the worker engine, the draft stays in the browser.
+- **Personal data:** the route receives every draft, also before the user saves it. `previewResponse()` answers with `cache-control: no-store` unless your `headers` say something else. It logs nothing, except [warnings](#warnings-in-the-console-and-onwarning) during development. A `Response` of your own goes out as it is, so set `cache-control: no-store` on one that repeats the draft. Keep request bodies out of your own logs and caches. With `document`, the draft stays in the browser.
 
 ### PDF viewer
 
@@ -3022,8 +3080,15 @@ export async function renderInWorker(
 <!-- snippet: web/src/tests/docs/usage/preview/live-preview.tsx#viewer -->
 
 ```tsx
+import { document, page, text } from '@rentnerkev/pdf'
 import PdfViewer, { type PdfSource } from '@rentnerkev/pdf/viewer'
 import { useMemo } from 'react'
+
+function invoiceDocument(draft: Draft) {
+    return document({ title: `Invoice ${draft.number}`, lang: 'en' }, [
+        page({ className: 'p-page' }, [text({}, draft.customer)]),
+    ])
+}
 
 export function InvoiceViewer({
     draft,
@@ -3561,80 +3626,18 @@ For such a source, the browser loads only the WebAssembly module of the reader, 
 
 ### PDF files in the page
 
-In browsers, the WebAssembly engine renders in a Web Worker, so the page stays responsive while a document renders. `<PdfPreview document>`, `<PdfDownload>` and `usePdf()` start it with the first document that renders, and all of them on a page share it. The worker comes with the package; the [files it loads](#browser-assets) come from the Vite plugin or from Next.js.
-
-Build the PDF document with the factories. The React preview uses the application's JSX configuration.
-
-<!-- snippet: web/src/tests/docs/usage/preview/invoice-document.ts -->
-
-```ts
-import { document, page, text } from '@rentnerkev/pdf'
-
-export interface Draft {
-    readonly number: string
-    readonly customer: string
-}
-
-/** What a route checks first: the draft comes from the browser. */
-export function isDraft(input: unknown): input is Draft {
-    return (
-        typeof input === 'object' &&
-        input !== null &&
-        'number' in input &&
-        typeof input.number === 'string' &&
-        'customer' in input &&
-        typeof input.customer === 'string'
-    )
-}
-
-export function invoiceDocument(draft: Draft) {
-    return document({ title: `Invoice ${draft.number}`, lang: 'en' }, [
-        page({ size: 'A4', className: 'p-page text-sm' }, [
-            text(
-                { role: 'h1', className: 'text-2xl font-bold' },
-                `Invoice ${draft.number}`,
-            ),
-            text({ id: 'customer' }, `Customer: ${draft.customer}`),
-        ]),
-    ])
-}
-```
-
-The preview in the React app:
-
-<!-- snippet: web/src/tests/docs/usage/preview/preview.tsx#preview -->
-
-```tsx
-import { PdfPreview } from '@rentnerkev/pdf/react'
-import { invoiceDocument, type Draft } from './invoice-document.ts'
-
-// The browser's PDF viewer in an <iframe>; it renders again once the draft
-// has stayed unchanged for 200 ms and keeps the previous PDF meanwhile.
-export function InvoicePreview({ draft }: { draft: Draft }) {
-    return (
-        <PdfPreview
-            document={invoiceDocument(draft)}
-            title={`Invoice ${draft.number}`}
-            className="h-full w-full"
-            fallback={<p>Rendering …</p>}
-            error={(error) => <p role="alert">{String(error)}</p>}
-        />
-    )
-}
-```
-
-A button that renders the document in the browser and downloads the PDF:
+`<PdfDownload>` renders a document in the browser and downloads the PDF. It takes the [same component](#live-preview) as the preview:
 
 <!-- snippet: web/src/tests/docs/usage/preview/download.tsx#download -->
 
 ```tsx
 import { PdfDownload } from '@rentnerkev/pdf/react'
-import { invoiceDocument, type Draft } from './invoice-document.ts'
+import { type Draft, Invoice } from './invoice.tsx'
 
 export function InvoiceDownload({ draft }: { draft: Draft }) {
     return (
         <PdfDownload
-            document={invoiceDocument(draft)}
+            document={<Invoice {...draft} />}
             fileName={`invoice-${draft.number}.pdf`}
             fallback="Rendering …"
             error={(error) => <p role="alert">{String(error)}</p>}
@@ -3647,17 +3650,17 @@ export function InvoiceDownload({ draft }: { draft: Draft }) {
 
 Nothing renders before the click, so a page with the button loads neither the engine nor the fonts until then. When your server renders the PDF, it needs no component: `<a href="/api/invoices/42" download>` with a route that answers with [`pdfResponse()`](#pdf-responses) is enough. `<PdfDownload>` is for documents that should not go through a server, such as a draft that is not saved yet.
 
-`usePdf()` is the hook behind the preview, for an interface of your own, for example with the page count or the [progress](#progress):
+`usePdf()` keeps the PDF of a document while it changes, for an interface of your own, for example with the page count or the [progress](#progress):
 
 <!-- snippet: web/src/tests/docs/usage/preview/pdf-link.tsx#link -->
 
 ```tsx
 import { usePdf } from '@rentnerkev/pdf/react'
-import { invoiceDocument, type Draft } from './invoice-document.ts'
+import { type Draft, Invoice } from './invoice.tsx'
 
 // Renders as soon as the page shows it, because the text needs the PDF.
 export function InvoiceLink({ draft }: { draft: Draft }) {
-    const { state } = usePdf(invoiceDocument(draft))
+    const { state } = usePdf(<Invoice {...draft} />)
     if (state.status === 'failed') return <p>{String(state.error)}</p>
     if (state.url === undefined) return <p>Rendering …</p>
     return (
@@ -3667,6 +3670,23 @@ export function InvoiceLink({ draft }: { draft: Draft }) {
     )
 }
 ```
+
+For the PDF in the browser's own viewer, show `state.url` in an `<iframe>`. That viewer has its own toolbar, looks different in every browser and starts at the first page after each change:
+
+<!-- snippet: web/src/tests/docs/usage/preview/pdf-link.tsx#frame -->
+
+```tsx
+/** The PDF in the viewer of the browser. */
+export function InvoiceFrame({ draft }: { draft: Draft }) {
+    const { state } = usePdf(<Invoice {...draft} />)
+    if (state.status === 'failed') return <p>{String(state.error)}</p>
+    if (state.url === undefined) return <p>Rendering …</p>
+    // A key per file keeps the history of the page empty.
+    return <iframe key={state.url} src={state.url} title="Invoice" />
+}
+```
+
+`<PdfPreview document>`, `<PdfDownload>` and `usePdf()` take documents of React components, of the own JSX runtime and of the factories. The first one that renders starts the engine in its Web Worker, and all of them on a page share it. For React components, the browser also loads React's renderer with the first of them, about 60 KB compressed.
 
 #### Own fonts in the browser
 
@@ -3686,7 +3706,7 @@ configurePdf({
 
 `browser` takes the same options, except `backend` and `threads`, and they replace the others in the browser. If `fonts` has a path and `browser` names no fonts, a render in the browser fails and says so; `browser: { fonts: [] }` renders with the bundled Noto Sans. The server ignores `browser`.
 
-If you need several engines, create them yourself and pass one as `engine`: `usePdf(document, { engine: pdfEngine })`, `<PdfPreview document={…} engine={pdfEngine} />` or `<PdfDownload document={…} engine={pdfEngine}>`. The variable keeps one engine for the page, because `usePdf()` calls the function for every render:
+If you need several engines, create them yourself and pass one as `engine`: `usePdf(document, { engine: pdfEngine })`, `<PdfPreview document={…} engine={pdfEngine} />` or `<PdfDownload document={…} engine={pdfEngine}>`. The variable keeps one engine for the page, because the function is called for every render:
 
 <!-- snippet: web/src/tests/docs/usage/preview/worker-engine.ts#engine -->
 
@@ -3702,10 +3722,10 @@ export function pdfEngine(): Promise<WorkerEngine> {
 }
 ```
 
-- `createWorkerEngine(options)` takes the engine options of `createEngine()` except `backend` and `threads` (`fonts`, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()` and `renderDetailed()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. It starts the worker of the package, or takes [your own](#your-own-worker) as `worker`. It works in browsers only; on a server, use `render()` or `createEngine()`.
+- `createWorkerEngine(options)` takes the engine options of `createEngine()` except `backend` and `threads` (`fonts`, `theme`, `limits`, `strict`, caches, `wasmModule`) and returns an engine with `render()`, `renderDetailed()` and `renderPreview()`: the same bytes, warnings and errors (codes, IR paths, JSX sources) as `createEngine({ backend: 'wasm' })`. It starts the worker of the package, or takes [your own](#your-own-worker) as `worker`. It works in browsers only; on a server, use `render()` or `createEngine()`.
 - Components are evaluated on the page. The encoder transfers the buffers it creates to the worker, and the worker transfers the PDF buffer back. Caller-owned buffers are copied once the components are evaluated (fonts when `registerFont()` is called), so they stay usable on the page and later changes do not reach a render that waits for the worker. One render at a time runs in the worker, in call order. An aborted `signal` rejects at once and a waiting render never reaches the worker; a render already in the worker finishes there and its result is dropped. `registerFont()` and `close()` work as on [`createEngine()`](#fonts-later-and-closing); `close()` also stops the worker.
-- `usePdf(document, { engine, debounceMs, onError })` renders when the document content changes and settles for `debounceMs` (200 by default). A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`, and while a render runs its [`progress`](#progress). The previous PDF stays visible while a newer one renders or fails. `onError` is called with the error of each failed render, not of an aborted one. The hook revokes its object URL when the PDF is replaced and on unmount. Without `engine`, the document renders with the engine that the page shares, which starts with the first render and never on a server. If it cannot start or its worker fails, the next render starts another one. As `engine`, pass an object with `renderDetailed()`, a promise of one, or a factory. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
-- `<PdfPreview>` with `document` shows the URL in an `<iframe>` (a fresh frame per PDF) and passes other props to it. `fallback` shows until the first PDF and for a missing document. If a render fails before there is a PDF, `error` takes the place of `fallback`, a node or a function of the error, until a render succeeds; without `error`, `fallback` stays. After a later failure the previous PDF stays, and `onError` gets the error, as it does for the first one. `engine` and `debounceMs` are those of `usePdf()`. The accessible name of the frame is "PDF preview" in every language: pass another one as `title`, such as `title={viewerGerman.previewTitle}`. What the frame shows comes from the browser, in the browser's language.
+- `usePdf(document, { engine, debounceMs, onError })` renders when the document content changes and settles for `debounceMs` (200 by default). A function, a `Map` or an object of a class in the props compares by its identity. Define it outside of your component or with `useCallback()` or `useMemo()`: the hook renders your component with every step of the PDF, so a new one each time never settles, and the hook throws an error that says so. A newer document aborts the render in progress. `state` holds `status` (`idle`, `rendering`, `done`, `failed`), the latest `pdf`, its object `url`, `pageCount`, `warnings`, `diagnostics` and `error`, and while a render runs its [`progress`](#progress). The previous PDF stays visible while a newer one renders or fails. `onError` is called with the error of each failed render, not of an aborted one. The hook revokes its object URL when the PDF is replaced and on unmount. Without `engine`, the document renders with the engine that the page shares, which starts with the first render and never on a server. If it cannot start or its worker fails, the next render starts another one. As `engine`, pass an object with `renderDetailed()`, a promise of one, or a factory. The hook calls the latest factory when a render starts. Changing the renderer object or promise starts a new render.
+- `<PdfPreview document>` takes an object with `renderPreview()` as `engine`, a promise of one, or a factory, as `usePdf()` does with `renderDetailed()`. For a document of React components, all three need an engine of `createWorkerEngine()` or `createEngine()`, not an object of your own around it.
 - `<PdfDownload>` is a `<button type="button">` and passes other props, such as `className`, `disabled` and `onClick`, to it. A click renders the current `document` and saves it as `fileName`; `onClick` runs first, and `event.preventDefault()` keeps the download from starting. While the PDF renders, the button shows `fallback` instead of its content, has `aria-busy` and `aria-disabled` and ignores further clicks; for a style, use the class `aria-busy:opacity-50`. `error` is a node or a function of the error and appears after the button when the render fails, until the next click tries again; without it, the error goes to the console. A missing document disables the button, and leaving the page cancels the render.
 - The worker engine needs neither cross-origin isolation (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers) nor `SharedArrayBuffer`; the browser check in CI runs without them. It needs module workers (`{ type: 'module' }`). A Content Security Policy of the page has to allow the worker (`worker-src 'self'`); one that the server sends with the worker's script has to allow WebAssembly (`script-src 'wasm-unsafe-eval'`). A worker that fails to load, or whose module throws at the top, rejects `createWorkerEngine()` and every waiting render. If a file of the engine cannot load, the error names it.
 
@@ -3762,7 +3782,6 @@ Server bundles keep `@rentnerkev/pdf` external to preserve its access to the opt
 
 Not in this release:
 
-- **React documents in the worker:** documents written with `@rentnerkev/pdf/react` components render on the server only; previews in the browser use the own JSX runtime or the factories, and a server route can call `renderToPreview()`.
 - **Interrupting a running render** inside the worker (it needs `SharedArrayBuffer` and cross-origin isolation).
 - **Rendering on the page by default** in TanStack Start and other Nitro apps: the Vite plugin fails client builds that keep `createEngine()`, `render()` or `renderToPdf()` after tree shaking, and `rentnerPdf({ client: 'allow' })` permits them. Components, factories, `usePdf()`, `<PdfPreview>`, `PdfViewer` and `createWorkerEngine()` need no option ([recipe](recipes/tanstack-start.md#configuration)).
 
@@ -4050,16 +4069,16 @@ The engine never performs network or file I/O: images, fonts, SVGs and PDFs arri
 
 ### Not supported yet
 
-| Area         | Not supported in this release                                                                                                                                                                                                                                                                         |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Text         | Vertical text; `whitespace-break-spaces` (parsed, rendering planned)                                                                                                                                                                                                                                  |
-| Typography   | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                           |
-| Layout       | Boxes in a line of text other than [labels](#labels-in-a-text): `inline` and `inline-block` lay out as blocks; columns inside of columns, lines between columns and boxes across them; baseline alignment in table cells and to the last baseline; `collapse`                                         |
-| Graphics     | 3D transforms; text shadows and filters; `transform-box` in SVG; repeating gradients and gradient text; barcodes other than QR codes, such as EAN and Code 128 (pass them to `Svg`)                                                                                                                   |
-| Standards    | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine |
-| PDF features | Highlights and other annotations besides links, form fields and [notes](#notes)                                                                                                                                                                                                                       |
-| Output       | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                          |
-| Runtimes     | Edge runtimes other than Cloudflare Workers with Wrangler (Next.js' edge runtime, Nitro's `cloudflare-*` presets); bundler plugins other than the one for Vite that serve the engine files in browser builds ([manual setup](#copy-the-engine-files)); React documents in the worker engine           |
+| Area         | Not supported in this release                                                                                                                                                                                                                                                                                                                                     |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text         | Vertical text; `whitespace-break-spaces` (parsed, rendering planned)                                                                                                                                                                                                                                                                                              |
+| Typography   | System fonts, hyphenation of right-to-left text and inside ligatures or cursive and Indic scripts, language-specific CJK font selection, and Dutch hyphenation in the npm builds (an optional Rust feature)                                                                                                                                                       |
+| Layout       | Boxes in a line of text other than [labels](#labels-in-a-text): `inline` and `inline-block` lay out as blocks; columns inside of columns, lines between columns and boxes across them; baseline alignment in table cells and to the last baseline; `collapse`                                                                                                     |
+| Graphics     | 3D transforms; text shadows and filters; `transform-box` in SVG; repeating gradients and gradient text; barcodes other than QR codes, such as EAN and Code 128 (pass them to `Svg`)                                                                                                                                                                               |
+| Standards    | PDF/UA-2; PDF/UA-1 with PDF/A-1 or PDF/A-4; PDF/A files as attachments in PDF/A-2; Factur-X / ZUGFeRD in PDF/A-4, ZUGFeRD 1.0 and 2.0, Order-X; searchable text in letterheads of PDF/A and PDF/UA documents (drawn as outlines); letterheads in PDF/A and PDF/UA documents on the WebAssembly engine                                                             |
+| PDF features | Highlights and other annotations besides links, form fields and [notes](#notes)                                                                                                                                                                                                                                                                                   |
+| Output       | Streaming pages while they are rendered (`renderToStream()` writes the whole document first)                                                                                                                                                                                                                                                                      |
+| Runtimes     | Edge runtimes other than Cloudflare Workers with Wrangler (Next.js' edge runtime, Nitro's `cloudflare-*` presets); bundler plugins other than the one for Vite that serve the engine files in browser builds ([manual setup](#copy-the-engine-files)); React components in `render()` of a worker engine, where `usePdf()` and the components beside it take them |
 
 Open [milestones](https://github.com/RentnerKev/RentnerPDF/milestones) track planned work.
 

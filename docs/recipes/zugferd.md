@@ -4,7 +4,7 @@ A ZUGFeRD (2.1 or later) or Factur-X invoice is a PDF/A-3 file with a visible in
 
 ## The invoice
 
-Use the experimental `createInvoice()` API to calculate the amounts once. The invoice components and the XML serializer use the same immutable model.
+`createInvoice()` calculates the amounts once, and `<InvoiceDocument>` is the whole invoice: its pages and its XML use the same immutable model. Both are [experimental](../usage.md#experimental-apis) until v1.6.0.
 
 The `Standards` workflow renders this example on [sample stationery](../../fixtures/pdf/letterhead.pdf) and checks the resulting PDF and XML with Mustang.
 
@@ -15,17 +15,8 @@ import { writeFile } from 'node:fs/promises'
 import {
     createEngine,
     createInvoice,
-    Document,
     file,
-    InvoiceDate,
-    InvoiceLines,
-    InvoiceNotes,
-    InvoiceParty,
-    InvoicePaymentTerms,
-    InvoiceTotals,
-    Page,
-    Text,
-    View,
+    InvoiceDocument,
 } from '@rentnerkev/pdf'
 
 const invoice = createInvoice({
@@ -54,18 +45,17 @@ const invoice = createInvoice({
         },
     },
     buyerReference: 'PO-2026-118',
-    tax: { category: 'S', rate: 19 },
+    tax: 19,
     lines: [
         {
             name: 'IT-Wartungsvertrag Dezember 2026',
             quantity: 1,
-            unitCode: 'C62',
             unitPrice: 450,
         },
         {
             name: 'Einrichtung Firewall',
             quantity: 3,
-            unitCode: 'HUR',
+            unit: 'hour',
             unitPrice: 85,
         },
     ],
@@ -74,36 +64,11 @@ const invoice = createInvoice({
 })
 
 const document = (
-    <Document
-        title={`Rechnung ${invoice.number}`}
-        lang="de-DE"
-        eInvoice={{ invoice, profile: 'EN 16931' }}
-    >
-        <Page
-            size="A4"
-            letterhead={file('letterhead.pdf')}
-            className="px-[20mm] pt-[35mm] pb-[25mm] text-[10pt]"
-        >
-            <InvoiceParty party="seller" className="mb-2" />
-            <InvoiceParty party="buyer" />
-            <Text role="h1" className="mt-4 text-lg font-bold">
-                Rechnung {invoice.number}
-            </Text>
-            <View className="flex flex-row gap-2">
-                <Text>Rechnungsdatum</Text>
-                <InvoiceDate />
-            </View>
-            <View className="flex flex-row gap-2">
-                <Text>Leistungsdatum</Text>
-                <InvoiceDate field="deliveryDate" />
-            </View>
-            <Text className="mb-4">Ihre Referenz {invoice.buyerReference}</Text>
-            <InvoiceLines />
-            <InvoiceTotals className="mt-2 ml-auto w-[80mm]" />
-            <InvoicePaymentTerms className="mt-4" />
-            <InvoiceNotes />
-        </Page>
-    </Document>
+    <InvoiceDocument
+        invoice={invoice}
+        letterhead={file('letterhead.pdf')}
+        intro="Vielen Dank für Ihren Auftrag. Wir berechnen Ihnen:"
+    />
 )
 
 using engine = await createEngine()
@@ -111,22 +76,118 @@ const result = await engine.renderDetailed(document)
 await writeFile('RE-2026-0042.pdf', result.pdf)
 ```
 
-- `tax` is the VAT of every line, allowance and charge that has none of its own. A line with another rate sets `tax` itself, such as `tax: { category: 'S', rate: 7 }`.
+- `tax: 19` is the VAT of every line, allowance and charge that has none of its own. A line with another rate sets `tax` itself, such as `tax: 7`. Sales without VAT have [names](#vat-categories), such as `tax: 'reverse-charge'`.
 - Quantities, prices, rates and amounts are numbers or decimal strings, as [Amounts and validation](#amounts-and-validation) describes.
-- `unitCode` is a [unit code](#unit-codes), such as `C62` for one or `HUR` for an hour.
+- [The page](#the-page) takes a logo instead of the letterhead, your own texts and colors. For a layout of your own, use the [single components](#a-layout-of-your-own).
+- `unit` is what the quantity counts, such as `'hour'`, `'piece'` or `'kg'` ([all units](#units)). Without it, a line counts in units of one.
 - A wrong value fails with a message that says what is expected, together with [every other mistake](#mistakes-in-an-invoice).
 
-### Unit codes
+### The page
 
-The editor completes the common codes of UN/ECE Recommendations 20 and 21, and every other code of the [complete list](https://docs.peppol.eu/poacc/billing/3.0/codelist/UNECERec20/) works too:
+`<InvoiceDocument>` places the address for the window of an envelope (DIN 5008, form B) with the line of the sender above it, and the number, the dates and every reference of the invoice beside it. The lines, the totals, the payment terms and the notes follow. A long invoice repeats the header of the lines on every page, numbers its pages and keeps the totals together. A transfer in euros has a [QR code](#qr-code-for-the-transfer) that fills in the transfer.
 
-| Units               | Codes                                                                                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Pieces              | `C62` one, `H87` piece, `EA` each, `XPP` piece (package), `SET` set, `PR` pair, `LS` lump sum                                          |
-| Time                | `SEC` second, `MIN` minute, `HUR` hour, `DAY` day, `WEE` week, `MON` month, `ANN` year                                                 |
-| Weight and energy   | `GRM` gram, `KGM` kilogram, `TNE` tonne, `KWH` kilowatt hour                                                                           |
-| Length, area, space | `MMT` millimetre, `CMT` centimetre, `MTR` metre, `KMT` kilometre, `MTK` square metre, `MTQ` cubic metre, `MLT` millilitre, `LTR` litre |
-| Share               | `P1` percent                                                                                                                           |
+| Property                          | What it does                                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `invoice`                         | The invoice from `createInvoice()`                                                                              |
+| `letterhead`                      | Your stationery on every page, such as `file('letterhead.pdf')`                                                 |
+| `logo`                            | An image or SVG at the top right of the first page, for invoices without a letterhead                           |
+| `intro`, `outro`                  | Text or elements above the lines and at the end                                                                 |
+| `lang`                            | The language of the labels: German for a buyer in Germany, Austria or Liechtenstein, and English for all others |
+| `profile`                         | `'EN 16931'`, or `'XRECHNUNG'` ([output options](#output-options))                                              |
+| `className`                       | Classes of the pages, such as `font-serif`                                                                      |
+| `classNames`                      | Classes of the `title`, the `lines`, their `header` and the `totals`                                            |
+| `title`, `author`, `attachments`… | The properties of a `Document`; the title is the type and the number, the author is the seller                  |
+
+Without a `letterhead`, the page shows the name of the seller at the top and the address, the contact and the tax numbers at the bottom. With one, it leaves 45 mm at the top and 30 mm at the bottom of every page for the print; `className="pb-[40mm]"` leaves more at the bottom. In browsers, use a `logo`: the WebAssembly engine cannot draw a letterhead in an e-invoice.
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-own-layout.tsx#logo -->
+
+```tsx
+<InvoiceDocument
+    invoice={invoice}
+    logo={file('logo.svg')}
+    outro="Mit freundlichen Grüßen"
+    classNames={{
+        title: 'text-teal-700',
+        header: 'bg-teal-700 text-white',
+    }}
+/>
+```
+
+Your classes come after those of the page and replace them where both set the same property. The layout, the spacing and the wording may change in minor versions.
+
+`invoiceDocument({ invoice })` returns the same document in files without JSX, and `<InvoiceDocument>` from `@rentnerkev/pdf/react` is the component for React.
+
+### A layout of your own
+
+The parts of an invoice are components too. `eInvoice` on the `Document` gives them the invoice and adds its XML:
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-own-layout.tsx#own-layout -->
+
+```tsx
+import {
+    Document,
+    file,
+    type Invoice,
+    InvoiceDate,
+    InvoiceLines,
+    InvoiceNotes,
+    InvoiceParty,
+    InvoicePaymentTerms,
+    InvoiceTitle,
+    InvoiceTotals,
+    Page,
+    Text,
+    View,
+} from '@rentnerkev/pdf'
+
+export function OwnInvoice({ invoice }: { readonly invoice: Invoice }) {
+    return (
+        <Document
+            title={`Rechnung ${invoice.number}`}
+            lang="de-DE"
+            eInvoice={invoice}
+        >
+            <Page
+                size="A4"
+                letterhead={file('letterhead.pdf')}
+                className="px-[20mm] pt-[35mm] pb-[25mm] text-[10pt]"
+            >
+                <InvoiceParty party="seller" className="mb-2" />
+                <InvoiceParty party="buyer" />
+                <InvoiceTitle className="mt-4 text-lg font-bold" />
+                <View className="flex flex-row gap-2">
+                    <Text>Rechnungsdatum</Text>
+                    <InvoiceDate />
+                </View>
+                <Text className="mb-4">
+                    Ihre Referenz {invoice.buyerReference}
+                </Text>
+                <InvoiceLines />
+                <InvoiceTotals className="mt-2 ml-auto w-[80mm]" />
+                <InvoicePaymentTerms className="mt-4" />
+                <InvoiceNotes />
+            </Page>
+        </Document>
+    )
+}
+```
+
+[What the components show](#what-the-components-show) describes each of them.
+
+### Units
+
+The editor completes the names:
+
+| Units               | `unit`                                                                |
+| ------------------- | --------------------------------------------------------------------- |
+| Pieces              | `unit` (without a `unit` as well), `piece`, `set`, `pair`, `lump-sum` |
+| Time                | `second`, `minute`, `hour`, `day`, `week`, `month`, `year`            |
+| Weight and energy   | `g`, `kg`, `t`, `kWh`                                                 |
+| Length, area, space | `mm`, `cm`, `m`, `km`, `m2`, `m3`, `ml`, `l`                          |
+| Share               | `percent`                                                             |
+
+Every other unit has a code of UN/ECE Recommendation 20 or 21, such as `unitCode: 'NAR'` for the number of articles ([complete list](https://docs.peppol.eu/poacc/billing/3.0/codelist/UNECERec20/)). The units above have codes too, for example `unitCode: 'HUR'` for hours, which the finished invoice and the XML contain.
 
 ## Discounts, charges and a down payment
 
@@ -145,7 +206,7 @@ export function finalInvoice(order: Omit<InvoiceInput, 'lines'>) {
             {
                 name: 'Einrichtung Firewall',
                 quantity: 3,
-                unitCode: 'HUR',
+                unit: 'hour',
                 unitPrice: 85,
                 allowances: [{ percentage: 10, reason: 'Treuerabatt' }],
             },
@@ -177,15 +238,19 @@ With the `tax` of 19 percent from above, `<InvoiceLines>` shows "Treuerabatt 10 
 
 ## VAT categories
 
-| `category` | For                                                                 | What the invoice needs                                                                                                             |
-| ---------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `S`        | VAT at a rate above 0                                               | The seller's `vatId` or `taxRegistrationId`                                                                                        |
-| `Z`        | Goods and services with a zero rate                                 | The same                                                                                                                           |
-| `E`        | Exemptions                                                          | The same, and an `exemptionReason` or its code                                                                                     |
-| `AE`       | Reverse charge                                                      | The same, and the buyer's `vatId` or `legalRegistrationId`                                                                         |
-| `K`        | Intra-community supplies: goods for companies in other EU countries | The `vatId` of both parties, `deliveryDate` or `invoicingPeriod`, and `delivery` with the address, even if it is that of the buyer |
-| `G`        | Exports to countries outside the EU                                 | The seller's `vatId`                                                                                                               |
-| `O`        | Sales outside the scope of VAT                                      | No `vatId` of either party, and no other category in the same invoice. The seller has an `id` or `legalRegistrationId` instead     |
+A number is the rate of the VAT in percent. Sales without VAT have a name, because each of them needs other data:
+
+| `tax`                        | Code | For                                                                 | What the invoice needs                                                                                                             |
+| ---------------------------- | ---- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| A rate above 0, such as `19` | `S`  | VAT at this rate                                                    | The seller's `vatId` or `taxRegistrationId`                                                                                        |
+| `'zero-rated'`               | `Z`  | Goods and services with a zero rate                                 | The same                                                                                                                           |
+| `'exempt'`                   | `E`  | Exemptions                                                          | The same, and an `exemptionReason` or its code                                                                                     |
+| `'reverse-charge'`           | `AE` | Reverse charge                                                      | The same, and the buyer's `vatId` or `legalRegistrationId`                                                                         |
+| `'intra-community-supply'`   | `K`  | Intra-community supplies: goods for companies in other EU countries | The `vatId` of both parties, `deliveryDate` or `invoicingPeriod`, and `delivery` with the address, even if it is that of the buyer |
+| `'export'`                   | `G`  | Exports to countries outside the EU                                 | The seller's `vatId`                                                                                                               |
+| `'outside-scope'`            | `O`  | Sales outside the scope of VAT                                      | No `vatId` of either party, and no other category in the same invoice. The seller has an `id` or `legalRegistrationId` instead     |
+
+A reason stands beside the name: `tax: { category: 'exempt', exemptionReason: 'Steuerfrei nach § 4 Nr. 21 UStG' }`. The codes work as well, for example `tax: { category: 'S', rate: 19 }`. `tax: 0` fails and lists the names.
 
 An invoice for goods that go to a company in Austria:
 
@@ -212,12 +277,12 @@ export function euDelivery(order: Omit<InvoiceInput, 'buyer' | 'tax'>) {
         // The VAT identifier of the seller is part of the order.
         deliveryDate: '2026-11-30',
         delivery: { address: buyer.address },
-        tax: { category: 'K', rate: 0 },
+        tax: 'intra-community-supply',
     })
 }
 ```
 
-- `AE`, `K`, `G` and `O` have one exemption reason code each, which the XML contains without further input. `<InvoiceNotes>` shows the reason in the language of the page, for `K` "Steuerfreie innergemeinschaftliche Lieferung" or "VAT-exempt intra-community supply". Your own `exemptionReason` appears below it and in the XML.
+- All names but `'zero-rated'` and `'exempt'` have one exemption reason code each, which the XML contains without further input. `<InvoiceNotes>` shows the reason in the language of the page, for `'intra-community-supply'` "Steuerfreie innergemeinschaftliche Lieferung" or "VAT-exempt intra-community supply". Your own `exemptionReason` appears below it and in the XML.
 - The outputs report what is missing together with all other mistakes, each with the path of the input, for example `delivery.address` with the rule `BR-IC-12`.
 - The categories for the Canary Islands, Ceuta and Melilla (`L` and `M`) are not supported.
 - The table describes the data, not which category applies to a sale. Have a tax adviser decide that.
@@ -330,50 +395,64 @@ Many buyers, public authorities among them, only accept an invoice that names th
 
 ## Credit notes and corrected invoices
 
-An invoice that the buyer already has is not changed. A second document corrects it. `type` says what this document is, and `precedingInvoices` names the invoice that it corrects:
+An invoice that the buyer already has is not changed. A second document corrects it. `createCreditNote()` and `createCorrection()` create it from the invoice:
 
 <!-- snippet: web/src/tests/docs/recipes/zugferd-correction.ts#correction -->
 
 ```ts
-import { createInvoice, type Invoice, type InvoiceInput } from '@rentnerkev/pdf'
+import { createCorrection, createCreditNote } from '@rentnerkev/pdf'
 
-/** Cancels an invoice: the buyer gets all of its lines back. */
-export function creditNoteOf(
-    invoice: Invoice,
-    number: string,
-    issueDate: string,
-) {
-    return createInvoice({
-        ...invoice,
-        type: 'credit-note',
-        number,
-        issueDate,
-        precedingInvoices: [
-            { number: invoice.number, issueDate: invoice.issueDate },
-        ],
-        // The payment goes the other way.
-        prepaidAmount: undefined,
-        payment: undefined,
-        dueDate: undefined,
-        paymentTerms: 'Wir überweisen den Betrag auf Ihr Konto.',
-    })
-}
+// Cancels the invoice: the buyer gets all of it back.
+const credit = createCreditNote(invoice, {
+    number: 'GS-2026-0007',
+    issueDate: '2026-12-10',
+})
 
-/** The whole invoice again, with other values such as its lines. */
-export function correctionOf(
-    invoice: Invoice,
-    changes: Partial<InvoiceInput> & Pick<InvoiceInput, 'number' | 'issueDate'>,
-) {
-    return createInvoice({
-        ...invoice,
-        ...changes,
-        type: 'corrected-invoice',
-        precedingInvoices: [
-            { number: invoice.number, issueDate: invoice.issueDate },
-        ],
-    })
-}
+// Gives back one of the three hours.
+const partialCredit = createCreditNote(invoice, {
+    number: 'GS-2026-0008',
+    issueDate: '2026-12-10',
+    lines: [
+        {
+            name: 'Einrichtung Firewall',
+            quantity: 1,
+            unit: 'hour',
+            unitPrice: 85,
+        },
+    ],
+})
+
+// Replaces the invoice: all of it again, with two hours.
+const corrected = createCorrection(invoice, {
+    number: 'RE-2026-0051',
+    issueDate: '2026-12-10',
+    lines: [
+        {
+            name: 'Einrichtung Firewall',
+            quantity: 2,
+            unit: 'hour',
+            unitPrice: 85,
+        },
+    ],
+})
 ```
+
+Both name the invoice in `precedingInvoices` and take its seller, buyer, delivery and references. Every field of `createInvoice()` can be changed, and a field with the value `undefined` is left out of the new document: `lines: undefined` is a mistake, not the lines of the invoice. The invoice itself does not change. It can also be the saved input or the saved JSON of an invoice, for example from a database.
+
+|                                                | `createCreditNote()`                                                                 | `createCorrection()`      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------- |
+| `lines`                                        | All, or only the ones that you pass                                                  | All, or the ones you pass |
+| `charges` and `allowances` of the invoice      | All, or none if you pass `lines`                                                     | All                       |
+| `prepaidAmount`, `payment`, `dueDate`, `notes` | None, because the buyer has nothing to pay                                           | As on the invoice         |
+| `paymentTerms`                                 | "Dieser Betrag wird Ihnen gutgeschrieben." or "This amount will be credited to you." | As on the invoice         |
+
+- The text of a credit note is German for a buyer in Germany, Austria or Liechtenstein and English for all others. It fits a transfer as well as an amount that the buyer deducts from another invoice. Set `paymentTerms` for a text of your own, and `payment` with the IBAN of the buyer if the invoice should say where the money goes.
+- XRechnung asks for payment instructions on a credit note as well. Without a `payment`, the XML contains the code 1, "instrument not defined".
+- If the `reference` of the payment is the number of the invoice, a correction has its new number there.
+- A new `tax` of a correction counts for all lines, charges and allowances that had the `tax` of the invoice.
+- Neither function takes a credit note.
+
+The `type` says which document it is. `createInvoice()` takes it together with `precedingInvoices` as well, for example if the first invoice comes from another program:
 
 | `type`                | Code | What it contains                                                                           | Title of `<InvoiceTitle>` in German |
 | --------------------- | ---- | ------------------------------------------------------------------------------------------ | ----------------------------------- |
@@ -383,7 +462,6 @@ export function correctionOf(
 - Both use positive quantities and amounts. A corrected invoice does not contain the difference to the first one.
 - A corrected invoice needs `precedingInvoices` in every format. Without it, `createInvoice()` fails with `BR-DE-26`, because nobody would know what is corrected. In XML that `validateXmlInvoice()` checks, the same rule is a warning, as in XRechnung itself. On a credit note and an invoice it is optional. An invoice can use it for the invoice of a down payment, for example.
 - The `issueDate` of a preceding invoice is optional, but it helps the buyer to find it.
-- XRechnung needs payment instructions on a credit note as well. Keep `payment` there.
 - `<InvoiceReferences>` shows "Vorausgegangene Rechnung: RE-2026-0042 vom 01.12.2026".
 - CII, and with it a PDF with an invoice, has room for one preceding invoice. The format `xrechnung-ubl` can name several.
 - This describes the documents, not when tax law asks for which one. Have a tax adviser check how you correct invoices, in Germany for example by § 31 (5) UStDV and because "Gutschrift" also means an invoice that the buyer writes (§ 14 (2) UStG).
@@ -392,11 +470,11 @@ export function correctionOf(
 
 The components write their labels in German for a German `lang` of the document and in English for any other. Numbers, dates and the names of countries follow the language itself.
 
-- `<InvoiceLines>` names the unit of a quantity in the singular or plural: "1 Einheit" and "3 Stunden" above, "1 unit" and "3 hours" in English. It knows the common units, the same as the [viewer](../usage.md#invoice-data); any other code stays as it is, such as "3 XBX". The XML keeps the code.
+- `<InvoiceLines>` names the unit of a quantity in the singular or plural: "1 Einheit" and "3 Stunden" in the invoice of the recipe, "1 unit" and "3 hours" in English. It knows the common units, the same as the [viewer](../usage.md#invoice-data); any other code stays as it is, such as "3 XBX". The XML keeps the code.
 - `<InvoiceLines>` lists the charges and allowances of a line below its name, and an allowance has a minus sign.
 - `<InvoiceTitle>` shows the type and the number of the invoice as a heading, such as "Rechnung RE-2026-0042". Use a `<Text role="h1">` instead for another title.
 - `<InvoiceTotals>` names what a charge is for. Several charges share one row with their sum. The prepaid amount has a row of its own.
-- `<InvoiceTotals>` leaves out a total that only repeats the row before it: the total excluding VAT without charges and allowances, the total VAT with one VAT rate, and the total including VAT while it is the amount due. The invoice above has three rows: "Positionssumme", "USt. 19 %" and "Zahlbetrag". `<InvoiceTotals allRows />` shows every total.
+- `<InvoiceTotals>` leaves out a total that only repeats the row before it: the total excluding VAT without charges and allowances, the total VAT with one VAT rate, and the total including VAT while it is the amount due. The invoice of the recipe has three rows: "Positionssumme", "USt. 19 %" and "Zahlbetrag". `<InvoiceTotals allRows />` shows every total.
 - `<InvoiceParty>` ends the address with the name of the country, such as "Österreich", only if the seller, the buyer and the delivery are not all in one country. `heading={false}` leaves out its first line, "Verkäufer", "Käufer" or "Lieferung an", for example in an address field.
 - `<InvoicePaymentTerms>` shows the IBAN in groups of four characters, and for a [direct debit](#sepa-direct-debit) when the amount will be collected.
 - `<InvoicePaymentCode>` shows a [QR code for the transfer](#qr-code-for-the-transfer), or nothing if there is none.
@@ -404,9 +482,9 @@ The components write their labels in German for a German `lang` of the document 
 
 ## Output options
 
-Set `eInvoice={{ invoice, profile: 'EN 16931' }}` on the JSX or React `Document`. It sets PDF/A-3b by default and preserves an explicit `standard="pdf-a-3u"`. It embeds `factur-x.xml` with the `Alternative` relationship and writes the Factur-X XMP metadata. PDF/A needs a creation date: it is midnight UTC of the `issueDate` unless `creationDate` on the `Document` sets another. The clock is never read, so the same invoice always gives the same bytes.
+`<InvoiceDocument>` and `eInvoice={invoice}` on the JSX or React `Document` write the profile EN 16931. They set PDF/A-3b by default and preserve an explicit `standard="pdf-a-3u"`. The PDF embeds `factur-x.xml` with the `Alternative` relationship and has the Factur-X XMP metadata. PDF/A needs a creation date: it is midnight UTC of the `issueDate` unless `creationDate` sets another. The clock is never read, so the same invoice always gives the same bytes.
 
-Choose `profile: 'XRECHNUNG'` for a PDF/A-3 file containing `xrechnung.xml` in CII syntax. To generate standalone XML, call `invoiceToXml(invoice, { format })` with `'factur-x'`, `'xrechnung-cii'` or `'xrechnung-ubl'`. XRechnung needs a buyer reference, seller contact, electronic addresses for both parties and payment instructions.
+For a PDF/A-3 file containing `xrechnung.xml` in CII syntax, choose the profile XRECHNUNG: `<InvoiceDocument invoice={invoice} profile="XRECHNUNG" />` or `eInvoice={{ invoice, profile: 'XRECHNUNG' }}`. To generate standalone XML, call `invoiceToXml(invoice, { format })` with `'factur-x'`, `'xrechnung-cii'` or `'xrechnung-ubl'`. XRechnung needs a buyer reference, seller contact, electronic addresses for both parties and payment instructions.
 
 For XML from another system, use `attachments` and `facturX` on their own with PDF/A-3. [Sample external Factur-X XML](../../fixtures/zugferd/factur-x.xml)
 
@@ -415,9 +493,9 @@ The PDF viewer shows the data of such an invoice beside its pages, compares the 
 ## Amounts and validation
 
 - Quantities, unit prices, VAT rates, percentages and amounts are non-negative numbers or decimal strings. A number counts with its shortest decimal form, so `85.1` is exactly 85.1, and the amounts are calculated from these decimals without rounding errors. A number with more than 15 significant digits fails, because it is usually the result of a calculation with rounding errors, such as `0.1 + 0.2`: round it, or pass a decimal string. Use positive quantities and write [credits](#credit-notes-and-corrected-invoices) with `type: 'credit-note'`. Line net amounts and VAT breakdown amounts round half up to two decimals. The invoice totals sum those rounded values, and the charges and allowances of the invoice count before VAT.
-- The `category` of a `tax` is one of the [VAT categories](#vat-categories). Every category but `S` has a rate of 0.
+- A `tax` is a rate above 0 or one of the [VAT categories](#vat-categories). Every category but `S` has a rate of 0.
 - `validateInvoice(invoice, { profile })` returns the violations of a basic set of rules on an `Invoice` object, each with the path of the input, such as `seller.vatId`, and a message. It runs synchronously in every runtime and loads nothing, so a form can show the issues while someone types. It keeps this set on purpose: the full rules check XML, name business terms and positions in the XML instead of input paths, and differ between CII and UBL.
-- `invoiceToXml()` and `eInvoice` on `Document` check the basic set first and then the XML they write with the full rules of `validateXmlInvoice()`: the schema structure, the syntax binding, EN 16931 with its code lists and, for XRechnung, the rules of XRechnung 3.0.2. Every sample invoice of the `Standards` workflow passes them. A broken rule throws or rejects with `INVOICE_INVALID`. `details.rule` names the first broken rule and `details.validation` the check that found it: `'basic'` with [every broken rule and its input](#mistakes-in-an-invoice), or `'full'` with every finding of the XML in `details.findings`, a JSON array of `XmlInvoiceFinding` objects (rule, severity, business terms, message, line, column and path). Warnings do not fail an output.
+- `invoiceToXml()` and `eInvoice` on `Document` check the basic set first and then the XML they write with the full rules of `validateXmlInvoice()`: the schema structure, the syntax binding, EN 16931 with its code lists and, for XRechnung, the rules of XRechnung 3.0.2. Every sample invoice of the `Standards` workflow passes them. A broken rule throws or rejects with `INVOICE_INVALID`. `details.rule` names the first broken rule and `details.validation` the check that found it: `'basic'` with [every broken rule and its input](#mistakes-in-an-invoice) in `error.issues`, or `'full'` with the broken rules and their places in the XML there. `details.findings` then has every finding of the XML, a JSON array of `XmlInvoiceFinding` objects (rule, severity, business terms, message, line, column and path). Warnings do not fail an output.
 - `validateXmlInvoice(xml)` checks XML itself, from RentnerPDF or any other producer. The reference validators remain the authority for generated documents.
 
 ### Mistakes in an invoice
@@ -432,11 +510,66 @@ Unknown field, which createInvoice() would leave out (at cashDiscount)
 - The check digits do not fit this IBAN, so it has a typing error (at payment.iban)
 ```
 
-- `path` and `details.rule` are those of the first mistake. `details.issues` lists all of them as the JSON of an `InvoiceIssue[]` with `rule`, `path` and `message`, for example to mark the fields of a form: `JSON.parse(error.details.issues)`. The rule is `INVOICE_INPUT` for a value that `createInvoice()` cannot use.
+`error.issues` lists all of them with `rule`, `path` and `message`. A form gets them without a `try`: with `onError`, `createInvoice()`, `createCreditNote()` and `createCorrection()` return `undefined` for a wrong input.
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-form.tsx#form -->
+
+```tsx
+import { createInvoice, type InvoiceIssue } from '@rentnerkev/pdf'
+import { useState } from 'react'
+
+export function InvoiceForm({ order, onCreate }: InvoiceFormProps) {
+    const [draft, setDraft] = useState({ number: '', issueDate: '' })
+    const [issues, setIssues] = useState<readonly InvoiceIssue[]>([])
+
+    function errorAt(path: string) {
+        return issues.find((issue) => issue.path === path)?.message
+    }
+
+    // Mistakes in `order`, which has no fields here.
+    const others = issues.filter(({ path }) => !Object.hasOwn(draft, path))
+
+    function create() {
+        setIssues([])
+        const invoice = createInvoice(
+            { ...order, ...draft },
+            { onError: (error) => setIssues(error.issues) },
+        )
+        if (invoice) onCreate(invoice)
+    }
+
+    // `Field` is the text field of your application.
+    return (
+        <form action={create}>
+            <Field
+                label="Number"
+                value={draft.number}
+                error={errorAt('number')}
+                onChange={(number) => setDraft({ ...draft, number })}
+            />
+            <Field
+                label="Date"
+                value={draft.issueDate}
+                error={errorAt('issueDate')}
+                onChange={(issueDate) => setDraft({ ...draft, issueDate })}
+            />
+            {others.map(({ path, message }) => (
+                <p key={`${path} ${message}`} role="alert">
+                    {path}: {message}
+                </p>
+            ))}
+            <button>Create invoice</button>
+        </form>
+    )
+}
+```
+
+- `path` and `details.rule` of the error are those of the first mistake. The rule is `INVOICE_INPUT` for a value that `createInvoice()` cannot use. `details.issues` has the same list as JSON.
+- An invoice can be right and still lack something that XRechnung asks for, such as the buyer reference. `validateInvoice(invoice, { profile: 'XRECHNUNG' })` returns these issues for the same form, before `invoiceToXml()` fails with them.
 - An unknown field is a mistake in every object of the input, because the invoice would lack its value. TypeScript does not see it in data of a database or in a spread object. Take out what belongs to your application first, for example with `const { createdAt, ...buyer } = customer`. A field with the value `undefined` does not count.
 - A finished invoice can be the input of another one, such as [its credit note](#credit-notes-and-corrected-invoices). The amounts in its `totals`, its `taxBreakdown`, the `netAmount` of its lines and the amounts of percentages are calculated again.
 - An IBAN and a creditor identifier need the length of their country and matching check digits, which the rules of EN 16931 do not check. White space in them is allowed.
-- A `unitCode` has to be on the list of EN 16931.
+- A `unit` has to be one of the [names](#units), a `unitCode` on the list of EN 16931.
 
 ### The full validation
 

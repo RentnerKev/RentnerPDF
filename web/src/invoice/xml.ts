@@ -3,6 +3,11 @@ export const en16931Guideline = 'urn:cen.eu:en16931:2017'
 export const xrechnungGuideline =
     'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0'
 export const billingProcess = 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0'
+/**
+ * "Instrument not defined" of UNTDID 4461, for a credit note that does not say
+ * how the buyer gets the amount: XRechnung requires payment instructions.
+ */
+export const openPaymentCode = '1'
 
 const xmlEntities: Readonly<Record<string, string>> = {
     '&': '&amp;',

@@ -48,6 +48,7 @@ export {
     InvoiceTitle,
     InvoiceTotals,
 } from './react/invoice-components.ts'
+export { InvoiceDocument } from './react/invoice-document.ts'
 export type {
     EInvoiceOptions,
     InvoiceAmountProps,
@@ -58,6 +59,10 @@ export type {
     InvoiceTableProps,
     InvoiceTotalsProps,
 } from './invoice/Types/presentation.types.ts'
+export type {
+    InvoiceDocumentClassNames,
+    InvoiceDocumentProps,
+} from './invoice/Types/invoice-document.types.ts'
 export {
     renderToPdf,
     renderToPdfDetailed,
@@ -76,6 +81,8 @@ export type { PdfDownloadProps } from './react/Components/PdfDownload/Types/pdf-
 export type {
     PdfLivePreviewProps,
     PdfPreviewElement,
+    PdfPreviewOptions,
+    PdfPreviewProps,
 } from './react/Components/PdfPreview/Types/live-preview.types.ts'
 export type {
     PreviewAnswer,
@@ -83,7 +90,8 @@ export type {
     PreviewRenderOptions,
 } from './preview/Types/session.types.ts'
 export type {
-    PdfPreviewProps,
+    PdfDocumentInput,
+    PdfPreviewRenderer,
     PdfRenderer,
     PdfRendererSource,
     PdfStatus,

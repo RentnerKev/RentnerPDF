@@ -44,6 +44,10 @@ export {
     InvoiceTitle,
     InvoiceTotals,
 } from './components/invoice-components.ts'
+export {
+    InvoiceDocument,
+    invoiceDocument,
+} from './components/invoice-document.ts'
 export type {
     AnchorAttributes,
     AnchorProps,
@@ -132,14 +136,23 @@ export { createEngine } from './engine/create-engine.ts'
 export { configurePdf } from './engine/pdf-config.ts'
 export type { PdfConfig } from './engine/Types/pdf-config.types.ts'
 export { createInvoice } from './invoice/create-invoice.ts'
+export {
+    createCorrection,
+    createCreditNote,
+} from './invoice/follow-up-invoice.ts'
 export { loadInvoiceValidation } from './invoice/generated-xml-validation.ts'
 export { invoiceToXml } from './invoice/invoice-to-xml.ts'
 export { validateInvoice } from './invoice/validation.ts'
+export type {
+    InvoiceError,
+    InvoiceErrorOptions,
+} from './invoice/Types/invoice-error.types.ts'
 export type {
     Invoice,
     InvoiceAddress,
     InvoiceAllowance,
     InvoiceAllowanceInput,
+    InvoiceChanges,
     InvoiceCharge,
     InvoiceChargeInput,
     InvoiceContact,
@@ -165,6 +178,8 @@ export type {
     InvoiceTax,
     InvoiceTaxCategory,
     InvoiceTaxInput,
+    InvoiceTaxName,
+    InvoiceTaxShorthand,
     InvoiceTaxSubtotal,
     InvoiceType,
     InvoiceValidationLoadOptions,
@@ -172,7 +187,10 @@ export type {
     InvoiceXmlFormat,
     InvoiceXmlOptions,
 } from './invoice/Types/invoice.types.ts'
-export type { InvoiceUnitCode } from './invoice/Types/unit-code.types.ts'
+export type {
+    InvoiceUnit,
+    InvoiceUnitCode,
+} from './invoice/Types/unit-code.types.ts'
 export type {
     EInvoiceOptions,
     InvoiceAmountProps,
@@ -183,6 +201,10 @@ export type {
     InvoiceTableProps,
     InvoiceTotalsProps,
 } from './invoice/Types/presentation.types.ts'
+export type {
+    InvoiceDocumentClassNames,
+    InvoiceDocumentProps,
+} from './invoice/Types/invoice-document.types.ts'
 export { openInvoice } from './invoice/open-invoice.ts'
 export type {
     InvoiceProblem,
@@ -287,6 +309,7 @@ export type {
     PreviewHttpRequest,
     PreviewResponseOptions,
 } from './engine/Types/preview-response.types.ts'
+export type { StandardSchema } from './engine/Types/standard-schema.types.ts'
 export type {
     BackendChoice,
     BackendName,
@@ -467,8 +490,8 @@ export type {
 export type { WasmModuleSource } from './wasm/Types/binding.types.ts'
 // The WebAssembly engine in a Web Worker for browsers: `createWorkerEngine`
 // runs on the page, `serveRenderWorker` inside the worker module. Neither
-// touches browser APIs when the module loads. Experimental: the API and its
-// protocol are exempt from SemVer in 1.x until promoted.
+// touches browser APIs when the module loads. The API and its protocol are
+// experimental until v1.6.0.
 export { createWorkerEngine } from './worker/client.ts'
 export { serveRenderWorker } from './worker/serve.ts'
 export type {

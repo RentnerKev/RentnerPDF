@@ -1,7 +1,12 @@
 import type { CSSProperties } from 'react'
 import type { PreviewRender } from '../../../../preview/Types/session.types.ts'
 import type { PdfPageBox } from '../../../../viewer/core.ts'
-import type { PlaceholderProps } from '../../../Types/preview.types.ts'
+import type {
+    PdfDocumentInput,
+    PdfPreviewRenderer,
+    PdfRendererSource,
+    PlaceholderProps,
+} from '../../../Types/preview.types.ts'
 import type { PdfViewerProps } from '../../PdfViewer/Types/viewer.types.ts'
 
 /**
@@ -16,7 +21,8 @@ export interface PdfPreviewElement extends PdfPageBox {
     readonly page: number
 }
 
-export interface PdfLivePreviewProps<Input>
+/** What `PdfPreview` takes for every document. */
+export interface PdfPreviewOptions
     extends
         PlaceholderProps,
         Pick<
@@ -35,8 +41,40 @@ export interface PdfLivePreviewProps<Input>
             | 'initialPageMode'
             | 'fileName'
             | 'assetBaseUrl'
-            | 'onError'
         > {
+    /**
+     * Called with every error, also of a later document while the pages of an
+     * earlier one stay. Without it and without `error`, errors go to the
+     * console.
+     */
+    readonly onError?: ((error: unknown) => void) | undefined
+    /** Called when an element with an `id` or `data-*` attributes is chosen. */
+    readonly onElementClick?: (element: PdfPreviewElement) => void
+    /** The viewer's toolbar, loaded on demand. Defaults to none. */
+    readonly toolbar?: PdfViewerProps['toolbar']
+    /** The viewer's sidebar, loaded on demand. Defaults to none. */
+    readonly sidebar?: PdfViewerProps['sidebar']
+    /** The accessible name. Defaults to "PDF preview" in English. */
+    readonly title?: string
+    readonly className?: string
+    readonly style?: CSSProperties
+}
+
+export interface PdfPreviewProps extends PdfPreviewOptions {
+    /**
+     * The document to show, which the page renders itself. The preview renders
+     * again when its content changes, as with `usePdf`; a missing document
+     * shows `fallback`.
+     */
+    readonly document: PdfDocumentInput | null | undefined
+    /**
+     * What renders the document. Without it, all documents of the page share
+     * one engine in a Web Worker, as with `usePdf`.
+     */
+    readonly engine?: PdfRendererSource<PdfPreviewRenderer> | undefined
+}
+
+export interface PdfLivePreviewProps<Input> extends PdfPreviewOptions {
     /**
      * The data of the document, for example a form's values. The preview
      * renders again when its content changes: plain objects, arrays, dates
@@ -57,14 +95,4 @@ export interface PdfLivePreviewProps<Input>
      * `input`.
      */
     readonly render: string | PreviewRender<Input>
-    /** Called when an element with an `id` or `data-*` attributes is chosen. */
-    readonly onElementClick?: (element: PdfPreviewElement) => void
-    /** The viewer's toolbar, loaded on demand. Defaults to none. */
-    readonly toolbar?: PdfViewerProps['toolbar']
-    /** The viewer's sidebar, loaded on demand. Defaults to none. */
-    readonly sidebar?: PdfViewerProps['sidebar']
-    /** The accessible name. Defaults to "PDF preview" in English. */
-    readonly title?: string
-    readonly className?: string
-    readonly style?: CSSProperties
 }

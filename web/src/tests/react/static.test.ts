@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { readStream } from '../../react/static.ts'
+import { readStream } from '../../react/read-stream.ts'
 
 /** Safari can expose getReader() without a stream's async iterator. */
 function withoutIterator(stream: ReadableStream<Uint8Array>) {

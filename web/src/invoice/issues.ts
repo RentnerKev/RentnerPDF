@@ -1,12 +1,13 @@
 // How the mistakes of an invoice become one error, and what their messages
 // have in common.
 import { RentnerPdfError } from '../engine/errors.ts'
+import type { InvoiceError } from './Types/invoice-error.types.ts'
 import type { InvoiceIssue } from './Types/invoice.types.ts'
 
 /** The rule of a mistake that breaks none of EN 16931. */
 export const inputRule = 'INVOICE_INPUT'
 
-/** The mistakes in a message; `details.issues` has all of them. */
+/** The mistakes in a message; `issues` of the error has all of them. */
 const shownIssues = 20
 
 /** Characters of a wrong value in a message. */
@@ -31,7 +32,7 @@ function furtherIssues(issues: readonly InvoiceIssue[]): string | undefined {
         .slice(0, shownIssues - 1)
         .map((issue) => `- ${issueText(issue)} (at ${issue.path})`)
     if (issues.length > lines.length)
-        lines.push(`- ${issues.length - lines.length} more in details.issues`)
+        lines.push(`- ${issues.length - lines.length} more in error.issues`)
     const title =
         issues.length === 1
             ? '1 more mistake'
@@ -41,12 +42,12 @@ function furtherIssues(issues: readonly InvoiceIssue[]): string | undefined {
 
 /**
  * One `INVOICE_INVALID` error for every mistake. Its path and `details.rule`
- * are those of the first one, and `details.issues` lists all as JSON.
+ * are those of the first one, and `issues` lists all of them.
  */
 export function invoiceErrors(
     issues: readonly InvoiceIssue[],
     details?: Readonly<Record<string, string>>,
-): RentnerPdfError {
+): InvoiceError {
     const [first = noInvoice, ...further] = issues
     return new RentnerPdfError(
         'INVOICE_INVALID',
@@ -60,14 +61,14 @@ export function invoiceErrors(
                 issues: JSON.stringify([first, ...further]),
             },
         },
-    )
+    ) as InvoiceError
 }
 
 export function invoiceError(
     rule: string,
     path: string,
     message: string,
-): RentnerPdfError {
+): InvoiceError {
     return invoiceErrors([{ rule, path, message }])
 }
 

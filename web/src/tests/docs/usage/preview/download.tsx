@@ -5,12 +5,12 @@
 
 // #region download
 import { PdfDownload } from '@rentnerkev/pdf/react'
-import { invoiceDocument, type Draft } from './invoice-document.ts'
+import { type Draft, Invoice } from './invoice.tsx'
 
 export function InvoiceDownload({ draft }: { draft: Draft }) {
     return (
         <PdfDownload
-            document={invoiceDocument(draft)}
+            document={<Invoice {...draft} />}
             fileName={`invoice-${draft.number}.pdf`}
             fallback="Rendering …"
             error={(error) => <p role="alert">{String(error)}</p>}

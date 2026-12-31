@@ -2,6 +2,7 @@
 // a component that renders `usePdf(<Invoice invoice={invoice} />)` creates
 // a new element every time, including after the hook's own state changes.
 // Comparing the trees keeps that from rendering in a loop.
+import { isValidElement } from 'react'
 import { equalBytes } from '../engine/bytes.ts'
 
 function isPlainObject(value: object): boolean {
@@ -17,9 +18,16 @@ function bytesOf(value: object): Uint8Array | undefined {
     return undefined
 }
 
+/** How a component reads the bytes, such as the signed numbers of `Int8Array`. */
+function numbersOf(value: object): string {
+    return value instanceof ArrayBuffer || value instanceof Uint8Array
+        ? 'bytes'
+        : Object.prototype.toString.call(value)
+}
+
 /**
  * Whether two render inputs describe the same document: elements with the
- * same component types and equal props, IR nodes with equal fields, bytes
+ * same component types, keys and equal props, IR nodes with equal fields, bytes
  * (images, fonts) with equal content, and dates with equal timestamps.
  * Functions, promises and other objects compare by identity. `active` holds
  * the pairs around `a` and `b`, for the calls of this function to itself.
@@ -38,6 +46,14 @@ export function sameDocument(
     ) {
         return false
     }
+    if (isValidElement(a) && isValidElement(b)) {
+        // React's other fields are those of its development build.
+        return (
+            a.type === b.type &&
+            a.key === b.key &&
+            sameDocument(a.props, b.props, active)
+        )
+    }
     if (a instanceof Date && b instanceof Date) {
         // Two invalid dates are equal too.
         return Object.is(a.getTime(), b.getTime())
@@ -45,7 +61,11 @@ export function sameDocument(
     const bytes = bytesOf(a)
     if (bytes !== undefined) {
         const other = bytesOf(b)
-        return other !== undefined && equalBytes(bytes, other)
+        return (
+            other !== undefined &&
+            numbersOf(a) === numbersOf(b) &&
+            equalBytes(bytes, other)
+        )
     }
     const array = Array.isArray(a)
     if (

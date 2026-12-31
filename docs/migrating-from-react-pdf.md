@@ -242,17 +242,17 @@ const blob = new Blob([pdf], { type: 'application/pdf' })
 
 ## Browser preview
 
-React-PDF renders in the page. RentnerPDF renders in the browser with the WebAssembly engine in a Web Worker, so typing in a form never blocks the page ([browser preview](usage.md#browser-preview)). These helpers are experimental: exempt from SemVer in 1.x until promoted.
+React-PDF renders in the page. RentnerPDF renders in the browser with the WebAssembly engine in a Web Worker, so typing in a form never blocks the page ([browser preview](usage.md#browser-preview)). These helpers are [experimental](usage.md#experimental-apis) until v1.6.0.
 
-| React-PDF                         | RentnerPDF                                                                                                                                                                                            |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PDFViewer`                       | `<PdfPreview input={…} render="/api/…" />` from `@rentnerkev/pdf/react` follows every edit ([live preview](usage.md#live-preview)); with `document` it shows the PDF in an `<iframe>`                 |
-| `usePDF`, `BlobProvider`          | `usePdf(document)`: `state.status`, `state.pdf`, `state.url`, `state.pageCount`, `state.warnings`, `state.error`                                                                                      |
-| `PDFDownloadLink`                 | `<PdfDownload document={…} fileName="invoice.pdf">` from `@rentnerkev/pdf/react`: a button that renders on the click, with `fallback` and `error` ([download button](usage.md#pdf-files-in-the-page)) |
-| `pdf(<Doc />).toBlob()` in a page | `createWorkerEngine()` from `@rentnerkev/pdf`, then `new Blob([await engine.render(doc)])`                                                                                                            |
+| React-PDF                         | RentnerPDF                                                                                                                                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PDFViewer`                       | `<PdfPreview document={<Invoice … />} toolbar />` from `@rentnerkev/pdf/react` shows the pages and follows every edit ([live preview](usage.md#live-preview)). For the browser's own viewer, show the `url` of `usePdf()` in an `<iframe>` |
+| `usePDF`, `BlobProvider`          | `usePdf(<Invoice … />)`: `state.status`, `state.pdf`, `state.url`, `state.pageCount`, `state.warnings`, `state.error`                                                                                                                      |
+| `PDFDownloadLink`                 | `<PdfDownload document={<Invoice … />} fileName="invoice.pdf">` from `@rentnerkev/pdf/react`: a button that renders on the click, with `fallback` and `error` ([download button](usage.md#pdf-files-in-the-page))                          |
+| `pdf(<Doc />).toBlob()` in a page | `createWorkerEngine()` from `@rentnerkev/pdf`, then `new Blob([await engine.render(doc)])`                                                                                                                                                 |
 
-- With `document`, the engine renders after the document stayed unchanged for `debounceMs` (200) and keeps the previous PDF while a newer one renders. The live preview has no delay.
-- Documents that the browser renders, also for `<PdfDownload>`, are written with the own JSX runtime or the factories; components from `@rentnerkev/pdf/react` render on the server only, for example with `previewResponse()` in the route of the live preview. In Vite, `rentnerPdf()` from `@rentnerkev/pdf/vite` serves the WebAssembly engine and the fonts; Next.js needs nothing, and other bundlers need copies ([browser assets](usage.md#browser-assets)).
+- `usePdf()` renders after the document stayed unchanged for `debounceMs` (200) and keeps the previous PDF while a newer one renders. The live preview has no delay.
+- `<PdfPreview>`, `usePdf()` and `<PdfDownload>` take your components as they are, with hooks and context. `createWorkerEngine()` takes documents of the own JSX runtime and of the factories. A preview can also get its pages from a route with `previewResponse()`. In Vite, `rentnerPdf()` from `@rentnerkev/pdf/vite` serves the WebAssembly engine and the fonts; Next.js needs nothing, and other bundlers need copies ([browser assets](usage.md#browser-assets)).
 
 ## Standards, accessibility and languages
 

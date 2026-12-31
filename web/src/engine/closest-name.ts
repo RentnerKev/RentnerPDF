@@ -27,13 +27,15 @@ export function closestName(
 ): string | undefined {
     const typed = name.toLowerCase()
     // `language` means `lang`, and `class` means `className`.
-    const extended = candidates.find((candidate) => {
-        const other = candidate.toLowerCase()
-        return (
-            Math.min(typed.length, other.length) > 2 &&
-            (typed.startsWith(other) || other.startsWith(typed))
-        )
-    })
+    const extended =
+        candidates.find((candidate) => candidate.toLowerCase() === typed) ??
+        candidates.find((candidate) => {
+            const other = candidate.toLowerCase()
+            return (
+                Math.min(typed.length, other.length) > 2 &&
+                (typed.startsWith(other) || other.startsWith(typed))
+            )
+        })
     if (extended !== undefined) return extended
     let closest: string | undefined
     let limit = typed.length < 5 ? 1 : 2

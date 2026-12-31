@@ -111,7 +111,8 @@ export function renderToStream(
  * Renders what `PdfPreview` shows with the engine of {@link render}; see
  * `Engine.renderPreview`.
  *
- * @experimental Exempt from SemVer in 1.x until promoted, like `PdfPreview`.
+ * @experimental Stable from v1.6.0 on, unless an incompatible change follows
+ * after v1.5.0.
  */
 export async function renderPreview(
     input: RenderInput,

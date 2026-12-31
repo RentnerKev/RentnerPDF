@@ -11,7 +11,7 @@ export function finalInvoice(order: Omit<InvoiceInput, 'lines'>) {
             {
                 name: 'Einrichtung Firewall',
                 quantity: 3,
-                unitCode: 'HUR',
+                unit: 'hour',
                 unitPrice: 85,
                 allowances: [{ percentage: 10, reason: 'Treuerabatt' }],
             },

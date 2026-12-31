@@ -213,6 +213,25 @@ describe('suggestions', () => {
         expect(suggestionFor('dueDate', inAddress)).toBeUndefined()
     })
 
+    test('name the longest field that fits', () => {
+        const { unitCode: _code, unitPrice: _price, ...rest } = line
+        function named(name: string) {
+            const { message } = invoiceMistakes({
+                ...input,
+                lines: [{ ...rest, [name]: 'x' }],
+            })
+            return /Did you mean "(\w+)"\?/u.exec(message)?.[1]
+        }
+        expect(named('unitprice')).toBe('unitPrice')
+        expect(named('unitcode')).toBe('unitCode')
+        expect(named('units')).toBe('unit')
+        const { message } = invoiceMistakes({
+            ...input,
+            tax: { category: 'exempt', exemptionreason: 'Training' },
+        })
+        expect(message).toContain('Did you mean "exemptionReason"?')
+    })
+
     test('do not name a field that is there as well', () => {
         // The gross price must not take the place of the net one.
         expect(suggestionFor('unitPriceGross', inLine)).toBeUndefined()

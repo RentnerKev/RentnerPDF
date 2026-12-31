@@ -2,7 +2,7 @@ import type { DocumentAttributes } from '../../components/Types/props.types.ts'
 import type { invoiceDocument } from '../document-symbol.ts'
 import type { InvoiceXmlCheck } from './generated-xml.types.ts'
 import type { PreparedInvoiceDocument } from './presentation.types.ts'
-import type { InvoiceUnitCode } from './unit-code.types.ts'
+import type { InvoiceUnit, InvoiceUnitCode } from './unit-code.types.ts'
 
 /** @experimental Profile selected when the invoice is written. */
 export type InvoiceProfile = 'EN 16931' | 'XRECHNUNG'
@@ -62,18 +62,42 @@ export interface InvoicePrecedingInvoice {
 export type InvoiceTaxCategory = 'S' | 'Z' | 'E' | 'AE' | 'K' | 'G' | 'O'
 
 /**
+ * @experimental The VAT categories without VAT as words: `zero-rated` (`Z`),
+ * `exempt` (`E`), `reverse-charge` (`AE`), `intra-community-supply` (`K`),
+ * `export` (`G`) for one outside the EU, and `outside-scope` (`O`). A tax
+ * adviser knows which of them applies.
+ */
+export type InvoiceTaxName =
+    | 'zero-rated'
+    | 'exempt'
+    | 'reverse-charge'
+    | 'intra-community-supply'
+    | 'export'
+    | 'outside-scope'
+
+/**
  * @experimental A decimal as a string or a number. A number counts with its
  * shortest decimal form, so `85.1` is exactly 85.1. One with more than 15
  * significant digits, such as `0.1 + 0.2`, fails.
  */
 export type InvoiceDecimalInput = string | number
 
-/** @experimental */
+/**
+ * @experimental The VAT in one word: a number is the rate in percent, such as
+ * 19, and a name is a case without VAT, such as `'reverse-charge'`.
+ */
+export type InvoiceTaxShorthand = number | InvoiceTaxName
+
+/** @experimental The VAT with its details, for example why none is charged. */
 export interface InvoiceTaxInput {
-    readonly category: InvoiceTaxCategory
-    /** VAT percentage, for example 19 or '7.5'. */
-    readonly rate: InvoiceDecimalInput
-    /** Why no VAT is charged. `E` needs a reason or its code. */
+    /** The category as a word, or its code. */
+    readonly category: InvoiceTaxCategory | InvoiceTaxName
+    /**
+     * VAT percentage, for example 19 or '7.5'. The category `S` needs one, for
+     * all others it is 0.
+     */
+    readonly rate?: InvoiceDecimalInput
+    /** Why no VAT is charged. `exempt` needs a reason or its code. */
     readonly exemptionReason?: string
     /**
      * A code of the VATEX list. `AE`, `K`, `G` and `O` have one code each,
@@ -84,6 +108,7 @@ export interface InvoiceTaxInput {
 
 /** @experimental */
 export interface InvoiceTax extends InvoiceTaxInput {
+    readonly category: InvoiceTaxCategory
     /** VAT percentage as a decimal string, for example '19' or '7.5'. */
     readonly rate: string
 }
@@ -162,10 +187,15 @@ export interface InvoiceLineInput {
     readonly period?: InvoicePeriod
     readonly quantity: InvoiceDecimalInput
     /**
-     * UN/ECE unit of measure, for example 'C62' for one, 'HUR' for an hour,
-     * 'DAY' for a day or 'MON' for a month.
+     * What the quantity counts, for example `'hour'`, `'piece'` or `'kg'`.
+     * Without it and a `unitCode`, the line counts in units of one.
      */
-    readonly unitCode: InvoiceUnitCode
+    readonly unit?: InvoiceUnit
+    /**
+     * The UN/ECE code of a unit that has no name in `unit`, for example 'NAR'
+     * for the number of articles.
+     */
+    readonly unitCode?: InvoiceUnitCode
     /** Net price per unit. */
     readonly unitPrice: InvoiceDecimalInput
     /** What this line costs more, such as a surcharge for express delivery. */
@@ -173,7 +203,7 @@ export interface InvoiceLineInput {
     /** What this line costs less, such as a discount of 10 percent. */
     readonly allowances?: readonly InvoiceLineAllowanceInput[]
     /** Defaults to the `tax` of the invoice. */
-    readonly tax?: InvoiceTaxInput
+    readonly tax?: InvoiceTaxShorthand | InvoiceTaxInput
 }
 
 /**
@@ -211,7 +241,7 @@ export interface InvoiceAllowanceInput {
     /** Net amount. */
     readonly amount: InvoiceDecimalInput
     /** Defaults to the `tax` of the invoice. */
-    readonly tax?: InvoiceTaxInput
+    readonly tax?: InvoiceTaxShorthand | InvoiceTaxInput
     /** Without a reason and a code, the code is '95' for a discount. */
     readonly reason?: string
     /** UNTDID 5189 code, for example '95' for a discount. */
@@ -303,8 +333,11 @@ export interface InvoiceInput {
     readonly projectReference?: string
     /** The number of the despatch advice, such as a delivery note. */
     readonly despatchAdviceReference?: string
-    /** VAT of every line, allowance and charge without its own. */
-    readonly tax?: InvoiceTaxInput
+    /**
+     * VAT of every line, allowance and charge without its own: the rate in
+     * percent, such as 19, or a name, such as `'reverse-charge'`.
+     */
+    readonly tax?: InvoiceTaxShorthand | InvoiceTaxInput
     readonly lines: readonly InvoiceLineInput[]
     /** What the whole invoice costs more, such as shipping. */
     readonly charges?: readonly InvoiceChargeInput[]
@@ -321,10 +354,21 @@ export interface InvoiceInput {
     readonly notes?: readonly string[]
 }
 
+type Changeable = Omit<InvoiceInput, 'type' | 'number' | 'issueDate'>
+
+/**
+ * @experimental What a credit note or a corrected invoice has instead of the
+ * values of its invoice. A field with the value `undefined` is left out.
+ */
+export type InvoiceChanges = Pick<InvoiceInput, 'number' | 'issueDate'> & {
+    readonly [Field in keyof Changeable]?: Changeable[Field] | undefined
+}
+
 /** @experimental */
-export interface InvoiceLine extends InvoiceLineInput {
+export interface InvoiceLine extends Omit<InvoiceLineInput, 'unit'> {
     readonly id: string
     readonly quantity: string
+    readonly unitCode: InvoiceUnitCode
     /** Net price per unit as a decimal string. */
     readonly unitPrice: string
     readonly charges: readonly InvoiceLineCharge[]

@@ -38,9 +38,13 @@ import type {
 } from '../../index.ts'
 import {
     createInvoice,
+    document as documentOf,
     getInvoiceFile,
     invoiceToXml,
+    page,
     render,
+    renderDetailed,
+    text as textOf,
     validateXmlInvoice,
 } from '../../index.ts'
 import {
@@ -51,6 +55,8 @@ import {
     titleText,
     totalsTable,
 } from '../../invoice/presentation.ts'
+import { jsx } from '../../jsx-runtime.ts'
+import type { PdfElement } from '../../jsx/Types/element.types.ts'
 import { renderToPdfDetailed } from '../../react.ts'
 import { decrypted, permissionEntry } from '../engine/decrypted.ts'
 import { pageCount, pdfText } from '../fixtures.ts'
@@ -114,7 +120,7 @@ const modules = [
     'usage/preview/worker-engine.ts',
     'usage/preview/live-preview.tsx',
     'usage/preview/viewer-forms.tsx',
-    'usage/preview/preview-route.ts',
+    'usage/preview/preview-route.tsx',
     'usage/preview/viewer-control.tsx',
     'usage/preview/viewer-preload.tsx',
     'migration/mapping.tsx',
@@ -122,8 +128,10 @@ const modules = [
     'migration/pdfmake.ts',
     'migration/pdfkit.tsx',
     'recipes/zugferd.tsx',
+    'recipes/zugferd-own-layout.tsx',
     'recipes/zugferd-down-payment.ts',
     'recipes/zugferd-correction.ts',
+    'recipes/zugferd-form.tsx',
     'recipes/zugferd-direct-debit.ts',
     'recipes/zugferd-eu-delivery.ts',
     'recipes/zugferd-upload.ts',
@@ -147,7 +155,7 @@ const recipeOrder: Omit<InvoiceInput, 'lines'> = {
     currency: 'EUR',
     seller: recipeParty,
     buyer: recipeParty,
-    tax: { category: 'S', rate: 19 },
+    tax: 19,
 }
 
 type Module = Record<string, unknown>
@@ -176,6 +184,7 @@ beforeAll(async () => {
         copyFileSync(join(root, from), join(workspace, to))
     }
     copy('fixtures/images/rgb.png', 'logo.png')
+    copy('fixtures/images/seal.svg', 'logo.svg')
     copy('fixtures/images/photo.jpg', 'cover.jpg')
     copy('fixtures/pdf/letterhead.pdf', 'letterhead.pdf')
     copy('fixtures/e-invoices/all-fields-credit-note.ubl.xml', 'xrechnung.xml')
@@ -464,6 +473,7 @@ describe('browser preview snippets', () => {
             '<button type="button">Download</button>',
         ],
         ['pdf-link.tsx', 'InvoiceLink', '<p>Rendering …</p>'],
+        ['pdf-link.tsx', 'InvoiceFrame', '<p>Rendering …</p>'],
     ])('a server renders %s without an engine', (module, name, markup) => {
         const component = exported<(props: { draft: unknown }) => null>(
             `usage/preview/${module}`,
@@ -478,9 +488,9 @@ describe('browser preview snippets', () => {
                 'usage/preview/worker-engine.ts',
                 name,
             )()
-            const { invoiceDocument } =
-                await import('./usage/preview/invoice-document.ts')
-            const result = await engine.renderDetailed(invoiceDocument(draft))
+            const result = await engine.renderDetailed(
+                documentOf({}, [page({}, [textOf(draft.customer)])]),
+            )
             expect(isPdf(result.pdf)).toBe(true)
             expect(result.warnings).toEqual([])
             await engine.close()
@@ -493,21 +503,16 @@ describe('live preview snippets', () => {
     test('server rendering shows the fallback', () => {
         const component = exported<(props: object) => null>(
             'usage/preview/live-preview.tsx',
-            'InvoiceEditorPreview',
+            'ServerPreview',
         )
         expect(
-            renderToString(
-                createElement(component, {
-                    draft,
-                    focusField: () => {},
-                } as object),
-            ),
+            renderToString(createElement(component, { draft } as object)),
         ).toContain('Rendering …')
     })
 
     test('the route answers with the pages for the preview', async () => {
         const post = exported<(request: Request) => Promise<Response>>(
-            'usage/preview/preview-route.ts',
+            'usage/preview/preview-route.tsx',
             'POST',
         )
         const response = await post(
@@ -518,6 +523,14 @@ describe('live preview snippets', () => {
         )
         const bytes = new Uint8Array(await response.arrayBuffer())
         expect(new TextDecoder().decode(bytes.subarray(0, 4))).toBe('RPDL')
+
+        const refused = await post(
+            new Request('https://example.com/api/invoice-preview', {
+                method: 'POST',
+                body: JSON.stringify({ input: { number: 1 }, request: '' }),
+            }),
+        )
+        expect(refused.status).toBe(400)
     })
 })
 
@@ -623,6 +636,31 @@ describe('recipe snippets', () => {
         )
     })
 
+    test('the ZUGFeRD recipe has a page with a logo and one of its own', async () => {
+        const module = 'recipes/zugferd-own-layout.tsx'
+        const invoice = createInvoice({
+            ...recipeOrder,
+            lines: [{ name: 'Hosting', quantity: 1, unitPrice: 9 }],
+        })
+        const withLogo = exported<(value: Invoice) => PdfElement>(
+            module,
+            'invoiceWithLogo',
+        )(invoice)
+        const own = jsx(
+            exported<(props: { invoice: Invoice }) => PdfElement>(
+                module,
+                'OwnInvoice',
+            ),
+            { invoice },
+        )
+        for (const element of [withLogo, own]) {
+            // eslint-disable-next-line no-await-in-loop -- One after another.
+            const result = await renderDetailed(element)
+            expect(result.pageCount).toBe(1)
+            expect(result.warnings).toEqual([])
+        }
+    })
+
     test('the ZUGFeRD recipe shows the text of a direct debit', () => {
         const collectedInvoice = exported<
             (order: Omit<InvoiceInput, 'payment'>) => Invoice
@@ -630,7 +668,7 @@ describe('recipe snippets', () => {
         const invoice = collectedInvoice({
             ...recipeOrder,
             lines: [
-                { name: 'Hosting', quantity: 1, unitCode: 'MON', unitPrice: 9 },
+                { name: 'Hosting', quantity: 1, unit: 'month', unitPrice: 9 },
             ],
         })
         const shown = paymentLines({ invoice, locale: 'de-DE' })
@@ -648,9 +686,7 @@ describe('recipe snippets', () => {
         >('recipes/zugferd-eu-delivery.ts', 'euDelivery')
         const invoice = euDelivery({
             ...recipeOrder,
-            lines: [
-                { name: 'Solar', quantity: 1, unitCode: 'C62', unitPrice: 9 },
-            ],
+            lines: [{ name: 'Solar', quantity: 1, unitPrice: 9 }],
         })
         expect(invoiceToXml(invoice, { format: 'factur-x' })).toContain(
             '<ram:ExemptionReasonCode>VATEX-EU-IC<',
@@ -663,32 +699,12 @@ describe('recipe snippets', () => {
 
     test('the ZUGFeRD recipe cancels and corrects an invoice', () => {
         const module = 'recipes/zugferd-correction.ts'
-        const creditNoteOf = exported<
-            (invoice: Invoice, number: string, issueDate: string) => Invoice
-        >(module, 'creditNoteOf')
-        const correctionOf = exported<
-            (invoice: Invoice, changes: Partial<InvoiceInput>) => Invoice
-        >(module, 'correctionOf')
-        const line = {
-            name: 'Einrichtung Firewall',
-            quantity: 3,
-            unitCode: 'HUR',
-            unitPrice: 85,
-        }
-        const invoice = createInvoice({
-            ...recipeOrder,
-            number: 'RE-2026-0042',
-            lines: [line],
-            prepaidAmount: 50,
-        })
-
-        const credit = creditNoteOf(invoice, 'GS-2026-0007', '2026-12-10')
+        const invoice = exported<Invoice>(module, 'invoice')
+        const credit = exported<Invoice>(module, 'credit')
+        const partial = exported<Invoice>(module, 'partialCredit')
+        const correction = exported<Invoice>(module, 'corrected')
         expect(credit.totals.payableAmount).toBe(invoice.totals.taxInclusive)
-        const correction = correctionOf(invoice, {
-            number: 'RE-2026-0051',
-            issueDate: '2026-12-10',
-            lines: [{ ...line, quantity: 2 }],
-        })
+        expect(partial.totals.lineNetAmount).toBe('85.00')
         expect(correction.totals.lineNetAmount).toBe('170.00')
 
         const recipe = read('docs/recipes/zugferd.md')

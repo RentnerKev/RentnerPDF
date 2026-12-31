@@ -101,8 +101,18 @@ const viewerBudget = 115.5 * 1024
 // 94,020 bytes.
 // 1.5.0: repeated images behind boxes (#551) and the shell that both share,
 // which starts at the view of the document (#553): 96,690 bytes. The texts of
-// notes (#552): about 97,200 bytes.
-const livePreviewBudget = 95.5 * 1024
+// notes (#552): about 97,200 bytes. What `<PdfPreview document>` loads with it
+// (#587): about 97,800 bytes. An older document that waits for its data no longer
+// holds up the newest one: +431 bytes.
+const livePreviewBudget = 97 * 1024
+
+/** What a bundle takes from React: the page or a render brings it. */
+const reactModules = [
+    'react',
+    'react-dom',
+    'react-dom/server.browser',
+    'react-dom/static',
+]
 
 const selections = [
     {
@@ -125,7 +135,8 @@ const selections = [
         // documents that use it load it. The names of the properties of form
         // fields (#549): 14,457 bytes. Those of lists and backgrounds (#550,
         // #551): 14,656 bytes. Lists with their items (#584): 15,150 bytes.
-        budget: 15 * 1024,
+        // `eInvoice={invoice}` (#590): about +210 B, 15,510 bytes.
+        budget: 15.5 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
@@ -135,12 +146,28 @@ const selections = [
     },
     {
         entry: 'index',
+        symbol: 'InvoiceDocument',
+        // 1.5.0 (#590): the page of an invoice with its labels, the QR code
+        // and the terms in two languages: about 39,000 bytes. What calculates,
+        // validates and writes the invoice stays out.
+        budget: 39.5 * 1024,
+        excluded: [
+            ...engineModules,
+            'jsx/evaluate',
+            'invoice/create-invoice',
+            'invoice/validation',
+            'invoice/cii',
+        ],
+    },
+    {
+        entry: 'index',
         symbol: 'TextField',
         // 1.5.0 (#549): 6,735 bytes. Notes (#552): 6,935 bytes. The labels,
         // groups of choices and messages for names from HTML (#578): about 9,600
         // bytes, which include the error class that an engine has anyway.
-        // Lists with their items (#584): 9,799 bytes.
-        budget: 9.75 * 1024,
+        // Lists with their items (#584): 9,799 bytes. `eInvoice={invoice}`
+        // (#590): about +210 B, 10,160 bytes.
+        budget: 10.25 * 1024,
         excluded: [
             ...engineModules,
             'jsx/evaluate',
@@ -152,13 +179,15 @@ const selections = [
     {
         entry: 'react',
         symbol: 'usePdf',
-        budget: 4 * 1024,
+        // 1.5.0: what renders React components comes with the first of them
+        // (#586). It explains a document that never settles: 4,530 bytes.
+        budget: 4.75 * 1024,
         excluded: [...engineModules, 'react/render', 'react/static'],
     },
     {
         entry: 'react',
         symbol: 'PdfDownload',
-        budget: 2.5 * 1024,
+        budget: 3 * 1024,
         excluded: [
             ...engineModules,
             'react/render',
@@ -257,8 +286,10 @@ const selections = [
         // with a suggestion, fonts from a path and `browser` settings (#579,
         // #580): 62,397 bytes. Files from `file()` with their messages in
         // the browser (#581): about 63,790 bytes. Lists with their items
-        // (#584): about 65,150 bytes.
-        budget: 64 * 1024,
+        // (#584): about 65,150 bytes. The markup of React components
+        // (#586): 66,010 bytes. `issues` of an error (#592): about 66,460
+        // bytes.
+        budget: 65 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -271,7 +302,8 @@ const selections = [
         // 1.4.0: function declarations: +266 B, 10,520 bytes. No more code
         // for WebAssembly files from before 1.2.0 (#537): -512 B, 10,162
         // bytes. 1.5.0: password protection (#547): +469 B, 10,631 bytes.
-        budget: 10.5 * 1024,
+        // The markup of React components (#586): 11,061 bytes.
+        budget: 11 * 1024,
         excluded: [
             'jsx/evaluate',
             'engine/encode',
@@ -397,8 +429,9 @@ const selections = [
         // and `browser` settings (#579, #580): 72,660 bytes. Files
         // from `file()` (#581): 74,218 bytes. The names of the options of
         // `openInvoice()` (#583): 74,251 bytes. Lists with their items
-        // (#584): 75,502 bytes.
-        budget: 74 * 1024,
+        // (#584): 75,502 bytes. `issues` of an error (#592): about 75,930
+        // bytes.
+        budget: 74.25 * 1024,
         excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
     },
 ]
@@ -413,7 +446,7 @@ for (const { entry, symbol, budget, excluded } of selections) {
             target: 'browser',
             format: 'esm',
             minify: true,
-            external: ['react', 'react-dom', 'react-dom/static'],
+            external: reactModules,
             metafile: true,
             plugins: [
                 {
@@ -425,11 +458,12 @@ for (const { entry, symbol, budget, excluded } of selections) {
                         )
                         // Come with the first use of the tab, with the first
                         // document that the viewer lays out, with the first
-                        // render of the page's own engine, and with the first
-                        // PDF of a received invoice.
+                        // render of the page's own engine or of React
+                        // components, and with the first PDF of a received
+                        // invoice.
                         builder.onResolve(
                             {
-                                filter: /\/(?:ViewerInvoice|layout-source|shared-engine|received-invoice-pdf)\.js$/,
+                                filter: /\/(?:ViewerInvoice|layout-source|shared-engine|browser-render|received-invoice-pdf)\.js$/,
                             },
                             ({ path, kind }) =>
                                 kind === 'dynamic-import'
@@ -608,7 +642,7 @@ async function splitBuild(entry: string) {
         format: 'esm',
         minify: true,
         splitting: true,
-        external: ['react', 'react-dom', 'react-dom/static'],
+        external: reactModules,
         metafile: true,
     })
     expect(build.success).toBe(true)
@@ -666,11 +700,9 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
 
     const entry = loadedWith(chunkOf('Components/PdfPreview/PdfPreview'))
     expect(total(entry)).toBeGreaterThan(1024)
-    // 1.3.1: `usePdf()` keeps the render progress.
-    // 1.4.0: function declarations: +111 B, 5,962 bytes. The engine of the
-    // page is loaded on demand (#530): +158 B, 6,120 bytes. The chunk for
-    // `{ document }` (#529): +43 B, 6,163 bytes.
-    expect(total(entry)).toBeLessThanOrEqual(6 * 1024 + 128)
+    // 1.5.0: a `document` is a live preview, too (#587), so the entry no longer
+    // holds `usePdf()`: 2,438 bytes instead of 6,163.
+    expect(total(entry)).toBeLessThanOrEqual(2.5 * 1024)
     const preview = loadedWith(
         chunkOf('Components/PdfPreview/Components/LivePreview'),
     )
@@ -680,6 +712,12 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
         expect(
             preview.has(chunkOf(`Components/PdfViewer/Components/${tool}`)),
         ).toBe(false)
+    // Only a page that renders its document itself loads what does it.
+    for (const module of [
+        'browser-render',
+        'Components/PdfPreview/Components/DocumentPreview',
+    ])
+        expect(preview.has(chunkOf(module))).toBe(false)
 })
 
 test('loads the engine of the page with the first render of usePdf()', async () => {
@@ -693,6 +731,19 @@ test('loads the engine of the page with the first render of usePdf()', async () 
     expect(loaded).toContain('dist/worker/package-worker.js')
     expect(loaded).not.toMatch(
         /dist\/(?:wasm\/loader|engine\/(?:backends|default-fonts)|worker\/serve)/,
+    )
+})
+
+test('loads the renderer of React components with the first of them', async () => {
+    const { chunkOf, loadedWith, modulesOf, total } =
+        await splitBuild('Hooks/usePdf')
+    const hook = loadedWith(chunkOf('Hooks/usePdf'))
+    const renderer = loadedWith(chunkOf('browser-render'))
+    expect(hook.has(chunkOf('browser-render'))).toBe(false)
+    // Without React's own renderer. The engine stays in the worker.
+    expect(total(renderer)).toBeLessThanOrEqual(36 * 1024)
+    expect(modulesOf(renderer).join('\n')).not.toMatch(
+        /dist\/(?:worker|wasm|engine\/(?:backends|default-fonts))/,
     )
 })
 
@@ -804,6 +855,7 @@ test('loads the PDF view of an XML source with its first PDF', async () => {
     // preceding invoices and the text of a direct debit: 35,617 bytes. What
     // the code of a transfer shares with it, such as the check of a creditor
     // reference (#548): 36,028 bytes. The properties of form fields (#549):
-    // 36,702 bytes. How a PDF opens (#553): 36,878 bytes.
-    expect(total(view)).toBeLessThanOrEqual(36.5 * 1024)
+    // 36,702 bytes. How a PDF opens (#553): 36,878 bytes. The properties of
+    // lists and `InvoiceDocument` (#584, #590): about 37,450 bytes.
+    expect(total(view)).toBeLessThanOrEqual(36.75 * 1024)
 })

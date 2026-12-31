@@ -9,6 +9,7 @@ import type {
 import { itemRate } from './vat-categories.ts'
 import {
     billingProcess,
+    openPaymentCode,
     xmlDeclaration,
     xmlGroup,
     xmlText,
@@ -265,9 +266,14 @@ function ublTaxSubtotal(
 }
 
 function ublPayment(
-    payment: NonNullable<Invoice['payment']>,
+    payment: Invoice['payment'],
     dueDate: string | undefined,
 ): string {
+    if (payment === undefined)
+        return xmlGroup('cac:PaymentMeans', [
+            xmlText('cbc:PaymentMeansCode', openPaymentCode),
+            xmlText('cbc:PaymentDueDate', dueDate),
+        ])
     return xmlGroup('cac:PaymentMeans', [
         xmlText('cbc:PaymentMeansCode', payment.meansCode),
         xmlText('cbc:PaymentDueDate', dueDate),
@@ -328,9 +334,7 @@ export function invoiceToUbl(invoice: Invoice): string {
             ),
             ublParty('cac:AccountingCustomerParty', invoice.buyer),
             ublDelivery(invoice),
-            payment === undefined
-                ? ''
-                : ublPayment(payment, creditNote ? dueDate : undefined),
+            ublPayment(payment, creditNote ? dueDate : undefined),
             paymentTerms === undefined
                 ? ''
                 : xmlGroup('cac:PaymentTerms', [

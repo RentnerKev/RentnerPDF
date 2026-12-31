@@ -103,7 +103,7 @@ configurePdf({ theme: themeFromCss(appCss, { source: 'src/styles.css' }) })
 
 `themeFromCss()` does not follow `@import`s (each one is an `INVALID_THEME` warning in the console of `vite dev`), so keep the tokens the PDFs use in that file.
 
-Fonts are paths, too: `fonts: ['public/fonts/Brand.woff2']` for the server. The [worker of a preview](#pages-from-the-browser) takes the address of the same file: `createWorkerEngine({ fonts: ['/fonts/Brand.woff2'] })`. `usePdf()` and `<PdfDownload>` read `configurePdf({ browser: { fonts: ['/fonts/Brand.woff2'] } })`; call it in a file of its own that the page imports, because client code cannot import `@rentnerkev/pdf/node`. When only `.output` is deployed, import the font with `?inline` instead, like the photo [below](#the-document).
+Fonts are paths, too: `fonts: ['public/fonts/Brand.woff2']` for the server. Documents that the [page renders](#pages-from-the-browser) take the address of the same file from `configurePdf({ browser: { fonts: ['/fonts/Brand.woff2'] } })`; call it in a file of its own that the page imports, because client code cannot import `@rentnerkev/pdf/node`. When only `.output` is deployed, import the font with `?inline` instead, like the photo [below](#the-document).
 
 ## The document
 
@@ -266,9 +266,25 @@ export const getInvoicePdf = createServerFn({ method: 'GET' })
 
 The code below comes from the [example app](../../examples/tanstack-start/README.md), which you can run and copy from. CI builds it with the `node-server` preset and tests it in Chromium and Firefox.
 
+### Pages from the browser
+
+`PdfPreview` shows the pages of a document while its data changes. Pass the document itself, and the page renders it:
+
+<!-- not-checked: shortened; the example app is checked -->
+
+```tsx
+<PdfPreview document={<Invoice {...draft} />} toolbar fileName="invoice.pdf" />
+```
+
+`Invoice` is a component made of those of `@rentnerkev/pdf/react`, such as [`invoice.tsx`](../../examples/tanstack-start/src/pdf/invoice.tsx) of the example. It may use hooks, and the draft never leaves the page. The server renders the `fallback` of the preview.
+
+`rentnerPdf()` in `vite.config.ts` serves the files that this needs at run time, the worker, the WebAssembly engine and the default fonts, from the installed package: in `vite dev`, and as files of the client build. There is nothing to copy and no `assetBaseUrl` to set.
+
+**The pitfall it fixes:** Vite does not add these files on its own. Without the plugin, `vite build` succeeds, and the first preview fails in the browser with an error that names the plugin. The plugin's client check allows this preview, so the editor needs no `rentnerPdf({ client: 'allow' })`.
+
 ### Pages from the server
 
-`PdfPreview` shows the pages of a document while its data changes. A server route lays them out with the native engine, so the browser loads no WebAssembly. `src/pdf.config.ts` limits the pages, because the route renders what a browser sends:
+The same preview can get its pages from a server route, which lays them out with the native engine, so the browser loads no WebAssembly. `src/pdf.config.ts` limits the pages, because the route renders what a browser sends:
 
 <!-- snippet: examples/tanstack-start/src/pdf.config.ts -->
 
@@ -280,23 +296,20 @@ import { configurePdf } from '@rentnerkev/pdf'
 configurePdf({ limits: { maxPages: 50 } })
 ```
 
-`src/server/invoice-preview.ts`:
+`src/server/invoice-preview.tsx`:
 
-<!-- snippet: examples/tanstack-start/src/server/invoice-preview.ts -->
+<!-- snippet: examples/tanstack-start/src/server/invoice-preview.tsx -->
 
-```ts
+```tsx
 import '../pdf.config.ts'
-import { previewResponse } from '@rentnerkev/pdf'
-import { invoiceDocument } from '../pdf/invoice-document.ts'
+import { previewResponse } from '@rentnerkev/pdf/react'
+import { Invoice } from '../pdf/invoice.tsx'
 import { invoiceDraft } from '../pdf/invoice-draft.ts'
 
 /** Lays out the pages of the posted draft that the preview asks for. */
 export function invoicePreview(request: Request): Promise<Response> {
-    return previewResponse(request, (input) => {
-        const draft = invoiceDraft.safeParse(input)
-        return draft.success
-            ? invoiceDocument(draft.data)
-            : new Response('Invalid invoice', { status: 400 })
+    return previewResponse(request, (draft) => <Invoice {...draft} />, {
+        schema: invoiceDraft,
     })
 }
 ```
@@ -307,7 +320,7 @@ export function invoicePreview(request: Request): Promise<Response> {
 
 ```ts
 import { createFileRoute } from '@tanstack/react-router'
-import { invoicePreview } from '../../server/invoice-preview.ts'
+import { invoicePreview } from '../../server/invoice-preview.tsx'
 
 // In your app, check the session and limit the rate of requests here.
 export const Route = createFileRoute('/api/invoice-preview')({
@@ -319,42 +332,11 @@ export const Route = createFileRoute('/api/invoice-preview')({
 })
 ```
 
-A page shows them with `<PdfPreview input={draft} render="/api/invoice-preview" toolbar />`. The server renders its `fallback`. The download in the toolbar gets the PDF from the same route, so both use `invoiceDocument()`. For own headers, pass a [function as `render`](../usage.md#live-preview).
+A page shows them with `<PdfPreview input={draft} render="/api/invoice-preview" toolbar />`. The download in the toolbar gets the PDF from the same route. For own headers, pass a [function as `render`](../usage.md#live-preview).
 
 The preview cancels requests that it no longer needs, and `previewResponse()` stops their renders. TanStack Start itself (seen with 1.170.3) writes an `AbortError` to the log for every request that a browser cancels, whatever its route does.
 
 The route does the work of a PDF export and receives drafts that can hold personal data. The example lists [what to check before you go live](../../examples/tanstack-start/README.md#before-you-go-live).
-
-### Pages from the browser
-
-The same component can render with the WebAssembly engine in a Web Worker:
-
-<!-- snippet: examples/tanstack-start/src/pdf/render-in-browser.ts -->
-
-```ts
-import { createWorkerEngine, type WorkerEngine } from '@rentnerkev/pdf'
-import type { PreviewRenderOptions } from '@rentnerkev/pdf/react'
-import { invoiceDocument } from './invoice-document.ts'
-import type { InvoiceDraft } from './invoice-draft.ts'
-
-// One engine per browser tab, started by the first render. `rentnerPdf()` in
-// vite.config.ts serves the worker, the WebAssembly engine and the default
-// fonts.
-let engine: Promise<WorkerEngine> | undefined
-
-/** A Web Worker lays out the pages. The draft never leaves the browser. */
-export async function renderInBrowser(
-    draft: InvoiceDraft,
-    options: PreviewRenderOptions,
-) {
-    engine ??= createWorkerEngine()
-    return (await engine).renderPreview(invoiceDocument(draft), options)
-}
-```
-
-`rentnerPdf()` in `vite.config.ts` serves the files that this needs at run time, the worker, the WebAssembly engine and the default fonts, from the installed package: in `vite dev`, and as files of the client build. There is nothing to copy and no `assetBaseUrl` to set.
-
-**The pitfall it fixes:** Vite does not add these files on its own. Without the plugin, `vite build` succeeds, and the first preview fails in the browser with an error that names the plugin. The plugin's client check allows `createWorkerEngine()` on the page, so the editor needs no `rentnerPdf({ client: 'allow' })`.
 
 ### An existing PDF
 

@@ -1,6 +1,7 @@
-import type { IframeHTMLAttributes, ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import type { RenderInput } from '../../engine/Types/engine.types.ts'
 import type {
+    PreviewOptions,
     RenderOptions,
     RenderProgress,
 } from '../../engine/Types/render-options.types.ts'
@@ -10,6 +11,13 @@ import type {
     RenderWarning,
     WrapDiagnostic,
 } from '../../engine/Types/render-result.types.ts'
+
+/**
+ * A document that the page renders: an element of the React components of
+ * `@rentnerkev/pdf/react`, an element of the own JSX runtime, or a document
+ * of the factories.
+ */
+export type PdfDocumentInput = ReactElement | RenderInput
 
 /**
  * What `usePdf` renders with: an engine from `createWorkerEngine()`
@@ -23,15 +31,25 @@ export interface PdfRenderer {
 }
 
 /**
- * `UsePdfOptions.engine`: a renderer, a promise of one, or a function that
+ * What `PdfPreview` renders with: an engine from `createWorkerEngine()`
+ * (keeps the page responsive) or from `createEngine()`.
+ */
+export interface PdfPreviewRenderer {
+    renderPreview(
+        input: RenderInput,
+        options?: PreviewOptions,
+    ): Promise<PdfBytes>
+}
+
+/**
+ * The property `engine`: a renderer, a promise of one, or a function that
  * returns either. The latest function is called when a render starts,
  * so server rendering never creates a worker. Changing just the function
  * does not restart a render. Changing a renderer or promise starts a new one.
  */
-export type PdfRendererSource =
-    | PdfRenderer
-    | Promise<PdfRenderer>
-    | (() => PdfRenderer | Promise<PdfRenderer>)
+export type PdfRendererSource<
+    Renderer extends PdfRenderer | PdfPreviewRenderer = PdfRenderer,
+> = Renderer | Promise<Renderer> | (() => Renderer | Promise<Renderer>)
 
 export interface UsePdfOptions {
     /**
@@ -104,9 +122,14 @@ type PdfStateUpdate = (
     change: (state: PdfRenderState) => PdfRenderState,
 ) => void
 
+/** The options of a render that the page can stop. */
+export interface PdfRenderOptions extends RenderOptions {
+    readonly signal: AbortSignal
+}
+
 /** What `schedulePdfRender` needs for one document. */
 export interface PdfRenderSchedule {
-    readonly document: RenderInput
+    readonly document: PdfDocumentInput
     /** Read when the render starts. */
     readonly engine: () => PdfRendererSource | undefined
     readonly debounceMs: number
@@ -125,21 +148,4 @@ export interface PlaceholderProps {
      * error. Without it, `fallback` stays.
      */
     readonly error?: ReactNode | ((error: unknown) => ReactNode)
-}
-
-export interface PdfPreviewProps
-    extends
-        UsePdfOptions,
-        PlaceholderProps,
-        Omit<
-            IframeHTMLAttributes<HTMLIFrameElement>,
-            'src' | 'children' | 'onError'
-        > {
-    /** The document to show; a missing document shows `fallback`. */
-    readonly document: RenderInput | null | undefined
-    /**
-     * The accessible name of the frame. Defaults to "PDF preview" in every
-     * language, so pass another one, such as `viewerGerman.previewTitle`.
-     */
-    readonly title?: string | undefined
 }

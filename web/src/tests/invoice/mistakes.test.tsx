@@ -4,9 +4,11 @@ import { readFileSync } from 'node:fs'
 import {
     createInvoice,
     Document,
+    type InvoiceError,
     invoiceToXml,
     Page,
     renderToIrSync,
+    RentnerPdfError,
     Text,
     validateInvoice,
 } from '../../index.ts'
@@ -233,7 +235,31 @@ describe('createInvoice', () => {
         )
     })
 
-    test('keeps the message short and every mistake in the details', () => {
+    test('gives every mistake to onError and returns no invoice', () => {
+        const errors: InvoiceError[] = []
+        function onError(error: InvoiceError) {
+            errors.push(error)
+        }
+        const wrong = { ...input, number: '', issueDate: '1.12.2026' }
+        expect(createInvoice(wrong, { onError })).toBeUndefined()
+        const [error] = errors
+        expect(error).toBeInstanceOf(RentnerPdfError)
+        expect(error?.issues.map(({ path }) => path)).toEqual([
+            'number',
+            'issueDate',
+        ])
+        // The JSON in the details stays for programs that read it.
+        expect(JSON.parse(error!.details!.issues!)).toEqual(error!.issues)
+        expect(createInvoice(input, { onError })?.number).toBe(input.number)
+        expect(errors).toHaveLength(1)
+        // As before without a function.
+        expect(() => createInvoice(wrong, {})).toThrow(RentnerPdfError)
+        expect(() => createInvoice(wrong, { onError: undefined })).toThrow(
+            RentnerPdfError,
+        )
+    })
+
+    test('keeps the message short and every mistake in the list', () => {
         const lines = Array.from({ length: 1000 }, () => ({
             ...line,
             unitCode: 'STD',
@@ -243,7 +269,7 @@ describe('createInvoice', () => {
         expect(issues[999]?.path).toBe('lines[999].unitCode')
         expect(message.split('\n')).toHaveLength(22)
         expect(message).toContain('\n999 more mistakes:\n')
-        expect(message).toEndWith('\n- 980 more in details.issues')
+        expect(message).toEndWith('\n- 980 more in error.issues')
     })
 
     test('does not blame an allowance for the amount of a wrong line', () => {
@@ -359,7 +385,7 @@ describe('messages', () => {
     })
 
     test('an unknown unit names common codes and the list of all', () => {
-        for (const unitCode of ['QQQ', 'dozens', '', 62, undefined]) {
+        for (const unitCode of ['QQQ', 'dozens', '', 62, null]) {
             const message = lineMistake({ unitCode })
             expect(message).not.toContain('Did you mean')
             expect(message).toContain('"HUR" (hour)')

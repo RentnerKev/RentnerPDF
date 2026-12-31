@@ -1,4 +1,11 @@
-import type { InvoiceTax } from './invoice.types.ts'
+import type {
+    InvoiceTax,
+    InvoiceTaxInput,
+    InvoiceTaxShorthand,
+} from './invoice.types.ts'
+
+/** The `tax` of an invoice, a line, an allowance or a charge. */
+export type TaxValue = InvoiceTaxShorthand | InvoiceTaxInput
 
 /** A non-negative decimal of the input, exactly. */
 export interface Decimal {
