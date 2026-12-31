@@ -165,6 +165,8 @@ export type {
     InvoiceTax,
     InvoiceTaxCategory,
     InvoiceTaxInput,
+    InvoiceTaxName,
+    InvoiceTaxShorthand,
     InvoiceTaxSubtotal,
     InvoiceType,
     InvoiceValidationLoadOptions,
@@ -172,7 +174,10 @@ export type {
     InvoiceXmlFormat,
     InvoiceXmlOptions,
 } from './invoice/Types/invoice.types.ts'
-export type { InvoiceUnitCode } from './invoice/Types/unit-code.types.ts'
+export type {
+    InvoiceUnit,
+    InvoiceUnitCode,
+} from './invoice/Types/unit-code.types.ts'
 export type {
     EInvoiceOptions,
     InvoiceAmountProps,

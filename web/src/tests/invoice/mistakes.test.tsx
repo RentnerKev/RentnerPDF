@@ -359,7 +359,7 @@ describe('messages', () => {
     })
 
     test('an unknown unit names common codes and the list of all', () => {
-        for (const unitCode of ['QQQ', 'dozens', '', 62, undefined]) {
+        for (const unitCode of ['QQQ', 'dozens', '', 62, null]) {
             const message = lineMistake({ unitCode })
             expect(message).not.toContain('Did you mean')
             expect(message).toContain('"HUR" (hour)')

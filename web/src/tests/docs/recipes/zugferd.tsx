@@ -44,18 +44,17 @@ const invoice = createInvoice({
         },
     },
     buyerReference: 'PO-2026-118',
-    tax: { category: 'S', rate: 19 },
+    tax: 19,
     lines: [
         {
             name: 'IT-Wartungsvertrag Dezember 2026',
             quantity: 1,
-            unitCode: 'C62',
             unitPrice: 450,
         },
         {
             name: 'Einrichtung Firewall',
             quantity: 3,
-            unitCode: 'HUR',
+            unit: 'hour',
             unitPrice: 85,
         },
     ],

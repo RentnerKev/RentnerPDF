@@ -150,7 +150,7 @@ const recipeOrder: Omit<InvoiceInput, 'lines'> = {
     currency: 'EUR',
     seller: recipeParty,
     buyer: recipeParty,
-    tax: { category: 'S', rate: 19 },
+    tax: 19,
 }
 
 type Module = Record<string, unknown>
@@ -637,7 +637,7 @@ describe('recipe snippets', () => {
         const invoice = collectedInvoice({
             ...recipeOrder,
             lines: [
-                { name: 'Hosting', quantity: 1, unitCode: 'MON', unitPrice: 9 },
+                { name: 'Hosting', quantity: 1, unit: 'month', unitPrice: 9 },
             ],
         })
         const shown = paymentLines({ invoice, locale: 'de-DE' })
@@ -655,9 +655,7 @@ describe('recipe snippets', () => {
         >('recipes/zugferd-eu-delivery.ts', 'euDelivery')
         const invoice = euDelivery({
             ...recipeOrder,
-            lines: [
-                { name: 'Solar', quantity: 1, unitCode: 'C62', unitPrice: 9 },
-            ],
+            lines: [{ name: 'Solar', quantity: 1, unitPrice: 9 }],
         })
         expect(invoiceToXml(invoice, { format: 'factur-x' })).toContain(
             '<ram:ExemptionReasonCode>VATEX-EU-IC<',
@@ -679,9 +677,9 @@ describe('recipe snippets', () => {
         const line = {
             name: 'Einrichtung Firewall',
             quantity: 3,
-            unitCode: 'HUR',
+            unit: 'hour',
             unitPrice: 85,
-        }
+        } as const
         const invoice = createInvoice({
             ...recipeOrder,
             number: 'RE-2026-0042',

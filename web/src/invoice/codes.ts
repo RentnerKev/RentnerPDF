@@ -1,10 +1,11 @@
 // The codes of an invoice: what a wrong one should have been.
+import { closestName } from '../engine/closest-name.ts'
 import { displayName } from './format.ts'
 import { germanInvoiceTerms } from './german-terms.ts'
 import { expected } from './issues.ts'
 import type { InvoiceType } from './Types/invoice.types.ts'
 import type { ReportMistake } from './Types/issue.types.ts'
-import type { CommonUnitCode } from './Types/unit-code.types.ts'
+import type { CommonUnitCode, InvoiceUnit } from './Types/unit-code.types.ts'
 import type { UnitName } from './Types/unit-name.types.ts'
 import { unitCodeGroups } from './unit-codes.generated.ts'
 import { unitNames } from './unit-names.ts'
@@ -15,6 +16,35 @@ export const invoiceTypeCodes = {
     'credit-note': '381',
     'corrected-invoice': '384',
 } as const satisfies Readonly<Record<InvoiceType, string>>
+
+/** The code of every unit that has a name. */
+const unitCodes: Readonly<Record<InvoiceUnit, CommonUnitCode>> = {
+    unit: 'C62',
+    piece: 'H87',
+    set: 'SET',
+    pair: 'PR',
+    'lump-sum': 'LS',
+    second: 'SEC',
+    minute: 'MIN',
+    hour: 'HUR',
+    day: 'DAY',
+    week: 'WEE',
+    month: 'MON',
+    year: 'ANN',
+    g: 'GRM',
+    kg: 'KGM',
+    t: 'TNE',
+    mm: 'MMT',
+    cm: 'CMT',
+    m: 'MTR',
+    km: 'KMT',
+    m2: 'MTK',
+    m3: 'MTQ',
+    ml: 'MLT',
+    l: 'LTR',
+    kWh: 'KWH',
+    percent: 'P1',
+}
 
 /** Usual abbreviations of units in English and German, besides their names. */
 const unitAbbreviations: Readonly<Partial<Record<CommonUnitCode, string>>> = {
@@ -142,7 +172,57 @@ function suggestion(
     return code === undefined ? '' : `Did you mean "${code}"?`
 }
 
-export function inputUnitCode(
+/** What to write instead of a wrong unit. */
+function unitHint(unit: unknown): string {
+    const names = Object.keys(unitCodes)
+    if (typeof unit === 'string' && comparable(unit) !== '') {
+        const code = unitCodeFor(unit)
+        const name =
+            code === undefined
+                ? closestName(unit.trim(), names)
+                : names.find(
+                      (known) => unitCodes[known as InvoiceUnit] === code,
+                  )
+        if (name !== undefined) return `Did you mean "${name}"?`
+        if (code !== undefined) return `Did you mean unitCode: "${code}"?`
+    }
+    return `The names are ${names.join(', ')}. Other units have a unitCode`
+}
+
+/** The code of the unit of a line, from its name or its code. */
+export function inputUnit(
+    unit: unknown,
+    unitCode: unknown,
+    path: string,
+    report: ReportMistake,
+): string {
+    if (unit === undefined) {
+        return unitCode === undefined
+            ? unitCodes.unit
+            : inputUnitCode(unitCode, `${path}.unitCode`, report)
+    }
+    if (typeof unit !== 'string' || !Object.hasOwn(unitCodes, unit)) {
+        report(
+            `${path}.unit`,
+            expected(
+                'the name of a unit, such as "hour"',
+                unit,
+                unitHint(unit),
+            ),
+        )
+        return ''
+    }
+    const code = unitCodes[unit as InvoiceUnit]
+    if (unitCode !== undefined && unitCode !== code) {
+        report(
+            `${path}.unit`,
+            `The unit "${unit}" has the code "${code}", which is not the unitCode of the line. Set only one of them`,
+        )
+    }
+    return code
+}
+
+function inputUnitCode(
     value: unknown,
     path: string,
     report: ReportMistake,

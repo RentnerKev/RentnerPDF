@@ -20,7 +20,7 @@ export function euDelivery(order: Omit<InvoiceInput, 'buyer' | 'tax'>) {
         // The VAT identifier of the seller is part of the order.
         deliveryDate: '2026-11-30',
         delivery: { address: buyer.address },
-        tax: { category: 'K', rate: 0 },
+        tax: 'intra-community-supply',
     })
 }
 // #endregion eu-delivery

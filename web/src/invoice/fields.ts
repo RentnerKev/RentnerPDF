@@ -63,6 +63,7 @@ export const inputFields = {
         'standardId',
         'period',
         'quantity',
+        'unit',
         'unitCode',
         'unitPrice',
         'charges',
@@ -124,12 +125,16 @@ export function reportUnknownFields(
         if (known.includes(name) || calculatedFields[kind]?.includes(name))
             continue
         if (!hasValue(value, name)) continue
+        // The longest first: `unitprice` is closer to `unitPrice` than to `unit`.
+        const meant = closestName(
+            name,
+            known.toSorted((a, b) => b.length - a.length),
+        )
         // A field that is there as well was not meant.
-        const missing = known.filter((field) => !hasValue(value, field))
-        const meant = closestName(name, missing)
+        const isThere = meant !== undefined && hasValue(value, meant)
         report(
             fieldPath(kind, path, name),
-            meant === undefined
+            meant === undefined || isThere
                 ? 'Unknown field, which createInvoice() would leave out'
                 : `Unknown field. Did you mean "${meant}"?`,
         )

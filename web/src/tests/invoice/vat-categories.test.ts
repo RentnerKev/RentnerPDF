@@ -106,9 +106,9 @@ describe('the VAT categories K, G and O', () => {
         const tax = { category: 'L', rate: 7 }
         const { message } = invoiceMistakes({ ...samples.K, tax })
         expect(message).toStartWith(
-            'Expected one of the VAT categories "S" (standard rate), "Z" (zero rate), ',
+            'Expected one of the VAT categories "S" (standard rate), "zero-rated" (Z), ',
         )
-        expect(message).toContain('"O" (outside the scope of VAT), but got "L"')
+        expect(message).toContain('"outside-scope" (O), but got "L"')
         for (const category of ['toString', 'k', '', null])
             expect(
                 invoiceMistakes({ ...samples.K, tax: { category, rate: 0 } })
