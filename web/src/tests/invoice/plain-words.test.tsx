@@ -181,12 +181,38 @@ describe('the VAT', () => {
         else expect(message).toContain(`Did you mean ${meant}?`)
     })
 
+    test.each<[unknown, string | undefined]>([
+        ['exempted', 'exempt'],
+        ['Reverse charge', 'reverse-charge'],
+        ['z', 'zero-rated'],
+        ['s', 'S'],
+        ['19', undefined],
+        [19, undefined],
+    ])('the category %p gets a suggestion if one fits', (category, meant) => {
+        const message = taxMistake({ category, rate: 0 })
+        expect(message).toStartWith('Expected one of the VAT categories "S" ')
+        expect(message).toEndWith(' (at tax.category)')
+        if (meant === undefined) expect(message).not.toContain('Did you mean')
+        else expect(message).toContain(`Did you mean "${meant}"?`)
+    })
+
+    test('takes no time for a long text', () => {
+        const start = performance.now()
+        const message = taxMistake(`19${' '.repeat(200_000)}!`)
+        expect(message).not.toContain('Did you mean')
+        expect(performance.now() - start).toBeLessThan(1000)
+    })
+
     test('has a rate for the standard category', () => {
         expect(taxMistake({ category: 'S' })).toContain(
             'but it is missing (at tax.rate)',
         )
         for (const rate of [-19, Number.NaN, Infinity])
             expect(taxMistake(rate)).toContain('Expected a non-negative number')
+        // Only a rate that is left out is 0.
+        expect(taxMistake({ category: 'zero-rated', rate: null })).toContain(
+            'but got null (at tax.rate)',
+        )
     })
 })
 

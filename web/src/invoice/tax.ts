@@ -55,15 +55,25 @@ function taxOfRate(
     return rate && readTax('S', rate)
 }
 
-/** What a wrong text was probably meant to be, as a question. */
-function taxHint(text: string): string {
-    const rate = /^\s*([1-9]\d*(?:[.,]\d+)?)\s*%?\s*$/u.exec(text)?.[1]
-    if (rate !== undefined) return `Did you mean ${rate.replace(',', '.')}?`
-    const code = taxCategory(text.trim().toUpperCase())
+/** The category that a wrong text was probably meant to be, as a question. */
+function categoryHint(value: unknown, standard?: InvoiceTaxCategory): string {
+    if (typeof value !== 'string') return ''
+    const text = value.trim()
+    const code = taxCategory(text.toUpperCase())
     const name =
-        (code && taxNameOf(code)) ??
-        closestName(text.trim().replaceAll(/[\s_]+/gu, '-'), taxNames)
+        code === undefined
+            ? closestName(text.replaceAll(/[\s_]+/gu, '-'), taxNames)
+            : (taxNameOf(code) ?? standard)
     return name === undefined ? '' : `Did you mean "${name}"?`
+}
+
+/** The same for the short form, which may be a rate, too. */
+function taxHint(value: unknown): string {
+    if (typeof value !== 'string') return ''
+    const rate = /^([1-9]\d*(?:[.,]\d+)?)(?:\s*%)?$/u.exec(value.trim())?.[1]
+    return rate === undefined
+        ? categoryHint(value)
+        : `Did you mean ${rate.replace(',', '.')}?`
 }
 
 function readTax(
@@ -97,7 +107,7 @@ function invoiceTax(
             expected(
                 `a VAT rate in percent, such as 19, or one of the names ${quotedTaxNames()}`,
                 value,
-                typeof value === 'string' ? taxHint(value) : '',
+                taxHint(value),
             ),
         )
         return undefined
@@ -106,7 +116,14 @@ function invoiceTax(
     if (input === undefined) return undefined
     const category = taxCategory(input.category)
     if (category === undefined)
-        report(`${path}.category`, expected(knownCategories(), input.category))
+        report(
+            `${path}.category`,
+            expected(
+                knownCategories(),
+                input.category,
+                categoryHint(input.category, 'S'),
+            ),
+        )
     const reasonCode = optionalText(
         input.exemptionReasonCode,
         `${path}.exemptionReasonCode`,
@@ -114,7 +131,7 @@ function invoiceTax(
     )
     const isFree = category !== undefined && category !== 'S'
     const rate = readDecimal(
-        input.rate ?? (isFree ? 0 : undefined),
+        input.rate === undefined && isFree ? 0 : input.rate,
         `${path}.rate`,
         report,
     )

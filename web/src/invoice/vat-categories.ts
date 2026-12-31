@@ -6,16 +6,6 @@ import type {
     InvoiceTaxName,
 } from './Types/invoice.types.ts'
 
-const categories: Readonly<Record<InvoiceTaxCategory, string>> = {
-    S: 'standard rate',
-    Z: 'zero rate',
-    E: 'exempt',
-    AE: 'reverse charge',
-    K: 'intra-community supply',
-    G: 'export outside the EU',
-    O: 'outside the scope of VAT',
-}
-
 /** What an application writes for a category without VAT. */
 const categoryNames: Readonly<Record<InvoiceTaxName, InvoiceTaxCategory>> = {
     'zero-rated': 'Z',
@@ -35,7 +25,8 @@ export function taxCategory(value: unknown): InvoiceTaxCategory | undefined {
     if (typeof value !== 'string') return undefined
     if (Object.hasOwn(categoryNames, value))
         return categoryNames[value as InvoiceTaxName]
-    return Object.hasOwn(categories, value)
+    const codes: readonly string[] = Object.values(categoryNames)
+    return value === 'S' || codes.includes(value)
         ? (value as InvoiceTaxCategory)
         : undefined
 }
@@ -45,12 +36,12 @@ export function taxNameOf(category: InvoiceTaxCategory): string | undefined {
     return taxNames.find((name) => taxCategory(name) === category)
 }
 
-/** The categories with their meanings, for a message. */
+/** The categories as words and codes, for a message. */
 export function knownCategories(): string {
-    const names = Object.entries(categories).map(
-        ([code, name]) => `"${code}" (${name})`,
+    const names = Object.entries(categoryNames).map(
+        ([name, code]) => `"${name}" (${code})`,
     )
-    return `one of the VAT categories ${names.join(', ')}`
+    return `one of the VAT categories "S" (standard rate), ${names.join(', ')}`
 }
 
 /** The exemption reason codes (VATEX) of the categories with only one reason. */

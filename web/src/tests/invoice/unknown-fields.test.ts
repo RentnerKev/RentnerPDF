@@ -225,6 +225,11 @@ describe('suggestions', () => {
         expect(named('unitprice')).toBe('unitPrice')
         expect(named('unitcode')).toBe('unitCode')
         expect(named('units')).toBe('unit')
+        const { message } = invoiceMistakes({
+            ...input,
+            tax: { category: 'exempt', exemptionreason: 'Training' },
+        })
+        expect(message).toContain('Did you mean "exemptionReason"?')
     })
 
     test('do not name a field that is there as well', () => {

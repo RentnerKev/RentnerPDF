@@ -26,6 +26,10 @@ export function closestName(
     candidates: readonly string[],
 ): string | undefined {
     const typed = name.toLowerCase()
+    const exact = candidates.find(
+        (candidate) => candidate.toLowerCase() === typed,
+    )
+    if (exact !== undefined) return exact
     // `language` means `lang`, and `class` means `className`.
     const extended = candidates.find((candidate) => {
         const other = candidate.toLowerCase()
