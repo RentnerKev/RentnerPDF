@@ -4,7 +4,7 @@
 
 ### Stable in v1.6.0
 
-- **The last experimental APIs get a date.** `usePdf()`, `<PdfPreview>`, `<PdfDownload>` and what renders for them, the render worker, and the functions, components and types that write e-invoices become stable in v1.6.0 if no incompatible change follows after v1.5.0. New options and properties do not delay that. Before, every addition started the wait again ([guide](docs/usage.md#experimental-apis)). [#PR593](https://github.com/RentnerKev/RentnerPDF/pull/PR593)
+- **The last experimental APIs get a date.** `usePdf()`, `<PdfPreview>`, `<PdfDownload>` and what renders for them, the render worker, and the functions, components and types that write e-invoices become stable in v1.6.0 if no incompatible change follows after v1.5.0. New options and properties do not delay that. Before, every addition started the wait again ([guide](docs/usage.md#experimental-apis)). [#611](https://github.com/RentnerKev/RentnerPDF/pull/611)
 
 ### Passwords
 
