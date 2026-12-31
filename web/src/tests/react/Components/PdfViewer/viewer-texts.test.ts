@@ -66,6 +66,7 @@ const allowed = new Set([
     'Could not load the PDF for printing',
     'PDF printing is unavailable',
     'The invoice file is empty',
+    'usePdf() gets another document with every render: a function, Map or class instance in its props is new each time. Define it outside of your component or with useCallback() or useMemo()',
     // The value of a checkbox in the PDF, a unit, and parts of keys.
     'Yes',
     ' KiB',
