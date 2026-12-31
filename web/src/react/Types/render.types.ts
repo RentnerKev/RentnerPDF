@@ -70,8 +70,6 @@ export interface RenderedMarkup extends EncodedMarkup {
 /** What a document of React components renders with. */
 export interface ElementRenderer {
     readonly prerender: PrerenderMarkup
-    /** Called whenever React renders a component of the package. */
-    readonly onComponent?: () => void
     /** The engine, opened if it has to be. */
     readonly open: (signal: AbortSignal | undefined) => Promise<EngineInternals>
 }

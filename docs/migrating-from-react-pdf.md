@@ -252,7 +252,7 @@ React-PDF renders in the page. RentnerPDF renders in the browser with the WebAss
 | `pdf(<Doc />).toBlob()` in a page | `createWorkerEngine()` from `@rentnerkev/pdf`, then `new Blob([await engine.render(doc)])`                                                                                                                                                 |
 
 - `usePdf()` renders after the document stayed unchanged for `debounceMs` (200) and keeps the previous PDF while a newer one renders. The live preview has no delay.
-- All of them take your components as they are, with hooks and context. A preview can also get its pages from a route with `previewResponse()`. In Vite, `rentnerPdf()` from `@rentnerkev/pdf/vite` serves the WebAssembly engine and the fonts; Next.js needs nothing, and other bundlers need copies ([browser assets](usage.md#browser-assets)).
+- `<PdfPreview>`, `usePdf()` and `<PdfDownload>` take your components as they are, with hooks and context. `createWorkerEngine()` takes documents of the own JSX runtime and of the factories. A preview can also get its pages from a route with `previewResponse()`. In Vite, `rentnerPdf()` from `@rentnerkev/pdf/vite` serves the WebAssembly engine and the fonts; Next.js needs nothing, and other bundlers need copies ([browser assets](usage.md#browser-assets)).
 
 ## Standards, accessibility and languages
 

@@ -102,8 +102,9 @@ const viewerBudget = 115.5 * 1024
 // 1.5.0: repeated images behind boxes (#551) and the shell that both share,
 // which starts at the view of the document (#553): 96,690 bytes. The texts of
 // notes (#552): about 97,200 bytes. What `<PdfPreview document>` loads with it
-// (#587): about 97,800 bytes.
-const livePreviewBudget = 96 * 1024
+// (#587): about 97,800 bytes. An older document that waits for its data no longer
+// holds up the newest one: +431 bytes.
+const livePreviewBudget = 97 * 1024
 
 /** What a bundle takes from React: the page or a render brings it. */
 const reactModules = [
@@ -162,8 +163,8 @@ const selections = [
         entry: 'react',
         symbol: 'usePdf',
         // 1.5.0: what renders React components comes with the first of them
-        // (#586).
-        budget: 4.5 * 1024,
+        // (#586). It explains a document that never settles: 4,530 bytes.
+        budget: 4.75 * 1024,
         excluded: [...engineModules, 'react/render', 'react/static'],
     },
     {

@@ -23,6 +23,7 @@ export function InvoiceLink({ draft }: { draft: Draft }) {
 /** The PDF in the viewer of the browser. */
 export function InvoiceFrame({ draft }: { draft: Draft }) {
     const { state } = usePdf(<Invoice {...draft} />)
+    if (state.status === 'failed') return <p>{String(state.error)}</p>
     if (state.url === undefined) return <p>Rendering …</p>
     // A key per file keeps the history of the page empty.
     return <iframe key={state.url} src={state.url} title="Invoice" />

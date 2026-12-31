@@ -119,7 +119,7 @@ export async function renderElementMarkup(
  */
 async function renderMarkup(
     element: ReactNode,
-    { prerender, onComponent }: Omit<ElementRenderer, 'open'>,
+    { prerender }: Omit<ElementRenderer, 'open'>,
     signal: AbortSignal | undefined,
     validate?: EngineInternals['validate'],
     debugLayout?: boolean,
@@ -131,7 +131,6 @@ async function renderMarkup(
         signal,
         debugLayout,
         encrypted,
-        onComponent,
     )
     let failure: { readonly error: unknown } | undefined
     function fail(error: unknown, info?: ErrorInfo): void {
@@ -173,14 +172,27 @@ async function renderMarkup(
     return { markup: prerendered.markup, ...registry.finish(), registry }
 }
 
+/** The paths of the elements; a worker may be busy, so `signal` ends the wait. */
+async function debugPaths(
+    markup: Uint8Array,
+    backend: MarkupBackend,
+    signal: AbortSignal,
+): Promise<readonly BackendDebugPath[]> {
+    return raceAbort(
+        Promise.resolve(backend.markupDebugPaths(markup, signal)),
+        signal,
+    )
+}
+
 /** The warnings for the unknown properties of the rendered elements. */
 async function unknownPropertyWarnings(
     { markup, registry }: RenderedMarkup,
     backend: MarkupBackend,
+    signal: AbortSignal,
 ): Promise<RenderWarning[]> {
     if (registry.unknown.size === 0) return []
     const elements: UnknownElement[] = []
-    for (const { debug, path } of await backend.markupDebugPaths(markup)) {
+    for (const { debug, path } of await debugPaths(markup, backend, signal)) {
         const unknown = registry.unknown.get(debug)
         if (unknown !== undefined) elements.push({ ...unknown, path })
     }
@@ -205,6 +217,7 @@ async function engineError(
     error: unknown,
     rendered: RenderedMarkup,
     backend: MarkupBackend,
+    signal: AbortSignal,
 ): Promise<unknown> {
     const converted = toRentnerPdfError(error)
     if (
@@ -216,8 +229,9 @@ async function engineError(
     }
     let paths: readonly BackendDebugPath[]
     try {
-        paths = await backend.markupDebugPaths(rendered.markup)
+        paths = await debugPaths(rendered.markup, backend, signal)
     } catch {
+        throwIfAborted(signal)
         return converted
     }
     const { path } = converted
@@ -314,7 +328,7 @@ export async function runMarkup<T>(
         return result
     } catch (error) {
         throwIfAborted(signal)
-        throw await engineError(error, rendered, backend)
+        throw await engineError(error, rendered, backend, signal)
     }
 }
 
@@ -356,7 +370,7 @@ export async function runDetailed(
     )
     return toRenderResult(result, [
         ...unknownOptions,
-        ...(await unknownPropertyWarnings(rendered, backend)),
+        ...(await unknownPropertyWarnings(rendered, backend, signal)),
     ])
 }
 

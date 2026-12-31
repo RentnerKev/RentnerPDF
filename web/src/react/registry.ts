@@ -52,20 +52,15 @@ export class RenderRegistry {
     /** `debugLayout` of the render or its engine, before that of the document. */
     readonly debugLayout: boolean | undefined
 
-    /** Called whenever React renders a component of the package. */
-    readonly onComponent: (() => void) | undefined
-
     constructor(
         validate?: InvoiceXmlCheck['validate'],
         signal?: AbortSignal,
         debugLayout?: boolean,
         encrypted = false,
-        onComponent?: () => void,
     ) {
         this.invoiceCheck = { sync: false, validate, signal }
         this.debugLayout = debugLayout
         this.encrypted = encrypted
-        this.onComponent = onComponent
     }
 
     readonly #cells: ChannelCells = {

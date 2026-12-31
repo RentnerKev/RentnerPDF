@@ -190,6 +190,22 @@ describe('sameDocument', () => {
         expect(sameDocument(bytes, unaligned)).toBe(false)
     })
 
+    test('bytes that a component reads as other numbers are not the same', () => {
+        const bytes = Uint8Array.of(255, 0)
+        expect(sameDocument(bytes, bytes.buffer)).toBe(true)
+        expect(sameDocument(bytes, Buffer.from(bytes))).toBe(true)
+        expect(sameDocument(bytes, new Int8Array(bytes))).toBe(false)
+        expect(sameDocument(new Int8Array(bytes), new Int8Array(bytes))).toBe(
+            true,
+        )
+        expect(
+            sameDocument(
+                new Uint16Array(bytes.buffer),
+                new Int16Array(bytes.buffer),
+            ),
+        ).toBe(false)
+    })
+
     test('promises, class instances and differing shapes compare by identity', () => {
         const promise = Promise.resolve('x')
         expect(sameDocument(promise, promise)).toBe(true)

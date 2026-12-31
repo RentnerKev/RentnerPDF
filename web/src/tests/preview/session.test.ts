@@ -277,6 +277,30 @@ describe('a live preview', () => {
         expect(most).toBe(1)
     })
 
+    test('an older input that never finishes does not hold up the newest', async () => {
+        const stuck = pages('stuck')
+        const signals: AbortSignal[] = []
+        const { session, show } = start((input, { request, signal }) => {
+            signals.push(signal)
+            return input === stuck
+                ? new Promise(() => undefined)
+                : engine.renderPreview(input, { request })
+        })
+        await show(pages('0'))
+        session.update(stuck)
+        session.update(pages('1'))
+        await Bun.sleep(5)
+        // The older one can still be done soon.
+        expect(signals).toHaveLength(2)
+        expect(await textOf(await show(pages('2')), 0)).toBe('2')
+        expect(signals.map(({ aborted }) => aborted)).toEqual([
+            false,
+            true,
+            false,
+        ])
+        expect(await textOf(await show(pages('3')), 0)).toBe('3')
+    })
+
     test('a failed render keeps the last pages and reports the error', async () => {
         const failure = new Error('no such customer')
         let fails = false

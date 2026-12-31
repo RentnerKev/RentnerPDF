@@ -14,6 +14,7 @@ import type {
     RenderResult,
 } from '../engine/Types/render-result.types.ts'
 import { readStream } from './read-stream.ts'
+import { RegistryContext } from './registry.ts'
 import {
     renderElementDetailed,
     renderElementPreview,
@@ -43,6 +44,26 @@ function restoreContexts(): void {
     })
 }
 
+/**
+ * Restores the contexts after every step of React's renderer, also after one in
+ * which only components of the application ran. A step sets the contexts around
+ * its work from the outside in, so it starts with that of the registry. React
+ * has no public way to learn of its steps.
+ */
+function watchSteps(): void {
+    let current: unknown = null
+    Object.defineProperty(RegistryContext, '_currentValue', {
+        configurable: true,
+        enumerable: true,
+        get: () => current,
+        set: (value: unknown) => {
+            current = value
+            if (value !== null) restoreContexts()
+        },
+    })
+}
+watchSteps()
+
 /** The whole markup, like `prerender` of `react-dom/static`. */
 async function prerender(
     ...[node, options]: Parameters<PrerenderMarkup>
@@ -70,7 +91,6 @@ function markupEngine(engine: object): EngineInternals {
 function rendererOf(engine: object): ElementRenderer {
     return {
         prerender,
-        onComponent: restoreContexts,
         open: async () => markupEngine(engine),
     }
 }

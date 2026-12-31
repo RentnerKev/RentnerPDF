@@ -12,7 +12,7 @@ import {
     useEffect,
     useMemo,
 } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server.browser'
+import { flushSync } from 'react-dom'
 import {
     createEngine,
     createWorkerEngine,
@@ -60,15 +60,6 @@ afterAll(() => Promise.all([worker.close(), page.close()]))
 
 const Currency = createContext('EUR')
 const logo = fixture('images/rgb.png')
-
-function CurrencyReader() {
-    return useContext(Currency)
-}
-
-/** What a component of the page without a provider reads. */
-function currencyOfPage(): string {
-    return renderToStaticMarkup(<CurrencyReader />)
-}
 
 interface Line {
     readonly name: string
@@ -242,18 +233,58 @@ describe('a document of React components on the page', () => {
         expect(await rendering).toMatchObject({ code: 'ABORTED' })
     })
 
-    test('leaves the contexts of the page alone', async () => {
-        const data = Promise.withResolvers<readonly Line[]>()
-        const rendering = renderReactDocument(
-            <Invoice data={data.promise} />,
-            worker,
-            {},
+    clientTest('leaves the contexts of the page alone', async () => {
+        // `renderToPdf()` has a renderer of its own, which keeps its contexts.
+        const Theme = createContext('page')
+        const seen: string[] = []
+        function ThemeName() {
+            return useContext(Theme)
+        }
+        /** Text that waits, before and after a component of the package. */
+        function Waiting({ data }: { readonly data: Promise<string>[] }) {
+            seen.push(useContext(Theme))
+            return data.map(use).join(', ')
+        }
+        const data = Array.from({ length: 4 }, () =>
+            Promise.withResolvers<string>(),
         )
-        await Bun.sleep(5)
-        expect(currencyOfPage()).toBe('EUR')
-        data.resolve([{ name: 'Consulting', total: 5 }])
-        expect((await rendering).pageCount).toBe(1)
-        expect(currencyOfPage()).toBe('EUR')
+        const [first, second, third, last] = data.map(({ promise }) => promise)
+        function Letter() {
+            const name = Waiting({ data: [first!, second!] })
+            return (
+                <OnePage>
+                    <Text>{name}</Text>
+                    <Text>
+                        <Waiting data={[third!, last!]} />
+                    </Text>
+                </OnePage>
+            )
+        }
+        await withReactRoot(async (root, container) => {
+            /** What a component of the page without a provider reads now. */
+            function themeOfPage(): string {
+                // React skips a component that nothing has changed.
+                flushSync(() => root.render(<ThemeName key={seen.length} />))
+                return container.textContent
+            }
+            const rendering = renderReactDocument(
+                <Theme value="document">
+                    <Letter />
+                </Theme>,
+                worker,
+                {},
+            )
+            for (const { resolve } of data) {
+                // eslint-disable-next-line no-await-in-loop -- one step after the other
+                await Bun.sleep(5)
+                expect(themeOfPage()).toBe('page')
+                resolve('Example')
+            }
+            expect((await rendering).pageCount).toBe(1)
+            expect(themeOfPage()).toBe('page')
+        })
+        expect(new Set(seen)).toEqual(new Set(['document']))
+        expect(seen.length).toBeGreaterThan(4)
     })
 
     test('explains an engine that cannot render it', async () => {

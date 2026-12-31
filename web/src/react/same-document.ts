@@ -18,6 +18,13 @@ function bytesOf(value: object): Uint8Array | undefined {
     return undefined
 }
 
+/** How a component reads the bytes, such as the signed numbers of `Int8Array`. */
+function numbersOf(value: object): string {
+    return value instanceof ArrayBuffer || value instanceof Uint8Array
+        ? 'bytes'
+        : Object.prototype.toString.call(value)
+}
+
 /**
  * Whether two render inputs describe the same document: elements with the
  * same component types, keys and equal props, IR nodes with equal fields, bytes
@@ -54,7 +61,11 @@ export function sameDocument(
     const bytes = bytesOf(a)
     if (bytes !== undefined) {
         const other = bytesOf(b)
-        return other !== undefined && equalBytes(bytes, other)
+        return (
+            other !== undefined &&
+            numbersOf(a) === numbersOf(b) &&
+            equalBytes(bytes, other)
+        )
     }
     const array = Array.isArray(a)
     if (

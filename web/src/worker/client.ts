@@ -554,11 +554,11 @@ export async function openWorkerEngine(
             renderMarkupDetailed: renderMarkup,
             renderMarkupPreview: (rendered, request, signal, progress) =>
                 renderMarkup(rendered, signal, progress, request),
-            markupDebugPaths: async (markup) => {
-                const reply = await connected.request(() => [
-                    { type: 'markupDebugPaths', markup },
-                    [],
-                ])
+            markupDebugPaths: async (markup, signal) => {
+                const reply = await connected.request(
+                    () => [{ type: 'markupDebugPaths', markup }, []],
+                    signal,
+                )
                 if (reply.type !== 'markupDebugPaths') throw unexpected(reply)
                 return reply.paths
             },

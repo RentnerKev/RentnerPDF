@@ -17,6 +17,7 @@ export interface MarkupBackend extends Pick<
     /** Like `Backend.markupDebugPaths`; a worker answers later. */
     markupDebugPaths(
         markup: Uint8Array,
+        signal?: AbortSignal,
     ): readonly BackendDebugPath[] | Promise<readonly BackendDebugPath[]>
 }
 

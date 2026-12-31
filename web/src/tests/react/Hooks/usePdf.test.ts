@@ -16,6 +16,7 @@ import type {
 import { usePdf } from '../../../react/Hooks/usePdf.ts'
 import { eventually } from '../../engine/batch-documents.ts'
 import { installFakeCanvas } from '../../preview/fake-canvas.ts'
+import { settle } from '../../settle.ts'
 import {
     replaceWorker,
     type StartedFakeWorker,
@@ -467,6 +468,40 @@ clientTest(
             )
             await act(() => Bun.sleep(5))
             expect(renders).toBe(2)
+        })
+    },
+)
+
+function Price({ format }: { format: (value: number) => string }) {
+    return pdfElement(Document, { title: format(5) })
+}
+
+clientTest(
+    'usePdf explains a function that is new with every render',
+    async () => {
+        const engine: PdfRenderer = { renderDetailed: async () => pdf }
+        function Probe({ format }: { format?: (value: number) => string }) {
+            usePdf(
+                pdfElement(Price, {
+                    format: format ?? ((value) => String(value)),
+                }),
+                { engine, debounceMs: 0 },
+            )
+            return null
+        }
+        await withReactRoot(async (root) => {
+            await act(() =>
+                root.render(createElement(Probe, { format: String })),
+            )
+            await act(() => Bun.sleep(5))
+            async function showInline(): Promise<void> {
+                await act(() => root.render(createElement(Probe)))
+            }
+            expect(await settle(showInline())).toMatchObject({
+                message: expect.stringContaining(
+                    'usePdf() gets another document with every render: a function',
+                ),
+            })
         })
     },
 )

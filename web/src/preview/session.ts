@@ -44,6 +44,12 @@ import type {
  * at a time would show every keystroke later.
  */
 const MAX_REMOTE_JOBS = 3
+/**
+ * An engine on this machine renders one preview after another, but an older
+ * input delays the newest one no longer than this: its components may wait for
+ * data that never arrives.
+ */
+const MAX_WAIT_MS = 1000
 /** A PDF replaces the whole frame, so it waits for a pause in the typing. */
 const PDF_DELAY_MS = 200
 /** So does the next try after `MAX_FAILURES` inputs that failed in a row. */
@@ -101,13 +107,16 @@ export class PreviewSession<Input> implements PageSource {
     #failures = 0
     /** Why the last pages of a document did not arrive. */
     #pause:
-        { document: LiveDocument; error: unknown; until: number } | undefined
+        | { document: LiveDocument; error: unknown; until: number }
+        | undefined
     /** One engine on this machine renders one preview after another. */
     #isLocal = true
     #showsPdf = false
     /** The engine's list cannot be drawn here: ask for the PDF at once. */
     #needsPdf = false
     #delay: ReturnType<typeof setTimeout> | undefined
+    /** Runs while an older input holds up the newest one. */
+    #wait: ReturnType<typeof setTimeout> | undefined
 
     constructor(options: PreviewSessionOptions<Input>) {
         this.#options = options
@@ -123,6 +132,7 @@ export class PreviewSession<Input> implements PageSource {
         this.#isConnected = false
         clearTimeout(this.#delay)
         this.#delay = undefined
+        this.#stopWaiting()
         for (const { controller } of this.#jobs) controller.abort()
         this.#jobs.clear()
         for (const load of this.#loads) load.reject(abortedError(undefined))
@@ -251,13 +261,18 @@ export class PreviewSession<Input> implements PageSource {
         const isLocal =
             this.#isLocal && this.#options.isRemote?.(latest.input) !== true
         const isSerial = isLocal || this.#showsPdf || this.#needsPdf
-        if (this.#jobs.size >= (isSerial ? 1 : MAX_REMOTE_JOBS)) return
         const isNew =
             latest !== this.#shown &&
             latest !== this.#failed &&
             ![...this.#jobs].some(({ revision }) => revision === latest)
+        if (this.#jobs.size >= (isSerial ? 1 : MAX_REMOTE_JOBS)) {
+            if (isNew && isLocal)
+                this.#wait ??= setTimeout(() => this.#overtake(), MAX_WAIT_MS)
+            return
+        }
         if (isNew) {
             if (this.#delay !== undefined) return
+            this.#stopWaiting()
             this.#start(latest, undefined, this.#visiblePages())
             this.#pump()
             return
@@ -284,6 +299,24 @@ export class PreviewSession<Input> implements PageSource {
             for (const load of waiting)
                 if (load.index < first + BACKGROUND_PAGES) load.job = job
         }
+    }
+
+    #stopWaiting(): void {
+        clearTimeout(this.#wait)
+        this.#wait = undefined
+    }
+
+    /** Starts the newest input beside the oldest job, which may be done soon. */
+    #overtake(): void {
+        this.#wait = undefined
+        if (this.#delay !== undefined) return
+        const [, ...others] = this.#jobs
+        for (const job of others) {
+            if (job.document !== undefined) continue
+            this.#jobs.delete(job)
+            job.controller.abort()
+        }
+        this.#start(this.#latest!, undefined, this.#visiblePages())
     }
 
     #visiblePages(): PageRange {

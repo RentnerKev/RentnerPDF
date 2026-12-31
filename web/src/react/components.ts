@@ -374,7 +374,6 @@ function useRenderRegistry(name: ComponentName): RenderRegistry {
             `<${name}> from @rentnerkev/pdf/react renders only inside renderToPdf()`,
         )
     }
-    registry.onComponent?.()
     return registry
 }
 
