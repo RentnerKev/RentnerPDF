@@ -2,6 +2,10 @@
 
 ## v1.5.0
 
+### Stable in v1.6.0
+
+- **The last experimental APIs get a date.** `usePdf()`, `<PdfPreview>`, `<PdfDownload>` and what renders for them, the render worker, and the functions, components and types that write e-invoices become stable in v1.6.0 if no incompatible change follows after v1.5.0. New options and properties do not delay that. Before, every addition started the wait again ([guide](docs/usage.md#experimental-apis)). [#611](https://github.com/RentnerKev/RentnerPDF/pull/611)
+
 ### Passwords
 
 - `encryption` protects a PDF with a password: its content, attachments, bookmarks and metadata are encrypted with AES-256. `userPassword` opens the PDF, `ownerPassword` opens it with all permissions, and `permissions` names what readers should not allow, such as printing or copying. All functions that render a PDF, `pdfResponse()` with a request, `exportPages()` and `mergePdfs()` take the option on both engines, and so do `render()`, `renderDetailed()`, `exportPages()` and `mergePdfs()` of the worker engine. Previews do not take it. PDF/A and Factur-X forbid encryption, so such a document fails before it renders ([guide](docs/usage.md#password-and-permissions)). The WebAssembly engine grows by 35 kB or 0.6 %. [#566](https://github.com/RentnerKev/RentnerPDF/pull/566)

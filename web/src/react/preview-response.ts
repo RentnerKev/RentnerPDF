@@ -31,7 +31,8 @@ import { renderToPreview } from './render.ts'
  * longer needs it; a failed render rejects, so the framework answers it with
  * its error page.
  *
- * @experimental Exempt from SemVer in 1.x until promoted, like `PdfPreview`.
+ * @experimental Stable from v1.6.0 on, unless an incompatible change follows
+ * after v1.5.0.
  */
 export function previewResponse<
     Schema extends StandardSchema | undefined = undefined,

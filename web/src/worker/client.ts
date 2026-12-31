@@ -168,8 +168,8 @@ async function renderInWorker<T>(
  * The worker comes with the package. `worker` takes your own, which calls
  * `serveRenderWorker()`.
  *
- * @experimental Exempt from SemVer in 1.x until promoted: the render
- * worker API and its protocol may change in a minor release.
+ * @experimental Stable from v1.6.0 on, unless an incompatible change follows
+ * after v1.5.0.
  */
 export async function createWorkerEngine(
     options: WorkerEngineOptions = {},

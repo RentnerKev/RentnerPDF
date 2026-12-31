@@ -490,8 +490,8 @@ export type {
 export type { WasmModuleSource } from './wasm/Types/binding.types.ts'
 // The WebAssembly engine in a Web Worker for browsers: `createWorkerEngine`
 // runs on the page, `serveRenderWorker` inside the worker module. Neither
-// touches browser APIs when the module loads. Experimental: the API and its
-// protocol are exempt from SemVer in 1.x until promoted.
+// touches browser APIs when the module loads. The API and its protocol are
+// experimental until v1.6.0.
 export { createWorkerEngine } from './worker/client.ts'
 export { serveRenderWorker } from './worker/serve.ts'
 export type {

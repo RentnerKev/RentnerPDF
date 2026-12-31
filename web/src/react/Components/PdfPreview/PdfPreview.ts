@@ -51,7 +51,8 @@ function logError(error: unknown): void {
  * console. For the viewer of the browser instead of the pages, show the `url`
  * of `usePdf` in an `<iframe>`.
  *
- * @experimental Exempt from SemVer in 1.x until promoted, like `usePdf`.
+ * @experimental Stable from v1.6.0 on, unless an incompatible change follows
+ * after v1.5.0.
  */
 export function PdfPreview<Input>(props: PdfLivePreviewProps<Input>): ReactNode
 export function PdfPreview(props: PdfPreviewProps): ReactNode
