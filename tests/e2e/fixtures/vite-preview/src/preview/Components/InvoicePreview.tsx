@@ -10,7 +10,7 @@ interface InvoicePreviewProps {
     readonly onError: (error: unknown) => void
 }
 
-/** The browser's PDF viewer; the previous PDF stays while a newer renders. */
+/** The pages of the document; they stay while newer ones render. */
 export function InvoicePreview({ document, onError }: InvoicePreviewProps) {
     return (
         <PdfPreview

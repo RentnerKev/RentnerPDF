@@ -1,6 +1,7 @@
 // `usePdf` compares documents by content, so a component that creates a new
 // element on every render does not start a render each time.
 import { describe, expect, test } from 'bun:test'
+import { createElement, lazy, useMemo } from 'react'
 import {
     Document,
     Image,
@@ -35,10 +36,27 @@ function Other() {
     return <Text>a</Text>
 }
 
+/** A component of React with a hook. */
+function Invoice({ customer }: { customer: string }) {
+    return useMemo(() => customer, [customer])
+}
+
+function Notice() {
+    return 'Hello'
+}
+
 function irDocument(bytes: Uint8Array) {
     return document({ title: 'IR' }, [
         page({ size: 'A5' }, [text('Hello'), image({ src: bytes })]),
     ])
+}
+
+function invoiceOf(customer: string, key?: string) {
+    return createElement(
+        Invoice,
+        { customer, key },
+        createElement('p', null, 'Hello'),
+    )
 }
 
 describe('sameDocument', () => {
@@ -67,6 +85,24 @@ describe('sameDocument', () => {
         ).toBe(false)
         expect(sameDocument(<Text>a</Text>, <View>a</View>)).toBe(false)
         expect(sameDocument(<Custom />, <Other />)).toBe(false)
+    })
+
+    test('React elements compare by component, key and properties', () => {
+        expect(sameDocument(invoiceOf('ACME'), invoiceOf('ACME'))).toBe(true)
+        expect(sameDocument(invoiceOf('ACME'), invoiceOf('Other'))).toBe(false)
+        expect(sameDocument(invoiceOf('ACME'), invoiceOf('ACME', 'b'))).toBe(
+            false,
+        )
+        // Lazy components are plain objects with their own state.
+        expect(
+            sameDocument(
+                createElement(
+                    lazy(async () => ({ default: Invoice })),
+                    { customer: 'ACME' },
+                ),
+                createElement(lazy(async () => ({ default: Notice }))),
+            ),
+        ).toBe(false)
     })
 
     test('IR documents compare by value, bytes by content', () => {
@@ -152,6 +188,22 @@ describe('sameDocument', () => {
         expect(sameDocument(bytes, unaligned)).toBe(true)
         unaligned[5] = 0
         expect(sameDocument(bytes, unaligned)).toBe(false)
+    })
+
+    test('bytes that a component reads as other numbers are not the same', () => {
+        const bytes = Uint8Array.of(255, 0)
+        expect(sameDocument(bytes, bytes.buffer)).toBe(true)
+        expect(sameDocument(bytes, Buffer.from(bytes))).toBe(true)
+        expect(sameDocument(bytes, new Int8Array(bytes))).toBe(false)
+        expect(sameDocument(new Int8Array(bytes), new Int8Array(bytes))).toBe(
+            true,
+        )
+        expect(
+            sameDocument(
+                new Uint16Array(bytes.buffer),
+                new Int16Array(bytes.buffer),
+            ),
+        ).toBe(false)
     })
 
     test('promises, class instances and differing shapes compare by identity', () => {

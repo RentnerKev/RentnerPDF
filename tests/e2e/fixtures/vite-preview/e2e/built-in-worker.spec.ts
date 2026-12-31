@@ -1,18 +1,20 @@
 import { expect, type Page, test } from '@playwright/test'
 import { base, basePort, devPort, origin } from './servers.ts'
-import { builtInPdfViewer } from './built-in-pdf-viewer.ts'
 import { openChecks, runCheck } from './worker-helpers.ts'
 
 // The worker that the package brings: `usePdf()`, `<PdfPreview>` and
 // `createWorkerEngine()` without a worker file. The Vite plugin serves its
 // script like the other engine files.
 
-test.use(builtInPdfViewer)
-
 const engineFile = /rentnerpdf_(?:worker|wasm)|NotoSans/
 
 function status(page: Page) {
     return page.getByTestId('status')
+}
+
+/** The pages of the live preview. */
+function preview(page: Page) {
+    return page.getByRole('region', { name: 'Invoice preview' })
 }
 
 /** The engine files that the page and its workers request. */
@@ -33,34 +35,56 @@ for (const { name, url } of [
     },
     { name: 'vite dev', url: `${origin(devPort)}${base}built-in.html` },
 ])
-    test(`${name} renders without a worker file or an engine`, async ({
-        page,
-    }) => {
-        const requests = engineRequests(page)
-        const workers: string[] = []
-        page.on('worker', (worker) => {
-            // Firefox reports the workers of its own PDF viewer as well.
-            if (worker.url().startsWith('http')) workers.push(worker.url())
+    for (const { documents, query } of [
+        { documents: 'own components', query: '' },
+        { documents: 'React components', query: '?react' },
+    ])
+        test(`${name} renders ${documents} without a worker file or an engine`, async ({
+            page,
+        }) => {
+            const requests = engineRequests(page)
+            const workers: string[] = []
+            page.on('worker', (worker) => workers.push(worker.url()))
+            await page.goto(`${url}${query}`)
+            await expect(status(page)).toHaveText('idle')
+            await expect(page.getByTestId('fallback')).toBeVisible()
+            // Nothing of the engine loads before the first document.
+            expect(requests).toEqual([])
+
+            await page.getByRole('button', { name: 'Show' }).click()
+            await expect(status(page)).toHaveText('done')
+            await expect(page.getByTestId('pages')).toHaveText('2')
+            await expect(page.getByTestId('fallback')).toHaveCount(0)
+            await expect(preview(page)).toContainText('Example Ltd')
+            await page.getByLabel('Customer').fill('Another Ltd')
+            await expect(preview(page)).toContainText('Another Ltd')
+            await expect(preview(page)).not.toContainText('Example Ltd')
+            await expect(status(page)).toHaveText('done')
+
+            // The context of the document stays in the document.
+            await expect(page.getByTestId('currency')).toHaveText(
+                'Another Ltd: none',
+            )
+
+            // The hook and the preview share one worker, also for later renders.
+            expect(workers).toHaveLength(1)
+            expect(workers[0]).toMatch(/rentnerpdf_worker/)
         })
-        await page.goto(url)
-        await expect(status(page)).toHaveText('idle')
-        // Nothing of the engine loads before the first document.
-        expect(requests).toEqual([])
 
-        await page.getByRole('button', { name: 'Show' }).click()
-        await expect(status(page)).toHaveText('done')
-        await expect(page.getByTestId('pages')).toHaveText('2')
-        const preview = page.locator('iframe[title="Invoice preview"]')
-        await expect(preview).toHaveAttribute('src', /^blob:/)
-        const before = await preview.getAttribute('src')
-        await page.getByLabel('Customer').fill('Another Ltd')
-        await expect(preview).not.toHaveAttribute('src', before ?? '')
-        await expect(status(page)).toHaveText('done')
-
-        // The hook and the preview share one worker, also for later renders.
-        expect(workers).toHaveLength(1)
-        expect(workers[0]).toMatch(/rentnerpdf_worker/)
-    })
+test('a failing React document keeps the previous pages', async ({ page }) => {
+    await page.goto('/built-in.html?react')
+    await page.getByRole('button', { name: 'Show' }).click()
+    await expect(preview(page)).toContainText('Example Ltd')
+    await page.getByLabel('Broken document').check()
+    await expect(status(page)).toHaveText('failed')
+    await expect(page.getByTestId('error')).toContainText(
+        'the asset is not a PNG, JPEG, GIF or WebP image',
+    )
+    await expect(preview(page)).toContainText('Example Ltd')
+    await page.getByLabel('Broken document').uncheck()
+    await expect(status(page)).toHaveText('done')
+    await expect(page.getByTestId('error')).toHaveText('')
+})
 
 test('names the setup when the script is missing, and tries again', async ({
     page,

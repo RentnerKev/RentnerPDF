@@ -101,8 +101,18 @@ const viewerBudget = 115.5 * 1024
 // 94,020 bytes.
 // 1.5.0: repeated images behind boxes (#551) and the shell that both share,
 // which starts at the view of the document (#553): 96,690 bytes. The texts of
-// notes (#552): about 97,200 bytes.
-const livePreviewBudget = 95.5 * 1024
+// notes (#552): about 97,200 bytes. What `<PdfPreview document>` loads with it
+// (#587): about 97,800 bytes. An older document that waits for its data no longer
+// holds up the newest one: +431 bytes.
+const livePreviewBudget = 97 * 1024
+
+/** What a bundle takes from React: the page or a render brings it. */
+const reactModules = [
+    'react',
+    'react-dom',
+    'react-dom/server.browser',
+    'react-dom/static',
+]
 
 const selections = [
     {
@@ -152,13 +162,15 @@ const selections = [
     {
         entry: 'react',
         symbol: 'usePdf',
-        budget: 4 * 1024,
+        // 1.5.0: what renders React components comes with the first of them
+        // (#586). It explains a document that never settles: 4,530 bytes.
+        budget: 4.75 * 1024,
         excluded: [...engineModules, 'react/render', 'react/static'],
     },
     {
         entry: 'react',
         symbol: 'PdfDownload',
-        budget: 2.5 * 1024,
+        budget: 3 * 1024,
         excluded: [
             ...engineModules,
             'react/render',
@@ -257,8 +269,9 @@ const selections = [
         // with a suggestion, fonts from a path and `browser` settings (#579,
         // #580): 62,397 bytes. Files from `file()` with their messages in
         // the browser (#581): about 63,790 bytes. Lists with their items
-        // (#584): about 65,150 bytes.
-        budget: 64 * 1024,
+        // (#584): about 65,150 bytes. The markup of React components
+        // (#586): 66,010 bytes.
+        budget: 64.75 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -271,7 +284,8 @@ const selections = [
         // 1.4.0: function declarations: +266 B, 10,520 bytes. No more code
         // for WebAssembly files from before 1.2.0 (#537): -512 B, 10,162
         // bytes. 1.5.0: password protection (#547): +469 B, 10,631 bytes.
-        budget: 10.5 * 1024,
+        // The markup of React components (#586): 11,061 bytes.
+        budget: 11 * 1024,
         excluded: [
             'jsx/evaluate',
             'engine/encode',
@@ -413,7 +427,7 @@ for (const { entry, symbol, budget, excluded } of selections) {
             target: 'browser',
             format: 'esm',
             minify: true,
-            external: ['react', 'react-dom', 'react-dom/static'],
+            external: reactModules,
             metafile: true,
             plugins: [
                 {
@@ -425,11 +439,12 @@ for (const { entry, symbol, budget, excluded } of selections) {
                         )
                         // Come with the first use of the tab, with the first
                         // document that the viewer lays out, with the first
-                        // render of the page's own engine, and with the first
-                        // PDF of a received invoice.
+                        // render of the page's own engine or of React
+                        // components, and with the first PDF of a received
+                        // invoice.
                         builder.onResolve(
                             {
-                                filter: /\/(?:ViewerInvoice|layout-source|shared-engine|received-invoice-pdf)\.js$/,
+                                filter: /\/(?:ViewerInvoice|layout-source|shared-engine|browser-render|received-invoice-pdf)\.js$/,
                             },
                             ({ path, kind }) =>
                                 kind === 'dynamic-import'
@@ -608,7 +623,7 @@ async function splitBuild(entry: string) {
         format: 'esm',
         minify: true,
         splitting: true,
-        external: ['react', 'react-dom', 'react-dom/static'],
+        external: reactModules,
         metafile: true,
     })
     expect(build.success).toBe(true)
@@ -666,11 +681,9 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
 
     const entry = loadedWith(chunkOf('Components/PdfPreview/PdfPreview'))
     expect(total(entry)).toBeGreaterThan(1024)
-    // 1.3.1: `usePdf()` keeps the render progress.
-    // 1.4.0: function declarations: +111 B, 5,962 bytes. The engine of the
-    // page is loaded on demand (#530): +158 B, 6,120 bytes. The chunk for
-    // `{ document }` (#529): +43 B, 6,163 bytes.
-    expect(total(entry)).toBeLessThanOrEqual(6 * 1024 + 128)
+    // 1.5.0: a `document` is a live preview, too (#587), so the entry no longer
+    // holds `usePdf()`: 2,438 bytes instead of 6,163.
+    expect(total(entry)).toBeLessThanOrEqual(2.5 * 1024)
     const preview = loadedWith(
         chunkOf('Components/PdfPreview/Components/LivePreview'),
     )
@@ -680,6 +693,12 @@ test('loads the canvas preview and the tools of PdfPreview on demand', async () 
         expect(
             preview.has(chunkOf(`Components/PdfViewer/Components/${tool}`)),
         ).toBe(false)
+    // Only a page that renders its document itself loads what does it.
+    for (const module of [
+        'browser-render',
+        'Components/PdfPreview/Components/DocumentPreview',
+    ])
+        expect(preview.has(chunkOf(module))).toBe(false)
 })
 
 test('loads the engine of the page with the first render of usePdf()', async () => {
@@ -693,6 +712,19 @@ test('loads the engine of the page with the first render of usePdf()', async () 
     expect(loaded).toContain('dist/worker/package-worker.js')
     expect(loaded).not.toMatch(
         /dist\/(?:wasm\/loader|engine\/(?:backends|default-fonts)|worker\/serve)/,
+    )
+})
+
+test('loads the renderer of React components with the first of them', async () => {
+    const { chunkOf, loadedWith, modulesOf, total } =
+        await splitBuild('Hooks/usePdf')
+    const hook = loadedWith(chunkOf('Hooks/usePdf'))
+    const renderer = loadedWith(chunkOf('browser-render'))
+    expect(hook.has(chunkOf('browser-render'))).toBe(false)
+    // Without React's own renderer. The engine stays in the worker.
+    expect(total(renderer)).toBeLessThanOrEqual(36 * 1024)
+    expect(modulesOf(renderer).join('\n')).not.toMatch(
+        /dist\/(?:worker|wasm|engine\/(?:backends|default-fonts))/,
     )
 })
 

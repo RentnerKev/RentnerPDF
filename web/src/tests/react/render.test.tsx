@@ -68,6 +68,10 @@ function OnePage({ children }: { children: ReactNode }) {
     )
 }
 
+function Lines({ data }: { data: Promise<string[]> }) {
+    return use(data).map((line) => <Text key={line}>{line}</Text>)
+}
+
 function ignore(): void {}
 
 function caught<T>(promise: Promise<T>): Promise<unknown> {
@@ -267,6 +271,23 @@ describe('use() and Suspense', () => {
             { engine },
         )
         expect(same(pdf, await textsPdf('ACME GmbH'))).toBe(true)
+    })
+
+    test('writes a large Suspense boundary in its place', async () => {
+        const texts = Array.from(
+            { length: 200 },
+            (_, index) => `${index} ${'x'.repeat(80)}`,
+        )
+        const data = Bun.sleep(5).then(() => texts)
+        const pdf = await renderToPdf(
+            <OnePage>
+                <Suspense fallback={<Text>Loading…</Text>}>
+                    <Lines data={data} />
+                </Suspense>
+            </OnePage>,
+            { engine },
+        )
+        expect(same(pdf, await textsPdf(...texts))).toBe(true)
     })
 
     test('waits for data without a Suspense boundary', async () => {

@@ -13,7 +13,7 @@ export interface StartedFakeWorker extends ReturnType<typeof recordingPort> {
     init(): WorkerEngineInit
     /** Answers `init` like a worker whose engine is ready. */
     ready(themeWarnings?: readonly RenderWarning[]): void
-    /** Answers the latest request with a PDF of one page. */
+    /** Answers the latest render with a PDF of one page. */
     rendered(pdf: Uint8Array): void
 }
 
@@ -45,18 +45,24 @@ export function replaceWorker(replacement?: null) {
                     version: '9.8.7-fake',
                     themeWarnings,
                 }),
-            rendered: (pdf) =>
+            rendered: (pdf) => {
+                const request = port.posted.at(-1) as
+                    | { readonly id: number; readonly detailed?: boolean }
+                    | undefined
+                const result = {
+                    pdf,
+                    pageCount: 1,
+                    warnings: [],
+                    diagnostics: [],
+                }
                 port.deliver({
                     protocol: WORKER_PROTOCOL,
-                    type: 'renderedDetailed',
-                    id: port.posted.at(-1)?.id,
-                    result: {
-                        pdf,
-                        pageCount: 1,
-                        warnings: [],
-                        diagnostics: [],
-                    },
-                }),
+                    id: request?.id,
+                    ...(request?.detailed === false
+                        ? { type: 'rendered', pdf }
+                        : { type: 'renderedDetailed', result }),
+                })
+            },
         }
         started.push(worker)
         return worker

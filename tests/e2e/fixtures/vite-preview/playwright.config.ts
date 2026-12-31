@@ -30,7 +30,7 @@ export default defineConfig({
     projects: [
         {
             name: 'chromium',
-            // Full Chromium includes the built-in PDF viewer used by PdfPreview.
+            // Full Chromium includes the built-in PDF viewer for an `<iframe>`.
             use: { ...devices['Desktop Chrome'], channel: 'chromium' },
         },
         { name: 'firefox', use: devices['Desktop Firefox'] },

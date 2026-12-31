@@ -1,7 +1,6 @@
 // `usePdf`: a live PDF preview for React apps in the browser. Documents
 // render in a Web Worker, so typing never blocks the page.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { RenderInput } from '../../engine/Types/engine.types.ts'
 import {
     debounceDelay,
     initialPdfState,
@@ -11,20 +10,28 @@ import {
 } from '../pdf-render.ts'
 import { sameDocument } from '../same-document.ts'
 import type {
+    PdfDocumentInput,
     PdfRendererSource,
     UsePdfOptions,
     UsePdfResult,
 } from '../Types/preview.types.ts'
 import { useLatest } from './useLatest.ts'
 
+/** React itself gives up after 25, with an error that names no cause. */
+const MAX_NEW_DOCUMENTS = 10
+
 /**
- * Renders `document` (an element of the own JSX runtime or an IR document)
- * and keeps the latest PDF, its object URL, warnings and errors. A new
- * render starts when the document changes in content (a new element with
- * the same props does not count) and has stayed unchanged for
- * `debounceMs`; a newer document cancels the render in progress. A missing
- * document clears the preview. Components are evaluated on the page, and a
- * Web Worker renders them. All documents of the page share its engine, which
+ * Renders `document` (React components of this entry, an element of the own
+ * JSX runtime or a document of the factories) and keeps the latest PDF, its
+ * object URL, warnings and errors. A new render starts when the document
+ * changes in content (a new element with the same props does not count) and
+ * has stayed unchanged for `debounceMs`; a newer document cancels the render
+ * in progress. A missing document clears the preview.
+ *
+ * Components run on the page, apart from its own tree, so pass what they need
+ * as props. Functions, maps and objects of a class compare by identity: define
+ * them outside of your component or with `useCallback()` and `useMemo()`. A Web
+ * Worker renders the PDF. All documents of the page share its engine, which
  * `configurePdf()` gives your fonts, theme and limits.
  *
  * ```tsx
@@ -38,7 +45,7 @@ import { useLatest } from './useLatest.ts'
  * state may change in a minor release.
  */
 export function usePdf(
-    document: RenderInput | null | undefined,
+    document: PdfDocumentInput | null | undefined,
     { engine, debounceMs, onError }: UsePdfOptions = {},
 ): UsePdfResult {
     const delay = debounceDelay(debounceMs)
@@ -53,7 +60,7 @@ export function usePdf(
     }>()
     const ownedUrls = useRef(new Set<string>())
     const completedRequest = useRef<{
-        document: RenderInput
+        document: PdfDocumentInput
         engine: PdfRendererSource | true | undefined
         delay: number
     }>(undefined)
@@ -62,15 +69,32 @@ export function usePdf(
     // render. Each one reads the committed engine when it starts, including
     // after the debounce delay.
     const latest = useLatest({ engine, onError })
+    /** The last document adopted in the render that React has not finished. */
+    const adopted = useRef<{ document: typeof document; count: number }>(
+        undefined,
+    )
     const engineValue = typeof engine === 'function' || engine
     // Adopting a changed document while rendering is React's pattern for
     // state derived from props; equal documents keep the old identity. The
     // status changes in the same render, so it never shows the previous
     // document's `done`.
     if (!sameDocument(current, document)) {
+        // The same render again, and its document is another one already.
+        const last = adopted.current
+        const count =
+            last !== undefined && last.document === current ? last.count + 1 : 1
+        if (count > MAX_NEW_DOCUMENTS)
+            throw new Error(
+                'usePdf() gets another document with every render: a function, Map or class instance in its props is new each time. Define it outside of your component or with useCallback() or useMemo()',
+            )
+        adopted.current = { document, count }
         setCurrent(document)
         setRenderState(missing ? initialPdfState : startRendering)
     }
+
+    useLayoutEffect(() => {
+        adopted.current = undefined
+    })
 
     useEffect(() => {
         // Hidden Activities disconnect effects while retaining the last result.

@@ -171,16 +171,21 @@ test('the same options, set again, start another worker too', async () => {
 })
 
 test('renders finish on the engine that they started with', async () => {
-    const { sharedRenderer } = await newPage()
+    const { withSharedEngine } = await newPage()
+    function render() {
+        return withSharedEngine((engine) =>
+            engine.renderDetailed(document({}, [page({})])),
+        )
+    }
     configurePdf({ strict: true })
     // The first render runs, the second one still waits for the engine.
-    const running = sharedRenderer.renderDetailed(document({}, [page({})]))
+    const running = render()
     fake.started[0]?.ready()
     await Bun.sleep(0)
     configurePdf({ strict: false })
-    const next = sharedRenderer.renderDetailed(document({}, [page({})]))
+    const next = render()
     configurePdf({ strict: true })
-    const last = sharedRenderer.renderDetailed(document({}, [page({})]))
+    const last = render()
     expect(fake.started).toHaveLength(3)
 
     fake.started[0]?.rendered(new Uint8Array([1]))

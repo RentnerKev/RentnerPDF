@@ -1,4 +1,3 @@
-import { PdfPreview } from '@rentnerkev/pdf/react'
 import PdfViewer, {
     openPdf,
     preloadPdfViewer,
@@ -8,6 +7,7 @@ import viewerEngineUrl from '@rentnerkev/pdf/viewer/wasm-binary?url'
 import { createRoot } from 'react-dom/client'
 import { pdfEngine } from '../pdf/engine.ts'
 import { ControlledViewer } from './Components/ControlledViewer.tsx'
+import { FramePreview } from './Components/FramePreview.tsx'
 import { query, useViewerFixture } from './Hooks/useViewerFixture.ts'
 import { interactionDocument } from './interaction-document.tsx'
 import { viewerInvoice } from './invoice.ts'
@@ -89,17 +89,7 @@ function App() {
             )}
             <output data-testid="viewer-error">{state.errorCode}</output>
             {state.mode === 'iframe' ? (
-                <PdfPreview
-                    document={state.document}
-                    engine={pdfEngine}
-                    debounceMs={0}
-                    style={previewStyle}
-                    onLoad={({ currentTarget }) => {
-                        currentTarget.dataset.loadedAt = String(
-                            performance.now(),
-                        )
-                    }}
-                />
+                <FramePreview document={state.document} style={previewStyle} />
             ) : state.source === undefined ? (
                 <p>
                     {state.mode === 'sources'
