@@ -44,6 +44,10 @@ export {
     InvoiceTitle,
     InvoiceTotals,
 } from './components/invoice-components.ts'
+export {
+    InvoiceDocument,
+    invoiceDocument,
+} from './components/invoice-document.ts'
 export type {
     AnchorAttributes,
     AnchorProps,
@@ -188,6 +192,10 @@ export type {
     InvoiceTableProps,
     InvoiceTotalsProps,
 } from './invoice/Types/presentation.types.ts'
+export type {
+    InvoiceDocumentClassNames,
+    InvoiceDocumentProps,
+} from './invoice/Types/invoice-document.types.ts'
 export { openInvoice } from './invoice/open-invoice.ts'
 export type {
     InvoiceProblem,

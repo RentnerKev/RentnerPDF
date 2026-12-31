@@ -1,0 +1,1078 @@
+{
+    "v": 1,
+    "meta": {
+        "title": "Rechnungen",
+        "lang": "de"
+    },
+    "pages": [
+        {
+            "size": "A4",
+            "className": "pr-[20mm] pl-[25mm] text-[10pt] pt-[15mm] pb-[12mm]",
+            "footer": {
+                "t": "view",
+                "className": "mt-[4mm] flex flex-row gap-[5mm] text-[7.5pt] text-gray-600 border-t border-gray-300 pt-[2mm]",
+                "children": [
+                    {
+                        "t": "text",
+                        "text": "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt",
+                        "className": "flex-1"
+                    },
+                    {
+                        "t": "text",
+                        "text": [
+                            "Rechnung RE-2026-0042 · Seite ",
+                            {
+                                "t": "pageNumber"
+                            },
+                            " von ",
+                            {
+                                "t": "totalPages"
+                            }
+                        ],
+                        "className": "shrink-0"
+                    }
+                ]
+            },
+            "children": [
+                {
+                    "t": "view",
+                    "className": "flex h-[30mm] flex-row justify-between",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "w-[100mm]",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Muster IT GmbH",
+                                    "className": "text-[14pt] font-bold"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "text-[8pt] text-gray-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Musterstraße 1"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "12345 Musterstadt"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "h-[20mm] w-[60mm] bg-contain bg-right-top bg-no-repeat",
+                            "role": "figure",
+                            "alt": "Muster IT GmbH",
+                            "background": 0
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex min-h-[45mm] flex-row justify-between",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "w-[80mm]",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex h-[17.7mm] flex-col justify-end pb-[1.5mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "leading-[4.5mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Beispiel AG"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Beispielweg 2"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "54321 Beispielstadt"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[75mm] pt-[5mm] text-[9pt] wrap-anywhere",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Datum",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "01.12.2026",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Lieferdatum",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "30.11.2026",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Ihre Referenz",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "PO-2026-118",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Unsere USt-IdNr.",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "DE123456789",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kontakt",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Buchhaltung\n+49 30 12345678\nrechnungen@muster-it.example.com",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Rechnung RE-2026-0042",
+                    "className": "mt-[8mm] text-[14pt] font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "view",
+                    "className": "mt-[5mm]",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Vielen Dank für Ihren Auftrag. Wir berechnen Ihnen:"
+                        }
+                    ]
+                },
+                {
+                    "t": "table",
+                    "headerClassName": "font-bold",
+                    "cellClassName": "align-top border-b border-gray-300 px-[1.5mm] py-[1.5mm]",
+                    "className": "mt-[5mm] text-[9pt]",
+                    "rows": 2,
+                    "columns": [
+                        {
+                            "key": "id",
+                            "header": "Pos.",
+                            "text": {
+                                "at": 0,
+                                "len": 2
+                            }
+                        },
+                        {
+                            "key": "name",
+                            "header": "Bezeichnung",
+                            "width": "1fr",
+                            "text": {
+                                "at": 2,
+                                "len": 2
+                            }
+                        },
+                        {
+                            "key": "quantity",
+                            "header": "Menge",
+                            "align": "right",
+                            "text": {
+                                "at": 4,
+                                "len": 2
+                            }
+                        },
+                        {
+                            "key": "unitPrice",
+                            "header": "Einzelpreis",
+                            "align": "right",
+                            "text": {
+                                "at": 6,
+                                "len": 2
+                            }
+                        },
+                        {
+                            "key": "tax",
+                            "header": "USt.",
+                            "align": "right",
+                            "text": {
+                                "at": 8,
+                                "len": 2
+                            }
+                        },
+                        {
+                            "key": "netAmount",
+                            "header": "Nettobetrag",
+                            "align": "right",
+                            "text": {
+                                "at": 10,
+                                "len": 2
+                            }
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-[3mm] break-inside-avoid",
+                    "children": [
+                        {
+                            "t": "table",
+                            "rowClassName": "last:font-bold",
+                            "cellClassName": "px-[1.5mm] py-[0.8mm]",
+                            "className": "ml-auto w-[85mm]",
+                            "rows": 3,
+                            "columns": [
+                                {
+                                    "key": "label",
+                                    "width": "1fr",
+                                    "text": {
+                                        "at": 12,
+                                        "len": 3
+                                    }
+                                },
+                                {
+                                    "key": "amount",
+                                    "align": "right",
+                                    "text": {
+                                        "at": 15,
+                                        "len": 3
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-[6mm] flex flex-row items-center gap-[5mm] break-inside-avoid",
+                    "children": [
+                        {
+                            "t": "svg",
+                            "alt": "QR-Code, der die Überweisung in der Banking-App ausfüllt",
+                            "tinted": true,
+                            "className": "shrink-0 w-[30mm] shrink-0",
+                            "asset": 1
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Bezahlen per Banking-App",
+                                    "className": "font-bold"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Zahlbar ohne Abzug."
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Fällig am: 15.12.2026"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "IBAN: DE02 1203 0000 0000 2020 51"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-[5mm]",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "Mit freundlichen Grüßen\nMuster IT GmbH"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": "A4",
+            "letterhead": {
+                "asset": 3
+            },
+            "className": "pr-[20mm] pl-[25mm] text-[10pt] pt-[45mm] pb-[30mm]",
+            "footer": {
+                "t": "view",
+                "className": "mt-[4mm] flex flex-row gap-[5mm] text-[7.5pt] text-gray-600 ",
+                "children": [
+                    {
+                        "t": "text",
+                        "text": "",
+                        "className": "flex-1"
+                    },
+                    {
+                        "t": "text",
+                        "text": [
+                            "Rechnung RE-2026-0043 · Seite ",
+                            {
+                                "t": "pageNumber"
+                            },
+                            " von ",
+                            {
+                                "t": "totalPages"
+                            }
+                        ],
+                        "className": "shrink-0"
+                    }
+                ]
+            },
+            "children": [
+                {
+                    "t": "view",
+                    "className": "flex min-h-[45mm] flex-row justify-between",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "w-[80mm]",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex h-[17.7mm] flex-col justify-end pb-[1.5mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "leading-[4.5mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Beispiel AG"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Beispielweg 2"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "54321 Beispielstadt"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[75mm] pt-[5mm] text-[9pt] wrap-anywhere",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Datum",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "01.12.2026",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Lieferdatum",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "30.11.2026",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Ihre Referenz",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "PO-2026-118",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Unsere USt-IdNr.",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "DE123456789",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Kontakt",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Buchhaltung\n+49 30 12345678\nrechnungen@muster-it.example.com",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Rechnung RE-2026-0043",
+                    "className": "mt-[8mm] text-[14pt] font-bold text-teal-700",
+                    "role": "h1"
+                },
+                {
+                    "t": "table",
+                    "headerClassName": "font-bold bg-teal-700 text-white",
+                    "cellClassName": "align-top border-b border-gray-300 px-[1.5mm] py-[1.5mm]",
+                    "className": "mt-[5mm] text-[9pt]",
+                    "rows": 24,
+                    "columns": [
+                        {
+                            "key": "id",
+                            "header": "Pos.",
+                            "text": {
+                                "at": 18,
+                                "len": 24
+                            }
+                        },
+                        {
+                            "key": "name",
+                            "header": "Bezeichnung",
+                            "width": "1fr",
+                            "text": {
+                                "at": 42,
+                                "len": 24
+                            }
+                        },
+                        {
+                            "key": "quantity",
+                            "header": "Menge",
+                            "align": "right",
+                            "text": {
+                                "at": 66,
+                                "len": 24
+                            }
+                        },
+                        {
+                            "key": "unitPrice",
+                            "header": "Einzelpreis",
+                            "align": "right",
+                            "text": {
+                                "at": 90,
+                                "len": 24
+                            }
+                        },
+                        {
+                            "key": "tax",
+                            "header": "USt.",
+                            "align": "right",
+                            "text": {
+                                "at": 114,
+                                "len": 24
+                            }
+                        },
+                        {
+                            "key": "netAmount",
+                            "header": "Nettobetrag",
+                            "align": "right",
+                            "text": {
+                                "at": 138,
+                                "len": 24
+                            }
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-[3mm] break-inside-avoid",
+                    "children": [
+                        {
+                            "t": "table",
+                            "rowClassName": "last:font-bold",
+                            "cellClassName": "px-[1.5mm] py-[0.8mm]",
+                            "className": "ml-auto w-[85mm]",
+                            "rows": 7,
+                            "columns": [
+                                {
+                                    "key": "label",
+                                    "width": "1fr",
+                                    "text": {
+                                        "at": 162,
+                                        "len": 7
+                                    }
+                                },
+                                {
+                                    "key": "amount",
+                                    "align": "right",
+                                    "text": {
+                                        "at": 169,
+                                        "len": 7
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-[6mm] flex flex-row items-center gap-[5mm] break-inside-avoid",
+                    "children": [
+                        {
+                            "t": "svg",
+                            "alt": "QR-Code, der die Überweisung in der Banking-App ausfüllt",
+                            "tinted": true,
+                            "className": "shrink-0 w-[30mm] shrink-0",
+                            "asset": 2
+                        },
+                        {
+                            "t": "view",
+                            "className": "flex-1",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Bezahlen per Banking-App",
+                                    "className": "font-bold"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Zahlbar ohne Abzug."
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "Fällig am: 15.12.2026"
+                                },
+                                {
+                                    "t": "text",
+                                    "text": "IBAN: DE02 1203 0000 0000 2020 51"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "size": "A4",
+            "className": "pr-[20mm] pl-[25mm] text-[10pt] pt-[15mm] pb-[12mm]",
+            "footer": {
+                "t": "view",
+                "className": "mt-[4mm] flex flex-row gap-[5mm] text-[7.5pt] text-gray-600 border-t border-gray-300 pt-[2mm]",
+                "children": [
+                    {
+                        "t": "text",
+                        "text": "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt · Germany",
+                        "className": "flex-1"
+                    },
+                    {
+                        "t": "text",
+                        "text": [
+                            "Credit note GS-2026-0007 · Page ",
+                            {
+                                "t": "pageNumber"
+                            },
+                            " of ",
+                            {
+                                "t": "totalPages"
+                            }
+                        ],
+                        "className": "shrink-0"
+                    }
+                ]
+            },
+            "children": [
+                {
+                    "t": "view",
+                    "className": "flex h-[30mm] flex-row justify-between",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "w-[100mm]",
+                            "children": [
+                                {
+                                    "t": "text",
+                                    "text": "Muster IT GmbH",
+                                    "className": "text-[14pt] font-bold"
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "text-[8pt] text-gray-600",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Musterstraße 1"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "12345 Musterstadt"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Germany"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "flex min-h-[45mm] flex-row justify-between",
+                    "children": [
+                        {
+                            "t": "view",
+                            "className": "w-[80mm]",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex h-[17.7mm] flex-col justify-end pb-[1.5mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt · Germany",
+                                            "className": "text-[7pt] text-gray-600"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "leading-[4.5mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Exemple SARL"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Rue de l’Exemple 2"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "75001 Paris"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "France"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "t": "view",
+                            "className": "w-[75mm] pt-[5mm] text-[9pt] wrap-anywhere",
+                            "children": [
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Date",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Dec 1, 2026",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Delivery date",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Nov 30, 2026",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Your reference",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "PO-2026-118",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Preceding invoice",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "RE-2026-0041 of Nov 2, 2026",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Purchase order",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "PO-2026-118",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Contract",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "CONTRACT-2026-3",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Project",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "PROJ-2026-7",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Invoicing period",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Nov 1, 2026 – Nov 30, 2026",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Your VAT ID",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "FR12345678901",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Our VAT ID",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "DE123456789",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "t": "view",
+                                    "className": "flex flex-row gap-[2mm]",
+                                    "children": [
+                                        {
+                                            "t": "text",
+                                            "text": "Contact",
+                                            "className": "w-[36mm] shrink-0 text-gray-600"
+                                        },
+                                        {
+                                            "t": "text",
+                                            "text": "Buchhaltung\n+49 30 12345678\nrechnungen@muster-it.example.com",
+                                            "className": "flex-1"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "text",
+                    "text": "Credit note GS-2026-0007",
+                    "className": "mt-[8mm] text-[14pt] font-bold",
+                    "role": "h1"
+                },
+                {
+                    "t": "text",
+                    "text": "Deliver to: Entrepôt Exemple, Quai 3, 69001 Lyon, France",
+                    "className": "mt-[2mm]"
+                },
+                {
+                    "t": "table",
+                    "headerClassName": "font-bold",
+                    "cellClassName": "border-b border-gray-300 px-[1.5mm] py-[1.5mm]",
+                    "className": "mt-[5mm] text-[9pt]",
+                    "rows": 1,
+                    "columns": [
+                        {
+                            "key": "id",
+                            "header": "No.",
+                            "text": {
+                                "at": 176,
+                                "len": 1
+                            }
+                        },
+                        {
+                            "key": "name",
+                            "header": "Description",
+                            "width": "1fr",
+                            "text": {
+                                "at": 177,
+                                "len": 1
+                            }
+                        },
+                        {
+                            "key": "quantity",
+                            "header": "Quantity",
+                            "align": "right",
+                            "text": {
+                                "at": 178,
+                                "len": 1
+                            }
+                        },
+                        {
+                            "key": "unitPrice",
+                            "header": "Unit price",
+                            "align": "right",
+                            "text": {
+                                "at": 179,
+                                "len": 1
+                            }
+                        },
+                        {
+                            "key": "tax",
+                            "header": "VAT",
+                            "align": "right",
+                            "text": {
+                                "at": 180,
+                                "len": 1
+                            }
+                        },
+                        {
+                            "key": "netAmount",
+                            "header": "Net amount",
+                            "align": "right",
+                            "text": {
+                                "at": 181,
+                                "len": 1
+                            }
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-[3mm] break-inside-avoid",
+                    "children": [
+                        {
+                            "t": "table",
+                            "rowClassName": "last:font-bold",
+                            "cellClassName": "px-[1.5mm] py-[0.8mm]",
+                            "className": "ml-auto w-[85mm]",
+                            "rows": 3,
+                            "columns": [
+                                {
+                                    "key": "label",
+                                    "width": "1fr",
+                                    "text": {
+                                        "at": 182,
+                                        "len": 3
+                                    }
+                                },
+                                {
+                                    "key": "amount",
+                                    "align": "right",
+                                    "text": {
+                                        "at": 185,
+                                        "len": 3
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-[6mm]",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "We transfer the amount to your account."
+                        }
+                    ]
+                },
+                {
+                    "t": "view",
+                    "className": "mt-[5mm]",
+                    "children": [
+                        {
+                            "t": "text",
+                            "text": "VAT-exempt intra-community supply"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "channel": {
+        "text": 4,
+        "ends": 5,
+        "values": 6
+    }
+}

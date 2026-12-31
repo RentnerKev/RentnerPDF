@@ -2,6 +2,7 @@ import {
     createInvoice,
     Document,
     InvoiceDate,
+    InvoiceDocument,
     type InvoiceInput,
     InvoiceLines,
     InvoiceNotes,
@@ -339,7 +340,11 @@ const titles: Readonly<Record<InvoiceType, string>> = {
     'corrected-invoice': 'Corrected invoice',
 }
 
-/** The sample invoices with a document in `lang`, which the workflow validates in English. */
+/**
+ * The sample invoices with two documents in `lang`: one of the single
+ * components, and `complete` of `<InvoiceDocument>`. The workflow validates
+ * them in English.
+ */
 export function eInvoiceSamples(lang = 'en') {
     return Object.entries(cases).map(([name, input]) => {
         const invoice = createInvoice(input)
@@ -365,6 +370,14 @@ export function eInvoiceSamples(lang = 'en') {
                 </Page>
             </Document>
         )
-        return { name, invoice, document }
+        const complete = (
+            <InvoiceDocument
+                invoice={invoice}
+                lang={lang}
+                intro="Thank you for your order."
+                outro="Kind regards"
+            />
+        )
+        return { name, invoice, document, complete }
     })
 }

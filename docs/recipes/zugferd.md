@@ -4,7 +4,7 @@ A ZUGFeRD (2.1 or later) or Factur-X invoice is a PDF/A-3 file with a visible in
 
 ## The invoice
 
-Use the experimental `createInvoice()` API to calculate the amounts once. The invoice components and the XML serializer use the same immutable model.
+`createInvoice()` calculates the amounts once, and `<InvoiceDocument>` is the whole invoice: its pages and its XML use the same immutable model. Both are experimental.
 
 The `Standards` workflow renders this example on [sample stationery](../../fixtures/pdf/letterhead.pdf) and checks the resulting PDF and XML with Mustang.
 
@@ -15,17 +15,8 @@ import { writeFile } from 'node:fs/promises'
 import {
     createEngine,
     createInvoice,
-    Document,
     file,
-    InvoiceDate,
-    InvoiceLines,
-    InvoiceNotes,
-    InvoiceParty,
-    InvoicePaymentTerms,
-    InvoiceTotals,
-    Page,
-    Text,
-    View,
+    InvoiceDocument,
 } from '@rentnerkev/pdf'
 
 const invoice = createInvoice({
@@ -73,36 +64,11 @@ const invoice = createInvoice({
 })
 
 const document = (
-    <Document
-        title={`Rechnung ${invoice.number}`}
-        lang="de-DE"
-        eInvoice={{ invoice, profile: 'EN 16931' }}
-    >
-        <Page
-            size="A4"
-            letterhead={file('letterhead.pdf')}
-            className="px-[20mm] pt-[35mm] pb-[25mm] text-[10pt]"
-        >
-            <InvoiceParty party="seller" className="mb-2" />
-            <InvoiceParty party="buyer" />
-            <Text role="h1" className="mt-4 text-lg font-bold">
-                Rechnung {invoice.number}
-            </Text>
-            <View className="flex flex-row gap-2">
-                <Text>Rechnungsdatum</Text>
-                <InvoiceDate />
-            </View>
-            <View className="flex flex-row gap-2">
-                <Text>Leistungsdatum</Text>
-                <InvoiceDate field="deliveryDate" />
-            </View>
-            <Text className="mb-4">Ihre Referenz {invoice.buyerReference}</Text>
-            <InvoiceLines />
-            <InvoiceTotals className="mt-2 ml-auto w-[80mm]" />
-            <InvoicePaymentTerms className="mt-4" />
-            <InvoiceNotes />
-        </Page>
-    </Document>
+    <InvoiceDocument
+        invoice={invoice}
+        letterhead={file('letterhead.pdf')}
+        intro="Vielen Dank für Ihren Auftrag. Wir berechnen Ihnen:"
+    />
 )
 
 using engine = await createEngine()
@@ -112,8 +78,102 @@ await writeFile('RE-2026-0042.pdf', result.pdf)
 
 - `tax: 19` is the VAT of every line, allowance and charge that has none of its own. A line with another rate sets `tax` itself, such as `tax: 7`. Sales without VAT have [names](#vat-categories), such as `tax: 'reverse-charge'`.
 - Quantities, prices, rates and amounts are numbers or decimal strings, as [Amounts and validation](#amounts-and-validation) describes.
+- [The page](#the-page) takes a logo instead of the letterhead, your own texts and colors. For a layout of your own, use the [single components](#a-layout-of-your-own).
 - `unit` is what the quantity counts, such as `'hour'`, `'piece'` or `'kg'` ([all units](#units)). Without it, a line counts in units of one.
 - A wrong value fails with a message that says what is expected, together with [every other mistake](#mistakes-in-an-invoice).
+
+### The page
+
+`<InvoiceDocument>` places the address for the window of an envelope (DIN 5008, form B) with the line of the sender above it, and the number, the dates and every reference of the invoice beside it. The lines, the totals, the payment terms and the notes follow. A long invoice repeats the header of the lines on every page, numbers its pages and keeps the totals together. A transfer in euros has a [QR code](#qr-code-for-the-transfer) that fills in the transfer.
+
+| Property                          | What it does                                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `invoice`                         | The invoice from `createInvoice()`                                                                              |
+| `letterhead`                      | Your stationery on every page, such as `file('letterhead.pdf')`                                                 |
+| `logo`                            | An image or SVG at the top right of the first page, for invoices without a letterhead                           |
+| `intro`, `outro`                  | Text or elements above the lines and at the end                                                                 |
+| `lang`                            | The language of the labels: German for a buyer in Germany, Austria or Liechtenstein, and English for all others |
+| `profile`                         | `'EN 16931'`, or `'XRECHNUNG'` ([output options](#output-options))                                              |
+| `className`                       | Classes of the pages, such as `font-serif`                                                                      |
+| `classNames`                      | Classes of the `title`, the `lines`, their `header` and the `totals`                                            |
+| `title`, `author`, `attachments`… | The properties of a `Document`; the title is the type and the number, the author is the seller                  |
+
+Without a `letterhead`, the page shows the name of the seller at the top and the address, the contact and the tax numbers at the bottom. With one, it leaves 45 mm at the top and 30 mm at the bottom of every page for the print; `className="pb-[40mm]"` leaves more at the bottom. In browsers, use a `logo`: the WebAssembly engine cannot draw a letterhead in an e-invoice.
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-own-layout.tsx#logo -->
+
+```tsx
+<InvoiceDocument
+    invoice={invoice}
+    logo={file('logo.svg')}
+    outro="Mit freundlichen Grüßen"
+    classNames={{
+        title: 'text-teal-700',
+        header: 'bg-teal-700 text-white',
+    }}
+/>
+```
+
+Your classes come after those of the page and replace them where both set the same property. The layout, the spacing and the wording may change in minor versions.
+
+`invoiceDocument({ invoice })` returns the same document in files without JSX, and `<InvoiceDocument>` from `@rentnerkev/pdf/react` is the component for React.
+
+### A layout of your own
+
+The parts of an invoice are components too. `eInvoice` on the `Document` gives them the invoice and adds its XML:
+
+<!-- snippet: web/src/tests/docs/recipes/zugferd-own-layout.tsx#own-layout -->
+
+```tsx
+import {
+    Document,
+    file,
+    type Invoice,
+    InvoiceDate,
+    InvoiceLines,
+    InvoiceNotes,
+    InvoiceParty,
+    InvoicePaymentTerms,
+    InvoiceTitle,
+    InvoiceTotals,
+    Page,
+    Text,
+    View,
+} from '@rentnerkev/pdf'
+
+export function OwnInvoice({ invoice }: { readonly invoice: Invoice }) {
+    return (
+        <Document
+            title={`Rechnung ${invoice.number}`}
+            lang="de-DE"
+            eInvoice={invoice}
+        >
+            <Page
+                size="A4"
+                letterhead={file('letterhead.pdf')}
+                className="px-[20mm] pt-[35mm] pb-[25mm] text-[10pt]"
+            >
+                <InvoiceParty party="seller" className="mb-2" />
+                <InvoiceParty party="buyer" />
+                <InvoiceTitle className="mt-4 text-lg font-bold" />
+                <View className="flex flex-row gap-2">
+                    <Text>Rechnungsdatum</Text>
+                    <InvoiceDate />
+                </View>
+                <Text className="mb-4">
+                    Ihre Referenz {invoice.buyerReference}
+                </Text>
+                <InvoiceLines />
+                <InvoiceTotals className="mt-2 ml-auto w-[80mm]" />
+                <InvoicePaymentTerms className="mt-4" />
+                <InvoiceNotes />
+            </Page>
+        </Document>
+    )
+}
+```
+
+[What the components show](#what-the-components-show) describes each of them.
 
 ### Units
 
@@ -397,11 +457,11 @@ export function correctionOf(
 
 The components write their labels in German for a German `lang` of the document and in English for any other. Numbers, dates and the names of countries follow the language itself.
 
-- `<InvoiceLines>` names the unit of a quantity in the singular or plural: "1 Einheit" and "3 Stunden" above, "1 unit" and "3 hours" in English. It knows the common units, the same as the [viewer](../usage.md#invoice-data); any other code stays as it is, such as "3 XBX". The XML keeps the code.
+- `<InvoiceLines>` names the unit of a quantity in the singular or plural: "1 Einheit" and "3 Stunden" in the invoice of the recipe, "1 unit" and "3 hours" in English. It knows the common units, the same as the [viewer](../usage.md#invoice-data); any other code stays as it is, such as "3 XBX". The XML keeps the code.
 - `<InvoiceLines>` lists the charges and allowances of a line below its name, and an allowance has a minus sign.
 - `<InvoiceTitle>` shows the type and the number of the invoice as a heading, such as "Rechnung RE-2026-0042". Use a `<Text role="h1">` instead for another title.
 - `<InvoiceTotals>` names what a charge is for. Several charges share one row with their sum. The prepaid amount has a row of its own.
-- `<InvoiceTotals>` leaves out a total that only repeats the row before it: the total excluding VAT without charges and allowances, the total VAT with one VAT rate, and the total including VAT while it is the amount due. The invoice above has three rows: "Positionssumme", "USt. 19 %" and "Zahlbetrag". `<InvoiceTotals allRows />` shows every total.
+- `<InvoiceTotals>` leaves out a total that only repeats the row before it: the total excluding VAT without charges and allowances, the total VAT with one VAT rate, and the total including VAT while it is the amount due. The invoice of the recipe has three rows: "Positionssumme", "USt. 19 %" and "Zahlbetrag". `<InvoiceTotals allRows />` shows every total.
 - `<InvoiceParty>` ends the address with the name of the country, such as "Österreich", only if the seller, the buyer and the delivery are not all in one country. `heading={false}` leaves out its first line, "Verkäufer", "Käufer" or "Lieferung an", for example in an address field.
 - `<InvoicePaymentTerms>` shows the IBAN in groups of four characters, and for a [direct debit](#sepa-direct-debit) when the amount will be collected.
 - `<InvoicePaymentCode>` shows a [QR code for the transfer](#qr-code-for-the-transfer), or nothing if there is none.
@@ -409,9 +469,9 @@ The components write their labels in German for a German `lang` of the document 
 
 ## Output options
 
-Set `eInvoice={{ invoice, profile: 'EN 16931' }}` on the JSX or React `Document`. It sets PDF/A-3b by default and preserves an explicit `standard="pdf-a-3u"`. It embeds `factur-x.xml` with the `Alternative` relationship and writes the Factur-X XMP metadata. PDF/A needs a creation date: it is midnight UTC of the `issueDate` unless `creationDate` on the `Document` sets another. The clock is never read, so the same invoice always gives the same bytes.
+`<InvoiceDocument>` and `eInvoice={invoice}` on the JSX or React `Document` write the profile EN 16931. They set PDF/A-3b by default and preserve an explicit `standard="pdf-a-3u"`. The PDF embeds `factur-x.xml` with the `Alternative` relationship and has the Factur-X XMP metadata. PDF/A needs a creation date: it is midnight UTC of the `issueDate` unless `creationDate` sets another. The clock is never read, so the same invoice always gives the same bytes.
 
-Choose `profile: 'XRECHNUNG'` for a PDF/A-3 file containing `xrechnung.xml` in CII syntax. To generate standalone XML, call `invoiceToXml(invoice, { format })` with `'factur-x'`, `'xrechnung-cii'` or `'xrechnung-ubl'`. XRechnung needs a buyer reference, seller contact, electronic addresses for both parties and payment instructions.
+For a PDF/A-3 file containing `xrechnung.xml` in CII syntax, choose the profile XRECHNUNG: `<InvoiceDocument invoice={invoice} profile="XRECHNUNG" />` or `eInvoice={{ invoice, profile: 'XRECHNUNG' }}`. To generate standalone XML, call `invoiceToXml(invoice, { format })` with `'factur-x'`, `'xrechnung-cii'` or `'xrechnung-ubl'`. XRechnung needs a buyer reference, seller contact, electronic addresses for both parties and payment instructions.
 
 For XML from another system, use `attachments` and `facturX` on their own with PDF/A-3. [Sample external Factur-X XML](../../fixtures/zugferd/factur-x.xml)
 

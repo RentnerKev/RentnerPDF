@@ -5,6 +5,8 @@ const VIEW = `${TEXT} start background`
 const PLAIN = `${BOX} id bookmark marker lang dir`
 const FIELD = `${PLAIN} name label`
 const INPUT = `${FIELD} hideLabel classNames required readOnly`
+const DOCUMENT =
+    'title author subject keywords lang dir hyphenation creator creationDate modificationDate xmp standard tagged debugLayout initialView attachments'
 const INVOICE_TABLE = 'className cellClassName'
 
 /**
@@ -13,8 +15,7 @@ const INVOICE_TABLE = 'className cellClassName'
  * types of the props.
  */
 export const propertyNames = {
-    Document:
-        'title author subject keywords lang dir hyphenation creator creationDate modificationDate xmp standard tagged debugLayout initialView attachments formFields facturX eInvoice',
+    Document: `${DOCUMENT} formFields facturX eInvoice`,
     Page: 'className style background size orientation letterhead numbering mirrorMargins header footer first odd even last',
     Header: `${VIEW} on`,
     Footer: `${VIEW} on`,
@@ -44,6 +45,7 @@ export const propertyNames = {
     Marker: 'name select',
     Note: 'title color date',
     TocEntry: `${VIEW} label target format`,
+    InvoiceDocument: `${DOCUMENT} invoice profile letterhead logo intro outro className classNames`,
     InvoiceTitle: 'className',
     InvoiceParty: 'className party heading',
     InvoiceReferences: 'className',

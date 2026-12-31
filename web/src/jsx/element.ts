@@ -64,7 +64,7 @@ export function createClassicElement<P extends object>(
     return createElement(type, rest as P, source)
 }
 
-// Every invoice document has the type `InvoiceDocument`: a new function per
+// Every invoice document has the type `EInvoiceDocument`: a new function per
 // element would make equal documents differ for `sameDocument`, and `usePdf`
 // would render again on every render.
 let documentHost: PdfElement['type'] | undefined
@@ -74,7 +74,7 @@ const invoiceElements = new WeakMap<object, PdfElement>()
 /** Provides invoice data to the existing host document when it renders. */
 function withInvoice(host: PdfElement): PdfElement {
     documentHost = host.type
-    const element: PdfElement = { ...host, type: InvoiceDocument }
+    const element: PdfElement = { ...host, type: EInvoiceDocument }
     invoiceElements.set(host.props, element)
     return element
 }
@@ -83,7 +83,7 @@ function withInvoice(host: PdfElement): PdfElement {
  * Renders the host document with its invoice data in context, once the
  * full validation of its XML has passed where the evaluation can wait.
  */
-function InvoiceDocument(
+function EInvoiceDocument(
     props: DocumentProps<PdfNode>,
 ): PdfNode | Promise<PdfNode> {
     const element = invoiceElements.get(props)

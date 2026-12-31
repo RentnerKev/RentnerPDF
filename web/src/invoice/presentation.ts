@@ -126,10 +126,10 @@ function shownPartyLines(
 }
 
 /** The lines of an address, with the country if the invoice has several. */
-function invoiceAddressLines(
+export function invoiceAddressLines(
     { invoice, locale }: InvoiceModelPresentation,
     address: InvoiceAddress,
-): (string | undefined)[] {
+): string[] {
     const { seller, buyer, delivery } = invoice
     const countries = [seller, buyer, delivery ?? buyer].map(
         (party) => party.address.countryCode,
@@ -142,7 +142,7 @@ function invoiceAddressLines(
         countries.every((country) => country === countryCode)
             ? undefined
             : (displayName(locale, 'region', countryCode) ?? countryCode),
-    ]
+    ].filter(isString)
 }
 
 function deliveryLines(presentation: InvoiceModelPresentation): string[] {
@@ -153,7 +153,7 @@ function deliveryLines(presentation: InvoiceModelPresentation): string[] {
         invoiceLabels(locale).deliverTo,
         delivery.partyName ?? invoice.buyer.name,
         ...invoiceAddressLines(presentation, delivery.address),
-    ].filter(isString)
+    ]
 }
 
 function invoicePartyLines(
@@ -195,8 +195,8 @@ export function periodText(
     return end === undefined ? undefined : `${labels.until} ${end}`
 }
 
-/** For example "Invoicing period: 01.11.2026 – 30.11.2026". */
-function periodLine(
+/** For example "01.11.2026 – 30.11.2026". */
+function periodDates(
     labels: InvoiceLabels,
     locale: string,
     period: InvoicePeriod | undefined,
@@ -204,7 +204,7 @@ function periodLine(
     const [start, end] = [period?.start, period?.end].map(
         (date) => date && formatInvoiceDate(locale, date),
     )
-    return label(labels.invoicingPeriod, periodText(labels, start, end))
+    return periodText(labels, start, end)
 }
 
 /** The type and number of the invoice, for example "Credit note CN-42". */
@@ -218,28 +218,43 @@ export function titleText(
     return `${invoiceLabels(locale).documentTypes[code]} ${invoice.number}`
 }
 
-/** The numbers of the documents that belong to the invoice, and its period. */
+/**
+ * The numbers of the documents that belong to the invoice, and its period,
+ * each with its name.
+ */
+export function referenceFields({
+    invoice,
+    locale,
+}: InvoiceModelPresentation): (readonly [string, string | undefined])[] {
+    const labels = invoiceLabels(locale)
+    return [
+        ...invoice.precedingInvoices.map(
+            ({ number, issueDate }) =>
+                [
+                    labels.precedingInvoice,
+                    issueDate === undefined
+                        ? number
+                        : `${number} ${labels.dated} ${formatInvoiceDate(locale, issueDate)}`,
+                ] as const,
+        ),
+        [labels.purchaseOrder, invoice.purchaseOrderReference],
+        [labels.salesOrder, invoice.salesOrderReference],
+        [labels.contract, invoice.contractReference],
+        [labels.project, invoice.projectReference],
+        [labels.despatchAdvice, invoice.despatchAdviceReference],
+        [
+            labels.invoicingPeriod,
+            periodDates(labels, locale, invoice.invoicingPeriod),
+        ],
+    ]
+}
+
 export function referenceLines(presentation: InvoicePresentation): string[] {
     // The view of invoice XML has a section of its own for these.
     if ('rows' in presentation) return []
-    const { invoice, locale } = presentation
-    const labels = invoiceLabels(locale)
-    return [
-        ...invoice.precedingInvoices.map(({ number, issueDate }) =>
-            label(
-                labels.precedingInvoice,
-                issueDate === undefined
-                    ? number
-                    : `${number} ${labels.dated} ${formatInvoiceDate(locale, issueDate)}`,
-            ),
-        ),
-        label(labels.purchaseOrder, invoice.purchaseOrderReference),
-        label(labels.salesOrder, invoice.salesOrderReference),
-        label(labels.contract, invoice.contractReference),
-        label(labels.project, invoice.projectReference),
-        label(labels.despatchAdvice, invoice.despatchAdviceReference),
-        periodLine(labels, locale, invoice.invoicingPeriod),
-    ].filter(isString)
+    return referenceFields(presentation)
+        .map(([name, value]) => label(name, value))
+        .filter(isString)
 }
 
 /** What a line says about its item below the name. */
@@ -253,7 +268,7 @@ function itemLines(
         label(labels.sellerItemId, line.sellerItemId),
         label(labels.buyerItemId, line.buyerItemId),
         label(labels.standardId, line.standardId?.id),
-        periodLine(labels, locale, line.period),
+        label(labels.invoicingPeriod, periodDates(labels, locale, line.period)),
     ].filter(isString)
 }
 

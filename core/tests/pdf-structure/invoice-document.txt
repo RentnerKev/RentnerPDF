@@ -1,0 +1,383 @@
+invoice-document: 5 pages, PDF 1.7
+info
+  /Title "Rechnungen"
+  /Producer "RentnerPDF (version)"
+catalog
+  /Type /Catalog
+  /Lang "de"
+  /Outlines
+    /Type /Outlines
+    /Count 3
+    /First
+      -
+        /Dest [page 1 /XYZ 70.866 564.095 0]
+        /Title "Rechnung RE-2026-0042"
+      -
+        /Dest [page 2 /XYZ 70.866 564.095 0]
+        /Title "Rechnung RE-2026-0043"
+      -
+        /Dest [page 5 /XYZ 70.866 461.481 0]
+        /Title "Credit note GS-2026-0007"
+page 1
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Bold
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Bold
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 7 bytes, FNV-1a 76542a4f2e7bfbc9
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [0 -240 904 761]
+              /FontFile2 stream
+                data 5788 bytes, FNV-1a dbdfb4b95685d543
+              /FontName /SUBSET+NotoSans-Bold
+              /ItalicAngle 0
+              /StemV 168.6
+            /W [150 items, FNV-1a 906cfadf4291809b]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+      - @2
+        /Type /Font
+        /Subtype /Type0
+        /BaseFont /SUBSET+NotoSans-Regular
+        /DescendantFonts
+          -
+            /Type /Font
+            /Subtype /CIDFontType2
+            /BaseFont /SUBSET+NotoSans-Regular
+            /CIDSystemInfo
+              /Ordering "Identity"
+              /Registry "Adobe"
+              /Supplement 0
+            /CIDToGIDMap /Identity
+            /DW 0
+            /FontDescriptor
+              /Type /FontDescriptor
+              /Ascent 1069
+              /CIDSet stream
+                data 11 bytes, FNV-1a 66152ddf711d5bc1
+              /CapHeight 714
+              /Descent -293
+              /Flags 131076
+              /FontBBox [-78 -240 917 908]
+              /FontFile2 stream
+                data 7956 bytes, FNV-1a c48575e2c08f5b46
+              /FontName /SUBSET+NotoSans-Regular
+              /ItalicAngle 0
+              /StemV 95.4
+            /W [213 items, FNV-1a 650a351b25658f7e]
+        /Encoding /Identity-H
+        /ToUnicode stream
+          /Type /CMap
+          /WMode 0
+          cmap
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Muster IT GmbH · Musterstraße 1 · 12345 MusterstadtRechnung RE-2026-0042 · Seite 1 von 5"
+    "Muster IT GmbH"
+    "Musterstraße 1"
+    "12345 Musterstadt"
+    "SAMPLE"
+    "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt"
+    "Beispiel AG"
+    "Beispielweg 2"
+    "54321 Beispielstadt"
+    "Datum01.12.2026"
+    "Lieferdatum30.11.2026"
+    "Ihre ReferenzPO-2026-118"
+    "Unsere USt-IdNr.DE123456789"
+    "KontaktBuchhaltung"
+    "+49 30 12345678"
+    "rechnungen@muster-"
+    "it.example.com"
+    "Rechnung RE-2026-0042"
+    "Vielen Dank für Ihren Auftrag. Wir berechnen Ihnen:"
+    "Pos.BezeichnungMengeEinzelpreisUSt.Nettobetrag"
+    "1IT-Wartungsvertrag Dezember 20261 Einheit450,00\u{a0}€19\u{a0}%450,00\u{a0}€"
+    "2Einrichtung Firewall"
+    "Mit Übergabe und Dokumentation"
+    "Stammkundenrabatt 10\u{a0}%: -25,50\u{a0}€"
+    "3 Stunden85,00\u{a0}€19\u{a0}%229,50\u{a0}€"
+    "Positionssumme679,50\u{a0}€"
+    "USt. 19\u{a0}%129,11\u{a0}€"
+    "Zahlbetrag808,61\u{a0}€"
+    "Bezahlen per Banking-App"
+    "Zahlbar ohne Abzug."
+    "Fällig am: 15.12.2026"
+    "IBAN: DE02 1203 0000 0000 2020 51"
+    "Mit freundlichen Grüßen"
+    "Muster IT GmbH"
+page 2
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @3 stream
+        /Type /XObject
+        /Subtype /Form
+        /BBox [0 0 595.28 841.89]
+        /Matrix [1 0 0 1 0 0]
+        /Resources
+          /Font
+            -
+              /Type /Font
+              /Subtype /Type0
+              /BaseFont /SUBSET+NotoSans-Regular
+              /DescendantFonts
+                -
+                  /Type /Font
+                  /Subtype /CIDFontType2
+                  /BaseFont /SUBSET+NotoSans-Regular
+                  /CIDSystemInfo
+                    /Ordering "Identity"
+                    /Registry "Adobe"
+                    /Supplement 0
+                  /CIDToGIDMap /Identity
+                  /DW 0
+                  /FontDescriptor
+                    /Type /FontDescriptor
+                    /Ascent 1069
+                    /CIDSet stream
+                      data 6 bytes, FNV-1a 708536aad943f4bc
+                    /CapHeight 714
+                    /Descent -293
+                    /Flags 131076
+                    /FontBBox [0 -240 854 765]
+                    /FontFile2 stream
+                      data 5516 bytes, FNV-1a 91cfb147ac8bf365
+                    /FontName /SUBSET+NotoSans-Regular
+                    /ItalicAngle 0
+                    /StemV 95.4
+                  /W [123 items, FNV-1a 68eae9ffbb84a58e]
+              /Encoding /Identity-H
+              /ToUnicode stream
+                /Type /CMap
+                /WMode 0
+                cmap
+        content
+  text
+    "Muster GmbH"
+    "Beispielstraße 1"
+    "12345 Musterstadt"
+    "Muster GmbH · Geschäftsführung: N. N."
+    "Amtsgericht Musterstadt HRB 00000"
+    "Beispielbank"
+    "IBAN DE00 0000 0000 0000 0000 00"
+    "info@example.com"
+    "www.example.com"
+    "Rechnung RE-2026-0043 · Seite 2 von 5"
+    "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt"
+    "Beispiel AG"
+    "Beispielweg 2"
+    "54321 Beispielstadt"
+    "Datum01.12.2026"
+    "Lieferdatum30.11.2026"
+    "Ihre ReferenzPO-2026-118"
+    "Unsere USt-IdNr.DE123456789"
+    "KontaktBuchhaltung"
+    "+49 30 12345678"
+    "rechnungen@muster-"
+    "it.example.com"
+    "Rechnung RE-2026-0043"
+    "Pos.BezeichnungMengeEinzelpreisUSt.Nettobetrag"
+    "1Netzwerkkabel 1 m"
+    "Artikelnummer des Verkäufers: NK-100"
+    "24 Stück4,95\u{a0}€19\u{a0}%118,80\u{a0}€"
+    "2Netzwerkkabel 2 m"
+    "Artikelnummer des Verkäufers: NK-101"
+    "23 Stück5,95\u{a0}€19\u{a0}%136,85\u{a0}€"
+    "3Netzwerkkabel 3 m"
+    "Artikelnummer des Verkäufers: NK-102"
+    "22 Stück6,95\u{a0}€19\u{a0}%152,90\u{a0}€"
+    "4Netzwerkkabel 4 m"
+    "Artikelnummer des Verkäufers: NK-103"
+    "21 Stück7,95\u{a0}€19\u{a0}%166,95\u{a0}€"
+    "5Netzwerkkabel 5 m"
+    "Artikelnummer des Verkäufers: NK-104"
+    "20 Stück8,95\u{a0}€19\u{a0}%179,00\u{a0}€"
+    "6Netzwerkkabel 6 m"
+    "Artikelnummer des Verkäufers: NK-105"
+    "19 Stück9,95\u{a0}€19\u{a0}%189,05\u{a0}€"
+    "7Netzwerkkabel 7 m"
+    "Artikelnummer des Verkäufers: NK-106"
+    "18 Stück10,95\u{a0}€19\u{a0}%197,10\u{a0}€"
+    "8Netzwerkkabel 8 m"
+    "Artikelnummer des Verkäufers: NK-107"
+    "17 Stück11,95\u{a0}€19\u{a0}%203,15\u{a0}€"
+    "9Netzwerkkabel 9 m"
+    "Artikelnummer des Verkäufers: NK-108"
+    "16 Stück12,95\u{a0}€19\u{a0}%207,20\u{a0}€"
+    "10Netzwerkkabel 10 m"
+    "Artikelnummer des Verkäufers: NK-109"
+    "15 Stück13,95\u{a0}€19\u{a0}%209,25\u{a0}€"
+page 3
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @3
+  text
+    "Muster GmbH"
+    "Beispielstraße 1"
+    "12345 Musterstadt"
+    "Muster GmbH · Geschäftsführung: N. N."
+    "Amtsgericht Musterstadt HRB 00000"
+    "Beispielbank"
+    "IBAN DE00 0000 0000 0000 0000 00"
+    "info@example.com"
+    "www.example.com"
+    "Rechnung RE-2026-0043 · Seite 3 von 5"
+    "Pos.BezeichnungMengeEinzelpreisUSt.Nettobetrag"
+    "11Netzwerkkabel 11 m"
+    "Artikelnummer des Verkäufers: NK-110"
+    "14 Stück14,95\u{a0}€19\u{a0}%209,30\u{a0}€"
+    "12Netzwerkkabel 12 m"
+    "Artikelnummer des Verkäufers: NK-111"
+    "13 Stück15,95\u{a0}€19\u{a0}%207,35\u{a0}€"
+    "13Netzwerkkabel 13 m"
+    "Artikelnummer des Verkäufers: NK-112"
+    "12 Stück16,95\u{a0}€19\u{a0}%203,40\u{a0}€"
+    "14Netzwerkkabel 14 m"
+    "Artikelnummer des Verkäufers: NK-113"
+    "11 Stück17,95\u{a0}€19\u{a0}%197,45\u{a0}€"
+    "15Netzwerkkabel 15 m"
+    "Artikelnummer des Verkäufers: NK-114"
+    "10 Stück18,95\u{a0}€19\u{a0}%189,50\u{a0}€"
+    "16Netzwerkkabel 16 m"
+    "Artikelnummer des Verkäufers: NK-115"
+    "9 Stück19,95\u{a0}€19\u{a0}%179,55\u{a0}€"
+    "17Netzwerkkabel 17 m"
+    "Artikelnummer des Verkäufers: NK-116"
+    "8 Stück20,95\u{a0}€19\u{a0}%167,60\u{a0}€"
+    "18Netzwerkkabel 18 m"
+    "Artikelnummer des Verkäufers: NK-117"
+    "7 Stück21,95\u{a0}€19\u{a0}%153,65\u{a0}€"
+    "19Netzwerkkabel 19 m"
+    "Artikelnummer des Verkäufers: NK-118"
+    "6 Stück22,95\u{a0}€19\u{a0}%137,70\u{a0}€"
+    "20Netzwerkkabel 20 m"
+    "Artikelnummer des Verkäufers: NK-119"
+    "5 Stück23,95\u{a0}€19\u{a0}%119,75\u{a0}€"
+    "21Netzwerkkabel 21 m"
+    "Artikelnummer des Verkäufers: NK-120"
+    "4 Stück24,95\u{a0}€19\u{a0}%99,80\u{a0}€"
+    "22Netzwerkkabel 22 m"
+    "Artikelnummer des Verkäufers: NK-121"
+    "3 Stück25,95\u{a0}€19\u{a0}%77,85\u{a0}€"
+    "23Netzwerkkabel 23 m"
+    "Artikelnummer des Verkäufers: NK-122"
+    "2 Stück26,95\u{a0}€19\u{a0}%53,90\u{a0}€"
+    "24Netzwerkkabel 24 m"
+    "Artikelnummer des Verkäufers: NK-123"
+    "1 Stück27,95\u{a0}€19\u{a0}%27,95\u{a0}€"
+page 4
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+    /XObject
+      - @3
+  text
+    "Muster GmbH"
+    "Beispielstraße 1"
+    "12345 Musterstadt"
+    "Muster GmbH · Geschäftsführung: N. N."
+    "Amtsgericht Musterstadt HRB 00000"
+    "Beispielbank"
+    "IBAN DE00 0000 0000 0000 0000 00"
+    "info@example.com"
+    "www.example.com"
+    "Rechnung RE-2026-0043 · Seite 4 von 5"
+    "Positionssumme3.785,00\u{a0}€"
+    "Versand6,90\u{a0}€"
+    "Summe ohne USt.3.791,90\u{a0}€"
+    "USt. 19\u{a0}%720,46\u{a0}€"
+    "Summe inkl. USt.4.512,36\u{a0}€"
+    "Vorauszahlung500,00\u{a0}€"
+    "Zahlbetrag4.012,36\u{a0}€"
+    "Bezahlen per Banking-App"
+    "Zahlbar ohne Abzug."
+    "Fällig am: 15.12.2026"
+    "IBAN: DE02 1203 0000 0000 2020 51"
+page 5
+  /Type /Page
+  /Contents content
+  /MediaBox [0 0 595.28 841.89]
+  /Resources
+    /Font
+      - @1
+      - @2
+    /ProcSet [/PDF /Text /ImageC /ImageB]
+  text
+    "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt · GermanyCredit note GS-2026-0007 · Page 5 of 5"
+    "Muster IT GmbH"
+    "Musterstraße 1"
+    "12345 Musterstadt"
+    "Germany"
+    "Muster IT GmbH · Musterstraße 1 · 12345 Musterstadt · Germany"
+    "Exemple SARL"
+    "Rue de l’Exemple 2"
+    "75001 Paris"
+    "France"
+    "DateDec 1, 2026"
+    "Delivery dateNov 30, 2026"
+    "Your referencePO-2026-118"
+    "Preceding invoiceRE-2026-0041 of Nov 2,"
+    "2026"
+    "Purchase orderPO-2026-118"
+    "ContractCONTRACT-2026-3"
+    "ProjectPROJ-2026-7"
+    "Invoicing periodNov 1, 2026 – Nov 30,"
+    "2026"
+    "Your VAT IDFR12345678901"
+    "Our VAT IDDE123456789"
+    "ContactBuchhaltung"
+    "+49 30 12345678"
+    "rechnungen@muster-"
+    "it.example.com"
+    "Credit note GS-2026-0007"
+    "Deliver to: Entrepôt Exemple, Quai 3, 69001 Lyon, France"
+    "No.DescriptionQuantityUnit priceVATNet amount"
+    "1Solar module2 units€117.00Intra-community supply€234.00"
+    "Line subtotal€234.00"
+    "Intra-community supply€0.00"
+    "Amount due€234.00"
+    "We transfer the amount to your account."
+    "VAT-exempt intra-community supply"

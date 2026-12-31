@@ -1,6 +1,7 @@
 import type { DocumentAttributes } from '../components/Types/props.types.ts'
 import { validatedInvoiceToCii } from './cii.ts'
 import { checkGeneratedXml } from './generated-xml-validation.ts'
+import { localeOf } from './format.ts'
 import { invoiceError } from './issues.ts'
 import type { InvoiceXmlCheck } from './Types/generated-xml.types.ts'
 import type { Invoice, InvoiceProfile } from './Types/invoice.types.ts'
@@ -9,18 +10,6 @@ import { isInvoiceProfile } from './validation.ts'
 
 const facturXName = 'factur-x.xml'
 const xRechnungName = 'xrechnung.xml'
-
-/** Resolves the locale once for the invoice components under this document. */
-function localeOf(lang: string | undefined): string {
-    if (lang === undefined) return 'en'
-    try {
-        return new Intl.Locale(lang).toString()
-    } catch (error) {
-        if (!(error instanceof RangeError)) throw error
-        // The metadata retains the original language for PDF validation.
-        return 'en'
-    }
-}
 
 /**
  * Resolves automatic electronic invoice metadata and its child context
