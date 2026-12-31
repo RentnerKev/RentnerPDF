@@ -389,6 +389,23 @@ clientTest('an error replaces the fallback until there are pages', async () => {
 })
 
 /** Answers requests as routes do, and remembers their URLs and inputs. */
+/** The answers of routes that refuse their request. */
+const refusals: Readonly<Record<string, () => Response>> = {
+    '/api/missing': () => new Response(null, { status: 404 }),
+    '/api/refused': () =>
+        // Over HTTP a server sets this type for text; `Response` of Bun does not.
+        new Response(`customer is missing${'.'.repeat(1000)}`, {
+            status: 400,
+            headers: { 'content-type': 'text/plain;charset=UTF-8' },
+        }),
+    '/api/failed': () => new Response('at query.ts:12', { status: 500 }),
+    '/api/page': () =>
+        new Response('<h1>Not found</h1>', {
+            status: 404,
+            headers: { 'content-type': 'text/html' },
+        }),
+}
+
 function serveRoutes() {
     const requests: { url: string; input: unknown }[] = []
     const fetchFile = globalThis.fetch
@@ -401,9 +418,7 @@ function serveRoutes() {
                     new Request(`http://localhost${url}`, init),
                     (input) => {
                         requests.push({ url, input })
-                        return url === '/api/missing'
-                            ? new Response(null, { status: 404 })
-                            : formDocument(input as Form)
+                        return refusals[url]?.() ?? formDocument(input as Form)
                     },
                     { engine },
                 )
@@ -449,6 +464,24 @@ clientTest('a URL as render posts the input to its route', async () => {
         expect(errors).toHaveLength(1)
         expect(routes.requests).toHaveLength(3)
     })
+})
+
+clientTest.each([
+    ['/api/refused', `(HTTP 400): ${'customer is missing'.padEnd(500, '.')}`],
+    ['/api/failed', '(HTTP 500)'],
+    ['/api/page', '(HTTP 404)'],
+])('an error has the reason that %s gives', async (render, reason) => {
+    using routes = serveRoutes()
+    await withPreview(
+        { input: { lines: ['One'] }, render },
+        async (preview) => {
+            await preview.until(() => preview.errors.length > 0)
+            expect(preview.errors[0]).toEqual(
+                new Error(`the preview request failed ${reason}`),
+            )
+            expect(routes.requests).not.toHaveLength(0)
+        },
+    )
 })
 
 clientTest('another URL does not wait for the first one', async () => {

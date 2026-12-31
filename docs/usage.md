@@ -2989,35 +2989,20 @@ export function ServerPreview({ draft }: { draft: Draft }) {
 }
 ```
 
-The route gets `input` and returns the document:
+The route gets `input` and returns the document. The input comes from the browser, so a `schema` checks it first, for example one of [Zod](https://zod.dev): `z.object({ number: z.string(), customer: z.string() })`.
 
 <!-- snippet: web/src/tests/docs/usage/preview/preview-route.tsx#route -->
 
 ```tsx
 import { previewResponse } from '@rentnerkev/pdf/react'
-import { type Draft, Invoice } from './invoice.tsx'
-
-/** The draft comes from the browser, so the route checks it. */
-function isDraft(input: unknown): input is Draft {
-    return (
-        typeof input === 'object' &&
-        input !== null &&
-        'number' in input &&
-        typeof input.number === 'string' &&
-        'customer' in input &&
-        typeof input.customer === 'string'
-    )
-}
+import { Invoice } from './invoice.tsx'
+import { invoiceDraft } from './invoice-draft.ts'
 
 // Check the session here, as in the route of the PDF.
 export function POST(request: Request): Promise<Response> {
-    return previewResponse(request, (input) =>
-        isDraft(input) ? (
-            <Invoice {...input} />
-        ) : (
-            new Response('Invalid invoice', { status: 400 })
-        ),
-    )
+    return previewResponse(request, (draft) => <Invoice {...draft} />, {
+        schema: invoiceDraft,
+    })
 }
 ```
 
@@ -3063,7 +3048,8 @@ Both forms have the same properties:
 - **Form fields** appear with their values, but you cannot fill them in. A letterhead is a picture: its text cannot be selected or found.
 - **PDF instead of pages:** the component shows the PDF in the browser's own viewer, in an `<iframe>`, when the engine has a version with another preview format, when it cannot draw a letterhead, or when the route returns a PDF.
 - **Standards:** the rules of PDF/A and PDF/UA are checked when you export the PDF, not in the preview.
-- **`previewResponse(request, document, options)`:** `document` gets `input` as `unknown`, so check it first. It can be `async`, and a `Response` that it returns is the answer. A body that is no request of a preview gets the status 400, one above 4 MiB gets 413. When the browser no longer needs an answer, the render stops, without an error for your log. A failed render rejects, so the framework answers with its error page. `options` takes `engine`, `timeoutMs` and own `headers`, as for [`pdfResponse()`](#pdf-responses).
+- **`previewResponse(request, document, options)`:** `document` can be `async`, and a `Response` that it returns is the answer. A body that is no request of a preview gets the status 400, one above 4 MiB gets 413. `options` takes `schema`, and `engine`, `timeoutMs` and own `headers` as for [`pdfResponse()`](#pdf-responses). When the browser no longer needs an answer, the render stops, without an error for your log. A failed render rejects, so the framework answers with its error page.
+- **`schema`:** a schema of any library that follows [Standard Schema](https://standardschema.dev), such as Zod, Valibot and ArkType. `document` gets the value that the schema returns, with its type: `z.coerce.date()` makes a `Date` of the text that JSON carries. Input that does not match gets the status 400, and `document` does not run. The answer names the fields, such as `items[0].price`, and `<PdfPreview>` passes it on in its error. The messages of the schema stay out, because they can repeat what somebody typed. Without a `schema`, `input` is `unknown`: check it in `document` and return a `Response` of your own.
 - **Development:** with the [Vite plugin](#browser-assets), the open page of `vite dev` follows the document itself. After a change of its components, tokens or data, the preview renders again and a `PdfViewer` loads its URL again, without a reload of the page, so typed text stays. The viewer opens the PDF anew, without the entries in its form fields and your annotations. Files that the server opens on its own, such as a logo read with `readFile()`, need a reload, and a PDF that your route lets the browser cache stays until it expires. Builds do not change.
 - **Your route** runs the same engine work as a PDF route. Protect it with the same session, validation and [resource limits](#resource-limits). Typing sends a request per change, so the route needs a higher rate limit than an export.
 - **Personal data:** the route receives every draft, also before the user saves it. `previewResponse()` answers with `cache-control: no-store` unless your `headers` say something else. It logs nothing, except [warnings](#warnings-in-the-console-and-onwarning) during development. A `Response` of your own goes out as it is, so set `cache-control: no-store` on one that repeats the draft. Keep request bodies out of your own logs and caches. With `document`, the draft stays in the browser.

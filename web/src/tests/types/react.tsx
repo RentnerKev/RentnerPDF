@@ -12,6 +12,7 @@ import {
 } from 'react'
 import * as own from '../../index.ts'
 import * as react from '../../react.ts'
+import { labelSchema } from './standard-schema.ts'
 
 type Equal<A, B> =
     (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
@@ -257,6 +258,11 @@ export async function previewed(
     engine: own.Engine,
 ): Promise<Response> {
     void react.previewResponse(request, async () => <react.Document />)
+    void react.previewResponse(
+        request,
+        ({ label }) => <react.Document title={label.trim()} />,
+        { schema: labelSchema },
+    )
     // @ts-expect-error -- the input is unknown until the route checks it.
     void react.previewResponse(request, (input) => <p>{input.number}</p>)
     return react.previewResponse(

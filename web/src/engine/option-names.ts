@@ -30,7 +30,7 @@ export const optionNames = {
     'renderToPreview()': `${RENDER} engine timeoutMs request`,
     'pdfResponse()': 'filename download headers engine timeoutMs encryption',
     'pdfResponse(pdf)': 'filename download headers',
-    'previewResponse()': 'headers engine timeoutMs',
+    'previewResponse()': 'schema headers engine timeoutMs',
     'renderXmlInvoice()': 'fileName locale engine signal limits assetBaseUrl',
     // Of an invoice that openInvoice() opened.
     'toPdf()': 'locale engine signal',

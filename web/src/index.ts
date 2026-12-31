@@ -287,6 +287,7 @@ export type {
     PreviewHttpRequest,
     PreviewResponseOptions,
 } from './engine/Types/preview-response.types.ts'
+export type { StandardSchema } from './engine/Types/standard-schema.types.ts'
 export type {
     BackendChoice,
     BackendName,
