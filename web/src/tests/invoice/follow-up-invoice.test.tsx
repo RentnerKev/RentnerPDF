@@ -212,6 +212,45 @@ describe('createCorrection()', () => {
         }
     })
 
+    test('knows the VAT of the invoice in every way to write it', () => {
+        const lines = [
+            { ...line, tax: { category: 'S', rate: '19' } },
+            { ...line, tax: { category: 'S', rate: 19 } },
+            { ...line, tax: 19 },
+            { ...line, tax: undefined },
+            { ...line, tax: { category: 'exempt', exemptionReason: 'Care' } },
+            { ...line, tax: 7 },
+        ].map(({ name, quantity, unitPrice, tax }) => ({
+            name,
+            quantity,
+            unitPrice,
+            tax,
+        })) as InvoiceInput['lines']
+        for (const tax of [19, { category: 'S', rate: '19.0' }] as const) {
+            const saved: InvoiceInput = { ...input, tax, lines }
+            const finished = createInvoice(saved)
+            for (const source of [
+                saved,
+                finished,
+                JSON.parse(JSON.stringify(saved)),
+                JSON.parse(JSON.stringify(finished)),
+            ]) {
+                const correction = createCorrection(source, {
+                    ...corrected,
+                    tax: 16,
+                })
+                expect(correction.lines.map((item) => item.tax.rate)).toEqual([
+                    '16',
+                    '16',
+                    '16',
+                    '16',
+                    '0',
+                    '7',
+                ])
+            }
+        }
+    })
+
     test.each(formats)('is valid as %s for every sample', async (format) => {
         for (const [, sample] of samples) {
             const correction = createCorrection(sample, corrected)
@@ -272,6 +311,47 @@ describe.each([
                 'issueDate',
                 'number',
             ])
+        }
+    })
+
+    test('replaces nothing in the changes, also if it is wrong', () => {
+        for (const lines of [undefined, null, []]) {
+            const { issues } = mistakesOf(() =>
+                createAny(invoice, { ...changes, lines }),
+            )
+            expect(issues.map(({ path }) => path)).toEqual(['lines'])
+        }
+        const { issues } = mistakesOf(() =>
+            createAny(invoice, { ...changes, precedingInvoices: null }),
+        )
+        expect(issues.map(({ path }) => path)).toEqual(['precedingInvoices'])
+        const unrelated = { ...changes, precedingInvoices: undefined }
+        if (type === 'credit-note')
+            expect(create(invoice, unrelated).precedingInvoices).toEqual([])
+        else
+            expect(mistakesOf(() => create(invoice, unrelated)).issues).toEqual(
+                [expect.objectContaining({ rule: 'BR-DE-26' })],
+            )
+    })
+
+    test('needs an object with the changes', () => {
+        for (const wrong of [42, 'CN-1', true]) {
+            const { issues } = mistakesOf(() => createAny(invoice, wrong))
+            expect(issues).toHaveLength(1)
+            expect(issues[0]).toMatchObject({
+                path: 'changes',
+                message: expect.stringContaining(
+                    'the number and issueDate of the new document',
+                ) as unknown,
+            })
+            const errors: unknown[] = []
+            const options: InvoiceErrorOptions = {
+                onError: (error) => {
+                    errors.push(error)
+                },
+            }
+            expect(createAny(invoice, wrong, options)).toBeUndefined()
+            expect(errors).toHaveLength(1)
         }
     })
 

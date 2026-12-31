@@ -437,7 +437,7 @@ const corrected = createCorrection(invoice, {
 })
 ```
 
-Both name the invoice in `precedingInvoices` and take its seller, buyer, delivery and references. Every field of `createInvoice()` can be changed, and a field with the value `undefined` is left out. The invoice itself does not change. It can also be the saved input or the saved JSON of an invoice, for example from a database.
+Both name the invoice in `precedingInvoices` and take its seller, buyer, delivery and references. Every field of `createInvoice()` can be changed, and a field with the value `undefined` is left out of the new document: `lines: undefined` is a mistake, not the lines of the invoice. The invoice itself does not change. It can also be the saved input or the saved JSON of an invoice, for example from a database.
 
 |                                                | `createCreditNote()`                                                                 | `createCorrection()`      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------- |
@@ -526,6 +526,9 @@ export function InvoiceForm({ order, onCreate }: InvoiceFormProps) {
         return issues.find((issue) => issue.path === path)?.message
     }
 
+    // Mistakes in `order`, which has no fields here.
+    const others = issues.filter(({ path }) => !Object.hasOwn(draft, path))
+
     function create() {
         setIssues([])
         const invoice = createInvoice(
@@ -550,6 +553,11 @@ export function InvoiceForm({ order, onCreate }: InvoiceFormProps) {
                 error={errorAt('issueDate')}
                 onChange={(issueDate) => setDraft({ ...draft, issueDate })}
             />
+            {others.map(({ path, message }) => (
+                <p key={`${path} ${message}`} role="alert">
+                    {path}: {message}
+                </p>
+            ))}
             <button>Create invoice</button>
         </form>
     )

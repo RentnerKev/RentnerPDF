@@ -42,6 +42,9 @@ export function InvoiceForm({ order, onCreate }: InvoiceFormProps) {
         return issues.find((issue) => issue.path === path)?.message
     }
 
+    // Mistakes in `order`, which has no fields here.
+    const others = issues.filter(({ path }) => !Object.hasOwn(draft, path))
+
     function create() {
         setIssues([])
         const invoice = createInvoice(
@@ -66,6 +69,11 @@ export function InvoiceForm({ order, onCreate }: InvoiceFormProps) {
                 error={errorAt('issueDate')}
                 onChange={(issueDate) => setDraft({ ...draft, issueDate })}
             />
+            {others.map(({ path, message }) => (
+                <p key={`${path} ${message}`} role="alert">
+                    {path}: {message}
+                </p>
+            ))}
             <button>Create invoice</button>
         </form>
     )

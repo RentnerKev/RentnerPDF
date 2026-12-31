@@ -101,13 +101,22 @@ export class RentnerPdfError extends Error {
         }
         if (options?.details !== undefined) {
             this.details = Object.freeze({ ...options.details })
-            const { issues } = options.details
             // Not enumerable: a log of the error has them in its details.
-            if (issues !== undefined)
+            if (code === 'INVOICE_INVALID')
                 Object.defineProperty(this, 'issues', {
-                    value: JSON.parse(issues),
+                    value: readIssues(options.details.issues),
                 })
         }
+    }
+}
+
+/** The mistakes in `details.issues`; `undefined` for any other text. */
+function readIssues(json = ''): readonly InvoiceIssue[] | undefined {
+    try {
+        const issues: unknown = JSON.parse(json)
+        return Array.isArray(issues) ? issues : undefined
+    } catch {
+        return undefined
     }
 }
 

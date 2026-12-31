@@ -1,9 +1,9 @@
 // Credit notes and corrected invoices: documents about an invoice that the
 // buyer already has.
 import { newInvoice, reportIssues } from './create-invoice.ts'
-import { inputFields } from './fields.ts'
 import { languageOfCountry } from './invoice-language.ts'
 import { expected, inputRule } from './issues.ts'
+import { isSameTax } from './tax.ts'
 import type { InvoiceErrorOptions } from './Types/invoice-error.types.ts'
 import type {
     Invoice,
@@ -21,20 +21,6 @@ const creditTerms = {
     en: 'This amount will be credited to you.',
 }
 
-/** Whether two values of the input are the same VAT, also after JSON. */
-function isSameTax(
-    tax: InvoiceInput['tax'],
-    other: InvoiceInput['tax'],
-): boolean {
-    if (typeof tax !== 'object' || typeof other !== 'object')
-        return tax === other
-    return inputFields.tax.every(
-        (field) =>
-            Reflect.get(Object(tax), field) ===
-            Reflect.get(Object(other), field),
-    )
-}
-
 /** `items` without the VAT that they have from the invoice. */
 function withoutTax<Item extends Pick<InvoiceInput, 'tax'>>(
     items: readonly Item[] | undefined,
@@ -46,13 +32,32 @@ function withoutTax<Item extends Pick<InvoiceInput, 'tax'>>(
     )
 }
 
-/** Why there can be no credit note or corrected invoice about `invoice`. */
-function refusal(invoice: InvoiceInput): string | undefined {
+/** Why there can be no credit note or corrected invoice of these values. */
+function refusal(
+    invoice: InvoiceInput,
+    changes: InvoiceChanges,
+): Omit<InvoiceIssue, 'rule'> | undefined {
     if (typeof invoice !== 'object' || invoice === null)
-        return expected('an invoice from createInvoice()', invoice)
-    return invoice.type === 'credit-note'
-        ? 'Expected an invoice, but got a credit note. The buyer does not pay it, so it cannot be credited or replaced by a corrected invoice'
-        : undefined
+        return {
+            path: 'invoice',
+            message: expected('an invoice from createInvoice()', invoice),
+        }
+    if (invoice.type === 'credit-note')
+        return {
+            path: 'invoice',
+            message:
+                'Expected an invoice, but got a credit note. The buyer does not pay it, so it cannot be credited or replaced by a corrected invoice',
+        }
+    // Without any changes, the number and the date are what is missing.
+    return typeof (changes ?? {}) === 'object'
+        ? undefined
+        : {
+              path: 'changes',
+              message: expected(
+                  'an object with the number and issueDate of the new document',
+                  changes,
+              ),
+          }
 }
 
 /** Another `type` in the changes, which TypeScript does not allow. */
@@ -83,37 +88,32 @@ function followUp(
     defaults: Partial<InvoiceInput>,
     options: Partial<InvoiceErrorOptions> | undefined,
 ): Invoice | undefined {
-    const message = refusal(invoice)
-    if (message !== undefined)
-        return reportIssues(
-            [{ rule: inputRule, path: 'invoice', message }],
-            options,
-        )
+    const issue = refusal(invoice, changes)
+    if (issue !== undefined)
+        return reportIssues([{ rule: inputRule, ...issue }], options)
     const { number, issueDate, tax } = invoice
     // The lines of a finished invoice have its VAT, and a new one is for them.
     const items =
         changes?.tax === undefined
             ? {}
             : {
-                  lines: withoutTax(invoice.lines, tax) ?? [],
+                  lines: withoutTax(invoice.lines, tax),
                   charges: withoutTax(invoice.charges, tax),
                   allowances: withoutTax(invoice.allowances, tax),
               }
-    const input: InvoiceInput = {
+    const input = {
         ...invoice,
         ...items,
+        precedingInvoices: [{ number, issueDate }],
         ...defaults,
         ...changes,
-        lines: changes?.lines ?? items.lines ?? invoice.lines,
-        precedingInvoices: changes?.precedingInvoices ?? [
-            { number, issueDate },
-        ],
         // Never those of the invoice, also if somebody forgets the new ones.
         number: changes?.number,
         issueDate: changes?.issueDate,
         type,
     }
-    return newInvoice(input, options, typeIssues(changes, type))
+    // It reports a field that is `undefined` but must not be.
+    return newInvoice(input as InvoiceInput, options, typeIssues(changes, type))
 }
 
 /**
