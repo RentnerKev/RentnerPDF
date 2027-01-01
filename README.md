@@ -14,22 +14,22 @@ RentnerPDF is a PDF engine for JavaScript and TypeScript with a Rust core. Build
 
 ## Performance
 
-| Focus area                                          | RentnerPDF v1.3.3        | RentnerPDF v1.4.0        | Change | pdfmake                 | React-PDF               |
+| Focus area                                          | RentnerPDF v1.4.0        | RentnerPDF v1.5.0        | Change | pdfmake                 | React-PDF               |
 | --------------------------------------------------- | ------------------------ | ------------------------ | ------ | ----------------------- | ----------------------- |
-| 10,000 invoices, 4 concurrent renders               | 1846.5 docs/s, 126.4 MiB | 1858.2 docs/s, 127.4 MiB | +0.6%  | 89.5 docs/s, 1.14 GiB   | 73.7 docs/s, 6.91 GiB   |
-| HTTP invoice server, timer drift p99                | 0.93 ms at 3839.4 PDFs/s | 0.93 ms at 3861.5 PDFs/s | -0.5%  | 146.4 ms at 42.8 PDFs/s | 177.0 ms at 36.2 PDFs/s |
-| 500-page statement, 24,000 rows with running totals | 250.0 ms, 315.5 MiB      | 248.6 ms, 318.2 MiB      | -0.5%  | Not supported           | Not supported           |
-| 100-page text report                                | 30.7 ms, 185.3 MiB       | 31.4 ms, 184.2 MiB       | +2.0%  | 763.4 ms, 579.6 MiB     | 3277.7 ms, 1.09 GiB     |
+| 10,000 invoices, 4 concurrent renders               | 1858.2 docs/s, 127.4 MiB | 1822.8 docs/s, 132.5 MiB | -1.9%  | 83.3 docs/s, 1.22 GiB   | 70.3 docs/s, 7.53 GiB   |
+| HTTP invoice server, timer drift p99                | 0.93 ms at 3861.5 PDFs/s | 0.93 ms at 3785.3 PDFs/s | +0.6%  | 120.5 ms at 48.5 PDFs/s | 155.0 ms at 39.9 PDFs/s |
+| 500-page statement, 24,000 rows with running totals | 248.6 ms, 318.2 MiB      | 254.4 ms, 313.4 MiB      | +2.3%  | Not supported           | Not supported           |
+| 100-page text report                                | 31.4 ms, 184.2 MiB       | 32.5 ms, 188.3 MiB       | +3.8%  | 726.3 ms, 578.6 MiB     | 2920.3 ms, 1.79 GiB     |
 
 ### PDF viewers
 
 | First visible page · median / p90 | RentnerPDF   | Chromium iframe | React-PDF 11.1.0 | PDF.js 6.5.438 |
 | --------------------------------- | ------------ | --------------- | ---------------- | -------------- |
-| 1-page invoice                    | 152 / 182 ms | 254 / 267 ms    | 225 / 230 ms     | 183 / 190 ms   |
-| 100-page text report              | 173 / 187 ms | 348 / 371 ms    | 217 / 236 ms     | 183 / 195 ms   |
-| 500-page statement                | 192 / 206 ms | 370 / 383 ms    | 241 / 254 ms     | 204 / 211 ms   |
+| 1-page invoice                    | 150 / 169 ms | 254 / 267 ms    | 225 / 230 ms     | 183 / 190 ms   |
+| 100-page text report              | 178 / 190 ms | 348 / 371 ms    | 217 / 236 ms     | 183 / 195 ms   |
+| 500-page statement                | 196 / 202 ms | 370 / 383 ms    | 241 / 254 ms     | 204 / 211 ms   |
 
-Chromium 159 · 12 fresh browser contexts per cell · Includes viewer startup and PDF transfer over localhost. RentnerPDF is [projected](docs/benchmarks.md#viewer-projection) onto the published v1.3.3 run, and the other viewers keep their figures from it while their versions are the same.
+Chromium 159 · 12 fresh browser contexts per cell · Includes viewer startup and PDF transfer over localhost. RentnerPDF is [projected](docs/benchmarks.md#viewer-projection) onto the published v1.4.0 run, and the other viewers keep their figures from it while their versions are the same.
 
 [Generation results](docs/benchmarks.md) · [Viewer results](docs/benchmarks.md#pdf-viewers)
 
