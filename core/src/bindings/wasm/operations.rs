@@ -222,6 +222,18 @@ pub(super) fn encrypt_pdf(
     Ok(())
 }
 
+/// The dictionary in buffer 0 for the line breaks of one script, for all
+/// engines.
+#[cfg(any(test, not(feature = "line-break-dictionaries")))]
+pub(super) fn supply_dictionary(request: &[u8]) -> Result<(), Error> {
+    let mut input = Reader::new(request);
+    let slot = input.u32()?;
+    input.finish()?;
+    let file = read_buffer(0, buffer_length(0)?)?;
+    crate::text::dictionaries::supply(slot, &file)
+        .ok_or_else(|| Error::new(crate::ErrorCode::Internal, "the file holds no dictionary"))
+}
+
 /// The invoice of the PDF in buffer 0: its name in the metadata, absent
 /// without an invoice, and its XML as the result's bytes.
 pub(super) fn invoice_file(

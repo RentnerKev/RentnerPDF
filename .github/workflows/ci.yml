@@ -84,6 +84,10 @@ jobs:
               run: |
                   cargo clippy --locked --lib --target wasm32-unknown-unknown \
                     -- --cfg rentnerpdf_wasm
+                  # The engine for browsers, which loads its dictionaries.
+                  cargo clippy --locked --lib --target wasm32-unknown-unknown \
+                    --no-default-features --features live-preview \
+                    -- --cfg rentnerpdf_wasm
                   # The modules of the viewer, as scripts/build-wasm.ts builds them.
                   for module in \
                     'rentnerpdf_host_images' \

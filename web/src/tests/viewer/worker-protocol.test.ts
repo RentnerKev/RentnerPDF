@@ -186,6 +186,25 @@ function pixelsOf(reply: ViewerResponse): PdfPageFrame {
     return reply.frame
 }
 
+/** The lines of each page of the open document, from top to bottom. */
+async function linesOf(pages: number): Promise<string[][]> {
+    const lines: string[][] = []
+    for (let index = 0; index < pages; index += 1) {
+        // eslint-disable-next-line no-await-in-loop -- One message after another.
+        const read = await send({ type: 'content', index })
+        if (read.type !== 'content') throw new Error('no content')
+        const byPlace = new Map<number, string>()
+        for (const { text, y } of read.content.text) {
+            const place = Math.round(y)
+            byPlace.set(place, (byPlace.get(place) ?? '') + text)
+        }
+        lines.push(
+            [...byPlace].toSorted(([a], [b]) => a - b).map(([, text]) => text),
+        )
+    }
+    return lines
+}
+
 async function openLayout(changes: Partial<ViewerLayoutInput>) {
     return send({
         type: 'open',
@@ -482,6 +501,7 @@ describe('the files next to the worker', () => {
     const { fetch } = globalThis
     const { readFile } = promises
     let isOffline = false
+    let dictionaries = true
     const folder = new URL('../../', import.meta.url)
     function available(path: string) {
         if (isOffline) throw new Error(`offline: ${path}`)
@@ -489,7 +509,13 @@ describe('the files next to the worker', () => {
     }
     const readFiles = spyOn(promises, 'readFile').mockImplementation((async (
         url: URL,
-    ) => readFile(available(`fonts/${fileName(url)}`))) as typeof readFile)
+    ) => {
+        const name = fileName(url)
+        const isDictionary = name.endsWith('.bin')
+        if (isDictionary && !dictionaries) throw new Error('Not found')
+        const place = isDictionary ? 'wasm/pkg' : 'fonts'
+        return readFile(available(`${place}/${name}`))
+    }) as typeof readFile)
     beforeAll(() => {
         globalThis.fetch = (async (url: URL) =>
             fetch(available(`wasm/pkg/${fileName(url)}`))) as typeof fetch
@@ -775,6 +801,33 @@ describe('the files next to the worker', () => {
         })
     })
 
+    test('have the dictionary for the text of a form', async () => {
+        await openOwn(pdfFile('pdf/viewer-form.pdf'))
+        const request: ViewerRequest = {
+            type: 'fill',
+            pdf: form,
+            values: { notes: 'ภาษาไทยเป็นภาษาที่มีระดับเสียง' },
+            fonts: [
+                new Blob([
+                    new Uint8Array(fixture('fonts/NotoSansThai-Regular.ttf')),
+                ]),
+            ],
+        }
+        dictionaries = false
+        expect(await send(request)).toMatchObject({
+            type: 'failed',
+            error: {
+                rentnerpdf: {
+                    message: expect.stringContaining(
+                        'rentnerpdf_dictionary_thai.bin',
+                    ),
+                },
+            },
+        })
+        dictionaries = true
+        expect(await send(request)).toMatchObject({ type: 'exported' })
+    })
+
     test('set the text of a layout without fonts', async () => {
         deliver({ data: { type: 'prepare', layout: true } })
         expect(
@@ -783,6 +836,58 @@ describe('the files next to the worker', () => {
             type: 'opened',
             sizes: Float64Array.of(200, 100),
         })
+    })
+
+    test('have the dictionary for the line breaks of a text', async () => {
+        const thai =
+            'ภาษาไทยเป็นภาษาที่มีระดับเสียงของคำแน่นอนและไม่มีการเว้นวรรคระหว่างคำในประโยค'.repeat(
+                20,
+            )
+        const input = layout(
+            {
+                fonts: [
+                    new Blob([
+                        new Uint8Array(
+                            fixture('fonts/NotoSansThai-Regular.ttf'),
+                        ),
+                    ]),
+                ],
+            },
+            thai,
+        )
+        const source = { layout: input }
+        const withoutDictionary = {
+            type: 'failed',
+            error: {
+                rentnerpdf: {
+                    code: 'INCOMPLETE_RENDER',
+                    message: expect.stringContaining(
+                        'rentnerpdf_dictionary_thai.bin, the dictionary for the line breaks of this text: offline: ',
+                    ),
+                },
+            },
+        }
+        await openOwn({ type: 'open', source: { layout: layout({}, 'Text') } })
+        await offline(async () => {
+            expect(await openLayout(input)).toMatchObject(withoutDictionary)
+        })
+        const shown = await openOwn({ type: 'open', source })
+        if (shown.type !== 'opened') throw new Error('not opened')
+        const pages = shown.sizes.length / 2
+        expect(pages).toBeGreaterThan(1)
+        const lines = await linesOf(pages)
+        expect(lines[0]!.length).toBeGreaterThan(1)
+
+        // The writer breaks the lines at the same places.
+        const written = await send({ type: 'export', source })
+        if (written.type !== 'exported') throw new Error('not exported')
+        const reopened = await openOwn({
+            type: 'open',
+            source: { pdf: written.pdf },
+        })
+        if (reopened.type !== 'opened') throw new Error('not opened')
+        expect(reopened.sizes).toEqual(shown.sizes)
+        expect(await linesOf(pages)).toEqual(lines)
     })
 
     test('write the PDF of a layout', async () => {

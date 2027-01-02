@@ -11,6 +11,7 @@ import type { BunPlugin } from 'bun'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+    browserWasmFiles,
     engineWasmFiles,
     invoiceWasmFiles,
     viewerWasmFiles,
@@ -145,11 +146,7 @@ async function copyStatic(outDir: string): Promise<void> {
         copyInto(wasmPackage, engineWasmFiles, resolve(outDir, 'lib/pkg')),
         copyInto(
             wasmPackage,
-            [
-                ...viewerWasmFiles,
-                ...invoiceWasmFiles,
-                'rentnerpdf_wasm_bg.wasm',
-            ],
+            [...viewerWasmFiles, ...invoiceWasmFiles, ...browserWasmFiles],
             resolve(outDir, 'wasm/pkg'),
         ),
         copyInto(fonts, fontFiles, resolve(outDir, 'fonts')),

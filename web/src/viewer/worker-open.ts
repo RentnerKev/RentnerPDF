@@ -19,6 +19,7 @@ import {
 } from './worker-engine.ts'
 import { readLayout } from './worker-layout.ts'
 import { post } from './worker-port.ts'
+import { runLayout } from './worker-supplies.ts'
 
 /** Opens a document and tells the page about it, or what it needs first. */
 export async function open({
@@ -45,24 +46,29 @@ export async function open({
         if (!('rpdf_viewer_open_layout' in viewer))
             throw new Error('Expected the layout viewer module')
         const layoutViewer = viewer as LayoutExports
-        for (const [font, isDefault] of fonts) {
-            write(layoutViewer, font)
-            check(layoutViewer.rpdf_viewer_add_font(Number(isDefault)))
-        }
-        for (const rule of source.layout.fontFallback) {
-            const names = [rule.script, rule.language ?? '', ...rule.families]
-            write(
-                layoutViewer,
-                utf8Encoder().encode(names.map((name) => `${name}\0`).join('')),
-            )
-            check(layoutViewer.rpdf_viewer_add_font_fallback())
-        }
-        for (const asset of assets) {
-            write(layoutViewer, asset)
-            check(layoutViewer.rpdf_viewer_add_asset())
-        }
-        write(layoutViewer, ir)
-        check(layoutViewer.rpdf_viewer_open_layout())
+        const { fontFallback } = source.layout
+        await runLayout(layoutViewer, () => {
+            for (const [font, isDefault] of fonts) {
+                write(layoutViewer, font)
+                check(layoutViewer.rpdf_viewer_add_font(Number(isDefault)))
+            }
+            for (const { script, language, families } of fontFallback) {
+                const names = [script, language ?? '', ...families]
+                write(
+                    layoutViewer,
+                    utf8Encoder().encode(
+                        names.map((name) => `${name}\0`).join(''),
+                    ),
+                )
+                check(layoutViewer.rpdf_viewer_add_font_fallback())
+            }
+            for (const asset of assets) {
+                write(layoutViewer, asset)
+                check(layoutViewer.rpdf_viewer_add_asset())
+            }
+            write(layoutViewer, ir)
+            check(layoutViewer.rpdf_viewer_open_layout())
+        })
         return emitOpened(layoutViewer, compiled, isReturned, skipsView)
     }
 

@@ -2003,7 +2003,7 @@ const engine = await createEngine({
 - **Fallback order:** the `font-family` stack (`font-['Inter',sans-serif]`), the default family (the first registered font's, with all its weights; a condensed or expanded font stays on its own), every other registered font in registration order, then the bundled Noto Sans. Emoji (`😀`, `👍🏽`, `🇩🇪`, `1️⃣`, joined sequences) prefer color fonts and stay one glyph; other characters prefer fonts without color glyphs. Characters no font covers draw as empty boxes and produce a `MISSING_GLYPH` warning; `strict` makes it a `FONT_NOT_FOUND` error.
 - **Missing families:** text whose `font-family` names no registered family uses the default family and produces an `UNREGISTERED_FONT` warning, once per family and document. It names the family, the font used instead and the registered families with their weights, with a `suggestion` for a misspelled name. This applies to classes, `style`, theme tokens and SVG text. `font-serif` and `font-mono` need a font of their own too: register one and set `--font-serif` or `--font-mono` to its family. The default `font-sans` stands for the default family and does not warn.
 - **Faces:** a family's faces are separate files; `font-bold`, `italic` and `font-stretch-*` pick them by CSS font matching. Register the fonts you need. Set `style.fontSynthesis` to `'weight'`, `'style'` or `'weight style'` to synthesize a missing bold or italic face. The default is `'none'`.
-- **Scripts:** Arabic, Hebrew, Devanagari, Thai, Chinese and other scripts are shaped with their script and the text's `lang` (for language-specific forms). Thai, Lao, Khmer and Myanmar break between dictionary words; Chinese and Japanese between characters, never before closing punctuation.
+- **Scripts:** Arabic, Hebrew, Devanagari, Thai, Chinese and other scripts are shaped with their script and the text's `lang` (for language-specific forms). Thai, Lao, Khmer and Myanmar break between dictionary words, which the browser loads with the first such text; Chinese and Japanese between characters, never before closing punctuation.
 
 A variable font is registered once and serves every weight, width and slant its axes cover; `font-*`, `font-stretch-*` and `italic` select the instance, and `fontVariationSettings` (or `[font-variation-settings:'wght'_650]`) sets axes directly:
 
@@ -3163,6 +3163,8 @@ The path is that of an app with `assetBaseUrl="/rentnerpdf/"`. In a Vite app wit
 
 The viewer loads three parts of the engine only when a PDF needs them: the decoders for JPEG 2000 and JBIG2 images, which some scanners write, about 0.1 MB, the decryption of PDFs with a password, also about 0.1 MB, and the writer for form values, highlights and comments, about 0.3 MB. The decryption loads as soon as the viewer finds that a PDF is encrypted. A PDF that only has an owner password opens without a prompt, and the viewer does not apply its restrictions on printing and copying. The writer loads once a page with form fields is on screen or the first highlight or comment is added, so it is there when the user saves. Apps with an `assetBaseUrl` serve them with the other files in `dist/wasm/pkg/` ([browser assets](#browser-assets)). Keep the files available, and the token of a signed `assetBaseUrl` valid, for as long as a viewer can be open: it also loads fonts on demand. A page whose images need a missing decoder fails with `INCOMPLETE_RENDER`; a new `assetBaseUrl` opens the PDF again.
 
+The viewer lays out a RentnerPDF document itself (`<PdfViewer document>`), and the text of some form values. With Thai, Lao, Khmer or Myanmar text, it loads the dictionary of the script from the same folder, so the lines break as in the PDF. Without the file, it shows an error that names it.
+
 #### PDFs with a password
 
 `PdfViewer` asks for the password itself, or takes it as `password`. In your own code, `openPdf()` takes `password` and tells `onError` if the PDF does not open. It then returns `undefined`, so a wrong password needs no `try`:
@@ -3760,7 +3762,14 @@ export function engineInOwnWorker(): Promise<WorkerEngine> {
 
 ### Browser assets
 
-The worker engine and `createEngine({ backend: 'wasm' })` in a browser need the WebAssembly engine (`rentnerpdf_wasm_bg.wasm`) and, unless `defaultFont: false`, the bundled fonts. The script of the package's worker is `rentnerpdf_worker.js`; your own worker and `createEngine()` load `rentnerpdf_wasm.js` instead.
+Rendering in a browser needs the WebAssembly engine and, unless `defaultFont: false`, the bundled fonts:
+
+| What renders                                                                                                  | Script                 | Engine                                              |
+| ------------------------------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------------------- |
+| The package's worker: `usePdf()`, `<PdfPreview>`, `<PdfDownload>` and `createWorkerEngine()` without `worker` | `rentnerpdf_worker.js` | `rentnerpdf_browser.wasm`, about 1.3 MB with Brotli |
+| [Your own worker](#your-own-worker) and `createEngine({ backend: 'wasm' })`                                   | `rentnerpdf_wasm.js`   | `rentnerpdf_wasm_bg.wasm`, about 2 MB with Brotli   |
+
+Both write the same PDF. The smaller engine leaves out the word dictionaries for the line breaks of Thai, Lao, Khmer and Myanmar. The worker loads the one that a document needs, 0.1 to 0.3 MB, before it renders such a text for the first time (`rentnerpdf_dictionary_thai.bin` and so on). Let your server compress `.wasm` files: without compression, the smaller engine has 4.3 MB.
 
 - **Vite**, also with TanStack Start: add the [plugin](recipes/tanstack-start.md#configuration) to `vite.config.ts`. Rendering in the browser needs nothing else.
 
@@ -3789,12 +3798,12 @@ Not in this release:
 
 Where the bundler does not serve the files:
 
-1. Copy `dist/wasm/pkg/` and `dist/fonts/` of the installed `@rentnerkev/pdf` into the app's static files and keep both folder names, for example to `public/rentnerpdf/wasm/pkg/` and `public/rentnerpdf/fonts/`. Copy them in a build step, so they always match the installed version. Files from a version before 1.2.0 are refused with an error that names their version.
+1. Copy `dist/wasm/pkg/` and `dist/fonts/` of the installed `@rentnerkev/pdf` into the app's static files and keep both folder names, for example to `public/rentnerpdf/wasm/pkg/` and `public/rentnerpdf/fonts/`. Copy them in a build step, so they always match the installed version and new files come along, such as `rentnerpdf_browser.wasm` and the dictionaries since 1.5.1. Files from a version before 1.2.0 are refused with an error that names their version.
 2. Pass the directory to the engine: `createWorkerEngine({ assetBaseUrl: '/rentnerpdf/' })`, which `usePdf()` and `<PdfPreview>` then take as `engine`, or `createEngine({ backend: 'wasm', assetBaseUrl: '/rentnerpdf/' })`. A relative URL resolves against the page. The worker comes from there too, and browsers start workers only from the origin of the page: for a directory on another origin, such as a CDN, pass [your own worker](#your-own-worker). A query on the URL, such as the token of a signed CDN URL, is added to every file the engine loads from there.
 
 A Vite app that copied the files before the plugin served them can remove its copies and `assetBaseUrl`; otherwise its build holds the files twice. Keep both for workers imported with `?worker&inline`.
 
-`wasmModule` takes the `.wasm` file from elsewhere, for example from `@rentnerkev/pdf/wasm-binary` as an asset URL (`import wasmUrl from '@rentnerkev/pdf/wasm-binary?url'` in Vite), and `fonts` with `defaultFont: false` replaces the default fonts; the glue still loads from `wasm/pkg/` under `assetBaseUrl`. The worker engine resolves a relative `wasmModule` URL against the page, like `assetBaseUrl`. Without `assetBaseUrl`, the engine looks next to its bundled code: the glue and the package's worker in `./pkg/` and the fonts in `../fonts/`, relative to the chunk that holds the loader, as the [playground build](../scripts/playground/build.ts) lays them out. Only the first WebAssembly engine of a page or worker loads the engine, with its `assetBaseUrl` and `wasmModule`.
+`wasmModule` takes the `.wasm` file from elsewhere, for example from `@rentnerkev/pdf/wasm-binary` as an asset URL (`import wasmUrl from '@rentnerkev/pdf/wasm-binary?url'` in Vite). That is the larger engine with all dictionaries, also for the package's worker. `fonts` with `defaultFont: false` replaces the default fonts; the glue still loads from `wasm/pkg/` under `assetBaseUrl`. The worker engine resolves a relative `wasmModule` URL against the page, like `assetBaseUrl`. Without `assetBaseUrl`, the engine looks next to its bundled code: the glue and the package's worker in `./pkg/` and the fonts in `../fonts/`, relative to the chunk that holds the loader, as the [playground build](../scripts/playground/build.ts) lays them out. Only the first WebAssembly engine of a page or worker loads the engine, with its `assetBaseUrl` and `wasmModule`.
 
 ## Errors, warnings and diagnostics
 

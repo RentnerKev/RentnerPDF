@@ -80,7 +80,7 @@ thread_local! {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_abi_version() -> u32 {
-    9
+    10
 }
 
 // Layouts are complete, so none of their objects is missing.

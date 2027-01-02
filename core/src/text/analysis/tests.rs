@@ -75,7 +75,7 @@ fn thai_gap_eligibility_protects_attached_vowels_marks_controls_and_punctuation(
         analysis.break_before.fill(true);
         assert_eq!(
             analysis.expansion_gap_before(left.chars().count(), 0),
-            allowed && cfg!(feature = "line-break-dictionaries"),
+            allowed,
             "{left}|{right}"
         );
     }

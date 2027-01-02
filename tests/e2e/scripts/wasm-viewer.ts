@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const [engine, viewer, layout, images, security, writer] = process.argv
+const [engine, browser, viewer, layout, images, security, writer] = process.argv
     .slice(2)
     .map((path) => new WebAssembly.Module(readFileSync(path)))
 assert.ok(
-    engine && viewer && layout && images && security && writer,
-    'Pass the engine and the PDF, layout, image, security and writer WASM files',
+    engine && browser && viewer && layout && images && security && writer,
+    'Pass both engines and the PDF, layout, image, security and writer WASM files',
 )
 
 // Each binary must export just its own entry points.
@@ -45,6 +45,11 @@ const pages = [
 ]
 assert.ok(entries(engine).includes('rpdf_abi_version'))
 assert.ok(!entries(engine).some((name) => name.startsWith('rpdf_viewer_')))
+// The engine for browsers asks for its dictionaries.
+assert.deepEqual(
+    entries(browser),
+    [...entries(engine), 'rpdf_take_missing_dictionaries'].toSorted(),
+)
 assert.deepEqual(
     entries(viewer),
     own(
@@ -66,8 +71,10 @@ assert.deepEqual(
         'rpdf_viewer_',
         ...pages,
         'add_asset',
+        'add_dictionary',
         'add_font',
         'add_font_fallback',
+        'take_missing_dictionaries',
         'open_layout',
         'shape',
         'unpack_font',
@@ -116,8 +123,8 @@ let decodes = 0
 const host = { images: { decode: () => (decodes++, 0) } }
 
 for (const [module, name, expected] of [
-    [layout, 'rpdf_viewer_abi_version', 9],
-    [writer, 'rpdf_viewer_abi_version', 9],
+    [layout, 'rpdf_viewer_abi_version', 10],
+    [writer, 'rpdf_viewer_abi_version', 10],
     [images, 'rpdf_images_abi_version', 1],
     [security, 'rpdf_security_abi_version', 1],
 ] as const) {
@@ -131,7 +138,7 @@ function call(name: string, ...args: number[]): number {
     return (operation as (...args: number[]) => number)(...args)
 }
 
-assert.equal(call('abi_version'), 9)
+assert.equal(call('abi_version'), 10)
 const pdf = readFileSync('fixtures/pdf/letterhead.pdf')
 const pointer = call('input', pdf.length)
 assert.ok(pointer > 0)

@@ -35,6 +35,8 @@ export interface InitOutput {
     readonly rpdf_result_len: (part: number) => number
     readonly rpdf_release: () => void
     readonly rpdf_engine_drop: (handle: number) => void
+    /** Only in the engine for browsers, which has no dictionaries. */
+    readonly rpdf_take_missing_dictionaries?: () => number
 }
 
 export type WasmBytes = ArrayBuffer | ArrayBufferView

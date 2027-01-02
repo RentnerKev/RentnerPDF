@@ -252,7 +252,7 @@ fn engines_report_their_limits_and_close() {
     runtime.last_handle = u32::MAX;
     let error = call(&mut runtime, 2, 0, &engine_request(false, &[]), &[]).expect_err("no handle");
     assert_eq!(error.code, "INTERNAL");
-    let error = call(&mut runtime, 17, 2, &none, &[]).expect_err("an unknown operation");
+    let error = call(&mut runtime, 18, 2, &none, &[]).expect_err("an unknown operation");
     assert_eq!(error.message, "unknown WebAssembly operation");
 }
 
@@ -709,4 +709,27 @@ fn the_invoice_of_a_pdf_has_its_name_in_the_metadata() {
     let request = Request::default().u32(0);
     let error = call(&mut runtime, 15, engine, &request, &[&source]).expect_err("extra metadata");
     assert_eq!(error.code, "INVALID_DOCUMENT");
+}
+
+#[test]
+fn a_dictionary_of_the_host_is_checked() {
+    let lao = include_bytes!("../../text/segmentation/dictionaries/lo.trie");
+    let mut file = (lao.len() as u32).to_le_bytes().to_vec();
+    let params = ::brotli::enc::BrotliEncoderParams {
+        quality: 5,
+        ..Default::default()
+    };
+    ::brotli::BrotliCompress(&mut &lao[..], &mut file, &params).unwrap();
+
+    let mut runtime = Runtime::default();
+    let mut supply = |slot, file: &[u8]| {
+        let request = Request::default().u32(slot);
+        call(&mut runtime, 17, 0, &request, &[file])
+    };
+    supply(1, &file).expect("a dictionary");
+    for (slot, file) in [(1, &b"<!doctype html>"[..]), (4, &file)] {
+        let failure = supply(slot, file).expect_err("no dictionary");
+        assert_eq!(failure.code, "INTERNAL");
+        assert_eq!(failure.message, "the file holds no dictionary");
+    }
 }

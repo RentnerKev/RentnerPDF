@@ -81,6 +81,7 @@ function build(
         join(dist, 'assets/rentnerpdf_viewer-worker.js'),
         [
             'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_invoice-test.wasm',
+            'rentnerpdf_browser-test.wasm',
             ...viewerModules,
         ].join('; /assets/'),
     )
@@ -94,7 +95,9 @@ function build(
 const starter = [
     'rentnerpdf_worker-test.js',
     'wasm/pkg/rentnerpdf_worker.js',
-    'rentnerpdf_wasm_bg-test.wasm',
+    'rentnerpdf_browser-test.wasm',
+    'rentnerpdf_dictionary_thai-test.bin',
+    'wasm/pkg/rentnerpdf_dictionary_lao.bin',
     'NotoSans-Bold-test.ttf',
     'fonts/NotoSans-BoldItalic.ttf',
 ].join()
@@ -110,6 +113,7 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
     try {
         expect(() => checkBuild(output.dist)).not.toThrow()
         for (const [name, budget] of [
+            ['rentnerpdf_browser', 4352],
             ['rentnerpdf_viewer', 1120],
             ['rentnerpdf_viewer_images', 640],
             ['rentnerpdf_viewer_security', 240],
@@ -137,12 +141,28 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
         // The worker reads invoice XML for pages that cannot.
         writeFileSync(
             worker,
-            ['rpdf_viewer_open', ...viewerModules].join('; /assets/'),
+            [
+                'rpdf_viewer_open',
+                'rentnerpdf_browser-test.wasm',
+                ...viewerModules,
+            ].join('; /assets/'),
         )
         expect(() => checkBuild(output.dist)).toThrow(
             'does not use the bundled WASM',
         )
         writeFileSync(worker, 'rpdf_viewer_open')
+        expect(() => checkBuild(output.dist)).toThrow(
+            'does not use the bundled WASM',
+        )
+        // The engine of servers is not the one that the viewer uses.
+        writeFileSync(
+            worker,
+            [
+                'rpdf_viewer_open; /assets/rentnerpdf_invoice-test.wasm',
+                '/assets/rentnerpdf_wasm_bg-test.wasm',
+                ...viewerModules,
+            ].join('; /assets/'),
+        )
         expect(() => checkBuild(output.dist)).toThrow(
             'does not use the bundled WASM',
         )
@@ -175,6 +195,15 @@ test('rejects engine code in a page, a worker without the engine and missing or 
             // Also in the chunk that starts the worker.
             {
                 'client-d4.js': `${starter}; import("rentnerpdf_wasm-test.js")`,
+                'pdf.worker-b2.js': worker,
+            },
+            engineAssets,
+            'assets/client-d4.js: rentnerpdf_wasm',
+        ],
+        [
+            // The worker of the package has the smaller engine.
+            {
+                'client-d4.js': `${starter}; "rentnerpdf_wasm_bg-test.wasm"`,
                 'pdf.worker-b2.js': worker,
             },
             engineAssets,

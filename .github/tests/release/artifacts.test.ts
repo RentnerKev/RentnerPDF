@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+    browserTarget,
     invoiceTarget,
     viewerTargets,
     wasmTarget,
@@ -99,6 +100,11 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/native/binding.generated.d.ts',
             'dist/wasm/pkg/rentnerpdf_wasm.js',
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
+            'dist/wasm/pkg/rentnerpdf_browser.wasm',
+            'dist/wasm/pkg/rentnerpdf_dictionary_thai.bin',
+            'dist/wasm/pkg/rentnerpdf_dictionary_lao.bin',
+            'dist/wasm/pkg/rentnerpdf_dictionary_khmer.bin',
+            'dist/wasm/pkg/rentnerpdf_dictionary_myanmar.bin',
             'dist/wasm/pkg/rentnerpdf_worker.js',
             'dist/wasm/pkg/rentnerpdf_viewer.js',
             'dist/wasm/pkg/rentnerpdf_viewer.wasm',
@@ -120,7 +126,7 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
                 '',
                 `| \`${target}\` | \`${profile}\` |`,
                 ...(target === wasmTarget
-                    ? [...viewerTargets, invoiceTarget].map(
+                    ? [browserTarget, ...viewerTargets, invoiceTarget].map(
                           (variant) => `| \`${variant}\` | \`${profile}\` |`,
                       )
                     : []),
@@ -190,6 +196,11 @@ test('requires public exports, fonts, bindings and every bundled engine and reje
             'dist/native/binding.generated.d.ts',
             'dist/wasm/pkg/rentnerpdf_wasm.js',
             'dist/wasm/pkg/rentnerpdf_wasm_bg.wasm',
+            'dist/wasm/pkg/rentnerpdf_browser.wasm',
+            'dist/wasm/pkg/rentnerpdf_dictionary_thai.bin',
+            'dist/wasm/pkg/rentnerpdf_dictionary_lao.bin',
+            'dist/wasm/pkg/rentnerpdf_dictionary_khmer.bin',
+            'dist/wasm/pkg/rentnerpdf_dictionary_myanmar.bin',
             'dist/wasm/pkg/rentnerpdf_worker.js',
             'dist/wasm/pkg/rentnerpdf_viewer.js',
             'dist/wasm/pkg/rentnerpdf_viewer.wasm',

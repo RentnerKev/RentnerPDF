@@ -3,7 +3,6 @@
 // `EngineOptions.assetBaseUrl` or the adjacent pkg directory from the local
 // build or the published package.
 import { assetUrl, readFileUrl } from '../engine/asset-base.ts'
-import { engineModuleUrl } from './file-urls.ts'
 import type { WasmBinding, WasmModuleSource } from './Types/binding.types.ts'
 
 const moduleFile = 'rentnerpdf_wasm_bg.wasm'
@@ -40,6 +39,14 @@ function glueUrl(assetBaseUrl?: string): string {
               import.meta.url,
           ).href
         : assetUrl('wasm/pkg/rentnerpdf_wasm.js', assetBaseUrl).href
+}
+
+/** The module that `pkg/` next to this file holds, found in the same way. */
+function engineModuleUrl(): URL {
+    return new URL(
+        /* @vite-ignore */ './pkg/rentnerpdf_wasm_bg.wasm',
+        import.meta.url,
+    )
 }
 
 /**

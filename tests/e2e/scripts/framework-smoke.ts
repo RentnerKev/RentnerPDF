@@ -123,7 +123,7 @@ export const nativeImport =
 
 const engineMarkers: readonly RegExp[] = [
     /NativeEngine/,
-    /rentnerpdf_w(?:asm|orker)/,
+    /rentnerpdf_(?:wasm|worker|browser|dictionary)/,
     // The native addons' file names; the JSX runtime's
     // `Symbol.for('rentnerpdf.element')` keys belong in client code.
     nativeImport,

@@ -37,6 +37,8 @@ impl Runtime {
     }
 
     fn call(&mut self, op: u32, engine: u32) -> u32 {
+        #[cfg(any(test, not(feature = "line-break-dictionaries")))]
+        crate::text::dictionaries::begin();
         let mut result = std::mem::take(&mut self.result);
         result.clear();
         let mut request = std::mem::take(&mut self.request);
@@ -160,6 +162,8 @@ impl Runtime {
             14 => operations::merge_pdfs(self.engine(handle)?, request, result),
             15 => operations::invoice_file(self.engine(handle)?, request, result),
             16 => operations::encrypt_pdf(self.engine(handle)?, request, result),
+            #[cfg(any(test, not(feature = "line-break-dictionaries")))]
+            17 => operations::supply_dictionary(request),
             _ => Err(invalid("unknown WebAssembly operation")),
         }
     }

@@ -288,8 +288,8 @@ const selections = [
         // the browser (#581): about 63,790 bytes. Lists with their items
         // (#584): about 65,150 bytes. The markup of React components
         // (#586): 66,010 bytes. `issues` of an error (#592): about 66,460
-        // bytes.
-        budget: 65 * 1024,
+        // bytes. 1.5.1: the URLs of the dictionaries (#617): about +570 B.
+        budget: 65.75 * 1024,
         excluded: [...engineModules, 'worker/serve', 'invoice/'],
     },
     {
@@ -302,9 +302,12 @@ const selections = [
         // 1.4.0: function declarations: +266 B, 10,520 bytes. No more code
         // for WebAssembly files from before 1.2.0 (#537): -512 B, 10,162
         // bytes. 1.5.0: password protection (#547): +469 B, 10,631 bytes.
-        // The markup of React components (#586): 11,061 bytes.
+        // The markup of React components (#586): 11,061 bytes. 1.5.1:
+        // renders that can start again (#617): about +60 B. The code that
+        // loads the dictionaries stays in the worker of the package.
         budget: 11 * 1024,
         excluded: [
+            'wasm/dictionaries',
             'jsx/evaluate',
             'engine/encode',
             'worker/client',
@@ -430,9 +433,14 @@ const selections = [
         // from `file()` (#581): 74,218 bytes. The names of the options of
         // `openInvoice()` (#583): 74,251 bytes. Lists with their items
         // (#584): 75,502 bytes. `issues` of an error (#592): about 75,930
-        // bytes.
-        budget: 74.25 * 1024,
-        excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
+        // bytes. 1.5.1: renders that can start again (#617): about +80 B.
+        budget: 74.5 * 1024,
+        excluded: [
+            'native/host.cjs',
+            'wasm/node-path',
+            'wasm/dictionaries',
+            'invoice/',
+        ],
     },
 ]
 
@@ -536,10 +544,17 @@ for (const { entry, symbol, budget, excluded } of selections) {
             symbol === 'createEngine' ||
             symbol === 'createWorkerEngine'
         ) {
-            expect(code).toContain('rentnerpdf_wasm_bg.wasm')
+            // The worker of the package has the smaller engine, others the
+            // one of `createEngine()`.
+            expect(code.includes('rentnerpdf_browser.wasm')).toBe(
+                symbol === 'createWorkerEngine',
+            )
+            expect(code.includes('rentnerpdf_wasm_bg.wasm')).toBe(
+                symbol !== 'createWorkerEngine',
+            )
             expect(code).toMatch(defaultFontAsset)
         } else {
-            expect(code).not.toContain('rentnerpdf_wasm_bg.wasm')
+            expect(code).not.toMatch(/rentnerpdf_(?:wasm_bg|browser)\.wasm/)
             expect(code).not.toMatch(defaultFontAsset)
         }
     })
@@ -604,7 +619,12 @@ test('only the viewer requests automatic worker, WASM and font assets', () => {
             // For the PDFs that a password protects.
             "viewer/worker-assets.js: './rentnerpdf_viewer_security.wasm'",
             "viewer/worker-assets.js: './rentnerpdf_viewer_writer.wasm'",
-            "viewer/worker-assets.js: './rentnerpdf_wasm_bg.wasm'",
+            // For the PDF of a layout, and the line breaks of some scripts.
+            "viewer/worker-assets.js: './rentnerpdf_browser.wasm'",
+            "viewer/worker-assets.js: './rentnerpdf_dictionary_thai.bin'",
+            "viewer/worker-assets.js: './rentnerpdf_dictionary_lao.bin'",
+            "viewer/worker-assets.js: './rentnerpdf_dictionary_khmer.bin'",
+            "viewer/worker-assets.js: './rentnerpdf_dictionary_myanmar.bin'",
             // The worker reads for a page that cannot instantiate the reader.
             "viewer/worker-assets.js: './rentnerpdf_invoice.wasm'",
             "viewer/worker-assets.js: '../../fonts/NotoSans-Regular.ttf'",

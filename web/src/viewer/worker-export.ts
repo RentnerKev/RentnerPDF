@@ -1,6 +1,7 @@
 import { engineError, withEngineErrorData } from '../engine/errors.ts'
 import { mergeParts, pageEntries } from '../engine/page-export.ts'
 import * as binding from '../wasm/abi.ts'
+import { withDictionaries } from '../wasm/dictionaries.ts'
 import type { WasmEngine } from '../wasm/Types/binding.types.ts'
 import { readBlob } from './blobs.ts'
 import { maxPdfBytes } from './limits.ts'
@@ -11,6 +12,7 @@ import type {
 import type { LayoutBytes } from './Types/worker.types.ts'
 import { engineUrl } from './worker-assets.ts'
 import { readLayout } from './worker-layout.ts'
+import { loadDictionary } from './worker-supplies.ts'
 
 // Only a print or download of a direct layout, the PDF of invoice XML, an
 // export of selected pages and merging need the PDF writer.
@@ -19,11 +21,11 @@ function loadWriter() {
 }
 
 /** The PDF that `produce` gets from an engine with the fonts of a layout. */
-function writePdf(
+async function writePdf(
     produce: (engine: WasmEngine) => Uint8Array,
     fonts: LayoutBytes['fonts'] = [],
     fontFallback: ViewerLayoutInput['fontFallback'] = [],
-): Blob {
+): Promise<Blob> {
     const values = binding.createWasmValues(binding, {
         engineError,
         withEngineErrorData,
@@ -35,7 +37,14 @@ function writePdf(
         options.addFontFallback(rule.script, [...rule.families], rule.language)
     const engine = values.instantiateEngine(options, fonts)
     try {
-        return new Blob([produce(engine) as Uint8Array<ArrayBuffer>], {
+        const pdf = await withDictionaries(() => produce(engine), {
+            takeMissing: binding.takeMissingDictionaries,
+            supply: (slot) =>
+                loadDictionary(slot, (file) =>
+                    binding.supplyDictionary(slot, file),
+                ),
+        })
+        return new Blob([pdf as Uint8Array<ArrayBuffer>], {
             type: 'application/pdf',
         })
     } finally {

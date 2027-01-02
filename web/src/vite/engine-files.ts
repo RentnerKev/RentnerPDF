@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { posix } from 'node:path'
 import { defaultFontFiles } from '../engine/default-font-urls.ts'
+import { dictionaryFiles } from '../wasm/dictionaries.ts'
 import { packageModulePath, packageRoot } from './client-bundle.ts'
 import type {
     DevServerLike,
@@ -20,6 +21,8 @@ const engineFiles: ReadonlyMap<string, string> = new Map([
     ...[
         'rentnerpdf_wasm.js',
         'rentnerpdf_wasm_bg.wasm',
+        'rentnerpdf_browser.wasm',
+        ...dictionaryFiles,
         'rentnerpdf_invoice.wasm',
         'rentnerpdf_worker.js',
     ].map((name) => [name, `${packageRoot}wasm/pkg/${name}`] as const),

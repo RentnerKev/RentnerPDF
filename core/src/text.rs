@@ -69,6 +69,14 @@ pub(crate) use lines::MeasuredLines;
 pub(crate) use model::{LineLayout, ShapedParagraph, ShapedText, SpanEdge};
 pub(crate) use paint::ShapedGlyph;
 pub(crate) use run_cache::{DEFAULT_MAX_RUNS, RunCache};
+#[cfg(any(
+    test,
+    all(
+        not(feature = "line-break-dictionaries"),
+        any(rentnerpdf_wasm, rentnerpdf_layout_viewer)
+    )
+))]
+pub(crate) use segmentation::dictionaries;
 pub(crate) use truncate::{Ellipsis, Truncation};
 
 use std::borrow::Cow;

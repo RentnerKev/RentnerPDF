@@ -1,4 +1,5 @@
 import {
+    browserBinary,
     imagesBinary,
     invoiceBinary,
     layoutBinary,
@@ -6,6 +7,7 @@ import {
     viewerBinary,
     writerBinary,
 } from './engine-inputs.ts'
+import { dictionaryFiles } from '../web/src/wasm/dictionaries.ts'
 import { isRecord } from './lib/runtime.ts'
 import type {
     NativeTarget,
@@ -78,6 +80,8 @@ export const engineWasmFiles = [
     'rentnerpdf_wasm.js',
     'rentnerpdf_wasm_bg.wasm',
 ] as const
+/** The engine of the workers in a browser, and the dictionaries it loads. */
+export const browserWasmFiles = [browserBinary, ...dictionaryFiles] as const
 export const viewerWasmFiles = [
     'rentnerpdf_viewer.js',
     viewerBinary,
@@ -92,6 +96,7 @@ export const renderWorkerFiles = ['rentnerpdf_worker.js'] as const
 export const invoiceWasmFiles = [invoiceBinary] as const
 export const wasmFiles = [
     ...engineWasmFiles,
+    ...browserWasmFiles,
     ...viewerWasmFiles,
     ...renderWorkerFiles,
     ...invoiceWasmFiles,

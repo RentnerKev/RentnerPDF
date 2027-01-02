@@ -16,6 +16,8 @@ export type WorkerProtocol = 'rentnerpdf-worker/1'
 /** The files of the package that its own render worker loads, as URLs. */
 export interface WorkerEngineFiles {
     readonly module: string
+    /** Loaded once a document needs them; in the order of `dictionaryFiles`. */
+    readonly dictionaries: readonly string[]
     readonly fonts: readonly string[]
 }
 

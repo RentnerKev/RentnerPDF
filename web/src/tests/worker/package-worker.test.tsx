@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { createEngine, createWorkerEngine } from '../../index.ts'
 import type { WorkerEngine } from '../../index.ts'
 import { Document, Page, Text } from '../../components/components.ts'
+import { dictionaryFiles } from '../../wasm/dictionaries.ts'
 import { fixture } from '../fixtures.ts'
 import { same } from '../same-bytes.ts'
 import { settle } from '../settle.ts'
@@ -46,6 +47,19 @@ const invoice = (
     </Document>
 )
 
+const thaiFont = fixture('fonts/NotoSansThai-Regular.ttf')
+const thai = (
+    <Document creationDate="2026-01-02T03:04:05Z">
+        <Page size="A6" className="p-4">
+            <Text>
+                {'ภาษาไทยเป็นภาษาที่มีระดับเสียงของคำแน่นอนและไม่มีการเว้นวรรคระหว่างคำในประโยค'.repeat(
+                    20,
+                )}
+            </Text>
+        </Page>
+    </Document>
+)
+
 describe('the worker of the package', () => {
     test('renders the same bytes as the engine on the page', async () => {
         const [worker, page] = await Promise.all([
@@ -56,6 +70,20 @@ describe('the worker of the package', () => {
             expect(worker.version).toBe(page.version)
             expect(
                 same(await worker.render(invoice), await page.render(invoice)),
+            ).toBe(true)
+        } finally {
+            await page.close()
+        }
+    })
+
+    test('loads the dictionary of a text and breaks its lines alike', async () => {
+        const [worker, page] = await Promise.all([
+            opened({ fonts: [thaiFont] }),
+            createEngine({ backend: 'wasm', fonts: [thaiFont] }),
+        ])
+        try {
+            expect(
+                same(await worker.render(thai), await page.render(thai)),
             ).toBe(true)
         } finally {
             await page.close()
@@ -94,7 +122,7 @@ describe('the worker of the package', () => {
         const folder = mkdtempSync(join(tmpdir(), 'rentnerpdf-worker-'))
         folders.push(folder)
         const base = pathToFileURL(`${folder}/`).href
-        const engine = 'wasm/pkg/rentnerpdf_wasm_bg.wasm'
+        const engine = 'wasm/pkg/rentnerpdf_browser.wasm'
         for (const file of ['wasm/pkg/rentnerpdf_worker.js', engine, 'fonts'])
             cpSync(new URL(file, source), join(folder, file), {
                 recursive: true,
@@ -117,7 +145,19 @@ describe('the worker of the package', () => {
             })
             cpSync(new URL(file, source), join(folder, file))
         }
-        expect((await opened({ assetBaseUrl: base })).backend).toBe('wasm')
+        // Only a document with such a text needs its dictionary.
+        const working = await opened({ assetBaseUrl: base, fonts: [thaiFont] })
+        expect(working.backend).toBe('wasm')
+        await working.render(invoice)
+        const dictionary = 'wasm/pkg/rentnerpdf_dictionary_thai.bin'
+        expect(await settle(working.render(thai))).toMatchObject({
+            code: 'INTERNAL',
+            message: expect.stringContaining(
+                `Cannot load a dictionary for line breaks from ${base}${dictionary}: `,
+            ),
+        })
+        cpSync(new URL(dictionary, source), join(folder, dictionary))
+        expect((await working.renderDetailed(thai)).warnings).toEqual([])
     })
 })
 
@@ -131,7 +171,10 @@ describe('starting it', () => {
             options: { type: 'module' },
         })
         expect(worker?.init().files).toEqual({
-            module: new URL('wasm/pkg/rentnerpdf_wasm_bg.wasm', source).href,
+            module: new URL('wasm/pkg/rentnerpdf_browser.wasm', source).href,
+            dictionaries: dictionaryFiles.map(
+                (file) => new URL(`wasm/pkg/${file}`, source).href,
+            ),
             fonts: ['Regular', 'Bold', 'Italic', 'BoldItalic'].map(
                 (style) => new URL(`fonts/NotoSans-${style}.ttf`, source).href,
             ),
@@ -165,7 +208,8 @@ describe('starting it', () => {
         }
         const media = 'https://app.example/_next/static/media'
         expect(fake.started[0]?.init().files).toEqual({
-            module: `${media}/rentnerpdf_wasm_bg.wasm`,
+            module: `${media}/rentnerpdf_browser.wasm`,
+            dictionaries: dictionaryFiles.map((file) => `${media}/${file}`),
             fonts: ['Regular', 'Bold', 'Italic', 'BoldItalic'].map(
                 (style) => `${media}/NotoSans-${style}.ttf`,
             ),
@@ -182,7 +226,10 @@ describe('starting it', () => {
             'https://app.example/pdf/wasm/pkg/rentnerpdf_worker.js?v=1',
         )
         expect(worker?.init().files).toMatchObject({
-            module: 'https://app.example/pdf/wasm/pkg/rentnerpdf_wasm_bg.wasm?v=1',
+            module: 'https://app.example/pdf/wasm/pkg/rentnerpdf_browser.wasm?v=1',
+            dictionaries: expect.arrayContaining([
+                'https://app.example/pdf/wasm/pkg/rentnerpdf_dictionary_lao.bin?v=1',
+            ]),
             fonts: expect.arrayContaining([
                 'https://app.example/pdf/fonts/NotoSans-Bold.ttf?v=1',
             ]),

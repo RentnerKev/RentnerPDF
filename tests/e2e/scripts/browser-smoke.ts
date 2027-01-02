@@ -181,6 +181,13 @@ const viewerWasmBudgets = {
 } as const
 
 /**
+ * Raw bytes of the engine that a page downloads to render, about 30 % of
+ * which are left with Brotli. A new part that few documents need belongs in
+ * a file of its own, like the dictionaries.
+ */
+const browserWasmBudget = 4352 * 1024
+
+/**
  * The files that the render engine and the invoice reader load at run time.
  * The viewer uses some of them as well.
  */
@@ -188,6 +195,11 @@ export const engineFiles = [
     ['rentnerpdf_wasm', 'js'],
     ['rentnerpdf_worker', 'js'],
     ['rentnerpdf_wasm_bg', 'wasm'],
+    ['rentnerpdf_browser', 'wasm'],
+    ['rentnerpdf_dictionary_thai', 'bin'],
+    ['rentnerpdf_dictionary_lao', 'bin'],
+    ['rentnerpdf_dictionary_khmer', 'bin'],
+    ['rentnerpdf_dictionary_myanmar', 'bin'],
     ['rentnerpdf_invoice', 'wasm'],
     ['NotoSans-Regular', 'ttf'],
     ['NotoSans-Bold', 'ttf'],
@@ -200,7 +212,7 @@ export const engineFiles = [
  * worker of the package, as they are in the package and in a build.
  */
 const workerFileNames =
-    /(?:rentnerpdf_w(?:orker|asm_bg)|NotoSans-\w+)(?:-[\w-]+)?\.(?:js|wasm|ttf)/g
+    /(?:rentnerpdf_(?:worker|browser|dictionary_\w+)|NotoSans-\w+)(?:-[\w-]+)?\.(?:js|wasm|bin|ttf)/g
 
 /** An import of that worker, which would load the engine on the page. */
 const workerImport =
@@ -293,6 +305,8 @@ export function checkBuild(dist: string): void {
     const viewerWasm = [
         ...Object.keys(viewerWasmBudgets),
         'rentnerpdf_viewer_layout',
+        // Writes the PDF of a layout, an export and a merge.
+        'rentnerpdf_browser',
     ].map(bundled)
     if (viewers.length !== 1 || viewerWasm.includes(undefined))
         throw new Error('Expected the bundled viewer worker and its WASM files')
@@ -301,6 +315,13 @@ export function checkBuild(dist: string): void {
             throw new Error(
                 `${module}.wasm exceeds its ${budget / 1024} KiB WASM budget`,
             )
+    if (
+        statSync(join(assets, bundled('rentnerpdf_browser')!)).size >
+        browserWasmBudget
+    )
+        throw new Error(
+            `rentnerpdf_browser.wasm exceeds its ${browserWasmBudget / 1024} KiB WASM budget`,
+        )
     // The viewer's invoice tab loads the invoice reader on first use, from
     // the copy that the bundler emits for the viewer.
     const invoiceWasm = bundled('rentnerpdf_invoice')!

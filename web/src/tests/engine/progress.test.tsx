@@ -91,6 +91,28 @@ describe('throttleProgress', () => {
         report(4, 2, 2, 1)
         expect(passed).toEqual([99, 102, 200, 402])
     })
+
+    test('leaves out what a render repeats after it starts again', () => {
+        let now = 0
+        const passed: number[] = []
+        const report = throttleProgress(
+            (_stage, _page, _pages, fraction) => passed.push(fraction),
+            () => now,
+        )
+        for (const [stage, fraction] of [
+            [0, 0],
+            [1, 0.3],
+            [0, 0],
+            [1, 0.1],
+            [1, 0.35],
+            [2, 0.5],
+            [4, 1],
+        ] as const) {
+            report(stage, -1, -1, fraction)
+            now += PROGRESS_INTERVAL_MS
+        }
+        expect(passed).toEqual([0.3, 0.35, 0.5, 1])
+    })
 })
 
 describe('progressReporter', () => {
