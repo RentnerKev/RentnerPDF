@@ -1,10 +1,21 @@
 // What a page asks for only once it draws: substitutes for fonts that a PDF
-// does not embed, and the module for some image formats.
-import { readFontFiles } from '../engine/default-fonts.ts'
-import { engineError } from '../engine/errors.ts'
+// does not embed, and the module for some image formats. And what a layout
+// needs for its line breaks: the dictionaries of some scripts.
+import { readFontFile, readFontFiles } from '../engine/default-fonts.ts'
+import { engineError, errorMessage } from '../engine/errors.ts'
+import { withDictionaries } from '../wasm/dictionaries.ts'
 import { lacksImageModule, useImageModule } from './image-module.ts'
-import type { PdfExports, ViewerExports } from './Types/worker.types.ts'
-import { moduleUrls, prepareModule, standardFontUrls } from './worker-assets.ts'
+import type {
+    LayoutExports,
+    PdfExports,
+    ViewerExports,
+} from './Types/worker.types.ts'
+import {
+    dictionaryUrls,
+    moduleUrls,
+    prepareModule,
+    standardFontUrls,
+} from './worker-assets.ts'
 import { write } from './worker-engine.ts'
 
 const standardFonts = new Map<number, Promise<Uint8Array>>()
@@ -77,4 +88,42 @@ export async function supplyImageModule(): Promise<boolean> {
     })
     useImageModule(compiled)
     return true
+}
+
+/**
+ * Hands `supply` the dictionary for a slot. Without it, the text would break
+ * at other places than in the PDF.
+ */
+export async function loadDictionary(
+    slot: number,
+    supply: (file: Uint8Array) => void,
+): Promise<void> {
+    const url = dictionaryUrls[slot]!
+    try {
+        supply(await readFontFile(url))
+    } catch (cause) {
+        throw engineError(
+            'INCOMPLETE_RENDER',
+            `Cannot use ${url.href}, the dictionary for the line breaks of this text: ${errorMessage(cause)}`,
+        )
+    }
+}
+
+/**
+ * Runs the layout module, and again with each dictionary that its text
+ * needs. `run` writes the input, which the module consumes.
+ */
+export function runLayout(
+    layout: LayoutExports,
+    run: () => void,
+): Promise<void> {
+    return withDictionaries(run, {
+        missing: () => layout.rpdf_viewer_missing_dictionaries(),
+        supply: (slot) =>
+            loadDictionary(slot, (file) => {
+                write(layout, file)
+                if (layout.rpdf_viewer_add_dictionary(slot) !== 0)
+                    throw new Error('the file holds no dictionary')
+            }),
+    })
 }

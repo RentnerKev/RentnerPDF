@@ -1,7 +1,9 @@
 import { copyFile, mkdir, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { dictionaryFiles } from '../web/src/wasm/dictionaries.ts'
 import {
+    browserBinary,
     cargoMessages,
     collectCargoInputs,
     imagesBinary,
@@ -15,6 +17,7 @@ import {
     writeCargoInputs,
     writerBinary,
 } from './engine-inputs.ts'
+import { packDictionary } from './lib/pack-dictionary.ts'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const core = resolve(root, 'core')
@@ -92,8 +95,11 @@ const viewerArgs = [
 // inlining themselves. The layout keeps the normal optimization.
 // The invoice reader loads on first use; it is optimized for size too.
 // So do the image decoders, the decryption and the writer of the viewer.
+// Browsers download their engine, so it is optimized for size and leaves out
+// the dictionaries, which most documents do not need. Servers keep the other.
 const [
     engine,
+    browser,
     viewer,
     layout,
     images,
@@ -105,6 +111,17 @@ const [
     renderWorker,
 ] = await Promise.all([
     compile('engine', ['--', '--cfg', 'rentnerpdf_wasm']),
+    compile('browser', [
+        '--no-default-features',
+        '--features',
+        'live-preview',
+        '--target-dir',
+        'target/browser',
+        '--',
+        '--cfg',
+        'rentnerpdf_wasm',
+        ...(debug ? [] : ['-Copt-level=s']),
+    ]),
     compile('viewer', [
         ...viewerArgs,
         'target/viewer',
@@ -166,6 +183,7 @@ await mkdir(output, { recursive: true })
 const lockSha256 = sha256(join(core, 'Cargo.lock'))
 const binaries = [
     ['rentnerpdf_wasm_bg.wasm', engine],
+    [browserBinary, browser],
     [viewerBinary, viewer],
     [layoutBinary, layout],
     [imagesBinary, images],
@@ -177,6 +195,9 @@ await Promise.all([
     Bun.write(resolve(output, 'rentnerpdf_wasm.js'), facade),
     Bun.write(resolve(output, 'rentnerpdf_viewer.js'), viewerWorker),
     Bun.write(resolve(output, 'rentnerpdf_worker.js'), renderWorker),
+    ...dictionaryFiles.map((file) =>
+        Bun.write(resolve(output, file), packDictionary(core, file)),
+    ),
     ...binaries.map(async ([file, inputs]) => {
         const binary = resolve(output, file)
         await copyFile(inputs.binary, binary)

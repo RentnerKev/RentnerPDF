@@ -40,6 +40,7 @@ const Operation = {
     MergePdfs: 14,
     InvoiceFile: 15,
     EncryptPdf: 16,
+    SupplyDictionary: 17,
 } as const
 
 let active: WasmInstance | undefined
@@ -656,6 +657,31 @@ export function engineVersion(): string {
         undefined,
         (result) => new WireReader(result(0)).string(),
     )
+}
+
+/**
+ * The slots of the dictionaries that the last call missed, one bit each; none
+ * in an engine that has its dictionaries.
+ */
+export function missingDictionaries(): number {
+    return (active?.exports.rpdf_missing_dictionaries?.() ?? 0) >>> 0
+}
+
+/** Hands all engines the dictionary file for a slot. */
+export function supplyDictionary(slot: number, file: Uint8Array): void {
+    const request = new WireWriter()
+    request.u32(slot)
+    try {
+        currentInstance().call(
+            Operation.SupplyDictionary,
+            0,
+            request,
+            { read: () => file },
+            () => undefined,
+        )
+    } catch (error) {
+        throw error instanceof EngineFailure ? new Error(error.message) : error
+    }
 }
 
 export function irVersion(): number {

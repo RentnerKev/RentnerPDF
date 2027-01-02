@@ -1,10 +1,10 @@
 //! Per-character text analysis: bidi levels (UAX #9), scripts (UAX #24),
 //! grapheme clusters (UAX #29) and line break opportunities (UAX #14).
 //!
-//! Native and WebAssembly use the same break rules. The default
-//! `line-break-dictionaries` feature supplies dictionary breaks within Thai,
-//! Lao, Khmer and Myanmar text. Without the feature, only the rule-based
-//! breaks and transitions between scripts are available.
+//! Native and WebAssembly use the same break rules. Breaks within Thai, Lao,
+//! Khmer and Myanmar text come from dictionaries, which the default
+//! `line-break-dictionaries` feature builds in. Without the feature, the host
+//! supplies them, and a text that needs a missing one stops the render.
 
 use std::ops::Range;
 
@@ -278,7 +278,7 @@ impl Analysis {
     /// shaped cluster must contain its entire last grapheme.
     pub(super) fn expansion_gap_before(&self, index: usize, previous_text_start: usize) -> bool {
         let script = &self.scripts[index];
-        let thai = cfg!(feature = "line-break-dictionaries") && script == b"Thai";
+        let thai = script == b"Thai";
         if index == 0
             || !(thai || matches!(script, b"Hani" | b"Hira" | b"Kana"))
             || !self.break_before[index]

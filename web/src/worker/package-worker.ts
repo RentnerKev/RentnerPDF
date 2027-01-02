@@ -2,7 +2,11 @@
 // `createWorkerEngine()` without `worker`.
 import { resolveLocationUrl } from '../engine/asset-base.ts'
 import { defaultFontUrls } from '../engine/default-font-urls.ts'
-import { engineModuleUrl, renderWorkerUrl } from '../wasm/file-urls.ts'
+import {
+    browserModuleUrl,
+    dictionaryUrls,
+    renderWorkerUrl,
+} from '../wasm/file-urls.ts'
 import type { StartedWorker } from './Types/connection.types.ts'
 import type { RenderWorkerPort } from './Types/worker-engine.types.ts'
 
@@ -35,7 +39,8 @@ export function startPackageWorker(
     return {
         port: new Worker(script, { type: 'module' }),
         files: {
-            module: absolute(engineModuleUrl(assetBaseUrl)),
+            module: absolute(browserModuleUrl(assetBaseUrl)),
+            dictionaries: dictionaryUrls(assetBaseUrl).map(absolute),
             fonts: defaultFontUrls(assetBaseUrl).map(absolute),
         },
         missing: `cannot load the render worker from ${absolute(script)}. With Vite, add rentnerPdf() from '@rentnerkev/pdf/vite' to the plugins. Where the bundler does not serve the engine files, copy them and pass assetBaseUrl (usage guide, "Browser assets").`,

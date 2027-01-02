@@ -2,6 +2,9 @@
 //! The dictionary assets preserve the four ExtendedV2 payloads. See
 //! THIRD_PARTY_NOTICES.md and scripts/generate-segmentation-dictionaries.ts.
 
+#[cfg(any(test, not(feature = "line-break-dictionaries")))]
+pub(crate) mod supplied;
+
 /// Returns UTF-8 break offsets relative to a contiguous run of V1 complex
 /// line-break properties, including the end of each script's subrun.
 pub(super) fn breaks(run: &str) -> Vec<usize> {
@@ -25,6 +28,8 @@ pub(super) fn breaks(run: &str) -> Vec<usize> {
     breaks
 }
 
+/// The scripts that write words without spaces. Hosts number the files of
+/// the dictionaries in this order.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Script {
     Thai,
@@ -35,6 +40,10 @@ enum Script {
 }
 
 impl Script {
+    /// All but [`Script::Other`], the last one.
+    #[cfg(any(test, not(feature = "line-break-dictionaries")))]
+    const WITH_DICTIONARY: usize = Self::Other as usize;
+
     fn of(ch: char) -> Self {
         // The V1 segmenter has a fixed mapping for complex line-break runs:
         // the code points of each script with line break class SA. ICU4X
@@ -65,7 +74,7 @@ impl Script {
     }
 
     #[cfg(feature = "line-break-dictionaries")]
-    fn dictionary(self) -> Option<Dictionary> {
+    fn dictionary(self) -> Option<Dictionary<'static>> {
         let bytes: &[u8] = match self {
             Self::Thai => include_bytes!("dictionaries/th.trie"),
             Self::Lao => include_bytes!("dictionaries/lo.trie"),
@@ -73,33 +82,36 @@ impl Script {
             Self::Myanmar => include_bytes!("dictionaries/my.trie"),
             Self::Other => return None,
         };
+        Dictionary::parse(bytes)
+    }
 
-        // One byte for the number of alphabet ranges, four bytes per range,
-        // followed by the unmodified ICU4X ZeroTrieSimpleAscii byte sequence.
-        let (&range_count, rest) = bytes.split_first()?;
-        let (alphabet, trie) = rest.split_at_checked(usize::from(range_count) * 4)?;
-        Some(Dictionary { alphabet, trie })
+    #[cfg(not(feature = "line-break-dictionaries"))]
+    fn dictionary(self) -> Option<Dictionary<'static>> {
+        supplied::SUPPLIED.get(self)
     }
 
     fn segment(self, text: &str, offset: usize, output: &mut Vec<usize>) {
-        #[cfg(feature = "line-break-dictionaries")]
-        if let Some(dictionary) = self.dictionary() {
-            dictionary.segment(text, offset, output);
-            return;
+        match self.dictionary() {
+            Some(dictionary) => dictionary.segment(text, offset, output),
+            None => output.push(offset + text.len()),
         }
-
-        output.push(offset + text.len());
     }
 }
 
-#[cfg(feature = "line-break-dictionaries")]
-struct Dictionary {
-    alphabet: &'static [u8],
-    trie: &'static [u8],
+struct Dictionary<'a> {
+    alphabet: &'a [u8],
+    trie: &'a [u8],
 }
 
-#[cfg(feature = "line-break-dictionaries")]
-impl Dictionary {
+impl<'a> Dictionary<'a> {
+    /// One byte for the number of alphabet ranges, four bytes per range,
+    /// followed by the unmodified ICU4X ZeroTrieSimpleAscii byte sequence.
+    fn parse(bytes: &'a [u8]) -> Option<Self> {
+        let (&range_count, rest) = bytes.split_first()?;
+        let (alphabet, trie) = rest.split_at_checked(usize::from(range_count) * 4)?;
+        Some(Self { alphabet, trie })
+    }
+
     fn segment(&self, text: &str, offset: usize, output: &mut Vec<usize>) {
         let mut chars = text.char_indices();
         let mut boundaries = super::grapheme_boundaries(text).skip(1).peekable();
@@ -169,7 +181,6 @@ impl Dictionary {
 /// Follow a literal or a binary-search branch in ICU4X's ASCII ZeroTrie.
 /// The offset table stores each byte of its big-endian offsets in a separate
 /// column. The first and last endpoints are implicit.
-#[cfg(feature = "line-break-dictionaries")]
 fn follow_edge(trie: &[u8], key: u8) -> Option<&[u8]> {
     let (&head, body) = trie.split_first()?;
     if head < 0x80 {
@@ -205,7 +216,6 @@ fn follow_edge(trie: &[u8], key: u8) -> Option<&[u8]> {
     children.get(child_start..child_end)
 }
 
-#[cfg(feature = "line-break-dictionaries")]
 fn branch_offset(offsets: &[u8], stride: usize, index: usize) -> Option<usize> {
     let mut offset = 0u32;
     let mut position = index;
@@ -218,7 +228,6 @@ fn branch_offset(offsets: &[u8], stride: usize, index: usize) -> Option<usize> {
     usize::try_from(offset).ok()
 }
 
-#[cfg(feature = "line-break-dictionaries")]
 fn take_value(trie: &[u8]) -> (bool, &[u8]) {
     if let Some((&head @ 0x80..=0x9F, body)) = trie.split_first() {
         return varint(head, 0x10, body).map_or((false, &[]), |(_, tail)| (true, tail));
@@ -228,7 +237,6 @@ fn take_value(trie: &[u8]) -> (bool, &[u8]) {
 
 /// In the ZeroTrie varint encoding each continuation adds the lead byte's
 /// value capacity to the decoded integer.
-#[cfg(feature = "line-break-dictionaries")]
 fn varint(head: u8, capacity: u8, mut tail: &[u8]) -> Option<(usize, &[u8])> {
     let mut value = usize::from(head & (capacity - 1));
     let mut more = head & capacity != 0;

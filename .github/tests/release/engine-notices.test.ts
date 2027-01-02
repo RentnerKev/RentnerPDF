@@ -9,6 +9,8 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+    browserBinary,
+    browserTarget,
     invoiceBinary,
     invoiceTarget,
     imagesBinary,
@@ -131,6 +133,16 @@ test('checks separate Cargo receipts for PDF, layout, invoice and writer binarie
             )
             expect(notices(core, module)).toContain(target)
         }
+        // The engine for browsers comes without the dictionaries.
+        const browser = join(core, browserBinary)
+        writeFileSync(browser, 'browser')
+        writeCargoInputs(
+            core,
+            core,
+            { ...inputs, crates: [['path:Cargo.toml', ['live-preview']]] },
+            browser,
+        )
+        expect(notices(core, browser)).toContain(browserTarget)
         // The invoice reader is built without default features and the viewer.
         const invoice = join(core, invoiceBinary)
         writeFileSync(invoice, 'invoice')

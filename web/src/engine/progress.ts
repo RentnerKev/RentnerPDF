@@ -29,23 +29,29 @@ export const PROGRESS_INTERVAL_MS = 100
  * Passes on the updates the native binding would: none during the first
  * interval after the first report, so a short render only reports `done`;
  * after that a new stage at once and otherwise one update per interval;
- * `done` always.
+ * `done` always. A render that starts again with a dictionary repeats its
+ * first updates, which are left out.
  */
 export function throttleProgress(
     report: BackendProgress,
     now: () => number = () => performance.now(),
 ): BackendProgress {
     let started: number | undefined
-    let last: { readonly at: number; readonly stage: number } | undefined
+    let last: { at: number; stage: number; fraction: number } | undefined
     return (stage, page, pages, fraction) => {
         if (stage !== DONE) {
             const at = now()
             started ??= at
             if (at - started < PROGRESS_INTERVAL_MS) return
-            if (last?.stage === stage && at - last.at < PROGRESS_INTERVAL_MS) {
+            if (
+                last !== undefined &&
+                (fraction < last.fraction ||
+                    (last.stage === stage &&
+                        at - last.at < PROGRESS_INTERVAL_MS))
+            ) {
                 return
             }
-            last = { at, stage }
+            last = { at, stage, fraction }
         }
         report(stage, page, pages, fraction)
     }

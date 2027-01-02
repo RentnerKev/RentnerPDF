@@ -16,6 +16,7 @@ import {
     viewerModule,
     write,
 } from './worker-engine.ts'
+import { runLayout } from './worker-supplies.ts'
 
 const maxFormInputBytes = 1024 * 1024
 const maxFormFieldBytes = 65536
@@ -131,7 +132,9 @@ async function readFonts(fonts: readonly Blob[]): Promise<Uint8Array[]> {
 // Only the layout module has the text engine.
 async function shape(requests: Uint8Array): Promise<Uint8Array> {
     const layout = instantiate<LayoutExports>(await prepareModule('layout'))
-    write(layout, requests)
-    check(layout.rpdf_viewer_shape())
+    await runLayout(layout, () => {
+        write(layout, requests)
+        check(layout.rpdf_viewer_shape())
+    })
     return readContent(layout, copyBytes)
 }

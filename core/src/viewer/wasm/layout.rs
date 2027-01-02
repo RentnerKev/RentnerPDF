@@ -1,7 +1,9 @@
 //! The layout module opens RentnerPDF documents without the PDF reader, and
-//! shapes the text of forms for the writer.
+//! shapes the text of forms for the writer. Both fail for text whose line
+//! breaks need a dictionary that the host has not supplied yet.
 
 use super::{RUNTIME, Runtime, Status};
+use crate::text::dictionaries;
 pub(super) use crate::viewer::LayoutDocument as Document;
 use crate::viewer::content::{
     relay,
@@ -101,8 +103,30 @@ pub extern "C" fn rpdf_viewer_add_asset() -> u32 {
     RUNTIME.with_borrow_mut(|runtime| runtime.stage(Upload::Asset))
 }
 
+/// The scripts whose dictionaries the last document or form needed in vain,
+/// one bit per slot.
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_missing_dictionaries() -> u32 {
+    dictionaries::missing()
+}
+
+/// Takes the input as the dictionary of the script at `slot`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rpdf_viewer_add_dictionary(slot: u32) -> u32 {
+    RUNTIME.with_borrow_mut(|runtime| {
+        let Some(input) = runtime.input.take() else {
+            return Status::NoInput as u32;
+        };
+        match dictionaries::supply(slot, &input) {
+            Some(()) => Status::Ok as u32,
+            None => Status::InvalidLayout as u32,
+        }
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_open_layout() -> u32 {
+    dictionaries::begin();
     RUNTIME.with_borrow_mut(|runtime| {
         let layout = std::mem::take(&mut runtime.inputs);
         let Some(input) = runtime.input.take() else {
@@ -133,6 +157,7 @@ pub extern "C" fn rpdf_viewer_unpack_font() -> u32 {
 // `rpdf_viewer_fill` asks for.
 #[unsafe(no_mangle)]
 pub extern "C" fn rpdf_viewer_shape() -> u32 {
+    dictionaries::begin();
     RUNTIME.with_borrow_mut(|runtime| {
         runtime.content = Vec::new();
         let Some(input) = runtime.input.take() else {

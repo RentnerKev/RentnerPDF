@@ -8,6 +8,8 @@ mod tables;
 #[cfg(test)]
 mod tests;
 
+#[cfg(any(test, not(feature = "line-break-dictionaries")))]
+pub(crate) use dictionary::supplied as dictionaries;
 pub(super) use grapheme::grapheme_boundaries;
 pub(super) use line::{WordCharacter, line_boundaries, word_character};
 

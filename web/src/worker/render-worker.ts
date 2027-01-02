@@ -48,7 +48,23 @@ async function openBackend({
               )
             : [],
     ])
-    return createWasmBackend(binding, { ...settings, defaultFonts })
+    return createWasmBackend(
+        binding,
+        { ...settings, defaultFonts },
+        {
+            missing: binding.missingDictionaries,
+            supply: (slot) => {
+                const url = files.dictionaries[slot]!
+                return loaded(
+                    'a dictionary for line breaks',
+                    url,
+                    readFontFile(new URL(url)).then((file) =>
+                        binding.supplyDictionary(slot, file),
+                    ),
+                )
+            },
+        },
+    )
 }
 
 serveWorker(globalThis as unknown as RenderWorkerPort, openBackend)

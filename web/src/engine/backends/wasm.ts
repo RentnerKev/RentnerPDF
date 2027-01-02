@@ -1,10 +1,12 @@
 import { assertIrVersion } from '../../ir/version.ts'
+import { withDictionaries } from '../../wasm/dictionaries.ts'
 import type {
     RegisteredFont,
     WasmBinding,
     WasmEngine,
     WasmValues,
 } from '../../wasm/Types/binding.types.ts'
+import type { DictionaryHost } from '../../wasm/Types/dictionary-host.types.ts'
 import { encryptionSeed } from '../encryption.ts'
 import { engineError, errorMessage, withEngineErrorData } from '../errors.ts'
 import { throttleProgress } from '../progress.ts'
@@ -143,10 +145,14 @@ function createInstance(
  * Rust panic aborts the module) fails its call with `INTERNAL` and
  * instantiates the module again; the next call creates the engine anew
  * with the same options and every font registered so far.
+ *
+ * `dictionaries` supplies an engine for browsers, which has none of its own:
+ * a render that misses one starts again once it is loaded.
  */
 export function createWasmBackend(
     binding: WasmBinding,
     options: BackendOptions,
+    dictionaries?: DictionaryHost,
 ): Backend {
     assertIrVersion('WebAssembly', binding.irVersion())
     const values = valuesOf(binding)
@@ -223,6 +229,12 @@ export function createWasmBackend(
         }
     }
 
+    async function render<T>(run: (engine: WasmEngine) => T): Promise<T> {
+        return dictionaries === undefined
+            ? guard(run)
+            : withDictionaries(() => guard(run), dictionaries)
+    }
+
     function encryptPdf(
         source: Uint8Array,
         encryption: BackendEncryption,
@@ -238,55 +250,51 @@ export function createWasmBackend(
         version: binding.engineVersion(),
         themeWarnings: guard((target) => target.themeWarnings()),
         threads: 1,
-        render: async ({ ir, assets }, _signal, progress) =>
-            guard((target) => target.render(ir, assets, throttled(progress))),
-        renderDetailed: async ({ ir, assets }, _signal, progress) =>
-            guard((target) =>
-                target.renderDetailed(ir, assets, throttled(progress)),
-            ),
+        render: ({ ir, assets }, _signal, progress) => {
+            const report = throttled(progress)
+            return render((target) => target.render(ir, assets, report))
+        },
+        renderDetailed: ({ ir, assets }, _signal, progress) => {
+            const report = throttled(progress)
+            return render((target) => target.renderDetailed(ir, assets, report))
+        },
         renderSync: ({ ir, assets }) =>
             guard((target) => target.render(ir, assets)),
         renderDetailedSync: ({ ir, assets }) =>
             guard((target) => target.renderDetailed(ir, assets)),
-        renderMarkup: async ({ markup, assets, channel }, _signal, progress) =>
-            guard((target) =>
-                target.renderMarkup(
-                    markup,
-                    assets,
-                    channel,
-                    throttled(progress),
-                ),
-            ),
-        renderMarkupDetailed: async (
+        renderMarkup: ({ markup, assets, channel }, _signal, progress) => {
+            const report = throttled(progress)
+            return render((target) =>
+                target.renderMarkup(markup, assets, channel, report),
+            )
+        },
+        renderMarkupDetailed: (
             { markup, assets, channel },
             _signal,
             progress,
-        ) =>
-            guard((target) =>
-                target.renderMarkupDetailed(
-                    markup,
-                    assets,
-                    channel,
-                    throttled(progress),
-                ),
-            ),
-        renderPreview: async ({ ir, assets }, request, _signal, progress) => {
+        ) => {
             const report = throttled(progress)
-            return guard((target) =>
+            return render((target) =>
+                target.renderMarkupDetailed(markup, assets, channel, report),
+            )
+        },
+        renderPreview: ({ ir, assets }, request, _signal, progress) => {
+            const report = throttled(progress)
+            return render((target) =>
                 previewResult(
                     target.renderPreview?.(ir, assets, request, report) ??
                         target.renderDetailed(ir, assets, report),
                 ),
             )
         },
-        renderMarkupPreview: async (
+        renderMarkupPreview: (
             { markup, assets, channel },
             request,
             _signal,
             progress,
         ) => {
             const report = throttled(progress)
-            return guard((target) =>
+            return render((target) =>
                 previewResult(
                     target.renderMarkupPreview?.(
                         markup,

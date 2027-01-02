@@ -6,7 +6,7 @@ import { openChecks, runCheck } from './worker-helpers.ts'
 // `createWorkerEngine()` without a worker file. The Vite plugin serves its
 // script like the other engine files.
 
-const engineFile = /rentnerpdf_(?:worker|wasm)|NotoSans/
+const engineFile = /rentnerpdf_(?:worker|wasm|browser|dictionary)|NotoSans/
 
 function status(page: Page) {
     return page.getByTestId('status')
@@ -69,6 +69,23 @@ for (const { name, url } of [
             // The hook and the preview share one worker, also for later renders.
             expect(workers).toHaveLength(1)
             expect(workers[0]).toMatch(/rentnerpdf_worker/)
+
+            // Text in Thai loads the dictionary for its line breaks, once.
+            function requested(part: string) {
+                return requests.filter((file) => file.includes(part)).length
+            }
+            expect(requested('dictionary')).toBe(0)
+            for (const customer of ['บริษัทตัวอย่าง', 'บริษัทอื่น']) {
+                // eslint-disable-next-line no-await-in-loop -- one customer after another
+                await page.getByLabel('Customer').fill(customer)
+                // eslint-disable-next-line no-await-in-loop -- as above
+                await expect(preview(page)).toContainText(customer)
+            }
+            await expect(status(page)).toHaveText('done')
+            expect(requested('dictionary')).toBe(1)
+            expect(requested('rentnerpdf_browser')).toBeGreaterThan(0)
+            // The larger engine is for servers and workers of the app.
+            expect(requested('wasm_bg')).toBe(0)
         })
 
 test('a failing React document keeps the previous pages', async ({ page }) => {
@@ -108,14 +125,14 @@ test('names the setup when the script is missing, and tries again', async ({
 test('names the file of the engine that did not load', async ({ page }) => {
     await page
         .context()
-        .route(/rentnerpdf_wasm_bg/, (route) =>
+        .route(/rentnerpdf_browser/, (route) =>
             route.fulfill({ status: 404, body: 'Not found' }),
         )
     await page.goto('/built-in.html')
     await page.getByRole('button', { name: 'Show' }).click()
     await expect(status(page)).toHaveText('failed')
     await expect(page.getByTestId('error')).toContainText(
-        /Cannot load the RentnerPDF WebAssembly engine from .*rentnerpdf_wasm_bg.*404/,
+        /Cannot load the RentnerPDF WebAssembly engine from .*rentnerpdf_browser.*404/,
     )
 })
 

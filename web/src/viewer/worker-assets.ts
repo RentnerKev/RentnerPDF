@@ -37,8 +37,15 @@ export const invoiceUrl = withScriptQuery(
 )
 // Writes PDFs, which only a print, a download or an export needs.
 export const engineUrl = withScriptQuery(
-    new URL('./rentnerpdf_wasm_bg.wasm', import.meta.url),
+    new URL('./rentnerpdf_browser.wasm', import.meta.url),
 )
+// For the line breaks of some scripts, in the order of `dictionaryFiles`.
+export const dictionaryUrls = [
+    new URL('./rentnerpdf_dictionary_thai.bin', import.meta.url),
+    new URL('./rentnerpdf_dictionary_lao.bin', import.meta.url),
+    new URL('./rentnerpdf_dictionary_khmer.bin', import.meta.url),
+    new URL('./rentnerpdf_dictionary_myanmar.bin', import.meta.url),
+].map(withScriptQuery)
 const fontUrls = {
     'NotoSans-Regular.ttf': withScriptQuery(
         new URL('../../fonts/NotoSans-Regular.ttf', import.meta.url),

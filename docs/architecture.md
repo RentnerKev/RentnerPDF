@@ -70,11 +70,11 @@ A failed step returns an error with a stable code and the path in the document. 
 4. The page shows the pixels on a canvas and places text, links and form controls above it.
 5. Closing the viewer stops the worker. So does canceling an operation, unless it ends within 25 milliseconds, because a new worker has to open the PDF again.
 
-A RentnerPDF document is laid out in the worker and drawn from its display list, without creating a PDF first. Only its download, an export of selected pages and merging need the PDF writer. The worker then loads the full engine, which returns the new file.
+A RentnerPDF document is laid out in the worker and drawn from its display list, without creating a PDF first. Only its download, an export of selected pages and merging need the PDF writer. The worker then loads the engine of the render worker, which returns the new file.
 
 ## Design decisions
 
-- **One engine for every platform.** Native and WebAssembly builds share the code, and tests compare their output. A document looks the same on a server and in a browser.
+- **One engine for every platform.** Native and WebAssembly builds share the code, and tests compare their output. A document looks the same on a server and in a browser. Browsers download a build that is optimized for size. Its worker loads the word dictionaries for Thai, Lao, Khmer and Myanmar only when a text needs them, and then renders again.
 - **The IR is the contract.** TypeScript types are generated from the Rust types, and CI fails when they differ. See [IR versioning](usage.md#ir-versioning).
 - **The display list separates layout from output.** The PDF writer, the viewer and the live preview draw the same positioned operations.
 - **The engine has no access to the outside.** It receives bytes and returns bytes. The TypeScript package gets assets as bytes or loads them from places that the application names: files in `file()`, files and URLs in `fonts`, and theme files. Its bundled fonts come from the package. Everything else from disk or network, and time, is the application's responsibility.
