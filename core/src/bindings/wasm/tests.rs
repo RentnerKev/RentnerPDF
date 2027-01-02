@@ -252,7 +252,7 @@ fn engines_report_their_limits_and_close() {
     runtime.last_handle = u32::MAX;
     let error = call(&mut runtime, 2, 0, &engine_request(false, &[]), &[]).expect_err("no handle");
     assert_eq!(error.code, "INTERNAL");
-    let error = call(&mut runtime, 17, 2, &none, &[]).expect_err("an unknown operation");
+    let error = call(&mut runtime, 18, 2, &none, &[]).expect_err("an unknown operation");
     assert_eq!(error.message, "unknown WebAssembly operation");
 }
 

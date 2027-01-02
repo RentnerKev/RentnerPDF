@@ -8,10 +8,10 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::{Dictionary, Script};
-use crate::brotli;
 use crate::error::{Error, ErrorCode};
 
 /// Above every dictionary, so that a wrong file cannot claim more memory.
+#[cfg(any(test, rentnerpdf_wasm, rentnerpdf_layout_viewer))]
 const MAX_BYTES: usize = 1024 * 1024;
 
 /// The dictionaries of this module, for all of its engines.
@@ -45,6 +45,7 @@ impl Supplied {
     /// Takes the file of the script at `slot`: the length of the dictionary
     /// in four bytes, then the dictionary as a Brotli stream. `None` for
     /// another file.
+    #[cfg(any(test, rentnerpdf_wasm, rentnerpdf_layout_viewer))]
     fn supply(&self, slot: u32, file: &[u8]) -> Option<()> {
         let slot = self.files.get(slot as usize)?;
         let (length, packed) = file.split_first_chunk()?;
@@ -52,7 +53,7 @@ impl Supplied {
         if length > MAX_BYTES {
             return None;
         }
-        let dictionary = brotli::decompress(packed, length)?;
+        let dictionary = crate::brotli::decompress(packed, length)?;
         Dictionary::parse(&dictionary)?;
         // Two documents can wait for the same file.
         let _ = slot.set(dictionary);
