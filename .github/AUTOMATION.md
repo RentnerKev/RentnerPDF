@@ -87,7 +87,7 @@ The workflow check runs beside the platform builds, before the environment asks 
 - `Rendering` and `Standards` start only when certain files change, and a newer push to `main` cancels older runs. Start a missing or cancelled workflow on the release tag. This tests the tagged commit even when `main` has moved on, and later pushes do not cancel it:
 
     ```sh
-    gh workflow run rendering.yml --repo RentnerKev/RentnerPDF --ref v1.4.0
+    gh workflow run rendering.yml --repo RentnerKev/RentnerPDF --ref v1.5.0
     ```
 
 - When all three have passed, re-run the failed jobs of the release run. If the commit itself is at fault, fix it on `main` and publish a new version.
@@ -152,7 +152,7 @@ The npm workflow uses Trusted Publishing with Sigstore provenance for all seven 
 To verify a published package, select its version and run these commands with npm and the GitHub CLI. Use the same version of an optional native package to verify that package.
 
 ```sh
-version=1.4.0
+version=1.5.0
 repo=RentnerKev/RentnerPDF
 gh release download "v$version" --repo "$repo" --pattern 'npm-provenance.intoto.jsonl'
 tarball=$(npm pack "@rentnerkev/pdf@$version" --ignore-scripts --silent)
@@ -187,7 +187,7 @@ Up to 1.3.0, the Windows addons contain the build time and a random debug ID. Th
 Use a fresh clone, because the MSVC linker counts the builds in an existing target folder. Leave `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS` and `RUSTC_WORKSPACE_WRAPPER` unset. Cargo hashes even an empty workspace wrapper into the engine. These commands repeat the main package and the Linux x64 package:
 
 ```sh
-version=1.4.0
+version=1.5.0
 git clone --depth 1 --branch "v$version" https://github.com/RentnerKev/RentnerPDF.git release
 cd release
 bun install --frozen-lockfile --ignore-scripts

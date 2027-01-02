@@ -148,8 +148,9 @@ pub(in crate::layout) enum BoxKind {
     Text(u32),
     /// An image node: an atomic replaced box.
     Image(Box<ImageLeaf>),
-    /// A form field without children: text, a list or a box to tick.
-    Field(FieldLeaf),
+    /// A form field without children: text, a list or a box to tick. Boxed,
+    /// so that it does not enlarge every node.
+    Field(Box<FieldLeaf>),
     /// A table node: its children are its rows in visual order, laid out
     /// by the table algorithm (`layout/table`).
     Table(Box<TableBox>),

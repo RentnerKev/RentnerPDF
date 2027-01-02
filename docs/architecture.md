@@ -77,7 +77,7 @@ A RentnerPDF document is laid out in the worker and drawn from its display list,
 - **One engine for every platform.** Native and WebAssembly builds share the code, and tests compare their output. A document looks the same on a server and in a browser.
 - **The IR is the contract.** TypeScript types are generated from the Rust types, and CI fails when they differ. See [IR versioning](usage.md#ir-versioning).
 - **The display list separates layout from output.** The PDF writer, the viewer and the live preview draw the same positioned operations.
-- **The engine has no access to the outside.** It receives bytes and returns bytes. Files, network and time are the application's responsibility.
+- **The engine has no access to the outside.** It receives bytes and returns bytes. The TypeScript package gets assets as bytes or loads them from places that the application names: files in `file()`, files and URLs in `fonts`, and theme files. Its bundled fonts come from the package. Everything else from disk or network, and time, is the application's responsibility.
 - **State belongs to an engine.** Fonts, limits and caches are part of the engine object. Caches have a size limit and never change the output.
 - **Equal input gives equal output.** The tests compare repeated renders, thread counts and platforms.
 

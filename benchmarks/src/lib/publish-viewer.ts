@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import publishedV133 from '../../references/v1.3.3-viewer.json' with { type: 'json' }
+import publishedV140 from '../../references/v1.4.0-viewer.json' with { type: 'json' }
 import { table } from './format.ts'
 import { isRecord } from './record.ts'
 
@@ -75,7 +76,10 @@ export interface PublishedViewers {
 }
 
 /** Add the figures of a release before publishing those of its successor. */
-const publishedViewers: readonly PublishedViewers[] = [publishedV133]
+const publishedViewers: readonly PublishedViewers[] = [
+    publishedV133,
+    publishedV140,
+]
 
 // Each column uses the same documents, clock and sample count. The p90 is
 // the nearest-rank percentile. Do not trim outliers or drop failed samples.

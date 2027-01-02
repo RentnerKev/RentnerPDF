@@ -277,13 +277,13 @@ impl Builder<'_> {
                 } else {
                     (size, line_height)
                 };
-                BoxKind::Field(FieldLeaf {
+                BoxKind::Field(Box::new(FieldLeaf {
                     min_width: width * 4.0,
                     width: width * 12.0,
                     height: line_height * rows as f32,
                     baseline: Some((line_height + (ascent - descent) * size) / 2.0),
                     is_centered: !is_block(field),
-                })
+                }))
             }
         };
         let field = Arc::new(FieldBox {
