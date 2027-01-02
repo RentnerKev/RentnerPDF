@@ -18,7 +18,7 @@ Two earlier goals are reached. CI measures the [test coverage](../.github/CONTRI
 ## Not planned
 
 - **Rendering web pages.** RentnerPDF lays out documents for print. It does not aim to replace a browser for arbitrary HTML and CSS.
-- **Network or file access in the engine.** Applications load their assets and pass the bytes. This keeps untrusted documents away from the server's network and disk.
+- **Network or file access for documents.** Applications pass the bytes of their assets or name files of their project with `file()` and `fonts`. A document from a user cannot name any. This keeps it away from the server's network and disk.
 - **Third-party runtime dependencies in the engine.** New features are written in-tree. CI rejects external crates in the shipped builds.
 
 To propose a change of direction, open an [issue](https://github.com/RentnerKev/RentnerPDF/issues).
