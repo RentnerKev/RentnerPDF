@@ -7,7 +7,7 @@ import { readFontFile } from '../engine/default-fonts.ts'
 import { engineError, errorMessage } from '../engine/errors.ts'
 import type { Backend } from '../engine/Types/backend.types.ts'
 import * as binding from '../wasm/abi.ts'
-import { withDictionaries } from '../wasm/dictionaries.ts'
+import { dictionaryTimeoutMs, withDictionaries } from '../wasm/dictionaries.ts'
 import type { DictionaryHost } from '../wasm/Types/dictionary-host.types.ts'
 import { serveWorker } from './serve.ts'
 import type { WorkerEngineInit } from './Types/protocol.types.ts'
@@ -57,9 +57,10 @@ async function openBackend({
             return loaded(
                 'a dictionary for line breaks',
                 url,
-                readFontFile(new URL(url)).then((file) =>
-                    binding.supplyDictionary(slot, file),
-                ),
+                readFontFile(
+                    new URL(url),
+                    AbortSignal.timeout(dictionaryTimeoutMs),
+                ).then((file) => binding.supplyDictionary(slot, file)),
             )
         },
     }

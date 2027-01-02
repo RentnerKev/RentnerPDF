@@ -87,6 +87,9 @@ fn other_files_are_refused() {
         (0, &file(MAX_BYTES as u32 + 1, &vec![0; MAX_BYTES + 1])),
         // An alphabet longer than the file.
         (0, &file(3, &[9, 1, 2])),
+        // A range that ends before it starts, and more keys than a byte has.
+        (0, &file(6, &[1, 2, 0, 1, 0, 0])),
+        (0, &file(6, &[1, 0, 0, 1, 1, 0])),
         (Script::WITH_DICTIONARY as u32, &packed),
     ] {
         assert!(

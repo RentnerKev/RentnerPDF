@@ -54,7 +54,17 @@ impl Supplied {
             return None;
         }
         let dictionary = crate::brotli::decompress(packed, length)?;
-        Dictionary::parse(&dictionary)?;
+        let Dictionary { alphabet, .. } = Dictionary::parse(&dictionary)?;
+        // The place of a character in the ranges is its key, one byte.
+        let mut keys = 0;
+        for &[start_lo, start_hi, end_lo, end_hi] in alphabet.as_chunks::<4>().0 {
+            let start = u16::from_le_bytes([start_lo, start_hi]);
+            let end = u16::from_le_bytes([end_lo, end_hi]);
+            keys += u32::from(end.checked_sub(start)?);
+        }
+        if keys > 256 {
+            return None;
+        }
         // Two documents can wait for the same file.
         let _ = slot.set(dictionary);
         Some(())

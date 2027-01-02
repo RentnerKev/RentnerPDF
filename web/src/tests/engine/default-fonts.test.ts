@@ -3,7 +3,9 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createEngine, type DocumentInput } from '../../index.ts'
 import { defaultFontFiles } from '../../engine/default-font-urls.ts'
+import { readFontFile } from '../../engine/default-fonts.ts'
 import { pdfText } from '../fixtures.ts'
+import { settle } from '../settle.ts'
 
 type PinnedFile = {
     readonly name: string
@@ -47,6 +49,14 @@ function sources(directory: URL): FontSources {
 const hello: DocumentInput = {
     pages: [{ children: [{ t: 'text', text: 'Hello, world!' }] }],
 }
+
+test('a font file that takes too long fails', async () => {
+    const reason = new Error('too late')
+    const url = new URL('http://localhost/font.ttf')
+    expect(await settle(readFontFile(url, AbortSignal.abort(reason)))).toBe(
+        reason,
+    )
+})
 
 describe('default font', () => {
     test('renders text without user fonts with the bundled Noto Sans', async () => {

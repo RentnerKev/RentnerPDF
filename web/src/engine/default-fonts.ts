@@ -4,18 +4,23 @@ import { defaultFontUrls } from './default-font-urls.ts'
 /** The reads in progress or done, by asset base URL (`undefined`: the package). */
 const loading = new Map<string | undefined, Promise<Uint8Array[]>>()
 
-async function fetchFont(url: URL): Promise<Uint8Array> {
-    const response = await fetch(url)
+async function fetchFont(url: URL, signal?: AbortSignal): Promise<Uint8Array> {
+    const response = await fetch(url, signal && { signal })
     if (!response.ok) throw new Error(`HTTP ${response.status} for ${url.href}`)
     return new Uint8Array(await response.arrayBuffer())
 }
 
-export function readFontFile(url: URL): Promise<Uint8Array> {
-    return url.protocol === 'file:' ? readFileUrl(url, 'fonts') : fetchFont(url)
+export function readFontFile(
+    url: URL,
+    signal?: AbortSignal,
+): Promise<Uint8Array> {
+    return url.protocol === 'file:'
+        ? readFileUrl(url, 'fonts')
+        : fetchFont(url, signal)
 }
 
 export function readFontFiles(files: readonly URL[]): Promise<Uint8Array[]> {
-    return Promise.all(files.map(readFontFile))
+    return Promise.all(files.map((file) => readFontFile(file)))
 }
 
 /** Where the fonts were expected, for the error message. */

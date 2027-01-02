@@ -12,6 +12,12 @@ export const dictionaryFiles = [
 ] as const
 
 /**
+ * A dictionary loads during a render, and the documents behind it wait: one
+ * that never arrives has to fail.
+ */
+export const dictionaryTimeoutMs = 60_000
+
+/**
  * The result of `run`, which runs again each time the engine has got the
  * dictionaries that the last run missed.
  */

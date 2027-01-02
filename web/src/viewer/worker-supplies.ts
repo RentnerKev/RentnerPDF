@@ -3,7 +3,7 @@
 // needs for its line breaks: the dictionaries of some scripts.
 import { readFontFile, readFontFiles } from '../engine/default-fonts.ts'
 import { engineError, errorMessage } from '../engine/errors.ts'
-import { withDictionaries } from '../wasm/dictionaries.ts'
+import { dictionaryTimeoutMs, withDictionaries } from '../wasm/dictionaries.ts'
 import { lacksImageModule, useImageModule } from './image-module.ts'
 import type {
     LayoutExports,
@@ -100,7 +100,9 @@ export async function loadDictionary(
 ): Promise<void> {
     const url = dictionaryUrls[slot]!
     try {
-        supply(await readFontFile(url))
+        supply(
+            await readFontFile(url, AbortSignal.timeout(dictionaryTimeoutMs)),
+        )
     } catch (cause) {
         throw engineError(
             'INCOMPLETE_RENDER',
