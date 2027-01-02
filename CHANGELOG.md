@@ -4,8 +4,8 @@
 
 ### Browser
 
-- **The engine that a page downloads is 38 % smaller.** `<PdfPreview document>`, `usePdf()`, `<PdfDownload>` and `createWorkerEngine()` load about 1.3 MB with Brotli instead of 2 MB, and so does the viewer for the PDF of a document. The PDFs stay the same and the code of an app does not change. The word dictionaries for the line breaks of Thai, Lao, Khmer and Myanmar are files of their own now, which load when a document needs them. Apps that copy the engine files one by one need the new ones, `rentnerpdf_browser.wasm` and `rentnerpdf_dictionary_*.bin`; copies of the whole folder have them ([guide](docs/usage.md#browser-assets)). [#NNN](https://github.com/RentnerKev/RentnerPDF/pull/NNN)
-- `<PdfViewer document>` broke Thai, Lao, Khmer and Myanmar text at other places than the PDF, or not at all, so its pages could differ from those of the download. It uses the same dictionaries now. [#NNN](https://github.com/RentnerKev/RentnerPDF/pull/NNN)
+- **The engine that a page downloads is 38 % smaller.** `<PdfPreview document>`, `usePdf()`, `<PdfDownload>` and `createWorkerEngine()` load about 1.3 MB with Brotli instead of 2 MB, and so does the viewer for the PDF of a document. The PDFs stay the same and the code of an app does not change. The word dictionaries for the line breaks of Thai, Lao, Khmer and Myanmar are files of their own now, which load when a document needs them. Apps that copy the engine files one by one need the new ones, `rentnerpdf_browser.wasm` and `rentnerpdf_dictionary_*.bin`; copies of the whole folder have them ([guide](docs/usage.md#browser-assets)). [#618](https://github.com/RentnerKev/RentnerPDF/pull/618)
+- `<PdfViewer document>` broke Thai, Lao, Khmer and Myanmar text at other places than the PDF, or not at all, so its pages could differ from those of the download. It uses the same dictionaries now. [#618](https://github.com/RentnerKev/RentnerPDF/pull/618)
 
 ## v1.5.0
 
