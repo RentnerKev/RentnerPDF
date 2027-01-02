@@ -186,6 +186,25 @@ function pixelsOf(reply: ViewerResponse): PdfPageFrame {
     return reply.frame
 }
 
+/** The lines of each page of the open document, from top to bottom. */
+async function linesOf(pages: number): Promise<string[][]> {
+    const lines: string[][] = []
+    for (let index = 0; index < pages; index += 1) {
+        // eslint-disable-next-line no-await-in-loop -- One message after another.
+        const read = await send({ type: 'content', index })
+        if (read.type !== 'content') throw new Error('no content')
+        const byPlace = new Map<number, string>()
+        for (const { text, y } of read.content.text) {
+            const place = Math.round(y)
+            byPlace.set(place, (byPlace.get(place) ?? '') + text)
+        }
+        lines.push(
+            [...byPlace].toSorted(([a], [b]) => a - b).map(([, text]) => text),
+        )
+    }
+    return lines
+}
+
 async function openLayout(changes: Partial<ViewerLayoutInput>) {
     return send({
         type: 'open',
@@ -856,6 +875,8 @@ describe('the files next to the worker', () => {
         if (shown.type !== 'opened') throw new Error('not opened')
         const pages = shown.sizes.length / 2
         expect(pages).toBeGreaterThan(1)
+        const lines = await linesOf(pages)
+        expect(lines[0]!.length).toBeGreaterThan(1)
 
         // The writer breaks the lines at the same places.
         const written = await send({ type: 'export', source })
@@ -866,6 +887,7 @@ describe('the files next to the worker', () => {
         })
         if (reopened.type !== 'opened') throw new Error('not opened')
         expect(reopened.sizes).toEqual(shown.sizes)
+        expect(await linesOf(pages)).toEqual(lines)
     })
 
     test('write the PDF of a layout', async () => {

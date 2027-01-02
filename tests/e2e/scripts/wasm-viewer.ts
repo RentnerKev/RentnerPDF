@@ -48,7 +48,7 @@ assert.ok(!entries(engine).some((name) => name.startsWith('rpdf_viewer_')))
 // The engine for browsers asks for its dictionaries.
 assert.deepEqual(
     entries(browser),
-    [...entries(engine), 'rpdf_missing_dictionaries'].toSorted(),
+    [...entries(engine), 'rpdf_take_missing_dictionaries'].toSorted(),
 )
 assert.deepEqual(
     entries(viewer),
@@ -74,7 +74,7 @@ assert.deepEqual(
         'add_dictionary',
         'add_font',
         'add_font_fallback',
-        'missing_dictionaries',
+        'take_missing_dictionaries',
         'open_layout',
         'shape',
         'unpack_font',

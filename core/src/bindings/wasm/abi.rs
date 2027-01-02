@@ -84,11 +84,12 @@ pub extern "C" fn rpdf_release() {
 }
 
 /// The scripts whose dictionaries the last call needed in vain, one bit per
-/// slot. The host supplies them with operation 17 and calls again.
+/// slot, and forgets them. The host supplies them with operation 17 and calls
+/// again.
 #[cfg(any(test, not(feature = "line-break-dictionaries")))]
 #[unsafe(no_mangle)]
-pub extern "C" fn rpdf_missing_dictionaries() -> u32 {
-    crate::text::dictionaries::missing()
+pub extern "C" fn rpdf_take_missing_dictionaries() -> u32 {
+    crate::text::dictionaries::take_missing()
 }
 
 #[unsafe(no_mangle)]

@@ -2,6 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+    browserTarget,
     engineInputsFile,
     sha256,
     engineTarget,
@@ -82,6 +83,7 @@ function readEngineInputs(
 
 function engineReleaseProfile(target: string): string {
     return target === wasmTarget ||
+        target === browserTarget ||
         viewerTargets.includes(target) ||
         target === invoiceTarget
         ? 'wasm-release'

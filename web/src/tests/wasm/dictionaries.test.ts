@@ -6,6 +6,7 @@ import { createEngine, type DocumentInput } from '../../index.ts'
 import { createWasmBackend } from '../../engine/backends/wasm.ts'
 import { encodeDocument } from '../../engine/encode.ts'
 import type { Backend } from '../../engine/Types/backend.types.ts'
+import type { Limits } from '../../engine/Types/limits.types.ts'
 import { dictionaryFiles, withDictionaries } from '../../wasm/dictionaries.ts'
 import type { WasmBinding } from '../../wasm/Types/binding.types.ts'
 import { fixture, notoSans } from '../fixtures.ts'
@@ -45,8 +46,12 @@ let supplied: number[] = []
 let broken: Uint8Array | undefined
 
 beforeAll(async () => {
-    // A module of its own, apart from the full engine of the other tests.
-    const glue = Buffer.from(packaged('rentnerpdf_wasm.js')).toString('base64')
+    // A module of its own, apart from the engines of the other tests: the
+    // same URL would be the same module.
+    const glue = Buffer.concat([
+        Buffer.from('// The engine for browsers.\n'),
+        packaged('rentnerpdf_wasm.js'),
+    ]).toString('base64')
     binding = (await import(
         `data:text/javascript;base64,${glue}`
     )) as WasmBinding
@@ -55,13 +60,14 @@ beforeAll(async () => {
     })
 })
 
-function backend(): Backend {
+function backend(limits?: Limits): Backend {
     return createWasmBackend(
         binding,
         {
             fonts: [notoSans, thai],
             defaultFonts: [],
             strict: false,
+            limits,
             imageCacheBytes: undefined,
             theme: {
                 stylesheets: [],
@@ -69,16 +75,17 @@ function backend(): Backend {
                 rootFontSize: undefined,
             },
         },
-        {
-            missing: binding.missingDictionaries,
-            supply: async (slot) => {
-                supplied.push(slot)
-                binding.supplyDictionary(
-                    slot,
-                    broken ?? packaged(dictionaryFiles[slot]!),
-                )
-            },
-        },
+        (run) =>
+            withDictionaries(run, {
+                takeMissing: binding.takeMissingDictionaries,
+                supply: async (slot) => {
+                    supplied.push(slot)
+                    binding.supplyDictionary(
+                        slot,
+                        broken ?? packaged(dictionaryFiles[slot]!),
+                    )
+                },
+            }),
     )
 }
 
@@ -94,10 +101,11 @@ describe('the engine for browsers', () => {
             expect(() =>
                 engine.renderSync?.(encodeDocument(documentOf('Text', text))),
             ).toThrow('dictionary')
-            expect(binding.missingDictionaries()).toBe(1 << slot)
+            expect(binding.takeMissingDictionaries()).toBe(1 << slot)
+            expect(binding.takeMissingDictionaries()).toBe(0)
         }
         engine.renderSync?.(encodeDocument(documentOf('Text', '漢字', 'שלום')))
-        expect(binding.missingDictionaries()).toBe(0)
+        expect(binding.takeMissingDictionaries()).toBe(0)
     })
 
     test('reports a file that is no dictionary', async () => {
@@ -107,6 +115,20 @@ describe('the engine for browsers', () => {
             const error = await settle(rendered(engine, texts.thai))
             expect(error).toBeInstanceOf(Error)
             expect(String(error)).toContain('the file holds no dictionary')
+        } finally {
+            broken = undefined
+        }
+    })
+
+    test('asks for no dictionary after a document that never started', async () => {
+        const engine = backend({ maxInputBytes: 1024 })
+        broken = new Uint8Array()
+        try {
+            await settle(rendered(engine, texts.thai))
+            expect(supplied).toEqual([0])
+            const error = await settle(rendered(engine, 'Text'.repeat(1024)))
+            expect(String(error)).toContain('LIMIT_EXCEEDED')
+            expect(supplied).toEqual([])
         } finally {
             broken = undefined
         }
@@ -157,7 +179,7 @@ describe('withDictionaries', () => {
                 return missing
             },
             {
-                missing: () => missing,
+                takeMissing: () => missing,
                 supply: async (slot) => void log.push(`supply ${slot}`),
             },
         )
@@ -183,13 +205,13 @@ describe('withDictionaries', () => {
                     () => {
                         throw failure
                     },
-                    { missing: () => 0, supply },
+                    { takeMissing: () => 0, supply },
                 ),
             ),
         ).toBe(failure)
         expect(
             await settle(
-                withDictionaries(() => 1, { missing: () => 4, supply }),
+                withDictionaries(() => 1, { takeMissing: () => 4, supply }),
             ),
         ).toBe(failure)
     })

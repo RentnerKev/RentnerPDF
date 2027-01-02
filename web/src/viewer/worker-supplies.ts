@@ -118,7 +118,7 @@ export function runLayout(
     run: () => void,
 ): Promise<void> {
     return withDictionaries(run, {
-        missing: () => layout.rpdf_viewer_missing_dictionaries(),
+        takeMissing: () => layout.rpdf_viewer_take_missing_dictionaries(),
         supply: (slot) =>
             loadDictionary(slot, (file) => {
                 write(layout, file)

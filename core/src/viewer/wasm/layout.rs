@@ -104,10 +104,10 @@ pub extern "C" fn rpdf_viewer_add_asset() -> u32 {
 }
 
 /// The scripts whose dictionaries the last document or form needed in vain,
-/// one bit per slot.
+/// one bit per slot, and forgets them.
 #[unsafe(no_mangle)]
-pub extern "C" fn rpdf_viewer_missing_dictionaries() -> u32 {
-    dictionaries::missing()
+pub extern "C" fn rpdf_viewer_take_missing_dictionaries() -> u32 {
+    dictionaries::take_missing()
 }
 
 /// Takes the input as the dictionary of the script at `slot`.

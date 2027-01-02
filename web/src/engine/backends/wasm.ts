@@ -1,12 +1,11 @@
 import { assertIrVersion } from '../../ir/version.ts'
-import { withDictionaries } from '../../wasm/dictionaries.ts'
 import type {
     RegisteredFont,
     WasmBinding,
     WasmEngine,
     WasmValues,
 } from '../../wasm/Types/binding.types.ts'
-import type { DictionaryHost } from '../../wasm/Types/dictionary-host.types.ts'
+import type { DictionaryRunner } from '../../wasm/Types/dictionary-host.types.ts'
 import { encryptionSeed } from '../encryption.ts'
 import { engineError, errorMessage, withEngineErrorData } from '../errors.ts'
 import { throttleProgress } from '../progress.ts'
@@ -146,13 +145,13 @@ function createInstance(
  * instantiates the module again; the next call creates the engine anew
  * with the same options and every font registered so far.
  *
- * `dictionaries` supplies an engine for browsers, which has none of its own:
- * a render that misses one starts again once it is loaded.
+ * `withDictionaries` runs the renders of an engine for browsers, which has no
+ * dictionaries of its own: one that misses some starts again with them.
  */
 export function createWasmBackend(
     binding: WasmBinding,
     options: BackendOptions,
-    dictionaries?: DictionaryHost,
+    withDictionaries?: DictionaryRunner,
 ): Backend {
     assertIrVersion('WebAssembly', binding.irVersion())
     const values = valuesOf(binding)
@@ -230,9 +229,9 @@ export function createWasmBackend(
     }
 
     async function render<T>(run: (engine: WasmEngine) => T): Promise<T> {
-        return dictionaries === undefined
+        return withDictionaries === undefined
             ? guard(run)
-            : withDictionaries(() => guard(run), dictionaries)
+            : withDictionaries(() => guard(run))
     }
 
     function encryptPdf(

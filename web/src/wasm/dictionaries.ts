@@ -17,7 +17,7 @@ export const dictionaryFiles = [
  */
 export async function withDictionaries<T>(
     run: () => T,
-    { missing, supply }: DictionaryHost,
+    { takeMissing, supply }: DictionaryHost,
 ): Promise<T> {
     for (;;) {
         let result: { readonly value: T } | { readonly error: unknown }
@@ -26,7 +26,7 @@ export async function withDictionaries<T>(
         } catch (error) {
             result = { error }
         }
-        const slots = missing()
+        const slots = takeMissing()
         if (slots === 0) {
             if ('error' in result) throw result.error
             return result.value

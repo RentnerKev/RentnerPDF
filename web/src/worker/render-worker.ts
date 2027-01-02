@@ -7,6 +7,8 @@ import { readFontFile } from '../engine/default-fonts.ts'
 import { engineError, errorMessage } from '../engine/errors.ts'
 import type { Backend } from '../engine/Types/backend.types.ts'
 import * as binding from '../wasm/abi.ts'
+import { withDictionaries } from '../wasm/dictionaries.ts'
+import type { DictionaryHost } from '../wasm/Types/dictionary-host.types.ts'
 import { serveWorker } from './serve.ts'
 import type { WorkerEngineInit } from './Types/protocol.types.ts'
 import type { RenderWorkerPort } from './Types/worker-engine.types.ts'
@@ -48,22 +50,21 @@ async function openBackend({
               )
             : [],
     ])
-    return createWasmBackend(
-        binding,
-        { ...settings, defaultFonts },
-        {
-            missing: binding.missingDictionaries,
-            supply: (slot) => {
-                const url = files.dictionaries[slot]!
-                return loaded(
-                    'a dictionary for line breaks',
-                    url,
-                    readFontFile(new URL(url)).then((file) =>
-                        binding.supplyDictionary(slot, file),
-                    ),
-                )
-            },
+    const dictionaries: DictionaryHost = {
+        takeMissing: binding.takeMissingDictionaries,
+        supply: (slot) => {
+            const url = files.dictionaries[slot]!
+            return loaded(
+                'a dictionary for line breaks',
+                url,
+                readFontFile(new URL(url)).then((file) =>
+                    binding.supplyDictionary(slot, file),
+                ),
+            )
         },
+    }
+    return createWasmBackend(binding, { ...settings, defaultFonts }, (run) =>
+        withDictionaries(run, dictionaries),
     )
 }
 

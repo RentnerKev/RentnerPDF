@@ -39,7 +39,7 @@ export interface LayoutExports extends ViewerExports {
     rpdf_viewer_add_font(isDefault: number): number
     rpdf_viewer_add_font_fallback(): number
     rpdf_viewer_add_asset(): number
-    rpdf_viewer_missing_dictionaries(): number
+    rpdf_viewer_take_missing_dictionaries(): number
     rpdf_viewer_add_dictionary(slot: number): number
     rpdf_viewer_open_layout(): number
     rpdf_viewer_unpack_font(): number

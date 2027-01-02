@@ -302,9 +302,12 @@ const selections = [
         // 1.4.0: function declarations: +266 B, 10,520 bytes. No more code
         // for WebAssembly files from before 1.2.0 (#537): -512 B, 10,162
         // bytes. 1.5.0: password protection (#547): +469 B, 10,631 bytes.
-        // The markup of React components (#586): 11,061 bytes.
+        // The markup of React components (#586): 11,061 bytes. 1.5.1:
+        // renders that can start again (#617): about +60 B. The code that
+        // loads the dictionaries stays in the worker of the package.
         budget: 11 * 1024,
         excluded: [
+            'wasm/dictionaries',
             'jsx/evaluate',
             'engine/encode',
             'worker/client',
@@ -430,9 +433,14 @@ const selections = [
         // from `file()` (#581): 74,218 bytes. The names of the options of
         // `openInvoice()` (#583): 74,251 bytes. Lists with their items
         // (#584): 75,502 bytes. `issues` of an error (#592): about 75,930
-        // bytes. 1.5.1: the engine without dictionaries (#617): about +450 B.
-        budget: 74.75 * 1024,
-        excluded: ['native/host.cjs', 'wasm/node-path', 'invoice/'],
+        // bytes. 1.5.1: renders that can start again (#617): about +80 B.
+        budget: 74.5 * 1024,
+        excluded: [
+            'native/host.cjs',
+            'wasm/node-path',
+            'wasm/dictionaries',
+            'invoice/',
+        ],
     },
 ]
 

@@ -38,7 +38,7 @@ async function writePdf(
     const engine = values.instantiateEngine(options, fonts)
     try {
         const pdf = await withDictionaries(() => produce(engine), {
-            missing: binding.missingDictionaries,
+            takeMissing: binding.takeMissingDictionaries,
             supply: (slot) =>
                 loadDictionary(slot, (file) =>
                     binding.supplyDictionary(slot, file),

@@ -660,11 +660,11 @@ export function engineVersion(): string {
 }
 
 /**
- * The slots of the dictionaries that the last call missed, one bit each; none
- * in an engine that has its dictionaries.
+ * The slots of the dictionaries that the last call missed, one bit each, and
+ * forgets them; none in an engine that has its dictionaries.
  */
-export function missingDictionaries(): number {
-    return (active?.exports.rpdf_missing_dictionaries?.() ?? 0) >>> 0
+export function takeMissingDictionaries(): number {
+    return (active?.exports.rpdf_take_missing_dictionaries?.() ?? 0) >>> 0
 }
 
 /** Hands all engines the dictionary file for a slot. */

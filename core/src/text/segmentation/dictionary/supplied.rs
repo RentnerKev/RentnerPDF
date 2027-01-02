@@ -77,17 +77,18 @@ pub(in crate::text) fn check() -> Result<(), Error> {
     SUPPLIED.check()
 }
 
-/// Forgets what the last render missed.
+/// Forgets what the last render missed, for hosts that did not ask.
 #[cfg(any(test, rentnerpdf_wasm, rentnerpdf_layout_viewer))]
 pub(crate) fn begin() {
-    SUPPLIED.missing.store(0, Ordering::Relaxed);
+    let _ = take_missing();
 }
 
-/// The scripts whose dictionaries a text needed in vain since [`begin`], one
-/// bit per slot: Thai, Lao, Khmer and Myanmar.
+/// The scripts whose dictionaries a text needed in vain, one bit per slot:
+/// Thai, Lao, Khmer and Myanmar. They count once, so a later call that fails
+/// before it gets here is not taken for one that misses them.
 #[cfg(any(test, rentnerpdf_wasm, rentnerpdf_layout_viewer))]
-pub(crate) fn missing() -> u32 {
-    SUPPLIED.missing.load(Ordering::Relaxed)
+pub(crate) fn take_missing() -> u32 {
+    SUPPLIED.missing.swap(0, Ordering::Relaxed)
 }
 
 /// Takes the file of the script at `slot`; `None` if it holds no dictionary.
