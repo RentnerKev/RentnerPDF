@@ -305,6 +305,8 @@ export function checkBuild(dist: string): void {
     const viewerWasm = [
         ...Object.keys(viewerWasmBudgets),
         'rentnerpdf_viewer_layout',
+        // Writes the PDF of a layout, an export and a merge.
+        'rentnerpdf_browser',
     ].map(bundled)
     if (viewers.length !== 1 || viewerWasm.includes(undefined))
         throw new Error('Expected the bundled viewer worker and its WASM files')
@@ -334,8 +336,6 @@ export function checkBuild(dist: string): void {
         !viewer.includes('rpdf_viewer_open')
     )
         throw new Error('The viewer worker does not use the bundled WASM file')
-    if (viewer.includes(bundled('rentnerpdf_wasm_bg')!))
-        throw new Error('The viewer worker loads the engine of servers')
     console.log('ok: the render and viewer engines stay in their workers')
 }
 

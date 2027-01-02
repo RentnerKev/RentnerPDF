@@ -81,6 +81,7 @@ function build(
         join(dist, 'assets/rentnerpdf_viewer-worker.js'),
         [
             'rpdf_viewer_open; NotoSans; /assets/rentnerpdf_invoice-test.wasm',
+            'rentnerpdf_browser-test.wasm',
             ...viewerModules,
         ].join('; /assets/'),
     )
@@ -140,7 +141,11 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
         // The worker reads invoice XML for pages that cannot.
         writeFileSync(
             worker,
-            ['rpdf_viewer_open', ...viewerModules].join('; /assets/'),
+            [
+                'rpdf_viewer_open',
+                'rentnerpdf_browser-test.wasm',
+                ...viewerModules,
+            ].join('; /assets/'),
         )
         expect(() => checkBuild(output.dist)).toThrow(
             'does not use the bundled WASM',
@@ -149,6 +154,7 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
         expect(() => checkBuild(output.dist)).toThrow(
             'does not use the bundled WASM',
         )
+        // The engine of servers is not the one that the viewer uses.
         writeFileSync(
             worker,
             [
@@ -157,7 +163,9 @@ test('requires a separate viewer worker pointing to its bundled WASM', () => {
                 ...viewerModules,
             ].join('; /assets/'),
         )
-        expect(() => checkBuild(output.dist)).toThrow('the engine of servers')
+        expect(() => checkBuild(output.dist)).toThrow(
+            'does not use the bundled WASM',
+        )
         for (const name of viewerModules) {
             rmSync(join(output.dist, 'assets', name))
             expect(() => checkBuild(output.dist)).toThrow(

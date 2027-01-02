@@ -205,6 +205,12 @@ function pdfFile(name: string, data: Buffer) {
 test('merges other PDFs before and after the selected pages', async ({
     page,
 }) => {
+    const engines = new Set<string>()
+    page.context().on('request', (request) => {
+        const [engine] =
+            /rentnerpdf_(?:browser|wasm_bg)/.exec(request.url()) ?? []
+        if (engine !== undefined) engines.add(engine)
+    })
     await openExport(page)
     const files = page.getByRole('list', { name: 'PDFs to merge' })
     function names() {
@@ -251,6 +257,8 @@ test('merges other PDFs before and after the selected pages', async ({
     expect(await readPages(page, await download(page, 'Merge 3 PDFs'))).toEqual(
         ['90x300 yellow -', '240x300 blue -', '80x300 green -'],
     )
+    // The larger engine is for servers and workers of the app.
+    expect([...engines]).toEqual(['rentnerpdf_browser'])
 
     await button(page, 'Remove cover.pdf').press('Enter')
     await expect(button(page, 'Add PDFs')).toBeFocused()
